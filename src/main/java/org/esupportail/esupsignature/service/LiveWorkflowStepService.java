@@ -140,6 +140,10 @@ public class LiveWorkflowStepService {
     }
 
     public List<Recipient> addRecipientsToWorkflowStep(SignBook signBook, LiveWorkflowStep liveWorkflowStep, List<RecipientWsDto> recipientWsDtos) throws EsupSignatureException {
+        return addRecipientsToWorkflowStep(signBook, liveWorkflowStep, recipientWsDtos, List.of());
+    }
+
+    private List<Recipient> addRecipientsToWorkflowStep(SignBook signBook, LiveWorkflowStep liveWorkflowStep, List<RecipientWsDto> recipientWsDtos, List<Recipient> previousRecipients) throws EsupSignatureException {
         List<String> recipientsEmails = recipientService.getAllRecipientsEmails(recipientWsDtos);
         List<Recipient> recipients = new ArrayList<>();
         for (String recipientEmail : recipientsEmails) {
@@ -171,7 +175,10 @@ public class LiveWorkflowStepService {
                 }
             }
             if(recipientUser != null) {
-                Recipient recipient = recipientService.createRecipient(recipientUser);
+                Recipient recipient = previousRecipients.stream()
+                        .filter(previousRecipient -> previousRecipient.getUser().getId().equals(recipientUser.getId()))
+                        .findFirst()
+                        .orElseGet(() -> recipientService.createRecipient(recipientUser));
                 addRecipient(liveWorkflowStep, recipient);
                 if(signBook.getTeam().stream().noneMatch(u -> u.getId().equals(recipientUser.getId()))) {
                     signBook.getTeam().add(recipientUser);
@@ -204,12 +211,12 @@ public class LiveWorkflowStepService {
         return liveWorkflowStepRepository.findByWorkflowStep(workflowStep);
     }
 
-    @Transactional
+    @Transactional(rollbackFor = EsupSignatureException.class)
     public void replaceRecipientsToWorkflowStep(Long signBookId, Integer stepNumber, List<RecipientWsDto> recipientWsDtos) throws EsupSignatureException {
         replaceRecipientsToWorkflowStep(signBookId, stepNumber, recipientWsDtos, null);
     }
 
-    @Transactional
+    @Transactional(rollbackFor = EsupSignatureException.class)
     public void replaceRecipientsToWorkflowStep(Long signBookId, Integer stepNumber, List<RecipientWsDto> recipientWsDtos, String authUserEppn) throws EsupSignatureException {
         SignBook signBook = signBookRepository.findById(signBookId).orElseThrow();
         LiveWorkflowStep liveWorkflowStep = signBook.getLiveWorkflow().getLiveWorkflowSteps().get(stepNumber - 1);
@@ -219,6 +226,8 @@ public class LiveWorkflowStepService {
         List<Recipient> oldRecipients = new ArrayList<>(liveWorkflowStep.getRecipients());
         String oldRecipientsLabel = recipientsToLogLabel(oldRecipients);
         liveWorkflowStep.getRecipients().clear();
+        addRecipientsToWorkflowStep(signBook, liveWorkflowStep, recipientWsDtos, oldRecipients);
+        List<Recipient> recipients = liveWorkflowStep.getRecipients();
         for(Recipient oldRecipient : oldRecipients) {
             otpService.deleteOtp(signBookId, oldRecipient.getUser());
             if(!signBook.getViewers().contains(oldRecipient.getUser()) && signBook.getLiveWorkflow().getLiveWorkflowSteps().stream()
@@ -229,15 +238,18 @@ public class LiveWorkflowStepService {
                 signBook.getTeam().remove(oldRecipient.getUser());
             }
         }
-        List<Recipient> recipients = addRecipientsToWorkflowStep(signBook, liveWorkflowStep, recipientWsDtos);
         String newRecipientsLabel = recipientsToLogLabel(recipients);
         if (signBook.getLiveWorkflow().getCurrentStep().equals(liveWorkflowStep)) {
             for (SignRequest signRequest : signBook.getSignRequests()) {
                 for (Recipient recipient : oldRecipients) {
-                    signRequest.getRecipientHasSigned().remove(recipient);
+                    if (!recipients.contains(recipient)) {
+                        signRequest.getRecipientHasSigned().remove(recipient);
+                    }
                 }
                 for (Recipient recipient : recipients) {
-                    signRequest.getRecipientHasSigned().put(recipient, actionService.getEmptyAction());
+                    if (!oldRecipients.contains(recipient)) {
+                        signRequest.getRecipientHasSigned().put(recipient, actionService.getEmptyAction());
+                    }
                     if(recipient.getUser().getUserType().equals(UserType.external)) {
                         otpService.generateOtpForSignRequest(signBookId, recipient.getUser().getId(), recipient.getUser().getPhone(), true);
                     }
