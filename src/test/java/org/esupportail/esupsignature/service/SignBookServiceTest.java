@@ -59,6 +59,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.times;
@@ -645,6 +646,98 @@ class SignBookServiceTest {
 
         assertThat(stepStatus).isEqualTo(StepStatus.completed);
         verify(signBookService).pendingAutoSignAfterUserSignature(100L, "user", "user");
+    }
+
+    @Test
+    void startsWorkflowOwnStepsWhenCallerProvidesNoStep() throws Exception {
+        User creator = new User();
+        creator.setId(2L);
+        creator.setEppn("creator");
+
+        Workflow workflow = new Workflow();
+        workflow.setId(7L);
+        workflow.getWorkflowSteps().add(new WorkflowStep());
+        LiveWorkflow liveWorkflow = new LiveWorkflow();
+        liveWorkflow.setWorkflow(workflow);
+        SignBook signBook = new SignBook();
+        signBook.setId(42L);
+        signBook.setCreateBy(creator);
+        signBook.setStatus(SignRequestStatus.draft);
+        signBook.setLiveWorkflow(liveWorkflow);
+        signBook.getSignRequests().add(signRequest(100L, signBook));
+
+        SignRequestService signRequestService = mock(SignRequestService.class);
+        UserService userService = mock(UserService.class);
+        WorkflowService workflowService = mock(WorkflowService.class);
+        TargetService targetService = mock(TargetService.class);
+        UserPropertieService userPropertieService = mock(UserPropertieService.class);
+        DataService dataService = mock(DataService.class);
+        LogService logService = mock(LogService.class);
+        when(userService.getByEppn("creator")).thenReturn(creator);
+        when(userService.getSchedulerUser()).thenReturn(creator);
+        when(logService.create(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())).thenReturn(new Log());
+        when(workflowService.computeWorkflow(workflow, List.of(), "creator", false)).thenReturn(workflow);
+        LiveWorkflowStep importedStep = new LiveWorkflowStep();
+        doAnswer(invocation -> {
+            liveWorkflow.getLiveWorkflowSteps().add(importedStep);
+            return null;
+        }).when(workflowService).importWorkflow(signBook, workflow, List.of(), "creator");
+
+        SignBookService service = mock(SignBookService.class, CALLS_REAL_METHODS);
+        ReflectionTestUtils.setField(service, "signRequestService", signRequestService);
+        ReflectionTestUtils.setField(service, "userService", userService);
+        ReflectionTestUtils.setField(service, "workflowService", workflowService);
+        ReflectionTestUtils.setField(service, "targetService", targetService);
+        ReflectionTestUtils.setField(service, "userPropertieService", userPropertieService);
+        ReflectionTestUtils.setField(service, "dataService", dataService);
+        ReflectionTestUtils.setField(service, "logService", logService);
+        doReturn(signBook).when(service).getById(42L);
+        doNothing().when(service).pendingSignBook(signBook, null, "creator", "creator", false, true);
+
+        service.initSignBookWorkflow(42L, List.of(), null, "creator", "creator", true, true);
+
+        assertThat(signBook.getStatus()).isEqualTo(SignRequestStatus.draft);
+        assertThat(liveWorkflow.getLiveWorkflowSteps()).containsExactly(importedStep);
+        verify(service).pendingSignBook(signBook, null, "creator", "creator", false, true);
+    }
+
+    @Test
+    void completesSignBookWhenNeitherCallerNorWorkflowProvidesAStep() throws Exception {
+        User creator = new User();
+        creator.setId(2L);
+        creator.setEppn("creator");
+
+        Workflow workflow = new Workflow();
+        workflow.setId(7L);
+        LiveWorkflow liveWorkflow = new LiveWorkflow();
+        liveWorkflow.setWorkflow(workflow);
+        SignBook signBook = new SignBook();
+        signBook.setId(42L);
+        signBook.setCreateBy(creator);
+        signBook.setStatus(SignRequestStatus.draft);
+        signBook.setLiveWorkflow(liveWorkflow);
+        signBook.getSignRequests().add(signRequest(100L, signBook));
+
+        SignRequestService signRequestService = mock(SignRequestService.class);
+        UserService userService = mock(UserService.class);
+        WorkflowService workflowService = mock(WorkflowService.class);
+        DataService dataService = mock(DataService.class);
+        LogService logService = mock(LogService.class);
+        when(userService.getSchedulerUser()).thenReturn(creator);
+        when(logService.create(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())).thenReturn(new Log());
+
+        SignBookService service = mock(SignBookService.class, CALLS_REAL_METHODS);
+        ReflectionTestUtils.setField(service, "signRequestService", signRequestService);
+        ReflectionTestUtils.setField(service, "userService", userService);
+        ReflectionTestUtils.setField(service, "workflowService", workflowService);
+        ReflectionTestUtils.setField(service, "dataService", dataService);
+        ReflectionTestUtils.setField(service, "logService", logService);
+        doReturn(signBook).when(service).getById(42L);
+
+        service.initSignBookWorkflow(42L, List.of(), null, "creator", "creator", true, true);
+
+        assertThat(signBook.getStatus()).isEqualTo(SignRequestStatus.completed);
+        verify(workflowService, never()).computeWorkflow(any(), any());
     }
 
     private SignRequestParams signRequestParams(int page, int x, int y) {
