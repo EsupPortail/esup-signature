@@ -1824,13 +1824,15 @@ public class SignBookService {
         List<WorkflowStepDto> workflowSteps = steps == null ? List.of() : steps;
         SignBook signBook = getById(signBookId);
         if(signBook.getStatus().equals(SignRequestStatus.draft) || signBook.getStatus().equals(SignRequestStatus.uploading)) {
-            if (workflowSteps.isEmpty()) {
+            // Sans étape fournie par l'appelant, on déroule les étapes du circuit modèle : on ne termine que s'il n'en a aucune.
+            boolean workflowHasSteps = !signBook.getLiveWorkflow().getWorkflow().getWorkflowSteps().isEmpty();
+            if (workflowSteps.isEmpty() && !workflowHasSteps) {
                 completeSignBook(signBook, userEppn, "Tous les documents sont signés");
             } else {
                 List<RecipientWsDto> recipients = workflowSteps.stream().map(WorkflowStepDto::getRecipients).flatMap(List::stream).toList();
                 signRequestService.checkTempUsers(signBookId, recipients);
                 List<Target> targets = new ArrayList<>(signBook.getLiveWorkflow().getWorkflow().getTargets());
-                if(signBook.getLiveWorkflow().getWorkflow().getWorkflowSteps().isEmpty()) {
+                if(!workflowHasSteps) {
                     workflowService.computeWorkflow(workflowSteps, signBook);
                 } else {
                     Workflow workflow = workflowService.computeWorkflow(signBook.getLiveWorkflow().getWorkflow(), workflowSteps, userEppn, false);
