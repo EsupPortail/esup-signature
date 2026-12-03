@@ -62,7 +62,7 @@ public class UpgradeService {
         this.signRequestRepository = signRequestRepository;
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void launch() throws NoSuchMethodException, InvocationTargetException, IllegalAccessException {
         logger.info("##### Esup-signature Upgrade #####");
         for(String update : updates) {
@@ -84,6 +84,15 @@ public class UpgradeService {
         }
         logger.info("##### Esup-signature is up-to-date #####");
         checkVersion();
+    }
+
+    public boolean isPreparationUpToDate() {
+        for (String update : updates) {
+            if (checkVersionUpToDate(update) < 0) {
+                return false;
+            }
+        }
+        return signRequestRepository.findCompletedIdsWithoutAuditTrailCheckSum().isEmpty();
     }
 
     public void checkVersion() {
