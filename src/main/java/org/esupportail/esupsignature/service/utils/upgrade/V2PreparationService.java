@@ -29,6 +29,19 @@ public class V2PreparationService {
         this.messageSource = messageSource;
     }
 
+    private boolean isSupportedVersion(String version) {
+        java.util.regex.Matcher matcher = java.util.regex.Pattern
+                .compile("^1\\.37\\.(\\d+)(?:-[A-Za-z0-9.-]+)?$").matcher(version);
+        if (!matcher.matches()) {
+            return false;
+        }
+        try {
+            return Integer.parseInt(matcher.group(1)) >= 35;
+        } catch (NumberFormatException exception) {
+            return false;
+        }
+    }
+
     @Transactional
     public void prepare() {
         entityManagerFactory.unwrap(SessionFactory.class).getSchemaManager().validateMappedObjects();
@@ -37,7 +50,8 @@ public class V2PreparationService {
                     null, "v2.preparation.upgradesRequired", LocaleContextHolder.getLocale()));
         }
         String applicationVersion = buildProperties.getVersion();
-        if (applicationVersion == null || applicationVersion.isBlank() || applicationVersion.length() > 100) {
+        if (applicationVersion == null || applicationVersion.isBlank() || applicationVersion.length() > 100
+                || !isSupportedVersion(applicationVersion)) {
             throw new IllegalStateException(messageSource.getMessage("v2.preparation.versionRequired",
                     null, "v2.preparation.versionRequired", LocaleContextHolder.getLocale()));
         }

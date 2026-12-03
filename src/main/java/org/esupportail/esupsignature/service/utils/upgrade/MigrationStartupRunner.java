@@ -35,6 +35,7 @@ public class MigrationStartupRunner implements CommandLineRunner {
 		}
 		if(upgrade) {
 			upgradeService.launch();
+            upgradeService.resumeAuditChecksums();
 		}
         v2PreparationService.prepare();
         if(close) {

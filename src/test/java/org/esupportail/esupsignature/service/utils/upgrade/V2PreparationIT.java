@@ -49,6 +49,7 @@ class V2PreparationIT {
     private V2PreparationService v2PreparationService;
     private GlobalProperties globalProperties;
     private UpgradeService transactionalUpgradeService;
+    private FileService fileService;
 
     @BeforeEach
     void setUp() {
@@ -76,8 +77,9 @@ class V2PreparationIT {
         Properties properties = new Properties();
         properties.setProperty("version", "1.37.35");
         BuildProperties buildProperties = new BuildProperties(properties);
+        fileService = mock(FileService.class);
         upgradeService = spy(new UpgradeService(entityManager, globalProperties, signBookRepository,
-                appliVersionRepository, buildProperties, mock(FileService.class), mock(FormService.class), signRequestRepository));
+                appliVersionRepository, buildProperties, fileService, mock(FormService.class), signRequestRepository));
         doNothing().when(upgradeService).checkVersion();
         JpaTransactionManager jpaTransactionManager = new JpaTransactionManager(entityManagerFactory);
         transactionTemplate = new TransactionTemplate(jpaTransactionManager);
@@ -195,4 +197,65 @@ class V2PreparationIT {
         assertThatThrownBy(this::start).hasRootCauseMessage("v2.preparation.invalidStructure");
         assertThat(markerCount()).isZero();
     }
+    @Test
+    void restoredDocumentIsRetriedAfterRecordedUpgradeOnNextStartup() throws Exception {
+        transactionTemplate.executeWithoutResult(status -> appliVersionRepository.save(new AppliVersion("1.37.30")));
+        org.esupportail.esupsignature.entity.AuditTrail auditTrail = new org.esupportail.esupsignature.entity.AuditTrail();
+        org.esupportail.esupsignature.entity.SignRequest signRequest = mock(org.esupportail.esupsignature.entity.SignRequest.class);
+        org.esupportail.esupsignature.entity.Document document = mock(org.esupportail.esupsignature.entity.Document.class);
+        when(signRequestRepository.findCompletedIdsWithoutAuditTrailCheckSum()).thenAnswer(invocation -> {
+            if (auditTrail.getDocumentCheckSum() == null) {
+                return List.of(42L);
+            }
+            return List.of();
+        });
+        when(signRequestRepository.findById(42L)).thenReturn(java.util.Optional.of(signRequest));
+        when(signRequest.getAuditTrail()).thenReturn(auditTrail);
+        when(signRequest.getLastSignedDocument()).thenReturn(document);
+        when(document.getInputStream()).thenReturn(null);
+        assertThatThrownBy(this::start).hasRootCauseMessage("v2.preparation.upgradesRequired");
+        assertThat(markerCount()).isZero();
+        when(document.getId()).thenReturn(43L);
+        when(document.getInputStream()).thenAnswer(invocation -> new java.io.ByteArrayInputStream(new byte[]{1, 2, 3}));
+        when(fileService.getFileChecksum(any(java.io.InputStream.class))).thenReturn("recovered-checksum");
+        start();
+        assertThat(auditTrail.getDocumentCheckSum()).isEqualTo("recovered-checksum");
+        assertThat(markerCount()).isEqualTo(1);
+        verify(upgradeService, times(2)).update_1_37_30();
+    }
+
+    @Test
+    void disabledUpgradeDoesNotRetryChecksums() throws Exception {
+        globalProperties.setAutoUpgrade(false);
+        transactionTemplate.executeWithoutResult(status -> appliVersionRepository.save(new AppliVersion("1.37.30")));
+        when(signRequestRepository.findCompletedIdsWithoutAuditTrailCheckSum()).thenReturn(List.of(42L));
+        assertThatThrownBy(this::start).hasRootCauseMessage("v2.preparation.upgradesRequired");
+        verify(upgradeService, never()).resumeAuditChecksums();
+        assertThat(markerCount()).isZero();
+    }
+
+    @Test
+    void ambiguousHistoryBlocksBeforeAnyUpgradeOrMarker() throws Exception {
+        transactionTemplate.executeWithoutResult(status -> {
+            appliVersionRepository.save(new AppliVersion("1.37.22"));
+            appliVersionRepository.save(new AppliVersion("1.37.30"));
+        });
+        assertThatThrownBy(this::start).hasStackTraceContaining("Plusieurs lignes appli_version");
+        verify(upgradeService, never()).update_1_37_30();
+        assertThat(markerCount()).isZero();
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"1.37.34", "2.0.0", "unknown", "1.37.99999999999999999999999"})
+    void unsupportedBuildVersionCannotCreateMarker(String version) {
+        transactionTemplate.executeWithoutResult(status -> appliVersionRepository.save(new AppliVersion("1.37.30")));
+        Properties properties = new Properties();
+        properties.setProperty("version", version);
+        // BuildProperties is immutable: use a dedicated service instance for version validation.
+        V2PreparationService preparationService = new V2PreparationService(entityManagerFactory,
+                transactionalUpgradeService, new BuildProperties(properties), jdbcTemplate, new StaticMessageSource());
+        assertThatThrownBy(preparationService::prepare).hasMessage("v2.preparation.versionRequired");
+        assertThat(markerCount()).isZero();
+    }
+
 }

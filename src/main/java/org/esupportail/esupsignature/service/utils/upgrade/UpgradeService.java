@@ -70,13 +70,11 @@ public class UpgradeService {
                 logger.info("#### Starting update : " + update + " ####");
                 Method method = UpgradeService.class.getDeclaredMethod("update_" + update.replaceAll("\\.", "_"));
                 method.invoke(this);
-                List<AppliVersion> appliVersions = new ArrayList<>();
-                appliVersionRepository.findAll().forEach(appliVersions::add);
-                if(!appliVersions.isEmpty()) {
-                    appliVersions.get(0).setEsupSignatureVersion(update);
+                AppliVersion appliVersion = uniqueHistory();
+                if (appliVersion != null) {
+                    appliVersion.setEsupSignatureVersion(update);
                 } else {
-                    AppliVersion appliVersion = new AppliVersion(update);
-                    appliVersionRepository.save(appliVersion);
+                    appliVersionRepository.save(new AppliVersion(update));
                 }
             } else {
                 logger.info("##### Esup-signature is higher than " + update + ", skip update #####");
@@ -125,12 +123,38 @@ public class UpgradeService {
         checkVersion.start();
     }
 
-    private int checkVersionUpToDate(String updateVersion) {
+    private AppliVersion uniqueHistory() {
         List<AppliVersion> appliVersions = new ArrayList<>();
         appliVersionRepository.findAll().forEach(appliVersions::add);
-        if(appliVersions.isEmpty()) return -1;
-        String databaseVersion = appliVersions.get(0).getEsupSignatureVersion().split("-")[0];
-        return compareVersions(updateVersion, databaseVersion);
+        if (appliVersions.size() > 1) {
+            throw new IllegalStateException(java.util.ResourceBundle.getBundle("i18n.messages", java.util.Locale.ROOT)
+                    .getString("v2.preparation.ambiguousHistory"));
+        }
+        if (appliVersions.isEmpty()) {
+            return null;
+        }
+        return appliVersions.get(0);
+    }
+
+    private int checkVersionUpToDate(String updateVersion) {
+        AppliVersion appliVersion = uniqueHistory();
+        if (appliVersion == null) {
+            return -1;
+        }
+        String databaseVersion = appliVersion.getEsupSignatureVersion();
+        if (databaseVersion == null || !databaseVersion.matches("[0-9]+(\\.[0-9]+){1,2}(-[A-Za-z0-9.-]+)?")) {
+            throw new IllegalStateException(java.util.ResourceBundle.getBundle("i18n.messages", java.util.Locale.ROOT)
+                    .getString("v2.preparation.invalidHistory"));
+        }
+        return compareVersions(updateVersion, databaseVersion.split("-")[0]);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void resumeAuditChecksums() throws IOException {
+        // Retry eligible documents even when the historical 1.37.30 upgrade was recorded.
+        if (!signRequestRepository.findCompletedIdsWithoutAuditTrailCheckSum().isEmpty()) {
+            update_1_37_30();
+        }
     }
 
     private static int compareVersions(String targetVersion, String currentVersion) {
