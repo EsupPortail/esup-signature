@@ -35,16 +35,8 @@ public enum UploadActionType {
 	 * Contructor of the object UploadActionType.java.
 	 * @param code an int
 	 */
-	private UploadActionType(final int code) {
+    UploadActionType(final int code) {
 		this.code = code;
-	}
-
-	/**
-	 * Contructor of the object UploadActionType.java.
-	 * @param code a String
-	 */
-	private UploadActionType(final String code) {
-		this.code = Integer.parseInt(code);
 	}
 
 	/**

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title th:text="${mailMessages.get('email.request.cancelled.subject')}"></title>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body th:replace="~{mail/layout.html :: message(~{:: content}, true, ~{})}">
+<th:block th:fragment="content">
+    <p style="margin:0 0 12px; font-weight:bold;" th:text="${mailMessages.get('email.greeting')}"></p>
+    <p style="margin:0 0 16px;"><b th:text="${mailMessages.get('email.request.cancelled.subject')}"></b></p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%; table-layout:fixed;">
+        <tr>
+            <td style="padding:8px 0 16px; background-color:transparent; color:#0f172a; font-size:14px; line-height:1.6;">
+                <th:block th:replace="~{mail/layout.html :: documentTitle(~{:: documentName})}">
+                    <th:block th:fragment="documentName">
+                        <span>
+                            <span th:text="${signBook.subject}"></span>
+                        </span>
+                    </th:block>
+                </th:block>
+                <p style="margin:0;">
+                    <span th:text="${mailMessages.get('common.label.title')}"></span> : <b th:text="${signBook.subject}"></b>
+                    <br>
+                    <span th:text="${mailMessages.get('common.label.workflow')}"></span> : <b th:text="${signBook.workflowName}"></b>
+                    <br>
+                    <span th:text="${mailMessages.get('attachment.creator')}"></span> : <b th:text="${signBook.createBy.firstname} + ' ' + ${signBook.createBy.name}"></b>
+                    <br>
+                    <span th:text="${mailMessages.get('common.label.createdAt')}"></span> : <b th:text="${#dates.format(signBook.createDate, 'dd/MM/yyyy HH:mm')}"></b>
+                </p>
+            </td>
+        </tr>
+    </table>
+    <br>
+    <p style="margin:0 0 16px;"
+       th:with="actor=${sender != null ? sender.firstname + ' ' + sender.name + ' (' + sender.email + ')' : senderEppn}"
+       th:text="${mailMessages.get('email.request.cancelled.body', signBook.subject, actor)}"></p>
+    <p style="margin:0 0 16px;" th:text="${mailMessages.get('email.request.cancelled.noAction')}"></p>
+</th:block>
+</body>
+</html>

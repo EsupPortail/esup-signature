@@ -1,3 +1,4 @@
+import {cloneTemplate} from "../utils/DomTemplates.js?version=@version@";
 import {Message} from "../../prototypes/Message.js?version=@version@";
 
 export default class NotificationCenter {
@@ -11,7 +12,7 @@ export default class NotificationCenter {
             return NotificationCenter.instance;
         }
 
-        this.notificationBackdrop = $("#toast-backdrop, #notification-backdrop").first();
+        this.notificationBackdrop = document.querySelector("#toast-backdrop, #notification-backdrop");
         this.inlineSnackbar = this.getInlineSnackbar();
         this.activeNotification = null;
         this.activeTimer = null;
@@ -38,7 +39,7 @@ export default class NotificationCenter {
     }
 
     init() {
-        $(document).ready(() => {
+        const initialize = () => {
             this.inlineSnackbar = this.getInlineSnackbar();
             this.bindListeners();
             this.displayNewsMessages();
@@ -47,46 +48,40 @@ export default class NotificationCenter {
                 this.initialMessage = null;
                 this.launch(message);
             }
-        });
+        };
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initialize, {once: true});
+        } else {
+            initialize();
+        }
     }
 
     bindListeners() {
-        if (this.isBound) {
-            return;
-        }
-
+        if (this.isBound) return;
         this.isBound = true;
-        $(document)
-            .off("click.esupToastDismiss click.esupNotificationDismiss")
-            .on("click.esupNotificationDismiss", "[data-es-dismiss='notification'], [data-bs-dismiss='toast']", event => {
-                const notification = $(event.currentTarget).closest(".es-notification, .toast-es");
-                if (notification.length > 0) {
-                    this.hideElement(notification);
-                } else {
-                    this.hideInlineSnackbar();
-                }
-            });
-
-        document.addEventListener("esup:notify", event => {
-            this.launch(event.detail);
+        document.addEventListener('click', event => {
+            const dismiss = event.target.closest("[data-es-dismiss='notification'], [data-bs-dismiss='toast']");
+            if (!dismiss) return;
+            const notification = dismiss.closest('.es-notification, .es-toast');
+            if (notification) this.hideElement(notification);
+            else this.hideInlineSnackbar();
         });
-
+        this.notificationBackdrop?.addEventListener('click', () => {
+            if (this.notificationBackdrop.classList.contains('es-backdrop')) this.hideCurrentNotification();
+        });
+        document.addEventListener('esup:notify', event => this.launch(event.detail));
         window.esupNotification = this;
         window.esupToast = this;
         window.showNotification = message => NotificationCenter.show(message);
-        window.showSnackbar = (text, type = "info", options = {}) => NotificationCenter.showSnackbar(text, type, options);
+        window.showSnackbar = (text, type = 'info', options = {}) => NotificationCenter.showSnackbar(text, type, options);
     }
 
     getInlineSnackbar() {
-        return document.querySelector("#snackbar, .es-notification--snackbar");
+        return document.querySelector("#es-id-snackbar, .es-notification--snackbar");
     }
 
     getPanelSelector() {
-        return ".es-notification--panel, .toast-es";
-    }
-
-    getNewsSelector() {
-        return "[data-es-notification-kind='news'], div[id^='toast-message-']";
+        return ".es-notification--panel, .es-toast";
     }
 
     normalizeMessage(message) {
@@ -109,12 +104,28 @@ export default class NotificationCenter {
     }
 
     displayNewsMessages() {
-        $(this.getNewsSelector()).each((index, element) => {
-            $(element)
-                .addClass("show")
-                .attr("aria-hidden", "false")
-                .css("z-index", 10000 + index);
-        });
+        const messages = Array.from(document.querySelectorAll('[data-es-news-message]'));
+        const showNext = () => {
+            const source = messages.shift();
+            if (!source) {
+                return;
+            }
+            const title = document.getElementById(source.id.replace('news-message-', 'news-message-title-'));
+            const content = document.getElementById(source.id.replace('news-message-', 'news-message-content-'));
+            const button = document.getElementById(source.id.replace('es-id-news-message-', 'markAsReadButton_'));
+            esupDialog.dialog({
+                dialogType: 'info',
+                className: 'es-modal-news',
+                title: document.createTextNode(title.textContent.trim()),
+                message: content,
+                buttons: {
+                    confirm: {element: button, className: 'btn-primary'}
+                },
+                onHidden: showNext
+            });
+            source.remove();
+        };
+        showNext();
     }
 
     launch(message) {
@@ -139,16 +150,18 @@ export default class NotificationCenter {
     }
 
     launchPanel(message) {
-        const panel = $("[data-es-notification-kind='" + message.type + "'], #toast-" + message.type).first();
-        const panelMessage = panel.find("#message-" + message.type).first();
-        if (panel.length === 0 || panelMessage.length === 0) {
+        const panel = document.querySelector("[data-es-notification-kind='" + message.type + "'], #toast-" + message.type);
+        const panelMessage = panel?.querySelector("#message-" + message.type);
+        if (panel == null || panelMessage == null) {
             return this.launchInlineSnackbar(message);
         }
 
         if (message.type === "custom") {
-            panelMessage.html("<pre>" + message.text + "</pre>");
+            const details = cloneTemplate('es-id-notification-details-template');
+            details.querySelector('pre').textContent = message.text;
+            panelMessage.replaceChildren(details);
         } else {
-            panelMessage.html(message.text);
+            panelMessage.innerHTML = message.text;
         }
 
         this.showElement(panel);
@@ -171,7 +184,7 @@ export default class NotificationCenter {
         const explicitDelay = Number.parseInt(message.delay, 10);
         const delay = Number.isFinite(explicitDelay)
             ? explicitDelay
-            : this.getDelay($(snackbar), this.getDefaultDelay(message.type));
+            : this.getDelay(snackbar, this.getDefaultDelay(message.type));
         if (delay > 0) {
             this.activeTimer = window.setTimeout(() => {
                 this.hideInlineSnackbar();
@@ -227,24 +240,23 @@ export default class NotificationCenter {
     }
 
     getDelay(element, fallback = 0) {
-        const rawDelay = element.attr("data-es-delay") ?? element.attr("data-bs-delay");
+        const rawDelay = element.getAttribute("data-es-delay") ?? element.getAttribute("data-bs-delay");
         const delay = Number.parseInt(rawDelay, 10);
         return Number.isFinite(delay) ? delay : fallback;
     }
 
     showElement(element) {
-        if (element == null || element.length === 0) {
+        if (element == null) {
             return;
         }
 
         const delay = this.getDelay(element);
-        const withBackdrop = element.attr("data-es-backdrop") === "true";
-        element
-            .addClass("show")
-            .attr("aria-hidden", "false")
-            .css("z-index", 10000);
+        const withBackdrop = element.getAttribute("data-es-backdrop") === "true";
+        element.classList.add('show');
+        element.setAttribute('aria-hidden', 'false');
+        element.style.zIndex = '10000';
 
-        this.activeNotification = element.get(0);
+        this.activeNotification = element;
 
         if (withBackdrop) {
             this.showBackdrop();
@@ -260,18 +272,11 @@ export default class NotificationCenter {
     }
 
     showBackdrop() {
-        this.notificationBackdrop
-            .addClass("backdrop")
-            .off("click.esupToastBackdrop click.esupNotificationBackdrop")
-            .on("click.esupNotificationBackdrop", () => {
-                this.hideCurrentNotification();
-            });
+        this.notificationBackdrop?.classList.add('es-backdrop');
     }
 
     hideBackdrop() {
-        this.notificationBackdrop
-            .removeClass("backdrop")
-            .off("click.esupToastBackdrop click.esupNotificationBackdrop");
+        this.notificationBackdrop?.classList.remove('es-backdrop');
     }
 
     isInlineSnackbarElement(element) {
@@ -289,36 +294,34 @@ export default class NotificationCenter {
             return;
         }
 
-        this.hideElement($(this.activeNotification));
+        this.hideElement(this.activeNotification);
     }
 
     hideAll() {
         this.clearTimers();
         this.hideInlineSnackbar(false);
-        $(this.getPanelSelector())
-            .removeClass("show")
-            .attr("aria-hidden", "true")
-            .css("z-index", -1);
-        $(this.getPanelSelector()).find("progress").each((_, progress) => {
-            $(progress).attr("value", 0);
+        document.querySelectorAll(this.getPanelSelector()).forEach(element => {
+            element.classList.remove('show');
+            element.setAttribute('aria-hidden', 'true');
+            element.style.zIndex = '-1';
+            element.querySelectorAll('progress').forEach(progress => progress.value = 0);
         });
         this.hideBackdrop();
         this.activeNotification = null;
     }
 
     hideElement(element) {
-        if (element == null || element.length === 0) {
+        if (element == null) {
             return;
         }
 
         this.clearTimers();
-        element
-            .removeClass("show")
-            .attr("aria-hidden", "true")
-            .css("z-index", -1);
-        element.find("progress").attr("value", 0);
+        element.classList.remove('show');
+        element.setAttribute('aria-hidden', 'true');
+        element.style.zIndex = '-1';
+        element.querySelectorAll('progress').forEach(progress => progress.value = 0);
         this.hideBackdrop();
-        if (this.activeNotification === element.get(0)) {
+        if (this.activeNotification === element) {
             this.activeNotification = null;
         }
     }
@@ -350,24 +353,24 @@ export default class NotificationCenter {
     }
 
     setUpProgressBar(element, delay) {
-        const progressBar = element.find("progress").first();
-        if (progressBar.length === 0) {
+        const progressBar = element.querySelector("progress");
+        if (progressBar == null) {
             return;
         }
 
         if (!Number.isFinite(delay) || delay <= 0 || delay >= 999999999) {
-            progressBar.attr("max", 1);
-            progressBar.attr("value", 0);
+            progressBar.max = 1;
+            progressBar.value = 0;
             return;
         }
 
         const startedAt = Date.now();
-        progressBar.attr("max", delay);
-        progressBar.attr("value", delay);
+        progressBar.max = delay;
+        progressBar.value = delay;
 
         this.progressTimer = window.setInterval(() => {
             const remaining = Math.max(delay - (Date.now() - startedAt), 0);
-            progressBar.attr("value", remaining);
+            progressBar.value = remaining;
             if (remaining === 0 && this.progressTimer != null) {
                 window.clearInterval(this.progressTimer);
                 this.progressTimer = null;

@@ -8,6 +8,10 @@ public interface OidcUserSecurityService extends OidcSecurityService {
 
     boolean supports(String registrationId);
 
+    default String getFullNameClaim() {
+        return null;
+    }
+
     String getPrincipalClaim();
 
     String getEmailClaim();

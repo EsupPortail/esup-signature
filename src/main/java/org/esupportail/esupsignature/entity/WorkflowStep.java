@@ -5,8 +5,6 @@ import jakarta.validation.constraints.NotNull;
 import org.esupportail.esupsignature.entity.enums.SignLevel;
 import org.esupportail.esupsignature.entity.enums.SignType;
 import org.esupportail.esupsignature.exception.EsupSignatureRuntimeException;
-import org.hibernate.annotations.Fetch;
-import org.hibernate.annotations.FetchMode;
 
 import java.util.*;
 
@@ -36,8 +34,7 @@ public class WorkflowStep {
     /**
      * Liste des utilisateurs assignés à cette étape.
      */
-    @Fetch(FetchMode.JOIN)
-    @ManyToMany(cascade = CascadeType.DETACH)
+    @ManyToMany(fetch = FetchType.LAZY, cascade = CascadeType.DETACH)
     private Set<User> users = new HashSet<>();
 
     /**
@@ -114,6 +111,12 @@ public class WorkflowStep {
      */
     @ManyToMany(cascade = CascadeType.DETACH)
     private List<SignRequestParams> signRequestParams = new ArrayList<>();
+
+    /**
+     * Paramètres de signature forcés pour cette étape.
+     */
+    @OneToOne(cascade = CascadeType.REMOVE, orphanRemoval = true)
+    private SignRequestParams forceSignRequestParams;
 
     /**
      * Niveau de signature minimal requis pour cette étape (valeur par défaut : simple).
@@ -259,6 +262,14 @@ public class WorkflowStep {
 
     public void setSignRequestParams(List<SignRequestParams> signRequestParams) {
         this.signRequestParams = signRequestParams;
+    }
+
+    public SignRequestParams getForceSignRequestParams() {
+        return forceSignRequestParams;
+    }
+
+    public void setForceSignRequestParams(SignRequestParams forceSignRequestParams) {
+        this.forceSignRequestParams = forceSignRequestParams;
     }
 
     public Certificat getCertificat() {

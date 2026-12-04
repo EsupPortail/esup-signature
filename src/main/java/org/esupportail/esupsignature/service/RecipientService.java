@@ -1,7 +1,8 @@
 package org.esupportail.esupsignature.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.annotation.Resource;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.esupportail.esupsignature.dto.ws.RecipientWsDto;
 import org.esupportail.esupsignature.dto.ws.WorkflowStepDto;
 import org.esupportail.esupsignature.entity.*;
@@ -14,7 +15,6 @@ import org.esupportail.esupsignature.service.interfaces.listsearch.UserListServi
 import org.esupportail.esupsignature.service.utils.WebUtilsService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +25,9 @@ import java.util.stream.Collectors;
 public class RecipientService {
 
     private final static Logger logger = LoggerFactory.getLogger(RecipientService.class);
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     private final RecipientRepository recipientRepository;
     private final WebUtilsService webUtilsService;
@@ -49,6 +52,21 @@ public class RecipientService {
         return recipient;
     }
 
+    /** Supprime les brouillons de tous les destinataires avant la suppression de la demande. */
+    @Transactional
+    public void deleteDraftsBySignRequestId(Long signRequestId) {
+        List<Recipient> recipients = recipientRepository.findWithDraftsBySignRequestId(signRequestId);
+        for (Recipient recipient : recipients) {
+            recipient.getDraftSignRequestParams().removeIf(params -> params.getSignRequest() != null
+                    && Objects.equals(params.getSignRequest().getId(), signRequestId));
+            recipient.getDataDrafts().removeIf(draft -> Objects.equals(draft.getSignRequest().getId(), signRequestId));
+        }
+        if (!recipients.isEmpty()) {
+            // Exécute la suppression des orphelins avant celle de la demande référencée.
+            entityManager.flush();
+        }
+    }
+
     public Recipient getById(Long id) {
         return recipientRepository.findById(id).orElse(null);
     }
@@ -67,10 +85,15 @@ public class RecipientService {
 
     public boolean validateRecipient(SignRequest signRequest, String userEppn, List<SignRequestParams> signRequestParamses) {
         User user = userService.getByEppn(userEppn);
-        Set<Long> targetedRecipientIds = signRequestParamses == null ? Set.of() : signRequestParamses.stream()
-                .map(SignRequestParams::getRecipientId)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toSet());
+        Set<Long> targetedRecipientIds;
+        if (signRequestParamses == null) {
+            targetedRecipientIds = Set.of();
+        } else {
+            targetedRecipientIds = signRequestParamses.stream()
+                    .map(SignRequestParams::getRecipientId)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toSet());
+        }
         if(!targetedRecipientIds.isEmpty()) {
             List<Recipient> recipientsToValidate = signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getRecipients().stream()
                     .filter(recipient1 -> targetedRecipientIds.contains(recipient1.getId()))

@@ -1,0 +1,103 @@
+package org.esupportail.esupsignature.dssclient.ws;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.esupportail.esupsignature.dssclient.service.DssClientConnectionRegistry;
+import org.esupportail.esupsignature.dssclient.service.DssClientDeviceService;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketSession;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+class DssClientWebSocketHandlerTest {
+
+    private final DssClientDeviceService devices = mock(DssClientDeviceService.class);
+    private final DssClientConnectionRegistry connections = mock(DssClientConnectionRegistry.class);
+    private final DssClientWebSocketHandler handler =
+            new DssClientWebSocketHandler(new ObjectMapper(), devices, connections);
+
+    @AfterEach
+    void shutdownScheduler() {
+        handler.destroy();
+    }
+
+    @Test
+    void validPendingHelloReceivesPendingStatusAndCloses() throws Exception {
+        WebSocketSession session = session();
+        when(devices.authenticateHello(any())).thenReturn(Optional.empty());
+        when(devices.authenticatePendingHello(any())).thenReturn(true);
+
+        handler.handleTextMessage(session, hello());
+
+        ArgumentCaptor<TextMessage> response = ArgumentCaptor.forClass(TextMessage.class);
+        verify(session).sendMessage(response.capture());
+        assertThat(response.getValue().getPayload()).contains("association_pending");
+        verify(session).close(CloseStatus.POLICY_VIOLATION);
+        verifyNoInteractions(connections);
+    }
+
+    @Test
+    void activeHelloIsRegisteredAndAcknowledged() throws Exception {
+        WebSocketSession session = session();
+        when(devices.authenticateHello(any())).thenReturn(Optional.of(
+                new DssClientDeviceService.AuthenticatedDevice("device", "owner")));
+
+        handler.handleTextMessage(session, hello());
+
+        verify(connections).register("owner", "device", session);
+        ArgumentCaptor<TextMessage> response = ArgumentCaptor.forClass(TextMessage.class);
+        verify(session).sendMessage(response.capture());
+        assertThat(response.getValue().getPayload()).contains("authenticated");
+        verify(session, never()).close(any(CloseStatus.class));
+    }
+
+    @Test
+    void revokedDeviceIsNotifiedAndClosed() throws Exception {
+        WebSocketSession session = session();
+        when(devices.authenticateHello(any())).thenReturn(Optional.empty());
+        when(devices.authenticateRevokedHello(any())).thenReturn(true);
+
+        handler.handleTextMessage(session, hello());
+
+        ArgumentCaptor<TextMessage> response = ArgumentCaptor.forClass(TextMessage.class);
+        verify(session).sendMessage(response.capture());
+        assertThat(response.getValue().getPayload()).contains("device_revoked");
+        verify(session).close(CloseStatus.POLICY_VIOLATION);
+        verifyNoInteractions(connections);
+    }
+
+	@Test
+	void expiredSessionCompletesPendingRequest() throws Exception {
+		WebSocketSession session = session();
+		session.getAttributes().put("deviceId", "device");
+
+		handler.handleTextMessage(session, new TextMessage("""
+				{"type":"session_expired","sessionId":"session","correlationId":"request"}
+				"""));
+
+		verify(connections).completeResponse(eq("device"), any());
+		verify(connections).finishSignatureProgress("device", "request");
+	}
+
+    private WebSocketSession session() {
+        WebSocketSession session = mock(WebSocketSession.class);
+        Map<String, Object> attributes = new HashMap<>();
+        when(session.getAttributes()).thenReturn(attributes);
+        return session;
+    }
+
+    private TextMessage hello() {
+        return new TextMessage("""
+                {"type":"hello","deviceId":"device","timestamp":"2026-08-31T12:00:00Z", "nonce":"nonce","signature":"signature"}
+                """);
+    }
+}

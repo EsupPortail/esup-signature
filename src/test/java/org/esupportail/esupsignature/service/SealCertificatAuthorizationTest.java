@@ -1,5 +1,7 @@
 package org.esupportail.esupsignature.service;
 
+import org.springframework.context.ApplicationEventPublisher;
+
 import eu.europa.esig.dss.spi.validation.CertificateVerifier;
 import org.esupportail.esupsignature.config.GlobalProperties;
 import org.esupportail.esupsignature.config.certificat.SealCertificatProperties;
@@ -107,6 +109,8 @@ class SealCertificatAuthorizationTest {
 
         assertThat(certificatService.getAuthorizedSealCertificatProperties(external.getEppn(), true))
                 .containsExactly(externalSeal);
+        assertThat(certificatService.getAvailableAuthorizedSealCertificatProperties(external.getEppn(), true))
+                .isEmpty();
     }
 
     @Test
@@ -117,8 +121,8 @@ class SealCertificatAuthorizationTest {
         UserService userService = mock(UserService.class);
         CertificatService certificatService = mock(CertificatService.class);
         when(userService.getByEppn(external.getEppn())).thenReturn(external);
-        when(certificatService.getAuthorizedSealCertificatProperties(external.getEppn(), true)).thenReturn(List.of(externalSeal));
-        when(certificatService.getAuthorizedSealCertificatProperties(external.getEppn(), false)).thenReturn(List.of());
+        when(certificatService.getAvailableAuthorizedSealCertificatProperties(external.getEppn(), true)).thenReturn(List.of(externalSeal));
+        when(certificatService.getAvailableAuthorizedSealCertificatProperties(external.getEppn(), false)).thenReturn(List.of());
         when(certificatService.getCertificatByUser(external.getEppn())).thenReturn(List.of());
         SignWithService signWithService = new SignWithService(userService, certificatService, globalProperties);
 
@@ -159,6 +163,40 @@ class SealCertificatAuthorizationTest {
         assertThat(certificatService.isSealCertificatAuthorized(internal.getEppn(), "default", false)).isFalse();
     }
 
+    @Test
+    void signedFileSettingDoesNotAuthorizeExternalUser() {
+        GlobalProperties globalProperties = new GlobalProperties();
+        SealCertificatProperties seal = seal("default", false, "ROLE_SEAL");
+        globalProperties.setSealCertificatProperties(new LinkedHashMap<>(Map.of("default", seal)));
+        globalProperties.setSealAuthorizedForSignedFiles(true);
+        globalProperties.init();
+
+        User external = user("external-user", UserType.external, "ROLE_OTP");
+        CertificatService certificatService = certificatService(globalProperties, external, List.of(seal));
+
+        assertThat(certificatService.isSealCertificatAuthorized(external.getEppn(), "default", true)).isFalse();
+    }
+
+    @Test
+    void availableSpareMakesAuthorizedPrimarySealUsable() {
+        GlobalProperties globalProperties = new GlobalProperties();
+        SealCertificatProperties primary = seal("default", false, "ROLE_SEAL");
+        SealCertificatProperties spare = seal("spare", false, "ROLE_OTHER");
+        spare.setSealSpareOf("default");
+        globalProperties.setSealCertificatProperties(new LinkedHashMap<>(Map.of(
+                "default", primary,
+                "spare", spare
+        )));
+        globalProperties.init();
+
+        User internal = user("internal-user", UserType.ldap, "ROLE_SEAL");
+        CertificatService certificatService = certificatService(globalProperties, internal, List.of(spare));
+
+        assertThat(certificatService.isSealCertificatAvailable("default")).isTrue();
+        assertThat(certificatService.getAvailableAuthorizedSealCertificatProperties(internal.getEppn(), false))
+                .containsExactly(primary);
+    }
+
     private CertificatService certificatService(GlobalProperties globalProperties, User user, List<SealCertificatProperties> checkedSeals) {
         UserService userService = mock(UserService.class);
         when(userService.getByEppn(user.getEppn())).thenReturn(user);
@@ -172,7 +210,7 @@ class SealCertificatAuthorizationTest {
                 mock(CertificatRepository.class),
                 mock(DocumentService.class),
                 mock(WorkflowStepRepository.class),
-                mock(AppliVersionRepository.class)
+                mock(AppliVersionRepository.class), mock(ApplicationEventPublisher.class)
         ));
         doReturn(checkedSeals).when(certificatService).getCheckedSealCertificates();
         return certificatService;

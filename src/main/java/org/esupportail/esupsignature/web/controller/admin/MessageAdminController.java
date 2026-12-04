@@ -17,7 +17,6 @@
  */
 package org.esupportail.esupsignature.web.controller.admin;
 
-import jakarta.annotation.Resource;
 import org.esupportail.esupsignature.dto.ui.global.UiMessageDto;
 import org.esupportail.esupsignature.service.MessageService;
 import org.springframework.data.domain.Pageable;
@@ -34,6 +33,12 @@ import java.text.ParseException;
 @PreAuthorize("hasRole('ROLE_ADMIN')")
 public class MessageAdminController {
 
+	private final MessageService messageService;
+
+	public MessageAdminController(MessageService messageService) {
+		this.messageService = messageService;
+	}
+
 	@ModelAttribute("adminMenu")
 	public String getAdminMenu() {
 		return "active";
@@ -44,9 +49,6 @@ public class MessageAdminController {
 		return "messages";
 	}
 
-	@Resource
-	private MessageService messageService;
-
 	@GetMapping
 	public String messages(Pageable pageable, Model model) {
 		model.addAttribute("messages", messageService.getAll(pageable));
@@ -54,10 +56,17 @@ public class MessageAdminController {
 	}
 
 	@PostMapping("/add")
-	public String addMessage(@RequestParam String text, @RequestParam String endDate) throws ParseException {
-		messageService.createMessage(endDate, text);
+	public String addMessage(@RequestParam String text, @RequestParam String endDate, @RequestParam String title) throws ParseException {
+		messageService.createMessage(endDate, text, title);
 		return "redirect:/admin/messages";
 	}
+
+    @PostMapping("/{id}/update")
+    public String updateMessage(@PathVariable Long id, @RequestParam String text,
+                                @RequestParam String endDate, @RequestParam String title) throws ParseException {
+        messageService.updateMessage(id, endDate, text, title);
+        return "redirect:/admin/messages";
+    }
 
 	@DeleteMapping("{id}")
 	public String messages(@PathVariable Long id, RedirectAttributes redirectAttributes) {

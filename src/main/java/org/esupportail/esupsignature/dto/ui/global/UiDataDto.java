@@ -52,7 +52,6 @@ public class UiDataDto {
         private Boolean validationToolsEnabled;
         private String applicationEmail;
         private Integer maxInactiveInterval;
-        private Integer hoursBeforeRefreshNotif;
         private Boolean infiniteScrolling;
         private String versionApp;
         private String profile;
@@ -66,7 +65,6 @@ public class UiDataDto {
                            Boolean validationToolsEnabled,
                            String applicationEmail,
                            Integer maxInactiveInterval,
-                           Integer hoursBeforeRefreshNotif,
                            Boolean infiniteScrolling,
                            String versionApp,
                            String profile) {
@@ -76,7 +74,6 @@ public class UiDataDto {
             this.validationToolsEnabled = validationToolsEnabled;
             this.applicationEmail = applicationEmail;
             this.maxInactiveInterval = maxInactiveInterval;
-            this.hoursBeforeRefreshNotif = hoursBeforeRefreshNotif;
             this.infiniteScrolling = infiniteScrolling;
             this.versionApp = versionApp;
             this.profile = profile;
@@ -94,8 +91,6 @@ public class UiDataDto {
         public void setApplicationEmail(String applicationEmail) { this.applicationEmail = applicationEmail; }
         public Integer getMaxInactiveInterval() { return maxInactiveInterval; }
         public void setMaxInactiveInterval(Integer maxInactiveInterval) { this.maxInactiveInterval = maxInactiveInterval; }
-        public Integer getHoursBeforeRefreshNotif() { return hoursBeforeRefreshNotif; }
-        public void setHoursBeforeRefreshNotif(Integer hoursBeforeRefreshNotif) { this.hoursBeforeRefreshNotif = hoursBeforeRefreshNotif; }
         public Boolean getInfiniteScrolling() { return infiniteScrolling; }
         public void setInfiniteScrolling(Boolean infiniteScrolling) { this.infiniteScrolling = infiniteScrolling; }
         public String getVersionApp() { return versionApp; }
@@ -109,7 +104,6 @@ public class UiDataDto {
         public Boolean validationToolsEnabled() { return validationToolsEnabled; }
         public String applicationEmail() { return applicationEmail; }
         public Integer maxInactiveInterval() { return maxInactiveInterval; }
-        public Integer hoursBeforeRefreshNotif() { return hoursBeforeRefreshNotif; }
         public Boolean infiniteScrolling() { return infiniteScrolling; }
         public String versionApp() { return versionApp; }
         public String profile() { return profile; }

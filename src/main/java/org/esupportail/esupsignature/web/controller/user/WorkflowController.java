@@ -1,5 +1,6 @@
 package org.esupportail.esupsignature.web.controller.user;
 
+import org.esupportail.esupsignature.dto.page.user.wiz.WorkflowViewDto;
 import org.esupportail.esupsignature.dto.ui.global.UiMessageDto;
 import org.esupportail.esupsignature.dto.ws.WorkflowStepDto;
 import org.esupportail.esupsignature.entity.Workflow;
@@ -40,11 +41,11 @@ public class WorkflowController {
         this.uiFetchService = uiFetchService;
     }
 
-    @PreAuthorize("@preAuthorizeService.workflowOwner(#id, #userEppn)")
+    @PreAuthorize("@preAuthorizeService.workflowEdit(#id, #authUserEppn)")
     @GetMapping(value = "/{id}", produces = "text/html")
-    public String show(@ModelAttribute("userEppn") String userEppn, @PathVariable("id") Long id, Model model) {
+    public String show(@ModelAttribute("authUserEppn") String authUserEppn, @PathVariable("id") Long id, Model model) {
         model.addAttribute("fromAdmin", false);
-        var workflow = uiFetchService.buildWorkflowView(id, userEppn);
+        WorkflowViewDto workflow = uiFetchService.buildWorkflowView(id, authUserEppn);
         model.addAttribute("workflow", workflow);
         model.addAttribute("certificats", certificatService.getAllCertificatViews());
         model.addAttribute("sealCertificatPropertieses", certificatService.getCheckedSealCertificates());
@@ -54,7 +55,7 @@ public class WorkflowController {
     }
 
 
-    @PreAuthorize("@preAuthorizeService.workflowOwner(#id, #authUserEppn)")
+    @PreAuthorize("@preAuthorizeService.workflowEdit(#id, #authUserEppn)")
     @PostMapping(value = "/add-step/{id}")
     public String addStep(@ModelAttribute("authUserEppn") String authUserEppn, @PathVariable("id") Long id,
                           @RequestParam("signType") String signType,
@@ -74,9 +75,9 @@ public class WorkflowController {
         return "redirect:/user/workflows/" + id;
     }
 
-    @PreAuthorize("@preAuthorizeService.workflowOwner(#id, #userEppn)")
+    @PreAuthorize("@preAuthorizeService.workflowEdit(#id, #authUserEppn)")
     @PostMapping(value = "/update-step/{id}/{step}")
-    public String changeStepSignType(@ModelAttribute("userEppn") String userEppn,
+    public String changeStepSignType(@ModelAttribute("authUserEppn") String authUserEppn,
                                      @PathVariable("id") Long id,
                                      @PathVariable("step") Integer step,
                                      @RequestParam(name="signType") SignType signType,
@@ -101,26 +102,26 @@ public class WorkflowController {
         return "redirect:/user/workflows/" + id;
     }
 
-    @PreAuthorize("@preAuthorizeService.workflowOwner(#id, #userEppn)")
+    @PreAuthorize("@preAuthorizeService.workflowEdit(#id, #authUserEppn)")
     @DeleteMapping(value = "/remove-step-recipent/{id}/{workflowStepId}")
-    public String removeStepRecipient(@ModelAttribute("userEppn") String userEppn, @PathVariable("id") Long id,
+    public String removeStepRecipient(@ModelAttribute("authUserEppn") String authUserEppn, @PathVariable("id") Long id,
                                       @RequestParam(value = "userToRemoveEppn") String userToRemoveEppn,
                                       @PathVariable("workflowStepId") Long workflowStepId, RedirectAttributes redirectAttributes) {
-        WorkflowStep workflowStep = workflowStepService.removeStepRecipient(workflowStepId, userToRemoveEppn);
+        WorkflowStep workflowStep = workflowStepService.removeStepRecipient(id, workflowStepId, userToRemoveEppn);
         redirectAttributes.addFlashAttribute("message", new UiMessageDto("info", "Participant supprimé"));
         return "redirect:/user/workflows/" + id + "#" + workflowStep.getId();
     }
 
-    @PreAuthorize("@preAuthorizeService.workflowOwner(#id, #userEppn)")
+    @PreAuthorize("@preAuthorizeService.workflowEdit(#id, #authUserEppn)")
     @PostMapping(value = "/add-step-recipents/{id}/{workflowStepId}")
-    public String addStepRecipient(@ModelAttribute("userEppn") String userEppn,
+    public String addStepRecipient(@ModelAttribute("authUserEppn") String authUserEppn,
                                    @PathVariable("id") Long id,
                                    @PathVariable("workflowStepId") Long workflowStepId,
                                    @RequestParam String recipientsEmails, RedirectAttributes redirectAttributes) {
         Workflow workflow = workflowService.getById(id);
         WorkflowStep workflowStep = null;
         try {
-            workflowStep = workflowStepService.addStepRecipients(workflowStepId, recipientService.convertRecipientEmailsToRecipientDto(Arrays.stream(recipientsEmails.split(",")).toList()));
+            workflowStep = workflowStepService.addStepRecipients(id, workflowStepId, recipientService.convertRecipientEmailsToRecipientDto(Arrays.stream(recipientsEmails.split(",")).toList()));
             redirectAttributes.addFlashAttribute("message", new UiMessageDto("info", "Participant ajouté"));
         } catch (EsupSignatureRuntimeException e) {
             redirectAttributes.addFlashAttribute("message", new UiMessageDto("error", "Participant non ajouté"));
@@ -128,9 +129,9 @@ public class WorkflowController {
         return "redirect:/user/workflows/" + workflow.getId() + "#" + workflowStep.getId();
     }
 
-    @PreAuthorize("@preAuthorizeService.workflowOwner(#id, #userEppn)")
+    @PreAuthorize("@preAuthorizeService.workflowEdit(#id, #authUserEppn)")
     @DeleteMapping(value = "/remove-step/{id}/{stepNumber}")
-    public String addStep(@ModelAttribute("userEppn") String userEppn,
+    public String addStep(@ModelAttribute("authUserEppn") String authUserEppn,
                           @PathVariable("id") Long id,
                           @PathVariable("stepNumber") Integer stepNumber) {
         workflowStepService.removeStep(id, stepNumber);
@@ -138,8 +139,8 @@ public class WorkflowController {
     }
 
     @DeleteMapping(value = "/{id}", produces = "text/html")
-    @PreAuthorize("@preAuthorizeService.workflowOwner(#id, #userEppn)")
-    public String delete(@ModelAttribute("userEppn") String userEppn, @PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
+    @PreAuthorize("@preAuthorizeService.workflowEdit(#id, #authUserEppn)")
+    public String delete(@ModelAttribute("authUserEppn") String authUserEppn, @PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
         try {
             workflowService.delete(id);
             redirectAttributes.addFlashAttribute("message", new UiMessageDto("info", "Le circuit a bien été supprimé"));
@@ -152,8 +153,8 @@ public class WorkflowController {
 
     //add sendAlertToAllRecipients update to workflow
     @PutMapping(value = "/{id}")
-    @PreAuthorize("@preAuthorizeService.workflowOwner(#id, #userEppn)")
-    public String rename(@ModelAttribute("userEppn") String userEppn, @PathVariable("id") Long id,
+    @PreAuthorize("@preAuthorizeService.workflowEdit(#id, #authUserEppn)")
+    public String rename(@ModelAttribute("authUserEppn") String authUserEppn, @PathVariable("id") Long id,
                          @RequestParam(required = false) List<String> viewers,
                          @RequestParam(required = false) List<String> sharedToUsers,
                          @RequestParam(required = false) Boolean sendAlertToAllRecipients,

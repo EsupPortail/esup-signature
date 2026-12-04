@@ -1,6 +1,5 @@
 package org.esupportail.esupsignature.service.ldap;
 
-import jakarta.annotation.Resource;
 import org.esupportail.esupsignature.config.GlobalProperties;
 import org.esupportail.esupsignature.config.ldap.LdapProperties;
 import org.esupportail.esupsignature.entity.Config;
@@ -41,14 +40,14 @@ public class LdapGroupService implements GroupService {
     private final LdapProperties ldapProperties;
     private final GlobalProperties globalProperties;
     private final ConfigRepository configRepository;
+    private final LdapTemplate ldapTemplate;
 
-    @Resource
-    private LdapTemplate ldapTemplate;
-
-    public LdapGroupService(LdapProperties ldapProperties, GlobalProperties globalProperties, ConfigRepository configRepository) {
+    public LdapGroupService(LdapProperties ldapProperties, GlobalProperties globalProperties, ConfigRepository configRepository,
+                            LdapTemplate ldapTemplate) {
         this.ldapProperties = ldapProperties;
         this.globalProperties = globalProperties;
         this.configRepository = configRepository;
+        this.ldapTemplate = ldapTemplate;
     }
 
     @Transactional

@@ -1,0 +1,3665 @@
+{
+  "version": "4.1.2",
+  "source": "https://github.com/DISIC/accessibilite.numerique.gouv.fr/blob/95d5ef33df9efe7c862da02ea98c6b8c02909007/RGAA/criteres.json",
+  "license": "Etalab-2.0",
+  "criteria": [
+    {
+      "id": "1.1",
+      "tests": [
+        "1.1.1",
+        "1.1.2",
+        "1.1.3",
+        "1.1.4",
+        "1.1.5",
+        "1.1.6",
+        "1.1.7",
+        "1.1.8"
+      ],
+      "assessment": "additional",
+      "subject": "images"
+    },
+    {
+      "id": "1.2",
+      "tests": [
+        "1.2.1",
+        "1.2.2",
+        "1.2.3",
+        "1.2.4",
+        "1.2.5",
+        "1.2.6"
+      ],
+      "assessment": "judgment",
+      "subject": "images"
+    },
+    {
+      "id": "1.3",
+      "tests": [
+        "1.3.1",
+        "1.3.2",
+        "1.3.3",
+        "1.3.4",
+        "1.3.5",
+        "1.3.6",
+        "1.3.7",
+        "1.3.8",
+        "1.3.9"
+      ],
+      "assessment": "judgment",
+      "subject": "images"
+    },
+    {
+      "id": "1.4",
+      "tests": [
+        "1.4.1",
+        "1.4.2",
+        "1.4.3",
+        "1.4.4",
+        "1.4.5",
+        "1.4.6",
+        "1.4.7"
+      ],
+      "assessment": "judgment",
+      "subject": "images"
+    },
+    {
+      "id": "1.5",
+      "tests": [
+        "1.5.1",
+        "1.5.2"
+      ],
+      "assessment": "judgment",
+      "subject": "images"
+    },
+    {
+      "id": "1.6",
+      "tests": [
+        "1.6.1",
+        "1.6.2",
+        "1.6.3",
+        "1.6.4",
+        "1.6.5",
+        "1.6.6",
+        "1.6.7",
+        "1.6.8",
+        "1.6.9",
+        "1.6.10"
+      ],
+      "assessment": "judgment",
+      "subject": "images"
+    },
+    {
+      "id": "1.7",
+      "tests": [
+        "1.7.1",
+        "1.7.2",
+        "1.7.3",
+        "1.7.4",
+        "1.7.5",
+        "1.7.6"
+      ],
+      "assessment": "judgment",
+      "subject": "images"
+    },
+    {
+      "id": "1.8",
+      "tests": [
+        "1.8.1",
+        "1.8.2",
+        "1.8.3",
+        "1.8.4",
+        "1.8.5",
+        "1.8.6"
+      ],
+      "assessment": "judgment",
+      "subject": "images"
+    },
+    {
+      "id": "1.9",
+      "tests": [
+        "1.9.1",
+        "1.9.2",
+        "1.9.3",
+        "1.9.4",
+        "1.9.5"
+      ],
+      "assessment": "additional",
+      "subject": "images"
+    },
+    {
+      "id": "2.1",
+      "tests": [
+        "2.1.1"
+      ],
+      "assessment": "additional",
+      "subject": "frames"
+    },
+    {
+      "id": "2.2",
+      "tests": [
+        "2.2.1"
+      ],
+      "assessment": "additional",
+      "subject": "frames"
+    },
+    {
+      "id": "3.1",
+      "tests": [
+        "3.1.1",
+        "3.1.2",
+        "3.1.3",
+        "3.1.4",
+        "3.1.5",
+        "3.1.6"
+      ],
+      "assessment": "judgment"
+    },
+    {
+      "id": "3.2",
+      "tests": [
+        "3.2.1",
+        "3.2.2",
+        "3.2.3",
+        "3.2.4",
+        "3.2.5"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "3.3",
+      "tests": [
+        "3.3.1",
+        "3.3.2",
+        "3.3.3",
+        "3.3.4"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "4.1",
+      "tests": [
+        "4.1.1",
+        "4.1.2",
+        "4.1.3"
+      ],
+      "assessment": "judgment",
+      "subject": "temporalMedia"
+    },
+    {
+      "id": "4.2",
+      "tests": [
+        "4.2.1",
+        "4.2.2",
+        "4.2.3"
+      ],
+      "assessment": "judgment",
+      "subject": "temporalMedia"
+    },
+    {
+      "id": "4.3",
+      "tests": [
+        "4.3.1",
+        "4.3.2"
+      ],
+      "assessment": "additional",
+      "subject": "temporalMedia"
+    },
+    {
+      "id": "4.4",
+      "tests": [
+        "4.4.1"
+      ],
+      "assessment": "judgment",
+      "subject": "temporalMedia"
+    },
+    {
+      "id": "4.5",
+      "tests": [
+        "4.5.1",
+        "4.5.2"
+      ],
+      "assessment": "judgment",
+      "subject": "temporalMedia"
+    },
+    {
+      "id": "4.6",
+      "tests": [
+        "4.6.1",
+        "4.6.2"
+      ],
+      "assessment": "judgment",
+      "subject": "temporalMedia"
+    },
+    {
+      "id": "4.7",
+      "tests": [
+        "4.7.1"
+      ],
+      "assessment": "judgment",
+      "subject": "temporalMedia"
+    },
+    {
+      "id": "4.8",
+      "tests": [
+        "4.8.1",
+        "4.8.2"
+      ],
+      "assessment": "judgment",
+      "subject": "nonTemporalMedia"
+    },
+    {
+      "id": "4.9",
+      "tests": [
+        "4.9.1"
+      ],
+      "assessment": "judgment",
+      "subject": "nonTemporalMedia"
+    },
+    {
+      "id": "4.10",
+      "tests": [
+        "4.10.1"
+      ],
+      "assessment": "additional",
+      "subject": "temporalMedia"
+    },
+    {
+      "id": "4.11",
+      "tests": [
+        "4.11.1",
+        "4.11.2",
+        "4.11.3"
+      ],
+      "assessment": "additional",
+      "subject": "temporalMedia"
+    },
+    {
+      "id": "4.12",
+      "tests": [
+        "4.12.1",
+        "4.12.2"
+      ],
+      "assessment": "additional",
+      "subject": "nonTemporalMedia"
+    },
+    {
+      "id": "4.13",
+      "tests": [
+        "4.13.1",
+        "4.13.2"
+      ],
+      "assessment": "judgment"
+    },
+    {
+      "id": "5.1",
+      "tests": [
+        "5.1.1"
+      ],
+      "assessment": "judgment",
+      "subject": "tables"
+    },
+    {
+      "id": "5.2",
+      "tests": [
+        "5.2.1"
+      ],
+      "assessment": "judgment",
+      "subject": "tables"
+    },
+    {
+      "id": "5.3",
+      "tests": [
+        "5.3.1"
+      ],
+      "assessment": "judgment",
+      "subject": "tables"
+    },
+    {
+      "id": "5.4",
+      "tests": [
+        "5.4.1"
+      ],
+      "assessment": "additional",
+      "subject": "tables"
+    },
+    {
+      "id": "5.5",
+      "tests": [
+        "5.5.1"
+      ],
+      "assessment": "judgment",
+      "subject": "tables"
+    },
+    {
+      "id": "5.6",
+      "tests": [
+        "5.6.1",
+        "5.6.2",
+        "5.6.3",
+        "5.6.4"
+      ],
+      "assessment": "additional",
+      "subject": "tables"
+    },
+    {
+      "id": "5.7",
+      "tests": [
+        "5.7.1",
+        "5.7.2",
+        "5.7.3",
+        "5.7.4",
+        "5.7.5"
+      ],
+      "assessment": "additional",
+      "subject": "tables"
+    },
+    {
+      "id": "5.8",
+      "tests": [
+        "5.8.1"
+      ],
+      "assessment": "additional",
+      "subject": "tables"
+    },
+    {
+      "id": "6.1",
+      "tests": [
+        "6.1.1",
+        "6.1.2",
+        "6.1.3",
+        "6.1.4",
+        "6.1.5"
+      ],
+      "assessment": "judgment"
+    },
+    {
+      "id": "6.2",
+      "tests": [
+        "6.2.1"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "7.1",
+      "tests": [
+        "7.1.1",
+        "7.1.2",
+        "7.1.3"
+      ],
+      "assessment": "judgment"
+    },
+    {
+      "id": "7.2",
+      "tests": [
+        "7.2.1",
+        "7.2.2"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "7.3",
+      "tests": [
+        "7.3.1",
+        "7.3.2"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "7.4",
+      "tests": [
+        "7.4.1"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "7.5",
+      "tests": [
+        "7.5.1",
+        "7.5.2",
+        "7.5.3"
+      ],
+      "assessment": "judgment"
+    },
+    {
+      "id": "8.1",
+      "tests": [
+        "8.1.1",
+        "8.1.2",
+        "8.1.3"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "8.2",
+      "tests": [
+        "8.2.1"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "8.3",
+      "tests": [
+        "8.3.1"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "8.4",
+      "tests": [
+        "8.4.1"
+      ],
+      "assessment": "judgment"
+    },
+    {
+      "id": "8.5",
+      "tests": [
+        "8.5.1"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "8.6",
+      "tests": [
+        "8.6.1"
+      ],
+      "assessment": "judgment"
+    },
+    {
+      "id": "8.7",
+      "tests": [
+        "8.7.1"
+      ],
+      "assessment": "judgment"
+    },
+    {
+      "id": "8.8",
+      "tests": [
+        "8.8.1"
+      ],
+      "assessment": "judgment"
+    },
+    {
+      "id": "8.9",
+      "tests": [
+        "8.9.1"
+      ],
+      "assessment": "judgment"
+    },
+    {
+      "id": "8.10",
+      "tests": [
+        "8.10.1",
+        "8.10.2"
+      ],
+      "assessment": "judgment"
+    },
+    {
+      "id": "9.1",
+      "tests": [
+        "9.1.1",
+        "9.1.2",
+        "9.1.3"
+      ],
+      "assessment": "judgment"
+    },
+    {
+      "id": "9.2",
+      "tests": [
+        "9.2.1"
+      ],
+      "assessment": "judgment"
+    },
+    {
+      "id": "9.3",
+      "tests": [
+        "9.3.1",
+        "9.3.2",
+        "9.3.3"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "9.4",
+      "tests": [
+        "9.4.1",
+        "9.4.2"
+      ],
+      "assessment": "judgment"
+    },
+    {
+      "id": "10.1",
+      "tests": [
+        "10.1.1",
+        "10.1.2",
+        "10.1.3"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "10.2",
+      "tests": [
+        "10.2.1"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "10.3",
+      "tests": [
+        "10.3.1"
+      ],
+      "assessment": "judgment"
+    },
+    {
+      "id": "10.4",
+      "tests": [
+        "10.4.1",
+        "10.4.2"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "10.5",
+      "tests": [
+        "10.5.1",
+        "10.5.2",
+        "10.5.3"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "10.6",
+      "tests": [
+        "10.6.1"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "10.7",
+      "tests": [
+        "10.7.1"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "10.8",
+      "tests": [
+        "10.8.1"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "10.9",
+      "tests": [
+        "10.9.1",
+        "10.9.2",
+        "10.9.3",
+        "10.9.4"
+      ],
+      "assessment": "judgment"
+    },
+    {
+      "id": "10.10",
+      "tests": [
+        "10.10.1",
+        "10.10.2",
+        "10.10.3",
+        "10.10.4"
+      ],
+      "assessment": "judgment"
+    },
+    {
+      "id": "10.11",
+      "tests": [
+        "10.11.1",
+        "10.11.2"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "10.12",
+      "tests": [
+        "10.12.1"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "10.13",
+      "tests": [
+        "10.13.1",
+        "10.13.2",
+        "10.13.3"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "10.14",
+      "tests": [
+        "10.14.1",
+        "10.14.2"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "11.1",
+      "tests": [
+        "11.1.1",
+        "11.1.2",
+        "11.1.3"
+      ],
+      "assessment": "additional",
+      "subject": "forms"
+    },
+    {
+      "id": "11.2",
+      "tests": [
+        "11.2.1",
+        "11.2.2",
+        "11.2.3",
+        "11.2.4",
+        "11.2.5",
+        "11.2.6"
+      ],
+      "assessment": "judgment",
+      "subject": "forms"
+    },
+    {
+      "id": "11.3",
+      "tests": [
+        "11.3.1",
+        "11.3.2"
+      ],
+      "assessment": "judgment",
+      "subject": "forms"
+    },
+    {
+      "id": "11.4",
+      "tests": [
+        "11.4.1",
+        "11.4.2",
+        "11.4.3"
+      ],
+      "assessment": "additional",
+      "subject": "forms"
+    },
+    {
+      "id": "11.5",
+      "tests": [
+        "11.5.1"
+      ],
+      "assessment": "judgment",
+      "subject": "forms"
+    },
+    {
+      "id": "11.6",
+      "tests": [
+        "11.6.1"
+      ],
+      "assessment": "additional",
+      "subject": "forms"
+    },
+    {
+      "id": "11.7",
+      "tests": [
+        "11.7.1"
+      ],
+      "assessment": "judgment",
+      "subject": "forms"
+    },
+    {
+      "id": "11.8",
+      "tests": [
+        "11.8.1",
+        "11.8.2",
+        "11.8.3"
+      ],
+      "assessment": "judgment",
+      "subject": "forms"
+    },
+    {
+      "id": "11.9",
+      "tests": [
+        "11.9.1",
+        "11.9.2"
+      ],
+      "assessment": "judgment",
+      "subject": "forms"
+    },
+    {
+      "id": "11.10",
+      "tests": [
+        "11.10.1",
+        "11.10.2",
+        "11.10.3",
+        "11.10.4",
+        "11.10.5",
+        "11.10.6",
+        "11.10.7"
+      ],
+      "assessment": "judgment",
+      "subject": "forms"
+    },
+    {
+      "id": "11.11",
+      "tests": [
+        "11.11.1",
+        "11.11.2"
+      ],
+      "assessment": "judgment",
+      "subject": "forms"
+    },
+    {
+      "id": "11.12",
+      "tests": [
+        "11.12.1",
+        "11.12.2"
+      ],
+      "assessment": "additional",
+      "subject": "forms"
+    },
+    {
+      "id": "11.13",
+      "tests": [
+        "11.13.1"
+      ],
+      "assessment": "additional",
+      "subject": "forms"
+    },
+    {
+      "id": "12.1",
+      "tests": [
+        "12.1.1"
+      ],
+      "assessment": "judgment"
+    },
+    {
+      "id": "12.2",
+      "tests": [
+        "12.2.1"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "12.3",
+      "tests": [
+        "12.3.1",
+        "12.3.2",
+        "12.3.3"
+      ],
+      "assessment": "judgment"
+    },
+    {
+      "id": "12.4",
+      "tests": [
+        "12.4.1",
+        "12.4.2",
+        "12.4.3"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "12.5",
+      "tests": [
+        "12.5.1",
+        "12.5.2",
+        "12.5.3"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "12.6",
+      "tests": [
+        "12.6.1"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "12.7",
+      "tests": [
+        "12.7.1",
+        "12.7.2"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "12.8",
+      "tests": [
+        "12.8.1",
+        "12.8.2"
+      ],
+      "assessment": "judgment"
+    },
+    {
+      "id": "12.9",
+      "tests": [
+        "12.9.1"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "12.10",
+      "tests": [
+        "12.10.1"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "12.11",
+      "tests": [
+        "12.11.1"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "13.1",
+      "tests": [
+        "13.1.1",
+        "13.1.2",
+        "13.1.3",
+        "13.1.4"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "13.2",
+      "tests": [
+        "13.2.1"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "13.3",
+      "tests": [
+        "13.3.1"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "13.4",
+      "tests": [
+        "13.4.1"
+      ],
+      "assessment": "judgment"
+    },
+    {
+      "id": "13.5",
+      "tests": [
+        "13.5.1"
+      ],
+      "assessment": "judgment"
+    },
+    {
+      "id": "13.6",
+      "tests": [
+        "13.6.1"
+      ],
+      "assessment": "judgment"
+    },
+    {
+      "id": "13.7",
+      "tests": [
+        "13.7.1",
+        "13.7.2",
+        "13.7.3"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "13.8",
+      "tests": [
+        "13.8.1",
+        "13.8.2"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "13.9",
+      "tests": [
+        "13.9.1"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "13.10",
+      "tests": [
+        "13.10.1",
+        "13.10.2"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "13.11",
+      "tests": [
+        "13.11.1"
+      ],
+      "assessment": "additional"
+    },
+    {
+      "id": "13.12",
+      "tests": [
+        "13.12.1",
+        "13.12.2",
+        "13.12.3"
+      ],
+      "assessment": "additional"
+    }
+  ],
+  "assessmentPolicy": "project-triage-v1",
+  "automationPolicy": {
+    "version": 2,
+    "tests": {
+      "1.1.1": {
+        "selector": "img, [role=\"img\"], [role=\"image\"]",
+        "completeRules": [
+          "image-alt",
+          "role-img-alt"
+        ],
+        "zeroGuard": "roleImageTitleOnly",
+        "shareFormats": true
+      },
+      "1.1.2": {
+        "selector": "area",
+        "completeRules": [
+          "area-alt"
+        ],
+        "shareFormats": true
+      },
+      "1.1.3": {
+        "selector": "input[type=\"image\"]",
+        "completeRules": [
+          "input-image-alt"
+        ],
+        "shareFormats": true
+      },
+      "1.1.4": {
+        "selector": "img[ismap]",
+        "shareFormats": true
+      },
+      "1.1.5": {
+        "selector": "svg",
+        "shareFormats": true,
+        "observation": "svg-qualification",
+        "pragmatic": true
+      },
+      "1.1.6": {
+        "selector": "object[type^=\"image/\"]",
+        "shareFormats": true
+      },
+      "1.1.7": {
+        "selector": "embed[type^=\"image/\"]",
+        "shareFormats": true
+      },
+      "1.1.8": {
+        "selector": "canvas",
+        "shareFormats": true
+      },
+      "1.2.1": {
+        "selector": "img",
+        "shareFormats": true
+      },
+      "1.2.2": {
+        "selector": "area:not([href])",
+        "shareFormats": true
+      },
+      "1.2.3": {
+        "selector": "object[type^=\"image/\"]",
+        "shareFormats": true
+      },
+      "1.2.4": {
+        "selector": "svg",
+        "shareFormats": true
+      },
+      "1.2.5": {
+        "selector": "canvas",
+        "shareFormats": true
+      },
+      "1.2.6": {
+        "selector": "embed[type^=\"image/\"]",
+        "shareFormats": true
+      },
+      "1.3.1": {
+        "selector": "img, [role=\"img\"], [role=\"image\"]",
+        "shareFormats": true,
+        "requires": [
+          "1.1.1",
+          "1.1.2",
+          "1.1.3",
+          "1.1.4",
+          "1.1.5",
+          "1.1.6",
+          "1.1.7",
+          "1.1.8"
+        ],
+        "absenceObservation": "named-image-native",
+        "absenceRequiresComplete": true
+      },
+      "1.3.2": {
+        "selector": "area",
+        "shareFormats": true,
+        "requires": [
+          "1.1.1",
+          "1.1.2",
+          "1.1.3",
+          "1.1.4",
+          "1.1.5",
+          "1.1.6",
+          "1.1.7",
+          "1.1.8"
+        ],
+        "absenceObservation": "named-image-area",
+        "absenceRequiresComplete": true
+      },
+      "1.3.3": {
+        "selector": "input[type=\"image\"]",
+        "shareFormats": true,
+        "requires": [
+          "1.1.1",
+          "1.1.2",
+          "1.1.3",
+          "1.1.4",
+          "1.1.5",
+          "1.1.6",
+          "1.1.7",
+          "1.1.8"
+        ],
+        "absenceObservation": "named-image-button",
+        "absenceRequiresComplete": true
+      },
+      "1.3.4": {
+        "selector": "object[type^=\"image/\"]",
+        "shareFormats": true,
+        "requires": [
+          "1.1.1",
+          "1.1.2",
+          "1.1.3",
+          "1.1.4",
+          "1.1.5",
+          "1.1.6",
+          "1.1.7",
+          "1.1.8"
+        ]
+      },
+      "1.3.5": {
+        "selector": "embed[type^=\"image/\"]",
+        "shareFormats": true,
+        "requires": [
+          "1.1.1",
+          "1.1.2",
+          "1.1.3",
+          "1.1.4",
+          "1.1.5",
+          "1.1.6",
+          "1.1.7",
+          "1.1.8"
+        ]
+      },
+      "1.3.6": {
+        "selector": "svg",
+        "shareFormats": true,
+        "requires": [
+          "1.1.1",
+          "1.1.2",
+          "1.1.3",
+          "1.1.4",
+          "1.1.5",
+          "1.1.6",
+          "1.1.7",
+          "1.1.8"
+        ],
+        "absenceObservation": "named-image-svg",
+        "absenceRequiresComplete": true
+      },
+      "1.3.7": {
+        "selector": "canvas",
+        "shareFormats": true,
+        "requires": [
+          "1.1.1",
+          "1.1.2",
+          "1.1.3",
+          "1.1.4",
+          "1.1.5",
+          "1.1.6",
+          "1.1.7",
+          "1.1.8"
+        ],
+        "absenceObservation": "named-image-canvas",
+        "absenceRequiresComplete": true
+      },
+      "1.3.8": {
+        "selector": "canvas",
+        "shareFormats": true,
+        "requires": [
+          "1.1.1",
+          "1.1.2",
+          "1.1.3",
+          "1.1.4",
+          "1.1.5",
+          "1.1.6",
+          "1.1.7",
+          "1.1.8"
+        ],
+        "absenceObservation": "named-image-canvas-fallback",
+        "absenceRequiresComplete": true
+      },
+      "1.3.9": {
+        "selector": "img, svg, canvas, area, object[type^=\"image/\"], embed[type^=\"image/\"], input[type=\"image\"], [role=\"img\"], [role=\"image\"]",
+        "shareFormats": true,
+        "requires": [
+          "1.1.1",
+          "1.1.2",
+          "1.1.3",
+          "1.1.4",
+          "1.1.5",
+          "1.1.6",
+          "1.1.7",
+          "1.1.8"
+        ]
+      },
+      "1.4.1": {
+        "selector": "img",
+        "shareFormats": true
+      },
+      "1.4.2": {
+        "selector": "area",
+        "shareFormats": true
+      },
+      "1.4.3": {
+        "selector": "input[type=\"image\"]",
+        "shareFormats": true
+      },
+      "1.4.4": {
+        "selector": "object[type^=\"image/\"]",
+        "shareFormats": true
+      },
+      "1.4.5": {
+        "selector": "embed[type^=\"image/\"]",
+        "shareFormats": true
+      },
+      "1.4.6": {
+        "selector": "svg",
+        "shareFormats": true
+      },
+      "1.4.7": {
+        "selector": "canvas",
+        "shareFormats": true
+      },
+      "1.5.1": {
+        "inventory": "images",
+        "shareFormats": true
+      },
+      "1.5.2": {
+        "inventory": "images",
+        "shareFormats": true,
+        "absence": {
+          "testInventory": [
+            "1.1.3"
+          ]
+        }
+      },
+      "1.6.1": {
+        "inventory": "images",
+        "shareFormats": true,
+        "absence": {
+          "testInventory": [
+            "1.2.1"
+          ]
+        }
+      },
+      "1.6.2": {
+        "inventory": "images",
+        "shareFormats": true,
+        "absence": {
+          "testInventory": [
+            "1.2.3"
+          ]
+        }
+      },
+      "1.6.3": {
+        "inventory": "images",
+        "shareFormats": true,
+        "absence": {
+          "testInventory": [
+            "1.2.6"
+          ]
+        }
+      },
+      "1.6.4": {
+        "inventory": "images",
+        "shareFormats": true,
+        "absence": {
+          "testInventory": [
+            "1.1.3"
+          ]
+        }
+      },
+      "1.6.5": {
+        "inventory": "images",
+        "shareFormats": true,
+        "absence": {
+          "testInventory": [
+            "1.1.5"
+          ]
+        }
+      },
+      "1.6.6": {
+        "inventory": "images",
+        "shareFormats": true,
+        "absence": {
+          "testInventory": [
+            "1.1.5"
+          ]
+        }
+      },
+      "1.6.7": {
+        "inventory": "images",
+        "shareFormats": true,
+        "absence": {
+          "testInventory": [
+            "1.1.8"
+          ]
+        }
+      },
+      "1.6.8": {
+        "inventory": "images",
+        "shareFormats": true,
+        "absence": {
+          "testInventory": [
+            "1.1.8"
+          ]
+        }
+      },
+      "1.6.9": {
+        "inventory": "images",
+        "shareFormats": true
+      },
+      "1.6.10": {
+        "inventory": "images",
+        "shareFormats": true
+      },
+      "1.7.1": {
+        "inventory": "images",
+        "shareFormats": true,
+        "absence": {
+          "testInventory": [
+            "1.2.1"
+          ]
+        },
+        "requires": [
+          "1.6.1",
+          "1.6.2",
+          "1.6.3",
+          "1.6.4",
+          "1.6.5",
+          "1.6.6",
+          "1.6.7",
+          "1.6.8",
+          "1.6.9",
+          "1.6.10"
+        ]
+      },
+      "1.7.2": {
+        "inventory": "images",
+        "shareFormats": true,
+        "absence": {
+          "testInventory": [
+            "1.1.3"
+          ]
+        },
+        "requires": [
+          "1.6.1",
+          "1.6.2",
+          "1.6.3",
+          "1.6.4",
+          "1.6.5",
+          "1.6.6",
+          "1.6.7",
+          "1.6.8",
+          "1.6.9",
+          "1.6.10"
+        ]
+      },
+      "1.7.3": {
+        "inventory": "images",
+        "shareFormats": true,
+        "absence": {
+          "testInventory": [
+            "1.2.3"
+          ]
+        },
+        "requires": [
+          "1.6.1",
+          "1.6.2",
+          "1.6.3",
+          "1.6.4",
+          "1.6.5",
+          "1.6.6",
+          "1.6.7",
+          "1.6.8",
+          "1.6.9",
+          "1.6.10"
+        ]
+      },
+      "1.7.4": {
+        "inventory": "images",
+        "shareFormats": true,
+        "absence": {
+          "testInventory": [
+            "1.2.6"
+          ]
+        },
+        "requires": [
+          "1.6.1",
+          "1.6.2",
+          "1.6.3",
+          "1.6.4",
+          "1.6.5",
+          "1.6.6",
+          "1.6.7",
+          "1.6.8",
+          "1.6.9",
+          "1.6.10"
+        ]
+      },
+      "1.7.5": {
+        "inventory": "images",
+        "shareFormats": true,
+        "absence": {
+          "testInventory": [
+            "1.1.5"
+          ]
+        },
+        "requires": [
+          "1.6.1",
+          "1.6.2",
+          "1.6.3",
+          "1.6.4",
+          "1.6.5",
+          "1.6.6",
+          "1.6.7",
+          "1.6.8",
+          "1.6.9",
+          "1.6.10"
+        ]
+      },
+      "1.7.6": {
+        "inventory": "images",
+        "shareFormats": true,
+        "absence": {
+          "testInventory": [
+            "1.1.8"
+          ]
+        },
+        "requires": [
+          "1.6.1",
+          "1.6.2",
+          "1.6.3",
+          "1.6.4",
+          "1.6.5",
+          "1.6.6",
+          "1.6.7",
+          "1.6.8",
+          "1.6.9",
+          "1.6.10"
+        ]
+      },
+      "1.8.1": {
+        "inventory": "images",
+        "absence": {
+          "testInventory": [
+            "1.1.1"
+          ]
+        }
+      },
+      "1.8.2": {
+        "inventory": "images",
+        "absence": {
+          "testInventory": [
+            "1.1.3"
+          ]
+        }
+      },
+      "1.8.3": {
+        "inventory": "images",
+        "absence": {
+          "testInventory": [
+            "1.2.3"
+          ]
+        }
+      },
+      "1.8.4": {
+        "inventory": "images",
+        "absence": {
+          "testInventory": [
+            "1.2.6"
+          ]
+        }
+      },
+      "1.8.5": {
+        "inventory": "images",
+        "absence": {
+          "testInventory": [
+            "1.1.8"
+          ]
+        }
+      },
+      "1.8.6": {
+        "inventory": "images",
+        "absence": {
+          "testInventory": [
+            "1.1.5"
+          ]
+        }
+      },
+      "1.9.1": {
+        "inventory": "images",
+        "absence": {
+          "testInventory": [
+            "1.1.1",
+            "1.1.3"
+          ]
+        }
+      },
+      "1.9.2": {
+        "inventory": "images",
+        "absence": {
+          "testInventory": [
+            "1.2.3"
+          ]
+        }
+      },
+      "1.9.3": {
+        "inventory": "images",
+        "absence": {
+          "testInventory": [
+            "1.2.6"
+          ]
+        }
+      },
+      "1.9.4": {
+        "inventory": "images",
+        "absence": {
+          "testInventory": [
+            "1.1.5"
+          ]
+        }
+      },
+      "1.9.5": {
+        "inventory": "images",
+        "absence": {
+          "testInventory": [
+            "1.1.8"
+          ]
+        }
+      },
+      "2.1.1": {
+        "inventory": "frames",
+        "shareFormats": true
+      },
+      "2.2.1": {
+        "inventory": "frames",
+        "shareFormats": true,
+        "requires": [
+          "2.1.1"
+        ],
+        "requiresExisting": {
+          "observation": "frame-title",
+          "scope": "document"
+        }
+      },
+      "4.1.1": {
+        "inventory": "temporalMedia"
+      },
+      "4.1.2": {
+        "inventory": "temporalMedia"
+      },
+      "4.1.3": {
+        "inventory": "temporalMedia"
+      },
+      "4.2.1": {
+        "inventory": "temporalMedia",
+        "requires": [
+          "4.1.1",
+          "4.1.2",
+          "4.1.3"
+        ]
+      },
+      "4.2.2": {
+        "inventory": "temporalMedia",
+        "requires": [
+          "4.1.1",
+          "4.1.2",
+          "4.1.3"
+        ]
+      },
+      "4.2.3": {
+        "inventory": "temporalMedia",
+        "requires": [
+          "4.1.1",
+          "4.1.2",
+          "4.1.3"
+        ]
+      },
+      "4.3.1": {
+        "inventory": "temporalMedia"
+      },
+      "4.3.2": {
+        "inventory": "temporalMedia"
+      },
+      "4.4.1": {
+        "inventory": "temporalMedia",
+        "requires": [
+          "4.3.1",
+          "4.3.2"
+        ]
+      },
+      "4.5.1": {
+        "inventory": "temporalMedia"
+      },
+      "4.5.2": {
+        "inventory": "temporalMedia"
+      },
+      "4.6.1": {
+        "inventory": "temporalMedia",
+        "requires": [
+          "4.5.1",
+          "4.5.2"
+        ]
+      },
+      "4.6.2": {
+        "inventory": "temporalMedia",
+        "requires": [
+          "4.5.1",
+          "4.5.2"
+        ]
+      },
+      "4.7.1": {
+        "inventory": "temporalMedia"
+      },
+      "4.8.1": {
+        "inventory": "nonTemporalMedia"
+      },
+      "4.8.2": {
+        "inventory": "nonTemporalMedia"
+      },
+      "4.9.1": {
+        "inventory": "nonTemporalMedia",
+        "requires": [
+          "4.8.1",
+          "4.8.2"
+        ]
+      },
+      "4.10.1": {
+        "reviewObservations": [
+          "autoplay-sound"
+        ]
+      },
+      "4.11.1": {
+        "inventory": "temporalMedia"
+      },
+      "4.11.2": {
+        "inventory": "temporalMedia"
+      },
+      "4.11.3": {
+        "inventory": "temporalMedia"
+      },
+      "4.12.1": {
+        "inventory": "nonTemporalMedia"
+      },
+      "4.12.2": {
+        "inventory": "nonTemporalMedia"
+      },
+      "5.1.1": {
+        "inventory": "tables",
+        "shareFormats": true,
+        "observation": "complex-table-summary",
+        "diagnostics": [
+          "tableClassification"
+        ]
+      },
+      "5.2.1": {
+        "inventory": "tables",
+        "shareFormats": true,
+        "absenceObservation": "complex-table-summary-exists",
+        "absenceRequiresComplete": true,
+        "requires": [
+          "5.1.1"
+        ]
+      },
+      "5.3.1": {
+        "inventory": "tables",
+        "shareFormats": true
+      },
+      "5.4.1": {
+        "inventory": "tables",
+        "shareFormats": true,
+        "observation": "table-title-association"
+      },
+      "5.5.1": {
+        "inventory": "tables",
+        "shareFormats": true,
+        "absenceObservation": "table-title-exists",
+        "absenceRequiresComplete": true,
+        "requires": [
+          "5.4.1"
+        ]
+      },
+      "5.6.1": {
+        "inventory": "tables",
+        "shareFormats": true
+      },
+      "5.6.2": {
+        "inventory": "tables",
+        "shareFormats": true
+      },
+      "5.6.3": {
+        "inventory": "tables",
+        "shareFormats": true
+      },
+      "5.6.4": {
+        "inventory": "tables",
+        "shareFormats": true
+      },
+      "5.7.1": {
+        "inventory": "tables",
+        "shareFormats": true,
+        "observation": "whole-table-header"
+      },
+      "5.7.2": {
+        "inventory": "tables",
+        "shareFormats": true,
+        "observation": "table-header-scope"
+      },
+      "5.7.3": {
+        "inventory": "tables",
+        "shareFormats": true,
+        "observation": "partial-table-header",
+        "observationCoverage": "partial"
+      },
+      "5.7.4": {
+        "inventory": "tables",
+        "shareFormats": true,
+        "observation": "table-cell-headers"
+      },
+      "5.7.5": {
+        "inventory": "tables",
+        "shareFormats": true,
+        "observation": "table-header-role"
+      },
+      "5.8.1": {
+        "inventory": "tables",
+        "shareFormats": true,
+        "observation": "layout-table-markup"
+      },
+      "11.1.1": {
+        "shareFormats": true,
+        "observation": "field-label",
+        "reviewSelector": "form, input, select, textarea, button, label, legend, fieldset, [role=\"button\"], [role=\"textbox\"], [role=\"combobox\"]"
+      },
+      "11.1.2": {
+        "shareFormats": true,
+        "observation": "label-association",
+        "reviewSelector": "form, input, select, textarea, button, label, legend, fieldset, [role=\"button\"], [role=\"textbox\"], [role=\"combobox\"]"
+      },
+      "11.1.3": {
+        "inventory": "forms",
+        "shareFormats": true,
+        "selector": "input:not([type=\"hidden\"]):not([type=\"submit\"]):not([type=\"reset\"]):not([type=\"button\"]):not([type=\"image\"]), select, textarea, [role~=\"textbox\"], [role~=\"combobox\"], [role~=\"listbox\"], [role~=\"searchbox\"], [role~=\"spinbutton\"], [role~=\"slider\"], [role~=\"checkbox\"], [role~=\"radio\"], [role~=\"switch\"], [contenteditable]:not([contenteditable=\"false\"])"
+      },
+      "11.2.1": {
+        "inventory": "forms",
+        "shareFormats": true,
+        "requires": [
+          "11.1.1",
+          "11.1.2",
+          "11.1.3"
+        ],
+        "selector": "label"
+      },
+      "11.2.2": {
+        "inventory": "forms",
+        "shareFormats": true,
+        "requires": [
+          "11.1.1",
+          "11.1.2",
+          "11.1.3"
+        ],
+        "selector": "input:not([type=\"hidden\"])[title], select[title], textarea[title], [role=\"textbox\"][title], [role=\"combobox\"][title], [role=\"listbox\"][title], [role=\"searchbox\"][title], [role=\"spinbutton\"][title], [role=\"slider\"][title], [role=\"checkbox\"][title], [role=\"radio\"][title], [role=\"switch\"][title]"
+      },
+      "11.2.3": {
+        "inventory": "forms",
+        "shareFormats": true,
+        "requires": [
+          "11.1.1",
+          "11.1.2",
+          "11.1.3"
+        ],
+        "selector": "input:not([type=\"hidden\"])[aria-label], select[aria-label], textarea[aria-label], [role=\"textbox\"][aria-label], [role=\"combobox\"][aria-label], [role=\"listbox\"][aria-label], [role=\"searchbox\"][aria-label], [role=\"spinbutton\"][aria-label], [role=\"slider\"][aria-label], [role=\"checkbox\"][aria-label], [role=\"radio\"][aria-label], [role=\"switch\"][aria-label]"
+      },
+      "11.2.4": {
+        "inventory": "forms",
+        "shareFormats": true,
+        "requires": [
+          "11.1.1",
+          "11.1.2",
+          "11.1.3"
+        ],
+        "selector": "input:not([type=\"hidden\"])[aria-labelledby], select[aria-labelledby], textarea[aria-labelledby], [role=\"textbox\"][aria-labelledby], [role=\"combobox\"][aria-labelledby], [role=\"listbox\"][aria-labelledby], [role=\"searchbox\"][aria-labelledby], [role=\"spinbutton\"][aria-labelledby], [role=\"slider\"][aria-labelledby], [role=\"checkbox\"][aria-labelledby], [role=\"radio\"][aria-labelledby], [role=\"switch\"][aria-labelledby]"
+      },
+      "11.2.5": {
+        "inventory": "forms",
+        "shareFormats": true,
+        "observation": "visible-field-name",
+        "pragmatic": true,
+        "requires": [
+          "11.1.1",
+          "11.1.2",
+          "11.1.3"
+        ]
+      },
+      "11.2.6": {
+        "inventory": "forms",
+        "shareFormats": true,
+        "requires": [
+          "11.1.1",
+          "11.1.2",
+          "11.1.3"
+        ],
+        "selector": "input:not([type=\"hidden\"]):not([type=\"submit\"]):not([type=\"reset\"]):not([type=\"button\"]):not([type=\"image\"]), select, textarea, [role~=\"textbox\"], [role~=\"combobox\"], [role~=\"listbox\"], [role~=\"searchbox\"], [role~=\"spinbutton\"], [role~=\"slider\"], [role~=\"checkbox\"], [role~=\"radio\"], [role~=\"switch\"], [contenteditable]:not([contenteditable=\"false\"])"
+      },
+      "11.3.1": {
+        "inventory": "forms",
+        "shareFormats": true,
+        "selector": "input:not([type=\"hidden\"]):not([type=\"submit\"]):not([type=\"reset\"]):not([type=\"button\"]):not([type=\"image\"]), select, textarea, [role~=\"textbox\"], [role~=\"combobox\"], [role~=\"listbox\"], [role~=\"searchbox\"], [role~=\"spinbutton\"], [role~=\"slider\"], [role~=\"checkbox\"], [role~=\"radio\"], [role~=\"switch\"], [contenteditable]:not([contenteditable=\"false\"])"
+      },
+      "11.3.2": {
+        "inventory": "forms",
+        "shareFormats": true,
+        "selector": "input:not([type=\"hidden\"]):not([type=\"submit\"]):not([type=\"reset\"]):not([type=\"button\"]):not([type=\"image\"]), select, textarea, [role~=\"textbox\"], [role~=\"combobox\"], [role~=\"listbox\"], [role~=\"searchbox\"], [role~=\"spinbutton\"], [role~=\"slider\"], [role~=\"checkbox\"], [role~=\"radio\"], [role~=\"switch\"], [contenteditable]:not([contenteditable=\"false\"])"
+      },
+      "11.4.1": {
+        "inventory": "forms",
+        "shareFormats": true,
+        "selector": "input:not([type=\"hidden\"]):not([type=\"submit\"]):not([type=\"reset\"]):not([type=\"button\"]):not([type=\"image\"]), select, textarea, [role~=\"textbox\"], [role~=\"combobox\"], [role~=\"listbox\"], [role~=\"searchbox\"], [role~=\"spinbutton\"], [role~=\"slider\"], [role~=\"checkbox\"], [role~=\"radio\"], [role~=\"switch\"], [contenteditable]:not([contenteditable=\"false\"])"
+      },
+      "11.4.2": {
+        "inventory": "forms",
+        "shareFormats": true,
+        "selector": "input:not([type=\"hidden\"]):not([type=\"submit\"]):not([type=\"reset\"]):not([type=\"button\"]):not([type=\"image\"]), select, textarea, [role~=\"textbox\"], [role~=\"combobox\"], [role~=\"listbox\"], [role~=\"searchbox\"], [role~=\"spinbutton\"], [role~=\"slider\"], [role~=\"checkbox\"], [role~=\"radio\"], [role~=\"switch\"], [contenteditable]:not([contenteditable=\"false\"])"
+      },
+      "11.4.3": {
+        "inventory": "forms",
+        "shareFormats": true,
+        "selector": "input:not([type=\"hidden\"]):not([type=\"submit\"]):not([type=\"reset\"]):not([type=\"button\"]):not([type=\"image\"]), select, textarea, [role~=\"textbox\"], [role~=\"combobox\"], [role~=\"listbox\"], [role~=\"searchbox\"], [role~=\"spinbutton\"], [role~=\"slider\"], [role~=\"checkbox\"], [role~=\"radio\"], [role~=\"switch\"], [contenteditable]:not([contenteditable=\"false\"])"
+      },
+      "11.5.1": {
+        "inventory": "forms",
+        "shareFormats": true,
+        "observation": "radio-grouping",
+        "pragmatic": true
+      },
+      "11.6.1": {
+        "inventory": "forms",
+        "shareFormats": true,
+        "observation": "group-legend-name",
+        "pragmatic": true,
+        "requires": [
+          "11.5.1"
+        ]
+      },
+      "11.7.1": {
+        "inventory": "forms",
+        "shareFormats": true,
+        "requires": [
+          "11.5.1"
+        ],
+        "selector": "fieldset > legend, [role=\"group\"], [role=\"radiogroup\"]"
+      },
+      "11.8.1": {
+        "inventory": "forms",
+        "shareFormats": true,
+        "selector": "select, [role~=\"listbox\"], [role~=\"combobox\"]"
+      },
+      "11.8.2": {
+        "shareFormats": true,
+        "observation": "option-group-label",
+        "reviewSelector": "form, input, select, textarea, button, label, legend, fieldset, [role=\"button\"], [role=\"textbox\"], [role=\"combobox\"]"
+      },
+      "11.8.3": {
+        "inventory": "forms",
+        "shareFormats": true,
+        "selector": "select optgroup[label]"
+      },
+      "11.9.1": {
+        "inventory": "forms",
+        "shareFormats": true,
+        "selector": "button, input[type=\"submit\"], input[type=\"reset\"], input[type=\"button\"], input[type=\"image\"], [role~=\"button\"]"
+      },
+      "11.9.2": {
+        "inventory": "forms",
+        "shareFormats": true,
+        "observation": "visible-button-name",
+        "pragmatic": true
+      },
+      "11.10.1": {
+        "inventory": "forms",
+        "shareFormats": true,
+        "selector": "input:not([type=\"hidden\"]):not([type=\"submit\"]):not([type=\"reset\"]):not([type=\"button\"]):not([type=\"image\"]), select, textarea, [role~=\"textbox\"], [role~=\"combobox\"], [role~=\"listbox\"], [role~=\"searchbox\"], [role~=\"spinbutton\"], [role~=\"slider\"], [role~=\"checkbox\"], [role~=\"radio\"], [role~=\"switch\"], [contenteditable]:not([contenteditable=\"false\"])"
+      },
+      "11.10.2": {
+        "inventory": "forms",
+        "shareFormats": true,
+        "selector": "input:not([type=\"hidden\"]):not([type=\"submit\"]):not([type=\"reset\"]):not([type=\"button\"]):not([type=\"image\"]), select, textarea, [role~=\"textbox\"], [role~=\"combobox\"], [role~=\"listbox\"], [role~=\"searchbox\"], [role~=\"spinbutton\"], [role~=\"slider\"], [role~=\"checkbox\"], [role~=\"radio\"], [role~=\"switch\"], [contenteditable]:not([contenteditable=\"false\"])"
+      },
+      "11.10.3": {
+        "inventory": "forms",
+        "shareFormats": true,
+        "selector": "input:not([type=\"hidden\"]):not([type=\"submit\"]):not([type=\"reset\"]):not([type=\"button\"]):not([type=\"image\"]), select, textarea, [role~=\"textbox\"], [role~=\"combobox\"], [role~=\"listbox\"], [role~=\"searchbox\"], [role~=\"spinbutton\"], [role~=\"slider\"], [role~=\"checkbox\"], [role~=\"radio\"], [role~=\"switch\"], [contenteditable]:not([contenteditable=\"false\"])"
+      },
+      "11.10.4": {
+        "inventory": "forms",
+        "shareFormats": true,
+        "selector": "input:not([type=\"hidden\"]):not([type=\"submit\"]):not([type=\"reset\"]):not([type=\"button\"]):not([type=\"image\"]), select, textarea, [role~=\"textbox\"], [role~=\"combobox\"], [role~=\"listbox\"], [role~=\"searchbox\"], [role~=\"spinbutton\"], [role~=\"slider\"], [role~=\"checkbox\"], [role~=\"radio\"], [role~=\"switch\"], [contenteditable]:not([contenteditable=\"false\"])"
+      },
+      "11.10.5": {
+        "inventory": "forms",
+        "shareFormats": true,
+        "selector": "input:not([type=\"hidden\"]):not([type=\"submit\"]):not([type=\"reset\"]):not([type=\"button\"]):not([type=\"image\"]), select, textarea, [role~=\"textbox\"], [role~=\"combobox\"], [role~=\"listbox\"], [role~=\"searchbox\"], [role~=\"spinbutton\"], [role~=\"slider\"], [role~=\"checkbox\"], [role~=\"radio\"], [role~=\"switch\"], [contenteditable]:not([contenteditable=\"false\"])"
+      },
+      "11.10.6": {
+        "inventory": "forms",
+        "shareFormats": true,
+        "selector": "input:not([type=\"hidden\"]):not([type=\"submit\"]):not([type=\"reset\"]):not([type=\"button\"]):not([type=\"image\"]), select, textarea, [role~=\"textbox\"], [role~=\"combobox\"], [role~=\"listbox\"], [role~=\"searchbox\"], [role~=\"spinbutton\"], [role~=\"slider\"], [role~=\"checkbox\"], [role~=\"radio\"], [role~=\"switch\"], [contenteditable]:not([contenteditable=\"false\"])"
+      },
+      "11.10.7": {
+        "inventory": "forms",
+        "shareFormats": true,
+        "selector": "input:not([type=\"hidden\"]):not([type=\"submit\"]):not([type=\"reset\"]):not([type=\"button\"]):not([type=\"image\"]), select, textarea, [role~=\"textbox\"], [role~=\"combobox\"], [role~=\"listbox\"], [role~=\"searchbox\"], [role~=\"spinbutton\"], [role~=\"slider\"], [role~=\"checkbox\"], [role~=\"radio\"], [role~=\"switch\"], [contenteditable]:not([contenteditable=\"false\"])"
+      },
+      "11.11.1": {
+        "inventory": "forms",
+        "shareFormats": true,
+        "selector": "input:not([type=\"hidden\"]):not([type=\"submit\"]):not([type=\"reset\"]):not([type=\"button\"]):not([type=\"image\"]), select, textarea, [role~=\"textbox\"], [role~=\"combobox\"], [role~=\"listbox\"], [role~=\"searchbox\"], [role~=\"spinbutton\"], [role~=\"slider\"], [role~=\"checkbox\"], [role~=\"radio\"], [role~=\"switch\"], [contenteditable]:not([contenteditable=\"false\"])"
+      },
+      "11.11.2": {
+        "inventory": "forms",
+        "shareFormats": true,
+        "selector": "input:not([type=\"hidden\"]):not([type=\"submit\"]):not([type=\"reset\"]):not([type=\"button\"]):not([type=\"image\"]), select, textarea, [role~=\"textbox\"], [role~=\"combobox\"], [role~=\"listbox\"], [role~=\"searchbox\"], [role~=\"spinbutton\"], [role~=\"slider\"], [role~=\"checkbox\"], [role~=\"radio\"], [role~=\"switch\"], [contenteditable]:not([contenteditable=\"false\"])"
+      },
+      "11.12.1": {
+        "inventory": "forms",
+        "shareFormats": true
+      },
+      "11.12.2": {
+        "inventory": "forms",
+        "shareFormats": true
+      },
+      "11.13.1": {
+        "inventory": "forms",
+        "shareFormats": true,
+        "selector": "input:not([type=\"hidden\"]):not([type=\"submit\"]):not([type=\"reset\"]):not([type=\"button\"]):not([type=\"image\"]), select, textarea, [role~=\"textbox\"], [role~=\"combobox\"], [role~=\"listbox\"], [role~=\"searchbox\"], [role~=\"spinbutton\"], [role~=\"slider\"], [role~=\"checkbox\"], [role~=\"radio\"], [role~=\"switch\"], [contenteditable]:not([contenteditable=\"false\"])"
+      },
+      "8.3.1": {
+        "shareFormats": true,
+        "reviewSelector": "@language",
+        "nativeChecks": [
+          "root-language-presence"
+        ]
+      },
+      "8.4.1": {
+        "shareFormats": true,
+        "reviewSelector": "@language",
+        "requires": [
+          "8.3.1"
+        ],
+        "requiresExisting": {
+          "observation": "document-language",
+          "scope": "document"
+        }
+      },
+      "8.5.1": {
+        "shareFormats": true,
+        "reviewSelector": "title",
+        "nativeChecks": [
+          "title-presence"
+        ]
+      },
+      "8.6.1": {
+        "shareFormats": true,
+        "reviewSelector": "title",
+        "requires": [
+          "8.5.1"
+        ],
+        "requiresExisting": {
+          "observation": "document-title",
+          "scope": "document"
+        }
+      },
+      "3.1.5": {
+        "absence": {
+          "inventory": [
+            "temporalMedia"
+          ]
+        }
+      },
+      "10.9.3": {
+        "absence": {
+          "inventory": [
+            "temporalMedia"
+          ]
+        }
+      },
+      "10.10.3": {
+        "absence": {
+          "inventory": [
+            "temporalMedia"
+          ]
+        },
+        "requires": [
+          "10.9.1",
+          "10.9.2",
+          "10.9.3",
+          "10.9.4"
+        ]
+      },
+      "3.1.6": {
+        "absence": {
+          "inventory": [
+            "nonTemporalMedia"
+          ]
+        }
+      },
+      "10.9.4": {
+        "absence": {
+          "inventory": [
+            "nonTemporalMedia"
+          ]
+        }
+      },
+      "10.10.4": {
+        "absence": {
+          "inventory": [
+            "nonTemporalMedia"
+          ]
+        },
+        "requires": [
+          "10.9.1",
+          "10.9.2",
+          "10.9.3",
+          "10.9.4"
+        ]
+      },
+      "4.13.1": {
+        "absence": {
+          "inventory": [
+            "temporalMedia",
+            "nonTemporalMedia"
+          ]
+        }
+      },
+      "4.13.2": {
+        "absence": {
+          "inventory": [
+            "temporalMedia",
+            "nonTemporalMedia"
+          ]
+        }
+      },
+      "8.2.1": {
+        "failureObservation": "duplicate-id"
+      },
+      "13.1.2": {
+        "absenceObservation": "timed-refresh"
+      },
+      "10.1.1": {
+        "observation": "presentation-tags-complete",
+        "emptyStatus": "conform"
+      },
+      "10.1.2": {
+        "observation": "presentation-attributes-complete",
+        "emptyStatus": "conform"
+      },
+      "8.1.1": {
+        "nativeChecks": [
+          "doctype-presence"
+        ]
+      },
+      "8.1.2": {
+        "nativeChecks": [
+          "html5-source-doctype"
+        ]
+      },
+      "8.1.3": {
+        "nativeChecks": [
+          "html5-source-doctype"
+        ]
+      },
+      "6.2.1": {
+        "nativeChecks": [
+          "axe-link-name"
+        ]
+      },
+      "9.2.1": {
+        "observation": "document-region-structure",
+        "observationCoverage": "partial"
+      },
+      "10.5.1": {
+        "observation": "declared-text-background"
+      },
+      "10.5.2": {
+        "observation": "declared-background-text"
+      },
+      "10.5.3": {
+        "observation": "declared-image-background"
+      },
+      "12.6.1": {
+        "observation": "region-access"
+      },
+      "8.10.2": {
+        "failureObservation": "invalid-text-direction"
+      },
+      "12.7.1": {
+        "nativeChecks": [
+          "functional-skip-link"
+        ]
+      },
+      "12.7.2": {
+        "nativeChecks": [
+          "consistent-skip-link"
+        ]
+      },
+      "13.2.1": {
+        "nativeChecks": [
+          "window-opening"
+        ]
+      },
+      "9.1.1": {
+        "diagnostics": [
+          "headings"
+        ]
+      },
+      "9.1.2": {
+        "diagnostics": [
+          "headings"
+        ],
+        "observation": "heading-name",
+        "observationCoverage": "partial"
+      },
+      "9.1.3": {
+        "diagnostics": [
+          "headings"
+        ]
+      },
+      "9.3.1": {
+        "diagnostics": [
+          "lists"
+        ]
+      },
+      "9.3.2": {
+        "diagnostics": [
+          "lists"
+        ]
+      },
+      "9.3.3": {
+        "diagnostics": [
+          "lists"
+        ]
+      },
+      "9.4.1": {
+        "diagnostics": [
+          "quotations"
+        ]
+      },
+      "9.4.2": {
+        "diagnostics": [
+          "quotations"
+        ]
+      },
+      "10.7.1": {
+        "diagnostics": [
+          "focus"
+        ],
+        "observation": "focus-appearance",
+        "suspectRequiresReview": true,
+        "pragmatic": true
+      },
+      "10.11.1": {
+        "diagnostics": [
+          "reflow"
+        ],
+        "observation": "reflow-layout",
+        "suspectRequiresReview": true,
+        "pragmatic": true,
+        "emptyStatus": "conform"
+      },
+      "10.11.2": {
+        "diagnostics": [
+          "reflow"
+        ]
+      },
+      "10.12.1": {
+        "diagnostics": [
+          "spacing"
+        ],
+        "observation": "text-spacing-layout",
+        "suspectRequiresReview": true,
+        "pragmatic": true
+      },
+      "12.8.1": {
+        "diagnostics": [
+          "tabOrder"
+        ]
+      },
+      "12.8.2": {
+        "diagnostics": [
+          "tabOrder"
+        ]
+      },
+      "12.9.1": {
+        "diagnostics": [
+          "keyboard"
+        ]
+      },
+      "12.10.1": {
+        "diagnostics": [
+          "shortcuts"
+        ]
+      },
+      "13.11.1": {
+        "diagnostics": [
+          "pointer"
+        ],
+        "nativeChecks": [
+          "native-pointer-release"
+        ]
+      },
+      "3.1.1": {
+        "reviewObservations": [
+          "color-information-review"
+        ]
+      },
+      "3.1.2": {
+        "reviewObservations": [
+          "color-information-review"
+        ]
+      },
+      "3.1.3": {
+        "reviewObservations": [
+          "color-information-review"
+        ]
+      },
+      "3.1.4": {
+        "reviewObservations": [
+          "color-information-review"
+        ]
+      },
+      "3.2.1": {
+        "reviewObservations": [
+          "text-contrast-review"
+        ]
+      },
+      "3.2.2": {
+        "reviewObservations": [
+          "text-contrast-review"
+        ]
+      },
+      "3.2.3": {
+        "reviewObservations": [
+          "text-contrast-review"
+        ]
+      },
+      "3.2.4": {
+        "reviewObservations": [
+          "text-contrast-review"
+        ]
+      },
+      "3.2.5": {
+        "reviewObservations": [
+          "text-contrast-review"
+        ]
+      },
+      "3.3.1": {
+        "reviewObservations": [
+          "nontext-contrast-review",
+          "interface-border-contrast"
+        ],
+        "failureObservation": "icon-control-contrast",
+        "pragmatic": true
+      },
+      "3.3.2": {
+        "reviewObservations": [
+          "nontext-contrast-review"
+        ]
+      },
+      "3.3.3": {
+        "reviewObservations": [
+          "nontext-contrast-review"
+        ]
+      },
+      "3.3.4": {
+        "reviewObservations": [
+          "nontext-contrast-review"
+        ]
+      },
+      "6.1.1": {
+        "reviewObservations": [
+          "link-purpose-review",
+          "visible-link-name"
+        ],
+        "selector": "a[href], area[href], [role~=\"link\"]"
+      },
+      "6.1.2": {
+        "reviewObservations": [
+          "link-purpose-review",
+          "visible-link-name"
+        ],
+        "selector": "a[href], area[href], [role~=\"link\"]"
+      },
+      "6.1.3": {
+        "reviewObservations": [
+          "link-purpose-review",
+          "visible-link-name"
+        ],
+        "selector": "a[href], area[href], [role~=\"link\"]"
+      },
+      "6.1.4": {
+        "reviewObservations": [
+          "link-purpose-review",
+          "visible-link-name"
+        ],
+        "selector": "svg"
+      },
+      "6.1.5": {
+        "reviewObservations": [
+          "link-purpose-review",
+          "visible-link-name"
+        ],
+        "observation": "visible-link-name",
+        "suspectRequiresReview": true,
+        "selector": "a[href], area[href], [role~=\"link\"]"
+      },
+      "7.1.1": {
+        "reviewObservations": [
+          "interactive-semantics"
+        ]
+      },
+      "7.1.2": {
+        "reviewObservations": [
+          "interactive-semantics"
+        ]
+      },
+      "7.1.3": {
+        "reviewObservations": [
+          "interactive-semantics"
+        ]
+      },
+      "7.2.1": {
+        "reviewObservations": [
+          "alternative-script-review"
+        ]
+      },
+      "7.2.2": {
+        "reviewObservations": [
+          "alternative-script-review"
+        ]
+      },
+      "7.3.1": {
+        "reviewObservations": [
+          "mouse-only-handler"
+        ]
+      },
+      "7.3.2": {
+        "reviewObservations": [
+          "mouse-only-handler"
+        ]
+      },
+      "7.4.1": {
+        "reviewObservations": [
+          "context-change-review"
+        ]
+      },
+      "7.5.1": {
+        "reviewObservations": [
+          "status-message-review"
+        ]
+      },
+      "7.5.2": {
+        "reviewObservations": [
+          "status-message-review"
+        ]
+      },
+      "7.5.3": {
+        "reviewObservations": [
+          "status-message-review"
+        ]
+      },
+      "8.7.1": {
+        "reviewObservations": [
+          "language-change-review"
+        ]
+      },
+      "8.8.1": {
+        "reviewObservations": [
+          "language-change-review"
+        ],
+        "selector": "[lang]:not(html), [xml\\:lang]:not(html)",
+        "requires": [
+          "8.7.1"
+        ]
+      },
+      "8.9.1": {
+        "reviewObservations": [
+          "presentation-markup",
+          "presentation-only-elements"
+        ],
+        "failureObservation": "presentation-only-elements"
+      },
+      "8.10.1": {
+        "reviewObservations": [
+          "text-direction"
+        ]
+      },
+      "10.1.3": {
+        "reviewObservations": [
+          "spacing-layout-review"
+        ]
+      },
+      "10.2.1": {
+        "reviewObservations": [
+          "css-generated-content"
+        ]
+      },
+      "10.3.1": {
+        "reviewObservations": [
+          "reading-order-review"
+        ]
+      },
+      "10.4.1": {
+        "reviewObservations": [
+          "text-resize-review"
+        ],
+        "observation": "text-zoom-layout",
+        "suspectRequiresReview": true,
+        "pragmatic": true
+      },
+      "10.4.2": {
+        "reviewObservations": [
+          "text-resize-review"
+        ]
+      },
+      "10.6.1": {
+        "reviewObservations": [
+          "inline-link-distinction"
+        ],
+        "observation": "inline-link-appearance",
+        "pragmatic": true
+      },
+      "10.8.1": {
+        "reviewObservations": [
+          "hidden-focusable"
+        ]
+      },
+      "10.9.1": {
+        "reviewObservations": [
+          "position-dependent-instructions-review"
+        ]
+      },
+      "10.9.2": {
+        "reviewObservations": [
+          "position-dependent-instructions-review"
+        ]
+      },
+      "10.10.1": {
+        "reviewObservations": [
+          "shape-dependent-instructions-review"
+        ],
+        "requires": [
+          "10.9.1",
+          "10.9.2",
+          "10.9.3",
+          "10.9.4"
+        ]
+      },
+      "10.10.2": {
+        "reviewObservations": [
+          "shape-dependent-instructions-review"
+        ],
+        "requires": [
+          "10.9.1",
+          "10.9.2",
+          "10.9.3",
+          "10.9.4"
+        ]
+      },
+      "10.13.1": {
+        "reviewObservations": [
+          "hover-content-review"
+        ]
+      },
+      "10.13.2": {
+        "reviewObservations": [
+          "hover-content-review"
+        ]
+      },
+      "10.13.3": {
+        "reviewObservations": [
+          "hover-content-review"
+        ]
+      },
+      "10.14.1": {
+        "reviewObservations": [
+          "hover-keyboard-review"
+        ]
+      },
+      "10.14.2": {
+        "reviewObservations": [
+          "hover-keyboard-review"
+        ]
+      },
+      "12.1.1": {
+        "reviewObservations": [
+          "navigation-systems-review"
+        ]
+      },
+      "12.2.1": {
+        "reviewObservations": [
+          "navigation-consistency-review"
+        ]
+      },
+      "12.3.1": {
+        "reviewObservations": [
+          "sitemap-review"
+        ]
+      },
+      "12.3.2": {
+        "reviewObservations": [
+          "sitemap-review"
+        ]
+      },
+      "12.3.3": {
+        "reviewObservations": [
+          "sitemap-review"
+        ]
+      },
+      "12.4.1": {
+        "reviewObservations": [
+          "sitemap-access-review"
+        ],
+        "requires": [
+          "12.3.1",
+          "12.3.2",
+          "12.3.3"
+        ]
+      },
+      "12.4.2": {
+        "reviewObservations": [
+          "sitemap-access-review"
+        ],
+        "requires": [
+          "12.3.1",
+          "12.3.2",
+          "12.3.3"
+        ]
+      },
+      "12.4.3": {
+        "reviewObservations": [
+          "sitemap-access-review"
+        ],
+        "requires": [
+          "12.3.1",
+          "12.3.2",
+          "12.3.3"
+        ]
+      },
+      "12.5.1": {
+        "reviewObservations": [
+          "search-access-review"
+        ]
+      },
+      "12.5.2": {
+        "reviewObservations": [
+          "search-access-review"
+        ]
+      },
+      "12.5.3": {
+        "reviewObservations": [
+          "search-access-review"
+        ]
+      },
+      "12.11.1": {
+        "reviewObservations": [
+          "additional-content-controls-review"
+        ]
+      },
+      "13.1.1": {
+        "reviewObservations": [
+          "timed-refresh"
+        ],
+        "observation": "refresh-delay",
+        "suspectRequiresReview": true
+      },
+      "13.1.3": {
+        "reviewObservations": [
+          "script-redirect-review"
+        ]
+      },
+      "13.1.4": {
+        "reviewObservations": [
+          "session-timeout-review"
+        ]
+      },
+      "13.3.1": {
+        "reviewObservations": [
+          "download-document-review"
+        ]
+      },
+      "13.4.1": {
+        "reviewObservations": [
+          "document-alternative-review"
+        ],
+        "requires": [
+          "13.3.1"
+        ]
+      },
+      "13.5.1": {
+        "reviewObservations": [
+          "cryptic-content-review"
+        ]
+      },
+      "13.6.1": {
+        "reviewObservations": [
+          "cryptic-alternative-review"
+        ],
+        "requires": [
+          "13.5.1"
+        ]
+      },
+      "13.7.1": {
+        "reviewObservations": [
+          "flash-animation-review"
+        ]
+      },
+      "13.7.2": {
+        "reviewObservations": [
+          "flash-animation-review"
+        ]
+      },
+      "13.7.3": {
+        "reviewObservations": [
+          "flash-animation-review"
+        ]
+      },
+      "13.8.1": {
+        "reviewObservations": [
+          "moving-content-review"
+        ]
+      },
+      "13.8.2": {
+        "reviewObservations": [
+          "moving-content-review"
+        ]
+      },
+      "13.9.1": {
+        "reviewObservations": [
+          "orientation-review"
+        ]
+      },
+      "13.10.1": {
+        "reviewObservations": [
+          "complex-gesture-review"
+        ]
+      },
+      "13.10.2": {
+        "reviewObservations": [
+          "complex-gesture-review"
+        ]
+      },
+      "13.12.1": {
+        "reviewObservations": [
+          "device-motion-review"
+        ]
+      },
+      "13.12.2": {
+        "reviewObservations": [
+          "device-motion-review"
+        ]
+      },
+      "13.12.3": {
+        "reviewObservations": [
+          "device-motion-review"
+        ]
+      }
+    },
+    "subjects": {
+      "images": "img, svg, canvas, area, object[type^=\"image/\"], embed[type^=\"image/\"], input[type=\"image\"], [role=\"img\"], [role=\"image\"]",
+      "frames": "iframe, frame",
+      "temporalMedia": "audio, video",
+      "nonTemporalMedia": "canvas, svg, object, embed",
+      "tables": "table, [role=\"table\"], [role=\"grid\"], [role=\"treegrid\"]",
+      "forms": "form, input, select, textarea, button, label, legend, fieldset, [role=\"button\"], [role=\"textbox\"], [role=\"combobox\"]"
+    }
+  },
+  "reference": {
+    "axeVersion": "4.14.1",
+    "axeRules": {
+      "1.1.2": [
+        "area-alt"
+      ],
+      "7.1.1": [
+        "aria-allowed-attr",
+        "aria-conditional-attr",
+        "aria-deprecated-role",
+        "aria-prohibited-attr",
+        "aria-required-attr",
+        "aria-roles",
+        "aria-tab-name",
+        "aria-toggle-field-name",
+        "aria-valid-attr-value",
+        "aria-valid-attr",
+        "nested-interactive"
+      ],
+      "11.9.1": [
+        "aria-command-name",
+        "button-name",
+        "input-button-name"
+      ],
+      "10.8.1": [
+        "aria-hidden-body",
+        "aria-hidden-focus"
+      ],
+      "11.1.1": [
+        "aria-input-field-name",
+        "aria-meter-name",
+        "aria-progressbar-name",
+        "label",
+        "select-name"
+      ],
+      "9.3.1": [
+        "aria-required-children",
+        "aria-required-parent",
+        "list",
+        "listitem"
+      ],
+      "11.13.1": [
+        "autocomplete-valid"
+      ],
+      "13.8.1": [
+        "blink",
+        "marquee"
+      ],
+      "12.7.1": [
+        "bypass",
+        "skip-link"
+      ],
+      "3.2.1": [
+        "color-contrast"
+      ],
+      "9.3.3": [
+        "definition-list",
+        "dlitem"
+      ],
+      "8.5.1": [
+        "document-title"
+      ],
+      "8.2.1": [
+        "duplicate-id-aria"
+      ],
+      "11.2.1": [
+        "form-field-multiple-labels"
+      ],
+      "7.3.2": [
+        "frame-focusable-content",
+        "scrollable-region-focusable"
+      ],
+      "2.2.1": [
+        "frame-title-unique"
+      ],
+      "2.1.1": [
+        "frame-title"
+      ],
+      "8.3.1": [
+        "html-has-lang",
+        "html-xml-lang-mismatch"
+      ],
+      "8.4.1": [
+        "html-lang-valid"
+      ],
+      "1.1.1": [
+        "image-alt",
+        "role-img-alt"
+      ],
+      "1.1.3": [
+        "input-image-alt"
+      ],
+      "6.1.5": [
+        "label-content-name-mismatch"
+      ],
+      "10.6.1": [
+        "link-in-text-block"
+      ],
+      "6.2.1": [
+        "link-name"
+      ],
+      "13.1.2": [
+        "meta-refresh"
+      ],
+      "10.4.2": [
+        "meta-viewport"
+      ],
+      "4.10.1": [
+        "no-autoplay-audio"
+      ],
+      "1.1.6": [
+        "object-alt"
+      ],
+      "9.2.1": [
+        "region"
+      ],
+      "1.1.4": [
+        "server-side-image-map"
+      ],
+      "1.1.5": [
+        "svg-img-alt"
+      ],
+      "5.2.1": [
+        "table-duplicate-name"
+      ],
+      "5.7.4": [
+        "td-headers-attr"
+      ],
+      "5.7.1": [
+        "th-has-data-cells"
+      ],
+      "8.8.1": [
+        "valid-lang"
+      ],
+      "4.3.1": [
+        "video-caption"
+      ]
+    },
+    "tests": {
+      "1.1.1": {
+        "manual": "images"
+      },
+      "1.1.2": {
+        "manual": "images"
+      },
+      "1.1.3": {
+        "manual": "images"
+      },
+      "1.1.4": {
+        "manual": "images"
+      },
+      "1.1.5": {
+        "manual": "images",
+        "planned": "svg"
+      },
+      "1.1.6": {
+        "manual": "images"
+      },
+      "1.1.7": {
+        "manual": "images"
+      },
+      "1.1.8": {
+        "manual": "images"
+      },
+      "1.2.1": {
+        "manual": "images"
+      },
+      "1.2.2": {
+        "manual": "images"
+      },
+      "1.2.3": {
+        "manual": "images"
+      },
+      "1.2.4": {
+        "manual": "images"
+      },
+      "1.2.5": {
+        "manual": "images"
+      },
+      "1.2.6": {
+        "manual": "images"
+      },
+      "1.3.1": {
+        "manual": "images"
+      },
+      "1.3.2": {
+        "manual": "images"
+      },
+      "1.3.3": {
+        "manual": "images"
+      },
+      "1.3.4": {
+        "manual": "images"
+      },
+      "1.3.5": {
+        "manual": "images"
+      },
+      "1.3.6": {
+        "manual": "images"
+      },
+      "1.3.7": {
+        "manual": "images"
+      },
+      "1.3.8": {
+        "manual": "images"
+      },
+      "1.3.9": {
+        "manual": "images"
+      },
+      "1.4.1": {
+        "manual": "images"
+      },
+      "1.4.2": {
+        "manual": "images"
+      },
+      "1.4.3": {
+        "manual": "images"
+      },
+      "1.4.4": {
+        "manual": "images"
+      },
+      "1.4.5": {
+        "manual": "images"
+      },
+      "1.4.6": {
+        "manual": "images"
+      },
+      "1.4.7": {
+        "manual": "images"
+      },
+      "1.5.1": {
+        "manual": "images"
+      },
+      "1.5.2": {
+        "manual": "images"
+      },
+      "1.6.1": {
+        "manual": "images"
+      },
+      "1.6.2": {
+        "manual": "images"
+      },
+      "1.6.3": {
+        "manual": "images"
+      },
+      "1.6.4": {
+        "manual": "images"
+      },
+      "1.6.5": {
+        "manual": "images"
+      },
+      "1.6.6": {
+        "manual": "images"
+      },
+      "1.6.7": {
+        "manual": "images"
+      },
+      "1.6.8": {
+        "manual": "images"
+      },
+      "1.6.9": {
+        "manual": "images",
+        "planned": "description"
+      },
+      "1.6.10": {
+        "manual": "images"
+      },
+      "1.7.1": {
+        "manual": "images"
+      },
+      "1.7.2": {
+        "manual": "images"
+      },
+      "1.7.3": {
+        "manual": "images"
+      },
+      "1.7.4": {
+        "manual": "images"
+      },
+      "1.7.5": {
+        "manual": "images"
+      },
+      "1.7.6": {
+        "manual": "images"
+      },
+      "1.8.1": {
+        "manual": "images"
+      },
+      "1.8.2": {
+        "manual": "images"
+      },
+      "1.8.3": {
+        "manual": "images"
+      },
+      "1.8.4": {
+        "manual": "images"
+      },
+      "1.8.5": {
+        "manual": "images"
+      },
+      "1.8.6": {
+        "manual": "images"
+      },
+      "1.9.1": {
+        "manual": "images",
+        "planned": "caption"
+      },
+      "1.9.2": {
+        "manual": "images",
+        "planned": "caption"
+      },
+      "1.9.3": {
+        "manual": "images",
+        "planned": "caption"
+      },
+      "1.9.4": {
+        "manual": "images",
+        "planned": "caption"
+      },
+      "1.9.5": {
+        "manual": "images",
+        "planned": "caption"
+      },
+      "2.1.1": {
+        "manual": "frames"
+      },
+      "2.2.1": {
+        "manual": "frames"
+      },
+      "3.1.1": {
+        "manual": "colors"
+      },
+      "3.1.2": {
+        "manual": "colors"
+      },
+      "3.1.3": {
+        "manual": "colors"
+      },
+      "3.1.4": {
+        "manual": "colors"
+      },
+      "3.1.5": {
+        "manual": "colors"
+      },
+      "3.1.6": {
+        "manual": "colors"
+      },
+      "3.2.1": {
+        "manual": "colors",
+        "planned": "contrast"
+      },
+      "3.2.2": {
+        "manual": "colors",
+        "planned": "contrast"
+      },
+      "3.2.3": {
+        "manual": "colors",
+        "planned": "contrast"
+      },
+      "3.2.4": {
+        "manual": "colors",
+        "planned": "contrast"
+      },
+      "3.2.5": {
+        "manual": "colors",
+        "planned": "contrast"
+      },
+      "3.3.1": {
+        "manual": "colors",
+        "planned": "nontextContrast"
+      },
+      "3.3.2": {
+        "manual": "colors",
+        "planned": "nontextContrast"
+      },
+      "3.3.3": {
+        "manual": "colors",
+        "planned": "nontextContrast"
+      },
+      "3.3.4": {
+        "manual": "colors",
+        "planned": "nontextContrast"
+      },
+      "4.1.1": {
+        "manual": "media"
+      },
+      "4.1.2": {
+        "manual": "media"
+      },
+      "4.1.3": {
+        "manual": "media"
+      },
+      "4.2.1": {
+        "manual": "media"
+      },
+      "4.2.2": {
+        "manual": "media"
+      },
+      "4.2.3": {
+        "manual": "media"
+      },
+      "4.3.1": {
+        "manual": "media"
+      },
+      "4.3.2": {
+        "manual": "media"
+      },
+      "4.4.1": {
+        "manual": "media"
+      },
+      "4.5.1": {
+        "manual": "media"
+      },
+      "4.5.2": {
+        "manual": "media"
+      },
+      "4.6.1": {
+        "manual": "media"
+      },
+      "4.6.2": {
+        "manual": "media"
+      },
+      "4.7.1": {
+        "manual": "media"
+      },
+      "4.8.1": {
+        "manual": "media"
+      },
+      "4.8.2": {
+        "manual": "media"
+      },
+      "4.9.1": {
+        "manual": "media"
+      },
+      "4.10.1": {
+        "manual": "sound",
+        "planned": "sound"
+      },
+      "4.11.1": {
+        "manual": "media"
+      },
+      "4.11.2": {
+        "manual": "media"
+      },
+      "4.11.3": {
+        "manual": "media"
+      },
+      "4.12.1": {
+        "manual": "media"
+      },
+      "4.12.2": {
+        "manual": "media"
+      },
+      "4.13.1": {
+        "manual": "media"
+      },
+      "4.13.2": {
+        "manual": "media"
+      },
+      "5.1.1": {
+        "manual": "tables"
+      },
+      "5.2.1": {
+        "manual": "tables"
+      },
+      "5.3.1": {
+        "manual": "tables",
+        "planned": "tableClassification"
+      },
+      "5.4.1": {
+        "manual": "tables"
+      },
+      "5.5.1": {
+        "manual": "tables"
+      },
+      "5.6.1": {
+        "manual": "tables",
+        "planned": "tableHeaders"
+      },
+      "5.6.2": {
+        "manual": "tables",
+        "planned": "tableHeaders"
+      },
+      "5.6.3": {
+        "manual": "tables",
+        "planned": "tableHeaders"
+      },
+      "5.6.4": {
+        "manual": "tables",
+        "planned": "tableHeaders"
+      },
+      "5.7.1": {
+        "manual": "tables",
+        "planned": "tableHeaders"
+      },
+      "5.7.2": {
+        "manual": "tables",
+        "planned": "tableHeaders"
+      },
+      "5.7.3": {
+        "manual": "tables",
+        "planned": "tableHeaders"
+      },
+      "5.7.4": {
+        "manual": "tables",
+        "planned": "tableHeaders"
+      },
+      "5.7.5": {
+        "manual": "tables",
+        "planned": "tableHeaders"
+      },
+      "5.8.1": {
+        "manual": "tables"
+      },
+      "6.1.1": {
+        "manual": "links"
+      },
+      "6.1.2": {
+        "manual": "links"
+      },
+      "6.1.3": {
+        "manual": "links"
+      },
+      "6.1.4": {
+        "manual": "links"
+      },
+      "6.1.5": {
+        "manual": "links"
+      },
+      "6.2.1": {
+        "manual": "links"
+      },
+      "7.1.1": {
+        "manual": "scripts",
+        "planned": "scriptSemantics"
+      },
+      "7.1.2": {
+        "manual": "scripts",
+        "planned": "scriptSemantics"
+      },
+      "7.1.3": {
+        "manual": "scripts",
+        "planned": "scriptSemantics"
+      },
+      "7.2.1": {
+        "manual": "scripts",
+        "planned": "alternatives"
+      },
+      "7.2.2": {
+        "manual": "scripts",
+        "planned": "alternatives"
+      },
+      "7.3.1": {
+        "manual": "scripts",
+        "planned": "keyboard"
+      },
+      "7.3.2": {
+        "manual": "scripts",
+        "planned": "keyboard"
+      },
+      "7.4.1": {
+        "manual": "scripts",
+        "planned": "context"
+      },
+      "7.5.1": {
+        "manual": "scripts",
+        "planned": "status"
+      },
+      "7.5.2": {
+        "manual": "scripts",
+        "planned": "status"
+      },
+      "7.5.3": {
+        "manual": "scripts",
+        "planned": "status"
+      },
+      "8.1.1": {
+        "manual": "document"
+      },
+      "8.1.2": {
+        "manual": "document"
+      },
+      "8.1.3": {
+        "manual": "document"
+      },
+      "8.2.1": {
+        "manual": "document",
+        "planned": "htmlValidation"
+      },
+      "8.3.1": {
+        "manual": "document"
+      },
+      "8.4.1": {
+        "manual": "document",
+        "planned": "language"
+      },
+      "8.5.1": {
+        "manual": "document"
+      },
+      "8.6.1": {
+        "manual": "document"
+      },
+      "8.7.1": {
+        "manual": "document"
+      },
+      "8.8.1": {
+        "manual": "document",
+        "planned": "language"
+      },
+      "8.9.1": {
+        "manual": "document"
+      },
+      "8.10.1": {
+        "manual": "document",
+        "planned": "direction"
+      },
+      "8.10.2": {
+        "manual": "document"
+      },
+      "9.1.1": {
+        "manual": "structure"
+      },
+      "9.1.2": {
+        "manual": "structure"
+      },
+      "9.1.3": {
+        "manual": "structure"
+      },
+      "9.2.1": {
+        "manual": "structure"
+      },
+      "9.3.1": {
+        "manual": "structure"
+      },
+      "9.3.2": {
+        "manual": "structure"
+      },
+      "9.3.3": {
+        "manual": "structure"
+      },
+      "9.4.1": {
+        "manual": "structure"
+      },
+      "9.4.2": {
+        "manual": "structure"
+      },
+      "10.1.1": {
+        "manual": "presentation"
+      },
+      "10.1.2": {
+        "manual": "presentation"
+      },
+      "10.1.3": {
+        "manual": "presentation"
+      },
+      "10.2.1": {
+        "manual": "presentation"
+      },
+      "10.3.1": {
+        "manual": "presentation"
+      },
+      "10.4.1": {
+        "manual": "presentation",
+        "planned": "zoom"
+      },
+      "10.4.2": {
+        "manual": "presentation",
+        "planned": "zoom"
+      },
+      "10.5.1": {
+        "manual": "presentation",
+        "planned": "cssColors"
+      },
+      "10.5.2": {
+        "manual": "presentation",
+        "planned": "cssColors"
+      },
+      "10.5.3": {
+        "manual": "presentation",
+        "planned": "cssColors"
+      },
+      "10.6.1": {
+        "manual": "presentation"
+      },
+      "10.7.1": {
+        "manual": "presentation",
+        "planned": "focus"
+      },
+      "10.8.1": {
+        "manual": "presentation",
+        "planned": "hidden"
+      },
+      "10.9.1": {
+        "manual": "presentation"
+      },
+      "10.9.2": {
+        "manual": "presentation"
+      },
+      "10.9.3": {
+        "manual": "presentation"
+      },
+      "10.9.4": {
+        "manual": "presentation"
+      },
+      "10.10.1": {
+        "manual": "presentation"
+      },
+      "10.10.2": {
+        "manual": "presentation"
+      },
+      "10.10.3": {
+        "manual": "presentation"
+      },
+      "10.10.4": {
+        "manual": "presentation"
+      },
+      "10.11.1": {
+        "manual": "presentation",
+        "planned": "reflow"
+      },
+      "10.11.2": {
+        "manual": "presentation",
+        "planned": "reflow"
+      },
+      "10.12.1": {
+        "manual": "presentation",
+        "planned": "spacing"
+      },
+      "10.13.1": {
+        "manual": "presentation",
+        "planned": "hover"
+      },
+      "10.13.2": {
+        "manual": "presentation",
+        "planned": "hover"
+      },
+      "10.13.3": {
+        "manual": "presentation",
+        "planned": "hover"
+      },
+      "10.14.1": {
+        "manual": "presentation",
+        "planned": "hover"
+      },
+      "10.14.2": {
+        "manual": "presentation",
+        "planned": "hover"
+      },
+      "11.1.1": {
+        "manual": "forms"
+      },
+      "11.1.2": {
+        "manual": "forms"
+      },
+      "11.1.3": {
+        "manual": "forms"
+      },
+      "11.2.1": {
+        "manual": "forms"
+      },
+      "11.2.2": {
+        "manual": "forms"
+      },
+      "11.2.3": {
+        "manual": "forms"
+      },
+      "11.2.4": {
+        "manual": "forms"
+      },
+      "11.2.5": {
+        "manual": "forms",
+        "planned": "visibleName"
+      },
+      "11.2.6": {
+        "manual": "forms"
+      },
+      "11.3.1": {
+        "manual": "forms",
+        "planned": "consistency"
+      },
+      "11.3.2": {
+        "manual": "forms",
+        "planned": "consistency"
+      },
+      "11.4.1": {
+        "manual": "forms",
+        "planned": "proximity"
+      },
+      "11.4.2": {
+        "manual": "forms",
+        "planned": "proximity"
+      },
+      "11.4.3": {
+        "manual": "forms",
+        "planned": "proximity"
+      },
+      "11.5.1": {
+        "manual": "forms",
+        "planned": "groups"
+      },
+      "11.6.1": {
+        "manual": "forms",
+        "planned": "groups"
+      },
+      "11.7.1": {
+        "manual": "forms",
+        "planned": "groups"
+      },
+      "11.8.1": {
+        "manual": "forms"
+      },
+      "11.8.2": {
+        "manual": "forms"
+      },
+      "11.8.3": {
+        "manual": "forms"
+      },
+      "11.9.1": {
+        "manual": "forms"
+      },
+      "11.9.2": {
+        "manual": "forms",
+        "planned": "visibleName"
+      },
+      "11.10.1": {
+        "manual": "forms",
+        "planned": "errors"
+      },
+      "11.10.2": {
+        "manual": "forms",
+        "planned": "errors"
+      },
+      "11.10.3": {
+        "manual": "forms",
+        "planned": "errors"
+      },
+      "11.10.4": {
+        "manual": "forms",
+        "planned": "errors"
+      },
+      "11.10.5": {
+        "manual": "forms",
+        "planned": "errors"
+      },
+      "11.10.6": {
+        "manual": "forms",
+        "planned": "errors"
+      },
+      "11.10.7": {
+        "manual": "forms",
+        "planned": "errors"
+      },
+      "11.11.1": {
+        "manual": "forms",
+        "planned": "errors"
+      },
+      "11.11.2": {
+        "manual": "forms",
+        "planned": "errors"
+      },
+      "11.12.1": {
+        "manual": "forms",
+        "planned": "transactions"
+      },
+      "11.12.2": {
+        "manual": "forms",
+        "planned": "transactions"
+      },
+      "11.13.1": {
+        "manual": "forms",
+        "planned": "autocomplete"
+      },
+      "12.1.1": {
+        "manual": "navigation",
+        "planned": "navigation"
+      },
+      "12.2.1": {
+        "manual": "navigation",
+        "planned": "consistency"
+      },
+      "12.3.1": {
+        "manual": "navigation",
+        "planned": "sitemap"
+      },
+      "12.3.2": {
+        "manual": "navigation",
+        "planned": "sitemap"
+      },
+      "12.3.3": {
+        "manual": "navigation",
+        "planned": "sitemap"
+      },
+      "12.4.1": {
+        "manual": "navigation",
+        "planned": "sitemap"
+      },
+      "12.4.2": {
+        "manual": "navigation",
+        "planned": "sitemap"
+      },
+      "12.4.3": {
+        "manual": "navigation",
+        "planned": "sitemap"
+      },
+      "12.5.1": {
+        "manual": "navigation",
+        "planned": "search"
+      },
+      "12.5.2": {
+        "manual": "navigation",
+        "planned": "search"
+      },
+      "12.5.3": {
+        "manual": "navigation",
+        "planned": "search"
+      },
+      "12.6.1": {
+        "manual": "navigation"
+      },
+      "12.7.1": {
+        "manual": "navigation"
+      },
+      "12.7.2": {
+        "manual": "navigation"
+      },
+      "12.8.1": {
+        "manual": "navigation",
+        "planned": "tabOrder"
+      },
+      "12.8.2": {
+        "manual": "navigation",
+        "planned": "tabOrder"
+      },
+      "12.9.1": {
+        "manual": "navigation",
+        "planned": "keyboard"
+      },
+      "12.10.1": {
+        "manual": "navigation",
+        "planned": "shortcuts"
+      },
+      "12.11.1": {
+        "manual": "navigation",
+        "planned": "keyboard"
+      },
+      "13.1.1": {
+        "manual": "consultation"
+      },
+      "13.1.2": {
+        "manual": "consultation"
+      },
+      "13.1.3": {
+        "manual": "consultation",
+        "planned": "timing"
+      },
+      "13.1.4": {
+        "manual": "consultation",
+        "planned": "session"
+      },
+      "13.2.1": {
+        "manual": "consultation"
+      },
+      "13.3.1": {
+        "manual": "consultation",
+        "planned": "downloads"
+      },
+      "13.4.1": {
+        "manual": "consultation",
+        "planned": "downloads"
+      },
+      "13.5.1": {
+        "manual": "consultation"
+      },
+      "13.6.1": {
+        "manual": "consultation"
+      },
+      "13.7.1": {
+        "manual": "consultation",
+        "planned": "animation"
+      },
+      "13.7.2": {
+        "manual": "consultation",
+        "planned": "animation"
+      },
+      "13.7.3": {
+        "manual": "consultation",
+        "planned": "animation"
+      },
+      "13.8.1": {
+        "manual": "consultation",
+        "planned": "animation"
+      },
+      "13.8.2": {
+        "manual": "consultation",
+        "planned": "animation"
+      },
+      "13.9.1": {
+        "manual": "consultation",
+        "planned": "orientation"
+      },
+      "13.10.1": {
+        "manual": "consultation",
+        "planned": "gestures"
+      },
+      "13.10.2": {
+        "manual": "consultation",
+        "planned": "gestures"
+      },
+      "13.11.1": {
+        "manual": "consultation",
+        "planned": "pointer"
+      },
+      "13.12.1": {
+        "manual": "consultation",
+        "planned": "motion"
+      },
+      "13.12.2": {
+        "manual": "consultation",
+        "planned": "motion"
+      },
+      "13.12.3": {
+        "manual": "consultation",
+        "planned": "motion"
+      }
+    }
+  }
+}

@@ -18,6 +18,9 @@ public interface DataRepository extends CrudRepository<Data, Long>, PagingAndSor
     @Query("select d from Data d where d.id = :id")
     Data findByIdForUpdate(Long id);
 
+    @Query("select d.signBook.id from Data d where d.id = :id")
+    Long findSignBookIdByDataId(Long id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select d from Data d where d.signBook = :signBook")
     Data findBySignBookForUpdate(SignBook signBook);
@@ -46,7 +49,6 @@ public interface DataRepository extends CrudRepository<Data, Long>, PagingAndSor
     List<Data> findByCreateByAndStatus(User createBy, SignRequestStatus status);
     List<Data> findByCreateBy(User createBy);
     List<Data> findByUpdateBy(User updateBy);
-    Long countByCreateByAndStatus(User createBy, SignRequestStatus status);
     Data findBySignBook(SignBook signBook);
 
 }

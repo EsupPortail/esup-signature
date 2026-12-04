@@ -4,7 +4,6 @@ import com.google.zxing.BarcodeFormat;
 import com.google.zxing.EncodeHintType;
 import com.google.zxing.common.BitMatrix;
 import com.google.zxing.datamatrix.DataMatrixWriter;
-import jakarta.annotation.Resource;
 import org.apache.commons.codec.binary.Base32;
 import org.bouncycastle.asn1.ASN1Integer;
 import org.bouncycastle.asn1.DERSequence;
@@ -16,11 +15,6 @@ import org.bouncycastle.openssl.jcajce.JcaPEMKeyConverter;
 import org.bouncycastle.util.encoders.Hex;
 import org.esupportail.esupsignature.exception.EsupSignatureRuntimeException;
 import org.esupportail.esupsignature.service.utils.file.FileService;
-import org.joda.time.DateTime;
-import org.joda.time.Days;
-import org.joda.time.LocalDate;
-import org.joda.time.format.DateTimeFormat;
-import org.joda.time.format.DateTimeFormatter;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
 
@@ -32,6 +26,8 @@ import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.security.interfaces.ECPrivateKey;
 import java.security.interfaces.ECPublicKey;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.EnumMap;
@@ -40,8 +36,11 @@ import java.util.Map;
 @Service
 public class DdDocService {
 
-    @Resource
-    private FileService fileService;
+    private final FileService fileService;
+
+    public DdDocService(FileService fileService) {
+        this.fileService = fileService;
+    }
 
     public BitMatrix getQrCodeSvg(String value) throws Exception {
 
@@ -62,10 +61,10 @@ public class DdDocService {
         string2dDoc += "03";
         string2dDoc += "FR00";
         string2dDoc += "0001";
-        DateTimeFormatter formatter = DateTimeFormat.forPattern("dd/MM/yyyy");
-        DateTime dt = formatter.parseDateTime("01/01/2000");
-        int createDays = Days.daysBetween(LocalDate.fromDateFields(dt.toDate()), LocalDate.fromDateFields(createDate)).getDays();
-        int signDays = Days.daysBetween(LocalDate.fromDateFields(dt.toDate()), LocalDate.fromDateFields(signDate)).getDays();
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        LocalDate dt = LocalDate.parse("01/01/2000", formatter);
+        int createDays = (int) java.time.temporal.ChronoUnit.DAYS.between(dt, createDate.toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate());
+        int signDays = (int) java.time.temporal.ChronoUnit.DAYS.between(dt, signDate.toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate());
         string2dDoc += Integer.toHexString(createDays).toUpperCase();
         string2dDoc += Integer.toHexString(signDays).toUpperCase();
         string2dDoc += "B0"; //diplome

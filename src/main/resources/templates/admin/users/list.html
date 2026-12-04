@@ -1,122 +1,156 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
-<!--/*@thymesVar id="logs" type="java.util.List<org.esupportail.esupsignature.entity.Log>"*/-->
-<head th:replace="~{fragments/head :: head}"></head>
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-authenticated}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org" xmlns:sd="http://www.w3.org/1999/xhtml">
+<!--/*@thymesVar id="users" type="org.springframework.data.domain.Page<org.esupportail.esupsignature.entity.User>"*/-->
+<head></head>
 <body>
-<header th:replace="~{fragments/nav :: nav}"></header>
-<main role="main" class="main-selectable">
-    <div class="es-wrapper">
-        <nav id="breadcrumb" aria-label="breadcrumb" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase">
-            <ol id="breadcrumb-ol" class="breadcrumb">
-                <li class="breadcrumb-item"><a href="/admin" class="d-flex align-items-center"><i class="fi fi-rr-chess-queen"></i> Administration</a></li>
-                <li class="breadcrumb-item es-breadcrumb-title active">Utilisateurs</li>
+<main layout:fragment="page-main" role="main" class="es-main-selectable">
+    <div id="es-users-workspace" class="es-wrapper">
+        <nav id="es-id-breadcrumb" th:aria-label="#{common.navigation.breadcrumb}" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase ps-2">
+            <ol id="es-id-breadcrumb-ol" class="breadcrumb">
+                <li class="breadcrumb-item"><a href="/admin" class="d-flex align-items-center gap-2 lh-1"><i class="fi fi-rr-chess-queen" aria-hidden="true"></i><span th:text="#{common.label.administration}"></span></a></li>
+                <li class="breadcrumb-item active"><span class="es-breadcrumb-title" th:text="#{common.label.users}"></span></li>
             </ol>
         </nav>
-        <div id="content" class="es-content-full">
-            <div class="es-main-content d-flex">
-                <div class="es-sidebar d-flex">
-                    <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
-                </div>
-                <div class="es-table-list-layout flex-grow-1">
-                    <div class="es-table-list-content p-0 m-2">
-                        <div class="card col-lg-12">
-                            <div class="card-body">
-                                <form method="get">
-                                    <div class="input-group">
-                                        <input class="form-control" type="text" name="searchText" placeholder="Recherche par email, eppn ou numéro de mobile" th:value="${searchText}">
-                                        <input class="btn btn-success" type="submit" value="OK">
-                                        <a type="button" href="/admin/users" class="btn btn-danger">X</a>
-                                    </div>
-                                </form>
-                                <br>
-                                <div class="table-fix-head scrollbar-style rounded-3 ">
-                    <table class="table table-light table-sm table-borderless table-hover">
-                        <thead class="table-secondary">
-                        <tr>
-                            <th>Id</th>
-                            <th>Prenom</th>
-                            <th>Nom</th>
-                            <th>EPPN</th>
-                            <th>Email</th>
-                            <th>Type</th>
-                            <th></th>
-                        </tr>
-                        </thead>
-                        <tbody>
-                        <th:block th:each="user : ${users}">
+        <th:block layout:replace="~{fragments/layout/content :: workspace(contentClasses='', panelClasses='es-table-list-layout', sidebar=true)}">
+            <div layout:fragment="content-sidebar">
+                <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
+            </div>
+            <div layout:fragment="content-panel">
+                <div id="es-users-content" class="es-table-list-content p-0 m-2"
+                     th:with="filtersUrl=@{/admin/users(size=${users.size}, idFilter=${idFilter}, firstnameFilter=${firstnameFilter},
+                         nameFilter=${nameFilter}, eppnFilter=${eppnFilter}, emailFilter=${emailFilter},
+                         phoneFilter=${phoneFilter}, typeFilter=${typeFilter})}">
+                    <form id="es-users-filters" method="get" th:action="@{/admin/users}"
+                          class="d-flex flex-wrap align-items-center justify-content-between gap-2 border rounded bg-body p-2 mb-2">
+                        <input type="hidden" name="size" th:value="${users.size}">
+                        <input th:each="sort : ${userSortParams}" type="hidden" name="sort" th:value="${sort}">
+                        <button type="submit" class="btn btn-primary btn-sm" th:text="#{common.action.search}"></button>
+                        <a class="btn btn-outline-secondary btn-sm" th:href="@{/admin/users(size=${users.size})}"
+                           th:text="#{requestModal.reset}"></a>
+                    </form>
+                    <div id="es-users-table-container" tabindex="0" class="es-table-fix-head scrollbar-style rounded-3 es-admin-table-container">
+                        <table class="table table-sm table-hover align-middle">
+                            <thead class="bg-light" th:with="page=${users}" sd:pagination-url="${filtersUrl}">
                             <tr>
-                                <td><span th:text="${user.id}"></span></td>
-                                <td><span th:text="${user.firstname}"></span></td>
-                                <td><span th:text="${user.name}"></span></td>
-                                <td><span th:text="${user.eppn}"></span></td>
-                                <td><span th:text="${user.email}"></span></td>
-                                <td><span th:text="${user.userType}"></span></td>
-                                <td>
-                                    <div class="dropdown position-relative">
-                                        <button type="button" th:id="'menu-toggle_' + ${user.id}" class="btn text-dark" th:data-bs-target="'#menu-' + ${user.id}" th:aria-controls="'menu-' + ${user.id}" data-bs-toggle="dropdown">
-                                            <i class="fi fi-rr-menu-dots-vertical"></i>
-                                        </button>
-                                        <ul class="dropdown-menu position-absolute ps-2 pe-2" th:id="'menu-' + ${user.id}">
-                                            <li>
-                                                <a class="btn btn-transparent text-danger text-left col-12" th:href="'#modal-delete-' + ${user.id}" role="button" title="Supprimer" data-bs-toggle="modal" th:data-bs-target="'#modal-delete-' + ${user.id}">
-                                                    <i class="fi fi-rr-delete-user"></i> Supprimer définitivement cet utilisateur
-                                                </a>
-                                            </li>
-                                        </ul>
+                                <th scope="col">
+                                    <div id="es-users-id-label" class="es-signbooks-column-label d-flex align-items-center gap-1">
+                                        <label for="es-users-id-filter" th:text="#{common.label.identifier}"></label>
+                                        <a th:replace="~{user/signbooks/includes/list-sort :: link('id', #{signbooks.dateFilter.sort(#{common.label.identifier})})}"></a>
                                     </div>
-                                    <div data-bs-focus="false" class="modal modal-warning fade in" th:id="'modal-delete-' + ${user.id}">
-                                        <div class="modal-dialog">
-                                            <div class="modal-content">
-                                                <form th:id="${user.id}" th:action="'/admin/users/anonymize/'+ ${user.id}" th:method="post"
-                                                      class="es-confirm-submit" data-confirm-message="Procéder à la suppression ?">
-                                                    <div class="modal-header">
-                                                        <h2>Attention !</h2>
-                                                        <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close">
-
-                                                        </button>
-                                                    </div>
-                                                    <div class="modal-body">
-                                                        <div class="alert alert-danger">
-                                                            <p>
-                                                            Attention, la suppression définitive
-                                                            d’un utilisateur entraine l’anonymisation de toutes ses données associées aux demandes, circuits et formulaires (qu’il en soit propriétaire ou participant).
-                                                            </p>
-                                                            <p style="font-weight: bold">
-                                                            Cette opération est irreversible sauf à procéder à une sauvegarde préalable !
-                                                            </p>
-                                                            <p>
-                                                            Confirmez-vous la suppression définitive de l’utilisateur <span th:text="${user.firstname} + ' ' + ${user.name}" style="font-weight: bold"></span> ?
-                                                            </p>
-                                                            <br>
-                                                            <div class="form-check">
-                                                                <input class="form-check-input" id="force" name="force" type="checkbox">
-                                                                <label for="force" class="form-check-label">Forcer la suppression des demandes en cours de cet utilisateur</label>
+                                    <input id="es-users-id-filter" name="idFilter" type="text" inputmode="numeric" pattern="[0-9]{1,19}" size="8"
+                                           class="form-control form-control-sm" form="es-users-filters" th:value="${idFilter}">
+                                </th>
+                                <th scope="col">
+                                    <div id="es-users-firstname-label" class="es-signbooks-column-label d-flex align-items-center gap-1">
+                                        <label for="es-users-firstname-filter" th:text="#{common.label.firstname}"></label>
+                                        <a th:replace="~{user/signbooks/includes/list-sort :: link('firstname', #{signbooks.dateFilter.sort(#{common.label.firstname})})}"></a>
+                                    </div>
+                                    <input id="es-users-firstname-filter" name="firstnameFilter" type="search"
+                                           class="form-control form-control-sm" form="es-users-filters" th:value="${firstnameFilter}">
+                                </th>
+                                <th scope="col">
+                                    <div id="es-users-name-label" class="es-signbooks-column-label d-flex align-items-center gap-1">
+                                        <label for="es-users-name-filter" th:text="#{common.label.name}"></label>
+                                        <a th:replace="~{user/signbooks/includes/list-sort :: link('name', #{signbooks.dateFilter.sort(#{common.label.name})})}"></a>
+                                    </div>
+                                    <input id="es-users-name-filter" name="nameFilter" type="search"
+                                           class="form-control form-control-sm" form="es-users-filters" th:value="${nameFilter}">
+                                </th>
+                                <th scope="col">
+                                    <div id="es-users-eppn-label" class="es-signbooks-column-label d-flex align-items-center gap-1">
+                                        <label for="es-users-eppn-filter" th:text="#{admin.users.eppn}"></label>
+                                        <a th:replace="~{user/signbooks/includes/list-sort :: link('eppn', #{signbooks.dateFilter.sort(#{admin.users.eppn})})}"></a>
+                                    </div>
+                                    <input id="es-users-eppn-filter" name="eppnFilter" type="search"
+                                           class="form-control form-control-sm" form="es-users-filters" th:value="${eppnFilter}">
+                                </th>
+                                <th scope="col">
+                                    <div id="es-users-email-label" class="es-signbooks-column-label d-flex align-items-center gap-1">
+                                        <label for="es-users-email-filter" th:text="#{common.label.email}"></label>
+                                        <a th:replace="~{user/signbooks/includes/list-sort :: link('email', #{signbooks.dateFilter.sort(#{common.label.email})})}"></a>
+                                    </div>
+                                    <input id="es-users-email-filter" name="emailFilter" type="search"
+                                           class="form-control form-control-sm" form="es-users-filters" th:value="${emailFilter}">
+                                </th>
+                                <th scope="col">
+                                    <div id="es-users-phone-label" class="es-signbooks-column-label d-flex align-items-center gap-1">
+                                        <label for="es-users-phone-filter" th:text="#{requestModal.mobile}"></label>
+                                        <a th:replace="~{user/signbooks/includes/list-sort :: link('phone', #{signbooks.dateFilter.sort(#{requestModal.mobile})})}"></a>
+                                    </div>
+                                    <input id="es-users-phone-filter" name="phoneFilter" type="tel"
+                                           class="form-control form-control-sm" form="es-users-filters" th:value="${phoneFilter}">
+                                </th>
+                                <th scope="col">
+                                    <div id="es-users-type-label" class="es-signbooks-column-label d-flex align-items-center gap-1">
+                                        <label for="es-users-type-filter" th:text="#{common.label.type}"></label>
+                                        <a th:replace="~{user/signbooks/includes/list-sort :: link('userType', #{signbooks.dateFilter.sort(#{common.label.type})})}"></a>
+                                    </div>
+                                    <select id="es-users-type-filter" name="typeFilter" form="es-users-filters" class="form-select form-select-sm">
+                                        <option value="" th:text="#{common.value.all}"></option>
+                                        <option th:each="type : ${userTypes}" th:value="${type.name()}"
+                                                th:selected="${type == typeFilter}" th:text="${type.name()}"></option>
+                                    </select>
+                                </th>
+                                <th scope="col" class="text-end text-nowrap ps-3" th:text="#{common.label.actions}"></th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:if="${users.empty}">
+                                <td colspan="8" class="text-center text-body-secondary" th:text="#{common.search.noResult}"></td>
+                            </tr>
+                            <th:block th:each="user : ${users}">
+                                <tr>
+                                    <td><span th:text="${user.id}"></span></td>
+                                    <td><span th:text="${user.firstname}"></span></td>
+                                    <td><span th:text="${user.name}"></span></td>
+                                    <td><span th:text="${user.eppn}"></span></td>
+                                    <td><span th:text="${user.email}"></span></td>
+                                    <td class="text-nowrap" th:text="${user.phone}"></td>
+                                    <td><span th:text="${user.userType}"></span></td>
+                                    <td class="text-end text-nowrap ps-3">
+                                        <div class="d-flex justify-content-end gap-1" th:id="'es-admin-users-actions-' + ${user.id}">
+<a class="btn btn-sm es-btn-transparent text-danger" th:href="'#modal-delete-' + ${user.id}" role="button" th:aria-label="#{common.action.delete}" th:title="#{common.action.delete}" data-bs-toggle="modal" th:data-bs-target="'#modal-delete-' + ${user.id}">
+                                                        <i aria-hidden="true" class="fi fi-rr-trash"></i></a>
+                                        </div>
+                                        <div class="modal modal-warning fade text-start text-wrap es-modal-confirmation" th:id="'modal-delete-' + ${user.id}" tabindex="-1" aria-hidden="true" th:aria-labelledby="${'es-id-anonymize-title-' + user.id}">
+                                            <div class="modal-dialog modal-lg">
+                                                <div class="modal-content">
+                                                    <form th:id="${user.id}" th:action="'/admin/users/anonymize/'+ ${user.id}" th:method="post"
+                                                          class="es-confirm-submit" th:data-confirm-message="#{admin.users.anonymize.confirm}">
+                                                        <div class="modal-body text-body-secondary text-break">
+                                                            <th:block th:replace="~{fragments/widgets/dialog-heading :: heading(${'es-id-anonymize-title-' + user.id}, 'admin.users.anonymize.title', 'danger', 'trash')}"></th:block>
+                                                            <div th:id="'es-id-alert-delete-user-anonymization-warning-' + ${user.id}" class="text-body-secondary text-break">
+                                                                <p th:text="#{admin.users.anonymize.warning}"></p>
+                                                                <p class="fw-semibold" th:text="#{admin.users.anonymize.irreversible}"></p>
+                                                                <p th:text="#{admin.users.anonymize.confirmUser(${user.firstname + ' ' + user.name})}"></p>
+                                                                <div class="form-check">
+                                                                    <input id="force" class="form-check-input" name="force" type="checkbox">
+                                                                    <label for="force" class="form-check-label" th:text="#{admin.users.anonymize.force}"></label>
+                                                                </div>
                                                             </div>
                                                         </div>
-                                                    </div>
-                                                    <div class="modal-footer">
-                                                        <button type="button" class="btn btn-secondary float-start" data-bs-dismiss="modal">Non</button>
-                                                        <button type="submit" class="btn btn-danger">Oui</button>
-                                                    </div>
-                                                </form>
+                                                        <div class="modal-footer flex-nowrap gap-2 border-0">
+                                                            <button type="button" class="btn btn-outline-secondary m-0 text-break" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
+                                                            <button type="submit" class="btn btn-danger m-0 text-break" th:text="#{common.action.delete}"></button>
+                                                        </div>
+                                                    </form>
+                                                </div>
                                             </div>
                                         </div>
-                                    </div>
-                                </td>
-                            </tr>
-                        </th:block>
-                        </tbody>
-                    </table>
-                                    <nav th:replace="~{fragments/pagination :: pagination}"></nav>
-                                </div>
-                            </div>
-                        </div>
+                                    </td>
+                                </tr>
+                            </th:block>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div id="es-users-pagination" class="flex-shrink-0 mt-2"
+                         sd:pagination-url="${filtersUrl + '&amp;sort=' + #strings.listJoin(userSortParams, '&amp;sort=')}">
+                        <div th:replace="~{fragments/widgets/pagination :: controls(${users})}"></div>
                     </div>
                 </div>
             </div>
-        </div>
+        </th:block>
     </div>
 </main>
-<footer th:replace="~{fragments/footer :: footer}"></footer>
 </body>
 </html>

@@ -1,11 +1,13 @@
 package org.esupportail.esupsignature.dto.ws;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import org.esupportail.esupsignature.entity.enums.SignLevel;
 import org.esupportail.esupsignature.entity.enums.SignType;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.time.LocalDateTime;
 
 /**
  * DTO représentant une étape d’un workflow avec ses paramètres.
@@ -18,6 +20,20 @@ public class WorkflowStepDto {
      * Titre de l’étape.
      */
     private String title;
+
+    private String expirationMode;
+
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm")
+    private LocalDateTime expireDate;
+
+    private Integer nbDaysBeforeExpire;
+
+    public String getExpirationMode() { return expirationMode; }
+    public void setExpirationMode(String expirationMode) { this.expirationMode = expirationMode; }
+    public LocalDateTime getExpireDate() { return expireDate; }
+    public void setExpireDate(LocalDateTime expireDate) { this.expireDate = expireDate; }
+    public Integer getNbDaysBeforeExpire() { return nbDaysBeforeExpire; }
+    public void setNbDaysBeforeExpire(Integer nbDaysBeforeExpire) { this.nbDaysBeforeExpire = nbDaysBeforeExpire; }
 
     /**
      * Numéro de l’étape dans le workflow (valeur par défaut : 1).
@@ -83,6 +99,7 @@ public class WorkflowStepDto {
 
     /**
      * Indique si plusieurs signatures sont autorisées pour cette étape.
+     * Une valeur absente permet de conserver celle du circuit modèle.
      */
     private Boolean multiSign;
 

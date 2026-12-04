@@ -1,39 +1,41 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" lang="fr">
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
 <!--/*@thymesVar id="showSignRequest" type="org.esupportail.esupsignature.dto.page.user.signrequest.ShowSignRequestDto"*/-->
 <!--/*@thymesVar id="signRequestLight" type="org.esupportail.esupsignature.dto.page.user.signrequest.ShowSignRequestDto.SignRequestLightDto"*/-->
-<ul th:fragment="ws-tabs(tabsId)" th:id="${tabsId}" class="nav nav-tabs es-signrequest-workspace-header es-tabs-loading"
-    th:with="currentTabIndex=${showSignRequest.currentSignRequestTabIndex != null ? showSignRequest.currentSignRequestTabIndex : 0}, signRequestTabCount=${showSignRequest.signRequestTabCount != null ? showSignRequest.signRequestTabCount : #lists.size(showSignRequest.signRequestTabs)}"
+<ul th:fragment="ws-tabs(tabsId)" aria-busy="true" th:id="${tabsId}" class="nav nav-tabs es-signrequest-workspace-header es-tabs-loading" aria-label="Documents de la demande"
+    th:with="currentTabIndex=${showSignRequest.currentSignRequestTabIndex != null ? showSignRequest.currentSignRequestTabIndex : 0}, signRequestTabCount=${showSignRequest.signRequestTabCount != null ? showSignRequest.signRequestTabCount : #lists.size(showSignRequest.signRequestTabs)}, parentInterrupted=${showSignRequest.signBookLight.status != null && showSignRequest.signBookLight.status.isRefusedOrExpired()}"
     th:attr="data-es-current-tab-index=${currentTabIndex},data-es-tab-count=${signRequestTabCount}">
+    <li th:replace="~{fragments/widgets/skeleton :: tabs(${'es-' + tabsId + '-skeleton'})}"></li>
     <th:block th:if="${showSignRequest.currentSignRequestTab != null}">
         <li class="nav-item ws-tab-nav">
             <a th:if="${showSignRequest.previousSignRequestTab != null}"
-               class="nav-link"
+               class="nav-link es-document-page-button"
                th:href="${showSignRequest.urlProfil} + '/signrequests/' + ${showSignRequest.previousSignRequestTab.id}"
-               title="Document precedent">
-                <i class="fi fi-rr-angle-small-left" style="font-size: 20px;"></i>
+               title="Document précédent" aria-label="Document précédent">
+                <i class="fi fi-rr-angle-small-left" aria-hidden="true"></i>
             </a>
-            <span th:unless="${showSignRequest.previousSignRequestTab != null}" class="nav-link disabled" title="Premier document">
-                <i class="fi fi-rr-angle-small-left" style="font-size: 20px;"></i>
-            </span>
+            <button type="button" disabled th:unless="${showSignRequest.previousSignRequestTab != null}" class="nav-link es-document-page-button disabled" th:title="#{signRequestTools.document.previousUnavailable}" th:aria-label="#{signRequestTools.document.previousUnavailable}">
+                <i class="fi fi-rr-angle-small-left" aria-hidden="true"></i>
+            </button>
         </li>
-        <li class="nav-item ws-tab-nav" style="border-bottom: 1px solid #ddd;">
-            <span class="d-flex p-1 flex-column nav-link current align-items-center">
-                <span class="text-uppercase text-dark d-none d-sm-flex" style="font-size: 10px">Document</span>
-                <span class="text-uppercase" style="font-size: 13px"
-                      th:text="(${showSignRequest.currentSignRequestTabIndex + 1}) + '/' + (${showSignRequest.signRequestTabCount})"></span>
+        <li class="nav-item ws-tab-nav es-document-counter">
+            <span class="nav-link current">
+                <span class="text-uppercase d-none d-sm-inline">DOC</span>
+                <strong th:text="${showSignRequest.currentSignRequestTabIndex + 1}"></strong>
+                <span aria-hidden="true">/</span>
+                <span th:text="${showSignRequest.signRequestTabCount}"></span>
             </span>
         </li>
         <li class="nav-item ws-tab-nav">
             <a th:if="${showSignRequest.nextSignRequestTab != null}"
-               class="nav-link"
+               class="nav-link es-document-page-button"
                th:href="${showSignRequest.urlProfil} + '/signrequests/' + ${showSignRequest.nextSignRequestTab.id}"
-               title="Document suivant">
-                <i class="fi fi-rr-angle-small-right" style="font-size: 20px;"></i>
+               title="Document suivant" aria-label="Document suivant">
+                <i class="fi fi-rr-angle-small-right" aria-hidden="true"></i>
             </a>
-            <span th:unless="${showSignRequest.nextSignRequestTab != null}" class="nav-link disabled" title="Dernier document">
-                <i class="fi fi-rr-angle-small-right" style="font-size: 20px;"></i>
-            </span>
+            <button type="button" disabled th:unless="${showSignRequest.nextSignRequestTab != null}" class="nav-link es-document-page-button disabled" th:title="#{signRequestTools.document.nextUnavailable}" th:aria-label="#{signRequestTools.document.nextUnavailable}">
+                <i class="fi fi-rr-angle-small-right" aria-hidden="true"></i>
+            </button>
         </li>
     </th:block>
     <li class="nav-item dropdown es-signrequest-tabs-dropdown-before" th:classappend="${currentTabIndex == 0 ? 'd-none' : ''}" th:if="${signRequestTabCount > 1}">
@@ -42,12 +44,12 @@
             <i class="fi fi-rr-menu-dots d-sm-none" aria-hidden="true"></i>
         </a>
         <ul class="dropdown-menu p-2 es-signrequest-tabs-dropdown" th:attr="aria-labelledby=${tabsId + '-dropdown-before'}">
-            <th:block th:each="signRequestTab, signRequestTabStat : ${showSignRequest.signRequestTabs}" th:if="${signRequestTabStat.index < currentTabIndex}">
+            <th:block th:each="signRequestTab, signRequestTabStat : ${showSignRequest.signRequestTabs}" th:with="tabStatus=${parentInterrupted ? showSignRequest.signBookLight.status : signRequestTab.status}" th:if="${signRequestTabStat.index < currentTabIndex}">
                 <li th:attr="data-es-tab-index=${signRequestTabStat.index}">
                     <a class="dropdown-item d-flex align-items-center gap-2"
-                       th:classappend="${(signRequestLight.id == signRequestTab.id ? 'active' : '') + ' ' + (signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).signed || signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).completed || signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).archived || signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).exported || signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).checked ? 'bg-success-subtle text-dark' : '') + (signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).signed || (signRequestTab.deleted || signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).refused) ? 'bg-danger text-light' : '') + ((signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).pending) ? 'bg-warning-subtle text-dark' : '') + ((signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).draft) ? 'bg-secondary-subtle text-dark' : '')}"
+                       th:classappend="${(signRequestLight.id == signRequestTab.id ? 'active' : '') + ' ' + (signRequestTab.deleted || (tabStatus != null && tabStatus.isRefusedOrExpired()) ? 'bg-danger-subtle text-danger-emphasis' : ((tabStatus == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).signed || tabStatus == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).completed || tabStatus == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).archived || tabStatus == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).exported || tabStatus == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).checked || tabStatus == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).cleaned ? 'bg-success-subtle text-success-emphasis' : '') + (tabStatus == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).pending ? ' bg-warning-subtle text-warning-emphasis' : '') + (tabStatus == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).draft ? ' bg-secondary-subtle text-secondary-emphasis' : '')))}"
                        th:href="${showSignRequest.urlProfil} + '/signrequests/' + ${signRequestTab.id}">
-                        <i th:unless="${signRequestTab.deleted}" th:class="${signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).pending ? 'fi fi-rr-memo' : (signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).refused ? 'fi fi-rr-document-circle-wrong' : 'fi fi-rr-document')}"></i>
+                        <i th:unless="${signRequestTab.deleted}" th:class="${tabStatus == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).pending ? 'fi fi-rr-memo' : ((tabStatus != null && tabStatus.isRefusedOrExpired()) ? 'fi fi-rr-document-circle-wrong' : 'fi fi-rr-document')}"></i>
                         <i th:if="${signRequestTab.deleted}" class="fi fi-rr-trash"></i>
                         <span class="text-truncate" th:text="${signRequestTab.title}" th:title="${signRequestTab.title}"></span>
                         <span th:unless="${signRequestTab.viewedByCurrentUser}" class="badge badge-danger ms-auto">Non lu</span>
@@ -56,51 +58,54 @@
             </th:block>
         </ul>
     </li>
-    <th:block th:each="signRequestTab, signRequestTabStat : ${showSignRequest.signRequestTabs}"
+    <th:block th:each="signRequestTab, signRequestTabStat : ${showSignRequest.signRequestTabs}" th:with="tabStatus=${parentInterrupted ? showSignRequest.signBookLight.status : signRequestTab.status}"
               th:if="${signRequestTabStat.index >= currentTabIndex - 50 && signRequestTabStat.index <= currentTabIndex + 50}">
-        <li class="nav-item ws-tab file-tab d-none d-lg-flex"
+        <li class="nav-item es-ws-tab file-tab d-none d-lg-flex"
             th:classappend="${signRequestLight.id == signRequestTab.id ? 'active' : 'es-tab-overflow-hidden'}"
             th:attr="data-es-tab-index=${signRequestTabStat.index}">
-            <a tabindex="0" class="nav-link" th:classappend="${(signRequestLight.id == signRequestTab.id ? 'current alert-secondary' : '') + ' ' + (signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).signed || signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).completed || signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).archived || signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).exported || signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).checked ? 'bg-success-subtle text-dark' : '') + (signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).signed || (signRequestTab.deleted || signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).refused) ? 'bg-danger text-light' : '') + ((signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).pending) ? 'bg-warning-subtle text-dark' : '') + ((signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).draft) ? 'bg-secondary-subtle text-dark' : '')}"
-               th:href="${showSignRequest.urlProfil} + '/signrequests/' + ${signRequestTab.id}">
+            <a class="nav-link"
+               th:classappend="${(signRequestLight.id == signRequestTab.id ? 'current' : '') + ' ' + (signRequestTab.deleted || (tabStatus != null && tabStatus.isRefusedOrExpired()) ? 'bg-danger-subtle text-danger-emphasis' : ((tabStatus == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).signed || tabStatus == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).completed || tabStatus == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).archived || tabStatus == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).exported || tabStatus == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).checked || tabStatus == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).cleaned ? 'bg-success-subtle text-success-emphasis' : '') + (tabStatus == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).pending ? ' bg-warning-subtle text-warning-emphasis' : '') + (tabStatus == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).draft ? ' bg-secondary-subtle text-secondary-emphasis' : '')))}"
+               th:href="${showSignRequest.urlProfil} + '/signrequests/' + ${signRequestTab.id}"
+               th:attr="aria-current=${signRequestLight.id == signRequestTab.id ? 'page' : null}">
                     <th:block th:unless="${signRequestTab.deleted}">
                         <div class="d-flex justify-content-start align-items-center gap-1" >
-                            <span class="d-flex" title="À signer" th:if="${signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).pending}">
-                                <i class="fi fi-rr-memo" style="font-size: 18px;"></i>
+                            <span class="d-flex" th:title="#{signbook.status.pending}" th:if="${tabStatus == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).pending}">
+                                <i class="fi fi-rr-memo" aria-hidden="true"></i><span class="visually-hidden" th:text="#{signbook.status.pending}"></span>
                             </span>
-                            <span class="d-flex" title="Document signé" th:if="${signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).completed || signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).archived || signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).cleaned}">
-                                <i class="fi fi-rr-memo-circle-check"></i>
+                            <span class="d-flex" title="Document signé" th:if="${tabStatus == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).signed || tabStatus == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).completed || tabStatus == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).archived || tabStatus == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).exported || tabStatus == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).checked || tabStatus == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).cleaned}">
+                                <i class="fi fi-rr-memo-circle-check" aria-hidden="true"></i><span class="visually-hidden">Document signé</span>
                             </span>
-                            <span class="d-flex" title="Document refusé" th:if="${signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).refused}">
-                                <i class="fi fi-rr-document-circle-wrong"></i>
+                            <span class="d-flex" th:title="#{'signbook.status.' + ${tabStatus}}" th:if="${(tabStatus != null && tabStatus.isRefusedOrExpired())}">
+                                <i class="fi fi-rr-document-circle-wrong" aria-hidden="true"></i><span class="visually-hidden">Document refusé</span>
                             </span>
-                            <span th:if="${signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).draft}">
-                                <i class="fi fi-rr-document"></i>
+                            <span th:if="${tabStatus == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).draft}">
+                                <i class="fi fi-rr-document" aria-hidden="true"></i>
                             </span>
-                            <span class="text-uppercase truncate" th:text="${signRequestTab.title}" th:title="${signRequestTab.title}"></span>
+                            <span class="text-uppercase es-truncate" th:text="${signRequestTab.title}" th:title="${signRequestTab.title}"></span>
                             <span th:unless="${signRequestTab.viewedByCurrentUser}" class="d-flex badge badge-danger" th:classappend="${(signRequestLight.id == signRequestTab.id ? 'not-viewed' : '')}" title="Pour valider la lecture du document, il faut le faire défiler jusqu'à la dernière page">Non lu</span>
                         </div>
                     </th:block>
-                    <span title="Document supprimé" class="d-flex align-items-center text-white"  th:if="${signRequestTab.deleted}">
-                        <i class="fi fi-rr-trash"></i> 
+                    <span title="Document supprimé" class="d-flex align-items-center" th:if="${signRequestTab.deleted}">
+                        <i class="fi fi-rr-trash" aria-hidden="true"></i> 
+                        <span class="visually-hidden">Document supprimé : </span>
                         <span class="text-uppercase p-0 m-0 es-signrequest-workspace-title" th:text="${signRequestTab.title}" th:title="${signRequestTab.title}"></span>
                     </span>
             </a>
         </li>
     </th:block>
     <li class="nav-item dropdown es-signrequest-tabs-dropdown-after" th:classappend="${currentTabIndex + 1 >= signRequestTabCount ? 'd-none' : ''}" th:if="${signRequestTabCount > 1}">
-        <a class="nav-link dropdown-toggle" href="#" th:id="${tabsId + '-dropdown-after'}" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" title="Documents suivants">
+        <a class="nav-link dropdown-toggle border border-dark text-dark fw-bold" href="#" th:id="${tabsId + '-dropdown-after'}" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" title="Documents suivants">
             <span class="d-none d-sm-inline">Suivants</span>
             <i class="fi fi-rr-menu-dots d-sm-none" aria-hidden="true"></i>
         </a>
         <ul class="dropdown-menu dropdown-menu-end p-2 es-signrequest-tabs-dropdown" th:attr="aria-labelledby=${tabsId + '-dropdown-after'}">
-            <th:block th:each="signRequestTab, signRequestTabStat : ${showSignRequest.signRequestTabs}" th:if="${signRequestTabStat.index >= currentTabIndex}">
+            <th:block th:each="signRequestTab, signRequestTabStat : ${showSignRequest.signRequestTabs}" th:with="tabStatus=${parentInterrupted ? showSignRequest.signBookLight.status : signRequestTab.status}" th:if="${signRequestTabStat.index >= currentTabIndex}">
                 <li th:classappend="${signRequestTabStat.index > currentTabIndex ? '' : 'es-tab-overflow-hidden'}"
                     th:attr="data-es-tab-index=${signRequestTabStat.index}">
                     <a class="dropdown-item d-flex align-items-center gap-2"
-                       th:classappend="${(signRequestLight.id == signRequestTab.id ? 'active' : '') + ' ' + (signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).signed || signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).completed || signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).archived || signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).exported || signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).checked ? 'bg-success-subtle text-dark' : '') + (signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).signed || (signRequestTab.deleted || signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).refused) ? 'bg-danger text-light' : '') + ((signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).pending) ? 'bg-warning-subtle text-dark' : '') + ((signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).draft) ? 'bg-secondary-subtle text-dark' : '')}"
+                       th:classappend="${(signRequestLight.id == signRequestTab.id ? 'active' : '') + ' ' + (signRequestTab.deleted || (tabStatus != null && tabStatus.isRefusedOrExpired()) ? 'bg-danger-subtle text-danger-emphasis' : ((tabStatus == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).signed || tabStatus == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).completed || tabStatus == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).archived || tabStatus == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).exported || tabStatus == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).checked || tabStatus == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).cleaned ? 'bg-success-subtle text-success-emphasis' : '') + (tabStatus == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).pending ? ' bg-warning-subtle text-warning-emphasis' : '') + (tabStatus == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).draft ? ' bg-secondary-subtle text-secondary-emphasis' : '')))}"
                        th:href="${showSignRequest.urlProfil} + '/signrequests/' + ${signRequestTab.id}">
-                        <i th:unless="${signRequestTab.deleted}" th:class="${signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).pending ? 'fi fi-rr-memo' : (signRequestTab.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).refused ? 'fi fi-rr-document-circle-wrong' : 'fi fi-rr-document')}"></i>
+                        <i th:unless="${signRequestTab.deleted}" th:class="${tabStatus == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).pending ? 'fi fi-rr-memo' : ((tabStatus != null && tabStatus.isRefusedOrExpired()) ? 'fi fi-rr-document-circle-wrong' : 'fi fi-rr-document')}"></i>
                         <i th:if="${signRequestTab.deleted}" class="fi fi-rr-trash"></i>
                         <span class="text-truncate" th:text="${signRequestTab.title}" th:title="${signRequestTab.title}"></span>
                         <span th:unless="${signRequestTab.viewedByCurrentUser}" class="badge badge-danger ms-auto">Non lu</span>
@@ -109,10 +114,12 @@
             </th:block>
         </ul>
     </li>
-    <li id="addDocTab" class="nav-item ws-tab-nav d-none d-lg-block">
-        <a th:if="${showSignRequest.signBookLight.editable && showSignRequest.signRequestLight.createBy.eppn == userEppn}" title="Ajouter un document à signer" role="button" data-bs-toggle="modal" data-bs-target="#addDoc"  class="nav-link bg-light text-dark">
+    <li th:id="'es-id-add-doc-tab-' + ${tabsId}" class="es-add-doc-tab nav-item ws-tab-nav d-none d-lg-flex flex-shrink-0">
+        <a th:if="${showSignRequest.signBookLight.editable && showSignRequest.signRequestLight.createBy.eppn == userEppn}"
+           title="Ajouter un document à signer" aria-label="Ajouter un document à signer"
+           role="button" data-bs-toggle="modal" data-bs-target="#es-id-add-doc" class="nav-link bg-light text-dark">
             <div class="d-flex justify-content-start align-items-center gap-1">
-                <i class="fi fi-rr-add-document"></i>
+                <i class="fi fi-rr-add-document" aria-hidden="true"></i>
             </div>
         </a>
     </li>

@@ -1,54 +1,56 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <div class="modal-header">
     <h4 class="modal-title"><i class="fi fi-rr-plan"></i> <span th:text="${modalTitle}"></span></h4>
-    <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close"></button>
+    <button type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal" th:aria-label="#{common.action.close}"></button>
 </div>
-<div class="modal-body">
-    <div class="steps-horizontal-v2 d-flex justify-content-center" style="width: 100%;">
-        <div id="wiz-step-1" class="step-horizontal-v2 d-flex gap-2 align-items-center complete">
+<div class="px-3 pt-3 pb-2 flex-shrink-0">
+    <div class="es-steps-horizontal-v2 es-steps-horizontal-v2--progress es-wizard-progress w-100 d-flex justify-content-center" th:aria-label="#{wizard.progressLabel}">
+        <div id="es-id-wiz-step-1" class="es-step-horizontal-v2 d-flex gap-1 align-items-center complete">
             <div class="d-flex align-items-center gap-2">
-                <div class="step-horizontal-v2-icon"><i class="fi fi-rr-cloud-upload-alt"></i></div>
+                <div class="es-step-horizontal-v2-icon"><i class="fi fi-rr-cloud-upload-alt"></i></div>
             </div>
-            <div class="step-horizontal-v2-content"><span class="text-xs font-bold">Dépôt des fichiers</span></div>
+            <div class="es-step-horizontal-v2-content"><span class="text-xs font-bold" th:text="#{wizard.files}"></span></div>
         </div>
-        <div id="wiz-step-2" class="step-horizontal-v2 d-flex gap-2 align-items-center complete">
+        <div id="es-id-wiz-step-2" class="es-step-horizontal-v2 d-flex gap-1 align-items-center complete">
             <div class="d-flex align-items-center gap-2">
-                <div class="step-horizontal-v2-icon"><i class="fi fi-rr-diagram-project"></i></div>
+                <div class="es-step-horizontal-v2-icon"><i class="fi fi-rr-diagram-project"></i></div>
             </div>
-            <div class="step-horizontal-v2-content"><span class="text-xs font-bold">Création du circuit</span></div>
+            <div class="es-step-horizontal-v2-content"><span class="text-xs font-bold" th:text="#{wizard.workflow}"></span></div>
         </div>
-        <div id="wiz-step-3" class="step-horizontal-v2 d-flex gap-2 align-items-center active"
+        <div id="es-id-wiz-step-3" class="es-step-horizontal-v2 d-flex gap-1 align-items-center active"
              th:unless="${globalProperties.hideWizardWorkflow}">
             <div class="d-flex align-items-center gap-2">
-                <div class="step-horizontal-v2-icon"><i class="fi fi-rr-disk"></i></div>
+                <div class="es-step-horizontal-v2-icon"><i class="fi fi-rr-disk"></i></div>
             </div>
-            <div class="step-horizontal-v2-content"><span class="text-xs font-bold">Sauvegarde</span></div>
+            <div class="es-step-horizontal-v2-content"><span class="text-xs font-bold" th:text="#{wizard.save}"></span></div>
         </div>
-        <div id="wiz-step-4" class="step-horizontal-v2 d-flex gap-2 align-items-center"
+        <div id="es-id-wiz-step-4" class="es-step-horizontal-v2 d-flex gap-1 align-items-center"
              th:classappend="${globalProperties.hideWizardWorkflow} ? 'active' : 'disabled'">
             <div class="d-flex align-items-center gap-2">
-                <div class="step-horizontal-v2-icon"><i class="fi fi-rr-flag"></i></div>
+                <div class="es-step-horizontal-v2-icon"><i class="fi fi-rr-flag"></i></div>
             </div>
-            <div class="step-horizontal-v2-content"><span class="text-xs font-bold">Fin</span></div>
+            <div class="es-step-horizontal-v2-content"><span class="text-xs font-bold" th:text="#{label.validity_end}"></span></div>
         </div>
     </div>
-    <h4 class="d-flex justify-content-center mt-4">Démarrage du circuit</h4>
-    <form id="pending-sign-form">
-        <button type="submit" id="send-sign-submit" class="d-none"></button>
-        <th:block th:replace="~{user/wizard/includes/workflow-steps :: workflow-steps(${workflow}, 'step-wiz')}"></th:block>
+</div>
+<div class="modal-body">
+    <h4 class="d-flex justify-content-center" th:text="#{wizard.workflowStart}"></h4>
+    <form id="es-id-pending-sign-form">
+        <button id="es-id-send-sign-submit" type="submit" class="d-none"></button>
+        <th:block th:replace="~{user/wizard/includes/workflow-steps :: workflow-steps(${workflow}, 'es-id-wiz-config-step')}"></th:block>
     </form></div>
 <div class="modal-footer">
-    <button id="fast-form-close" type="button" class="btn btn-secondary float-start" data-bs-dismiss="modal">Annuler</button>
-    <button type="button" id="send-draft-button" class="btn btn-success" name="draft" value="true">
-        <div class="send-form-spinner spinner-border d-none" style="width: 1rem; height: 1rem;">
+    <button id="es-id-fast-form-close" type="button" class="btn btn-secondary float-start" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
+    <button id="es-id-send-draft-button" type="button" class="btn btn-success" name="draft" value="true">
+        <div class="send-form-spinner es-spinner es-spinner-sm d-none" aria-hidden="true">
         </div>
-        <i class="fi fi-rr-disk"></i> Placer des champs signature ou annoter
+        <i class="fi fi-rr-disk"></i> <span th:text="#{fastSign.placeFields}"></span>
     </button>
-    <button type="button" id="send-pending-button" class="btn btn-success">
-        <div class="send-form-spinner spinner-border d-none" style="width: 1rem; height: 1rem;">
+    <button id="es-id-send-pending-button" type="button" class="btn btn-success">
+        <div class="send-form-spinner es-spinner es-spinner-sm d-none" aria-hidden="true">
         </div>
-        <i class="fi fi-rr-paper-plane"></i> Envoyer immédiatement la demande
+        <i class="fi fi-rr-paper-plane"></i> <span th:text="#{fastSign.sendNow}"></span>
     </button>
 </div>
 </html>

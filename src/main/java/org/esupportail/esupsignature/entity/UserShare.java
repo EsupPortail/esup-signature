@@ -33,6 +33,8 @@ public class UserShare {
 
     private Boolean signWithOwnSign = true;
 
+    private boolean includePreviousSignBooks = false;
+
     private Boolean forceTransmitEmails = false;
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -90,6 +92,14 @@ public class UserShare {
 
     public void setSignWithOwnSign(Boolean signWithOwnSign) {
         this.signWithOwnSign = signWithOwnSign;
+    }
+
+    public boolean getIncludePreviousSignBooks() {
+        return includePreviousSignBooks;
+    }
+
+    public void setIncludePreviousSignBooks(boolean includePreviousSignBooks) {
+        this.includePreviousSignBooks = includePreviousSignBooks;
     }
 
     public Boolean getForceTransmitEmails() {

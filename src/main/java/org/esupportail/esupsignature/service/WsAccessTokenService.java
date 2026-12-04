@@ -1,18 +1,21 @@
 package org.esupportail.esupsignature.service;
 
-import org.esupportail.esupsignature.entity.SignRequest;
+import org.esupportail.esupsignature.dto.projection.jpa.SignRequestWorkflowProjectionDto;
+import org.esupportail.esupsignature.dto.projection.jpa.WsAccessTokenWorkflowProjectionDto;
+import org.esupportail.esupsignature.dto.ui.global.WsAccessTokenViewDto;
 import org.esupportail.esupsignature.entity.User;
 import org.esupportail.esupsignature.entity.Workflow;
 import org.esupportail.esupsignature.entity.WsAccessToken;
 import org.esupportail.esupsignature.repository.WsAccessTokenRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
-import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Service
 public class WsAccessTokenService {
@@ -39,32 +42,21 @@ public class WsAccessTokenService {
 
     @Transactional(readOnly = true)
     public boolean isTokenExist(String token) {
-        return allAccess(token) || wsAccessTokenRepository.findByToken(token) != null;
+        return allAccess(token) || (StringUtils.hasText(token) && wsAccessTokenRepository.existsByToken(token));
     }
 
     @Transactional(readOnly = true)
-    public WsAccessToken getByToken(String token) {
-        return wsAccessTokenRepository.findByToken(token);
-    }
-
-    @Transactional
     public boolean createWorkflowAccess(String id, String token) {
-        if(allAccess(token)) return true;
-        Workflow workflow = workflowService.getByIdOrToken(id);
-        if(workflow == null) return true;
-        List<WsAccessToken> wsAccessTokens = wsAccessTokenRepository.findByTokenAndWorkflowsContains(token, workflow);
-        if(!wsAccessTokens.isEmpty() && wsAccessTokens.stream().anyMatch(WsAccessToken::getCreateSignrequest)) {
-            return true;
-        }
-        List<WsAccessToken> allWsAccessTokens = wsAccessTokenRepository.findByWorkflowsContains(workflow);
-        if(!allWsAccessTokens.isEmpty() && allWsAccessTokens.stream().anyMatch(WsAccessToken::getPublicAccess)) {
-            return true;
-        }
-        return false;
+        if (allAccess(token)) return true;
+        Long workflowId = workflowService.getIdByIdOrToken(id);
+        return StringUtils.hasText(token) && workflowId != null && wsAccessTokenRepository.existsCreateAccess(workflowId, token);
     }
 
     @Transactional(readOnly = true)
     public boolean workflowCsv(String id, String csvToken) {
+        if (!StringUtils.hasText(csvToken)) {
+            return false;
+        }
         Workflow workflow = workflowService.getByIdOrToken(id);
         User user = userService.getByAccessToken(csvToken);
         return user != null && (workflow.getManagers().contains(user.getEmail()) || user.getRoles().contains(workflow.getManagerRole()));
@@ -72,54 +64,45 @@ public class WsAccessTokenService {
 
     @Transactional(readOnly = true)
     public boolean readWorkflowAccess(Long id, String token) {
-        if(allAccess(token)) return true;
-        SignRequest signRequest = signRequestService.getById(id);
-        if(signRequest == null) return true;
-        Workflow workflow = signRequest.getParentSignBook().getLiveWorkflow().getWorkflow();
-        List<WsAccessToken> wsAccessTokens = wsAccessTokenRepository.findByTokenAndWorkflowsContains(token, workflow);
-        if(!wsAccessTokens.isEmpty() && wsAccessTokens.stream().anyMatch(WsAccessToken::getReadSignrequest)) {
-            return true;
-        }
-        List<WsAccessToken> allWsAccessTokens = wsAccessTokenRepository.findByWorkflowsContains(workflow);
-        if(!allWsAccessTokens.isEmpty() && allWsAccessTokens.stream().anyMatch(WsAccessToken::getPublicAccess)) {
-            return true;
-        }
-        return false;
+        if (allAccess(token)) return true;
+        SignRequestWorkflowProjectionDto context = signRequestService.getWorkflowContext(id);
+        return StringUtils.hasText(token) && context != null && wsAccessTokenRepository.existsReadAccess(context.getWorkflowId(), token);
     }
 
     @Transactional(readOnly = true)
     public boolean updateWorkflowAccess(Long id, String token) {
-        if(allAccess(token)) return true;
-        SignRequest signRequest = signRequestService.getById(id);
-        if(signRequest == null) return true;
-        Workflow workflow = signRequest.getParentSignBook().getLiveWorkflow().getWorkflow();
-        List<WsAccessToken> wsAccessTokens = wsAccessTokenRepository.findByTokenAndWorkflowsContains(token, workflow);
-        if(!wsAccessTokens.isEmpty() && wsAccessTokens.stream().anyMatch(WsAccessToken::getUpdateSignrequest)) {
-            return true;
-        }
-        List<WsAccessToken> allWsAccessTokens = wsAccessTokenRepository.findByWorkflowsContains(workflow);
-        if(!allWsAccessTokens.isEmpty() && allWsAccessTokens.stream().anyMatch(WsAccessToken::getPublicAccess)) {
-            return true;
-        }
-        return false;
+        if (allAccess(token)) return true;
+        SignRequestWorkflowProjectionDto context = signRequestService.getWorkflowContext(id);
+        return StringUtils.hasText(token) && context != null && wsAccessTokenRepository.existsUpdateAccess(context.getWorkflowId(), token);
     }
 
     @Transactional(readOnly = true)
     public boolean allAccess(String token) {
-        return !wsAccessTokenRepository.findAll().iterator().hasNext()
-            || !wsAccessTokenRepository.findByTokenIsNullAndWorkflowsEmpty().isEmpty()
-            || (getGlobalToken() == null && wsAccessTokenRepository.findByToken(token) == null)
-            || wsAccessTokenRepository.findByWorkflowsEmpty().stream().anyMatch(WsAccessToken::getPublicAccess)
-            || wsAccessTokenRepository.findByTokenAndWorkflowsEmpty(token).stream().anyMatch(WsAccessToken::getReadSignrequest);
+        return !wsAccessTokenRepository.existsByTokenIsNotNull()
+                || (StringUtils.hasText(token) && wsAccessTokenRepository.existsGlobalReadAccessByToken(token));
     }
 
     @Transactional(readOnly = true)
-    public List<WsAccessToken> getAll() {
-        List<WsAccessToken> list = new ArrayList<>();
-        wsAccessTokenRepository.findAll().forEach(list::add);
-        return list.stream()
-                .sorted(Comparator.comparing(WsAccessToken::getAppName, Comparator.nullsFirst(Comparator.naturalOrder())))
-                .collect(Collectors.toList());
+    public List<WsAccessTokenViewDto> getAllViews() {
+        Map<Long, WsAccessTokenViewDto> views = new LinkedHashMap<>();
+        for (WsAccessTokenWorkflowProjectionDto row : wsAccessTokenRepository.findAllViews()) {
+            WsAccessTokenViewDto view = views.computeIfAbsent(row.getId(), id -> {
+                WsAccessTokenViewDto dto = new WsAccessTokenViewDto();
+                dto.setId(id);
+                dto.setAppName(row.getAppName());
+                dto.setToken(row.getToken());
+                return dto;
+            });
+            if (row.getWorkflowId() != null) {
+                view.getWorkflows().add(new WsAccessTokenViewDto.WorkflowDto(row.getWorkflowId(), row.getWorkflowDescription()));
+            }
+        }
+        return new ArrayList<>(views.values());
+    }
+
+    @Transactional(readOnly = true)
+    public boolean hasGlobalToken() {
+        return wsAccessTokenRepository.existsByWorkflowsEmptyAndTokenIsNotNull();
     }
 
     @Transactional
@@ -130,7 +113,7 @@ public class WsAccessTokenService {
 
     @Transactional
     public boolean createDefaultWsAccessToken() {
-        if(getGlobalToken() == null) {
+        if(!hasGlobalToken()) {
             WsAccessToken wsAccessToken = new WsAccessToken();
             wsAccessToken.setToken(UUID.randomUUID().toString());
             wsAccessTokenRepository.save(wsAccessToken);
@@ -171,18 +154,4 @@ public class WsAccessTokenService {
         }
     }
 
-    @Transactional
-    public void togglePublic(Long wsAccessTokenId) {
-        WsAccessToken wsAccessToken = wsAccessTokenRepository.findById(wsAccessTokenId).get();
-        wsAccessToken.setPublicAccess(!wsAccessToken.getPublicAccess());
-    }
-
-    public WsAccessToken getGlobalToken() {
-        List<WsAccessToken> wsAccessTokens = wsAccessTokenRepository.findByWorkflowsEmpty();
-        if(!wsAccessTokens.isEmpty()) {
-            return wsAccessTokens.get(0);
-        } else {
-            return null;
-        }
-    }
 }

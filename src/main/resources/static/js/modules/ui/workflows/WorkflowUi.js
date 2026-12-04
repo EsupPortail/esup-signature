@@ -1,4 +1,5 @@
 import {attachDirtyIndicator} from "../DirtyIndicator.js?version=@version@";
+import {syncSignLevelControls} from "../SignLevelUi.js?version=@version@";
 
 export class WorkflowUi {
 
@@ -7,6 +8,7 @@ export class WorkflowUi {
         this.form = null;
         this.isInitialized = false;
         window.workflowUi = this;
+        this.initMultiSignListener();
 
         if (document.documentElement.dataset.globalUiReady === 'true') {
             queueMicrotask(() => this.initListeners());
@@ -19,45 +21,203 @@ export class WorkflowUi {
     initListeners() {
         this.initDirtyIndicator();
         this.initGenerateTokenListener();
-        $(document).ready(() => this.initDeleteListener());
-        $(document).ready(() => this.initMultiSignListener());
-        $('#delete-button').on('click', () => this.confirmDelete());
-        $('#autoSign').on('change', function () {
-            if ($(this).is(':checked')) {
-                const id = $(this).attr('data-es-step-id');
-                bootbox.confirm('Attention tous les paramètres de cette étape seront perdus après la validation', function (result) {
-                    if (result) {
-                        $('#cert_' + id).removeClass('d-none');
-                        $('#conf_' + id).addClass('d-none');
-                        $('#table_' + id).addClass('d-none');
-                    } else {
-                        $('#autoSign').click();
+        this.initSectionNavigation();
+        this.initStepSelection();
+        this.initStepDirtyIndicator();
+        this.initStepInsertion();
+        this.initForcedSignatureParams();
+        [document.getElementById('es-id-delete-button')].filter(Boolean).forEach(element => {
+            element.addEventListener('click', () => this.confirmDelete());
+        });
+        document.addEventListener('change', event => {
+            if (!(event.target instanceof HTMLInputElement) || !event.target.matches('input[name="autoSign"][data-es-step-id]')) {
+                return;
+            }
+
+            const autoSignInput = event.target;
+            const id = autoSignInput.dataset.esStepId;
+            if (autoSignInput.checked) {
+                esupDialog.confirm({
+                    dialogType: 'warning',
+                    message: autoSignInput.dataset.confirmMessage,
+                    callback: function (result) {
+                        if (result) {
+                            ['#es-id-step-certificate-' + id].filter(Boolean).forEach(element => {
+                                element.classList.remove('d-none');
+                            });
+                            ['#es-id-step-rules-' + id].filter(Boolean).forEach(element => {
+                                element.classList.add('d-none');
+                            });
+                            ['#es-id-step-attachments-' + id].filter(Boolean).forEach(element => {
+                                element.classList.add('d-none');
+                            });
+                            ['#es-id-alert-workflow-step-participants-' + id].filter(Boolean).forEach(element => {
+                                element.classList.add('d-none');
+                            });
+                        } else {
+                            autoSignInput.checked = false;
+                        }
                     }
                 });
             } else {
-                const id = $(this).attr('data-es-step-id');
-                $('#cert_' + id).addClass('d-none');
-                $('#conf_' + id).removeClass('d-none');
-                $('#table_' + id).removeClass('d-none');
+                ['#es-id-step-certificate-' + id].filter(Boolean).forEach(element => {
+                    element.classList.add('d-none');
+                });
+                ['#es-id-step-rules-' + id].filter(Boolean).forEach(element => {
+                    element.classList.remove('d-none');
+                });
+                ['#es-id-step-attachments-' + id].filter(Boolean).forEach(element => {
+                    element.classList.remove('d-none');
+                });
+                ['#es-id-alert-workflow-step-participants-' + id].filter(Boolean).forEach(element => {
+                    element.classList.remove('d-none');
+                });
             }
         });
 
-        const self = this;
-        $(document).ready(function () {
-            const $signTypeSelects = $('select[id^="signType-"]');
-
-            $signTypeSelects.each(function () {
-                const stepId = $(this).attr('id').split('signType-')[1];
-                self.toggleVisibility(stepId, $(this).val());
-            });
-
-            $signTypeSelects.on('change', function () {
-                const stepId = $(this).attr('id').split('signType-')[1];
-                self.toggleVisibility(stepId, $(this).val());
-            });
+        document.querySelectorAll('input[type="radio"][name="signType"]').forEach(input => {
+            if (input.checked) {
+                this.updateSignType(input);
+            }
+            input.addEventListener('change', () => this.updateSignType(input));
         });
 
         this.manageMinMaxLevels();
+    }
+
+    initForcedSignatureParams() {
+        document.querySelectorAll('[data-es-forced-signature-fields]').forEach(toggle => {
+            const fields = document.getElementById(toggle.dataset.esForcedSignatureFields);
+            if (!fields) {
+                return;
+            }
+            const sync = () => { fields.disabled = !toggle.checked; };
+            sync();
+            toggle.addEventListener('change', sync);
+        });
+    }
+
+    initStepSelection() {
+        const configurator = document.getElementById('es-id-workflow-stepscard');
+        if (!configurator || !configurator.querySelector('[data-workflow-step-select]')) {
+            return;
+        }
+
+        configurator.addEventListener('click', event => {
+            if (!(event.target instanceof Element)) {
+                return;
+            }
+
+            const button = event.target.closest('[data-workflow-step-select]');
+            if (!button) {
+                return;
+            }
+
+            const selectedStepId = button.dataset.workflowStepSelect;
+            configurator.querySelectorAll('[data-workflow-step-select]').forEach(stepButton => {
+                const isSelected = stepButton === button;
+                stepButton.classList.toggle('active', isSelected);
+                stepButton.setAttribute('aria-pressed', String(isSelected));
+                stepButton.querySelector('[data-workflow-step-active-label]')?.classList.toggle('d-none', !isSelected);
+                stepButton.querySelector('[data-workflow-step-order-label]')?.classList.toggle('d-none', isSelected);
+            });
+
+            configurator.querySelectorAll('[data-workflow-step-panel]').forEach(panel => {
+                const isSelected = panel.dataset.workflowStepPanel === selectedStepId;
+                panel.classList.toggle('d-none', !isSelected);
+            });
+        });
+        const selectStepFromHash = () => configurator.querySelectorAll('[data-workflow-step-select]').forEach(button => {
+            if (window.location.hash === '#es-id-workflow-step-' + button.dataset.workflowStepSelect) {
+                button.click();
+            }
+        });
+        selectStepFromHash();
+        window.addEventListener('hashchange', selectStepFromHash);
+    }
+
+    initStepDirtyIndicator() {
+        const configurator = document.getElementById('es-id-workflow-stepscard');
+        const saveButton = document.getElementById('saveButton');
+        if (!configurator || !saveButton) {
+            return;
+        }
+
+        const indicators = new Map();
+        configurator.querySelectorAll('form[id^="es-id-step-form-"]').forEach(form => {
+            const localSaveButton = form.querySelector('button[type="submit"]');
+            const indicator = attachDirtyIndicator({form, saveButton: localSaveButton});
+            if (indicator) {
+                indicators.set(form, indicator);
+            }
+        });
+
+        const getSelectedForm = () => configurator.querySelector('[data-workflow-step-panel]:not(.d-none) form[id^="es-id-step-form-"]');
+        const refreshDirtyState = () => {
+            const form = getSelectedForm();
+            const indicator = indicators.get(form);
+            let isDirty = false;
+            if (indicator) {
+                isDirty = indicator.getState() !== indicator.initialState;
+            }
+            saveButton.classList.toggle('es-form-dirty-indicator', isDirty);
+        };
+
+        configurator.addEventListener('input', refreshDirtyState);
+        configurator.addEventListener('change', refreshDirtyState);
+        configurator.addEventListener('click', refreshDirtyState);
+        window.addEventListener('hashchange', refreshDirtyState);
+        saveButton.addEventListener('click', () => {
+            const form = getSelectedForm();
+            if (form) {
+                form.requestSubmit();
+            }
+        });
+        refreshDirtyState();
+    }
+
+    initStepInsertion() {
+        const modal = document.getElementById('es-id-add-workflow-step-modal');
+        const positionSelect = document.getElementById('es-id-add-step-position');
+        if (!modal || !positionSelect) {
+            return;
+        }
+
+        modal.addEventListener('show.bs.modal', event => {
+            const position = event.relatedTarget?.dataset.esStepPosition ?? '0';
+            if (positionSelect.slim) {
+                positionSelect.slim.setSelected(position);
+            } else {
+                positionSelect.value = position;
+                positionSelect.dispatchEvent(new Event('change', {bubbles: true}));
+            }
+        });
+    }
+
+    initSectionNavigation() {
+        const navigation = document.getElementById('es-id-workflow-step-content') || document.getElementById('es-id-workflow-update-content');
+        if (!navigation) {
+            return;
+        }
+
+        navigation.addEventListener('click', event => {
+            const button = event.target.closest('[data-workflow-section]');
+            if (!button) {
+                return;
+            }
+
+            const section = document.getElementById(button.dataset.workflowSection);
+            if (!section) {
+                return;
+            }
+
+            const containerTop = navigation.getBoundingClientRect().top;
+            const sectionTop = section.getBoundingClientRect().top;
+            navigation.scrollTo({
+                top: navigation.scrollTop + sectionTop - containerTop,
+                behavior: 'smooth'
+            });
+        });
     }
 
     initDirtyIndicator() {
@@ -65,9 +225,9 @@ export class WorkflowUi {
             return;
         }
 
-        this.form = document.getElementById('updateSignBook')
-            || document.getElementById('formUpdate')
-            || document.getElementById('params');
+        this.form = document.getElementById('es-id-update-sign-book')
+            || document.getElementById('es-id-form-update')
+            || document.getElementById('es-id-params');
         const saveButton = document.getElementById('saveButton');
 
         if (!this.form || !saveButton) {
@@ -85,8 +245,8 @@ export class WorkflowUi {
     }
 
     initGenerateTokenListener() {
-        const generateTokenButton = document.getElementById('generateTokenButton');
-        const tokenInput = document.getElementById('token');
+        const generateTokenButton = document.getElementById('es-id-generate-token-button');
+        const tokenInput = document.getElementById('es-id-token');
 
         if (!generateTokenButton || !tokenInput) {
             return;
@@ -115,93 +275,77 @@ export class WorkflowUi {
     }
 
 
-    toggleVisibility(stepId, selectedVal) {
-        const $signTypeDiv = $('#signTypeDiv-' + stepId);
-        const $sealVisaDiv = $('#sealVisaDiv-' + stepId);
-
-        if (selectedVal === 'signature') {
-            $signTypeDiv.removeClass('d-none');
-        } else {
-            $signTypeDiv.addClass('d-none');
+    updateSignType(input) {
+        input.closest('.es-signature-mode-choices').querySelectorAll('input[type="radio"]').forEach(radio => {
+            radio.closest('.es-signature-mode-choice').classList.toggle('active', radio.checked);
+        });
+        const stepId = input.dataset.esSignTypeStep;
+        if (stepId) {
+            this.toggleVisibility(stepId, input);
         }
+    }
 
-        if (selectedVal === 'visa') {
-            $sealVisaDiv.removeClass('d-none');
+    toggleVisibility(stepId, signTypeInput) {
+        const signTypeDiv = document.getElementById('es-id-step-sign-levels-' + stepId);
+        const sealVisaDiv = document.getElementById('es-id-step-seal-options-' + stepId);
+        syncSignLevelControls(
+            signTypeInput,
+            signTypeDiv,
+            document.getElementById('es-id-step-min-level-' + stepId),
+            document.getElementById('es-id-step-max-level-' + stepId)
+        );
+
+        if (signTypeInput.value === 'visa') {
+            sealVisaDiv?.classList.remove('d-none');
         } else {
-            $sealVisaDiv.addClass('d-none');
+            sealVisaDiv?.classList.add('d-none');
         }
     }
 
     toggleAnnotationOption(element) {
-        let annotationOption;
-        const idSuffix = element.id.split('-')[1];
-        if (idSuffix === undefined) {
-            annotationOption = document.getElementById('singleSignWithAnnotation');
-        } else {
-            annotationOption = document.getElementById(`singleSignWithAnnotation-${idSuffix}`);
+        const multiSignPrefix = 'es-id-step-multi-sign-';
+        if (!element.id.startsWith(multiSignPrefix)) {
+            return;
         }
+        const stepId = element.id.substring(multiSignPrefix.length);
+        const annotationOption = document.getElementById(`es-id-step-single-annotation-${stepId}`);
         if (annotationOption) {
-            annotationOption.disabled = element.checked;
+            if (!element.checked) {
+                annotationOption.checked = false;
+            }
+            annotationOption.disabled = !element.checked;
         }
     }
 
     confirmDelete() {
-        bootbox.confirm('Voulez-vous vraiment supprimer ce circuit ?', function (result) {
-            if (result) {
-                $('#delete').submit();
+        esupDialog.confirm({
+            dialogType: 'delete',
+            message: globalThis.esupMessage('dialog.message.deleteWorkflow'),
+            callback: function (result) {
+                if (result) {
+                    document.getElementById('es-id-delete')?.requestSubmit();
+                }
             }
         });
     }
 
     initMultiSignListener() {
-        const self = this;
-        $('.multi-sign-btn').each(function () {
-            $(this).on('click', e => self.toggleAnnotationOption(e.currentTarget));
-        });
-    }
-
-    initDeleteListener() {
-        const self = this;
-        $('.del-step-btn').each(function () {
-            $(this).on('click', e => self.launchDelete(e));
-        });
-    }
-
-    launchDelete(e) {
-        bootbox.confirm('Voulez-vous vraiment supprimer cette étape ?<br>Tous les liens avec les champs de formulaires seront supprimés', function (result) {
-            if (result) {
-                $('#del_' + $(e.currentTarget).attr('id')).submit();
+        document.addEventListener('change', event => {
+            if (event.target instanceof HTMLInputElement && event.target.id.startsWith('es-id-step-multi-sign-')) {
+                this.toggleAnnotationOption(event.target);
             }
         });
     }
 
     manageMinMaxLevels() {
-        const signLevelMap = {
-            simple: 2,
-            advanced: 3,
-            qualified: 4
-        };
-
-        document.querySelectorAll('select[id^="minSignLevel-"]').forEach(minSelect => {
-            const idSuffix = minSelect.id.replace('minSignLevel-', '');
-            const maxSelect = document.getElementById('maxSignLevel-' + idSuffix);
-            if (!maxSelect) return;
-
-            const updateMaxOptions = () => {
-                const minValueNum = signLevelMap[minSelect.value] || 0;
-                Array.from(maxSelect.options).forEach(option => {
-                    const optionValueNum = signLevelMap[option.value] || 0;
-                    option.disabled = optionValueNum < minValueNum;
-                });
-
-                if ((signLevelMap[maxSelect.value] || 0) < minValueNum) {
-                    maxSelect.value = minSelect.value;
+        document.querySelectorAll('select[id^="es-id-step-min-level-"]').forEach(minSelect => {
+            const stepId = minSelect.id.replace('es-id-step-min-level-', '');
+            minSelect.addEventListener('change', () => {
+                const signTypeInput = minSelect.closest('form').querySelector('input[name="signType"]:checked');
+                if (signTypeInput) {
+                    this.toggleVisibility(stepId, signTypeInput);
                 }
-            };
-
-            updateMaxOptions();
-            minSelect.removeEventListener('change', updateMaxOptions);
-            minSelect.addEventListener('change', updateMaxOptions);
+            });
         });
     }
 

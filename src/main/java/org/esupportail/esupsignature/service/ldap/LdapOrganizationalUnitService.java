@@ -1,6 +1,5 @@
 package org.esupportail.esupsignature.service.ldap;
 
-import jakarta.annotation.Resource;
 import org.esupportail.esupsignature.config.ldap.LdapProperties;
 import org.esupportail.esupsignature.service.ldap.entry.OrganizationalUnitLdap;
 import org.esupportail.esupsignature.service.ldap.mapper.OrganizationalUnitLdapAttributesMapper;
@@ -23,11 +22,13 @@ public class LdapOrganizationalUnitService {
 
     private static final Logger logger = LoggerFactory.getLogger(LdapOrganizationalUnitService.class);
 
-    @Resource
-    private LdapProperties ldapProperties;
+    private final LdapProperties ldapProperties;
+    private final LdapTemplate ldapTemplate;
 
-    @Resource
-    private LdapTemplate ldapTemplate;
+    public LdapOrganizationalUnitService(LdapProperties ldapProperties, LdapTemplate ldapTemplate) {
+        this.ldapProperties = ldapProperties;
+        this.ldapTemplate = ldapTemplate;
+    }
 
     public List<OrganizationalUnitLdap> getOrganizationalUnitLdaps(String supannCodeEntite) {
         if(StringUtils.hasText(supannCodeEntite) && StringUtils.hasText(ldapProperties.getOuSearchFilter())) {

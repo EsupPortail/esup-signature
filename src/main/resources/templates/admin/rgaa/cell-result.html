@@ -1,0 +1,7 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"><body>
+<section th:replace="~{admin/rgaa/cell :: content}"></section>
+<th:block th:if="${rgaaSaved == true}" th:with="matrixOob='outerHTML'"><button th:replace="~{admin/rgaa/matrix :: matrixButton(${cell})}"></button></th:block>
+<th:block th:if="${audit != null}" th:each="criterion : ${audit.summary.criteria}"><th:block th:if="${criterion.id == cell.criterion}" th:with="criterionOob='outerHTML'"><th:block th:replace="~{admin/rgaa/matrix :: criterionStatus(${criterion})}"></th:block></th:block></th:block>
+<div id="es-rgaa-assessment-container" hx-swap-oob="innerHTML" th:with="rgaaCompact=true" th:if="${audit != null}"><section th:replace="~{fragments/rgaa/assessment :: assessment(${audit.summary})}"></section></div>
+</body></html>

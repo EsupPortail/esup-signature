@@ -1,53 +1,63 @@
 <th:block th:each="signBook : ${signBooks}">
-    <tr th:if="${statusFilter != 'empty'  && signBook.primarySignRequest != null}" th:with="signRequest = ${signBook.primarySignRequest}" th:id="'signbook-' + ${signBook.id}" th:data-href="'/user/signbooks/' + ${signBook.id}" data-bs-toggle="tooltip" th:title="${signBook.subject}">
-        <td class="d-none d-lg-table-cell">
-            <input type="checkbox" autocomplete="off" class="form-check-input sign-requests-ids" name="ids[]" th:value="${signRequest.id}"
-                th:id="'checkbox-signrequest-' + ${signRequest.id}"
-                th:data-es-signrequest-status="${signBook.status}"
+    <tr th:if="${statusFilter != 'empty'  && signBook.primarySignRequest != null}" th:with="signRequest = ${signBook.primarySignRequest}" th:id="'signbook-' + ${signBook.id}" th:data-href="${adminSignBooks == true ? '/admin/signrequests/' + signRequest.id : '/user/signbooks/' + signBook.id}">
+        <td th:unless="${manageSignBooks == true}" data-es-column="selection" class="d-none d-lg-table-cell px-1">
+            <input type="checkbox" autocomplete="off" class="form-check-input sign-requests-ids mx-1" name="ids[]" th:value="${signRequest.id}"
+                th:id="'checkbox-signrequest-' + ${signRequest.id}" th:aria-label="#{signbooks.selectRequest(${signBook.subject})}"
+                th:data-es-signrequest-status="${adminSignBooks == true ? signRequest.status : signBook.status}"
                 th:data-es-signrequest-deleted="${signRequest.deleted}"
                 th:data-es-sign-type="${signBook.currentSignType}"
-                th:data-es-signbook-id="${signBook.id}" th:data-es-viewed="${signRequest.viewedByCurrentUser} ? 'true' : 'false'">
+                th:data-es-signbook-id="${signBook.id}" th:data-es-viewed="${(adminSignBooks == true or manageSignBooks == true or signRequest.viewedByCurrentUser)} ? 'true' : 'false'">
         </td>
-        <td class="d-none d-lg-table-cell">
+        <td th:unless="${manageSignBooks == true}" data-es-column="annotations" class="d-none d-lg-table-cell">
             <div class="d-lg-inline-flex align-items-center gap-1">
-                <i th:unless="${signRequest.viewedByCurrentUser}" class="fi fi-rr-low-vision" title="Le document n'a pas été lu jusqu'à la dernière page"></i>
-                <i th:if="${signRequest.viewedByCurrentUser}" class="fi fi-rr-circle text-transparent" title="Le document a été lu jusqu'à la dernière page"></i>
                 <i th:if="${signRequest.hasAttachments}" class="fi fi-rr-clip" title="La demande contient des pièces jointes"></i>
                 <i th:unless="${signRequest.hasAttachments}" class="fi fi-rr-clip text-transparent"></i>
-                <button th:if="${signBook.postits.isEmpty() && (signBook.description == null || signBook.description == '')}" type="button" class="badge bg-postit border-0 opacity-0">0</button>
-                <button onclick="event.stopPropagation();" title="Afficher les postits" th:if="${!signBook.postits.isEmpty() && (signBook.description == null || signBook.description == '')}"
-                        th:text="${signBook.postits.size()}" type="button"
-                        class="badge bg-postit border-0" th:id="commentButton- + ${signBook.id}" data-bs-toggle="dropdown">
+                <button th:if="${signBook.postits.isEmpty() && (signBook.description == null || signBook.description == '')}" type="button" class="badge es-bg-postit rounded-pill bg-success-subtle text-success-emphasis d-inline-flex align-items-center gap-1 border-0 opacity-0">
+                    <i class="fi fi-rr-comments small d-inline-flex lh-1" aria-hidden="true"></i>
+                    <span>0</span>
                 </button>
-                <button onclick="event.stopPropagation();" title="Afficher les postits" th:if="${signBook.postits.isEmpty() && signBook.description != null && signBook.description != ''}"
+                <button th:title="#{home.documents.showPostits}" th:if="${!signBook.postits.isEmpty() && (signBook.description == null || signBook.description == '')}" type="button"
+                        class="badge es-bg-postit rounded-pill bg-success-subtle text-success-emphasis d-inline-flex align-items-center gap-1 border-0 no-row-navigation" th:id="commentButton- + ${signBook.id}" data-bs-toggle="dropdown">
+                    <i class="fi fi-rr-comments small d-inline-flex lh-1" aria-hidden="true"></i>
+                    <span th:text="${signBook.postits.size()}"></span>
+                </button>
+                <button th:title="#{home.documents.showPostits}" th:if="${signBook.postits.isEmpty() && signBook.description != null && signBook.description != ''}"
                         type="button"
-                        class="badge bg-postit border-0" th:id="commentButton- + ${signBook.id}" data-bs-toggle="dropdown">1
+                        class="badge es-bg-postit rounded-pill bg-success-subtle text-success-emphasis d-inline-flex align-items-center gap-1 border-0 no-row-navigation" th:id="commentButton- + ${signBook.id}" data-bs-toggle="dropdown">
+                    <i class="fi fi-rr-comments small d-inline-flex lh-1" aria-hidden="true"></i>
+                    <span>1</span>
                 </button>
-                <button onclick="event.stopPropagation();" title="Afficher les postits" th:if="${!signBook.postits.isEmpty() && signBook.description != null && signBook.description != ''}"
-                        th:text="${signBook.postits.size() + 1}" type="button"
-                        class="badge bg-postit border-0" th:id="commentButton- + ${signBook.id}" data-bs-toggle="dropdown">
+                <button th:title="#{home.documents.showPostits}" th:if="${!signBook.postits.isEmpty() && signBook.description != null && signBook.description != ''}" type="button"
+                        class="badge es-bg-postit rounded-pill bg-success-subtle text-success-emphasis d-inline-flex align-items-center gap-1 border-0 no-row-navigation" th:id="commentButton- + ${signBook.id}" data-bs-toggle="dropdown">
+                    <i class="fi fi-rr-comments small d-inline-flex lh-1" aria-hidden="true"></i>
+                    <span th:text="${signBook.postits.size() + 1}"></span>
                 </button>
-                <ul class="dropdown-menu striped-list" th:aria-labelledby="'commentButton-' + ${signBook.id}" style="width: 50%;">
-                    <li th:if="${signBook.description != null}" class="dropdown-item">
-                        <pre class="me-1" th:text="${signBook.description}"></pre>
+                <ul class="dropdown-menu es-comment-preview shadow border-0 rounded-3 p-2" th:aria-labelledby="'commentButton-' + ${signBook.id}">
+                    <li th:if="${signBook.description != null}" class="dropdown-item-text px-2 py-2">
+                        <p class="es-comment-preview-text small text-secondary mb-0" th:text="${signBook.description}"></p>
                     </li>
                     <th:block th:each="postit : ${signBook.postits}">
-                        <li th:if="${postit}" class="dropdown-item">
-                            <pre class="me-1" th:text="${postit.author} + ' : ' + ${postit.text}"></pre>
+                        <li th:if="${postit}" class="dropdown-item-text px-2 py-2">
+                            <strong class="d-block small text-success mb-1" th:if="${!#strings.isEmpty(postit.author)}" th:text="${postit.author}"></strong>
+                            <p class="es-comment-preview-text small text-body mb-0" th:text="${postit.text}"></p>
                         </li>
                     </th:block>
                 </ul>
             </div>
         </td>
-        <td th:classappend="${signRequest.viewedByCurrentUser} ? '' : 'fw-bold'" th:if="${signBook.signRequestCount == 1}" class="clickable-td signbook-subject-cell">
-            <div class="gap-1 signbook-subject-label">
+        <td th:each="tagColumn : ${tagColumns}" th:data-es-column="${tagColumn.id}" th:data-es-tag-column="${tagColumn.id}" class="es-clickable-td">
+            <span th:each="tag : ${signBook.tagColumns.get(tagColumn.id)}" class="badge me-1"
+                  th:style="'background-color: ' + ${tag.color}" th:text="${tag.name}"></span>
+        </td>
+        <td data-es-column="title" th:classappend="${(adminSignBooks == true or manageSignBooks == true or signRequest.viewedByCurrentUser)} ? '' : 'fw-bold'" th:if="${manageSignBooks == true or signBook.signRequestCount == 1}" class="es-clickable-td es-signbook-subject-cell">
+            <div class="gap-1 es-signbook-subject-label">
                 <i class="fi fi-rr-file"></i>
                 <span th:text="${signBook.subject}"></span>
             </div>
         </td>
-        <td th:classappend="${signRequest.viewedByCurrentUser} ? '' : 'fw-bold'" th:if="${signBook.signRequestCount > 1}" class="clickable-td signbook-subject-cell">
+        <td data-es-column="title" th:classappend="${(adminSignBooks == true or manageSignBooks == true or signRequest.viewedByCurrentUser)} ? '' : 'fw-bold'" th:if="${manageSignBooks != true and signBook.signRequestCount > 1}" class="es-clickable-td es-signbook-subject-cell">
             <div class="dropdown">
-                <button th:classappend="${signRequest.viewedByCurrentUser} ? '' : 'fw-bold'" th:title="${signBook.subject}" style="overflow: clip;" onclick="event.stopPropagation();" class="btn btn-sm dropdown-toggle w-100 text-start p-0 border-0 signbook-subject-label" type="button" th:id="'dropdownFilesButton-' + ${signBook.id}" data-bs-toggle="dropdown">
+                <button th:classappend="${(adminSignBooks == true or manageSignBooks == true or signRequest.viewedByCurrentUser)} ? '' : 'fw-bold'" th:title="${signBook.subject}" style="overflow: clip;" class="btn btn-sm dropdown-toggle w-100 text-start p-0 border-0 es-signbook-subject-label no-row-navigation" type="button" th:id="'dropdownFilesButton-' + ${signBook.id}" data-bs-toggle="dropdown">
                     <i class="fi fi-rr-folder-open"></i>
                     <span th:text="${signRequest.rowTitle}"></span>
                 </button>
@@ -56,27 +66,27 @@
                         <li class="dropdown-item d-flex justify-content-between align-items-center" th:title="${signRequestItem.fileName != null ? signRequestItem.fileName : signRequestItem.title}">
                             <div>
                                 <i class="fi fi-rr-file"></i>
-                                <a th:href="'/user/signrequests/' + ${signRequestItem.id}" th:text="${signRequestItem.fileName != null ? signRequestItem.fileName : signRequestItem.title}"></a>
+                                <a th:href="${(adminSignBooks == true ? '/admin/signrequests/' : '/user/signrequests/') + signRequestItem.id}" th:text="${signRequestItem.fileName != null ? signRequestItem.fileName : signRequestItem.title}"></a>
                             </div>
                             <span th:if="${signRequestItem.status == 'pending'}" th:title="#{signbook.status.pending}" class="fi fi-rr-clock text-warning"></span>
                             <span th:if="${signRequestItem.status == 'completed'}" th:title="#{signbook.status.completed}" class="fi fi-rr-check-circle text-success"></span>
-                            <span th:if="${signRequestItem.status == 'refused'}" th:title="#{signbook.status.refused}" class="fi fi-rr-check-circle text-danger"></span>
+                            <span th:if="${(signRequestItem.status == 'refused' || signRequestItem.status == 'expired')}" th:title="#{'signbook.status.' + ${signRequestItem.status}}" class="fi fi-rr-check-circle text-danger"></span>
                         </li>
                     </th:block>
                 </ul>
             </div>
         </td>
-        <td th:classappend="${signRequest.viewedByCurrentUser} ? '' : 'fw-bold'" class="clickable-td text-break d-none d-xxl-table-cell overflow-hidden" th:data-href="'/user/signrequests/' + ${signRequest.id}">
+        <td data-es-column="workflow" th:classappend="${(adminSignBooks == true or manageSignBooks == true or signRequest.viewedByCurrentUser)} ? '' : 'fw-bold'" class="es-clickable-td text-break d-none d-xxl-table-cell overflow-hidden es-signbooks-workflow-column" th:data-href="${manageSignBooks == true ? '/user/signbooks/' + signBook.id : (adminSignBooks == true ? '/admin/signrequests/' : '/user/signrequests/') + signRequest.id}">
             <span th:text="${signBook.workflowName}"></span>
         </td>
-        <td th:classappend="${signRequest.viewedByCurrentUser} ? '' : 'fw-bold'" class="clickable-td d-none d-xxxxl-table-cell overflow-hidden" th:text="${signBook.createByDisplayName}"></td>
-        <td th:classappend="${signRequest.viewedByCurrentUser} ? '' : 'fw-bold'" class="clickable-td d-none d-sm-table-cell">
-            <span th:text="${signRequest.createDateLabel}"></span>
+        <td data-es-column="creator" th:classappend="${(adminSignBooks == true or manageSignBooks == true or signRequest.viewedByCurrentUser)} ? '' : 'fw-bold'" class="es-clickable-td d-none es-d-xxxxl-table-cell overflow-hidden" th:text="${signBook.createByDisplayName}"></td>
+        <td data-es-column="created" th:classappend="${(adminSignBooks == true or manageSignBooks == true or signRequest.viewedByCurrentUser)} ? '' : 'fw-bold'" class="es-clickable-td d-none d-sm-table-cell">
+            <span th:text="${signBook.createDateLabel}"></span>
         </td>
-        <td class="d-none d-xxxl-table-cell no-row-navigation">
+        <td data-es-column="participants" class="d-none d-md-table-cell no-row-navigation">
             <div th:if="${signBook.hasParticipants()}">
                 <div th:with="currentParticipantStep=${signBook.currentParticipantStep}">
-                    <select class="participant-step-select"
+                    <select class="es-participant-step-select"
                             aria-label="Participants"
                             th:id="'participantStepSelect-' + ${signBook.id}"
                             th:title="${currentParticipantStep != null ? currentParticipantStep.recipientsSummary : 'Participants'}">
@@ -87,126 +97,121 @@
                                 th:value="${participantStep.stepNumber}"
                                 th:selected="${isCurrentStep}"
                                 th:text="${'Étape ' + participantStep.stepNumber + ' - ' + (participantStep.recipientsSummary != null ? participantStep.recipientsSummary : '')}"
-                                th:attr="data-step-number=${participantStep.stepNumber},data-summary=${participantStep.recipientsSummary},data-current-step=${isCurrentStep},data-current-label=#{signbook.participant.current},data-status-icon=${statusIcon},data-status-title=${statusTitle}">
+                                th:attr="data-step-number=${participantStep.stepNumber},data-summary=${participantStep.recipientsSummary},data-current-step=${isCurrentStep},data-current-label=#{signbook.participant.current},data-status-icon=${statusIcon},data-status-title=${statusTitle},data-sign-levels=${#strings.listJoin(participantStep.signLevels, ',')},data-level-simple=#{signlevel.simple},data-level-advanced=#{signlevel.advanced},data-level-qualified=#{signlevel.qualified},data-level-digital=#{signbook.participant.level.digital}">
                         </option>
                     </select>
                 </div>
             </div>
         </td>
-        <td class="clickable-td d-none d-xxxl-table-cell">
+        <td data-es-column="ended" class="es-clickable-td d-none d-xxxl-table-cell">
             <span th:if="${signBook.endDateLabel != null}" th:text="${signBook.endDateLabel}"></span>
+            <span th:if="${manageSignBooks == true and signBook.endDateLabel == null}" th:text="${signBook.lastSignedDocumentDateLabel}"></span>
+            <span th:if="${adminSignBooks == true and signBook.deleted and signBook.deletedDateLabel != null}"
+                  th:text="#{signbooks.deletedAt(${signBook.deletedDateLabel})}"></span>
+            <span th:if="${adminSignBooks == true and signBook.lastSignedDocumentDateLabel != null}" th:text="${signBook.lastSignedDocumentDateLabel}"></span>
         </td>
-        <td class="clickable-td d-table-cell signbooks-status-column"
+        <td data-es-column="updated" class="es-clickable-td d-none d-xxxl-table-cell" th:text="${signBook.updateDateLabel}"></td>
+        <td th:if="${adminSignBooks != true and manageSignBooks != true and statusFilter == 'deleted'}"
+            data-es-column="deleted" class="es-clickable-td" th:text="${signBook.deletedDateLabel}"></td>
+        <td data-es-column="status" class="es-clickable-td d-table-cell es-signbooks-status-column"
             th:with="refusedCommentTitle=${signBook.refusedCommentTitle}"
             th:aria-label="${signBook.deleted ? 'Supprimé' : 'Statut ' + signBook.status}">
-            <div th:replace="~{user/signbooks/includes/status :: status(signBookLight=${signBook})}"></div>
+            <div th:replace="~{fragments/signbooks/status :: status(signBookLight=${signBook})}"></div>
         </td>
-        <td class="clickable-td d-none d-xxl-table-cell align-middle" th:title="#{'signbook.archivestatus.' + ${signBook.archiveStatus}}">
+        <td data-es-column="archive" class="es-clickable-td d-none d-xxl-table-cell align-middle" th:title="#{'signbook.archivestatus.' + ${signBook.archiveStatus}}">
             <span th:if="${signBook.archiveStatus != null && signBook.archiveStatus != 'none'}">
                 <i class="fi fi-rr-box" th:classappend="${signBook.archiveStatus == 'archived'} ? 'text-dark' : 'text-secondary'"></i>
             </span>
         </td>
-        <td class="signbooks-actions-column">
+        <th:block th:if="${adminSignBooks == true}">
+            <td th:replace="~{admin/signbooks/includes/actions :: actions}"></td>
+        </th:block>
+        <th:block th:if="${manageSignBooks == true}">
+            <td th:replace="~{user/manage/includes/signbooks-actions :: actions}"></td>
+        </th:block>
+        <td th:if="${adminSignBooks != true and manageSignBooks != true}" data-es-column="actions" class="es-signbooks-actions-column">
             <div class="dropdown position-relative">
-                <button type="button" th:id="'menu-toggle_' + ${signBook.id}" class="btn text-dark"
+                <button type="button" th:id="'menu-toggle_' + ${signBook.id}" th:aria-label="#{common.label.actions}" class="btn text-dark"
                         th:data-bs-target="'#menu-' + ${signBook.id}" th:aria-controls="'menu-' + ${signBook.id}" data-bs-toggle="dropdown">
                     <i class="fi fi-rr-menu-dots-vertical"></i>
                 </button>
                 <ul class="dropdown-menu position-absolute ps-2 pe-2" th:id="'menu-' + ${signBook.id}">
                     <li>
-                        <a th:if="${signRequest.status == 'pending' && statusFilter == 'toSign'}" class="btn btn-transparent text-dark text-left col-12" role="button" th:href="'/user/signrequests/' + ${signRequest.id}">
+                        <a th:if="${signRequest.status == 'pending' && statusFilter == 'toSign'}" class="btn es-btn-transparent text-dark text-left col-12" role="button" th:href="'/user/signrequests/' + ${signRequest.id}">
                             <i class="fi fi-rr-attribution-pencil pr-2 text-success"></i> Signer
                         </a>
                     </li>
                     <li>
-                        <a th:unless="${signRequest.status == 'pending' && statusFilter == 'toSign'}" class="btn btn-transparent text-dark text-left col-12" role="button" th:href="'/user/signbooks/' + ${signBook.id}">
+                        <a th:unless="${signRequest.status == 'pending' && statusFilter == 'toSign'}" class="btn es-btn-transparent text-dark text-left col-12" role="button" th:href="'/user/signbooks/' + ${signBook.id}">
                             <i class="fi fi-rr-eye pr-2"></i> Consulter
                         </a>
                     </li>
                     <li>
-                        <form th:if="${signBook.displayNotif}" th:action="'/user/signrequests/replay-notif/' + ${signRequest.id}" method="post">
-                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-                            <button type="submit" class="btn btn-transparent text-dark text-left col-12">
-                                <i class="fi fi-rr-bullhorn"></i> <span class="d-none d-xxl-inline">Relancer</span>
-                            </button>
-                        </form>
+                        <th:block th:replace="~{user/signbooks/includes/replay-notif :: action(${signBook})}"></th:block>
                     </li>
                     <li>
-                        <a th:if="${!signBook.hiddenByCurrentUser}" class="btn btn-transparent text-dark text-left col-12" role="button" th:href="'/user/signbooks/toggle/' + ${signBook.id} + '?statusFilter=' + ${statusFilter}">
+                        <form method="post" th:action="'/user/signbooks/toggle/' + ${signBook.id} + '?statusFilter=' + ${statusFilter}" class="d-inline" th:if="${!signBook.hiddenByCurrentUser}"><button type="submit" class="btn es-btn-transparent text-dark text-left col-12" >
                             <i class="fi fi-rr-eye-crossed pr-2"></i> Masquer
-                        </a>
+                        </button></form>
                     </li>
                     <li>
-                        <a th:if="${signBook.hiddenByCurrentUser}" class="btn btn-transparent text-dark text-left col-12" role="button" th:href="'/user/signbooks/toggle/' + ${signBook.id} + '?statusFilter=' + ${statusFilter}">
+                        <form method="post" th:action="'/user/signbooks/toggle/' + ${signBook.id} + '?statusFilter=' + ${statusFilter}" class="d-inline" th:if="${signBook.hiddenByCurrentUser}"><button type="submit" class="btn es-btn-transparent text-dark text-left col-12" >
                             <i class="fi fi-rr-eye-crossed pr-2"></i> Afficher dans la liste
-                        </a>
+                        </button></form>
                     </li>
                     <li>
-                        <a target="_blank" th:if="${signRequest.canDownloadAll}" class="btn btn-transparent text-dark text-left col-12" role="button"
+                        <a target="_blank" th:if="${signRequest.canDownloadAll}" class="btn es-btn-transparent text-dark text-left col-12" role="button"
                             th:href="'/ws-secure/global/get-last-files/' + ${signBook.id}">
                             <i class="fi fi-rr-download pr-2"></i> Télécharger tout
                         </a>
                     </li>
                     <li>
-                        <a target="_blank" th:if="${signRequest.canDownload}" class="btn btn-transparent text-dark text-left col-12" role="button"
+                        <a target="_blank" th:if="${signRequest.canDownload}" class="btn es-btn-transparent text-dark text-left col-12" role="button"
                             th:href="'/ws-secure/global/get-last-file/' + ${signRequest.id}">
                             <i class="fi fi-rr-download pr-2"></i> Télécharger
                         </a>
                     </li>
                     <li>
-                        <a th:if="${signBook.createByEppn == userEppn && signBook.deleted}" class="btn btn-transparent text-primary text-left col-12" th:href="'/user/signbooks/restore/' + ${signBook.id}" role="button">
+                        <form method="post" th:action="'/user/signbooks/restore/' + ${signBook.id}" class="d-inline" th:if="${signBook.createByEppn == userEppn && signBook.deleted}"><button type="submit" class="btn es-btn-transparent text-primary text-left col-12" >
                             <i class="fi fi-rr-trash-restore pr-2"></i> Restaurer
-                        </a>
+                        </button></form>
                     </li>
                     <li th:if="${signBook.deleteableByCurrentUser}">
-                        <a th:if="${signBook.createByEppn == userEppn}" class="btn btn-transparent text-danger text-left col-12" th:href="'#modal-warning-' + ${signBook.id}" role="button" data-bs-toggle="modal" th:data-bs-target="'#modal-warning-' + ${signBook.id}">
+                        <a th:if="${signBook.createByEppn == userEppn}" class="btn es-btn-transparent text-danger text-left col-12" th:href="'#modal-warning-' + ${signBook.id}" role="button" data-bs-toggle="modal" th:data-bs-target="'#modal-warning-' + ${signBook.id}">
                             <i class="fi fi-rr-trash pr-2"></i> <span th:text="${!signRequest.deleted ? 'Mettre à la corbeille' : 'Supprimer de la corbeille'}"></span>
                         </a>
                     </li>
                 </ul>
             </div>
-            <div data-bs-focus="false" class="modal modal-warning fade in" th:id="'modal-warning-' + ${signBook.id}">
-                <div class="modal-dialog">
-                    <div class="modal-content">
-                        <form th:id="'signBookDel' + ${signBook.id}" th:action="'/user/signbooks/'+ ${signBook.id}" th:method="delete">
-                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
-                            <div class="modal-header">
-                                <h2>Attention</h2>
-                                <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close">
-
-                                </button>
-                            </div>
-                            <div class="modal-body">
-                                <div class="alert alert-danger">Confirmez-vous la suppression de cette demande ?</div>
-                            </div>
-                            <div class="modal-footer">
-                                <button type="button" class="btn btn-secondary float-start" data-bs-dismiss="modal">Non</button>
-                                <button type="submit" class="btn btn-danger">Oui</button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            </div>
-
+            <th:block th:replace="~{user/signbooks/includes/replay-notif :: selector(${signBook})}"></th:block>
+            <th:block th:if="${signBook.createByEppn == userEppn}">
+                <template th:replace="~{user/signbooks/includes/delete-modal :: deleteModal(action='/user/signbooks/' + ${signBook.id}, alertId='es-id-alert-user-delete-signbook-confirm-' + ${signBook.id})}"></template>
+            </th:block>
         </td>
     </tr>
-    <tr th:if="${statusFilter == 'empty'}" th:title="${signBook.subject}">
-        <td class="d-none d-lg-table-cell" >
+    <tr th:if="${statusFilter == 'empty' or (manageSignBooks == true and signBook.primarySignRequest == null)}" th:id="${manageSignBooks == true} ? 'signbook-' + ${signBook.id}"
+        th:title="${signBook.subject}" th:data-href="${manageSignBooks == true} ? '/user/signbooks/' + ${signBook.id}">
+        <td th:unless="${manageSignBooks == true}" data-es-column="selection" class="d-none d-lg-table-cell" >
             <input type="checkbox" autocomplete="off" class="form-check-input sign-requests-ids" name="ids[]"
                 th:data-es-sign-type="${signBook.currentSignType}"
                 th:data-es-signbook-id="${signBook.id}">
-        <td></td>
-        <td class="clickable-td text-break d-none d-xxl-table-cell" th:text="${signBook.subject}">
         </td>
-        <td class="clickable-td text-break">
+        <td th:unless="${manageSignBooks == true}" data-es-column="annotations" class="d-none d-lg-table-cell"></td>
+        <td th:each="tagColumn : ${tagColumns}" th:data-es-column="${tagColumn.id}" th:data-es-tag-column="${tagColumn.id}" class="es-clickable-td">
+            <span th:each="tag : ${signBook.tagColumns.get(tagColumn.id)}" class="badge me-1"
+                  th:style="'background-color: ' + ${tag.color}" th:text="${tag.name}"></span>
+        </td>
+        <td data-es-column="title" class="es-clickable-td text-break es-signbook-subject-cell" th:text="${signBook.subject}">
+        </td>
+        <td data-es-column="workflow" class="es-clickable-td text-break d-none d-xxl-table-cell es-signbooks-workflow-column">
             Ne contient aucun document
         </td>
-        <td></td>
-        <td></td>
-        <td class="d-none d-xl-table-cell no-row-navigation">
+        <td data-es-column="creator" class="d-none es-d-xxxxl-table-cell" th:text="${manageSignBooks == true} ? ${signBook.createByDisplayName}"></td>
+        <td data-es-column="created" class="d-none d-sm-table-cell" th:text="${signBook.createDateLabel}"></td>
+        <td data-es-column="participants" class="d-none d-md-table-cell no-row-navigation">
             <div th:if="${signBook.hasParticipants()}">
                 <div th:with="currentParticipantStep=${signBook.currentParticipantStep}">
-                    <select class="participant-step-select"
+                    <select class="es-participant-step-select"
                             aria-label="Participants"
                             th:id="'participantStepSelect-empty-' + ${signBook.id}"
                             th:title="${currentParticipantStep != null ? currentParticipantStep.recipientsSummary : 'Participants'}">
@@ -217,52 +222,37 @@
                                 th:value="${participantStep.stepNumber}"
                                 th:selected="${isCurrentStep}"
                                 th:text="${'Étape ' + participantStep.stepNumber + ' - ' + (participantStep.recipientsSummary != null ? participantStep.recipientsSummary : '')}"
-                                th:attr="data-step-number=${participantStep.stepNumber},data-summary=${participantStep.recipientsSummary},data-current-step=${isCurrentStep},data-current-label=#{signbook.participant.current},data-status-icon=${statusIcon},data-status-title=${statusTitle}">
+                                th:attr="data-step-number=${participantStep.stepNumber},data-summary=${participantStep.recipientsSummary},data-current-step=${isCurrentStep},data-current-label=#{signbook.participant.current},data-status-icon=${statusIcon},data-status-title=${statusTitle},data-sign-levels=${#strings.listJoin(participantStep.signLevels, ',')},data-level-simple=#{signlevel.simple},data-level-advanced=#{signlevel.advanced},data-level-qualified=#{signlevel.qualified},data-level-digital=#{signbook.participant.level.digital}">
                         </option>
                     </select>
                 </div>
             </div>
         </td>
-        <td></td>
-        <td class="d-none d-md-table-cell" th:with="refusedCommentTitle=${signBook.refusedCommentTitle}">
-            <div th:replace="~{user/signbooks/includes/status :: status(signBookLight=${signBook})}"></div>
+        <td data-es-column="ended" class="d-none d-xxxl-table-cell" th:text="${signBook.endDateLabel}"></td>
+        <td data-es-column="updated" class="es-clickable-td d-none d-xxxl-table-cell" th:text="${signBook.updateDateLabel}"></td>
+        <td data-es-column="status" class="d-none d-md-table-cell" th:with="refusedCommentTitle=${signBook.refusedCommentTitle}">
+            <div th:replace="~{fragments/signbooks/status :: status(signBookLight=${signBook})}"></div>
         </td>
-        <td>
+        <td data-es-column="archive" class="d-none d-xxl-table-cell"></td>
+        <th:block th:if="${manageSignBooks == true}">
+            <td th:replace="~{user/manage/includes/signbooks-actions :: actions}"></td>
+        </th:block>
+        <td th:unless="${manageSignBooks == true}" data-es-column="actions" class="es-signbooks-actions-column">
             <div class="dropdown position-relative">
-                <button type="button" th:id="'menu-toggle_' + ${signBook.id}" class="btn text-dark" th:data-bs-target="'#menu-' + ${signBook.id}" th:aria-controls="'menu-' + ${signBook.id}" data-bs-toggle="dropdown">
+                <button type="button" th:id="'menu-toggle_' + ${signBook.id}" th:aria-label="#{common.label.actions}" class="btn text-dark" th:data-bs-target="'#menu-' + ${signBook.id}" th:aria-controls="'menu-' + ${signBook.id}" data-bs-toggle="dropdown">
                     <i class="fi fi-rr-menu-dots-vertical"></i>
                 </button>
                 <ul class="dropdown-menu position-absolute ps-2 pe-2" th:id="'menu-' + ${signBook.id}">
                     <li>
-                        <a th:if="${signBook.createByEppn == userEppn}" class="btn btn-transparent text-dark text-left col-12" th:href="'#modal-warning-' + ${signBook.id}" role="button" title="Supprimer" data-bs-toggle="modal" th:data-bs-target="'#modal-warning-' + ${signBook.id}">
+                        <a th:if="${signBook.createByEppn == userEppn}" class="btn es-btn-transparent text-dark text-left col-12" th:href="'#modal-warning-' + ${signBook.id}" role="button" th:title="#{common.action.delete}" data-bs-toggle="modal" th:data-bs-target="'#modal-warning-' + ${signBook.id}">
                             <i class="fi fi-rr-trash pr-2"></i> <span th:text="${!signBook.deleted ? 'Mettre à la corbeille' : 'Supprimer de la corbeille'}"></span>
                         </a>
                     </li>
                 </ul>
             </div>
-            <div data-bs-focus="false" class="modal modal-warning fade in" th:id="'modal-warning-' + ${signBook.id}">
-                <div class="modal-dialog">
-                    <div class="modal-content">
-                        <form th:id="'signBookDel' + ${signBook.id}" th:action="'/user/signbooks/force-delete/'+ ${signBook.id}" th:method="delete">
-                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
-                            <div class="modal-header">
-                                <h2>Attention</h2>
-                                <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close">
-
-                                </button>
-                            </div>
-                            <div class="modal-body">
-                                <div class="alert alert-danger">Confirmez-vous la suppression de cette demande ?</div>
-                            </div>
-                            <div class="modal-footer">
-                                <button type="button" class="btn btn-secondary float-start" data-bs-dismiss="modal">Non</button>
-                                <button type="submit" class="btn btn-danger">Oui</button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            </div>
-
+            <th:block th:if="${signBook.createByEppn == userEppn}">
+                <template th:replace="~{user/signbooks/includes/delete-modal :: deleteModal(action='/user/signbooks/force-delete/' + ${signBook.id}, alertId='es-id-alert-user-force-delete-signbook-confirm-' + ${signBook.id})}"></template>
+            </th:block>
         </td>
     </tr>
 </th:block>

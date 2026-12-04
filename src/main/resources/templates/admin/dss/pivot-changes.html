@@ -1,108 +1,105 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org" th:with="currentPage=#{label.tsls.summary}">
-<head th:replace="~{fragments/head :: head}"></head>
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-authenticated}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org" th:with="currentPage=#{label.tsls.summary}">
+<head></head>
 <body>
-<header th:replace="~{fragments/nav :: nav}"></header>
-<main role="main">
+<main layout:fragment="page-main" role="main">
     <div class="es-wrapper">
-        <nav id="breadcrumb" aria-label="breadcrumb" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase">
-            <ol id="breadcrumb-ol" class="breadcrumb">
-                <li class="breadcrumb-item"><a href="/admin" class="d-flex align-items-center"><i class="fi fi-rr-chess-queen"></i> Administration</a></li>
-                <li class="breadcrumb-item"><a href="/admin/dss">Statut DSS</a></li>
-                <li class="breadcrumb-item es-breadcrumb-title active">Pivots</li>
+        <nav id="es-id-breadcrumb" th:aria-label="#{common.navigation.breadcrumb}" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase ps-2">
+            <ol id="es-id-breadcrumb-ol" class="breadcrumb">
+                <li class="breadcrumb-item"><a href="/admin" class="d-flex align-items-center gap-2 lh-1"><i class="fi fi-rr-chess-queen" aria-hidden="true"></i><span th:text="#{common.label.administration}"></span></a></li>
+                <li class="breadcrumb-item"><a href="/admin/dss" th:text="#{sidebar.admin.dssStatus}"></a></li>
+                <li class="breadcrumb-item active"><span class="es-breadcrumb-title">Pivots</span></li>
             </ol>
         </nav>
-        <div id="content" class="es-content-full">
-            <div class="es-main-content d-flex">
-                <div class="es-sidebar d-flex">
-                    <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
-                </div>
-                <div class="flex-grow-1">
-                    <div class="p-0 m-2">
-            <div class="p-2">
-                <div class="pb-3" th:if="${lotl != null}">
-                    <div class="card card-body col-sm-12">
+        <th:block layout:replace="~{fragments/layout/content :: workspace(contentClasses='', panelClasses='overflow-auto', sidebar=true)}">
+            <div layout:fragment="content-sidebar">
+                <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
+            </div>
+            <div layout:fragment="content-panel">
+                <div class="p-0 m-2">
+        <div class="p-2">
+            <div class="pb-3" th:if="${lotl != null}">
+                <div class="card card-body col-sm-12">
 
-                        <p>Cette page contient les informations sur l’évolution du keystore d’origine par les pivots fournis. <p>
-                        <p>Les notations suivantes sont utilisées :<p>
-                        <ul class="list-unstyled ml-0">
-                            <li><i class="fa fa-circle text-secondary" aria-hidden="true"></i>&nbsp;<span>Certificat copié à partir de la source précédente ;</span></li>
-                            <li><i class="fa fa-circle text-success" aria-hidden="true"></i>&nbsp;<span>Ajout d’un certificat à la source par le pivot ;</span></li>
-                            <li><i class="fa fa-circle text-danger" aria-hidden="true"></i>&nbsp;<span>Certificat supprimé de la source par le pivot ;</span></li>
-                            <li><i class="fa fa-circle text-info" aria-hidden="true"></i>&nbsp;<span>Le certificat de signature du LOTL.</span></li>
-                        </ul>
-                        <p>The initial LOTL-signing certificates can be found on the <a href="/admin/dss/oj-certificates" th:text="#{label.eu.oj.certificates.page}"></a> page.</p>
+                    <p>Cette page contient les informations sur l’évolution du keystore d’origine par les pivots fournis. <p>
+                    <p>Les notations suivantes sont utilisées :<p>
+                    <ul class="list-unstyled ml-0">
+                        <li><i class="fi fi-rr-circle text-secondary" aria-hidden="true"></i>&nbsp;<span>Certificat copié à partir de la source précédente ;</span></li>
+                        <li><i class="fi fi-rr-circle text-success" aria-hidden="true"></i>&nbsp;<span>Ajout d’un certificat à la source par le pivot ;</span></li>
+                        <li><i class="fi fi-rr-circle text-danger" aria-hidden="true"></i>&nbsp;<span>Certificat supprimé de la source par le pivot ;</span></li>
+                        <li><i class="fi fi-rr-circle text-info" aria-hidden="true"></i>&nbsp;<span>Le certificat de signature du LOTL.</span></li>
+                    </ul>
+                    <p>The initial LOTL-signing certificates can be found on the <a href="/admin/dss/oj-certificates" th:text="#{label.eu.oj.certificates.page}"></a> page.</p>
+                </div>
+            </div>
+
+            <!-- LOTL Info -->
+            <div class="current-lotl text-break">
+                <h2>
+                    <span th:if="${lotl.parsingCacheInfo != null  && lotl.parsingCacheInfo.resultExist  && lotl.parsingCacheInfo.territory != null}"
+                          th:class="${'lotl-flag small_flag mt-2 flag_' + lotl.parsingCacheInfo.territory}" th:title="${lotl.parsingCacheInfo.territory}"></span>
+                    <span th:text="#{label.summary.lotl}"></span>
+                    <a class="h4" th:if="${lotl.parsingCacheInfo.TSLType != null}" th:text="'(' + (${lotl.parsingCacheInfo.TSLType.label != null ? lotl.parsingCacheInfo.TSLType.label : lotl.parsingCacheInfo.TSLType.uri}) + ')'" th:href="${lotl.parsingCacheInfo.TSLType.uri}" target="_blank"></a>
+                    <a class="lotl-url h6" th:href="${lotl.url}" th:text="${lotl.url}?:'-'" target="_blank"></a>
+                </h2>
+            </div>
+
+            <!-- Original certificates -->
+            <div class="certificates-container original-certificates" th:if="${!#lists.isEmpty(potentialSigners)}">
+                <div class="card bg-primary mb-3">
+                    <div class="card-header text-white" th:text="#{label.summary.lotl.potential.signers}"></div>
+                    <div class="card-body bg-white rounded-bottom">
+                        <div th:each="certificate,iterCert : ${potentialSigners}" th:with="certId=${certificate.getDSSIdAsString()}"
+                             th:class="${'card mb-2 bg-' + ((certId == lotlSigningCertId)?'info text-white':'default')}">
+                            <div class="card-header cursor-pointer" th:data-bs-target="${'#' + certId}" data-bs-toggle="collapse"
+                                 th:title="${(certId == lotlSigningCertId)?'Signing certificate':'Original keystore certificate'}">
+                                <span class="certificate-header" th:text="${'Certificate Id = ' + certId}"></span>
+                            </div>
+                            <div class="card-body rounded-bottom bg-white text-dark p-0 collapse" th:id="${certId}">
+                                <div class="p-3">
+                                    <div th:replace="~{fragments/signatures/certificate :: certificate(certificateToken=${certificate})}"></div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
+            </div>
 
-                <!-- LOTL Info -->
-                <div class="current-lotl text-break">
-                    <h2>
-                        <span th:if="${lotl.parsingCacheInfo != null  && lotl.parsingCacheInfo.resultExist  && lotl.parsingCacheInfo.territory != null}"
-                              th:class="${'lotl-flag small_flag mt-2 flag_' + lotl.parsingCacheInfo.territory}" th:title="${lotl.parsingCacheInfo.territory}"></span>
-                        <span th:text="#{label.summary.lotl}"></span>
-                        <a class="h4" th:if="${lotl.parsingCacheInfo.TSLType != null}" th:text="'(' + (${lotl.parsingCacheInfo.TSLType.label != null ? lotl.parsingCacheInfo.TSLType.label : lotl.parsingCacheInfo.TSLType.uri}) + ')'" th:href="${lotl.parsingCacheInfo.TSLType.uri}" target="_blank"></a>
-                        <a class="lotl-url h6" th:href="${lotl.url}" th:text="${lotl.url}?:'-'" target="_blank"></a>
-                    </h2>
-                </div>
+            <!-- Pivot certificate source changes -->
+            <div th:if="${!#lists.isEmpty(lotl.pivotInfos)}" class="certificates-container original-certificates" th:each="pivot,iterPivot : ${lotl.pivotInfos}"
+                th:with="pivotId=${pivot.getDSSId().asXmlId()}, pivotUrl=${pivot.url}, pivotCerts=${pivot.getCertificateStatusMap()},
+                    lotlLocation=${pivot.getLOTLLocation()}">
 
-                <!-- Original certificates -->
-                <div class="certificates-container original-certificates" th:if="${!#lists.isEmpty(potentialSigners)}">
-                    <div class="card bg-primary mb-3">
-                        <div class="card-header text-white" th:text="#{label.summary.lotl.potential.signers}"></div>
-                        <div class="card-body bg-white rounded-bottom">
-                            <div th:each="certificate,iterCert : ${potentialSigners}" th:with="certId=${certificate.getDSSIdAsString()}"
-                                 th:class="${'card mb-2 bg-' + ((certId == lotlSigningCertId)?'info text-white':'default')}">
-                                <div class="card-header cursor-pointer" th:data-bs-target="${'#' + certId}" data-bs-toggle="collapse"
-                                     th:title="${(certId == lotlSigningCertId)?'Signing certificate':'Original keystore certificate'}">
-                                    <span class="certificate-header" th:text="${'Certificate Id = ' + certId}"></span>
+                <div class="card bg-primary mb-3">
+                    <div class="card-header">
+                        <span class="text-white" th:text="#{label.summary.pivot.url}"></span>
+                        <a class="text-white" th:href="${pivotUrl}" th:text="'(' + ${pivotUrl}?:'-' + ')'" target="_blank"></a>
+                    </div>
+
+                    <div class="card-body bg-white rounded-bottom">
+                        <!-- LOTL location -->
+                        <div class="lotl-location mb-2" th:if="${lotlLocation != null}">
+                            <span class="bold" th:text="#{label.summary.pivot.found.lotl.location}"></span>
+                            <a class="lotl-url h6 font-weight-bold" th:href="${lotlLocation}" th:text="'(' + ${lotlLocation} + ')'" target="_blank"></a>
+                            <span class="lotl-change-warning" th:if="${lotl.url != lotlLocation}">
+                                <i class="fi fi-rr-exclamation text-warning" title="Updated LOTL location"></i>
+                                <span class="badge rounded-pill bg-warning" th:text="#{label.summary.pivot.found.new.lotl}"></span>
+                            </span>
+                        </div>
+
+                        <!-- Pivot certificate source -->
+                        <div th:if="${pivotCerts != null}" th:each="certificateEntry,iterCert : ${pivotCerts}"
+                             th:with="certId=${certificateEntry.key.getDSSIdAsString()}, certStatus=${certificateEntry.value.name()}">
+                            <div th:class="${'card mb-2 bg-' +
+                                    ((certId == lotlSigningCertId)?'info text-white':((certStatus == 'ADDED')?'success text-white':((certStatus == 'REMOVED')?'danger text-white':'default')))}">
+                                <div class="card-header cursor-pointer" th:data-bs-target="${'#' + pivotId + '-' + certId}" data-bs-toggle="collapse"
+                                     th:title="${((certId == lotlSigningCertId)?'Signing certificate':((certStatus == 'ADDED')?'Added certificate':
+                                        ((certStatus == 'REMOVED')?'Removed certificate':'Certificate')))}">
+                                    <span class="certificate-header" th:text="#{label.summary.cert.id(${certId})}"></span>
                                 </div>
-                                <div class="card-body rounded-bottom bg-white text-dark p-0 collapse" th:id="${certId}">
+                                <div class="card-body rounded-bottom bg-white text-dark p-0 collapse" th:id="${pivotId + '-' + certId}">
                                     <div class="p-3">
-                                        <div th:replace="~{fragments/certificate :: certificate(certificateToken=${certificate})}"></div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Pivot certificate source changes -->
-                <div th:if="${!#lists.isEmpty(lotl.pivotInfos)}" class="certificates-container original-certificates" th:each="pivot,iterPivot : ${lotl.pivotInfos}"
-                    th:with="pivotId=${pivot.getDSSId().asXmlId()}, pivotUrl=${pivot.url}, pivotCerts=${pivot.getCertificateStatusMap()},
-                        lotlLocation=${pivot.getLOTLLocation()}">
-
-                    <div class="card bg-primary mb-3">
-                        <div class="card-header">
-                            <span class="text-white" th:text="#{label.summary.pivot.url}"></span>
-                            <a class="text-white" th:href="${pivotUrl}" th:text="'(' + ${pivotUrl}?:'-' + ')'" target="_blank"></a>
-                        </div>
-
-                        <div class="card-body bg-white rounded-bottom">
-                            <!-- LOTL location -->
-                            <div class="lotl-location mb-2" th:if="${lotlLocation != null}">
-                                <span class="bold" th:text="#{label.summary.pivot.found.lotl.location}"></span>
-                                <a class="lotl-url h6 font-weight-bold" th:href="${lotlLocation}" th:text="'(' + ${lotlLocation} + ')'" target="_blank"></a>
-                                <span class="lotl-change-warning" th:if="${lotl.url != lotlLocation}">
-                                    <i class="fa fa-exclamation-circle text-warning" title="Updated LOTL location"></i>
-                                    <span class="badge rounded-pill bg-warning" th:text="#{label.summary.pivot.found.new.lotl}"></span>
-                                </span>
-                            </div>
-
-                            <!-- Pivot certificate source -->
-                            <div th:if="${pivotCerts != null}" th:each="certificateEntry,iterCert : ${pivotCerts}"
-                                 th:with="certId=${certificateEntry.key.getDSSIdAsString()}, certStatus=${certificateEntry.value.name()}">
-                                <div th:class="${'card mb-2 bg-' +
-                                        ((certId == lotlSigningCertId)?'info text-white':((certStatus == 'ADDED')?'success text-white':((certStatus == 'REMOVED')?'danger text-white':'default')))}">
-                                    <div class="card-header cursor-pointer" th:data-bs-target="${'#' + pivotId + '-' + certId}" data-bs-toggle="collapse"
-                                         th:title="${((certId == lotlSigningCertId)?'Signing certificate':((certStatus == 'ADDED')?'Added certificate':
-                                            ((certStatus == 'REMOVED')?'Removed certificate':'Certificate')))}">
-                                        <span class="certificate-header" th:text="#{label.summary.cert.id(${certId})}"></span>
-                                    </div>
-                                    <div class="card-body rounded-bottom bg-white text-dark p-0 collapse" th:id="${pivotId + '-' + certId}">
-                                        <div class="p-3">
-                                            <div th:replace="~{fragments/certificate :: certificate(certificateToken=${certificateEntry.key})}"></div>
-                                        </div>
+                                        <div th:replace="~{fragments/signatures/certificate :: certificate(certificateToken=${certificateEntry.key})}"></div>
                                     </div>
                                 </div>
                             </div>
@@ -110,12 +107,11 @@
                     </div>
                 </div>
             </div>
-                    </div>
+        </div>
                 </div>
             </div>
-       </div>
+        </th:block>
     </div>
 </main>
-<footer th:replace="~{fragments/footer :: footer}"></footer>
 </body>
 </html>

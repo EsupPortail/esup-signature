@@ -1,13 +1,14 @@
 package org.esupportail.esupsignature.service;
 
-import jakarta.annotation.Resource;
 import org.esupportail.esupsignature.entity.*;
 import org.esupportail.esupsignature.entity.enums.SignRequestStatus;
 import org.esupportail.esupsignature.repository.DataRepository;
+import org.esupportail.esupsignature.repository.SignBookRepository;
 import org.esupportail.esupsignature.service.interfaces.prefill.PreFillService;
 import org.esupportail.esupsignature.service.utils.pdf.PdfService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -29,23 +30,27 @@ public class DataService {
 
     private static final Logger logger = LoggerFactory.getLogger(DataService.class);
 
-    @Resource
-    private DataRepository dataRepository;
+    private final DataRepository dataRepository;
+    private final SignBookRepository signBookRepository;
+    private final SignRightsService signRightsService;
+    private final FormService formService;
+    private final PreFillService preFillService;
+    private final PdfService pdfService;
+    private final UserService userService;
+    private final FieldPropertieService fieldPropertieService;
 
-    @Resource
-    private FormService formService;
-
-    @Resource
-    private PreFillService preFillService;
-
-    @Resource
-    private PdfService pdfService;
-
-    @Resource
-    private UserService userService;
-
-    @Resource
-    private FieldPropertieService fieldPropertieService;
+    public DataService(DataRepository dataRepository, SignBookRepository signBookRepository,
+                       SignRightsService signRightsService, FormService formService, PreFillService preFillService,
+                       PdfService pdfService, UserService userService, FieldPropertieService fieldPropertieService) {
+        this.dataRepository = dataRepository;
+        this.signBookRepository = signBookRepository;
+        this.signRightsService = signRightsService;
+        this.formService = formService;
+        this.preFillService = preFillService;
+        this.pdfService = pdfService;
+        this.userService = userService;
+        this.fieldPropertieService = fieldPropertieService;
+    }
 
     /**
      * Récupère un objet Data à partir de son identifiant.
@@ -62,11 +67,6 @@ public class DataService {
     @Transactional
     public Data getByIdForUpdate(Long dataId) {
         return dataRepository.findByIdForUpdate(dataId);
-    }
-
-    @Transactional
-    public Data getFullById(Long dataId) {
-        return dataRepository.findByIdWithWorkflowFull(dataId);
     }
 
     /**
@@ -186,24 +186,38 @@ public class DataService {
     }
 
     /**
-     * Ajoute ou met à jour des données dans un formulaire.
+     * Met à jour les données d’une instance de formulaire et vérifie les droits de signature à l’étape courante.
      *
      * @param id L'identifiant du formulaire auquel les données sont associées.
-     * @param dataId L'identifiant des données à mettre à jour, ou null si de nouvelles données doivent être créées.
+     * @param dataId L'identifiant de l'instance à mettre à jour.
      * @param datas Une map contenant les données à ajouter ou à mettre à jour, avec les clés et valeurs correspondantes.
      * @param userEppn L'identifiant eppn de l'utilisateur initiateur de l'opération.
      * @param authUserEppn L'identifiant eppn de l'utilisateur authentifié réalisant l'opération.
-     * @return L'objet Data mis à jour ou créé, correspondant aux données fournies.
+     * @return L'objet Data mis à jour.
      */
     @Transactional
     public Data addData(Long id, Long dataId, Map<String, String> datas, String userEppn, String authUserEppn) {
-        Form form = formService.getById(id);
-        Data data;
-        if(dataId != null) {
-            data = getByIdForUpdate(dataId);
-        } else {
-            data = new Data();
+        if (dataId == null || userEppn == null || authUserEppn == null) {
+            throw new AccessDeniedException("dataId");
         }
+        Long signBookId = dataRepository.findSignBookIdByDataId(dataId);
+        if (signBookId == null) {
+            throw new AccessDeniedException("dataId");
+        }
+        SignBook signBook = signBookRepository.findByIdForUpdate(signBookId)
+                .orElseThrow(() -> new AccessDeniedException("dataId"));
+        Data data = getByIdForUpdate(dataId);
+        if (data == null || data.getForm() == null || !id.equals(data.getForm().getId())
+                || data.getSignBook() == null || !signBookId.equals(data.getSignBook().getId())
+                || signBook.getSignRequests().isEmpty()) {
+            throw new AccessDeniedException("dataId");
+        }
+        SignRequest signRequest = signBook.getSignRequests().getFirst();
+        if (Boolean.TRUE.equals(signRequest.getDeleted())
+                || !signRightsService.checkUserSignRights(signRequest, userEppn, authUserEppn)) {
+            throw new AccessDeniedException("dataId");
+        }
+        Form form = data.getForm();
         User user = userService.getByEppn(userEppn);
         User authUser = userService.getByEppn(authUserEppn);
         return updateDatas(form, data, datas, user, authUser);

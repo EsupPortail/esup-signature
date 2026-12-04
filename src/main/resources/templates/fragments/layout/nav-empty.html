@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<!--/*@thymesVar id="suUsers" type="java.util.List<org.esupportail.esupsignature.entity.User>"*/-->
+<header id="es-id-header" th:fragment="nav-empty" class="fixed-top">
+    <nav id="es-id-navbar" th:data-bs-theme="${navbarDark} ? 'dark' : 'light'" class="nav nav-pills navbar navbar-expand-sm border-bottom justify-content-between">
+        <a href="/"><img id="logo" alt="Logo Esup-Signature" th:src="${navbarDark} ? @{/images/logo.svg} : @{/images/logo-alt.png}" class="ms-2 pe-2"/></a>
+        <div class="me-2" th:replace="~{fragments/layout/language-selector :: language-selector}"></div>
+    </nav>
+</header>
+
+</html>

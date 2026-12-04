@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+    <th:block th:fragment="templates">
+        <template id="es-id-signature-carousel-template">
+            <th:block th:replace="~{fragments/signatures/editor-templates :: carousel(null, ~{fragments/signatures/editor-templates :: empty}, true)}"></th:block>
+        </template>
+        <template id="es-id-signature-slide-template">
+            <div class="carousel-item">
+                <div class="h-100 bg-white" data-signature-wrapper="">
+                    <div class="position-relative h-100 d-flex align-items-center justify-content-center px-5 pb-5 pt-2 overflow-hidden" data-signature-content="">
+                        <img class="img-fluid" th:alt="#{client.signature.image}"/>
+                        <div class="d-flex justify-content-center gap-2" data-signature-actions="" style="position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 5; width: max-content;">
+                            <button class="btn btn-primary sign-with-image-btn" th:text="#{client.signature.use}" type="button">
+                            </button>
+                            <button class="btn btn-sm btn-danger text-white delete-sign-btn" type="button">
+                                <i class="fi fi-rr-trash">
+                                </i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </template>
+        <template id="es-id-signature-thumbnail-template">
+            <th:block th:replace="~{fragments/signatures/editor-templates :: thumbnail(false, 0, 0, null, false, 'user', 'w-25', #{client.signature.image})}"></th:block>
+        </template>
+        <template id="es-id-signature-empty-template">
+            <div class="text-secondary" th:text="#{userSettings.noSignatureImages}">
+            </div>
+        </template>
+    </th:block>
+    <th:block th:fragment="empty"></th:block>
+    <th:block th:fragment="carousel(carouselId, slides, multiple)">
+        <div th:id="${ {true:carouselId + '-container',false:null}[#vars.carouselId != null]}">
+            <div th:id="${carouselId}" class="carousel slide border rounded overflow-hidden bg-white" data-bs-interval="false">
+                <div class="carousel-inner h-100" th:id="${ {true:carouselId + '-items',false:null}[#vars.carouselId != null]}">
+                    <th:block th:replace="${slides}"></th:block>
+                </div>
+                <button class="carousel-control-prev w-auto px-2" th:classappend="${ {true:'',false:'d-none'}[#vars.multiple]}" data-bs-slide="prev" th:attr="data-bs-target=${'#' + carouselId}" th:title="#{common.navigation.previous}" type="button">
+                    <span aria-hidden="true" class="text-dark"><i class="fi fi-rr-angle-small-left"></i></span>
+                    <span class="visually-hidden" th:text="#{common.navigation.previous}"></span>
+                </button>
+                <button class="carousel-control-next w-auto px-2" th:classappend="${ {true:'',false:'d-none'}[#vars.multiple]}" data-bs-slide="next" th:attr="data-bs-target=${'#' + carouselId}" th:title="#{common.navigation.next}" type="button">
+                    <span aria-hidden="true" class="text-dark"><i class="fi fi-rr-angle-small-right"></i></span>
+                    <span class="visually-hidden" th:text="#{common.navigation.next}"></span>
+                </button>
+            </div>
+        </div>
+    </th:block>
+    <th:block th:fragment="thumbnail(settings, number, imageId, source, selected, userType, widthClass, imageLabel)">
+        <div class="d-flex align-items-center justify-content-center gap-1 flex-fill p-1 bg-white" th:classappend="${widthClass}"
+             th:id="${ {true:'es-settings-signature-card-' + number,false:null}[#vars.settings]}">
+            <div class="d-flex align-items-center justify-content-center gap-2 overflow-hidden"
+                 th:id="${ {true:'es-settings-signature-choice-' + number,false:null}[#vars.settings]}">
+                <input th:if="${!settings}" class="form-check-input mt-0 flex-shrink-0" type="radio" name="signatureChoice" autocomplete="off" />
+                <button th:if="${settings}" type="submit" form="es-default-sign-image-form" formmethod="post"
+                        th:formaction="${'/' + userType + '/users/set-default-sign-image/' + number}"
+                        class="btn btn-sm es-btn-transparent es-signature-default-choice"
+                        th:aria-label="#{userSettings.setDefaultImage}" th:attr="aria-current=${selected}"
+                        th:classappend="${ {true:'text-warning', false:'text-secondary'}[#vars.selected]}">
+                    <i class="fi fi-rr-star"></i>
+                </button>
+                <label class="btn btn-light border border-2 p-1 overflow-hidden sign-with-image-btn" th:aria-label="${imageLabel}">
+                    <img class="mw-100 object-fit-contain" width="150" height="75" th:src="${source}" th:alt="${imageLabel}" />
+                </label>
+            </div>
+            <button th:if="${imageId != null}" class="btn btn-sm btn-outline-danger delete-sign-btn py-0 flex-shrink-0" type="button"
+                    th:id="${ {true:'deleteSign_' + imageId, false:null}[#vars.settings]}"
+                    th:attr="data-es-id=${imageId}" th:title="#{common.action.delete}" th:aria-label="#{common.action.delete}">
+                <i class="fi fi-rr-trash" aria-hidden="true"></i>
+            </button>
+        </div>
+    </th:block>
+</html>

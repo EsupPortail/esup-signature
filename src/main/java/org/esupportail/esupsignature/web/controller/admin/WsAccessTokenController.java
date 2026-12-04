@@ -1,6 +1,5 @@
 package org.esupportail.esupsignature.web.controller.admin;
 
-import jakarta.annotation.Resource;
 import org.esupportail.esupsignature.dto.ui.global.UiMessageDto;
 import org.esupportail.esupsignature.service.WorkflowService;
 import org.esupportail.esupsignature.service.WsAccessTokenService;
@@ -15,6 +14,14 @@ import java.util.List;
 @RequestMapping("/admin/ws-access-token")
 public class WsAccessTokenController {
 
+    private final WsAccessTokenService wsAccessTokenService;
+    private final WorkflowService workflowService;
+
+    public WsAccessTokenController(WsAccessTokenService wsAccessTokenService, WorkflowService workflowService) {
+        this.wsAccessTokenService = wsAccessTokenService;
+        this.workflowService = workflowService;
+    }
+
     @ModelAttribute("adminMenu")
     String getCurrentMenu() {
         return "active";
@@ -25,16 +32,10 @@ public class WsAccessTokenController {
         return "tokensApi";
     }
 
-    @Resource
-    private WsAccessTokenService wsAccessTokenService;
-
-    @Resource
-    private WorkflowService workflowService;
-
     @GetMapping()
     public String list(@ModelAttribute("authUserEppn") String authUserEppn, Model model) {
-        model.addAttribute("wsAccessTokens", wsAccessTokenService.getAll());
-        model.addAttribute("globalWsAccessToken", wsAccessTokenService.getGlobalToken());
+        model.addAttribute("wsAccessTokens", wsAccessTokenService.getAllViews());
+        model.addAttribute("hasGlobalToken", wsAccessTokenService.hasGlobalToken());
         model.addAttribute("workflows", workflowService.getSystemWorkflows());
         return "admin/ws-access-token/list";
     }
@@ -61,13 +62,7 @@ public class WsAccessTokenController {
         return "redirect:/admin/ws-access-token";
     }
 
-    @GetMapping("/toggle-public/{wsAccessTokenId}")
-    public String togglePublic(@PathVariable Long wsAccessTokenId, RedirectAttributes redirectAttributes) {
-        wsAccessTokenService.togglePublic(wsAccessTokenId);
-        return "redirect:/admin/ws-access-token";
-    }
-
-    @GetMapping("/reset")
+    @PostMapping("/reset")
     public String reset(@ModelAttribute("authUserEppn") String authUserEppn, RedirectAttributes redirectAttributes) {
         if(wsAccessTokenService.createDefaultWsAccessToken()) {
             redirectAttributes.addFlashAttribute("message", new UiMessageDto("success", "Reset effectué"));

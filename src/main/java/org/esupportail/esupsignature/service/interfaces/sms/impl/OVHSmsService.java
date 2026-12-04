@@ -1,7 +1,6 @@
 package org.esupportail.esupsignature.service.interfaces.sms.impl;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.annotation.Resource;
 import org.esupportail.esupsignature.config.sms.SmsProperties;
 import org.esupportail.esupsignature.exception.EsupSignatureRuntimeException;
 import org.esupportail.esupsignature.service.interfaces.sms.SmsService;
@@ -23,11 +22,13 @@ public class OVHSmsService implements SmsService {
 
     private static final Logger logger = LoggerFactory.getLogger(OVHSmsService.class);
 
-    @Resource
-    private SmsProperties smsProperties;
+    private final SmsProperties smsProperties;
+    private final ObjectMapper objectMapper;
 
-    @Resource
-    private ObjectMapper objectMapper;
+    public OVHSmsService(SmsProperties smsProperties, ObjectMapper objectMapper) {
+        this.smsProperties = smsProperties;
+        this.objectMapper = objectMapper;
+    }
 
     @Override
     public String getName() {

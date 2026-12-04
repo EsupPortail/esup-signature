@@ -15,7 +15,6 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.DayOfWeek;
 
-@CrossOrigin(origins = "*")
 @RequestMapping("/otp/users")
 @Controller
 public class OtpUserController {
@@ -55,13 +54,13 @@ public class OtpUserController {
         return "redirect:" + referer;
     }
 
-    @GetMapping("/set-default-sign-image/{signImageNumber}")
+    @PostMapping("/set-default-sign-image/{signImageNumber}")
     public String setDefaultSignImage(@ModelAttribute("authUserEppn") String authUserEppn, @PathVariable("signImageNumber") Integer signImageNumber) {
         userService.setDefaultSignImage(authUserEppn, signImageNumber);
         return "redirect:/otp/users";
     }
 
-    @GetMapping("/mark-intro-as-read/{name}")
+    @PostMapping("/mark-intro-as-read/{name}")
     public String markIntroAsRead(@ModelAttribute("authUserEppn") String authUserEppn, @PathVariable String name, HttpServletRequest httpServletRequest) {
         logger.info("user " + authUserEppn + " mark intro " + name + " as read");
         userService.disableIntro(authUserEppn, name);

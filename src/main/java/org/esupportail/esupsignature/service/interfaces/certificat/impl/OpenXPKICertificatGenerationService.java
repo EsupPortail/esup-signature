@@ -1,7 +1,7 @@
 package org.esupportail.esupsignature.service.interfaces.certificat.impl;
 
 import eu.europa.esig.dss.token.Pkcs12SignatureToken;
-import jakarta.annotation.Resource;
+import javax.security.auth.x500.X500Principal;
 import org.apache.commons.text.RandomStringGenerator;
 import org.bouncycastle.openssl.jcajce.JcaPEMWriter;
 import org.bouncycastle.operator.ContentSigner;
@@ -13,17 +13,20 @@ import org.bouncycastle.pkcs.jcajce.JcaPKCS10CertificationRequestBuilder;
 import org.esupportail.esupsignature.config.GlobalProperties;
 import org.esupportail.esupsignature.entity.User;
 import org.esupportail.esupsignature.service.interfaces.certificat.CertificatGenerationService;
+import org.esupportail.esupsignature.service.utils.HttpAcceptUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.DefaultResponseErrorHandler;
+import org.springframework.web.client.RestClient;
 
-import javax.security.auth.x500.X500Principal;
+import org.springframework.web.util.DefaultUriBuilderFactory;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -39,8 +42,11 @@ public class OpenXPKICertificatGenerationService implements CertificatGeneration
 
     private static final Logger logger = LoggerFactory.getLogger(OpenXPKICertificatGenerationService.class);
 
-    @Resource
-    private GlobalProperties globalProperties;
+    private final GlobalProperties globalProperties;
+
+    public OpenXPKICertificatGenerationService(GlobalProperties globalProperties) {
+        this.globalProperties = globalProperties;
+    }
 
     @Override
     public Pkcs12SignatureToken generateTokenForUser(User user) {
@@ -66,8 +72,18 @@ public class OpenXPKICertificatGenerationService implements CertificatGeneration
             HttpHeaders headers = new HttpHeaders();
             HttpEntity<LinkedMultiValueMap<String, Object>> requestEntity = new HttpEntity<>(map, headers);
             headers.setContentType(MediaType.MULTIPART_FORM_DATA);
-            RestTemplate restTemplate = new RestTemplate();
-            Root root = restTemplate.postForObject(globalProperties.getOpenXPKIServerUrl(), requestEntity, Root.class);
+            DefaultUriBuilderFactory defaultUriBuilderFactory = new DefaultUriBuilderFactory();
+            defaultUriBuilderFactory.setEncodingMode(DefaultUriBuilderFactory.EncodingMode.URI_COMPONENT);
+            RestClient restClient = RestClient.builder()
+                    .uriBuilderFactory(defaultUriBuilderFactory)
+                    .requestFactory(new SimpleClientHttpRequestFactory())
+                    .defaultStatusHandler(new DefaultResponseErrorHandler())
+                    .build();
+            Root root = restClient.post().uri(globalProperties.getOpenXPKIServerUrl())
+                    .headers(httpHeaders -> httpHeaders.addAll(requestEntity.getHeaders()))
+                    .body(requestEntity.getBody())
+                    .accept(HttpAcceptUtils.forResponseType(Root.class))
+                    .retrieve().body(Root.class);
             assert root != null;
             CertificateFactory cf = CertificateFactory.getInstance("X.509");
             Certificate[] certificates = new Certificate[2];

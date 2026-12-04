@@ -1,6 +1,5 @@
 package org.esupportail.esupsignature.service.security.shib;
 
-import jakarta.annotation.Resource;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
@@ -14,8 +13,11 @@ import java.io.IOException;
 
 public class DevShibRequestFilter extends GenericFilterBean {
 	
-	@Resource
-	private DevShibProperties devShibProperties;
+	private final DevShibProperties devShibProperties;
+
+	public DevShibRequestFilter(DevShibProperties devShibProperties) {
+		this.devShibProperties = devShibProperties;
+	}
 
 	@Override
     public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain) throws IOException, ServletException {

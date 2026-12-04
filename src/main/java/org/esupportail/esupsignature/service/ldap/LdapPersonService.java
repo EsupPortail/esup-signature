@@ -1,6 +1,5 @@
 package org.esupportail.esupsignature.service.ldap;
 
-import jakarta.annotation.Resource;
 import org.esupportail.esupsignature.config.ldap.LdapProperties;
 import org.esupportail.esupsignature.service.ldap.entry.PersonLdap;
 import org.esupportail.esupsignature.service.ldap.mapper.PersonLdapAttributesMapper;
@@ -15,6 +14,7 @@ import org.springframework.util.StringUtils;
 
 import java.text.MessageFormat;
 import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -23,11 +23,13 @@ public class LdapPersonService {
 
     private static final Logger logger = LoggerFactory.getLogger(LdapPersonService.class);
 
-    @Resource
-    private LdapProperties ldapProperties;
+    private final LdapProperties ldapProperties;
+    private final LdapTemplate ldapTemplate;
 
-    @Resource
-    private LdapTemplate ldapTemplate;
+    public LdapPersonService(LdapProperties ldapProperties, LdapTemplate ldapTemplate) {
+        this.ldapProperties = ldapProperties;
+        this.ldapTemplate = ldapTemplate;
+    }
 
     public List<PersonLdap> search(String searchString) {
         String formattedFilter = MessageFormat.format(ldapProperties.getUsersSearchFilter(), (Object[]) new String[] { searchString });
@@ -36,9 +38,13 @@ public class LdapPersonService {
     }
 
     public List<PersonLdap> getPersonLdapByEppn(String eppn) {
+        return getPersonLdapByEppn(eppn, List.of());
+    }
+
+    public List<PersonLdap> getPersonLdapByEppn(String eppn, List<String> additionalAttributes) {
         String formattedFilter = MessageFormat.format(ldapProperties.getUserEppnSearchFilter(), (Object[]) new String[] { eppn });
         logger.debug("search PersonLdap by eppn : " + formattedFilter);
-        return launchLdapQuery(formattedFilter);
+        return launchLdapQuery(formattedFilter, additionalAttributes);
     }
 
     public List<PersonLdap> getPersonLdapByMail(String mail) {
@@ -48,6 +54,16 @@ public class LdapPersonService {
     }
 
     private List<PersonLdap> launchLdapQuery(String formattedFilter) {
+        return launchLdapQuery(formattedFilter, List.of());
+    }
+
+    private List<PersonLdap> launchLdapQuery(String formattedFilter, List<String> additionalAttributes) {
+        List<String> attributes = new ArrayList<>(ldapProperties.getCustomAttributes());
+        for (String attribute : additionalAttributes) {
+            if (StringUtils.hasText(attribute) && !attributes.contains(attribute)) {
+                attributes.add(attribute);
+            }
+        }
         StringBuilder objectClasses = new StringBuilder();
         for(String objectClass : ldapProperties.getUserObjectClasses()) {
             objectClasses.append("(objectClass=").append(objectClass).append(")");
@@ -59,7 +75,7 @@ public class LdapPersonService {
         }
         LdapQuery ldapQuery = LdapQueryBuilder.query().countLimit(20).base(ldapProperties.getSearchBase()).filter(formattedFilter);
         logQuery(ldapQuery);
-        return ldapTemplate.search(ldapQuery, new PersonLdapAttributesMapper());
+        return ldapTemplate.search(ldapQuery, new PersonLdapAttributesMapper(attributes));
     }
 
     private void logQuery(LdapQuery ldapQuery) {

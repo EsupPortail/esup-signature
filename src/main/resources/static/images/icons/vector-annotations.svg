@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+<!-- Flaticon UIcons regular rounded 3.3.1, extracted from the distributed font.
+     Original filled contours, translated and flipped into SVG coordinates only.
+     License: @flaticon/flaticon-uicons@3.3.1 / LICENSE. -->
+  <symbol id="es-vector-annotation--1" data-sign-image-number="-1" data-flaticon-icon="fi-rr-check" viewBox="0 0 300 205" preserveAspectRatio="xMidYMid meet" overflow="visible">
+    <path d="M279.0 3.0 106.0 176.0Q103.0 180.0 97.5 180.0Q92.0 180.0 89.0 176.0L22.0 109.0Q18.0 106.0 13.0 106.0Q8.0 106.0 4.0 109.0Q0.0 113.0 0.0 118.0Q0.0 123.0 4.0 127.0L71.0 194.0Q82.0 205.0 97.5 205.0Q113.0 205.0 124.0 194.0L297.0 21.0Q300.0 17.0 300.0 12.0Q300.0 7.0 297.0 3.0Q293.0 0.0 288.0 0.0Q283.0 0.0 279.0 3.0Z"/>
+  </symbol>
+  <symbol id="es-vector-annotation--2" data-sign-image-number="-2" data-flaticon-icon="fi-rr-cross" viewBox="0 0 300 300" preserveAspectRatio="xMidYMid meet" overflow="visible">
+    <path d="M296.0 4.0Q293.0 0.0 287.5 0.0Q282.0 0.0 279.0 4.0L150.0 132.0L21.0 4.0Q18.0 0.0 12.5 0.0Q7.0 0.0 4.0 4.0Q0.0 7.0 0.0 12.5Q0.0 18.0 4.0 21.0L132.0 150.0L4.0 279.0Q0.0 282.0 0.0 287.5Q0.0 293.0 4.0 296.0Q7.0 300.0 12.5 300.0Q18.0 300.0 21.0 296.0L150.0 168.0L279.0 296.0Q282.0 300.0 287.5 300.0Q293.0 300.0 296.0 296.0Q300.0 293.0 300.0 287.5Q300.0 282.0 296.0 279.0L168.0 150.0L296.0 21.0Q300.0 18.0 300.0 12.5Q300.0 7.0 296.0 4.0Z"/>
+  </symbol>
+  <symbol id="es-vector-annotation--3" data-sign-image-number="-3" data-flaticon-icon="fi-rr-circle" viewBox="0 0 300 300" preserveAspectRatio="xMidYMid meet" overflow="visible">
+    <path d="M150.0 0Q109.0 0 74.5 20.0Q40.0 40 20.0 74.5Q0.0 109 0.0 150.0Q0.0 191 20.0 225.5Q40.0 260 74.5 280.0Q109.0 300 150.0 300.0Q191.0 300 225.5 280.0Q260.0 260 280.0 225.5Q300.0 191 300.0 150.0Q300.0 109 280.0 74.5Q260.0 40 225.5 20.0Q191.0 0 150.0 0ZM150.0 275Q116.0 275 87.5 258.0Q59.0 241 42.0 212.5Q25.0 184 25.0 150.0Q25.0 116 42.0 87.5Q59.0 59 87.5 42.0Q116.0 25 150.0 25.0Q184.0 25 212.5 42.0Q241.0 59 258.0 87.5Q275.0 116 275.0 150.0Q275.0 184 258.0 212.5Q241.0 241 212.5 258.0Q184.0 275 150.0 275Z"/>
+  </symbol>
+  <symbol id="es-vector-annotation--4" data-sign-image-number="-4" data-flaticon-icon="fi-rr-minus" viewBox="0 0 300 26" preserveAspectRatio="xMidYMid meet" overflow="visible">
+    <path d="M13 0H288Q293 0 296.5 4.0Q300 8 300 13Q300 18 296.5 22.0Q293 26 288 26H13Q7 25 3.5 21.5Q0 18 0 13Q0 8 3.5 4.0Q7 0 12 0Z"/>
+  </symbol>
+</svg>

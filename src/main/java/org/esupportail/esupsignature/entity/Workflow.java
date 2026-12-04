@@ -1,6 +1,7 @@
 package org.esupportail.esupsignature.entity;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import org.esupportail.esupsignature.entity.enums.ExternalAuth;
 import org.esupportail.esupsignature.entity.enums.ShareType;
@@ -68,6 +69,8 @@ public class Workflow {
     private Boolean unzip;
 
     private Boolean forbidDownloadsBeforeEnd = false;
+
+    private Integer nbDaysBeforeExpire;
 
     @ElementCollection(targetClass = String.class, fetch = FetchType.EAGER)
     private Set<String> managers = new HashSet<>();
@@ -277,6 +280,7 @@ public class Workflow {
         return targets;
     }
 
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     public List<Target> getTargetsOrdered() {
         return targets.stream().sorted(Comparator.comparing(Target::getId)).toList();
     }
@@ -554,5 +558,13 @@ public class Workflow {
 
     public void setIsFeatured(Boolean featured) {
         isFeatured = featured;
+    }
+
+    public Integer getNbDaysBeforeExpire() {
+        return nbDaysBeforeExpire;
+    }
+
+    public void setNbDaysBeforeExpire(Integer nbDaysBeforeExpire) {
+        this.nbDaysBeforeExpire = nbDaysBeforeExpire;
     }
 }

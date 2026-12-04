@@ -17,13 +17,13 @@ import org.springframework.util.StringUtils;
 
 import javax.imageio.ImageIO;
 import javax.swing.*;
-import javax.xml.bind.DatatypeConverter;
 import java.awt.*;
 import java.awt.font.TextAttribute;
 import java.awt.image.*;
 import java.io.*;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
@@ -39,7 +39,6 @@ public class FileService {
 
 	private static final Float initialFontSize = 12f;
 
-	private final String[] faImages = {"check-solid", "times-solid", "circle-regular", "minus-solid"};
 
 	private final GlobalProperties globalProperties;
 
@@ -107,7 +106,7 @@ public class FileService {
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         ImageIO.write(imBuff, "png", baos);
         baos.flush();
-        String out = DatatypeConverter.printBase64Binary(baos.toByteArray());
+		String out = Base64.getEncoder().encodeToString(baos.toByteArray());
         baos.close();
         return out;
 	}
@@ -200,18 +199,18 @@ public class FileService {
 			List<List<String>> allWrappedLines = new ArrayList<>();
 			BufferedImage tempImage = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
 			Graphics2D tempGraphics = tempImage.createGraphics();
-			int tempFontSize = (int) (globalProperties.getDefaultFontSize() * qualityFactor * signRequestParams.getSignScale() * globalProperties.getFixFactor());
+			int fontSize = (int) (globalProperties.getDefaultFontSize() * qualityFactor * signRequestParams.getSignScale() * globalProperties.getFixFactor());
 			float lineHeightFactor = globalProperties.getSignatureExtraLineHeightFactor();
-			int textFirstLineHeight = tempFontSize;
-			int textLineAdvance = Math.round(tempFontSize * lineHeightFactor);
-			int textAscent = tempFontSize;
+			int textFirstLineHeight = fontSize;
+			int textLineAdvance = Math.round(fontSize * lineHeightFactor);
+			int textAscent = fontSize;
 			int textVerticalPadding = Math.round(4 * signRequestParams.getSignScale() * qualityFactor * globalProperties.getFixFactor());
 			try {
-				Font tempFont = Font.createFont(Font.TRUETYPE_FONT, new ClassPathResource("/static/fonts/LiberationSans-Regular.ttf").getInputStream()).deriveFont(Font.PLAIN).deriveFont((float) tempFontSize);
+				Font tempFont = Font.createFont(Font.TRUETYPE_FONT, new ClassPathResource("/static/fonts/LiberationSans-Regular.ttf").getInputStream()).deriveFont(Font.PLAIN).deriveFont((float) fontSize);
 				tempGraphics.setFont(tempFont);
 				FontMetrics tempFm = tempGraphics.getFontMetrics();
 				textFirstLineHeight = tempFm.getHeight();
-				textLineAdvance = Math.round(tempFontSize * lineHeightFactor);
+				textLineAdvance = Math.round(fontSize * lineHeightFactor);
 				textAscent = tempFm.getAscent();
 				int maxWidth = (int) ((200 + extraWidth) * signRequestParams.getSignScale() * qualityFactor * globalProperties.getFixFactor());
 				if(signRequestParams.getExtraType()) {
@@ -269,7 +268,6 @@ public class FileService {
 			graphics2D.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 			int lineCount = 0;
 			Map<TextAttribute, Object> attributes = new Hashtable<>();
-			int fontSize = (int) (globalProperties.getDefaultFontSize() * qualityFactor * signRequestParams.getSignScale() * globalProperties.getFixFactor());
 			setQualityParams(graphics2D);
 			try {
 				Font font = Font.createFont(Font.TRUETYPE_FONT, new ClassPathResource("/static/fonts/LiberationSans-Regular.ttf").getInputStream()).deriveFont(Font.PLAIN).deriveFont((float) fontSize);
@@ -300,7 +298,12 @@ public class FileService {
 		StringBuilder currentLine = new StringBuilder();
 
 		for (String word : words) {
-			String testLine = currentLine.length() == 0 ? word : currentLine + " " + word;
+			String testLine;
+			if (currentLine.length() == 0) {
+				testLine = word;
+			} else {
+				testLine = currentLine + " " + word;
+			}
 			int lineWidth = fm.stringWidth(testLine);
 
 			if (lineWidth > maxWidth && currentLine.length() > 0) {
@@ -357,6 +360,13 @@ public class FileService {
 
 	public InputStream getFileFromUrl(String url) throws IOException, URISyntaxException {
 		return new URI(url).toURL().openStream();
+	}
+
+	public InputStream getFileFromUrl(String url, int connectTimeout, int readTimeout) throws IOException, URISyntaxException {
+		URLConnection connection = new URI(url).toURL().openConnection();
+		connection.setConnectTimeout(connectTimeout);
+		connection.setReadTimeout(readTimeout);
+		return connection.getInputStream();
 	}
 
 	public boolean isFileContainsText(InputStream file, String text) {
@@ -500,10 +510,6 @@ public class FileService {
 		Graphics2D g2d = img.createGraphics();
 		g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 		return g2d;
-	}
-
-	public InputStream getFaImageByIndex(int index) throws IOException {
-		return new ClassPathResource("/static/images/"+ faImages[Math.abs(index) - 1] + ".png").getInputStream();
 	}
 
 	public String getFileChecksum(InputStream inputStream) throws IOException {

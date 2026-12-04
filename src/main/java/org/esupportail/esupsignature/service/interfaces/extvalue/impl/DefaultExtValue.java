@@ -12,6 +12,11 @@ import java.util.stream.Collectors;
 @Component
 public class DefaultExtValue implements ExtValue {
 
+    public static Set<String> getAttributeNames() {
+        return Set.of("day", "month", "year", "signDate", "date", "time", "dateTime", "currentUser",
+                "stepUsers", "currentStepNumber", "counter", "id");
+    }
+
 	@Override
 	public String getValueByName(String name, User user, SignRequest signRequest) {
 		return initValues(user, signRequest).get(name).toString();

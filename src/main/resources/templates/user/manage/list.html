@@ -1,151 +1,162 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-authenticated}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <!--/*@thymesVar id="formManage" type="java.util.List<org.esupportail.esupsignature.entity.Form>"*/-->
-<head th:replace="~{fragments/head :: head}"></head>
-<script th:src="@{/webjars/chart.js/dist/chart.umd.js}"></script>
-<script type="module" th:src="'/js/modules/bootstrap/ManageListBootstrap.js?version=' + ${versionApp}"></script>
+<head></head>
 <body class="manage-list-page">
-<header th:replace="~{fragments/nav :: nav}"></header>
-<main role="main">
+<main layout:fragment="page-main" role="main">
     <div class="es-wrapper">
-        <nav id="breadcrumb" aria-label="breadcrumb" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase">
+        <nav id="es-id-breadcrumb" th:aria-label="#{common.navigation.breadcrumb}" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase ps-2">
             <ol class="breadcrumb">
                 <li class="breadcrumb-item es-breadcrumb-title text-uppercase d-flex align-items-center active"><i class="fi fi-rr-list-check"></i> Espace superviseurs</li>
             </ol>
         </nav>
-        <div id="content" class="es-content-full">
-            <div class="es-main-content es-table-list-content m-2">
-                <div class="table-fix-head scrollbar-style rounded-3">
-                    <table class="table table-borderless table-striped">
-                        <thead class="table-secondary">
-                        <tr>
-                            <th>Type</th>
-                            <th>Nom</th>
-                            <th>Consulter la liste des demandes</th>
-                            <th>Export des données</th>
-                            <th>Envoi du formulaire</th>
-                            <th>Stats</th>
-                        </tr>
-                        </thead>
-                        <tbody>
-                        <th:block th:each="workflow, iterator : ${managedWorkflows}">
-                            <tr>
-                                <td>
-                                    <i th:unless="${managedForms.contains(workflow)}" class="fi fi-tr-diagram-project project-diagram-color" style="font-size: 30px"></i>
-                                    <i th:if="${managedForms.contains(workflow)}" class="fi fi-tr-poll-h file-alt-color" style="font-size: 30px"></i>
-                                </td>
-                                <td th:text="${workflow.description}"></td>
-                                <td>
-                                    <a type="button"
-                                        th:href="'user/manage/workflow/' + ${workflow.id} + '/signbooks'" class="btn btn-sm btn-primary">
-                                        <i class="fi fi-rr-list"></i> Liste des demandes</a>
-                                </td>
-                                <td>
-                                    <a th:if="${managedForms.contains(workflow)}" type="button" th:href="'user/manage/form/' + ${workflow.id} + '/datas/csv'"
-                                        class="btn btn-sm btn-primary"><i class="fi fi-rr-file-export"></i> Export des données</a>
-                                    <a th:unless="${managedForms.contains(workflow)}" type="button" th:href="'user/manage/workflow/' + ${workflow.id} + '/datas/csv'"
-                                        class="btn btn-sm btn-primary"><i class="fi fi-rr-file-export"></i> Export des données</a>
-                                </td>
-                                <td>
-                                    <button th:if="${managedForms.contains(workflow)}" type="button" class="btn btn-sm btn-primary" th:data-bs-target="'#sendModal_' +  ${workflow.id}"  data-bs-toggle="modal"><i class="fi fi-rr-paper-plane"></i> Envoyer le formulaire</button>
-                                    <div th:if="${managedForms.contains(workflow)}" data-bs-focus="false" class="modal fade" th:id="'sendModal_' +  ${workflow.id}"  role="dialog" aria-hidden="true">
-                                        <div class="modal-dialog modal-lg" role="document">
-                                            <div class="modal-content modal-lg">
-                                                <div class="modal-header">
-                                                    <h3 class="modal-title" th:text="${workflow.token}"></h3>
-                                                    <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal"
-                                                            aria-label="Close">
+        <th:block layout:replace="~{fragments/layout/content :: workspace(contentClasses='es-layout-mobile-breadcrumb', panelClasses='es-table-list-layout', sidebar=false)}">
+            <div layout:fragment="content-panel">
+                <div class="es-table-list-content m-2">
+            <div class="es-table-fix-head scrollbar-style rounded-3 es-admin-table-container">
+                <table class="table table-hover align-middle">
+                    <thead >
+                    <tr>
+                        <th th:text="#{common.label.type}"></th>
+                        <th class="w-100" th:text="#{common.label.name}"></th>
+                        <th class="text-center text-nowrap" th:text="#{manageList.pendingRequests}"></th>
+                        <th class="text-center text-nowrap" th:text="#{manageList.completedRequests}"></th>
+                        <th class="text-center text-nowrap" th:text="#{manageList.totalRequests}"></th>
+                        <th class="text-end text-nowrap" th:text="#{common.label.actions}"></th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <th:block th:each="workflow, iterator : ${managedWorkflows}">
+                        <tr class="es-clickable-row" th:id="'es-manage-row-' + ${workflow.id}"
+                            th:data-href="'/user/manage/workflow/' + ${workflow.id} + '/signbooks'">
+                            <td>
+                                <i th:unless="${managedFormWorkflowIds.contains(workflow.id)}" class="fi fi-rr-diagram-project es-project-diagram-color" style="font-size: 1rem;"></i>
+                                <i th:if="${managedFormWorkflowIds.contains(workflow.id)}" class="fi fi-rr-poll-h es-file-alt-color" style="font-size: 1rem;"></i>
+                            </td>
+                            <td th:text="${workflow.description}"></td>
+                            <td class="text-center align-middle" th:text="${workflowSignBooksCounts.get(workflow.id).getOrDefault('pending', 0)}"></td>
+                            <td class="text-center align-middle" th:text="${workflowSignBooksCounts.get(workflow.id).getOrDefault('completed', 0)}"></td>
+                            <td class="text-center align-middle" th:text="${workflowSignBooksCounts.get(workflow.id).get('total')}"></td>
+                            <td class="no-row-navigation text-end align-middle">
+                                <div class="dropdown" th:id="'es-manage-actions-' + ${workflow.id}">
+                                    <button type="button" class="btn btn-sm text-dark" th:id="'es-manage-actions-toggle-' + ${workflow.id}"
+                                            data-bs-toggle="dropdown" aria-expanded="false" th:aria-label="#{common.label.actions}" th:title="#{common.label.actions}">
+                                        <i class="fi fi-rr-menu-dots-vertical" aria-hidden="true"></i>
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-end" th:aria-labelledby="'es-manage-actions-toggle-' + ${workflow.id}">
+                                        <li>
+                                            <a th:href="'/user/manage/workflow/' + ${workflow.id} + '/signbooks'" class="dropdown-item">
+                                                <i class="fi fi-rr-list" aria-hidden="true"></i> <span th:text="#{manageList.viewRequests}"></span>
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <a th:if="${managedFormWorkflowIds.contains(workflow.id)}" th:href="'user/manage/form/' + ${workflow.id} + '/datas/csv'" class="dropdown-item">
+                                                <i class="fi fi-rr-file-export" aria-hidden="true"></i> <span th:text="#{manageList.exportData}"></span>
+                                            </a>
+                                            <a th:unless="${managedFormWorkflowIds.contains(workflow.id)}" th:href="'user/manage/workflow/' + ${workflow.id} + '/datas/csv'" class="dropdown-item">
+                                                <i class="fi fi-rr-file-export" aria-hidden="true"></i> <span th:text="#{manageList.exportData}"></span>
+                                            </a>
+                                        </li>
+                                        <li th:if="${managedFormWorkflowIds.contains(workflow.id)}">
+                                            <button type="button" class="dropdown-item" th:data-bs-target="'#sendModal_' + ${workflow.id}" data-bs-toggle="modal">
+                                                <i class="fi fi-rr-paper-plane" aria-hidden="true"></i> <span th:text="#{manageList.sendForm}"></span>
+                                            </button>
+                                        </li>
+                                    </ul>
+                                </div>
+                                <div th:if="${managedFormWorkflowIds.contains(workflow.id)}" class="modal fade es-modal-form" th:id="'sendModal_' +  ${workflow.id}"  role="dialog" aria-hidden="true">
+                                    <div class="modal-dialog modal-xl" role="document">
+                                        <div class="modal-content modal-lg">
+                                            <div class="modal-header">
+                                                <h3 class="modal-title h4" th:text="${workflow.token}"></h3>
+                                                <button type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal"
+                                                        th:aria-label="#{common.action.close}">
 
-                                                    </button>
-                                                </div>
-                                                <form th:action="'/user/manage/form/' + ${workflow.id} + '/start'" method="post">
-                                                    <div class="modal-body">
-                                                        <p th:if="${workflow == null || workflow.workflowSteps.size() == 0}">Après la validation, vous pourrez télécharger le document</p>
-                                                        <div th:if="${workflow != null && workflow.workflowSteps.size() > 0}">
-                                                            <h5>
-                                                                Le circuit associé à ce formulaire comporte <span
-                                                                    th:text="${workflow.workflowSteps.size()}"></span> étape<span th:if="${workflow.workflowSteps.size()} > 1">(s) : </span>
-                                                            </h5>
-                                                            <ul class="list-group">
-                                                                <th:block th:each="step, iterator : ${workflow.workflowSteps}">
-                                                                    <li class="list-group-item">
-                                                                        <!--                            <div class="form-group mb-3">-->
-                                                                        <!--                                <span th:text="'Etape ' + ${iterator.index + 1} + ' : ' + ${step.description}"></span>-->
-                                                                        <!--                            </div>-->
-                                                                        <div class="form-group d-inline">
-                                                                            <span th:text="'Etape ' + ${iterator.index + 1} + ' : '"></span>
-                                                                            <span th:if="${step.description != null && step.description != ''}" th:text="${step.description}"></span>
-                                                                            <th:block th:if="${(step.description == null || step.description == '') && step.users.size() > 0}">
-                                                                                <span th:if="${step.description != '' && step.description != null}"> - </span>
-                                                                                <th:block th:each="user, iterator : ${step.users}">
-                                                                                    <span th:text="${user.firstname} + ' ' + ${user.name}"></span>
-                                                                                </th:block>
+                                                </button>
+                                            </div>
+                                            <form th:action="'/user/manage/form/' + ${workflow.id} + '/start'" method="post">
+                                                <div class="modal-body">
+                                                    <p th:if="${workflow == null || workflow.workflowSteps.size() == 0}">Après la validation, vous pourrez télécharger le document</p>
+                                                    <div th:if="${workflow != null && workflow.workflowSteps.size() > 0}">
+                                                        <h5>
+                                                            Le circuit associé à ce formulaire comporte <span
+                                                                th:text="${workflow.workflowSteps.size()}"></span> étape<span th:if="${workflow.workflowSteps.size()} > 1">(s) : </span>
+                                                        </h5>
+                                                        <ul class="list-group">
+                                                            <th:block th:each="step, iterator : ${workflow.workflowSteps}">
+                                                                <li class="list-group-item">
+                                                                    <!--                            <div class="form-group mb-3">-->
+                                                                    <!--                                <span th:text="'Etape ' + ${iterator.index + 1} + ' : ' + ${step.description}"></span>-->
+                                                                    <!--                            </div>-->
+                                                                    <div class="form-group d-inline">
+                                                                        <span th:text="'Etape ' + ${iterator.index + 1} + ' : '"></span>
+                                                                        <span th:if="${step.description != null && step.description != ''}" th:text="${step.description}"></span>
+                                                                        <th:block th:if="${(step.description == null || step.description == '') && step.users.size() > 0}">
+                                                                            <span th:if="${step.description != '' && step.description != null}"> - </span>
+                                                                            <th:block th:each="user, iterator : ${step.users}">
+                                                                                <span th:text="${user.firstname} + ' ' + ${user.name}"></span>
                                                                             </th:block>
-                                                                            <span th:if="${step.repeatable}"> (cette étape peut donner lieu à plusieurs validations en série)</span>
-                                                                        </div>
-                                                                        <div th:if="${step.changeable == true}" class="form-group mb-3">
-                                                                            <label><span th:text="'Merci de saisir le' + ${step.maxRecipients != null && step.maxRecipients > 1 ? '(s)' : ''} + 'participant' + ${step.maxRecipients != null && step.maxRecipients > 1 ? '(s)' : ''} + ' pour l\'étape ' + ${iterator.index + 1}"></span></label>
-                                                                            <select class="select-users" th:id="'recipientEmailsSelect-' + ${workflow.id} + '_' + ${iterator.index + 1}"
-                                                                                    th:multiple="${step.maxRecipients != null && step.maxRecipients > 1}" name="recipientEmails" required="required" th:maxlength="${step.maxRecipients}">
-                                                                                <option data-placeholder="true"></option>
-                                                                                <th:block th:each="user : ${step.users}">
-                                                                                    <option th:if="${user.email != null && user.email != 'generic'}" selected="selected"
-                                                                                            th:text="${user.email}"
-                                                                                            th:value="${user.email}"></option>
-                                                                                </th:block>
-                                                                            </select>
-                                                                            <p class="small">
-                                                                                Les signataires sont pré-sélectionnés en fonction de vos précédentes saisies.
-                                                                            </p>
-                                                                            <div th:id="'tempUsers-recipientEmailsSelect-' + ${workflow.id} + '_' + ${iterator.index + 1}"></div>
-                                                                            <div class="form-group mb-3">
-                                                                                <div class="form-check form-switch form-switch-md">
-                                                                                    <label  class="form-check-label" th:for="'all-sign-to-complete-' + ${iterator.index + 1}">Tous les participants doivent signer pour valider l'étape</label>
-                                                                                    <input type="checkbox" class="form-check-input" name="allSignToCompletes" th:value="${iterator.index + 1}" th:id="'all-sign-to-complete-' + ${iterator.index + 1}"/>
-                                                                                </div>
+                                                                        </th:block>
+                                                                        <span th:if="${step.repeatable}"> (cette étape peut donner lieu à plusieurs validations en série)</span>
+                                                                    </div>
+                                                                    <div th:if="${step.changeable == true}" class="form-group mb-3">
+                                                                        <label><span th:text="'Merci de saisir le' + ${step.maxRecipients != null && step.maxRecipients > 1 ? '(s)' : ''} + 'participant' + ${step.maxRecipients != null && step.maxRecipients > 1 ? '(s)' : ''} + ' pour l\'étape ' + ${iterator.index + 1}"></span></label>
+                                                                        <select class="select-users" th:id="'es-id-recipient-emails-select-' + ${workflow.id} + '-' + ${iterator.index + 1}"
+                                                                                th:multiple="${step.maxRecipients != null && step.maxRecipients > 1}" name="recipientEmails" required="required" th:maxlength="${step.maxRecipients}">
+                                                                            <option data-placeholder="true"></option>
+                                                                            <th:block th:each="user : ${step.users}">
+                                                                                <option th:if="${user.email != null && user.email != 'generic'}" selected="selected"
+                                                                                        th:text="${user.email}"
+                                                                                        th:value="${user.email}"></option>
+                                                                            </th:block>
+                                                                        </select>
+                                                                        <p class="small">
+                                                                            Les signataires sont pré-sélectionnés en fonction de vos précédentes saisies.
+                                                                        </p>
+                                                                        <div th:id="'es-id-recipient-emails-select-' + ${workflow.id} + '-' + ${iterator.index + 1} + '-external-users'"></div>
+                                                                        <div class="form-group mb-3">
+                                                                            <div class="form-check form-switch form-switch-md">
+                                                                                <label  class="form-check-label" th:for="'all-sign-to-complete-' + ${iterator.index + 1}">Tous les participants doivent signer pour valider l'étape</label>
+                                                                                <input type="checkbox" class="form-check-input" name="allSignToCompletes" th:value="${iterator.index + 1}" th:id="'all-sign-to-complete-' + ${iterator.index + 1}"/>
                                                                             </div>
                                                                         </div>
-                                                                    </li>
-                                                                </th:block>
-                                                            </ul>
-                                                            <hr>
-                                                            <th:block th:each="target : ${workflow.targets}">
-                                                                <div th:if="${target.targetUri.contains('mailto:')}" class="form-group mb-3">
-                                                                    <label>Etape finale : Envoi par mail à </label>
-                                                                    <select class="select-users" th:id="'targetEmailsSelect-' + ${workflow.id}" multiple="multiple" name="targetEmails">
-                                                                        <option data-placeholder="true"></option>
-                                                                        <option th:if="${target.targetUri != null && target.targetUri != ''}" th:value="${target.targetUri}" th:text="${target.targetUri}" selected></option>
-                                                                    </select>
-                                                                </div>
+                                                                    </div>
+                                                                </li>
                                                             </th:block>
-                                                        </div>
+                                                        </ul>
+                                                        <hr>
+                                                        <th:block th:each="target : ${workflow.targets}">
+                                                            <div th:if="${target.targetUri.contains('mailto:')}" class="form-group mb-3">
+                                                                <label>Etape finale : Envoi par mail à </label>
+                                                                <select class="select-users" th:id="'es-id-target-emails-select-' + ${workflow.id}" multiple="multiple" name="targetEmails">
+                                                                    <option data-placeholder="true"></option>
+                                                                    <option th:if="${target.targetUri != null && target.targetUri != ''}" th:value="${target.targetUri}" th:text="${target.targetUri}" selected></option>
+                                                                </select>
+                                                            </div>
+                                                        </th:block>
                                                     </div>
-                                                    <div class="modal-footer">
-                                                        <button type="button" class="btn btn-secondary float-start" data-bs-dismiss="modal">Annuler</button>
-                                                        <button type="submit" class="btn btn-success">Valider</button>
-                                                    </div>
-                                                </form>
-                                            </div>
+                                                </div>
+                                                <div class="modal-footer gap-2">
+                                                    <button type="button" class="btn btn-secondary float-start" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
+                                                    <button type="submit" class="btn btn-success" th:text="#{common.action.validate}"></button>
+                                                </div>
+                                            </form>
                                         </div>
                                     </div>
-                                </td>
-                                <td>
-                                    <div th:if="${chartWorkflowSignBooksStatus.get(iterator.index) != null}" style="width: 40px">
-                                        <canvas class="js-manage-chart js-toggle-chart" th:data-chart-target="'#big-chart-' + ${iterator.index}" th:data-chart-config="${chartWorkflowSignBooksStatus.get(iterator.index)}" th:id="'chart-workflow-sign-books-status-' + ${iterator.index}" style="cursor: pointer;" title="Cliquer pour voir le détail"></canvas>
-                                    </div>
-                                    <div class="border border-secondary-subtle rounded-1 p-2 floating-chart d-none js-toggle-chart" th:data-chart-target="'#big-chart-' + ${iterator.index}" th:id="'big-chart-' + ${iterator.index}" style="cursor: pointer;">
-                                        <canvas class="js-manage-chart-big" th:data-chart-config="${chartWorkflowSignBooksStatus.get(iterator.index)}" th:id="'chart-workflow-sign-books-status-big-' + ${iterator.index}"></canvas>
-                                    </div>
-                                </td>
-                            </tr>
-                        </th:block>
-                        </tbody>
-                    </table>
-                </div>
+                                </div>
+                            </td>
+                        </tr>
+                    </th:block>
+                    </tbody>
+                </table>
+            </div>
             </div>
         </div>
+        <th:block layout:fragment="content-actions">
+            <div id="es-id-sign-buttons" class="es-sign-buttons es-fixed-action-btns active"></div>
+                </th:block>
+</th:block>
     </div>
 </main>
-<footer th:replace="~{fragments/footer :: footer}"></footer>
 </body>
 </html>

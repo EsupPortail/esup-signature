@@ -1,6 +1,5 @@
 package org.esupportail.esupsignature.service.interfaces.extvalue;
 
-import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -8,8 +7,11 @@ import java.util.List;
 @Service
 public class ExtValueService {
 
-	@Resource
-	private List<ExtValue> extValues;
+	private final List<ExtValue> extValues;
+
+	public ExtValueService(List<ExtValue> extValues) {
+		this.extValues = extValues;
+	}
 
 	public List<ExtValue> getExtValues() {
 		return extValues;

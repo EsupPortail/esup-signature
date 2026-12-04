@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"><body>
+<section th:fragment="findings(items)" th:if="${items != null}" id="es-rgaa-actions" aria-labelledby="es-rgaa-actions-title">
+    <h2 id="es-rgaa-actions-title" class="h4" th:text="#{rgaa.actions.title}"></h2>
+    <p th:unless="${rgaaCompact == true}" th:text="#{rgaa.actions.help}"></p>
+    <details th:each="category : ${ {'violations', 'incomplete'} }" th:open="${category == 'violations'}" class="mb-3">
+        <summary class="h5" th:id="${'es-rgaa-actions-' + category}" th:text="${#messages.msg('rgaa.actions.' + category)}"></summary>
+        <ul>
+            <li th:each="finding : ${items}" th:if="${finding.category == category}" class="mb-3">
+                <details>
+                <summary><strong th:text="${finding.page}"></strong> — <code th:text="${finding.rule}"></code></summary>
+                <p class="small" th:if="${finding.source == 'dom'}" th:text="#{rgaa.actions.dom}"></p>
+                <p th:if="${#messages.msgOrNull('rgaa.fix.' + finding.rule) != null}" th:text="${#messages.msg('rgaa.fix.' + finding.rule)}"></p>
+                <p class="mb-1"><span th:text="#{rgaa.coverage.criterion}"></span> <code th:each="criterion : ${finding.criteria}" class="me-2" th:text="${criterion}"></code></p>
+                <p class="mb-1" th:if="${!#lists.isEmpty(finding.tests)}"><span th:text="#{rgaa.actions.tests}"></span> <code th:each="test : ${finding.tests}" class="me-2" th:text="${test}"></code></p>
+                <p class="mb-1"><span th:text="#{rgaa.admin.state}"></span> <code th:each="state : ${finding.states}" class="me-2" th:text="${state}"></code></p>
+                <p class="mb-1" th:text="#{rgaa.report.elements(${finding.elementCount})}"></p>
+                <details><summary th:text="#{rgaa.actions.targets}"></summary>
+                    <ul><li th:each="target : ${finding.targets}"><code class="text-break" th:text="${target}"></code></li></ul>
+                    <p th:if="${finding.targets == null || #lists.isEmpty(finding.targets)}" th:text="#{rgaa.actions.noTarget}"></p>
+                </details>
+                </details>
+            </li>
+        </ul>
+    </details>
+</section>
+</body></html>

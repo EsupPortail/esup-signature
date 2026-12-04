@@ -1,152 +1,659 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/head :: head}"></head>
-<link rel="stylesheet" th:href="@{/webjars/github-com-seballot-spectrum/spectrum.min.css}" />
-<script th:src="@{/webjars/github-com-seballot-spectrum/spectrum.min.js}"></script>
-<body>
-<header th:replace="~{fragments/nav :: nav}"></header>
-<main role="main">
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-authenticated}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<body class="overflow-hidden mb-0">
+<main id="es-id-config-main" layout:fragment="page-main" role="main">
     <div class="es-wrapper">
-        <nav id="breadcrumb" aria-label="breadcrumb" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase">
-            <ol id="breadcrumb-ol" class="breadcrumb">
-                <li class="breadcrumb-item"><a href="/admin" class="d-flex align-items-center"><i class="fi fi-rr-chess-queen"></i> Administration</a></li>
-                <li class="breadcrumb-item es-breadcrumb-title active d-flex align-items-center"><i class="fi fi-rr-customization-cogwheel"></i>Configuration</li>
+        <nav id="es-id-breadcrumb" th:aria-label="#{common.navigation.breadcrumb}" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase ps-2">
+            <ol id="es-id-breadcrumb-ol" class="breadcrumb">
+                <li class="breadcrumb-item"><a href="/admin" class="d-flex align-items-center gap-2 lh-1"><i class="fi fi-rr-chess-queen" aria-hidden="true"></i><span th:text="#{common.label.administration}"></span></a></li>
+                <li class="breadcrumb-item active d-flex align-items-center"><span class="es-breadcrumb-title"><i class="fi fi-rr-customization-cogwheel"></i><span th:text="#{sidebar.admin.configuration}"></span></span></li>
             </ol>
         </nav>
-        <div id="content" class="es-content-full">
-            <div class="es-main-content d-flex">
-                <div class="es-sidebar d-flex">
-                    <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
-                </div>
-                <div class="flex-grow-1">
-                    <div class="p-0 m-2">
-            <div class="alert alert-light">
-                <div class="d-flex flex-column gap-2">
-                    <p><b>GhostScript version détectée : </b>
-                        <span th:if="${gsVersion != null}" th:text="${gsVersion}"></span>
-                        <span th:if="${gsVersion == null}" class="text-danger">GhostScript non détecté</span>
-                    </p>
-                    <p><b>OpenSC version détectée : </b>
-                        <span th:if="${openscVersion != null}" th:text="${openscVersion}"></span>
-                        <span th:if="${openscVersion == null}" class="text-danger">OpenSC non détecté</span>
-                    </p>
-                    <p class="mb-2">Attention, la configuration en base surcharge le fichier application.yml</p>
-                    <div class="alert alert-light">
-                        <h5>MappingFiltersGroups</h5>
-                        <div th:if="${config == null || config.mappingFiltersGroups.isEmpty()}" class="alert alert-secondary">
-                            Aucun mapping filtre/groupe en base de données
+        <th:block layout:replace="~{fragments/layout/content :: workspace(contentClasses='', panelClasses='d-flex flex-column', sidebar=true)}">
+            <div layout:fragment="content-sidebar">
+                <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
+            </div>
+            <div layout:fragment="content-panel">
+                <div id="es-id-alert-admin-configuration" class="es-main-content-admin flex-grow-1 overflow-auto p-2">
+                    <div id="es-id-config-layout" class="d-flex flex-column flex-xl-row gap-2">
+                        <aside id="es-id-config-sidebar" class="col-xl-3 overflow-auto scrollbar-style sticky-xl-top align-self-xl-start">
+                            <nav id="es-id-config-shortcuts" class="es-section p-2" th:aria-label="#{common.label.settings}">
+                                <div id="es-id-config-section-list" class="d-flex flex-column gap-2">
+                                    <details id="es-id-config-shortcuts-interface" class="border rounded-3 bg-body" name="config-shortcut-theme" open>
+                                        <summary class="px-2 py-2 fw-semibold">
+                                            <span class="d-inline-flex align-items-center justify-content-center rounded-3 p-1 lh-1 mx-1 bg-primary-subtle text-primary-emphasis">
+                                                <i class="fi fi-rr-settings-sliders" aria-hidden="true"></i>
+                                            </span>
+                                            <span th:text="#{adminConfig.theme.interface}"></span>
+                                        </summary>
+                                        <ul class="list-unstyled d-flex flex-column gap-1 mb-0 p-2 border-top">
+                                            <li>
+                                                <a class="btn btn-sm btn-outline-secondary d-block text-start px-2"
+                                                   th:href="@{/admin/configs#es-id-alert-auto-sign-visibility-settings}" th:text="#{adminConfig.hideAutoSign}"></a>
+                                            </li>
+                                            <li>
+                                                <a class="btn btn-sm btn-outline-secondary d-block text-start px-2"
+                                                   th:href="@{/admin/configs#es-id-alert-send-sign-request-visibility-settings}" th:text="#{adminConfig.hideSendSignRequest}"></a>
+                                            </li>
+                                            <li>
+                                                <a class="btn btn-sm btn-outline-secondary d-block text-start px-2"
+                                                   th:href="@{/admin/configs#es-id-alert-wizard-visibility-settings}" th:text="#{adminConfig.hideWizard}"></a>
+                                            </li>
+                                            <li>
+                                                <a class="btn btn-sm btn-outline-secondary d-block text-start px-2"
+                                                   th:href="@{/admin/configs#es-id-alert-wizard-workflow-visibility-settings}" th:text="#{adminConfig.hideWizardWorkflow}"></a>
+                                            </li>
+                                        </ul>
+                                    </details>
+                                    <details id="es-id-config-shortcuts-security" class="border rounded-3 bg-body" name="config-shortcut-theme">
+                                        <summary class="px-2 py-2 fw-semibold">
+                                            <span class="d-inline-flex align-items-center justify-content-center rounded-3 p-1 lh-1 mx-1 bg-success-subtle text-success-emphasis">
+                                                <i class="fi fi-rr-shield-check" aria-hidden="true"></i>
+                                            </span>
+                                            <span th:text="#{adminConfig.theme.security}"></span>
+                                        </summary>
+                                        <ul class="list-unstyled d-flex flex-column gap-1 mb-0 p-2 border-top">
+                                            <li>
+                                                <a class="btn btn-sm btn-outline-secondary d-block text-start px-2"
+                                                   th:href="@{/admin/configs#es-id-alert-filter-group-mapping-settings}" th:text="#{adminConfig.filterGroupMapping}"></a>
+                                            </li>
+                                            <li>
+                                                <a class="btn btn-sm btn-outline-secondary d-block text-start px-2"
+                                                   th:href="@{/admin/configs#es-id-alert-group-role-mapping-settings}" th:text="#{adminConfig.groupRoleMapping}"></a>
+                                            </li>
+                                            <li>
+                                                <a class="btn btn-sm btn-outline-secondary d-block text-start px-2"
+                                                   th:href="@{/admin/configs#es-id-alert-spel-role-mapping-settings}" th:text="#{adminConfig.spelRoleMapping}"></a>
+                                            </li>
+                                            <li>
+                                                <a class="btn btn-sm btn-outline-secondary d-block text-start px-2"
+                                                   th:href="@{/admin/configs#es-id-config-smsRequired}" th:text="#{adminConfig.smsRequired}"></a>
+                                            </li>
+                                            <li>
+                                                <a class="btn btn-sm btn-outline-secondary d-block text-start px-2"
+                                                   th:href="@{/admin/configs#es-id-config-userCanChangePhone}" th:text="#{adminConfig.userCanChangePhone}"></a>
+                                            </li>
+                                            <li>
+                                                <a class="btn btn-sm btn-outline-secondary d-block text-start px-2"
+                                                   th:href="@{/admin/configs#es-id-config-otpValidity}" th:text="#{adminConfig.otpValidity}"></a>
+                                            </li>
+                                        </ul>
+                                    </details>
+                                    <details id="es-id-config-shortcuts-signature" class="border rounded-3 bg-body" name="config-shortcut-theme">
+                                        <summary class="px-2 py-2 fw-semibold">
+                                            <span class="d-inline-flex align-items-center justify-content-center rounded-3 p-1 lh-1 mx-1 bg-info-subtle text-info-emphasis">
+                                                <i class="fi fi-rr-signature" aria-hidden="true"></i>
+                                            </span>
+                                            <span th:text="#{adminConfig.theme.signature}"></span>
+                                        </summary>
+                                        <ul class="list-unstyled d-flex flex-column gap-1 mb-0 p-2 border-top">
+                                            <li>
+                                                <a class="btn btn-sm btn-outline-secondary d-block text-start px-2"
+                                                   th:href="@{/admin/configs#es-id-config-pdf-only-settings}" th:text="#{adminConfig.pdfOnly}"></a>
+                                            </li>
+                                            <li>
+                                                <a class="btn btn-sm btn-outline-secondary d-block text-start px-2"
+                                                   th:href="@{/admin/configs#es-id-config-sealAllDocs}" th:text="#{adminConfig.sealAllDocs}"></a>
+                                            </li>
+                                            <li>
+                                                <a class="btn btn-sm btn-outline-secondary d-block text-start px-2"
+                                                   th:href="@{/admin/configs#es-id-config-sealAuthorizedForSignedFiles}" th:text="#{adminConfig.sealAuthorizedForSignedFiles}"></a>
+                                            </li>
+                                            <li>
+                                                <a class="btn btn-sm btn-outline-secondary d-block text-start px-2"
+                                                   th:href="@{/admin/configs#es-id-config-defaultFontSize}" th:text="#{adminConfig.defaultFontSize}"></a>
+                                            </li>
+                                            <li>
+                                                <a class="btn btn-sm btn-outline-secondary d-block text-start px-2"
+                                                   th:href="@{/admin/configs#es-id-config-signatureExtraLineHeightFactor}" th:text="#{adminConfig.signatureExtraLineHeightFactor}"></a>
+                                            </li>
+                                        </ul>
+                                    </details>
+                                    <details id="es-id-config-shortcuts-misc" class="border rounded-3 bg-body" name="config-shortcut-theme">
+                                        <summary class="px-2 py-2 fw-semibold">
+                                            <span class="d-inline-flex align-items-center justify-content-center rounded-3 p-1 lh-1 mx-1 bg-secondary-subtle text-secondary-emphasis">
+                                                <i class="fi fi-rr-customization-cogwheel" aria-hidden="true"></i>
+                                            </span>
+                                            <span th:text="#{adminConfig.theme.misc}"></span>
+                                        </summary>
+                                        <ul class="list-unstyled d-flex flex-column gap-1 mb-0 p-2 border-top">
+                                            <li>
+                                                <a class="btn btn-sm btn-outline-secondary d-block text-start px-2"
+                                                   th:href="@{/admin/configs#es-id-config-applicationEmail}" th:text="#{adminConfig.applicationEmail}"></a>
+                                            </li>
+                                            <li>
+                                                <a class="btn btn-sm btn-outline-secondary d-block text-start px-2"
+                                                   th:href="@{/admin/configs#es-id-config-hours-before-refresh-notif-settings}" th:text="#{adminConfig.hoursBeforeRefreshNotif}"></a>
+                                            </li>
+                                            <li>
+                                                <a class="btn btn-sm btn-outline-secondary d-block text-start px-2"
+                                                   th:href="@{/admin/configs#es-id-config-namingTemplate}" th:text="#{adminConfig.namingTemplate}"></a>
+                                            </li>
+                                            <li>
+                                                <a class="btn btn-sm btn-outline-secondary d-block text-start px-2"
+                                                   th:href="@{/admin/configs#es-id-config-signedSuffix}" th:text="#{adminConfig.signedSuffix}"></a>
+                                            </li>
+                                            <li>
+                                                <a class="btn btn-sm btn-outline-secondary d-block text-start px-2"
+                                                   th:href="@{/admin/configs#es-id-config-fileNameSpacesReplaceBy}" th:text="#{adminConfig.fileNameSpacesReplaceBy}"></a>
+                                            </li>
+                                            <li>
+                                                <a class="btn btn-sm btn-outline-secondary d-block text-start px-2"
+                                                   th:href="@{/admin/configs#es-id-config-archiveUri}" th:text="#{adminConfig.archiveUri}"></a>
+                                            </li>
+                                            <li>
+                                                <a class="btn btn-sm btn-outline-secondary d-block text-start px-2"
+                                                   th:href="@{/admin/configs#es-id-config-namingTemplateArchive}" th:text="#{adminConfig.namingTemplateArchive}"></a>
+                                            </li>
+                                            <li>
+                                                <a class="btn btn-sm btn-outline-secondary d-block text-start px-2"
+                                                   th:href="@{/admin/configs#es-id-config-delayBeforeCleaning}" th:text="#{adminConfig.delayBeforeCleaning}"></a>
+                                            </li>
+                                            <li>
+                                                <a class="btn btn-sm btn-outline-secondary d-block text-start px-2"
+                                                   th:href="@{/admin/configs#es-id-config-delayBeforeAnonymization}" th:text="#{adminConfig.delayBeforeAnonymization}"></a>
+                                            </li>
+                                            <li>
+                                                <a class="btn btn-sm btn-outline-secondary d-block text-start px-2"
+                                                   th:href="@{/admin/configs#es-id-config-trashKeepDelay}" th:text="#{adminConfig.trashKeepDelay}"></a>
+                                            </li>
+                                            <li>
+                                                <a class="btn btn-sm btn-outline-secondary d-block text-start px-2"
+                                                   th:href="@{/admin/configs#es-id-config-documentsHistoryDelay}" th:text="#{adminConfig.documentsHistoryDelay}"></a>
+                                            </li>
+                                        </ul>
+                                    </details>
+                                </div>
+                            </nav>
+                        </aside>
+                        <div id="es-id-config-sections" class="flex-grow-1 d-flex flex-column gap-2">
+                            <p id="es-id-config-mapping-edit-error" th:if="${mappingEditRejected}" class="alert alert-danger mb-0"
+                               role="alert" tabindex="-1" th:text="#{adminConfig.mappingEditRejected}"></p>
+                            <section id="es-id-config-theme-interface" class="d-flex flex-column gap-2"
+                                     aria-labelledby="es-id-config-theme-interface-title">
+                                <header class="d-flex align-items-center gap-3 px-3 px-lg-4 pt-2">
+                                    <span class="d-inline-flex align-items-center justify-content-center rounded-4 p-2 flex-shrink-0 fs-5 lh-1 bg-primary-subtle text-primary-emphasis">
+                                        <i class="fi fi-rr-settings-sliders" aria-hidden="true"></i>
+                                    </span>
+                                    <h2 id="es-id-config-theme-interface-title" class="h5 fw-semibold mb-0" th:text="#{adminConfig.theme.interface}"></h2>
+                                </header>
+                                <section id="es-id-alert-auto-sign-visibility-settings" class="es-section p-3" tabindex="-1" aria-labelledby="es-id-config-auto-sign-title">
+                                    <h3 id="es-id-config-auto-sign-title" class="h5 fw-semibold mb-1" th:text="#{adminConfig.hideAutoSign}"></h3>
+                                    <p class="small mb-2"><code class="text-body-secondary text-break" th:text="#{adminConfig.hideAutoSign.parameter}"></code></p>
+                                    <form th:action="@{/admin/configs/update-hide-auto-sign}" th:method="'post'" class="d-flex flex-wrap gap-2 align-items-center">
+                                        <select id="es-id-config-auto-sign-visibility" name="hideAutoSign" class="form-select w-auto" aria-labelledby="es-id-config-auto-sign-title" aria-describedby="es-id-config-auto-sign-active-value">
+                                            <option value="" th:selected="${config.hideAutoSign == null}" th:text="#{adminConfig.unset}"></option>
+                                            <option value="false" th:selected="${config.hideAutoSign != null && !config.hideAutoSign}" th:text="#{common.value.no}"></option>
+                                            <option value="true" th:selected="${config.hideAutoSign != null && config.hideAutoSign}" th:text="#{common.value.yes}"></option>
+                                        </select>
+                                        <button type="submit" class="btn btn-success" th:text="#{common.action.validate}"></button>
+                                    </form>
+                                    <p id="es-id-config-auto-sign-active-value" class="small text-body-secondary mt-2 mb-0">
+                                        <span th:text="#{adminConfig.activeValue}"></span>
+                                        <span th:if="${config.activeHideAutoSign == true}" th:text="#{common.value.yes}"></span>
+                                        <span th:if="${config.activeHideAutoSign == false}" th:text="#{common.value.no}"></span>
+                                        <span th:if="${config.activeHideAutoSign == null}" th:text="#{adminConfig.unset}"></span>
+                                    </p>
+                                    <th:block th:replace="~{admin/configs/role-exceptions :: form('es-id-config-auto-sign-role-exceptions', @{/admin/configs/update-hide-auto-sign-except-roles},
+                                        #{adminConfig.hideAutoSignExceptRoles.parameter}, ${config.hideAutoSignExceptRoles}, ${config.activeHideAutoSignExceptRoles})}"></th:block>
+                                </section>
+                                <section id="es-id-alert-send-sign-request-visibility-settings" class="es-section p-3" tabindex="-1" aria-labelledby="es-id-config-send-sign-request-title">
+                                    <h3 id="es-id-config-send-sign-request-title" class="h5 fw-semibold mb-1" th:text="#{adminConfig.hideSendSignRequest}"></h3>
+                                    <p class="small mb-2"><code class="text-body-secondary text-break" th:text="#{adminConfig.hideSendSignRequest.parameter}"></code></p>
+                                    <form th:action="@{/admin/configs/update-hide-send-sign-request}" th:method="'post'" class="d-flex flex-wrap gap-2 align-items-center">
+                                        <select id="es-id-config-send-sign-request-visibility" name="hideSendSignRequest" class="form-select w-auto" aria-labelledby="es-id-config-send-sign-request-title" aria-describedby="es-id-config-send-sign-request-active-value">
+                                            <option value="" th:selected="${config.hideSendSignRequest == null}" th:text="#{adminConfig.unset}"></option>
+                                            <option value="false" th:selected="${config.hideSendSignRequest != null && !config.hideSendSignRequest}" th:text="#{common.value.no}"></option>
+                                            <option value="true" th:selected="${config.hideSendSignRequest != null && config.hideSendSignRequest}" th:text="#{common.value.yes}"></option>
+                                        </select>
+                                        <button type="submit" class="btn btn-success" th:text="#{common.action.validate}"></button>
+                                    </form>
+                                    <p id="es-id-config-send-sign-request-active-value" class="small text-body-secondary mt-2 mb-0">
+                                        <span th:text="#{adminConfig.activeValue}"></span>
+                                        <span th:if="${config.activeHideSendSignRequest == true}" th:text="#{common.value.yes}"></span>
+                                        <span th:if="${config.activeHideSendSignRequest == false}" th:text="#{common.value.no}"></span>
+                                        <span th:if="${config.activeHideSendSignRequest == null}" th:text="#{adminConfig.unset}"></span>
+                                    </p>
+                                    <th:block th:replace="~{admin/configs/role-exceptions :: form('es-id-config-send-sign-request-role-exceptions', @{/admin/configs/update-hide-send-sign-except-roles},
+                                        #{adminConfig.hideSendSignExceptRoles.parameter}, ${config.hideSendSignExceptRoles}, ${config.activeHideSendSignExceptRoles})}"></th:block>
+                                </section>
+                                <section id="es-id-alert-wizard-visibility-settings" class="es-section p-3" tabindex="-1" aria-labelledby="es-id-config-wizard-title">
+                                    <h3 id="es-id-config-wizard-title" class="h5 fw-semibold mb-1" th:text="#{adminConfig.hideWizard}"></h3>
+                                    <p class="small mb-2"><code class="text-body-secondary text-break" th:text="#{adminConfig.hideWizard.parameter}"></code></p>
+                                    <form th:action="@{/admin/configs/update-hide-wizard}" th:method="'post'" class="d-flex flex-wrap gap-2 align-items-center">
+                                        <select id="es-id-config-wizard-visibility" name="hideWizard" class="form-select w-auto" aria-labelledby="es-id-config-wizard-title" aria-describedby="es-id-config-wizard-active-value">
+                                            <option value="" th:selected="${config.hideWizard == null}" th:text="#{adminConfig.unset}"></option>
+                                            <option value="false" th:selected="${config.hideWizard != null && !config.hideWizard}" th:text="#{common.value.no}"></option>
+                                            <option value="true" th:selected="${config.hideWizard != null && config.hideWizard}" th:text="#{common.value.yes}"></option>
+                                        </select>
+                                        <button type="submit" class="btn btn-success" th:text="#{common.action.validate}"></button>
+                                    </form>
+                                    <p id="es-id-config-wizard-active-value" class="small text-body-secondary mt-2 mb-0">
+                                        <span th:text="#{adminConfig.activeValue}"></span>
+                                        <span th:if="${config.activeHideWizard == true}" th:text="#{common.value.yes}"></span>
+                                        <span th:if="${config.activeHideWizard == false}" th:text="#{common.value.no}"></span>
+                                        <span th:if="${config.activeHideWizard == null}" th:text="#{adminConfig.unset}"></span>
+                                    </p>
+                                    <th:block th:replace="~{admin/configs/role-exceptions :: form('es-id-config-wizard-role-exceptions', @{/admin/configs/update-hide-wizard-except-roles},
+                                        #{adminConfig.hideWizardExceptRoles.parameter}, ${config.hideWizardExceptRoles}, ${config.activeHideWizardExceptRoles})}"></th:block>
+                                </section>
+                                <section id="es-id-alert-wizard-workflow-visibility-settings" class="es-section p-3" tabindex="-1" aria-labelledby="es-id-config-wizard-workflow-title">
+                                    <h3 id="es-id-config-wizard-workflow-title" class="h5 fw-semibold mb-1" th:text="#{adminConfig.hideWizardWorkflow}"></h3>
+                                    <p class="small mb-2"><code class="text-body-secondary text-break" th:text="#{adminConfig.hideWizardWorkflow.parameter}"></code></p>
+                                    <form th:action="@{/admin/configs/update-hide-wizard-workflow}" th:method="'post'" class="d-flex flex-wrap gap-2 align-items-center">
+                                        <select id="es-id-config-wizard-workflow-visibility" name="hideWizardWorkflow" class="form-select w-auto" aria-labelledby="es-id-config-wizard-workflow-title" aria-describedby="es-id-config-wizard-workflow-active-value">
+                                            <option value="" th:selected="${config.hideWizardWorkflow == null}" th:text="#{adminConfig.unset}"></option>
+                                            <option value="false" th:selected="${config.hideWizardWorkflow != null && !config.hideWizardWorkflow}" th:text="#{common.value.no}"></option>
+                                            <option value="true" th:selected="${config.hideWizardWorkflow != null && config.hideWizardWorkflow}" th:text="#{common.value.yes}"></option>
+                                        </select>
+                                        <button type="submit" class="btn btn-success" th:text="#{common.action.validate}"></button>
+                                    </form>
+                                    <p id="es-id-config-wizard-workflow-active-value" class="small text-body-secondary mt-2 mb-0">
+                                        <span th:text="#{adminConfig.activeValue}"></span>
+                                        <span th:if="${config.activeHideWizardWorkflow == true}" th:text="#{common.value.yes}"></span>
+                                        <span th:if="${config.activeHideWizardWorkflow == false}" th:text="#{common.value.no}"></span>
+                                        <span th:if="${config.activeHideWizardWorkflow == null}" th:text="#{adminConfig.unset}"></span>
+                                    </p>
+                                </section>
+                            </section>
+                            <section id="es-id-config-theme-security" class="d-flex flex-column gap-2"
+                                     aria-labelledby="es-id-config-theme-security-title">
+                                <header class="d-flex align-items-center gap-3 px-3 px-lg-4 pt-2">
+                                    <span class="d-inline-flex align-items-center justify-content-center rounded-4 p-2 flex-shrink-0 fs-5 lh-1 bg-success-subtle text-success-emphasis">
+                                        <i class="fi fi-rr-shield-check" aria-hidden="true"></i>
+                                    </span>
+                                    <h2 id="es-id-config-theme-security-title" class="h5 fw-semibold mb-0" th:text="#{adminConfig.theme.security}"></h2>
+                                </header>
+                                <section id="es-id-alert-filter-group-mapping-settings" class="es-section p-3" tabindex="-1" aria-labelledby="es-id-config-filter-group-mapping-title">
+                                    <h3 id="es-id-config-filter-group-mapping-title" class="h5 fw-semibold mb-1" th:text="#{adminConfig.filterGroupMapping}"></h3>
+                                    <p class="small mb-2"><code class="text-body-secondary text-break" th:text="#{adminConfig.filterGroupMapping.parameter}"></code></p>
+                                    <p id="es-id-alert-no-filter-group-mapping" class="alert alert-secondary"
+                                       th:if="${config == null || (config.mappingFiltersGroups.isEmpty() && config.runtimeLdapFiltersGroups.isEmpty())}" th:text="#{adminConfig.noFilterGroupMapping}"></p>
+                                    <details id="es-id-config-filter-group-mapping-mappings" class="mb-2"
+                                             th:unless="${config == null || (config.mappingFiltersGroups.isEmpty() && config.runtimeLdapFiltersGroups.isEmpty())}"
+                                             th:with="mappingCount=${config.mappingFiltersGroups.size() + config.runtimeLdapFiltersGroups.size()}"
+                                             open>
+                                        <summary class="small fw-semibold py-1" th:text="#{adminConfig.mappingCount(${mappingCount})}"></summary>
+                                        <div id="es-id-config-filter-group-mapping-table" class="table-responsive es-admin-table-container scrollbar-style rounded-3">
+                                            <table class="table table-sm align-middle small table-hover">
+                                                <thead>
+                                                <tr>
+                                                    <th scope="col" th:text="#{signbook.signbooktype.group}"></th>
+                                                    <th scope="col" th:text="#{adminConfig.filter}"></th>
+                                                    <th scope="col" class="text-end text-nowrap ps-3" th:text="#{common.label.actions}"></th>
+                                                </tr>
+                                                </thead>
+                                                <tbody>
+                                                <tr th:each="mapping, mappingStat : ${config.mappingFiltersGroups.entrySet()}"
+                                                    th:with="editFormId=|es-id-config-filter-group-mapping-edit-${mappingStat.index}|">
+                                                    <td>
+                                                        <input type="text" class="form-control form-control-sm" name="group" required
+                                                               th:attr="form=${editFormId}" th:value="${mapping.key}" th:aria-label="#{adminConfig.groupName}">
+                                                    </td>
+                                                    <td>
+                                                        <input type="text" class="form-control form-control-sm" name="filter" required
+                                                               th:attr="form=${editFormId}" th:value="${mapping.value}" th:aria-label="#{adminConfig.ldapFilter}">
+                                                    </td>
+                                                    <td class="text-end text-nowrap ps-3">
+                                                        <form th:id="${editFormId}" th:action="@{/admin/configs/mapping-filter-group}" th:method="'put'" class="d-inline">
+                                                            <input type="hidden" name="originalGroup" th:value="${mapping.key}">
+                                                            <button type="submit" class="btn btn-sm es-btn-transparent text-dark" th:aria-label="#{common.action.save}"
+                                                                    th:title="#{common.action.save}">
+                                                                <i class="fi fi-rr-disk" aria-hidden="true"></i>
+                                                            </button>
+                                                        </form>
+                                                        <form th:action="@{/admin/configs/mapping-filter-group}" th:method="'delete'" class="d-inline es-confirm-submit"
+                                                              th:data-confirm-message="#{adminConfig.deleteMappingConfirm}">
+                                                            <input type="hidden" name="group" th:value="${mapping.key}">
+                                                            <button type="submit" class="btn btn-sm es-btn-transparent text-danger" th:aria-label="#{common.action.delete}"
+                                                                    th:title="#{common.action.delete}">
+                                                                <i class="fi fi-rr-trash" aria-hidden="true"></i>
+                                                            </button>
+                                                        </form>
+                                                    </td>
+                                                </tr>
+                                                <tr th:each="mapping : ${config.runtimeLdapFiltersGroups.entrySet()}">
+                                                    <td class="text-break" th:text="${mapping.value}"></td>
+                                                    <td class="text-break" th:text="${mapping.key}"></td>
+                                                    <td class="text-end">
+                                                        <span class="badge text-bg-secondary" th:text="#{adminConfig.readOnlyConfiguration}"></span>
+                                                    </td>
+                                                </tr>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </details>
+                                    <form th:action="@{/admin/configs/mapping-filter-group}" th:method="'post'">
+                                        <h4 class="h6 fw-semibold mb-2" th:text="#{adminConfig.editFilterGroupMapping}"></h4>
+                                        <div id="es-id-config-filter-group-mapping-fields" class="d-flex flex-column flex-lg-row align-items-lg-end gap-2">
+                                            <div id="es-id-config-filter-group-mapping-group" class="flex-fill">
+                                                <label for="es-id-group1" class="form-label" th:text="#{adminConfig.groupName}"></label>
+                                                <input id="es-id-group1" type="text" class="form-control" name="group" required>
+                                            </div>
+                                            <div id="es-id-config-filter-group-mapping-value" class="flex-fill">
+                                                <label for="es-id-filter" class="form-label" th:text="#{adminConfig.ldapFilter}"></label>
+                                                <input id="es-id-filter" type="text" class="form-control" name="filter" required>
+                                            </div>
+                                            <button type="submit" class="btn btn-success align-self-start align-self-lg-end" th:text="#{common.action.add}"></button>
+                                        </div>
+                                    </form>
+                                </section>
+                                <section id="es-id-alert-group-role-mapping-settings" class="es-section p-3" tabindex="-1" aria-labelledby="es-id-config-group-role-mapping-title">
+                                    <h3 id="es-id-config-group-role-mapping-title" class="h5 fw-semibold mb-1" th:text="#{adminConfig.groupRoleMapping}"></h3>
+                                    <p class="small mb-2"><code class="text-body-secondary text-break" th:text="#{adminConfig.groupRoleMapping.parameter}"></code></p>
+                                    <p id="es-id-alert-no-group-role-mapping" class="alert alert-secondary"
+                                       th:if="${config == null || (config.mappingGroupsRoles.isEmpty() && config.runtimeMappingGroupsRoles.isEmpty())}" th:text="#{adminConfig.noGroupRoleMapping}"></p>
+                                    <details id="es-id-config-group-role-mapping-mappings" class="mb-2"
+                                             th:unless="${config == null || (config.mappingGroupsRoles.isEmpty() && config.runtimeMappingGroupsRoles.isEmpty())}"
+                                             th:with="mappingCount=${config.mappingGroupsRoles.size() + config.runtimeMappingGroupsRoles.size()}"
+                                             open>
+                                        <summary class="small fw-semibold py-1" th:text="#{adminConfig.mappingCount(${mappingCount})}"></summary>
+                                        <div id="es-id-config-group-role-mapping-table" class="table-responsive es-admin-table-container scrollbar-style rounded-3">
+                                            <table class="table table-sm align-middle small table-hover">
+                                                <thead>
+                                                <tr>
+                                                    <th scope="col" th:text="#{signbook.signbooktype.group}"></th>
+                                                    <th scope="col" th:text="#{common.label.role}"></th>
+                                                    <th scope="col" class="text-end text-nowrap ps-3" th:text="#{common.label.actions}"></th>
+                                                </tr>
+                                                </thead>
+                                                <tbody>
+                                                <tr th:each="mapping, mappingStat : ${config.mappingGroupsRoles.entrySet()}"
+                                                    th:with="editFormId=|es-id-config-group-role-mapping-edit-${mappingStat.index}|">
+                                                    <td>
+                                                        <input type="text" class="form-control form-control-sm" name="group" required
+                                                               th:attr="form=${editFormId}" th:value="${mapping.key}" th:aria-label="#{adminConfig.groupName}">
+                                                    </td>
+                                                    <td>
+                                                        <input type="text" class="form-control form-control-sm" name="role" required
+                                                               th:attr="form=${editFormId}" th:value="${mapping.value}" th:aria-label="#{adminConfig.roleName}">
+                                                    </td>
+                                                    <td class="text-end text-nowrap ps-3">
+                                                        <form th:id="${editFormId}" th:action="@{/admin/configs/mapping-group-role}" th:method="'put'" class="d-inline">
+                                                            <input type="hidden" name="originalGroup" th:value="${mapping.key}">
+                                                            <button type="submit" class="btn btn-sm es-btn-transparent text-dark" th:aria-label="#{common.action.save}"
+                                                                    th:title="#{common.action.save}">
+                                                                <i class="fi fi-rr-disk" aria-hidden="true"></i>
+                                                            </button>
+                                                        </form>
+                                                        <form th:action="@{/admin/configs/mapping-group-role}" th:method="'delete'" class="d-inline es-confirm-submit"
+                                                              th:data-confirm-message="#{adminConfig.deleteMappingConfirm}">
+                                                            <input type="hidden" name="group" th:value="${mapping.key}">
+                                                            <button type="submit" class="btn btn-sm es-btn-transparent text-danger" th:aria-label="#{common.action.delete}"
+                                                                    th:title="#{common.action.delete}">
+                                                                <i class="fi fi-rr-trash" aria-hidden="true"></i>
+                                                            </button>
+                                                        </form>
+                                                    </td>
+                                                </tr>
+                                                <tr th:each="mapping : ${config.runtimeMappingGroupsRoles.entrySet()}">
+                                                    <td class="text-break" th:text="${mapping.key}"></td>
+                                                    <td class="text-break" th:text="${mapping.value}"></td>
+                                                    <td class="text-end">
+                                                        <span class="badge text-bg-secondary" th:text="#{adminConfig.readOnlyConfiguration}"></span>
+                                                    </td>
+                                                </tr>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </details>
+                                    <form th:action="@{/admin/configs/mapping-group-role}" th:method="'post'">
+                                        <h4 class="h6 fw-semibold mb-2" th:text="#{adminConfig.editGroupRoleMapping}"></h4>
+                                        <div id="es-id-config-group-role-mapping-fields" class="d-flex flex-column flex-lg-row align-items-lg-end gap-2">
+                                            <div id="es-id-config-group-role-mapping-group" class="flex-fill">
+                                                <label for="es-id-group2" class="form-label" th:text="#{adminConfig.groupName}"></label>
+                                                <input id="es-id-group2" type="text" class="form-control" name="group" required>
+                                            </div>
+                                            <div id="es-id-config-group-role-mapping-value" class="flex-fill">
+                                                <label for="es-id-role" class="form-label" th:text="#{adminConfig.roleName}"></label>
+                                                <input id="es-id-role" type="text" class="form-control" name="role" required>
+                                            </div>
+                                            <button type="submit" class="btn btn-success align-self-start align-self-lg-end" th:text="#{common.action.add}"></button>
+                                        </div>
+                                    </form>
+                                </section>
+                                <section id="es-id-alert-spel-role-mapping-settings" class="es-section p-3" tabindex="-1" aria-labelledby="es-id-config-spel-role-mapping-title">
+                                    <h3 id="es-id-config-spel-role-mapping-title" class="h5 fw-semibold mb-1" th:text="#{adminConfig.spelRoleMapping}"></h3>
+                                    <p class="small mb-2"><code class="text-body-secondary text-break" th:text="#{adminConfig.spelRoleMapping.parameter}"></code></p>
+                                    <p class="small text-body-secondary" th:text="#{adminConfig.spelHelp}"></p>
+                                    <p id="es-id-alert-no-spel-filter" class="alert alert-secondary"
+                                       th:if="${config == null || (config.groupMappingSpel.isEmpty() && config.runtimeGroupMappingSpel.isEmpty())}" th:text="#{adminConfig.noSpelFilter}"></p>
+                                    <details id="es-id-config-spel-role-mapping-mappings" class="mb-2"
+                                             th:unless="${config == null || (config.groupMappingSpel.isEmpty() && config.runtimeGroupMappingSpel.isEmpty())}"
+                                             th:with="mappingCount=${config.groupMappingSpel.size() + config.runtimeGroupMappingSpel.size()}"
+                                             open>
+                                        <summary class="small fw-semibold py-1" th:text="#{adminConfig.mappingCount(${mappingCount})}"></summary>
+                                        <div id="es-id-config-spel-role-mapping-table" class="table-responsive es-admin-table-container scrollbar-style rounded-3">
+                                            <table class="table table-sm align-middle small table-hover">
+                                                <thead>
+                                                <tr>
+                                                    <th scope="col" th:text="#{common.label.role}"></th>
+                                                    <th scope="col" th:text="#{adminConfig.spel}"></th>
+                                                    <th scope="col" class="text-end text-nowrap ps-3" th:text="#{common.label.actions}"></th>
+                                                </tr>
+                                                </thead>
+                                                <tbody>
+                                                <tr th:each="mapping, mappingStat : ${config.groupMappingSpel.entrySet()}"
+                                                    th:with="editFormId=|es-id-config-spel-role-mapping-edit-${mappingStat.index}|">
+                                                    <td>
+                                                        <input type="text" class="form-control form-control-sm" name="group" required
+                                                               th:attr="form=${editFormId}" th:value="${mapping.key}" th:aria-label="#{adminConfig.roleName}">
+                                                    </td>
+                                                    <td>
+                                                        <input type="text" class="form-control form-control-sm" name="spel" required
+                                                               th:attr="form=${editFormId}" th:value="${mapping.value}" th:aria-label="#{adminConfig.spelFormula}">
+                                                    </td>
+                                                    <td class="text-end text-nowrap ps-3">
+                                                        <form th:id="${editFormId}" th:action="@{/admin/configs/group-mapping-spel}" th:method="'put'" class="d-inline">
+                                                            <input type="hidden" name="originalGroup" th:value="${mapping.key}">
+                                                            <button type="submit" class="btn btn-sm es-btn-transparent text-dark" th:aria-label="#{common.action.save}"
+                                                                    th:title="#{common.action.save}">
+                                                                <i class="fi fi-rr-disk" aria-hidden="true"></i>
+                                                            </button>
+                                                        </form>
+                                                        <form th:action="@{/admin/configs/group-mapping-spel}" th:method="'delete'" class="d-inline es-confirm-submit"
+                                                              th:data-confirm-message="#{adminConfig.deleteMappingConfirm}">
+                                                            <input type="hidden" name="group" th:value="${mapping.key}">
+                                                            <button type="submit" class="btn btn-sm es-btn-transparent text-danger" th:aria-label="#{common.action.delete}"
+                                                                    th:title="#{common.action.delete}">
+                                                                <i class="fi fi-rr-trash" aria-hidden="true"></i>
+                                                            </button>
+                                                        </form>
+                                                    </td>
+                                                </tr>
+                                                <tr th:each="mapping : ${config.runtimeGroupMappingSpel.entrySet()}">
+                                                    <td class="text-break" th:text="${mapping.key}"></td>
+                                                    <td class="text-break" th:text="${mapping.value}"></td>
+                                                    <td class="text-end">
+                                                        <span class="badge text-bg-secondary" th:text="#{adminConfig.readOnlyConfiguration}"></span>
+                                                    </td>
+                                                </tr>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </details>
+                                    <form th:action="@{/admin/configs/group-mapping-spel}" th:method="'post'">
+                                        <h4 class="h6 fw-semibold mb-2" th:text="#{adminConfig.editSpelMapping}"></h4>
+                                        <div id="es-id-config-spel-role-mapping-fields" class="d-flex flex-column flex-lg-row align-items-lg-end gap-2">
+                                            <div id="es-id-config-spel-role-mapping-group" class="flex-fill">
+                                                <label for="es-id-group3" class="form-label" th:text="#{adminConfig.roleName}"></label>
+                                                <input id="es-id-group3" type="text" class="form-control" name="group" required>
+                                            </div>
+                                            <div id="es-id-config-spel-role-mapping-value" class="flex-fill">
+                                                <label for="es-id-spel" class="form-label" th:text="#{adminConfig.spelFormula}"></label>
+                                                <input id="es-id-spel" type="text" class="form-control" name="spel" required>
+                                            </div>
+                                            <button type="submit" class="btn btn-success align-self-start align-self-lg-end" th:text="#{common.action.add}"></button>
+                                        </div>
+                                    </form>
+                                </section>
+                                <section id="es-id-config-smsRequired" class="es-section p-3"
+                                         tabindex="-1" aria-labelledby="es-id-config-smsRequired-title">
+                                    <h3 id="es-id-config-smsRequired-title" class="h5 fw-semibold mb-1" th:text="#{adminConfig.smsRequired}"></h3>
+                                    <th:block th:replace="~{admin/configs/document-setting :: editor('smsRequired', #{adminConfig.smsRequired.parameter},
+                                        ${config.smsRequired}, ${config.activeSmsRequired}, 'boolean', null, false, #{adminConfig.smsRequired.help})}"></th:block>
+                                </section>
+                                <section id="es-id-config-userCanChangePhone" class="es-section p-3"
+                                         tabindex="-1" aria-labelledby="es-id-config-userCanChangePhone-title">
+                                    <h3 id="es-id-config-userCanChangePhone-title" class="h5 fw-semibold mb-1" th:text="#{adminConfig.userCanChangePhone}"></h3>
+                                    <th:block th:replace="~{admin/configs/document-setting :: editor('userCanChangePhone', #{adminConfig.userCanChangePhone.parameter},
+                                        ${config.userCanChangePhone}, ${config.activeUserCanChangePhone}, 'boolean', null, false, #{adminConfig.userCanChangePhone.help})}"></th:block>
+                                </section>
+                                <section id="es-id-config-otpValidity" class="es-section p-3"
+                                         tabindex="-1" aria-labelledby="es-id-config-otpValidity-title">
+                                    <h3 id="es-id-config-otpValidity-title" class="h5 fw-semibold mb-1" th:text="#{adminConfig.otpValidity}"></h3>
+                                    <th:block th:replace="~{admin/configs/document-setting :: editor('otpValidity', #{adminConfig.otpValidity.parameter},
+                                        ${config.otpValidity}, ${config.activeOtpValidity}, 'number', '1', false, #{adminConfig.otpValidity.help})}"></th:block>
+                                </section>
+                            </section>
+                            <section id="es-id-config-theme-signature" class="d-flex flex-column gap-2"
+                                     aria-labelledby="es-id-config-theme-signature-title">
+                                <header class="d-flex align-items-center gap-3 px-3 px-lg-4 pt-2">
+                                    <span class="d-inline-flex align-items-center justify-content-center rounded-4 p-2 flex-shrink-0 fs-5 lh-1 bg-info-subtle text-info-emphasis">
+                                        <i class="fi fi-rr-signature" aria-hidden="true"></i>
+                                    </span>
+                                    <h2 id="es-id-config-theme-signature-title" class="h5 fw-semibold mb-0" th:text="#{adminConfig.theme.signature}"></h2>
+                                </header>
+                                <section id="es-id-config-pdf-only-settings" class="es-section p-3" tabindex="-1" aria-labelledby="es-id-config-pdf-only-title">
+                                    <h3 id="es-id-config-pdf-only-title" class="h5 fw-semibold mb-1" th:text="#{adminConfig.pdfOnly}"></h3>
+                                    <p class="small mb-2"><code class="text-body-secondary text-break" th:text="#{adminConfig.pdfOnly.parameter}"></code></p>
+                                    <form th:action="@{/admin/configs/update-pdf-only}" th:method="'post'" class="d-flex flex-wrap gap-2 align-items-center">
+                                        <select id="es-id-config-pdf-only-visibility" name="pdfOnly" class="form-select w-auto" aria-labelledby="es-id-config-pdf-only-title" aria-describedby="es-id-config-pdf-only-active-value">
+                                            <option value="" th:selected="${config.pdfOnly == null}" th:text="#{adminConfig.unset}"></option>
+                                            <option value="false" th:selected="${config.pdfOnly != null && !config.pdfOnly}" th:text="#{common.value.no}"></option>
+                                            <option value="true" th:selected="${config.pdfOnly != null && config.pdfOnly}" th:text="#{common.value.yes}"></option>
+                                        </select>
+                                        <button type="submit" class="btn btn-success" th:text="#{common.action.validate}"></button>
+                                    </form>
+                                    <p id="es-id-config-pdf-only-active-value" class="small text-body-secondary mt-2 mb-0">
+                                        <span th:text="#{adminConfig.activeValue}"></span>
+                                        <span th:if="${config.activePdfOnly == true}" th:text="#{common.value.yes}"></span>
+                                        <span th:if="${config.activePdfOnly == false}" th:text="#{common.value.no}"></span>
+                                        <span th:if="${config.activePdfOnly == null}" th:text="#{adminConfig.unset}"></span>
+                                    </p>
+                                </section>
+                                <section id="es-id-config-sealAllDocs" class="es-section p-3"
+                                         tabindex="-1" aria-labelledby="es-id-config-sealAllDocs-title">
+                                    <h3 id="es-id-config-sealAllDocs-title" class="h5 fw-semibold mb-1" th:text="#{adminConfig.sealAllDocs}"></h3>
+                                    <th:block th:replace="~{admin/configs/document-setting :: editor('sealAllDocs', #{adminConfig.sealAllDocs.parameter},
+                                        ${config.sealAllDocs}, ${config.activeSealAllDocs}, 'boolean', null, false, #{adminConfig.sealAllDocs.help})}"></th:block>
+                                </section>
+                                <section id="es-id-config-sealAuthorizedForSignedFiles" class="es-section p-3"
+                                         tabindex="-1" aria-labelledby="es-id-config-sealAuthorizedForSignedFiles-title">
+                                    <h3 id="es-id-config-sealAuthorizedForSignedFiles-title" class="h5 fw-semibold mb-1" th:text="#{adminConfig.sealAuthorizedForSignedFiles}"></h3>
+                                    <th:block th:replace="~{admin/configs/document-setting :: editor('sealAuthorizedForSignedFiles', #{adminConfig.sealAuthorizedForSignedFiles.parameter},
+                                        ${config.sealAuthorizedForSignedFiles}, ${config.activeSealAuthorizedForSignedFiles}, 'boolean', null, false, #{adminConfig.sealAuthorizedForSignedFiles.help})}"></th:block>
+                                </section>
+                                <section id="es-id-config-defaultFontSize" class="es-section p-3"
+                                         tabindex="-1" aria-labelledby="es-id-config-defaultFontSize-title">
+                                    <h3 id="es-id-config-defaultFontSize-title" class="h5 fw-semibold mb-1" th:text="#{adminConfig.defaultFontSize}"></h3>
+                                    <th:block th:replace="~{admin/configs/document-setting :: editor('defaultFontSize', #{adminConfig.defaultFontSize.parameter},
+                                        ${config.defaultFontSize}, ${config.activeDefaultFontSize}, 'number', '1', false, #{adminConfig.positiveSettingHelp})}"></th:block>
+                                </section>
+                                <section id="es-id-config-signatureExtraLineHeightFactor" class="es-section p-3"
+                                         tabindex="-1" aria-labelledby="es-id-config-signatureExtraLineHeightFactor-title">
+                                    <h3 id="es-id-config-signatureExtraLineHeightFactor-title" class="h5 fw-semibold mb-1" th:text="#{adminConfig.signatureExtraLineHeightFactor}"></h3>
+                                    <th:block th:replace="~{admin/configs/document-setting :: editor('signatureExtraLineHeightFactor', #{adminConfig.signatureExtraLineHeightFactor.parameter},
+                                        ${config.signatureExtraLineHeightFactor}, ${config.activeSignatureExtraLineHeightFactor}, 'number', 'any', false, #{adminConfig.positiveSettingHelp})}"></th:block>
+                                </section>
+                            </section>
+                            <section id="es-id-config-theme-misc" class="d-flex flex-column gap-2"
+                                     aria-labelledby="es-id-config-theme-misc-title">
+                                <header class="d-flex align-items-center gap-3 px-3 px-lg-4 pt-2">
+                                    <span class="d-inline-flex align-items-center justify-content-center rounded-4 p-2 flex-shrink-0 fs-5 lh-1 bg-secondary-subtle text-secondary-emphasis">
+                                        <i class="fi fi-rr-customization-cogwheel" aria-hidden="true"></i>
+                                    </span>
+                                    <h2 id="es-id-config-theme-misc-title" class="h5 fw-semibold mb-0" th:text="#{adminConfig.theme.misc}"></h2>
+                                </header>
+                                <section id="es-id-config-applicationEmail" class="es-section p-3"
+                                         tabindex="-1" aria-labelledby="es-id-config-applicationEmail-title">
+                                    <h3 id="es-id-config-applicationEmail-title" class="h5 fw-semibold mb-1" th:text="#{adminConfig.applicationEmail}"></h3>
+                                    <th:block th:replace="~{admin/configs/document-setting :: editor('applicationEmail', #{adminConfig.applicationEmail.parameter},
+                                        ${config.applicationEmail}, ${config.activeApplicationEmail}, 'email', null, false, #{adminConfig.applicationEmailHelp})}"></th:block>
+                                </section>
+                                <section id="es-id-config-hours-before-refresh-notif-settings" class="es-section p-3"
+                                         tabindex="-1" aria-labelledby="es-id-config-hours-before-refresh-notif-title">
+                                    <h3 id="es-id-config-hours-before-refresh-notif-title" class="h5 fw-semibold mb-1" th:text="#{adminConfig.hoursBeforeRefreshNotif}"></h3>
+                                    <p class="small mb-2"><code class="text-body-secondary text-break" th:text="#{adminConfig.hoursBeforeRefreshNotif.parameter}"></code></p>
+                                    <p th:if="${invalidHoursBeforeRefreshNotif}" class="alert alert-danger py-2 mb-2" role="alert"
+                                       th:text="#{adminConfig.hoursBeforeRefreshNotif.invalid}"></p>
+                                    <form th:action="@{/admin/configs/update-hours-before-refresh-notif}" th:method="'post'" class="d-flex flex-wrap gap-2 align-items-center">
+                                        <input id="es-id-config-hours-before-refresh-notif" name="hoursBeforeRefreshNotif" type="number"
+                                               min="0" max="2147483647" step="1" class="form-control w-auto" th:value="${config.hoursBeforeRefreshNotif}"
+                                               th:placeholder="#{adminConfig.unset}" aria-labelledby="es-id-config-hours-before-refresh-notif-title"
+                                               aria-describedby="es-id-config-hours-before-refresh-notif-active-value es-id-config-hours-before-refresh-notif-help">
+                                        <button type="submit" class="btn btn-success" th:text="#{common.action.validate}"></button>
+                                    </form>
+                                    <p id="es-id-config-hours-before-refresh-notif-help" class="small text-body-secondary mt-2 mb-0"
+                                       th:text="#{adminConfig.hoursBeforeRefreshNotif.help}"></p>
+                                    <p id="es-id-config-hours-before-refresh-notif-active-value" class="small text-body-secondary mb-0">
+                                        <span th:text="#{adminConfig.activeValue}"></span>
+                                        <span th:if="${config.activeHoursBeforeRefreshNotif != null}"
+                                              th:text="#{adminConfig.hoursBeforeRefreshNotif.value(${config.activeHoursBeforeRefreshNotif})}"></span>
+                                        <span th:unless="${config.activeHoursBeforeRefreshNotif != null}" th:text="#{adminConfig.unset}"></span>
+                                    </p>
+                                </section>
+                                <section id="es-id-config-namingTemplate" class="es-section p-3"
+                                         tabindex="-1" aria-labelledby="es-id-config-namingTemplate-title">
+                                    <h3 id="es-id-config-namingTemplate-title" class="h5 fw-semibold mb-1" th:text="#{adminConfig.namingTemplate}"></h3>
+                                    <th:block th:replace="~{admin/configs/document-setting :: editor('namingTemplate', #{adminConfig.namingTemplate.parameter},
+                                        ${config.namingTemplate}, ${config.activeNamingTemplate}, 'text', null, true, #{adminConfig.namingTemplateHelp})}"></th:block>
+                                </section>
+                                <section id="es-id-config-signedSuffix" class="es-section p-3"
+                                         tabindex="-1" aria-labelledby="es-id-config-signedSuffix-title">
+                                    <h3 id="es-id-config-signedSuffix-title" class="h5 fw-semibold mb-1" th:text="#{adminConfig.signedSuffix}"></h3>
+                                    <th:block th:replace="~{admin/configs/document-setting :: editor('signedSuffix', #{adminConfig.signedSuffix.parameter},
+                                        ${config.signedSuffix}, ${config.activeSignedSuffix}, 'text', null, true, null)}"></th:block>
+                                </section>
+                                <section id="es-id-config-fileNameSpacesReplaceBy" class="es-section p-3"
+                                         tabindex="-1" aria-labelledby="es-id-config-fileNameSpacesReplaceBy-title">
+                                    <h3 id="es-id-config-fileNameSpacesReplaceBy-title" class="h5 fw-semibold mb-1" th:text="#{adminConfig.fileNameSpacesReplaceBy}"></h3>
+                                    <th:block th:replace="~{admin/configs/document-setting :: editor('fileNameSpacesReplaceBy', #{adminConfig.fileNameSpacesReplaceBy.parameter},
+                                        ${config.fileNameSpacesReplaceBy}, ${config.activeFileNameSpacesReplaceBy}, 'text', null, true, null)}"></th:block>
+                                </section>
+                                <section id="es-id-config-archiveUri" class="es-section p-3"
+                                         tabindex="-1" aria-labelledby="es-id-config-archiveUri-title">
+                                    <h3 id="es-id-config-archiveUri-title" class="h5 fw-semibold mb-1" th:text="#{adminConfig.archiveUri}"></h3>
+                                    <th:block th:replace="~{admin/configs/document-setting :: editor('archiveUri', #{adminConfig.archiveUri.parameter},
+                                        ${config.archiveUri}, ${config.activeArchiveUri}, 'text', null, false, #{adminConfig.archiveUri.help})}"></th:block>
+                                </section>
+                                <section id="es-id-config-namingTemplateArchive" class="es-section p-3"
+                                         tabindex="-1" aria-labelledby="es-id-config-namingTemplateArchive-title">
+                                    <h3 id="es-id-config-namingTemplateArchive-title" class="h5 fw-semibold mb-1" th:text="#{adminConfig.namingTemplateArchive}"></h3>
+                                    <th:block th:replace="~{admin/configs/document-setting :: editor('namingTemplateArchive', #{adminConfig.namingTemplateArchive.parameter},
+                                        ${config.namingTemplateArchive}, ${config.activeNamingTemplateArchive}, 'text', null, true, #{adminConfig.namingTemplateArchiveHelp})}"></th:block>
+                                </section>
+                                <section id="es-id-config-delayBeforeCleaning" class="es-section p-3"
+                                         tabindex="-1" aria-labelledby="es-id-config-delayBeforeCleaning-title">
+                                    <h3 id="es-id-config-delayBeforeCleaning-title" class="h5 fw-semibold mb-1" th:text="#{adminConfig.delayBeforeCleaning}"></h3>
+                                    <th:block th:replace="~{admin/configs/document-setting :: editor('delayBeforeCleaning', #{adminConfig.delayBeforeCleaning.parameter},
+                                        ${config.delayBeforeCleaning}, ${config.activeDelayBeforeCleaning}, 'number', '1', false, #{adminConfig.delayBeforeCleaning.help})}"></th:block>
+                                </section>
+                                <section id="es-id-config-delayBeforeAnonymization" class="es-section p-3"
+                                         tabindex="-1" aria-labelledby="es-id-config-delayBeforeAnonymization-title">
+                                    <h3 id="es-id-config-delayBeforeAnonymization-title" class="h5 fw-semibold mb-1" th:text="#{adminConfig.delayBeforeAnonymization}"></h3>
+                                    <th:block th:replace="~{admin/configs/document-setting :: editor('delayBeforeAnonymization', #{adminConfig.delayBeforeAnonymization.parameter},
+                                        ${config.delayBeforeAnonymization}, ${config.activeDelayBeforeAnonymization}, 'number', '1', false, #{adminConfig.delayBeforeAnonymization.help})}"></th:block>
+                                </section>
+                                <section id="es-id-config-trashKeepDelay" class="es-section p-3"
+                                         tabindex="-1" aria-labelledby="es-id-config-trashKeepDelay-title">
+                                    <h3 id="es-id-config-trashKeepDelay-title" class="h5 fw-semibold mb-1" th:text="#{adminConfig.trashKeepDelay}"></h3>
+                                    <th:block th:replace="~{admin/configs/document-setting :: editor('trashKeepDelay', #{adminConfig.trashKeepDelay.parameter},
+                                        ${config.trashKeepDelay}, ${config.activeTrashKeepDelay}, 'number', '1', false, #{adminConfig.trashKeepDelay.help})}"></th:block>
+                                </section>
+                                <section id="es-id-config-documentsHistoryDelay" class="es-section p-3"
+                                         tabindex="-1" aria-labelledby="es-id-config-documentsHistoryDelay-title">
+                                    <h3 id="es-id-config-documentsHistoryDelay-title" class="h5 fw-semibold mb-1" th:text="#{adminConfig.documentsHistoryDelay}"></h3>
+                                    <th:block th:replace="~{admin/configs/document-setting :: editor('documentsHistoryDelay', #{adminConfig.documentsHistoryDelay.parameter},
+                                        ${config.documentsHistoryDelay}, ${config.activeDocumentsHistoryDelay}, 'number', '1', false, #{adminConfig.documentsHistoryDelay.help})}"></th:block>
+                                </section>
+                            </section>
                         </div>
-                        <ul th:unless="${config == null || config.mappingFiltersGroups.isEmpty()}" class="list-group">
-                            <li class="list-group-item d-flex justify-content-center gap-5"><div class="w-50">Groupe</div><div class="w-50">Filtre</div><div class="w-25"></div></li>
-                            <li th:each="mappingFilterGroup : ${config.mappingFiltersGroups.entrySet()}" class="list-group-item d-flex justify-content-around gap-5">
-                                <input th:value="${mappingFilterGroup.key}" class="form-control w-50" disabled/>
-                                <input th:value="${mappingFilterGroup.value}" class="form-control w-50" disabled/>
-                                <form th:action="'/admin/configs/mapping-filter-group'" th:method="'delete'" class="w-25 es-confirm-submit"
-                                      data-confirm-message="Êtes-vous sûr de vouloir supprimer ce mapping ? Cette action est irréversible.">
-                                    <input type="hidden" name="group" th:value="${mappingFilterGroup.key}">
-                                    <button type="submit" class="btn btn-danger"><i class="fi fi-rr-trash"></i></button>
-                                </form>
-                            </li>
-                        </ul>
-                        <hr>
-                        <form th:action="'/admin/configs/mapping-filter-group'" th:method="'post'">
-                            <p><b>Ajouter/Modifier un mapping filtre/groupe</b></p>
-                            <div class="d-flex gap-5 align-items-center">
-                            <label for="group1">Nom du groupe :</label>
-                            <input type="text" class="form-control" id="group1" name="group" style="width: 300px;" required>
-                            <label for="filter">Filter ldap :</label>
-                            <input type="text" class="form-control" id="filter" name="filter" style="width: 500px;" required>
-                            <button type="submit" class="btn btn-success">Ajouter</button>
-                            </div>
-                        </form>
-                    </div>
-                    <div class="alert alert-light">
-                        <h5>MappingGroupsRoles</h5>
-                        <div th:if="${config == null || config.mappingGroupsRoles.isEmpty()}" class="alert alert-secondary">
-                            Aucun mapping group/role en base de données
-                        </div>
-                        <ul th:unless="${config == null || config.mappingGroupsRoles.isEmpty()}" class="list-group mb-2">
-                            <li class="list-group-item d-flex justify-content-center gap-5"><div class="w-50">Groupe</div><div class="w-50">Role</div><div class="w-25"></div></li>
-                            <li th:each="mappingGroupRole : ${config.mappingGroupsRoles.entrySet()}" class="list-group-item d-flex gap-5">
-                                <input th:value="${mappingGroupRole.key}" class="form-control w-50" disabled/>
-                                <input th:value="${mappingGroupRole.value}" class="form-control w-50" disabled/>
-                                <form th:action="'/admin/configs/mapping-group-role'" th:method="'delete'" class="w-25 es-confirm-submit"
-                                      data-confirm-message="Êtes-vous sûr de vouloir supprimer ce mapping ? Cette action est irréversible.">
-                                    <input type="hidden" name="group" th:value="${mappingGroupRole.key}">
-                                    <button type="submit" class="btn btn-danger"><i class="fi fi-rr-trash"></i></button>
-                                </form>
-                            </li>
-                        </ul>
-                        <hr>
-                        <form th:action="'/admin/configs/mapping-group-role'" th:method="'post'">
-                            <p><b>Ajouter/Modifier un mapping groupe/role</b></p>
-                            <div class="d-flex gap-5 align-items-center">
-                                <label for="group2">Nom du groupe :</label>
-                                <input type="text" class="form-control" id="group2" name="group" style="width: 300px;" required>
-                                <label for="filter">Nom du rôle :</label>
-                                <input type="text" class="form-control" id="role" name="role" style="width: 500px;" required>
-                                <button type="submit" class="btn btn-success">Ajouter</button>
-                            </div>
-                        </form>
-                    </div>
-                    <div class="alert alert-light">
-                        <h5>GroupMappingSpel</h5>
-                        <small>Dans les expressions SpEL seul l’attribut #eppn est géré. Il est aussi possible d’utiliser 'true' pour donner le rôle à tout le monde. Une erreur dans l'expression empêchera les utilisateurs concernés de se connecter !</small>
-                        <br><br>
-                        <div th:if="${config == null || config.groupMappingSpel.isEmpty()}" class="alert alert-secondary">
-                            Aucun filtre spel en base de données
-                        </div>
-                        <ul th:unless="${config == null || config.groupMappingSpel.isEmpty()}" class="list-group mb-2">
-                            <li class="list-group-item d-flex justify-content-center gap-5"><div class="w-50">Role</div><div class="w-50">SpEL</div><div class="w-25"></div></li>
-                            <li th:each="groupMappingSpel : ${config.groupMappingSpel.entrySet()}" class="list-group-item d-flex gap-5">
-                                <input th:value="${groupMappingSpel.key}" class="form-control w-50" disabled />
-                                <input th:value="${groupMappingSpel.value}" class="form-control w-50" disabled />
-                                <form th:action="'/admin/configs/group-mapping-spel'" th:method="'delete'" class="w-25 es-confirm-submit"
-                                      data-confirm-message="Êtes-vous sûr de vouloir supprimer ce mapping ? Cette action est irréversible.">
-                                    <input type="hidden" name="group" th:value="${groupMappingSpel.key}">
-                                    <button type="submit" class="btn btn-danger"><i class="fi fi-rr-trash"></i></button>
-                                </form>
-                            </li>
-                        </ul>
-                        <hr>
-                        <form th:action="'/admin/configs/group-mapping-spel'" th:method="'post'">
-                            <p><b>Ajouter/Modifier un mapping SpEL</b></p>
-                            <div class="d-flex gap-5 align-items-center">
-                                <label for="group3">Nom du rôle :</label>
-                                <input type="text" class="form-control" id="group3" name="group" style="width: 300px;" required>
-                                <label for="spel">Formule SpEL :</label>
-                                <input type="text" class="form-control" id="spel" name="spel" style="width: 500px;" required>
-                                <button type="submit" class="btn btn-success">Ajouter</button>
-                            </div>
-                        </form>
-                    </div>
-                    <div class="alert alert-light">
-                        <h5>HideAutoSign</h5>
-                        <form th:action="'/admin/configs/update-hide-auto-sign'" th:method="'post'">
-                            <div class="d-flex gap-5 align-items-center">
-                            <select name="hideAutoSign" class="form-select">
-                                <option value="" th:selected="${config.hideAutoSign == null}">— null —</option>
-                                <option value="false" th:selected="${config.hideAutoSign != null && !config.hideAutoSign}">false</option>
-                                <option value="true" th:selected="${config.hideAutoSign != null && config.hideAutoSign}">true</option>
-                            </select>
-                            <button type="submit" class="btn btn-success">Valider</button>
-                            </div>
-                        </form>
                     </div>
                 </div>
             </div>
-                    </div>
-<!--            <div class="fixed-action-simple-btn gap-4" style="flex-direction: column">-->
-<!--                <div id="addButton" onmouseover="$('#addButton').toggleClass('active');" onmouseout="$('#addButton').toggleClass('active');">-->
-<!--                    <a title="Ajouter un tag" data-bs-toggle="modal" data-bs-target="#newTag" class="btn btn-transparent text-dark"><i class="fi fi-rr-plus"></i></a>-->
-<!--                </div>-->
-<!--            </div>-->
-                </div>
-            </div>
-        </div>
+        </th:block>
     </div>
-
 </main>
-<footer th:replace="~{fragments/footer :: footer}"></footer>
 </body>
 </html>

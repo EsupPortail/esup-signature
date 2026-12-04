@@ -2,8 +2,8 @@ package org.esupportail.esupsignature.dss.service;
 
 import eu.europa.esig.dss.model.identifier.Identifier;
 import eu.europa.esig.dss.model.tsl.LOTLInfo;
-import eu.europa.esig.dss.model.tsl.ParsingInfoRecord;
 import eu.europa.esig.dss.model.tsl.TLInfo;
+import eu.europa.esig.dss.model.tsl.TLParsingInfoRecord;
 import eu.europa.esig.dss.model.tsl.TLValidationJobSummary;
 import eu.europa.esig.dss.spi.x509.KeyStoreCertificateSource;
 import eu.europa.esig.dss.tsl.job.TLValidationJob;
@@ -19,7 +19,6 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.List;
 
 @Service
@@ -87,7 +86,7 @@ public DSSService(DSSProperties dssProperties, TLValidationJob tlValidationJob, 
             List<LOTLInfo> lotlInfos = summary.getLOTLInfos();
             for (LOTLInfo lotlInfo : lotlInfos) {
                 if (Utils.areStringsEqual(dssProperties.getLotlUrl(), lotlInfo.getUrl())) {
-                    ParsingInfoRecord parsingCacheInfo = lotlInfo.getParsingCacheInfo();
+                    TLParsingInfoRecord parsingCacheInfo = lotlInfo.getParsingCacheInfo();
                     if (parsingCacheInfo != null) {
                         return parsingCacheInfo.getSigningCertificateAnnouncementUrl();
                     }

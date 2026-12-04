@@ -13,7 +13,6 @@ global:
     #   archive-uri: smb://serveur_fichier/archives
     #   delay-before-cleaning : 0
     enable-su: false
-    enable-splash: false
     application-email: esup.signature@univ-ville.fr
     hours-before-refresh-notif: 24
     share-mode: 1
@@ -26,10 +25,7 @@ global:
     bouncycastel-max-mr-tests: 0
     enable-help: false
     auto-upgrade: false
-
-    #tomcat:
-    #    ajp:
-    #        port: 6009
+    sms-required: false
 
 info:
     app:
@@ -75,6 +71,10 @@ spring:
                         non_contextual_creation: true
         show-sql: false
         open-in-view: false
+    flyway:
+        # The integration-test database is disposable and is still generated
+        # from the mappings; production uses Flyway and Hibernate validation.
+        enabled: false
     ldap:
         base: dc=example,dc=org
         password: admin

@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+    <th:block th:fragment="editor(settings)">
+        <div id="es-id-signature-editor-layout" class="d-flex flex-column gap-2" th:if="${settings}">
+            <div id="es-settings-signature-tools-column" class="w-100 overflow-hidden">
+                <th:block th:replace="~{fragments/signatures/editor :: tools}"></th:block>
+            </div>
+            <div id="es-settings-signature-gallery-column" class="w-100 overflow-hidden">
+                <th:block th:replace="~{fragments/signatures/editor :: gallery(true)}"></th:block>
+            </div>
+        </div>
+        <div id="es-id-signature-editor-layout" class="d-flex flex-column gap-2" th:unless="${settings}">
+            <th:block th:replace="~{fragments/signatures/editor :: tools}"></th:block>
+            <th:block th:replace="~{fragments/signatures/editor :: gallery(false)}"></th:block>
+        </div>
+    </th:block>
+            <div id="es-id-signature-gallery" class="overflow-hidden" th:fragment="gallery(settings)">
+                <h3 class="h6 fw-semibold mb-1" th:text="#{signature.editor.gallery.title}"></h3>
+                <div class="mt-1" id="es-id-modal-signatures-container" th:data-image-label="#{client.signature.image}" th:data-name-label="#{userSettings.nameImage}" th:data-paraphe-label="#{userSettings.parapheImage}" th:if="${!settings}"></div>
+                <div id="es-id-my-signs" th:if="${settings}">
+                    <div id="es-id-user-settings-signatures-body">
+                        <th:block th:if="${user.userType.name() != 'external'}">
+                            <th:block th:replace="~{user/users/includes/signature-settings :: carousel(${userImagesIds}, 'user', ${user.defaultSignImageNumber})}"></th:block>
+                        </th:block>
+                        <th:block th:if="${user.userType.name() == 'external'}">
+                            <th:block th:replace="~{user/users/includes/signature-settings :: carousel(${userImagesIds}, 'otp', ${user.defaultSignImageNumber})}"></th:block>
+                        </th:block>
+                    </div>
+                </div>
+            </div>
+            <div id="es-id-signature-tools" class="overflow-hidden" th:fragment="tools">
+                <ul class="nav nav-tabs mt-2 flex-row" id="es-id-sign-tabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button aria-controls="es-id-draw-pane" aria-selected="true" class="nav-link active" data-bs-target="#es-id-draw-pane" data-bs-toggle="tab" id="es-id-draw-tab" role="tab" type="button">
+                            <i class="fi fi-rr-pen-swirl"></i>
+                            <span th:text="#{requestModal.tab.draw}"></span>
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button aria-controls="es-id-upload-pane" aria-selected="false" class="nav-link" data-bs-target="#es-id-upload-pane" data-bs-toggle="tab" id="es-id-upload-tab" role="tab" type="button">
+                            <i class="fi fi-rr-upload"></i>
+                            <span th:text="#{requestModal.tab.upload}"></span>
+                        </button>
+                    </li>
+                </ul>
+                <div class="tab-content border-start border-end border-bottom p-2 bg-light-subtle align-items-start" id="es-id-sign-tabs-content" th:data-mobile-expired="#{signature.editor.mobile.expired}" th:data-mobile-link-error="#{requestModal.mobileSign.linkError}" th:data-mobile-locked="#{signature.editor.mobile.locked}" th:data-mobile-photo-received="#{signature.editor.mobile.photoReceived}" th:data-mobile-preview-error="#{signature.editor.mobile.previewError}" th:data-mobile-received="#{signature.editor.mobile.received}" th:data-mobile-status-error="#{signature.editor.mobile.statusError}" th:data-mobile-used="#{signature.editor.mobile.used}">
+                    <div aria-labelledby="es-id-draw-tab" class="tab-pane fade show active" id="es-id-draw-pane" role="tabpanel" tabindex="0">
+                        <div class="d-flex flex-wrap justify-content-around align-items-start gap-3" id="es-id-sign-drawing-methods">
+                            <div class="sign-pad-content text-center overflow-hidden mt-4" id="es-id-local-signature-editor">
+                                <label class="visually-hidden" for="es-id-canvas" id="es-id-sign-pad-label" th:text="#{requestModal.draw.help}"></label>
+                                <div class="mb-0 border border-dark-subtle rounded bg-white" id="es-id-sign-pad">
+                                    <div class="es-signature-pad-background z-1" id="es-id-sign-pad-tip" th:text="#{mobileSign.draw.tip}">
+                                    </div>
+                                    <canvas id="es-id-canvas"></canvas>
+                                </div>
+                                <div class="mt-2" id="es-id-local-signature-actions">
+                                    <button class="btn btn-outline-secondary d-inline-flex align-items-center gap-1" id="es-id-erase" type="button">
+                                        <i class="fi fi-rr-trash"></i>
+                                        <span th:text="#{requestModal.erase}"></span>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="d-flex flex-column align-items-center justify-content-center text-center flex-shrink-0 overflow-hidden" id="es-id-sign-request-mobile-sign-modal-qr" th:title="#{requestModal.mobileSign.sendHelp}">
+                                <p class="form-label small mb-1" th:text="#{requestModal.mobileSign.title}">
+                                </p>
+                                <div id="es-id-signature-qrcode-frame" class="position-relative border border-dark-subtle rounded d-flex align-items-center justify-content-center mb-2" style="width: 300px; height: 300px; max-width: 100%;">
+                                    <button class="btn btn-outline-secondary position-absolute" id="es-id-generate-signature-qrcode-btn" type="button">
+                                        <i class="fi fi-rr-qrcode"></i>
+                                        <span  th:text="#{userSettings.generateSignatureQrcode}"></span>
+                                    </button>
+                                    <img class="d-none img-fluid h-auto" width="290" height="290" id="es-id-sign-request-qrcode-image" th:alt="#{requestModal.mobileSign.qrcode}"/>
+                                </div>
+                                <button class="btn btn-outline-secondary invisible d-inline-flex align-items-center gap-1" id="es-id-draw-on-mobile-btn" type="button">
+                                    <i class="fi fi-rr-qrcode"></i>
+                                    <span th:text="#{userSettings.regenerateSignatureQrcode}"></span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div aria-labelledby="es-id-upload-tab" class="tab-pane fade" id="es-id-upload-pane" role="tabpanel" tabindex="0">
+                        <div class="text-center" id="es-id-signature-import-fields">
+                            <label class="form-label" for="es-id-vanilla-upload" th:text="#{requestModal.upload.help}"></label>
+                            <button class="btn btn-sm es-btn-transparent" data-bs-target="#es-id-collapse-help-sign-image" data-bs-toggle="collapse" type="button">
+                                <i class="fi fi-rr-info text-info"></i>
+                            </button>
+                            <div class="collapse" id="es-id-collapse-help-sign-image">
+                                <div class="alert alert-info" id="es-id-alert-signrequest-signature-image-resize-help">
+                                    <small th:text="#{requestModal.upload.resizeHelp}">
+                                    </small>
+                                </div>
+                            </div>
+                            <div class="mx-auto mb-3" id="es-id-signature-import-file" style="max-width: 600px;">
+                                <input accept="image/*" class="form-control" id="es-id-vanilla-upload" th:data-buttontext="#{publicControl.upload.choose}" type="file"/>
+                                <button class="btn btn-outline-secondary mt-2" id="es-id-reset-upload" th:text="#{requestModal.reset}" type="button"></button>
+                            </div>
+                        </div>
+                        <div class="mx-auto" id="es-id-sign-crop">
+                            <div class="alert rounded-3 border-secondary-subtle text-dark text-center" id="es-id-crop-div" style="display: none;">
+                                <div class="d-flex justify-content-center" id="es-id-signature-crop-actions">
+                                    <button class="btn btn-light btn-outline-dark ms-1 d-none d-lg-block" id="es-id-crop-zoomout" type="button">
+                                        <i class="fi fi-rr-zoom-out"></i>
+                                    </button>
+                                    <button class="btn btn-light btn-outline-dark ms-1 d-none d-lg-block" id="es-id-crop-zoomin" type="button">
+                                        <i class="fi fi-rr-zoom-in"></i>
+                                    </button>
+                                    <button class="btn btn-light btn-outline-dark ms-1 d-none d-lg-block vanilla-rotate" data-deg="90" type="button">
+                                        <i class="fi fi-rr-undo-alt"></i>
+                                    </button>
+                                    <button class="btn btn-light btn-outline-dark ms-1 d-none d-lg-block vanilla-rotate" data-deg="-90" type="button">
+                                        <i class="fi fi-rr-redo-alt"></i>
+                                    </button>
+                                </div>
+                                <div class="mt-2" id="es-id-vanilla-crop">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="alert small text-center w-100 py-1 px-2 mb-0 d-none" id="es-id-sign-request-mobile-sign-modal-status" role="status">
+                    </div>
+                </div>
+            </div>
+</html>

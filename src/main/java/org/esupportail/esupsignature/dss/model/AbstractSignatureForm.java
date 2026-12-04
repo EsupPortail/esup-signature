@@ -1,7 +1,6 @@
 package org.esupportail.esupsignature.dss.model;
 
 import eu.europa.esig.dss.enumerations.*;
-import eu.europa.esig.dss.ws.dto.TimestampDTO;
 import jakarta.validation.constraints.NotNull;
 
 import java.io.Serializable;
@@ -31,8 +30,6 @@ public abstract class AbstractSignatureForm implements Serializable {
 	private EncryptionAlgorithm encryptionAlgorithm;
 
 	private byte[] signatureValue;
-
-	private TimestampDTO contentTimestamp;
 
 	public Date getSigningDate() {
 		return signingDate;
@@ -104,14 +101,6 @@ public abstract class AbstractSignatureForm implements Serializable {
 
 	public void setSignatureValue(byte[] signatureValue) {
 		this.signatureValue = signatureValue;
-	}
-
-	public TimestampDTO getContentTimestamp() {
-		return contentTimestamp;
-	}
-
-	public void setContentTimestamp(TimestampDTO contentTimestamp) {
-		this.contentTimestamp = contentTimestamp;
 	}
 
 }

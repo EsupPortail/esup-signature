@@ -1,6 +1,5 @@
 package org.esupportail.esupsignature;
 
-import jakarta.annotation.Resource;
 import org.esupportail.esupsignature.entity.Workflow;
 import org.esupportail.esupsignature.service.WorkflowService;
 import org.esupportail.esupsignature.service.interfaces.workflow.ClassWorkflow;
@@ -9,6 +8,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.TestConstructor;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
@@ -21,12 +21,16 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 @ExtendWith(SpringExtension.class)
 @SpringBootTest(classes = EsupSignatureApplication.class)
 @TestPropertySource(properties = {"app.scheduling.enable=false"})
+@TestConstructor(autowireMode = TestConstructor.AutowireMode.ALL)
 public class WorkflowServiceTest {
 
     private static final Logger logger = LoggerFactory.getLogger(WorkflowServiceTest.class);
 
-    @Resource
-    private WorkflowService workflowService;
+    private final WorkflowService workflowService;
+
+    WorkflowServiceTest(WorkflowService workflowService) {
+        this.workflowService = workflowService;
+    }
 
     @Test
     public void testWorkflows() {

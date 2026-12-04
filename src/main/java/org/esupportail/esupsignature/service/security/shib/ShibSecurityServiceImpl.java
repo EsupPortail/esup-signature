@@ -1,6 +1,5 @@
 package org.esupportail.esupsignature.service.security.shib;
 
-import jakarta.annotation.Resource;
 import org.apereo.cas.client.util.AbstractConfigurationFilter;
 import org.esupportail.esupsignature.config.security.WebSecurityProperties;
 import org.esupportail.esupsignature.config.security.shib.ShibProperties;
@@ -33,11 +32,14 @@ public class ShibSecurityServiceImpl implements SecurityService {
     private static final Logger logger = LoggerFactory.getLogger(ShibSecurityServiceImpl.class);
 
     private final LdapGroupService ldapGroupService;
-	private final WebSecurityProperties webSecurityProperties;
-	private final SpelGroupService spelGroupService;
-	private final ShibProperties shibProperties;
-	private final ShibAuthenticationSuccessHandler shibAuthenticationSuccessHandler;
-    public ShibSecurityServiceImpl(@Autowired(required = false) LdapGroupService ldapGroupService, @Autowired(required = false) WebSecurityProperties webSecurityProperties, SpelGroupService spelGroupService, ShibProperties shibProperties, ShibAuthenticationSuccessHandler shibAuthenticationSuccessHandler) {
+    private final WebSecurityProperties webSecurityProperties;
+    private final SpelGroupService spelGroupService;
+    private final ShibProperties shibProperties;
+    private final ShibAuthenticationSuccessHandler shibAuthenticationSuccessHandler;
+    private final DatabaseUserDetailsService databaseUserDetailsService;
+
+    public ShibSecurityServiceImpl(@Autowired(required = false) LdapGroupService ldapGroupService, @Autowired(required = false) WebSecurityProperties webSecurityProperties, SpelGroupService spelGroupService, ShibProperties shibProperties, ShibAuthenticationSuccessHandler shibAuthenticationSuccessHandler,
+                                   DatabaseUserDetailsService databaseUserDetailsService) {
         this.ldapGroupService = ldapGroupService;
         if(this.ldapGroupService != null) {
             this.ldapGroupService.loadLdapFiltersGroups();
@@ -46,6 +48,7 @@ public class ShibSecurityServiceImpl implements SecurityService {
         this.spelGroupService = spelGroupService;
         this.shibProperties = shibProperties;
         this.shibAuthenticationSuccessHandler = shibAuthenticationSuccessHandler;
+        this.databaseUserDetailsService = databaseUserDetailsService;
     }
 
     @Override
@@ -77,9 +80,6 @@ public class ShibSecurityServiceImpl implements SecurityService {
 	public LoginUrlAuthenticationEntryPoint getAuthenticationEntryPoint() {
 		return new LoginUrlAuthenticationEntryPoint("/");
 	}
-
-	@Resource
-	private DatabaseUserDetailsService databaseUserDetailsService;
 
 	@Override
 	public ShibRequestHeaderAuthenticationFilter getAuthenticationProcessingFilter() {

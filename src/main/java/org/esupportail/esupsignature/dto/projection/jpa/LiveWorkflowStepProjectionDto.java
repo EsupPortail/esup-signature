@@ -9,6 +9,7 @@ public interface LiveWorkflowStepProjectionDto {
     Boolean getChangeable();
     SignType getSignType();
     SignLevel getMinSignLevel();
+    SignLevel getMaxSignLevel();
     Boolean getAutoSign();
     Boolean getAutoSignStatus();
     Boolean getAllSignToComplete();

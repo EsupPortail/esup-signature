@@ -1,13 +1,14 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org" xmlns="http://www.w3.org/1999/html">
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-signature}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org" xmlns="http://www.w3.org/1999/html">
 <!--/*@thymesVar id="showSignRequest" type="org.esupportail.esupsignature.dto.page.user.signrequest.ShowSignRequestDto"*/-->
 <!--/*@thymesVar id="signRequestFull" type="org.esupportail.esupsignature.dto.page.user.signrequest.SignRequestFullDto"*/-->
 <!--/*@thymesVar id="signRequestLight" type="org.esupportail.esupsignature.dto.page.user.signrequest.ShowSignRequestDto.SignRequestLightDto"*/-->
 <!--/*@thymesVar id="globalProperties" type="org.esupportail.esupsignature.config.GlobalProperties"*/-->
-<head th:replace="~{fragments/head-full :: head}"></head>
+<head></head>
 <body class="es-signrequest-page"
-      th:classappend="${signRequestFull.signable && showSignRequest.toSignDocumentContentType == 'application/pdf'} ? ' es-pdf-render-mode' : ''"
-      th:attr="data-esup-signrequest-help-enabled=${globalProperties.enableHelp},
+      th:classappend="${showSignRequest.toSignDocumentContentType == 'application/pdf' && showSignRequest.signBookLight.archiveStatus != T(org.esupportail.esupsignature.entity.enums.ArchiveStatus).cleaned} ? ' es-pdf-render-mode' : ''"
+      th:attr="data-esup-signature-issuer=${globalProperties.rootUrl},
+               data-esup-signrequest-help-enabled=${globalProperties.enableHelp},
                data-esup-signrequest-help-otp=${#authorization.expression('hasRole(''ROLE_OTP'')')},
                data-esup-user-id=${user.id},
                data-esup-user-eppn=${user.eppn},
@@ -24,219 +25,122 @@
                data-esup-signrequest-status=${signRequestLight.status != null ? signRequestLight.status.name() : ''},
                data-esup-signrequest-profile-path=${showSignRequest.urlProfil},
                data-esup-is-last-step=${showSignRequest.lastStep}">
-<header th:replace="~{fragments/nav :: nav}"></header>
-
-<main role="main">
-        <nav th:replace="~{user/signrequests/includes/show-sections :: breadcrumb}"></nav>
-        <div id="content" th:data-es-signbook-id="${showSignRequest.signBookLight.id}" class = "es-content-full">
-            <div class="es-main-content es-signrequest-main-content d-flex">
-                <th:block th:if="${user.userType.name() == 'external' && !showSignRequest.workflow.disableSidebarForExternal}">
-                    <th:block th:replace="~{fragments/sides/side-otp :: side-otp}"></th:block>
+<main layout:fragment="page-main" id="es-id-signrequest-main" role="main"
+      th:with="contentSignbookId=${showSignRequest.signBookLight.id},
+               contentClassAppend=${#authorization.expression('hasRole(''ROLE_OTP'')')} ? ' es-layout-header-only' : ''">
+        <th:block th:unless="${#authorization.expression('hasRole(''ROLE_OTP'')')}">
+            <nav th:replace="~{user/signrequests/includes/show-sections :: breadcrumb}"></nav>
+        </th:block>
+        <th:block layout:replace="~{fragments/layout/content :: workspace(contentClasses='es-layout-signrequest es-signrequest-main-content', panelClasses='', sidebar=true)}">
+            <th:block layout:fragment="content-sidebar">
+            <th:block th:if="${user.userType.name() == 'external' && !showSignRequest.workflow.disableSidebarForExternal}">
+                <th:block th:replace="~{fragments/sides/side-otp :: side-otp}"></th:block>
+            </th:block>
+            <th:block th:unless="${user.userType.name() == 'external'}">
+                <th:block th:replace="~{fragments/sides/side-sign :: side-sign}"></th:block>
+            </th:block>
+            </th:block>
+            <div layout:fragment="content-panel" id="es-id-workspace" inert class="es-workspace d-flex flex-column position-relative" th:classappend="|${showSignRequest.toSignDocumentContentType == 'application/pdf' && showSignRequest.signBookLight.archiveStatus != T(org.esupportail.esupsignature.entity.enums.ArchiveStatus).cleaned ? ' es-pdf-render-scope' : ''}${#authorization.expression('hasRole(''ROLE_OTP'')') ? ' mt-0' : ''}|">
+                <div th:replace="~{user/signrequests/includes/tools :: tools}"></div>
+                <th:block th:if="${showSignRequest.toSignDocumentContentType != 'application/pdf' && documentMessages != null}">
+                    <th:block th:replace="~{user/signrequests/cards/messages :: panel}" />
                 </th:block>
-                <th:block th:unless="${user.userType.name() == 'external'}">
-                    <th:block th:replace="~{fragments/sides/side-sign :: side-sign}"></th:block>
-                </th:block>
-                <div id="es-id-signrequest-workspace" class="es-workspace d-flex flex-column" th:classappend="${signRequestFull.signable && showSignRequest.toSignDocumentContentType == 'application/pdf'} ? ' es-pdf-render-scope' : ''">
-                    <div class="es-nav-tools d-flex justify-content-start" role="toolbar" aria-label="Outils du document" th:if="${showSignRequest.toSignDocumentContentType == 'application/pdf'}">
-                        <div class="es-nav-tools-breadcrumb d-none" th:insert="~{user/signrequests/includes/show-sections :: breadcrumb-content('ws-tabs-mobile')}"></div>
-                        <div id="document-navigation-tools"
-                             class="es-document-navigation-tools d-flex justify-content-center align-items-center"
-                             th:if="${showSignRequest.toSignDocumentContentType == 'application/pdf'}">
-                            <div class="border border-secondary-subtle ms-2 d-none d-lg-block" style="height: 25px;"></div>
-                            <button id="fullheight" title="Pleine hauteur" class="d-none d-xl-flex ms-2 align-items-center btn btn-transparent text-dark d-none"><i
-                                    class="fi fi-rr-compress-alt"></i></button>
-                            <button id="fullwidth" title="Pleine largeur" class="d-none d-xl-flex align-items-center btn btn-transparent text-dark d-none"><i
-                                    class="fi fi-rr-expand-arrows"></i></button>
-                            <button id="zoomout" title="Zoom arrière" class="d-flex justify-content-center btn btn-transparent text-dark"><i
-                                    class="fi fi-rr-zoom-out"></i></button>
-                            <div class="zoom me-1 p-1 pt-2 d-none d-xxl-inline fw-bold"><span id="zoom"></span> %</div>
-                            <button id="zoomin" title="Zoom avant" class="d-flex justify-content-center btn btn-transparent text-dark"><i
-                                    class="fi fi-rr-zoom-in"></i></button>
-                            <div class="border border-secondary-subtle ms-2 me-2 d-none d-lg-block" style="height: 25px;"></div>
-                            <button id="prev" title="Page précédente" class="d-flex justify-content-center btn btn-transparent text-dark" aria-label="Précédent">
-                                <i class="fi fi-rr-angle-small-up"  style="font-size: 20px;"></i>
-                            </button>
-                            <div id="page-indicator" class="d-flex gap-1 align-items-center fw-bold">
-                                <span class="d-none d-sm-flex">Page </span>
-                                <input type="text" id="page_num" class="form-control fw-bold form-control-xs ms-1 border-1 border-dark text-center" style="width: 100%; min-width: 20px; max-width: 60px;">/<span id="page_count"></span>
-                            </div>
-                            <button id="next" title="Page suivante" class="d-flex justify-content-center btn btn-transparent text-dark me-1" aria-label="Prochain">
-                                <i class="fi fi-rr-angle-small-down"  style="font-size: 20px;"></i>
-                            </button>
+                <div th:replace="~{fragments/signatures/sign-validation-modal :: sign-modal(
+                    signable=${signRequestFull.signable},
+                    currentSignType=${signRequestFull.currentSignType},
+                    signRequest=${signRequestLight},
+                    signRequests=${null},
+                    formInProgress=${showSignRequest.formInProgress},
+                    signWiths=${showSignRequest.signWiths},
+                    signWithLevels=${showSignRequest.signWithLevels},
+                    expiredSignWiths=${showSignRequest.expiredSignWiths},
+                    sealCertOK=${showSignRequest.sealCertOK},
+                    sealCertificatPropertieses=${showSignRequest.sealCertificatPropertieses},
+                    currentStepMinSignLevel=${signRequestFull.currentStepMinSignLevel},
+                    signatureIds=${showSignRequest.signatureIds},
+                    stepRepeatable=${signRequestFull.stepRepeatable},
+                    signBook=${showSignRequest.signBookLight},
+                    currentStepRepeatableSignType=${signRequestFull.currentStepRepeatableSignType},
+                    signTypes=${signTypes},
+                    liveWorkflowStepCount=${showSignRequest.liveWorkflowStepCount},
+                    currentStepNumber=${signRequestFull.currentStepNumber},
+                    steps=${showSignRequest.steps},
+                    nextSignRequestId=${showSignRequest.nextSignRequestId},
+                    urlProfil=${showSignRequest.urlProfil},
+                    panel=${true}
+                )}"></div>
+                <div th:replace="~{user/signrequests/includes/workspace :: document-tools}"></div>
+                <div th:replace="~{user/signrequests/includes/workspace :: workspace}"></div>
+                <th:block th:with="deletedWithoutPreview=${showSignRequest.toSignDocumentContentType == null && signRequestLight.deleted},
+                                   documentsArchived=${showSignRequest.signBookLight.archiveStatus == T(org.esupportail.esupsignature.entity.enums.ArchiveStatus).cleaned}">
+                    <div id="es-id-alert-signrequest-deleted" th:if="${deletedWithoutPreview}" class="es-validation-surface m-3 p-3 d-flex flex-column align-items-center gap-2">
+                        <div id="es-id-signrequest-deleted-message" class="d-flex align-items-center gap-2 text-danger" role="status">
+                            <i class="fi fi-rr-triangle-warning" aria-hidden="true"></i>
+                            <span th:text="#{signRequestSidebar.requestDeleted}"></span>
                         </div>
-                        <div th:if="${signRequestFull.signable}" id="insert-btn-div" class="d-none d-lg-flex gap-1 align-items-center">
-                            <div class="border border-secondary-subtle ms-2 me-2 d-none d-lg-block" style="height: 25px;"></div>
-                            <button id="autoRotate" th:if="${signRequestFull.signable}" class="d-flex justify-content-center btn btn-transparent text-dark d-flex justify-content-center align-items-center" title="Redresser automatiquement le document">
-                                <i class="fi fi-rr-navigation"></i>
-                            </button>
-                            <div class="border border-secondary-subtle ms-2 me-2 d-none d-lg-block" style="height: 25px;"></div>
-                            <button th:if="${signRequestFull.currentSignType == T(org.esupportail.esupsignature.entity.enums.SignType).signature}"
-                                    id="drawSignButton"
-                                    role="button"
-                                    title="Dessiner une signature"
-                                    class="d-flex justify-content-center btn btn-success text-start">
-                                <i class="fi fi-rr-pen-swirl"></i>
-                            </button>
-                            <button th:if="${signRequestFull.currentSignType == T(org.esupportail.esupsignature.entity.enums.SignType).signature}"
-                                    id="addSignButton"
-                                    role="button"
-                                    title="Insérer une signature"
-                                    class="d-flex justify-content-center btn btn-transparent text-success text-start">
-                                <i class="fi fi-rr-file-signature"></i>
-                            </button>
-                            <button th:if="${signRequestFull.currentSignType == T(org.esupportail.esupsignature.entity.enums.SignType).visa}"
-                                    id="addSignButton"
-                                    role="button"
-                                    title="Insérer un visa"
-                                    class="d-flex justify-content-center btn btn-transparent text-success text-start">
-                                <i class="fi fi-rr-file-signature"></i>
-                            </button>
-                            <button th:if="${signRequestFull.currentSignType != T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa}"
-                                    id="addParaphButton2"
-                                    role="button"
-                                    title="Insérer un paraphe"
-                                    class="d-flex justify-content-center btn btn-transparent text-success text-start">
-                                <i class="fi fi-rr-multiple-alt"></i>
-                            </button>
-                            <button th:if="${showSignRequest.signatureIds.size() == 0 && signRequestFull.notSigned && signRequestFull.currentSignType != T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa}" id="addCheck" class="d-flex justify-content-center btn btn-light text-dark  text-start"
-                                    title="Insérer une coche"
-                                    th:classappend="${signRequestFull.currentStepMultiSign || signRequestFull.currentStepSingleSignWithAnnotation} ? '' : 'disabled'">
-                                <i class="fi fi-rr-check"></i>
-                            </button>
-                            <button th:if="${showSignRequest.signatureIds.size() == 0 && signRequestFull.notSigned && signRequestFull.currentSignType != T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa}" id="addTimes" class="d-flex justify-content-center btn btn-light text-dark  text-start"
-                                    title="Insérer une croix"
-                                    th:classappend="${signRequestFull.currentStepMultiSign || signRequestFull.currentStepSingleSignWithAnnotation} ? '' : 'disabled'">
-                                <i class="fi fi-rr-cross"></i>
-                            </button>
-                            <button th:if="${showSignRequest.signatureIds.size() == 0 && signRequestFull.notSigned && signRequestFull.currentSignType != T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa}" id="addCircle" class="d-flex justify-content-center btn btn-light text-dark  text-start"
-                                    title="Insérer un cercle"
-                                    th:classappend="${signRequestFull.currentStepMultiSign || signRequestFull.currentStepSingleSignWithAnnotation} ? '' : 'disabled'">
-                                <i class="fi fi-rr-circle"></i>
-                            </button>
-                            <button th:if="${showSignRequest.signatureIds.size() == 0 && signRequestFull.notSigned && signRequestFull.currentSignType != T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa}" id="addMinus" class="d-flex justify-content-center btn btn-light text-dark  text-start"
-                                    title="Insérer un trait"
-                                    th:classappend="${signRequestFull.currentStepMultiSign || signRequestFull.currentStepSingleSignWithAnnotation} ? '' : 'disabled'">
-                                <i class="fi fi-rr-minus"></i>
-                            </button>
-                            <button th:if="${showSignRequest.signatureIds.size() == 0 && signRequestFull.notSigned && signRequestFull.currentSignType != T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa}" id="addText" class="d-flex justify-content-center btn btn-light text-dark  text-start"
-                                    title="Insérer un texte"
-                                    th:classappend="${signRequestFull.currentStepMultiSign || signRequestFull.currentStepSingleSignWithAnnotation} ? '' : 'disabled'">
-                                <i class="fi fi-rr-text"></i>
-                            </button>
-                            <button th:if="${showSignRequest.signatureIds.size() == 0 && signRequestFull.notSigned && signRequestFull.currentSignType == T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa}" class="d-flex justify-content-center btn btn-light text-dark  text-start"
-                                    title="Non disponible pour un visa caché"
-                                    th:classappend="${signRequestFull.currentStepMultiSign || signRequestFull.currentStepSingleSignWithAnnotation} ? '' : 'disabled'">
-                                <i class="fi fi-rr-octagon-xmark"></i>
-                            </button>
-                        </div>
-                    </div>
-                    <div th:replace="~{user/signrequests/includes/tools :: tools}"></div>
-                    <div id="comment-div" class="postit alert alert-warning" style="z-index: 100;">
-                        <input id="submitPostit" name="submitPostit" type="submit" class="d-none"/>
-                        <input id="commentPosX" name="commentPosX" type="hidden"/>
-                        <input id="commentPosY" name="commentPosY" type="hidden"/>
-                        <input id="commentPageNumber" name="commentPageNumber" type="hidden"/>
-                        <textarea id="postitComment" name="comment" class="form-control postitarea float-start mb-2" placeholder="Saisir un commentaire" required></textarea>
-                        <button id="hideCommentButton" type="button" class="btn btn-sm btn-danger float-start d-flex">
-                            <i class="fi fi-rr-cross-small"></i>
-                        </button>
-                        <button id="saveCommentButton" type="button" class="btn btn-sm btn-success float-end d-flex">
-                            <i class="fi fi-rr-disk"></i>
-                        </button>
-                    </div>
-                    <div th:replace="~{user/signrequests/includes/workspace :: workspace}"></div>
-                    <th:block th:if="${showSignRequest.signBookLight.archiveStatus == T(org.esupportail.esupsignature.entity.enums.ArchiveStatus).cleaned}">
-                        <div class="alert alert-success">
-                            <h5>Les documents contenus dans cette demande de signature ont été archivés. Vous avez la possibilité de les télécharger à l’aide du bouton en bas à droite.</h5>
-                            <label>Emplacement physique du document :</label>
-                            <input type="text" class="form-control" th:value="${showSignRequest.exportedDocumentURI}" disabled />
-                        </div>
-                    </th:block>
-                    <div th:if="${(showSignRequest.toSignDocumentContentType == null || showSignRequest.toSignDocumentContentType != 'application/pdf') && showSignRequest.originalDocuments.size() > 0}" id="workspace" class="alert rounded-bottom-0 light pt-1 border-0 justify-content-center es-signrequest-workspace-list">
-                        <div th:if="${signRequestFull.signable}" class="alert alert-secondary p-2">
-                            Le document à signer n’est pas un PDF, il doit donc être signé à l’aide d’un certificat électronique
-                        </div>
-                        <div class="card col-lg-12 mb-1">
-                            <div class="card-body">
-                                <h5 class="text-center">Liste des documents à signer</h5>
-                                <div class="file-loading">
-                                    <input id="multipartFiles" name="multipartFiles" type="file" multiple="multiple"/>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="card col-lg-12"
-                             th:if="${signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).completed || signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).exported}">
-                            <div class="card-body">
-                                <h5 class="text-center">Liste des documents signés</h5>
-                                <div class="file-loading">
-                                    <input id="signedFiles" name="signedFiles" type="file" multiple="multiple"/>
-                                </div>
-                            </div>
-                        </div>
-                        <textarea id="signrequest-original-documents-json" class="d-none" th:text="${originalDocumentsJson}" aria-hidden="true"></textarea>
-                        <textarea id="signrequest-signed-documents-json" class="d-none" th:text="${signedDocumentsJson}" aria-hidden="true"></textarea>
-                    </div>
-                    <div th:if="${!signRequestFull.signable && showSignRequest.toSignDocumentContentType == null && showSignRequest.originalDocuments.size() > 0}" class="es-workspace alert alert-danger">
-                        Un document de cette demande est corrompu. Merci de supprimer la demande et d’en émettre une nouvelle à l’aide d’un fichier valide.
-                    </div>
-                    <div th:if="${showSignRequest.toSignDocumentContentType == null && signRequestLight.deleted}" class="alert alert-danger">
-                        <h4>La demande de signature a été supprimée</h4>
-                        <p th:if="${showSignRequest.exportedDocumentURI != null}">
-                            Vous trouverez une copie du document signé ici : <a th:href="${showSignRequest.exportedDocumentURI}" th:text="${showSignRequest.exportedDocumentURI}"></a>
+                        <p th:if="${showSignRequest.exportedDocumentURI != null}" class="mb-0 text-center text-break">
+                            <span th:text="#{signRequestSidebar.signedDocumentCopy}"></span>
+                            <a th:href="${showSignRequest.exportedDocumentURI}" th:text="${showSignRequest.exportedDocumentURI}"></a>
                         </p>
                     </div>
-                    <div class="d-flex justify-content-center m-2 p-1 bg-white rounded-3 shadow-sm" th:if="${showSignRequest.toSignDocumentContentType == null}" >
-                        <div class="btn p-3 bg-danger-subtle" style="pointer-events: none;">
-                            <i class="fi fi-rr-triangle-warning"></i> Document indisponible
+                    <div id="es-id-alert-signrequest-documents-archived" th:if="${documentsArchived && !deletedWithoutPreview}" class="es-validation-surface m-3 p-3">
+                        <div id="es-id-signrequest-archived-message" class="d-flex align-items-center gap-2 text-success" role="status">
+                            <i class="fi fi-rr-check" aria-hidden="true"></i>
+                            <span th:text="#{signRequestSidebar.documentsArchived}"></span>
+                        </div>
+                        <th:block th:if="${showSignRequest.exportedDocumentURI != null}">
+                            <label class="form-label mt-2" for="es-id-signrequest-archive-location" th:text="#{signRequestSidebar.archiveLocation}"></label>
+                            <input id="es-id-signrequest-archive-location" type="text" class="form-control" th:value="${showSignRequest.exportedDocumentURI}" readonly />
+                        </th:block>
+                    </div>
+                    <div id="es-id-signrequest-unavailable" th:if="${showSignRequest.toSignDocumentContentType == null && showSignRequest.originalDocuments.isEmpty() && !deletedWithoutPreview && !documentsArchived}" class="es-validation-surface m-3 p-3 d-flex justify-content-center">
+                        <div id="es-id-signrequest-unavailable-message" class="d-flex align-items-center gap-2 text-danger" role="status">
+                            <i class="fi fi-rr-triangle-warning" aria-hidden="true"></i>
+                            <span th:text="#{signRequestSidebar.documentUnavailable}"></span>
                         </div>
                     </div>
+                </th:block>
+                <div id="es-id-workspace-pdf" th:if="${showSignRequest.toSignDocumentContentType != 'application/pdf' && !showSignRequest.originalDocuments.isEmpty()}" class="alert rounded-bottom-0 light pt-1 border-0 justify-content-center es-signrequest-workspace-list">
+                    <div id="es-id-alert-signrequest-non-pdf-certificate-required" th:if="${signRequestFull.signable}" class="es-validation-surface mb-3 p-3 d-flex align-items-center gap-2" role="status">
+                        <i class="fi fi-rr-info" aria-hidden="true"></i>
+                        <span th:text="${showSignRequest.originalDocuments.size() > 1 ? #messages.msg('signRequestSidebar.containerCertificateRequired') : #messages.msg('signRequestSidebar.nonPdfCertificateRequired')}"></span>
+                    </div>
+                    <div class="card es-validation-surface mb-3">
+                        <div class="card-body">
+                            <h5 class="text-center" th:text="#{signRequestSidebar.documentsToSign}"></h5>
+                            <div class="file-loading">
+                                <input id="es-id-multipart-files" name="multipartFiles" type="file" multiple="multiple"/>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card es-validation-surface"
+                         th:if="${signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).completed || signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).exported}">
+                        <div class="card-body">
+                            <h5 class="text-center" th:text="#{signRequestSidebar.signedDocuments}"></h5>
+                            <div class="file-loading">
+                                <input id="es-id-signed-files" name="signedFiles" type="file" multiple="multiple"/>
+                            </div>
+                        </div>
+                    </div>
+                    <textarea id="es-id-signrequest-original-documents-json" class="d-none" th:text="${originalDocumentsJson}" aria-hidden="true"></textarea>
+                    <textarea id="es-id-signrequest-signed-documents-json" class="d-none" th:text="${signedDocumentsJson}" aria-hidden="true"></textarea>
                 </div>
+            </div>
+            <th:block layout:fragment="content-actions">
                 <div th:replace="~{user/signrequests/includes/show-sections :: sign-buttons}"></div>
-            </div>
-        </div>
+            </th:block>
+        </th:block>
 </main>
-
-<div id="es-id-signrequest-postits" class="d-none d-md-block" th:if="${showSignRequest.workflow.externalCanReaderAnnotations || user.userType.name() != 'external'}">
-    <div id="postit-comment" class="postit-global d-none overflow-hidden es-signrequest-postit-note"
-         th:if="${showSignRequest.signBookLight.description != null && showSignRequest.signBookLight.description != ''}">
-        <button type="button" class="postit-global-close close">
-            <i class="fi fi-rr-eye-crossed"></i>
-        </button>
-        <b>Note</b>
-        <button th:es-postit-id="${signRequestLight.id}" type="button" title="Copier le texte du postit" class="postit-copy btn btn-sm btn-transparent text-dark">
-            <i th:es-postit-id="${signRequestLight.id}" class="fi fi-rr-copy"></i>
-        </button>
-        <p th:id="'postit-text-' + ${signRequestLight.id}" class="postitarea" th:text="${showSignRequest.signBookLight.description}"></p>
-    </div>
-    <th:block th:each="postit, iterate : ${showSignRequest.postits}">
-        <div th:id="'postit-' + ${postit.id}" class="postit-global d-none overflow-hidden  es-signrequest-postit-note"
-             th:style="'width: 215px; height:215px; z-index: 1000; cursor: move;background-color: ' + ${postit.postitColor} + ';'">
-            <button type="button" class="postit-global-close close">
-                <i class="fi fi-rr-eye-crossed"></i>
-            </button>
-            <b th:text="${postit.createBy.firstname + ' ' + postit.createBy.name}"></b><br>
-            <span th:text="${#dates.format(postit.createDate, 'dd/MM/yyyy HH:mm')}" style="    font-size: 12px; width: fit-content;"></span>
-            <button th:es-postit-id="${postit.id}" type="button" title="Copier le texte du postit" class="postit-copy btn btn-sm btn-transparent text-dark">
-                <i th:es-postit-id="${postit.id}" class="fi fi-rr-copy"></i>
-            </button>
-            <p th:if="${postit.createBy.eppn != userEppn || postit.refuse}" class="postitarea" th:text="${postit.text}"></p>
-            <div class="es-postit-edit-form" th:if="${postit.createBy.eppn == userEppn && !postit.refuse}" th:id="|postit-${postit.id}|" th:attr="data-postit-id=${postit.id}">
-                <textarea th:style="'color: var(--bs-black); width: 100%;height: 75%;resize:none;background-color: ' + ${postit.postitColor}" name="comment" th:id="|postit-text-${postit.id}|" class="postitarea" th:text="${postit.text}"></textarea>
-                <button type="button" th:attr="data-postit-id=${postit.id}" class="btn btn-sm btn-dark float-end position-absolute es-postit-save-btn postit-save-ajax" title="Enregistrer"><i class="fi fi-rr-disk"></i></button>
-            </div>
-            <button type="button" th:if="${postit.createBy.eppn == userEppn && !postit.refuse}" th:attr="data-postit-id=${postit.id}" class="btn btn-sm btn-dark float-start position-absolute es-postit-delete-btn postit-delete-ajax"  title="Supprimer">
-                <i class="fi fi-rr-trash"></i>
-            </button>
-        </div>
-    </th:block>
-</div>
-
+<th:block layout:fragment="page-modals">
 <div th:replace="~{user/signrequests/includes/modals/show-modals :: all-modals}"></div>
-<div th:replace="~{fragments/new-modals :: new-modals}"></div>
+<div th:replace="~{fragments/signrequests/new-modals :: new-modals}"></div>
 
-<footer th:replace="~{fragments/footer :: footer}"></footer>
-<textarea id="favorite-signrequest-params-json" class="d-none" th:if="${showSignRequest.signBookLight.archiveStatus != T(org.esupportail.esupsignature.entity.enums.ArchiveStatus).cleaned}" th:text="${favoriteSignRequestParamsJson}" aria-hidden="true"></textarea>
-<textarea id="signature-ui-config-json" class="d-none" th:if="${showSignRequest.signBookLight.archiveStatus != T(org.esupportail.esupsignature.entity.enums.ArchiveStatus).cleaned}" th:text="${signatureUiConfigJson}" aria-hidden="true"></textarea>
+<textarea id="es-id-default-signature-params-json" class="d-none" th:text="${defaultSignatureParamsJson}" aria-hidden="true"></textarea>
+<textarea id="es-id-favorite-signrequest-params-json" class="d-none" th:if="${showSignRequest.signBookLight.archiveStatus != T(org.esupportail.esupsignature.entity.enums.ArchiveStatus).cleaned}" th:text="${favoriteSignRequestParamsJson}" aria-hidden="true"></textarea>
+<textarea id="es-id-signature-ui-config-json" class="d-none" th:if="${showSignRequest.signBookLight.archiveStatus != T(org.esupportail.esupsignature.entity.enums.ArchiveStatus).cleaned}" th:text="${signatureUiConfigJson}" aria-hidden="true"></textarea>
+</th:block>
+<th:block layout:fragment="page-scripts">
 <script type="module" th:src="'/js/modules/bootstrap/SignRequestPageBootstrap.js?version=' + ${versionApp}"></script>
+</th:block>
 </body>
 </html>

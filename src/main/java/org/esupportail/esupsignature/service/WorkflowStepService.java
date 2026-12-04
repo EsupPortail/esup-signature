@@ -1,18 +1,30 @@
 package org.esupportail.esupsignature.service;
 
-import jakarta.annotation.Resource;
+import org.esupportail.esupsignature.dto.ui.global.UiGlobalPropertiesDto.ExternalSignatureParamsDto;
 import org.esupportail.esupsignature.dto.ws.RecipientWsDto;
 import org.esupportail.esupsignature.dto.ws.WorkflowStepDto;
 import org.esupportail.esupsignature.entity.*;
 import org.esupportail.esupsignature.entity.enums.SignLevel;
 import org.esupportail.esupsignature.entity.enums.SignType;
 import org.esupportail.esupsignature.exception.EsupSignatureRuntimeException;
+import org.esupportail.esupsignature.repository.SignRequestParamsRepository;
 import org.esupportail.esupsignature.repository.WorkflowRepository;
 import org.esupportail.esupsignature.repository.WorkflowStepRepository;
 import org.esupportail.esupsignature.service.interfaces.listsearch.UserListService;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
+import org.esupportail.esupsignature.dto.ui.global.WorkflowStepUserDto;
+import org.esupportail.esupsignature.dto.projection.jpa.WorkflowStepUserProjectionDto;
+import java.util.Collection;
+import java.util.Map;
+import java.util.Set;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.ArrayList;
+import java.util.Date;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
@@ -28,8 +40,9 @@ public class WorkflowStepService {
     private final CertificatService certificatService;
     private final WorkflowRepository workflowRepository;
     private final UserListService userListService;
+    private final SignRequestParamsRepository signRequestParamsRepository;
 
-    public WorkflowStepService(WorkflowStepRepository workflowStepRepository, UserService userService, UserPropertieService userPropertieService, FieldService fieldService, LiveWorkflowStepService liveWorkflowStepService, CertificatService certificatService, WorkflowRepository workflowRepository, UserListService userListService) {
+    public WorkflowStepService(WorkflowStepRepository workflowStepRepository, UserService userService, UserPropertieService userPropertieService, FieldService fieldService, LiveWorkflowStepService liveWorkflowStepService, CertificatService certificatService, WorkflowRepository workflowRepository, UserListService userListService, SignRequestParamsRepository signRequestParamsRepository) {
         this.workflowStepRepository = workflowStepRepository;
         this.userService = userService;
         this.userPropertieService = userPropertieService;
@@ -38,6 +51,7 @@ public class WorkflowStepService {
         this.certificatService = certificatService;
         this.workflowRepository = workflowRepository;
         this.userListService = userListService;
+        this.signRequestParamsRepository = signRequestParamsRepository;
     }
 
     @Transactional
@@ -109,7 +123,7 @@ public class WorkflowStepService {
                 User recipientUser = userService.getUserByEmail(recipient.getEmail());
                 if (workflowStep.getId() != null) {
                     for (User user : workflowStep.getUsers()) {
-                        if (user.equals(recipientUser)) {
+                        if (recipientUser != null && Objects.equals(user.getId(), recipientUser.getId())) {
                             return;
                         }
                     }
@@ -122,17 +136,21 @@ public class WorkflowStepService {
     }
 
     @Transactional
-    public WorkflowStep addStepRecipients(Long workflowStepId, List<RecipientWsDto> recipients) throws EsupSignatureRuntimeException {
-        WorkflowStep workflowStep = workflowStepRepository.findById(workflowStepId).get();
+    public WorkflowStep addStepRecipients(Long workflowId, Long workflowStepId, List<RecipientWsDto> recipients) throws EsupSignatureRuntimeException {
+        WorkflowStep workflowStep = workflowStepRepository.findByWorkflowIdAndStepIdWithUsers(workflowId, workflowStepId)
+                .orElseThrow(() -> new AccessDeniedException("workflowStepId"));
         addRecipientsToWorkflowStep(workflowStep, recipients.toArray(new RecipientWsDto[0]));
         return workflowStep;
     }
 
     @Transactional
-    public WorkflowStep removeStepRecipient(Long workflowStepId, String userEppn) {
-        WorkflowStep workflowStep = workflowStepRepository.findById(workflowStepId).get();
+    public WorkflowStep removeStepRecipient(Long workflowId, Long workflowStepId, String userEppn) {
+        WorkflowStep workflowStep = workflowStepRepository.findByWorkflowIdAndStepIdWithUsers(workflowId, workflowStepId)
+                .orElseThrow(() -> new AccessDeniedException("workflowStepId"));
         User recipientToRemove = userService.getByEppn(userEppn);
-        workflowStep.getUsers().remove(recipientToRemove);
+        if (recipientToRemove != null) {
+            workflowStep.getUsers().removeIf(user -> Objects.equals(user.getId(), recipientToRemove.getId()));
+        }
         return workflowStep;
     }
 
@@ -147,7 +165,12 @@ public class WorkflowStepService {
         if(repeatable != null && repeatable && signType.getValue() > 2) {
             throw new EsupSignatureRuntimeException(signType.name() + ", type de signature impossible pour une étape infinie");
         }
-        WorkflowStep workflowStep = getById(workflowStepId);
+        WorkflowStep workflowStep;
+        if (autoSign) {
+            workflowStep = workflowStepRepository.findByIdWithUsers(workflowStepId).orElseThrow();
+        } else {
+            workflowStep = getById(workflowStepId);
+        }
         workflowStep.setSignType(signType);
         if(signType.equals(SignType.visa)) {
             workflowStep.setSealVisa(sealVisa);
@@ -185,6 +208,45 @@ public class WorkflowStepService {
                 throw new EsupSignatureRuntimeException("Le niveau minimum doit est inférieur ou équal au niveau maximum");
             }
         }
+    }
+
+    @Transactional
+    public Long updateStep(Long id, Integer stepNumber, SignType signType, String description,
+                           Boolean changeable, Boolean repeatable, Boolean multiSign, Boolean singleSignWithAnnotation,
+                           Boolean allSignToComplete, Integer maxRecipients, Boolean attachmentAlert, Boolean attachmentRequire,
+                           Boolean autoSign, String certificatSelection, SignLevel minSignLevel, SignLevel maxSignLevel,
+                           Boolean sealVisa, boolean forceSignatureParamsEnabled, ExternalSignatureParamsDto appearance) {
+        updateStep(id, stepNumber, signType, description, changeable, repeatable, multiSign, singleSignWithAnnotation,
+                allSignToComplete, maxRecipients, attachmentAlert, attachmentRequire, autoSign, certificatSelection,
+                minSignLevel, maxSignLevel, sealVisa);
+        return updateForcedSignRequestParams(id, stepNumber, forceSignatureParamsEnabled,
+                Boolean.TRUE.equals(appearance.getAddWatermark()), Boolean.TRUE.equals(appearance.getExtraType()),
+                Boolean.TRUE.equals(appearance.getExtraName()), Boolean.TRUE.equals(appearance.getExtraDate()), appearance.getExtraText());
+    }
+
+    private Long updateForcedSignRequestParams(Long workflowId, Integer stepNumber, boolean enabled,
+                                              boolean addWatermark, boolean extraType, boolean extraName,
+                                              boolean extraDate, String extraText) {
+        Workflow workflow = workflowRepository.findById(workflowId).orElseThrow();
+        WorkflowStep step = workflow.getWorkflowSteps().get(stepNumber);
+        if (!enabled) {
+            step.setForceSignRequestParams(null);
+            return step.getId();
+        }
+        SignRequestParams params = step.getForceSignRequestParams();
+        if (params == null) {
+            params = new SignRequestParams();
+        }
+        boolean hasText = StringUtils.hasText(extraText);
+        params.setAddWatermark(addWatermark);
+        params.setExtraType(extraType);
+        params.setExtraName(extraName);
+        params.setExtraDate(extraDate);
+        params.setIsExtraText(hasText);
+        params.setExtraText(hasText ? extraText : "");
+        params.setAddExtra(extraType || extraName || extraDate || hasText);
+        step.setForceSignRequestParams(signRequestParamsRepository.save(params));
+        return step.getId();
     }
 
     @Transactional
@@ -241,11 +303,26 @@ public class WorkflowStepService {
         return workflowStepRepository.findById(workflowStepId).get();
     }
 
+    @Transactional(readOnly = true)
+    public Map<Long, List<WorkflowStepUserDto>> getUserViews(Collection<Long> stepIds) {
+        Map<Long, List<WorkflowStepUserDto>> result = new LinkedHashMap<>();
+        Set<Long> ids = new HashSet<>(stepIds);
+        ids.remove(null);
+        if (!ids.isEmpty()) {
+            for (WorkflowStepUserProjectionDto row : workflowStepRepository.findUserViews(ids, new Date())) {
+                result.computeIfAbsent(row.getStepId(), key -> new ArrayList<>()).add(WorkflowStepUserDto.from(row));
+            }
+        }
+        return result;
+    }
+
     @Transactional
     public void anonymize(String userEppn) {
         User user = userService.getByEppn(userEppn);
-        for(WorkflowStep workflowStep : workflowStepRepository.findAll()) {
-            workflowStep.getUsers().removeIf(user1 -> user1.equals(user));
+        for(WorkflowStep workflowStep : workflowStepRepository.findByUserEppn(userEppn)) {
+            if (user != null) {
+                workflowStep.getUsers().removeIf(member -> Objects.equals(member.getId(), user.getId()));
+            }
         }
     }
 

@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<form th:fragment="form(formId, action, parameter, override, activeRoles)" th:id="${formId}" th:action="${action}" th:method="'post'"
+      class="mt-3 pt-3 border-top" tabindex="-1">
+    <label th:for="${formId + '-input'}" class="form-label fw-semibold mb-1" th:text="#{adminConfig.roleExceptions}"></label>
+    <p class="small mb-1"><code class="text-body-secondary text-break" th:text="${parameter}"></code></p>
+    <p th:id="${formId + '-help'}" class="small text-body-secondary mb-2">
+        <span th:if="${override == null}" th:text="#{adminConfig.roleExceptionsInherited}"></span>
+        <span th:unless="${override == null}" th:text="#{adminConfig.roleExceptionsOverridden}"></span>
+        <span th:text="#{adminConfig.roleExceptionsHelp}"></span>
+    </p>
+    <textarea th:id="${formId + '-input'}" th:attr="aria-describedby=${formId + '-help'}" name="roles" rows="2"
+              class="form-control form-control-sm mb-2" th:text="${activeRoles}"></textarea>
+    <button type="submit" name="inherit" value="false" class="btn btn-sm btn-success" th:text="#{common.action.save}"></button>
+    <button type="submit" name="inherit" value="true" class="btn btn-sm btn-outline-secondary" th:if="${override != null}"
+            th:text="#{adminConfig.restoreConfiguration}"></button>
+</form>
+</body>
+</html>

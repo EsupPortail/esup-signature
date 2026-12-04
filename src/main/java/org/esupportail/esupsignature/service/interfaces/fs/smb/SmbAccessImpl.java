@@ -21,7 +21,6 @@
 package org.esupportail.esupsignature.service.interfaces.fs.smb;
 
 
-import org.apache.chemistry.opencmis.commons.impl.IOUtils;
 import org.codelibs.jcifs.smb.CIFSContext;
 import org.codelibs.jcifs.smb.CIFSException;
 import org.codelibs.jcifs.smb.config.PropertyConfiguration;
@@ -33,7 +32,6 @@ import org.esupportail.esupsignature.service.interfaces.fs.FsFile;
 import org.esupportail.esupsignature.service.interfaces.fs.UploadActionType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.DisposableBean;
 import org.springframework.util.FileCopyUtils;
 
 import java.io.*;
@@ -43,33 +41,35 @@ import java.util.Date;
 import java.util.List;
 import java.util.Properties;
 
-public class SmbAccessImpl extends FsAccessService implements DisposableBean {
+public class SmbAccessImpl extends FsAccessService {
 
 	private static final Logger logger = LoggerFactory.getLogger(SmbAccessImpl.class);
 
     protected SmbFile root;
 
-	private String domain;
+	private final String domain;
 
-	private String login;
-	
-	private String password;
+	private final String login;
+
+	private final String password;
 
 	protected boolean jcifsSynchronizeRootListing = false;
 
 	/** CIFS properties */
-	protected Properties jcifsConfigProperties;
+	protected final Properties jcifsConfigProperties;
 	
 	protected CIFSContext cifsContext;
 
-	public void setJcifsConfigProperties(Properties jcifsConfigProperties) {
+	public SmbAccessImpl(String uri, Properties jcifsConfigProperties, String login, String password, String domain) {
+		super(uri);
 		this.jcifsConfigProperties = jcifsConfigProperties;
+		this.login = login;
+		this.password = password;
+		this.domain = domain;
 	}
 
 	@Override
-	public void open() {
-		super.open();
-
+	protected void open() {
 		if(!this.isOpened()) {
 			if (this.jcifsConfigProperties != null && !this.jcifsConfigProperties.isEmpty()) {
 				try {
@@ -82,7 +82,7 @@ public class SmbAccessImpl extends FsAccessService implements DisposableBean {
 			try {
                 NtlmPasswordAuthenticator userAuthenticator = new NtlmPasswordAuthenticator(domain, login, password);
 				cifsContext = cifsContext.withCredentials(userAuthenticator);
-				SmbFile smbFile = new SmbFile(this.getUri(), cifsContext);
+				SmbFile smbFile = new SmbFile(uri, cifsContext);
 				if (smbFile.exists()) {
 					root = smbFile;
 				}
@@ -102,6 +102,23 @@ public class SmbAccessImpl extends FsAccessService implements DisposableBean {
         }
 	}
 
+    public boolean testConnection() throws IOException {
+        Properties properties = new Properties(jcifsConfigProperties);
+        properties.setProperty("jcifs.client.connTimeout", "1000");
+        properties.setProperty("jcifs.client.soTimeout", "1000");
+        properties.setProperty("jcifs.client.responseTimeout", "1000");
+        properties.setProperty("jcifs.netbios.retryTimeout", "1000");
+        CIFSContext context = new BaseContext(new PropertyConfiguration(properties));
+        try {
+            NtlmPasswordAuthenticator credentials = new NtlmPasswordAuthenticator(domain, login, password);
+            try (SmbFile directory = new SmbFile(uri, context.withCredentials(credentials))) {
+                return directory.isDirectory() && directory.canRead();
+            }
+        } finally {
+            context.close();
+        }
+    }
+
 	@Override
 	public void close() {
 		logger.debug("Close : Nothing to do with jcifs!");
@@ -111,12 +128,11 @@ public class SmbAccessImpl extends FsAccessService implements DisposableBean {
 	/**
 	 * @return
 	 */
-	@Override
-	public boolean isOpened() {
+	private boolean isOpened() {
 		return (this.root != null) ;
 	}
 
-	public SmbFile cd(String path) {
+	private SmbFile cd(String path) {
 		try {
 			this.open();
 			if (path == null || path.length() == 0) {
@@ -142,7 +158,7 @@ public class SmbAccessImpl extends FsAccessService implements DisposableBean {
 		if(uri.getScheme() != null && uri.getScheme().equals("smb")) {
 			smbFile = new SmbFile(path, cifsContext);
 		} else {
-			smbFile = new SmbFile(this.getUri() + path, cifsContext);
+			smbFile = new SmbFile(this.uri + path, cifsContext);
 		}
 		return smbFile;
 	}
@@ -173,8 +189,7 @@ public class SmbAccessImpl extends FsAccessService implements DisposableBean {
 		}
 	}
 
-	@Override
-	public String createFile(String parentPath, String title, String type) {
+	private String createFile(String parentPath, String title, String type) {
 		try {
 			String ppath = parentPath;
 			URI uri = new URI(parentPath);
@@ -209,67 +224,6 @@ public class SmbAccessImpl extends FsAccessService implements DisposableBean {
 	}
 
 	@Override
-	public boolean renameFile(String path, String title) throws EsupSignatureFsException {
-		try {
-			SmbFile file = cd(path);
-			if (file.exists()) {
-				SmbFile newFile = new SmbFile(file.getParent() + title, cifsContext);
-				file.renameTo(newFile);
-				return true;
-			}
-		} catch (SmbException e) {
-			//logger.info("file " + title + " already exists !");
-			logger.info("can't rename file because of SmbException : "
-					+ e.getMessage(), e);
-		}  catch (MalformedURLException e) {
-			logger.error("problem in renaming file." +  e.getMessage(), e);
-		}
-		return false;
-	}
-
-	@Override
-	public boolean moveCopyFilesIntoDirectory(String dir, List<String> filesToCopy, boolean copy) throws EsupSignatureFsException {
-		try {
-			SmbFile folder = cd(dir);
-			for (String fileToCopyPath : filesToCopy) {
-				SmbFile fileToCopy = cd(fileToCopyPath);
-				SmbFile newFile = new SmbFile(folder.getCanonicalPath() + fileToCopy.getName(), cifsContext);
-				if (copy) {
-					fileToCopy.copyTo(newFile);
-				} else {
-					fileToCopy.copyTo(newFile);
-					FsFile fsFileToRemove = new FsFile();
-					fsFileToRemove.setName(fileToCopy.getName());
-					fsFileToRemove.setPath(fileToCopy.getPath());
-					this.remove(fsFileToRemove);
-				}
-
-			}
-			return true;
-		} catch (MalformedURLException e) {
-			logger.error("problem in creation file that must not occur." +  e.getMessage(), e);
-			throw new EsupSignatureFsException(e.getMessage());
-		} catch (IOException e) {
-			throw new EsupSignatureFsException(e.getMessage());
-		}
-	}
-
-	@Override
-	public FsFile getFile(String dir) {
-		try {
-			SmbFile smbFile = cd(dir);
-			if(smbFile != null) {
-				return toFsFile(smbFile, dir);
-			}
-		} catch (SmbException e) {
-			logger.warn("can't download file : " + e.getMessage(), e);
-		} catch (IOException e) {
-			logger.error("problem in downloading file." +  e.getMessage(), e);
-		}
-		return null;
-	}
-	
-	@Override
 	public FsFile getFileFromURI(String uri) {
 		try {
 			open();
@@ -294,6 +248,7 @@ public class SmbAccessImpl extends FsAccessService implements DisposableBean {
 		boolean success = false;
 		SmbFile newFile = null;
 		try {
+			open();
 			URI uri = new URI(dir.replace(" ", "%20")).normalize();
 			filename = filename.replace("\n", "").replace("\r", "");
 			if(uri.getScheme().equals("smb")) {
@@ -342,12 +297,6 @@ public class SmbAccessImpl extends FsAccessService implements DisposableBean {
 		return success;
 	}
 
-	@Override
-	public boolean checkFolder(String path) {
-		return cd(path) != null;
-	}
-
-
 	public List<FsFile> listFiles(String url) throws EsupSignatureFsException {
 		List<FsFile> fsFiles = new ArrayList<>();
 		try {
@@ -372,32 +321,18 @@ public class SmbAccessImpl extends FsAccessService implements DisposableBean {
 	}
 	
 	private FsFile toFsFile(SmbFile smbFile, String path) throws IOException {
-		InputStream is = smbFile.getInputStream();
-		ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-		IOUtils.copy(is, outputStream);
-		is.close();
-		outputStream.close();
-		smbFile.close();
-		FsFile fsFile = new FsFile(new ByteArrayInputStream(outputStream.toByteArray()), smbFile.getName(), URLConnection.guessContentTypeFromName(smbFile.getName()));
+		String name = smbFile.getName();
+		Date createDate = new Date(smbFile.getDate());
+		byte[] content;
+		try (InputStream inputStream = smbFile.getInputStream()) {
+			content = inputStream.readAllBytes();
+		} finally {
+			smbFile.close();
+		}
+		FsFile fsFile = new FsFile(new ByteArrayInputStream(content), name, URLConnection.guessContentTypeFromName(name));
 		fsFile.setPath(path);
-		fsFile.setCreateDate(new Date(smbFile.getDate()));
+		fsFile.setCreateDate(createDate);
 		return fsFile;
-	}
-
-	public void destroy() {
-		this.close();
-	}
-
-	public void setDomain(String domain) {
-		this.domain = domain;
-	}
-
-	public void setLogin(String login) {
-		this.login = login;
-	}
-
-	public void setPassword(String password) {
-		this.password = password;
 	}
 
 }

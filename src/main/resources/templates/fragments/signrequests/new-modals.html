@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org" xmlns:hx="http://htmx.org">
+<div th:fragment="new-modals" class="w-100" th:with="isUserOnSu = ${userEppn != authUserEppn}">
+    <div id="es-id-wiz-self-sign-modal" data-bs-backdrop="static" data-es-focus-target=".btn-file, .file-drop-zone, #es-id-fast-sign-button, #es-id-fast-form-close" class="modal modal-xl fade es-modal-specialized" th:unless="${globalProperties.hideAutoSign}"  role="dialog" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" role="document">
+            <div id="es-id-wiz-self-sign-div" class="modal-content es-wiz-transition">
+            </div>
+        </div>
+    </div>
+
+    <div id="es-id-wiz-fast-sign-modal" data-bs-backdrop="static" data-es-focus-target="#es-id-title, #es-id-multipart-files, #es-id-send-draft-button, #es-id-send-pending-button, #es-id-fast-form-close" class="modal modal-xl fade es-modal-specialized" th:unless="${globalProperties.hideSendSignRequest}" role="dialog" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" role="document">
+            <div id="es-id-wiz-fast-sign-div" hx:get="'/user/wizard/wiz-start-sign/fast'" hx-trigger="es-wizard-load" hx-target="this" hx-swap="innerHTML" data-es-wizard-start="fast" class="modal-content es-wiz-transition">
+            </div>
+        </div>
+    </div>
+
+    <div id="es-id-wiz-custom-sign-modal" data-bs-backdrop="static" data-es-focus-target="#es-id-title-wiz, input[id^='multipartFiles_'], #es-id-wiz-start-button, #es-id-fast-form-close" class="modal modal-xl fade es-modal-specialized" th:unless="${globalProperties.hideWizard}" role="dialog" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" role="document">
+            <div id="es-id-wiz-custom-sign-div" class="modal-content es-wiz-transition"></div>
+        </div>
+    </div>
+
+    <div id="es-id-wiz-workflow-sign-modal" data-bs-backdrop="static" data-es-focus-target="#es-id-title-wiz, input[id^='multipartFiles_'], #es-id-wiz-start-button, #es-id-fast-form-close" class="modal modal-xl fade es-modal-specialized" role="dialog" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" role="document">
+            <div id="es-id-wiz-workflow-sign-div" class="modal-content es-wiz-transition"></div>
+        </div>
+    </div>
+
+    <div id="es-id-wiz-modal" data-bs-backdrop="static" data-es-focus-target="#es-id-title-wiz, input[id^='multipartFiles_'], #es-id-wiz-start-button, #es-id-fast-form-close" class="modal modal-xl fade es-modal-specialized" th:unless="${globalProperties.hideWizardWorkflow}" role="dialog" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" role="document">
+            <div id="es-id-wiz-div" class="modal-content es-wiz-transition"></div>
+        </div>
+    </div>
+
+    <div id="es-id-wiz-start-form-modal" data-bs-backdrop="static" data-es-focus-target="#es-id-title, #es-id-send-form-button, #es-id-fast-form-close" class="modal modal-xl fade es-modal-specialized"  role="dialog" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" role="document">
+            <div id="es-id-wiz-start-form-div" class="modal-content es-wiz-transition"></div>
+        </div>
+    </div>
+</div>
+</html>

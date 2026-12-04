@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+    <th:block th:fragment="templates">
+        <template id="es-id-icon-eye-template">
+            <i aria-hidden="true" class="fi fi-rr-search">
+            </i>
+        </template>
+        <template id="es-id-icon-trash-template">
+            <i aria-hidden="true" class="fi fi-rr-trash">
+            </i>
+        </template>
+        <template id="es-id-icon-cross-template">
+            <i aria-hidden="true" class="fi fi-rr-cross">
+            </i>
+        </template>
+        <template id="es-id-spinner-template">
+            <span aria-hidden="true" class="es-spinner es-spinner-sm">
+            </span>
+        </template>
+        <template id="es-id-saving-template">
+            <span aria-hidden="true" class="es-spinner es-spinner-sm">
+            </span>
+            <span th:text="#{client.saving}">
+            </span>
+        </template>
+        <template id="es-id-alert-template">
+            <div class="alert alert-dismissible fade show" role="alert">
+                <span>
+                </span>
+                <button class="btn-close" data-bs-dismiss="alert" th:aria-label="#{common.action.close}" type="button">
+                </button>
+            </div>
+        </template>
+        <template id="es-id-notification-details-template">
+            <pre class="font-monospace small text-start"></pre>
+        </template>
+        <template id="es-id-icon-generic-template">
+            <i aria-hidden="true">
+            </i>
+        </template>
+        <template id="es-id-icon-minus-template">
+            <span aria-hidden="true" class="fi fi-rr-minus">
+            </span>
+        </template>
+        <template id="es-id-message-details-template">
+            <div>
+                <span data-message="">
+                </span>
+                <br/>
+                <small data-details="">
+                </small>
+            </div>
+        </template>
+        <template id="es-id-file-icon-pdf-template">
+            <i class="fi fi-rr-file-pdf text-danger">
+            </i>
+        </template>
+        <template id="es-id-file-icon-doc-template">
+            <i class="fi fi-rr-file-word text-primary">
+            </i>
+        </template>
+        <template id="es-id-file-icon-xls-template">
+            <i class="fi fi-rr-file-excel text-success">
+            </i>
+        </template>
+        <template id="es-id-file-icon-ppt-template">
+            <i class="fi fi-rr-file-powerpoint text-danger">
+            </i>
+        </template>
+        <template id="es-id-file-icon-zip-template">
+            <i class="fi fi-rr-file-zipper text-warning">
+            </i>
+        </template>
+        <template id="es-id-file-icon-htm-template">
+            <i class="fi fi-rr-file-code text-info">
+            </i>
+        </template>
+        <template id="es-id-file-icon-txt-template">
+            <i class="fi fi-rr-document text-info">
+            </i>
+        </template>
+        <template id="es-id-file-icon-mov-template">
+            <i class="fi fi-rr-video-camera text-warning">
+            </i>
+        </template>
+        <template id="es-id-file-icon-mp3-template">
+            <i class="fi fi-rr-file-audio text-warning">
+            </i>
+        </template>
+        <template id="es-id-file-icon-img-template">
+            <i class="fi fi-rr-file-image text-secondary">
+            </i>
+        </template>
+        <template id="es-id-file-icon-signed-template">
+            <i class="fi fi-rr-document-signed text-success">
+            </i>
+        </template>
+        <template id="es-id-file-icon-other-template">
+            <i class="fi fi-rr-file text-muted">
+            </i>
+        </template>
+        <template id="es-id-break-template">
+            <br/>
+        </template>
+    </th:block>
+</html>

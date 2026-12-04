@@ -1,3 +1,7 @@
+import {setVisible} from "../../utils/DomGeometry.js?version=@version@";
+import {htmx} from "../../utils/Htmx.js?version=@version@";
+import {cloneTemplate} from "../../utils/DomTemplates.js?version=@version@";
+import SelectUser from "../../utils/SelectUser.js?version=@version@";
 import {SignWorkspaceController} from "./SignWorkspaceController.js?version=@version@";
 import {CsrfToken} from "../../../prototypes/CsrfToken.js?version=@version@";
 import {Step} from "../../../prototypes/Step.js?version=@version@";
@@ -6,39 +10,43 @@ import {Recipient} from "../../../prototypes/Recipient.js?version=@version@";
 import {WorkspaceState} from "./WorkspaceState.js?version=@version@";
 import {SignatureFlowController} from "./SignatureFlowController.js?version=@version@";
 import {NexuProcessUi} from "./NexuProcessUi.js?version=@version@";
+import {SignaturePanelController} from "./SignaturePanelController.js?version=@version@";
 
 export class SignUi {
+
+    static eventController = null;
+    static resizeController = null;
 
     constructor(showDataFlowInput, csrfToken, signatureUiConfig = null) {
         this.state = WorkspaceState.from(showDataFlowInput, csrfToken);
         const {signUiDto, csrfToken: csrf} = this.normalizeInput();
         console.info("Starting sign UI for " + signUiDto.signRequestId);
         this.signatureUiConfig = signatureUiConfig;
-        this.wait = $('#wait');
-        this.nexuProcessModal = $('#nexuProcessModal');
-        this.nexuProcessLoading = $('#nexu-process-modal-loading');
-        this.nexuProcessError = $('#nexu-process-modal-error');
-        this.nexuProcessContent = $('#nexu-process-modal-content');
-        this.signForm = document.getElementById("signForm");
+        this.wait = document.getElementById("es-id-wait");
+        this.nexuProcessModal = document.getElementById("es-id-nexu-process-modal");
+        this.nexuProcessLoading = document.getElementById("es-id-nexu-process-modal-loading");
+        this.nexuProcessError = document.getElementById("es-id-nexu-process-modal-error");
+        this.nexuProcessContent = document.getElementById("es-id-nexu-process-modal-content");
+        this.signForm = document.getElementById("es-id-sign-form");
         this.csrf = new CsrfToken(csrf);
         this.workspace = new SignWorkspaceController(this.state, this.csrf, this.signatureUiConfig);
-        this.signComment = $('#signComment');
-        this.certTypeSelect = $("#certType");
-        this.sealCertificatSelect = $("#sealCertificat");
-        this.signLaunchButton = $("#signLaunchButton");
-        this.signTypeLabel = $("#signTypeLabel");
-        this.toolsBar = $("#tools");
-        this.certTypeObserver = null;
-        this.saveOptionText =  $("#certType > option[value='imageStamp']").text();
+        this.signComment = document.getElementById('es-id-sign-comment');
+        this.certTypeInputs = Array.from(document.querySelectorAll("input[name='certType']"));
+        this.sealCertificatSelect = document.getElementById("es-id-seal-certificat");
+        this.signLaunchButton = document.getElementById("es-id-signature-panel-submit");
+        this.signTypeLabel = document.getElementById("es-id-sign-type-label");
+        this.toolsBar = document.getElementById("es-id-nav-tools");
+        this.dssClientStatus = null;
         this.signatureFlowController = new SignatureFlowController(this);
         this.initListeners();
         this.ensureSealCertificateSelection();
         this.initMobileCertTypeVisibility();
-        if(signUiDto.status !== "archived" && signUiDto.status !== "cleaned" && signUiDto.currentSignType !== "form") {
-            this.initReportModal();
-        }
         this.nexu = this.checkSignOptions();
-        this.applyInitialPreferredCertType();
+        this.signaturePanel = new SignaturePanelController(this);
+        if (this.isPdf) {
+            this.workspace.setPdfRenderMode(true);
+        }
+        document.body.classList.add('es-signrequest-ui-ready');
     }
 
     normalizeInput() {
@@ -146,210 +154,211 @@ export class SignUi {
     }
 
     initListeners() {
+        SignUi.eventController?.abort();
+        SignUi.eventController = new AbortController();
+        const signal = SignUi.eventController.signal;
         [
-            ["#checkValidateSignButtonEnd", () => this.signatureFlowController.launchSign()],
-            ["#checkValidateSignButtonNext", e => this.signatureFlowController.launchSign(e)],
-            ["#checkValidateAdvancedSignButton", e => this.signatureFlowController.launchSign(e)],
-            ["#launch-infinite-sign-button", e => this.insertStep(e)],
-            ["#launchNoInfiniteSignButton", e => this.signatureFlowController.launchNoInfiniteSign(e)],
-            ["#refresh-certType, #refresh-certType2", () => this.checkSignOptions()],
+            ["#es-id-check-validate-sign-button-end", () => this.signatureFlowController.launchSign()],
+            ["#es-id-check-validate-sign-button-next", e => this.signatureFlowController.launchSign(e)],
+            ["#es-id-check-validate-advanced-sign-button", e => this.signatureFlowController.launchSign(e)],
+            ["#es-id-launch-infinite-sign-button", e => this.insertStep(e)],
+            ["#es-id-launch-no-infinite-sign-button", e => this.signatureFlowController.launchNoInfiniteSign(e)],
+            ["#refresh-certType, #es-id-refresh-cert-type2", () => this.checkSignOptions()],
             ["#copyButton", () => this.copy()]
-        ].forEach(([selector, handler]) => $(selector).on('click', handler));
-        $("#certType").on("change", () => this.checkAfterChangeSignType());
-        $("#send").on('submit', function (e) {
-            e.preventDefault();
-            bootbox.alert("Merci de saisir les participants", null);
-        });
-        $("#send-sign-form")
-            .off("submit.transfer")
-            .on("submit.transfer", function () {
-                $(this).find('button[type="submit"]')
-                    .prop("disabled", true)
-                    .attr("aria-busy", "true");
+        ].forEach(([selector, handler]) => document.querySelectorAll(selector).forEach(element => {
+            element.addEventListener('click', handler, {signal});
+        }));
+        document.getElementById('send')?.addEventListener('submit', event => {
+            event.preventDefault();
+            esupDialog.alert({dialogType: 'warning', message: globalThis.esupMessage('dialog.message.participantsRequired')});
+        }, {signal});
+        document.getElementById('es-id-send-sign-form')?.addEventListener('submit', event => {
+            event.currentTarget.querySelectorAll('button[type="submit"]').forEach(button => {
+                button.disabled = true;
+                button.setAttribute('aria-busy', 'true');
             });
+        }, {signal});
         this.initLaunchButtons();
-        $("#refuseModal").on('shown.bs.modal', function () {
-            $("#refuseComment").focus();
+        document.getElementById('es-id-refuse-modal')?.addEventListener('shown.bs.modal', () => {
+            document.getElementById('es-id-refuse-comment')?.focus();
+        }, {signal});
+        document.querySelectorAll('#es-id-signature-panel-host, #es-id-refuse-modal').forEach(element => {
+            element.addEventListener('shown.bs.modal', () => document.body.classList.add('es-signrequest-sidepanel-open'), {signal});
+            element.addEventListener('hidden.bs.modal', () => document.body.classList.remove('es-signrequest-sidepanel-open'), {signal});
         });
-        $("#signModal, #refuseModal")
-            .on('shown.bs.modal', () => $(document.body).addClass('es-signrequest-sidepanel-open'))
-            .on('hidden.bs.modal', () => $(document.body).removeClass('es-signrequest-sidepanel-open'));
-        this.nexuProcessModal.on('hidden.bs.modal', () => {
+        this.nexuProcessModal?.addEventListener('hidden.bs.modal', () => {
             this.resetNexuProcessModal();
             this.signatureFlowController.resetLaunchUiState();
-        });
-        this.nexuProcessModal.get(0)?.addEventListener('nexuProcessReloadRequested', event => {
+        }, {signal});
+        this.nexuProcessModal?.addEventListener('nexuProcessReloadRequested', event => {
             const requestedIds = Array.isArray(event.detail?.ids) && event.detail.ids.length > 0
                 ? event.detail.ids
                 : [this.signRequestId];
             this.openNexuProcessModal(requestedIds);
-        });
+        }, {signal});
     }
 
     initLaunchButtons() {
-        $("#visaLaunchButton").on('click', () => this.signatureFlowController.prepareLaunchSign(true));
-        this.signLaunchButton.on('click', () => this.signatureFlowController.prepareLaunchSign(true));
-        $("#refuseLaunchButton").on('click', function () {
-            window.onbeforeunload = null;
-        });
-    }
-
-    initReportModal() {
-        let self = this;
-        $.ajax({
-            url: "/ws-secure/validation/short/" + self.signRequestId,
-            type: 'GET',
-            success: function (data, textStatus, xhr) {
-                const reportModal = document.createElement("div");
-                reportModal.className = "alert collapse";
-                reportModal.id = "reportModal";
-                reportModal.tabIndex = -1;
-                reportModal.setAttribute("data-bs-focus", "false");
-                reportModal.setAttribute("role", "dialog");
-                reportModal.setAttribute("aria-hidden", "true");
-
-                const title = document.createElement("h5");
-                title.textContent = "Validation de la signature";
-                reportModal.appendChild(title);
-
-                const content = document.createElement("div");
-                $.parseHTML(data, document, false).forEach(node => content.appendChild(node));
-                reportModal.appendChild(content);
-
-                document.getElementById("alertSign")?.appendChild(reportModal);
-                $("#reportSpinner").hide();
-                $(".reportModalBtn").removeClass("d-none");
+        document.getElementById('visaLaunchButton')?.addEventListener('click',
+            () => this.signatureFlowController.prepareLaunchSign(true), {signal: SignUi.eventController.signal});
+        this.signLaunchButton?.addEventListener('click', event => {
+            if (this.signaturePanel) {
+                this.signaturePanel.handlePrimaryLaunch(event);
+                return;
             }
-        });
+            this.signatureFlowController.launchQuickSign();
+        }, {signal: SignUi.eventController.signal});
     }
 
     resetNexuProcessModal() {
-        this.nexuProcessContent.empty();
-        this.nexuProcessError.addClass('d-none').empty();
-        this.nexuProcessLoading.removeClass('d-none');
-    }
-
-    buildNexuProcessFragmentUrl(ids = [this.signRequestId]) {
-        const params = new URLSearchParams();
-        ids.forEach(id => params.append('ids', id));
-        return '/nexu-sign/start-fragment?' + params;
+        this.nexuProcessContent?.replaceChildren();
+        this.nexuProcessError?.classList.add('d-none');
+        this.nexuProcessError?.replaceChildren();
+        this.nexuProcessLoading?.classList.remove('d-none');
     }
 
     async openNexuProcessModal(ids = [this.signRequestId]) {
-        if (!this.nexuProcessModal.length || !this.nexuProcessContent.length) {
+        if (!this.nexuProcessModal || !this.nexuProcessContent) {
             return false;
         }
         this.signatureFlowController.resetLaunchUiState();
         this.resetNexuProcessModal();
-        const modalElement = this.nexuProcessModal.get(0);
+        const modalElement = this.nexuProcessModal;
         const modalInstance = bootstrap.Modal.getOrCreateInstance(modalElement, {
             backdrop: 'static',
             keyboard: false
         });
         modalInstance.show();
-        try {
-            const response = await fetch(this.buildNexuProcessFragmentUrl(ids), {
-                headers: {
-                    'Accept': 'text/html',
-                    'X-Requested-With': 'XMLHttpRequest'
-                }
-            });
-            if (!response.ok) {
-                throw new Error('HTTP ' + response.status);
-            }
-            const html = await response.text();
-            const fragment = document.createElement('template');
-            fragment.innerHTML = html;
-            fragment.content.querySelectorAll('script').forEach(script => script.remove());
-            this.nexuProcessContent.empty().append(fragment.content.cloneNode(true));
-            this.nexuProcessLoading.addClass('d-none');
-            NexuProcessUi.initWithin(modalElement);
-            return true;
-        } catch (error) {
-            console.error('Impossible de charger l’interface Nexu', error);
-            this.nexuProcessLoading.addClass('d-none');
-            this.nexuProcessError
-                .removeClass('d-none')
-                .text("Impossible de charger l’interface de signature eIDAS.");
-            return false;
-        }
+        const source = this.nexuProcessContent;
+        source.esNexuUi = this;
+        return new Promise(resolve => {
+            source.esNexuRequest = {ids, resolve};
+            htmx.trigger(source, 'es-nexu-open');
+        });
     }
 
     checkSignOptions() {
         console.info("check sign options");
         if (this.signable) {
-            let nexu = new Nexu(null, null, this.currentSignType, null, null);
-            $("#certType").focus();
             this.ensureSealCertificateSelection();
             this.updateMobileCertTypeVisibility();
-            return nexu;
+            this.refreshDssClientSignStatus().then(status => {
+                if (status?.hasRegisteredDssClient === true) {
+                    this.applyDssClientSignStatus(status);
+                    return;
+                }
+                this.nexu = this.createNexuClient();
+            });
+            return this.nexu;
+        }
+    }
+
+    async refreshDssClientSignStatus() {
+        try {
+            const response = await fetch('/nexu-sign/dss-client-status', {
+                credentials: 'same-origin',
+                cache: 'no-store',
+                headers: {Accept: 'application/json'}
+            });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const status = await response.json();
+            this.dssClientStatus = status;
+            return status;
+        } catch (error) {
+            console.warn(error);
+            this.dssClientStatus = null;
+            return null;
+        }
+    }
+
+    applyDssClientSignStatus(status) {
+        this.dssClientStatus = status;
+        if (status?.hasConnectedDssClient === true) {
+            this.setNexuCertAvailability(true);
+            if (this.currentSignType === 'nexuSign') {
+                this.selectCertType("nexuCert", true);
+            }
+        } else {
+            this.setNexuCertAvailability(false);
+            if (this.getSelectedCertType() === "nexuCert") {
+                this.selectCertType("");
+            }
+        }
+    }
+
+    createNexuClient() {
+        return new Nexu(null, null, this.currentSignType, null, null, null, null,
+            available => this.setNexuCertAvailability(available));
+    }
+
+    setNexuCertAvailability(available) {
+        this.setSignatureModeAvailability("nexuCert", available);
+        const modeChoice = this.getCertTypeInput("nexuCert")?.closest(".es-signature-mode-choice");
+        modeChoice?.querySelectorAll('.es-signature-mode-level').forEach(element => element.hidden = !available);
+        modeChoice?.querySelectorAll('.es-signature-mode-unavailable').forEach(element => element.hidden = available);
+        setVisible(document.getElementById("nexu_ready_alert"), available);
+        setVisible(document.getElementById("es-id-alert-nexu"), !available);
+        if (available) {
+            setVisible(document.getElementById("es-id-nexu-missing-alert"), false);
+            setVisible(document.getElementById("es-id-no-options"), false);
+            setVisible(document.getElementById("es-id-select-type-div"), true);
+            setVisible(document.getElementById("es-id-signature-panel-submit"), true);
+        }
+        this.updateMobileCertTypeVisibility();
+        this.updateSignTypeLabel();
+    }
+
+    setSignatureModeAvailability(value, available) {
+        const input = this.getCertTypeInput(value);
+        input?.setAttribute("data-mode-available", String(available));
+        if (!available && input?.checked) {
+            input.checked = false;
+        }
+        this.signaturePanel?.refresh();
+    }
+
+    getCertTypeInput(value) {
+        return this.certTypeInputs.find(input => input.value === value) ?? null;
+    }
+
+    getSelectedCertType() {
+        return this.certTypeInputs.find(input => input.checked)?.value ?? null;
+    }
+
+    selectCertType(value, triggerChange = false) {
+        this.certTypeInputs.forEach(input => input.checked = false);
+        const input = this.getCertTypeInput(value);
+        if (input) input.checked = true;
+        if (triggerChange && input) {
+            input.dispatchEvent(new Event("change", {bubbles: true}));
         }
     }
 
     ensureSealCertificateSelection() {
-        if (!this.sealCertificatSelect.length) {
+        if (!this.sealCertificatSelect) {
             return;
         }
 
-        const currentValue = this.sealCertificatSelect.val();
+        const currentValue = this.sealCertificatSelect.value;
         if (currentValue != null && currentValue !== "") {
             return;
         }
 
-        const firstOptionValue = this.sealCertificatSelect.find("option:first").val();
+        const firstOptionValue = this.sealCertificatSelect.options[0]?.value;
         if (firstOptionValue != null && firstOptionValue !== "") {
-            this.sealCertificatSelect.val(firstOptionValue);
+            this.sealCertificatSelect.value = firstOptionValue;
         }
     }
 
     getSelectableCertTypeCount() {
-        return this.certTypeSelect.find("option:not(:disabled):not([unavailable])").length;
-    }
-
-    getActiveImageStampOption() {
-        if (!this.certTypeSelect.length) {
-            return $();
-        }
-        return this.certTypeSelect.find("option[value='imageStamp']:not(:disabled):not([unavailable])");
-    }
-
-    hasActiveImageStampOption() {
-        return this.getActiveImageStampOption().length > 0;
-    }
-
-    applyInitialPreferredCertType() {
-        if (!this.hasActiveImageStampOption()) {
-            return;
-        }
-
-        this.certTypeSelect.val("imageStamp");
-        this.checkAfterChangeSignType();
-    }
-
-    updateSelectableSignAlerts() {
-        if (!this.certTypeSelect.length) {
-            return;
-        }
-
-        const hasSelectableSignWith = this.getSelectableCertTypeCount() > 0;
-        const warningSelectDivs = $(".warning-select-signwith-unavailable");
-        const noOptionsAlert = $("#no-options-alert");
-        const pdfAlertsDropdown = $("#display-pdf-alerts-dropdown");
-
-        warningSelectDivs.toggle(!hasSelectableSignWith);
-        noOptionsAlert.toggle(!hasSelectableSignWith);
-
-        if (!hasSelectableSignWith) {
-            pdfAlertsDropdown.removeClass("d-none");
-        }
+        return this.certTypeInputs.filter(input => input.dataset.modeAvailable === "true").length;
     }
 
     updateMobileCertTypeVisibility() {
-        if (!this.toolsBar.length || !this.certTypeSelect.length) {
+        if (!this.toolsBar || !this.certTypeInputs.length) {
             return;
         }
-        this.toolsBar.toggleClass("es-tools-single-cert-type-mobile", this.getSelectableCertTypeCount() === 1);
-        this.updateSelectableSignAlerts();
+        this.toolsBar.classList.toggle("es-tools-single-cert-type-mobile", this.getSelectableCertTypeCount() === 1);
     }
 
     hasPendingSignaturePlacement() {
@@ -376,16 +385,7 @@ export class SignUi {
     }
 
     hasValidSelectedCertType() {
-        if (!this.certTypeSelect.length) {
-            return false;
-        }
-        const selectedOption = this.certTypeSelect.find("option:selected");
-        const value = this.certTypeSelect.val();
-        return value != null
-            && value !== ""
-            && selectedOption.length > 0
-            && !selectedOption.is(":disabled")
-            && !selectedOption.is("[unavailable]");
+        return this.certTypeInputs.some(input => input.checked && !input.matches(':disabled'));
     }
 
     getSelectedCertTypeLabel() {
@@ -393,17 +393,19 @@ export class SignUi {
             return "";
         }
 
-        return this.certTypeSelect.find("option:selected").text().trim();
+        return this.certTypeInputs.find(input => input.checked)
+            ?.closest('.es-signature-mode-choice')
+            ?.querySelector('.es-signature-mode-title')?.textContent.trim() ?? '';
     }
 
     updateSignTypeLabel() {
-        if (!this.signTypeLabel.length) {
+        if (!this.signTypeLabel) {
             return;
         }
 
         const selectedCertTypeLabel = this.getSelectedCertTypeLabel();
-        this.signTypeLabel.text(selectedCertTypeLabel);
-        this.signTypeLabel.toggleClass("d-none", selectedCertTypeLabel === "");
+        this.signTypeLabel.textContent = selectedCertTypeLabel;
+        this.signTypeLabel.classList.toggle("d-none", selectedCertTypeLabel === "");
     }
 
     syncSignatureStepUi() {
@@ -427,35 +429,23 @@ export class SignUi {
     }
 
     initMobileCertTypeVisibility() {
-        if (!this.certTypeSelect.length || !this.toolsBar.length) {
+        if (!this.certTypeInputs.length || !this.toolsBar) {
             return;
         }
 
         this.updateMobileCertTypeVisibility();
 
-        this.certTypeObserver?.disconnect?.();
-        this.certTypeObserver = new MutationObserver(() => {
-            this.updateMobileCertTypeVisibility();
-            this.updateSignTypeLabel();
-        });
-        this.certTypeObserver.observe(this.certTypeSelect.get(0), {
-            childList: true,
-            subtree: true,
-            attributes: true,
-            attributeFilter: ["disabled", "unavailable", "selected", "hidden", "style", "class", "value"]
-        });
+        SignUi.resizeController?.abort();
+        SignUi.resizeController = new AbortController();
+        window.addEventListener('resize', () => this.updateMobileCertTypeVisibility(),
+            {signal: SignUi.resizeController.signal});
 
-        $(window)
-            .off("resize.signUiCertTypeVisibility")
-            .on("resize.signUiCertTypeVisibility", () => this.updateMobileCertTypeVisibility());
-
-        this.updateSelectableSignAlerts();
         this.updateSignTypeLabel();
     }
 
     checkAfterChangeSignType() {
         let self = this;
-        const value = this.certTypeSelect.val();
+        const value = this.getSelectedCertType();
         if(value == null) {
             this.checkSignOptions();
             this.syncSignatureStepUi();
@@ -464,58 +454,68 @@ export class SignUi {
             return;
         }
         if(value === "nexuCert") {
+            if (this.dssClientStatus?.hasRegisteredDssClient === true) {
+                if (this.dssClientStatus?.hasConnectedDssClient === true) {
+                    this.setNexuCertAvailability(true);
+                } else {
+                    this.setNexuCertAvailability(false);
+                    esupDialog.alert({
+                        dialogType: 'warning',
+                        message: cloneTemplate('es-id-dss-unavailable-template').firstElementChild,
+                        callback: () => {
+                            this.selectCertType("");
+                            this.checkAfterChangeSignType();
+                        }
+                    });
+                }
+                this.syncSignatureStepUi();
+                this.updateMobileCertTypeVisibility();
+                this.updateSignTypeLabel();
+                return;
+            }
+            if (this.nexu == null) {
+                this.refreshDssClientSignStatus().then(status => {
+                    if (status?.hasRegisteredDssClient === true) {
+                        this.applyDssClientSignStatus(status);
+                        return;
+                    }
+                    this.nexu = this.createNexuClient();
+                });
+                return;
+            }
             this.nexu.checkNexuClient().then(function (e) {
                 console.info("Esup-DSS-Client est lancé !");
-                $("#certType > option[value='nexuCert']").remove('unavailable');
-                $("#nexu_missing_alert").hide();
-                $("#no-options").hide();
-                $("#no-options-alert").hide();
-                $("#selectTypeDiv").show();
+                self.setNexuCertAvailability(true);
                 if (self.currentSignType === 'nexuSign') {
-                    $("#certType").val("nexuCert");
-                    $("#nexu_ready_alert").show();
-                    $("#alertNexu").hide();
-                    $("#signLaunchButton").show();
+                    self.selectCertType("nexuCert");
                 }
             }).catch(function (e) {
                 console.info("Esup-DSS-Client non lancé !");
                 console.info(e);
-                $("#nexu_ready_alert").hide();
-                // $("#certType > option[value='nexuCert']").attr('disabled', 'disabled');
-                $("#alertNexu").show();
-                bootbox.alert(`
-                <div id="nexu_missing_alert" class="alert alert-warning">
-                    <p>L'application Esup-DSS-Client n'a pas été détectée</p>
-                    <p class="text-left">
-                        Si vous devez signer à l'aide d'un certificat présent sur votre poste ou sur clé USB,
-                        merci de lancer l'application Esup-DSS-Client sur votre poste puis de cliquer sur
-                        le bouton "Actualiser".<br/>
-                        Pour plus d'informations :
-                        <a target="_blank"
-                            href="https://www.esup-portail.org/wiki/display/SIGN/Esup-DSS-Client">
-                            Documentation Esup-DSS-Client
-                        </a>
-                    </p>
-                </div>
-            `, function () {
-                    $("#certType").val("").trigger("change");
+                self.setNexuCertAvailability(false);
+                esupDialog.alert({
+                    dialogType: 'warning',
+                    message: cloneTemplate('es-id-dss-missing-template').firstElementChild,
+                    callback: function () {
+                        self.selectCertType("");
+                        self.checkAfterChangeSignType();
+                    }
                 });
             });
         }
         if (value !== "userCert") {
             this.signatureFlowController.setContextualPassword("");
         }
-        $("#nexuCheck").toggleClass('d-none', value !== "nexuCert");
-        $("#alert-sign-present").toggle(value === "imageStamp");
+        document.getElementById("nexuCheck")?.classList.toggle('d-none', value !== "nexuCert");
+        setVisible(document.getElementById("es-id-alert-sign-present"), value === "imageStamp");
         if (value === "sealCert") {
             this.ensureSealCertificateSelection();
         }
-        $("#sealChoose").toggleClass('d-none', value !== "sealCert");
+        document.getElementById("es-id-seal-choose")?.classList.toggle('d-none', value !== "sealCert");
         this.syncSignatureStepUi();
         this.updateMobileCertTypeVisibility();
         this.updateSignTypeLabel();
     }
-
 
     copy() {
         let copyText = document.getElementById("exportUrl");
@@ -527,35 +527,34 @@ export class SignUi {
         textArea.remove();
     }
 
-    insertStep(next = null) {
+    async insertStep(next = null) {
         console.info("check insert step");
         let signRequestId = this.signRequestId;
         let csrf = this.csrf;
         let step = new Step();
-        let recipientsEmails = $('#recipientsEmails')[0]?.slim?.getSelected?.() ?? [];
+        let recipientsEmails = document.getElementById('es-id-recipients-emails')?.slim?.getSelected?.() ?? [];
         if(recipientsEmails.length === 0 ) {
-            $("#infiniteFormSubmit").click();
+            document.getElementById('es-id-infinite-form-submit')?.click();
             return;
         }
         recipientsEmails.forEach(function(email) {
             let recipient = new Recipient();
             recipient.email = email;
-            let id = email.replaceAll("@", "_").replaceAll(".", "_");
-            let extInfos = $("#recipient_" + id);
-            recipient.name = extInfos.find("#name_" + id).val() ?? "";
-            recipient.firstName = extInfos.find("#firstname_" + id).val() ?? "";
-            recipient.phone = extInfos.find("#phone_" + id).val() ?? "";
-            recipient.forceSms = extInfos.find("#forcesms_" + id).prop("checked") ?? false;
+            const externalUser = SelectUser.getExternalUserInfo("es-id-recipients-emails", email);
+            recipient.name = externalUser.name ?? "";
+            recipient.firstName = externalUser.firstName ?? "";
+            recipient.phone = externalUser.phone ?? "";
+            recipient.forceSms = externalUser.forceSms ?? false;
             step.recipients.push(recipient);
         });
 
         let self = this;
-        this.signComment = $("#signComment");
+        this.signComment = document.getElementById("es-id-sign-comment");
         step.stepNumber = this.currentStepNumber;
-        step.allSignToComplete = $('#allSignToComplete').is(':checked');
-        step.multiSign = $('#multiSign').is(':checked');
-        step.autoSign = $('#autoSign').is(':checked');
-        step.signType = $('#repeatableSignType').val() ?? $('#signTypeHidden').val();
+        step.allSignToComplete = document.getElementById('allSignToComplete')?.checked ?? false;
+        step.multiSign = document.getElementById('multiSign')?.checked ?? false;
+        step.autoSign = document.getElementById('es-id-auto-sign')?.checked ?? false;
+        step.signType = document.getElementById('es-id-repeatable-sign-type')?.value ?? document.getElementById('es-id-sign-type-hidden')?.value;
         step.repeatable = true;
         let url;
         if(self.isOtp== null || !self.isOtp) {
@@ -563,19 +562,23 @@ export class SignUi {
         } else {
             url = "/otp/signrequests/add-repeatable-step/" + signRequestId + "?" + csrf.parameterName + "=" + csrf.token
         }
-        $.ajax({
-            url: url,
-            type: 'POST',
-            contentType: "application/json",
-            data: JSON.stringify(step),
-            success: function() {
-                self.signatureFlowController.setContextualPassword("");
-                self.signatureFlowController.launchSign(next);
-            },
-            error: function() {
-                bootbox.alert("Une erreur s’est produite lors de l’ajout de l’étape supplémentaire.");
+        try {
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Content-Type': "application/json"
+                },
+                body: JSON.stringify(step)
+            });
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
             }
-        });
+            self.signatureFlowController.setContextualPassword("");
+            self.signatureFlowController.launchSign(next);
+        } catch (error) {
+            esupDialog.alert({dialogType: 'error', message: globalThis.esupMessage('dialog.message.addStepFailed')});
+        }
     }
 
     normalizeInteger(value, fallback = 0, min = null) {
@@ -605,3 +608,30 @@ export class SignUi {
     }
 
 }
+
+document.addEventListener('htmx:config:request', event => {
+    const ctx = event.detail.ctx;
+    if (!ctx.sourceElement.esNexuUi) return;
+    ctx.nexuUi = ctx.sourceElement.esNexuUi;
+    ctx.nexuRequest = ctx.sourceElement.esNexuRequest;
+    for (const id of ctx.nexuRequest.ids) ctx.request.body.append('ids', id);
+});
+document.addEventListener('htmx:after:swap', event => {
+    const ctx = event.detail.ctx;
+    if (!ctx.nexuUi || !ctx.response?.raw.ok || ctx.error) return;
+    try {
+        ctx.nexuUi.nexuProcessLoading?.classList.add('d-none');
+        NexuProcessUi.initWithin(ctx.nexuUi.nexuProcessModal);
+    } catch (error) { ctx.error = error; }
+});
+document.addEventListener('htmx:finally:request', event => {
+    const ctx = event.detail.ctx;
+    if (!ctx.nexuRequest) return;
+    const success = ctx.response?.raw.ok === true && !ctx.error && ctx.status === 'swapped';
+    if (!success) {
+        ctx.nexuUi.nexuProcessLoading?.classList.add('d-none');
+        ctx.nexuUi.nexuProcessError?.classList.remove('d-none');
+        if (ctx.nexuUi.nexuProcessError) ctx.nexuUi.nexuProcessError.textContent = globalThis.esupMessage('nexu.error.loadInterface');
+    }
+    ctx.nexuRequest.resolve(success);
+});

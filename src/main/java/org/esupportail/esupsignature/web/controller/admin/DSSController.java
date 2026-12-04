@@ -1,15 +1,13 @@
 package org.esupportail.esupsignature.web.controller.admin;
 
 import eu.europa.esig.dss.model.tsl.LOTLInfo;
-import eu.europa.esig.dss.model.tsl.ParsingInfoRecord;
 import eu.europa.esig.dss.model.tsl.TLInfo;
 import eu.europa.esig.dss.model.tsl.TLValidationJobSummary;
+import eu.europa.esig.dss.model.tsl.TrustServiceProvider;
 import eu.europa.esig.dss.spi.tsl.TrustedListsCertificateSource;
 import eu.europa.esig.dss.tsl.function.OfficialJournalSchemeInformationURI;
 import eu.europa.esig.dss.tsl.job.TLValidationJob;
 import eu.europa.esig.dss.tsl.source.LOTLSource;
-import eu.europa.esig.dss.utils.Utils;
-import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import org.esupportail.esupsignature.dss.config.DSSBeanConfig;
 import org.esupportail.esupsignature.dss.service.DSSService;
@@ -24,6 +22,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -42,6 +41,22 @@ import java.util.stream.Stream;
 public class DSSController {
 
 	private static final Logger logger = LoggerFactory.getLogger(DSSController.class);
+	@Qualifier("european-lotl-source")
+	private final LOTLSource lotlSource;
+	@Qualifier("european-trusted-list-certificate-source")
+	private final TrustedListsCertificateSource trustedCertificateSource;
+	private final KeystoreService keystoreService;
+	private final DSSService dssService;
+	private final TLValidationJob tlValidationJob;
+
+	public DSSController(LOTLSource lotlSource, TrustedListsCertificateSource trustedCertificateSource, KeystoreService keystoreService,
+	                     DSSService dssService, TLValidationJob tlValidationJob) {
+		this.lotlSource = lotlSource;
+		this.trustedCertificateSource = trustedCertificateSource;
+		this.keystoreService = keystoreService;
+		this.dssService = dssService;
+		this.tlValidationJob = tlValidationJob;
+	}
 
 	@ModelAttribute("adminMenu")
 	String getCurrentMenu() {
@@ -53,26 +68,6 @@ public class DSSController {
 		return "dss";
 	}
 
-	@Resource
-	private DSSService dssService;
-
-	@Resource
-	private TLValidationJob tlValidationJob;
-
-	@Qualifier("european-lotl-source")
-	private final LOTLSource lotlSource;
-
-	@Qualifier("european-trusted-list-certificate-source")
-	private final TrustedListsCertificateSource trustedCertificateSource;
-
-	private final KeystoreService keystoreService;
-
-	public DSSController(LOTLSource lotlSource, TrustedListsCertificateSource trustedCertificateSource, KeystoreService keystoreService) {
-		this.lotlSource = lotlSource;
-		this.trustedCertificateSource = trustedCertificateSource;
-		this.keystoreService = keystoreService;
-	}
-
 	@GetMapping
 	public String tlInfoPage(Model model) {
 		TLValidationJobSummary summary = tlValidationJob.getSummary();
@@ -81,7 +76,7 @@ public class DSSController {
 			model.addAttribute("keystoreCertificates", summary.getLOTLInfos().stream()
 					.flatMap(lotlInfo -> lotlInfo.getTLInfos().stream())
 					.flatMap(tlInfo -> {
-						var providers = tlInfo.getParsingCacheInfo().getTrustServiceProviders();
+						List<TrustServiceProvider> providers = tlInfo.getParsingCacheInfo().getTrustServiceProviders();
 						if(providers == null ) {
 							logger.warn("error on provider : " + tlInfo.getUrl());
 						}
@@ -144,11 +139,11 @@ public class DSSController {
 		model.addAttribute("keystoreCertificates", keystoreService.getCertificatesDTOFromKeyStore(lotlSource.getCertificateSource().getCertificates()));
 		OfficialJournalSchemeInformationURI ojUriInfo = (OfficialJournalSchemeInformationURI) lotlSource.getSigningCertificatesAnnouncementPredicate();
 		model.addAttribute("currentOjUrl", ojUriInfo.getUri());
-		model.addAttribute("actualOjUrl", getActualOjUrl());
+		model.addAttribute("actualOjUrl", dssService.getActualOjUrl());
 		return "admin/dss/oj-certificates";
 	}
 
-	@GetMapping(value = "/refresh")
+	@PostMapping(value = "/refresh")
 	public String refresh(RedirectAttributes redirectAttributes) {
 		try {
 			dssService.refreshOj();
@@ -160,19 +155,4 @@ public class DSSController {
 		return "redirect:/admin/dss";
 	}
 
-	private String getActualOjUrl() {
-		TLValidationJobSummary summary = trustedCertificateSource.getSummary();
-		if (summary != null) {
-			List<LOTLInfo> lotlInfos = summary.getLOTLInfos();
-			for (LOTLInfo lotlInfo : lotlInfos) {
-				if (Utils.areStringsEqual(lotlSource.getUrl(), lotlInfo.getUrl())) {
-					ParsingInfoRecord parsingCacheInfo = lotlInfo.getParsingCacheInfo();
-					if (parsingCacheInfo != null) {
-						return parsingCacheInfo.getSigningCertificateAnnouncementUrl();
-					}
-				}
-			}
-		}
-		return null;
-	}
 }

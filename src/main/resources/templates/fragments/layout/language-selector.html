@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<div id="es-id-display-controls" th:fragment="language-selector" class="d-flex align-items-center gap-2 flex-shrink-0">
+    <a id="es-header-site-map-link" class="btn btn-sm es-btn-transparent d-none" th:href="@{/plan-du-site}"
+       th:aria-label="#{siteMap.title}" th:title="#{siteMap.title}">
+        <i class="fi fi-rr-sitemap" aria-hidden="true"></i>
+    </a>
+    <div id="es-id-accessibility-contrast-control" class="form-check form-switch d-flex align-items-center gap-1 mb-0">
+        <input id="es-id-accessibility-contrast-switch" class="form-check-input mt-0" type="checkbox" role="switch" autocomplete="off"/>
+        <label for="es-id-accessibility-contrast-switch" class="form-check-label d-flex align-items-center gap-1 text-body"
+               th:title="#{accessibility.contrast.label}">
+            <i class="fi fi-rr-eye" aria-hidden="true"></i>
+            <span class="visually-hidden" th:text="#{accessibility.contrast.label}"></span>
+        </label>
+    </div>
+    <div id="es-id-language-selector" class="dropdown language-selector">
+    <button id="es-id-language-selector-button"
+            class="btn text-nowrap dropdown-toggle es-language-selector-button d-flex align-items-center gap-2 border-0"
+            type="button"
+            data-bs-toggle="dropdown"
+            aria-expanded="false"
+            th:title="#{language.selector.label}">
+        <i class="fi fi-rr-globe" aria-hidden="true"></i>
+        <span th:if="${#locale.language == 'fr'}">FR</span>
+        <span th:if="${#locale.language == 'en'}">EN</span>
+        <span th:if="${#locale.language == 'es'}">ES</span>
+    </button>
+    <ul class="dropdown-menu dropdown-menu-end es-language-selector-menu" aria-labelledby="es-id-language-selector-button">
+        <li th:classappend="${#locale.language == 'fr'} ? 'd-none d-lg-block'">
+            <a href="?lang=fr"
+               class="dropdown-item es-language-selector-language"
+               th:classappend="${#locale.language == 'fr'} ? 'active'"
+               th:attr="aria-current=${#locale.language == 'fr' ? 'true' : null}"
+               data-language="fr"
+               hreflang="fr"
+               lang="fr">FR - <span th:text="#{language.french}"></span></a>
+        </li>
+        <li th:classappend="${#locale.language == 'en'} ? 'd-none d-lg-block'">
+            <a href="?lang=en"
+               class="dropdown-item es-language-selector-language"
+               th:classappend="${#locale.language == 'en'} ? 'active'"
+               th:attr="aria-current=${#locale.language == 'en' ? 'true' : null}"
+               data-language="en"
+               hreflang="en"
+               lang="en">EN - <span th:text="#{language.english}"></span></a>
+        </li>
+        <li th:classappend="${#locale.language == 'es'} ? 'd-none d-lg-block'">
+            <a href="?lang=es"
+               class="dropdown-item es-language-selector-language"
+               th:classappend="${#locale.language == 'es'} ? 'active'"
+               th:attr="aria-current=${#locale.language == 'es' ? 'true' : null}"
+               data-language="es"
+               hreflang="es"
+               lang="es">ES - <span th:text="#{language.spanish}"></span></a>
+    </ul>
+    </div>
+</div>
+</html>

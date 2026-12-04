@@ -77,13 +77,14 @@ function setLoading(button, loading) {
 }
 
 function addFileToFastSignWizard(wizUi, file) {
-    if (wizUi?.input == null || !wizUi.input.length) {
+    const input = wizUi?.input?.[0] ?? wizUi?.input;
+    if (!(input instanceof HTMLInputElement) || wizUi?.fileInput?.adapter == null) {
         throw new Error("Le formulaire de demande de signature n'est pas disponible.");
     }
-    wizUi.input.fileinput("clear");
-    wizUi.input.fileinput("clearFileStack");
-    wizUi.input.fileinput("readFiles", [file]);
-    $("#title").val(decodeFilename(file.name).replace(/\.[^/.]+$/, ""));
+    wizUi.fileInput.adapter.command("clear");
+    wizUi.fileInput.adapter.command("clearFileStack");
+    wizUi.fileInput.adapter.command("readFiles", [file]);
+    document.getElementById("es-id-title").value = decodeFilename(file.name).replace(/\.[^/.]+$/, "");
 }
 
 function initReuseLastSignedButtons() {
@@ -95,7 +96,7 @@ function initReuseLastSignedButtons() {
                 return;
             }
             setLoading(button, true);
-            const wizUi = new WizUi("", $("#wiz-fast-sign-div"), csrfToken(), maxUploadSize());
+            const wizUi = new WizUi("", document.getElementById("es-id-wiz-fast-sign-div"), csrfToken(), maxUploadSize());
             wizUi.fastStartSign(async loadedWizUi => {
                 try {
                     const file = await fetchSignedFile(documentId, button.dataset.filename);

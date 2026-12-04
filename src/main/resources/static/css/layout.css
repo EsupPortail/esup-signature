@@ -1,31 +1,89 @@
 html {
     position: relative;
     min-height: 100%;
+    scrollbar-gutter: stable;
+}
+
+html.es-overlay-scrollbars {
+    /* Overlay scrollbars do not reserve space with scrollbar-gutter: stable. */
+    --es-overlay-scrollbar-gutter: 6px;
+}
+
+html.es-overlay-scrollbars[data-overlayscrollbars-viewport] {
+    scrollbar-gutter: auto;
 }
 
 body {
-    margin-bottom: 40px;
-    width: 100%;
+    margin-bottom: 0;
+    width: calc(100% - var(--es-overlay-scrollbar-gutter, 0px));
     padding-right: 0 !important;
 }
 
-.es-nav-tools {
-    margin-left: 8px;
+
+/* The footer keeps its natural height; workspace pages use the remaining space. */
+body#es-id-page {
+    min-height: 100vh;
+    min-height: 100dvh;
 }
 
-body.es-signrequest-page #tools.es-tools {
-    position: sticky !important;
-    width: 100%;
-    max-width: 100%;
-    margin-top: -4px;
+body#es-id-page:has(#es-id-content.es-layout-viewport) {
+    height: 100vh;
+    height: 100dvh;
 }
+
+body#es-id-page > main {
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto;
+    min-height: 0;
+    min-width: 0;
+}
+
+body#es-id-page:has(#es-id-content.es-layout-viewport) > main {
+    flex: 1 1 auto;
+}
+
+body#es-id-page > main > .es-wrapper {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    width: 100%;
+}
+
+
+/* OverlayScrollbars must preserve Bootstrap's modal positioning. */
+.modal[data-overlayscrollbars-viewport],
+.offcanvas[data-overlayscrollbars-viewport] {
+    position: fixed !important;
+}
+
+@media (max-width: 575.98px) {
+    .offcanvas-sm[data-overlayscrollbars-viewport] {
+        position: fixed !important;
+    }
+}
+
+@media (max-width: 1199.98px) {
+    .offcanvas-xl[data-overlayscrollbars-viewport] {
+        position: fixed !important;
+    }
+}
+
+@media (max-width: 1399.98px) {
+    .offcanvas-xxl[data-overlayscrollbars-viewport] {
+        position: fixed !important;
+    }
+}
+
 
 body.es-signrequest-page {
     overflow-x: clip;
 }
 
-body.modal-open {
-    /*overflow: auto !important;*/
+body.user-settings-page {
+    overflow-y: hidden;
 }
 
 header {
@@ -33,21 +91,25 @@ header {
     padding-right: 0 !important;
 }
 
-#navbar {
+.es-overlay-scrollbars #es-id-header {
+    inset-inline-end: var(--es-overlay-scrollbar-gutter);
+}
+
+#es-id-navbar {
     height: 50px;
     padding: 0;
     padding-right: 5px;
 }
 
-#navbar-buttons .nav-item .btn {
+#es-id-navbar-buttons .nav-item .btn {
     display: flex;
     align-items: center;
     height: 42px; /* ou auto + min-height */
     line-height: 1;
     padding: 0.375rem 0.75rem;
 }
-#navbar-buttons .nav-item i {
-    font-size: 1.1rem;
+#es-id-navbar-buttons .nav-item i {
+    font-size: 1rem;
 }
 
 .navbar-brand {
@@ -65,11 +127,35 @@ header {
     height: 40px;
 }
 
-#user-infos {
+#es-id-user-infos {
     z-index: 10;
     right: 0;
-    margin-top:-3px;
-    margin-right: 5px;
+    margin-top: 4px;
+    margin-right: 4px;
+    width: min(25rem, calc(100% - 10px));
+    max-height: calc(100dvh - 55px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+
+#carouselSign {
+    width: 250px;
+    max-width: 100%;
+    height: 100px;
+    overflow: hidden;
+}
+
+#carouselSign .carousel-inner,
+#carouselSign .carousel-item {
+    height: 100px;
+}
+
+#carouselSign img {
+    display: block;
+    width: 100%;
+    height: 100px;
+    object-fit: contain;
 }
 
 #infos {
@@ -79,16 +165,14 @@ header {
     margin-top: 95px;
 }
 
-.wrapper,
+#es-id-mega-search-input-group {
+    height: 41px;
+}
+
 .es-wrapper {
     display: block;
 }
 
-#content {
-    height: calc(100vh - 130px);
-}
-
-.content,
 .es-content {
     width: calc(100vw - 275px);
     margin-top: 86px;
@@ -97,47 +181,117 @@ header {
     padding-right: 4px;
 }
 
-.main-content, .es-main-content {
-    padding-top: 92px;
-    height: calc(100vh - 38px);
-    min-width: 0;
+.es-page-layout {
+    --es-layout-top: 98px;
 }
 
-body.es-signrequest-page .es-main-content.es-signrequest-main-content {
-    box-sizing: border-box;
+/* The page container owns both the background and the available workspace. */
+#es-id-content.es-layout-viewport {
     min-height: 0;
+}
+
+.es-main-content {
+    box-sizing: border-box;
+    padding-top: var(--es-layout-top, 98px);
+    flex: 1 1 auto;
+    height: auto;
+    min-width: 0;
+    min-height: 0;
+}
+
+.es-layout-viewport.es-main-content {
     overflow: hidden;
 }
 
-body.es-signrequest-page .es-signrequest-main-content > #sidebar,
+.es-main-content > .flex-grow-1 {
+    min-width: 0;
+    min-height: 0;
+}
+
+/* Document pages grow with their content and use the browser's scrollbar. */
+#es-id-content.es-layout-document {
+    height: auto;
+    padding-top: 0;
+    margin-top: var(--es-layout-top);
+    min-height: 0;
+}
+
+/* OTP and mobile signing have a header but no separate breadcrumb. */
+#es-id-content.es-layout-header-only {
+    --es-layout-top: 50px;
+}
+
+body.es-signrequest-page .es-signrequest-main-content > #es-id-sidebar,
 body.es-signrequest-page .es-signrequest-main-content > .es-workspace {
     min-height: 0;
+}
+
+body.es-signrequest-page .es-signrequest-main-content.es-layout-viewport {
+    overflow: clip;
 }
 
 body.es-signrequest-page .es-signrequest-main-content > .es-workspace {
     height: auto;
 }
 
+body:has(#es-id-content.es-layout-viewport .es-main-content-admin) {
+    margin-bottom: 0;
+    overflow-y: hidden;
+}
+
+#es-id-content.es-layout-viewport:has(.es-main-content-admin) {
+    min-height: 0;
+}
+
 .es-main-content-admin {
-    height: calc(100vh - 172px) !important;
+    flex: 1 1 0;
+    min-height: 0;
+    overscroll-behavior-y: none;
 }
 
-.es-main-content-user-settings {
-    height: calc(100vh - 34px);
+#es-id-config-main #es-id-content,
+#es-id-config-main #es-id-main-panel {
+    overflow: clip;
 }
 
-.content-full,
-.es-content-full {
-    height: calc(100vh - 40px) !important
+#es-id-config-layout {
+    height: 100%;
+    min-height: 0;
 }
 
-.content-full-fixed,
-.es-content-full-fixed {
-    margin-left: 0;
-    margin-top: 86px;
+#es-id-config-sidebar {
+    max-height: 50dvh;
 }
 
-.content-fixed-breadcrumb,
+#es-id-config-shortcuts summary {
+    cursor: pointer;
+}
+
+#es-id-config-shortcuts details[open] > summary {
+    background-color: var(--bs-tertiary-bg);
+}
+
+#es-id-config-section-list .btn-outline-secondary {
+    --bs-btn-color: var(--bs-body-color);
+    --bs-btn-bg: var(--bs-tertiary-bg);
+    --bs-btn-border-color: var(--bs-border-color);
+}
+
+#es-id-config-sections {
+    min-width: 0;
+}
+
+#es-id-config-sections section:target {
+    outline: 2px solid var(--bs-primary-border-subtle);
+    outline-offset: -2px;
+}
+
+@media (min-width: 1200px) {
+    #es-id-config-sidebar {
+        max-height: 100%;
+    }
+}
+
 .es-content-fixed-breadcrumb {
     padding: 10px;
     width: calc(100vw - 76px);
@@ -145,7 +299,7 @@ body.es-signrequest-page .es-signrequest-main-content > .es-workspace {
     margin-top: 76px;
 }
 
-.th-fixed{
+.es-th-fixed{
     z-index: 1 !important;
 }
 
@@ -153,23 +307,56 @@ body.es-signrequest-page .es-signrequest-main-content > .es-workspace {
     margin-bottom: revert !important;
 }
 
-.table-fix-head {
+.es-table-fix-head {
     overflow-y: auto;
-    height: calc(100vh - 138px);
+    height: 100%;
 }
 
-.table-fix-head thead th {
+.es-table-fix-head thead th {
     z-index: 1;
     vertical-align: middle;
     position: sticky;
     top: 0;
 }
 
-.admin-list-table td.admin-list-actions-cell {
+.es-admin-list-table {
+    width: 100%;
+    table-layout: fixed;
+}
+
+.es-admin-list-table th,
+.es-admin-list-table td {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+}
+
+.table > thead > tr > th {
+    padding: .75rem .5rem;
+    vertical-align: middle;
+    border-bottom: 2px solid var(--bs-border-color);
+    font-size: clamp(.875rem, 1.2vw, 1rem);
+    font-weight: 500 !important;
+}
+
+.es-admin-list-table tbody > tr {
+    height: 6rem;
+}
+
+.es-admin-list-table tbody > tr > td {
+    white-space: nowrap;
+}
+
+.es-admin-list-steps {
+    height: 5rem;
+    white-space: normal;
+}
+
+.es-admin-list-table td.admin-list-actions-cell {
     overflow: visible;
 }
 
-.admin-list-table td.admin-list-actions-cell:has(.dropdown-menu.show) {
+.es-admin-list-table td.admin-list-actions-cell:has(.dropdown-menu.show) {
     position: relative;
     z-index: 3;
 }
@@ -186,76 +373,31 @@ body.es-signrequest-page .es-signrequest-main-content > .es-workspace {
     min-height: 0;
 }
 
-.es-table-list-content > .table-fix-head,
-.es-table-list-content > .card > .card-body > .table-fix-head {
+.es-table-list-content > .es-table-fix-head {
     flex: 1 1 auto;
     height: auto;
     min-height: 0;
 }
 
-.es-table-list-content > .card {
-    flex: 1 1 auto;
-    min-height: 0;
-}
-
-.es-table-list-content > .card > .card-body {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-}
-
-.es-table-list-layout > .table-fix-head {
+.es-table-list-layout > .es-table-fix-head {
     height: calc(100% - 1rem);
     min-height: 0;
 }
 
-.new-width {
-    width: calc(100vw - 270px);
-}
-
-.new-min-h {
-    min-height: 70vh;
-}
-
-.new-max-w {
-    width: calc(100vw - 280px);
-}
-
-.btn-grid-display {
-    position: absolute;
-    top: 55px;
-    right: 55px;
-    z-index: 1030;
-}
-
-.btn-grid-display2 {
-    top: 0px;
-    right: 55px;
-}
-
-.new-height {
-    height: calc(100vh - 120px) !important;
-    overflow-y: auto;
-}
-
-
-.es-signrequest-workspace-list {
-    margin-top: 42px;
-}
-
-.workspace,
 .es-workspace {
     margin-left: 0;
     width: 100%;
     max-width: 100%;
     min-width: 0;
     flex: 1 1 auto;
-    height: calc(100vh - 114px);
+    height: auto;
 }
 
 /* Prevent horizontal overflow on signrequest show layout (sidebar + workspace in flex row). */
-.es-signrequest-main-content > #sidebar {
-    flex: 0 0 300px;
+.es-signrequest-main-content > #es-id-sidebar {
+    --es-signrequest-sidebar-width: clamp(300px, 18.75rem, 360px);
+    flex: 0 0 var(--es-signrequest-sidebar-width);
+    max-width: var(--es-signrequest-sidebar-width);
 }
 
 .es-signrequest-main-content > .es-workspace {
@@ -265,52 +407,54 @@ body.es-signrequest-page .es-signrequest-main-content > .es-workspace {
     min-width: 0;
 }
 
-#workspace {
+#es-id-workspace-pdf {
     position: relative;
     overflow-y: scroll;
     /*margin-top: 12px;*/
     margin-bottom: 0;
-    padding: 5px;
+    padding: 1px;
 }
 
-.workspace-pdf,
+.es-overlay-scrollbars body.es-signrequest-page #es-id-workspace-pdf {
+    border-inline-end: var(--es-overlay-scrollbar-gutter) solid transparent !important;
+}
+
 .es-workspace-pdf {
     display: flex;
 }
 
-.workspace-sign,
 .es-workspace-sign {
     /*margin-top: 15px;*/
     width: 100%;
     display: flex;
 }
 
-#pdf {
+#es-id-pdf {
     display: flex;
     flex-direction: column;
     align-items: center;
     position: relative !important;
+    isolation: isolate;
     opacity: 1;
     cursor: default;
     padding-bottom: 1px;
 }
 
-#actionDiv {
+#es-id-action-div {
     position: relative;
     width: 100%;
     height: 600px;
 }
 
-.footer {
+.es-footer {
     width: 100%;
-    height: 38px;
-    line-height: 38px;
+    line-height: 1.4;
 }
 
-.cross-tools {
+.es-cross-tools {
     border: 1px solid var(--bs-secondary-bg-subtle);
-    left: 0px;
-    top: -46px;
+    left: -4px;
+    bottom: calc(100% + 8px);
     z-index: 10;
     user-select: none;
     -moz-user-select: none;
@@ -319,22 +463,19 @@ body.es-signrequest-page .es-signrequest-main-content > .es-workspace {
     -o-user-select: none;
 }
 
-.extra-tools {
-    right: -174px;
+.es-extra-tools {
+    left: calc(100% + 5px);
     top: -1px;
     position: absolute;
+    background-color: rgba(var(--bs-light-rgb), .8) !important;
 }
 
-.workflow-btn {
+.es-workflow-btn {
     height: 170px;
     z-index: 10;
 }
 
-.workflow-btn-perso {
-    height: 150px;
-}
-
-.div-scrollable {
+.es-div-scrollable {
     overflow-y: auto;
 }
 
@@ -342,49 +483,61 @@ body.es-signrequest-page .es-signrequest-main-content > .es-workspace {
     position: relative;
 }
 
-#sidebar {
+#es-id-sidebar {
     min-width: 300px;
     max-width: 300px;
     overflow-y: auto;
-    height: calc(100vh - 130px);
+    min-height: 0;
 }
 
-#sidebar.active {
+#es-id-sidebar.active {
     min-width: 60px;
     max-width: 60px;
 }
 
-.sidebar-mobile,
 .es-sidebar-mobile {
     display: block !important;
     width: 300px !important;
     max-width: 300px !important;
     position: absolute !important;
     top: 105px !important;
-    height: calc(100vh - 138px) !important;
+    height: calc(100vh - 152px) !important;
     z-index: 1 !important;
 }
 
-.fixed-action-btns, .es-fixed-action-btns {
+.es-fixed-action-btns {
     padding: 10px;
-    height: calc(100vh - 130px);
+    min-height: 0;
     overflow-y: auto;
 }
 
-.tools,
+.es-fixed-action-btns > :not(.os-scrollbar) {
+    flex-shrink: 0;
+}
+
 .es-tools {
     width: calc(100vw - 380px);
     z-index: 1029;
     position: absolute;
 }
 
-.tools-admin,
 .es-tools-admin {
     /*top: 128px;*/
     margin-top: 8px;
 }
 
-.second-tools,
+#es-id-document-zoom {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 30px;
+    width: 8%;
+}
+
+#es-id-page-indicator{
+    height: 30px;
+}
+
 .es-second-tools {
     margin-left: 38px !important;
     margin-top: 46px;
@@ -406,21 +559,17 @@ body.es-signrequest-page .es-signrequest-main-content > .es-workspace {
     overflow: hidden;
 }
 
-.es-signrequest-workspace-header.es-tabs-loading > li,
-.es-signrequest-workspace-header.es-tabs-calculating > li {
+.es-signrequest-workspace-header:is(.es-tabs-loading, .es-tabs-calculating) > li:not(.es-skeleton-tabs) {
     visibility: hidden;
 }
 
-.es-signrequest-workspace-header.es-tabs-loading::after,
-.es-signrequest-workspace-header.es-tabs-calculating::after {
-    content: "";
-    position: absolute;
-    inset: 6px 8px;
-    border-radius: 0.375rem;
-    background: linear-gradient(90deg, var(--color-rgba-248-249-250-09) 25%, var(--color-rgba-233-236-239-09) 37%, var(--color-rgba-248-249-250-09) 63%);
-    background-size: 400% 100%;
-    animation: placeholder-shimmer 1.2s ease-in-out infinite;
+.es-signrequest-workspace-header > li.es-skeleton-tabs {
+    display: none;
     pointer-events: none;
+}
+
+.es-signrequest-workspace-header:is(.es-tabs-loading, .es-tabs-calculating) > .es-skeleton-tabs {
+    display: flex;
 }
 
 .es-signrequest-tabs-dropdown {
@@ -467,7 +616,7 @@ body.es-signrequest-page .es-signrequest-main-content > .es-workspace {
     max-width: 100%;
 }
 
-.es-signrequest-workspace-header > li.file-tab .truncate {
+.es-signrequest-workspace-header > li.file-tab .es-truncate {
     flex: 1 1 auto;
     max-width: none;
 }
@@ -478,18 +627,17 @@ body.es-signrequest-page .es-signrequest-main-content > .es-workspace {
 
 .breadcrumb {
     padding: 0 !important;
-    padding-left: 15px !important;
 }
 
-.breadcrumb-nav,
 .es-breadcrumb-nav {
     top: 50px;
-    height: 42px;
+    height: 48px;
     position: fixed;
     width: 100%;
     z-index: 1029;
     display: flex;
     align-items: center;
+    font-size: .8rem;
 }
 
 .es-breadcrumb-nav .breadcrumb {
@@ -504,6 +652,7 @@ body.es-signrequest-page .es-signrequest-main-content > .es-workspace {
     display: flex;
     align-items: center;
     min-width: 0;
+    font-size: 1rem;
 }
 
 .es-breadcrumb-nav .breadcrumb-item > a,
@@ -513,9 +662,25 @@ body.es-signrequest-page .es-signrequest-main-content > .es-workspace {
     min-width: 0;
 }
 
+.es-breadcrumb-nav .breadcrumb-item:not(.active) > a {
+    height: 32px;
+    padding: .25rem .625rem;
+    border: var(--bs-border-width) solid transparent;
+    border-radius: var(--bs-border-radius);
+}
+
+.es-breadcrumb-nav .breadcrumb-item:not(.active) > a:hover,
+.es-breadcrumb-nav .breadcrumb-item:not(.active) > a:focus-visible {
+    border-color: var(--bs-secondary-border-subtle);
+}
+
 .es-breadcrumb-nav button,
 .es-nav-tools-breadcrumb button {
     align-self: center;
+}
+
+label[for="es-id-signbooks-display-mode-switch"] {
+    text-transform: none;
 }
 
 .es-breadcrumb-nav i,
@@ -525,11 +690,15 @@ body.es-signrequest-page .es-signrequest-main-content > .es-workspace {
     line-height: 1;
 }
 
+.es-breadcrumb-nav .fi-rr-chess-queen::before {
+    font-size: 1em;
+}
+
 .es-breadcrumb-sign {
     z-index: 1030;
 }
 
-.js-display-side-btn {
+.es-display-side-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -537,7 +706,7 @@ body.es-signrequest-page .es-signrequest-main-content > .es-workspace {
     margin-right: 0.5rem;
 }
 
-.js-display-side-btn::after {
+.es-display-side-btn::after {
     content: "";
     position: absolute;
     right: -0.3rem;
@@ -546,7 +715,11 @@ body.es-signrequest-page .es-signrequest-main-content > .es-workspace {
     background-color: var(--bs-secondary);
 }
 
-.js-display-side-btn i::before {
+#es-id-document-subnav-content-ws-tabs-mobile .es-display-side-btn::after {
+    content: none;
+}
+
+.es-display-side-btn i::before {
     font-size: 20px;
 }
 
@@ -564,22 +737,17 @@ body.es-signrequest-page .es-signrequest-main-content > .es-workspace {
     margin: 0 !important;
 }
 
-.sign-space {
+.es-sign-space {
     cursor: pointer !important;
     position: absolute;
-    z-index: 2 !important;
+    z-index: var(--es-document-overlay-z-index, 2) !important;
 }
 
-.sign-menu {
-    max-width: 150px;
-    position: fixed;
-}
-
-#sign-crop {
+#es-id-sign-crop {
     position: relative;
 }
 
-#signPad {
+#es-id-sign-pad {
     display:block;
     position: relative;
     width: 600px;
@@ -588,15 +756,9 @@ body.es-signrequest-page .es-signrequest-main-content > .es-workspace {
     margin: auto auto 50px;
 }
 
-.not-viewed-position {
+#es-id-pdf-progress-bar {
     position: fixed;
-    bottom: 50px;
-    right: 80px;
-}
-
-#pdf-progress-bar {
-    position: fixed;
-    bottom: 0;
+    top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
     width: 100%;
@@ -607,13 +769,15 @@ body.es-signrequest-page .es-signrequest-main-content > .es-workspace {
     padding: 1rem;
     z-index: 2000;
     opacity: 0;
-    transition: opacity 1s linear;
-    -webkit-transition: opacity 1s linear;
+    visibility: hidden;
+    transition: opacity .16s ease-out, visibility 0s linear .16s;
+    -webkit-transition: opacity .16s ease-out, visibility 0s linear .16s;
     pointer-events: none;
 }
 
-#pdf-progress-bar.es-progress-visible {
+#es-id-pdf-progress-bar.es-progress-visible {
     opacity: 1;
+    visibility: visible;
     transition: none !important;
     -webkit-transition: none !important;
 }
@@ -636,21 +800,13 @@ body.es-signrequest-page .es-signrequest-main-content > .es-workspace {
     color: var(--bs-dark);
 }
 
-#pdf-progress-bar .progress {
+#es-id-pdf-progress-bar .progress {
     height: 1.25rem;
     background-color: var(--bs-secondary-bg);
 }
 
-#pdf-progress-bar .progress-bar {
+#es-id-pdf-progress-bar .progress-bar {
     min-width: 3.5rem;
-}
-
-.pdf-alerts-btn {
-    height: 33px;
-    left: 304px;
-    top: 94px;
-    position: fixed;
-    z-index: 9999;
 }
 
 .bs-stepper-bottom {
@@ -659,25 +815,287 @@ body.es-signrequest-page .es-signrequest-main-content > .es-workspace {
     width: 100%;
 }
 
-.favorite-icon {
-    margin-top: 8px;
-    margin-left: 8px;
-    text-align: end;
+.es-favorite-icon {
+    z-index: 10;
+    margin-top: -120px;
+    margin-left: 85px;
     position: absolute;
 }
 
-#mega-result {
-    height: 500px;
+.es-favorite-icon i {
     display: block;
-    /*margin-top: 30px;*/
+    height: 20px;
     position: relative;
-    width: 100% !important;
+    font-size: 20px;
+    /* top: 0px; */
+    margin: 2px !important;
 }
 
-#mega-result .modal-dialog {
-    max-width:100%
+.es-home-page .es-home-documents-table {
+    table-layout: fixed;
+    width: 100%;
 }
 
-.global-button {
+.es-home-document-tools-column {
+    width: 80px;
+}
+
+.es-home-document-actions-column {
+    width: 96px;
+}
+
+.es-home-document-child-title {
+    max-width: 250px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.es-home-page .es-home-documents-table .es-home-document-name-column {
+    width: auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.es-home-page .es-home-documents-table .es-home-document-creator-column {
+    width: clamp(110px, 16vw, 180px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.es-home-page .es-home-documents-table .es-home-document-circuit-column {
+    width: 20%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.es-home-page .es-home-documents-table .es-home-document-sign-type-column {
+    width: 180px;
+}
+
+#es-id-mega-search-container {
+    max-height: min(640px, calc(100vh - 160px));
+    max-height: min(640px, var(--es-search-available-height, calc(100dvh - 160px)));
+    font-size: 1rem;
+}
+
+#es-id-search-panel-scroll {
+    overscroll-behavior: contain;
+}
+
+#es-id-mega-search-container .es-badge-status i::before {
+    font-size: inherit;
+}
+
+#es-id-mega-result-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: 1fr;
+}
+
+/* Home search participates in document flow instead of using a fixed breadcrumb. */
+.es-home-page #es-id-home-wrapper {
+    padding-top: 50px;
+    min-height: 0;
+}
+
+.es-home-page #es-id-breadcrumb {
+    position: relative;
+    top: auto;
+    height: auto;
+}
+
+.es-home-page #es-id-content.es-layout-document {
+    --es-layout-top: 0px;
+    min-height: 0;
+}
+
+.es-home-page #es-id-content.es-search-open {
+    position: relative;
+    isolation: isolate;
+}
+
+.es-home-page #es-id-content.es-search-open::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1028;
+    background-color: rgba(var(--bs-black-rgb), 0.5);
+}
+
+.es-global-button {
     width: 200px;
+}
+
+/* The capsule stays beside the toolbar; the conversation opens below it. */
+#es-id-message-panel,
+#es-id-comment-div {
+    --es-message-accent: #0b6155;
+}
+
+#es-id-message-panel {
+    position: absolute;
+    top: var(--es-message-capsule-top, calc(var(--es-document-tools-top, 23px) - 20px));
+    left: .5rem;
+    width: min(var(--es-message-capsule-width, 12.5rem), calc(100% - 1rem));
+    z-index: 1030;
+}
+
+#es-id-workspace > #es-id-message-panel {
+    position: relative;
+    top: auto;
+    left: auto;
+    margin: .25rem .5rem;
+}
+
+#es-id-message-header-toggle {
+    height: 40px;
+}
+
+#es-id-message-body {
+    position: absolute;
+    top: calc(100% + .4rem);
+    left: 0;
+    width: min(22rem, var(--es-message-available-width, calc(100vw - 1rem)));
+    height: var(--es-message-available-height, calc(100dvh - 14rem));
+    background: rgba(var(--bs-body-bg-rgb), .75);
+}
+
+#es-id-message-body.show {
+    display: flex;
+    flex-direction: column;
+}
+
+#es-id-message-window-header,
+#es-id-comment-header {
+    background: var(--es-message-accent);
+}
+
+#es-id-message-scroll {
+    min-height: 0;
+    background: rgba(var(--bs-secondary-bg-rgb), .75);
+}
+
+#es-id-message-list {
+    gap: .85rem !important;
+}
+
+#es-id-message-compose,
+#es-id-comment-compose {
+    background: #f1f3f5;
+}
+
+#es-id-message-text {
+    min-width: 0;
+    max-height: 6rem;
+    resize: none;
+    scrollbar-width: none;
+}
+
+#es-id-message-text::-webkit-scrollbar {
+    display: none;
+}
+
+#es-id-message-send,
+#es-id-save-comment-button {
+    width: 2.5rem;
+    height: 2.5rem;
+}
+
+#es-id-postit-comment {
+    min-width: 0;
+    max-height: 12rem;
+    resize: vertical;
+}
+
+.es-message {
+    width: 90%;
+    background: var(--bs-white);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
+}
+
+.es-message-text {
+    white-space: pre-wrap;
+}
+
+.es-message[data-page-number] {
+    cursor: pointer;
+}
+
+.es-message[data-own="true"] {
+    align-self: flex-end;
+    border-top-right-radius: .25rem !important;
+    background: #dcf8c6;
+}
+
+.es-message[data-own="false"] {
+    align-self: flex-start;
+    border-top-left-radius: .25rem !important;
+}
+
+.es-message[data-message-type="refusal"] {
+    background: var(--bs-danger-bg-subtle);
+    color: var(--bs-danger-text-emphasis);
+    border: 1px solid var(--bs-danger-border-subtle);
+}
+
+.es-message[data-message-type="expiration"] {
+    background: var(--bs-warning-bg-subtle);
+    color: var(--bs-warning-text-emphasis);
+    border: 1px solid var(--bs-warning-border-subtle);
+}
+
+.es-message:is([data-message-type="refusal"], [data-message-type="expiration"]) :is(.text-success, .text-secondary) {
+    color: inherit !important;
+}
+
+.es-message[data-message-type="refusal"] .badge {
+    background: var(--bs-danger) !important;
+    color: var(--bs-white) !important;
+}
+
+.es-message[data-message-type="expiration"] .badge {
+    background: var(--bs-warning) !important;
+    color: var(--bs-black) !important;
+}
+
+#es-id-message-arrival-dot {
+    width: .6rem;
+    height: .6rem;
+    top: -.35rem;
+    right: -.35rem;
+    background: #00b894;
+    box-shadow: 0 0 0 2px var(--bs-white);
+    animation: es-message-arrival 1.5s ease-in-out infinite;
+}
+
+@keyframes es-message-arrival {
+    50% { opacity: .35; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #es-id-message-arrival-dot { animation: none; }
+}
+
+#es-id-home-documents-table-container {
+    container-type: inline-size;
+}
+
+.es-home-document-sign-type-column {
+    display: none;
+}
+
+@container (min-width: 1000px) {
+    .es-home-document-sign-type-column {
+        display: table-cell;
+    }
+}
+
+.es-id-recipients-emails-external-users {
+    margin-top: 0.5rem;
+}
+
+.es-sign-textpart-prefill {
+    margin-top: 4px;
 }

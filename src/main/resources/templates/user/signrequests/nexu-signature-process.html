@@ -1,22 +1,31 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-public}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <!--/*@thymesVar id="globalProperties" type="org.esupportail.esupsignature.config.GlobalProperties"*/-->
-<head th:replace="~{fragments/head-lite :: head}"></head>
+<head>
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
+    <meta name="_csrf_parameter" th:content="${_csrf.parameterName}">
+</head>
 <body>
-<header th:replace="~{fragments/nav-empty :: nav-empty}"></header>
-<main role="main">
-    <nav id="breadcrumb" aria-label="breadcrumb" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase">
-        <ol id="breadcrumb-ol" class="breadcrumb">
+<main layout:fragment="page-main" role="main">
+    <nav id="es-id-breadcrumb" th:aria-label="#{common.navigation.breadcrumb}" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase ps-2">
+        <ol id="es-id-breadcrumb-ol" class="breadcrumb">
             <li class="breadcrumb-item es-breadcrumb-title active"><i class="fi fi-rr-file-signature"></i>&nbsp;Signature eIDAS</li>
         </ol>
     </nav>
-    <div id="content" class="es-content-full-fixed d-flex flex-column align-content-center gap-1 gap-xxl-3">
+    <th:block layout:replace="~{fragments/layout/content :: document(contentClasses='flex-column align-content-center gap-1 gap-xxl-3')}">
+<div layout:fragment="content">
         <div class="col-12 col-xl-10 mx-auto p-2">
             <div th:replace="~{user/signrequests/includes/modals/nexu-process-content :: content}"></div>
         </div>
     </div>
+</th:block>
 </main>
+<th:block layout:fragment="page-footer">
+    <footer th:replace="~{fragments/layout/footer :: footer}"></footer>
+</th:block>
+<th:block layout:fragment="page-scripts">
 <script type="module" th:src="'/js/modules/bootstrap/NexuSignatureProcessBootstrap.js?version=' + ${versionApp}"></script>
-<footer th:replace="~{fragments/footer :: footer}"></footer>
+</th:block>
 </body>
 </html>

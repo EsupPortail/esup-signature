@@ -18,37 +18,47 @@ function parseJsonTextarea(id, fallback) {
     }
 }
 
+function releaseWorkspaceTabsLoadingState() {
+    document.querySelectorAll('.es-signrequest-workspace-header').forEach(tabs => {
+        tabs.classList.remove('es-tabs-loading', 'es-tabs-calculating');
+    });
+}
+
 const csrf = {
     headerName: metaContent("_csrf_header"),
     parameterName: metaContent("_csrf_parameter"),
     token: metaContent("_csrf")
 };
-const favoriteSignRequestParamsElement = document.getElementById("favorite-signrequest-params-json");
+const favoriteSignRequestParamsElement = document.getElementById("es-id-favorite-signrequest-params-json");
 
 if (favoriteSignRequestParamsElement) {
-const signRequestProfilePath = document.body.dataset.esupSignrequestProfilePath || "user";
-const signRequestId = document.body.dataset.esupSignrequestId || "0";
-const favoriteSignRequestParamsJson = favoriteSignRequestParamsElement.value || "{}";
-const signatureUiConfig = parseJsonTextarea("signature-ui-config-json", null);
-const signRequestFrontUrl = `/${signRequestProfilePath}/signrequests/${signRequestId}/front`;
+    const signRequestProfilePath = document.body.dataset.esupSignrequestProfilePath || "user";
+    const signRequestId = document.body.dataset.esupSignrequestId || "0";
+    const favoriteSignRequestParamsJson = favoriteSignRequestParamsElement.value || "{}";
+    const signatureUiConfig = parseJsonTextarea("es-id-signature-ui-config-json", null);
+    const signRequestFrontUrl = `/${signRequestProfilePath}/signrequests/${signRequestId}/front`;
 
-sessionStorage.setItem("favoriteSignRequestParams", favoriteSignRequestParamsJson);
+    sessionStorage.setItem("favoriteSignRequestParams", favoriteSignRequestParamsJson);
+    sessionStorage.setItem("defaultSignatureParams", JSON.stringify(parseJsonTextarea("es-id-default-signature-params-json", null)));
 
-fetch(signRequestFrontUrl, {
-    cache: "no-store",
-    headers: {
-        "Accept": "application/json"
-    }
-})
-    .then(async response => {
+    try {
+        const response = await fetch(signRequestFrontUrl, {
+            cache: "no-store",
+            headers: {
+                "Accept": "application/json"
+            }
+        });
         if (!response.ok) {
             throw new Error("HTTP " + response.status);
         }
-        return response.json();
-    })
-    .then(data => new SignUi(SignUiFrontDto.from(data), csrf, signatureUiConfig))
-    .catch(error => {
+        const data = await response.json();
+        new SignUi(SignUiFrontDto.from(data), csrf, signatureUiConfig);
+    } catch (error) {
         console.error("Impossible de charger le bootstrap front de signature", error);
-        bootbox.alert("Impossible de charger l’interface de signature.");
-    });
+        esupDialog.alert({dialogType: 'error', message: globalThis.esupMessage('dialog.message.signatureUiFailed')});
+    } finally {
+        releaseWorkspaceTabsLoadingState();
+    }
+} else {
+    releaseWorkspaceTabsLoadingState();
 }

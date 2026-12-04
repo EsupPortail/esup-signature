@@ -1,101 +1,123 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" lang="fr">
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
 <!--/*@thymesVar id="showSignRequest" type="org.esupportail.esupsignature.dto.page.user.signrequest.ShowSignRequestDto"*/-->
 <!--/*@thymesVar id="signRequestFull" type="org.esupportail.esupsignature.dto.page.user.signrequest.SignRequestFullDto"*/-->
 <!--/*@thymesVar id="signRequestLight" type="org.esupportail.esupsignature.dto.page.user.signrequest.ShowSignRequestDto.SignRequestLightDto"*/-->
 <!--/*@thymesVar id="globalProperties" type="org.esupportail.esupsignature.config.GlobalProperties"*/-->
-<div id="stepscard" th:fragment="stepscard">
-    <div class="m-1">
+    <div id="stepscard" th:fragment="stepscard">
         <th:block th:if="${showSignRequest.steps != null}">
             <div class="steps-vertical">
                 <!-- Document original -->
                 <th:block th:if="${!signRequestFull.hasDocumentsHistory && showSignRequest.steps.size() > 0}">
-                    <div class="step-vertical doc">
-                        <div class="step-vertical-icon">
+                    <div class="es-step-vertical doc">
+                        <div class="es-step-vertical-icon">
                             <i th:if="${signRequestLight.clonedFromId == null}" class="fi fi-rr-document"></i>
                             <i th:if="${signRequestLight.clonedFromId != null}" class="fi fi-rr-clone"></i>
                         </div>
-                        <div class="step-vertical-content bg-light p-1 rounded d-flex align-items-center justify-content-between">
-                            <th:block th:if="${signRequestLight.clonedFromId == null}">
-                                <b>Document original</b>
-                            </th:block>
-                            <a th:if="${signRequestLight.clonedFromId != null}"
-                               class="fw-bold text-decoration-none"
-                               th:href="'/user/signrequests/' + ${signRequestLight.clonedFromId}">
-                                <i class="fi fi-rr-link"></i> Demande d'origine
-                            </a>
-                            <div class="wv-100 dropdown float-end">
-                                <button class="btn btn-sm btn-transparent text-dark border-secondary-subtle"
-                                        type="button"
-                                        data-bs-toggle="dropdown"
-                                        data-bs-popper="static"
-                                        aria-haspopup="true"
-                                        aria-expanded="false">
-                                    <i class="fi fi-rr-menu-dots"></i>
-                                </button>
+                        <div class="es-step-vertical-content p-2">
+                            <div class="d-flex align-items-center justify-content-between">
+                                <th:block th:if="${signRequestLight.clonedFromId == null}">
+                                    <b th:text="#{stepsCard.originalDocument}"></b>
+                                </th:block>
+                                <a th:if="${signRequestLight.clonedFromId != null}"
+                                   class="fw-bold text-decoration-none"
+                                   th:href="'/user/signrequests/' + ${signRequestLight.clonedFromId}">
+                                    <i class="fi fi-rr-link"></i> <span th:text="#{stepsCard.originalRequest}"></span>
+                                </a>
+                                <div class="wv-100 dropdown float-end">
+                                    <button id="es-original-document-dropdown"
+                                            th:title="#{common.label.actions}"
+                                            th:aria-label="#{common.label.actions}"
+                                            class="btn btn-sm es-btn-transparent text-dark"
+                                            type="button"
+                                            data-bs-toggle="dropdown"
+                                            data-bs-popper="static"
+                                            aria-haspopup="true"
+                                            aria-expanded="false">
+                                        <i class="fi fi-rr-menu-dots"></i>
+                                    </button>
 
-                                <ul class="dropdown-menu dropdown-menu-end p-1"  style="width:292px; text-wrap: auto; overflow: clip;">
-                                    <th:block th:if="${!signRequestFull.hasDocumentsHistory}">
-                                        <li th:if="${signRequestLight.createBy.eppn == userEppn}">
-                                            <a tabindex="1" class="display-layer-btn d-flex align-items-center btn btn-transparent text-dark w-100 text-left"
-                                               th:href="'/ws-secure/global/get-original-file/' + ${signRequestLight.id}" target="_blank" style="font-weight: revert; font-size: revert;">
-                                                <i class="fi fi-rr-progress-download"></i> Télécharger l'original
-                                            </a>
-                                        </li>
-                                        <th:block th:if="${signRequestLight.clonedFromId == null}">
-                                            <li>
-                                                <button class="display-layer-btn d-flex align-items-center btn btn-transparent text-dark w-100 text-left"
-                                                        data-step="0">
-                                                    <i class="fi fi-rr-land-layer-location"></i> Voir le document à cette étape
-                                                </button>
+                                    <ul class="dropdown-menu dropdown-menu-end p-1"  style="width:292px; text-wrap: auto; overflow: clip;">
+                                        <th:block th:if="${!signRequestFull.hasDocumentsHistory}">
+                                            <li th:if="${signRequestLight.createBy.eppn == userEppn}">
+                                                <a tabindex="1" class="display-layer-btn d-flex align-items-center btn es-btn-transparent text-dark w-100 text-left"
+                                                   th:href="'/ws-secure/global/get-original-file/' + ${signRequestLight.id}" target="_blank" style="font-weight: revert; font-size: revert;">
+                                                    <i class="fi fi-rr-progress-download"></i> <span th:text="#{stepsCard.downloadOriginal}"></span>
+                                                </a>
+                                            </li>
+                                            <th:block th:if="${signRequestLight.clonedFromId == null}">
+                                                <li>
+                                                    <button class="display-layer-btn d-flex align-items-center btn es-btn-transparent text-dark w-100 text-left"
+                                                            data-step="0">
+                                                        <i class="fi fi-rr-land-layer-location"></i> <span th:text="#{stepsCard.viewAtStep}"></span>
+                                                    </button>
+                                                </li>
+                                            </th:block>
+                                            <li th:if="${signRequestLight.clonedFromId != null}">
+                                                <a class="d-flex align-items-center btn es-btn-transparent text-dark w-100 text-left"
+                                                   th:href="'/user/signrequests/' + ${signRequestLight.clonedFromId}">
+                                                    <i class="fi fi-rr-link"></i> <span th:text="#{stepsCard.viewOriginalRequest}"></span>
+                                                </a>
                                             </li>
                                         </th:block>
-                                        <li th:if="${signRequestLight.clonedFromId != null}">
-                                            <a class="d-flex align-items-center btn btn-transparent text-dark w-100 text-left"
-                                               th:href="'/user/signrequests/' + ${signRequestLight.clonedFromId}">
-                                                <i class="fi fi-rr-link"></i> Voir la demande d'origine
-                                            </a>
-                                        </li>
-                                    </th:block>
-                                    <th:block th:unless="${!signRequestFull.hasDocumentsHistory}">
+                                        <th:block th:if="${signRequestFull.hasDocumentsHistory && showSignRequest.workflow.downloadAllowed}">
+                                            <li>
+                                                <a class="d-flex align-items-center btn es-btn-transparent text-dark w-100 text-left"
+                                                   th:href="@{'/ws-secure/global/get-documents-history/' + ${signRequestLight.id} + '/documents/' + ${iterator.index}}"
+                                                   th:title="#{stepsCard.retrieveSignedDocument}">
+                                                    <i class="fi fi-rr-download"></i> <span th:text="#{common.action.download}"></span>
+                                                </a>
+                                            </li>
+                                        </th:block>
+                                        <th:block th:if="${signRequestFull.updateAllowed  && signRequestFull.currentStepNumber == 1 && (signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).draft  || signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).pending)}">
                                         <li>
-                                            <a class="d-flex align-items-center btn btn-transparent text-dark w-100 text-left"
-                                               th:href="@{'/ws-secure/global/get-documents-history/' + ${signRequestLight.id} + '/documents/' + ${iterator.index}}"
-                                               title="Récupérer le document signé à cette étape">
-                                                <i class="fi fi-rr-download"></i> Télécharger
-                                            </a>
+                                            <button class="d-flex align-items-center btn es-btn-transparent text-dark w-100 text-left"
+                                                    type="button"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#es-id-add-step"
+                                                    data-step-number="0">
+                                                <i class="fi fi-rr-plus-small"></i> <span th:text="#{stepsCard.addStepAtBeginning}"></span>
+                                            </button>
                                         </li>
-                                    </th:block>
-                                    <th:block th:if="${signRequestFull.updateAllowed  && signRequestFull.currentStepNumber == 1 && (signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).draft  || signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).pending)}">
-                                    <li>
-                                        <button class="d-flex align-items-center btn btn-transparent text-dark w-100 text-left"
-                                                type="button"
-                                                data-bs-toggle="modal"
-                                                data-bs-target="#addStep"
-                                                data-step-number="0">
-                                            <i class="fi fi-rr-plus-small"></i> Ajouter une étape au début
-                                        </button>
-                                    </li>
-                                    </th:block>
-                                </ul>
+                                        </th:block>
+                                    </ul>
+                                </div>
                             </div>
+                            <th:block th:if="${!showSignRequest.originalSignatures.isEmpty()}">
+                                <p id="es-id-original-signatures-label" class="small fw-semibold text-secondary mb-1" th:text="#{stepsCard.existingSignatures}"></p>
+                                <ul id="es-id-original-signatures" class="es-step-recipients list-unstyled d-flex flex-column gap-2 mb-0" aria-labelledby="es-id-original-signatures-label">
+                                    <li class="d-flex align-items-center gap-2 rounded border bg-body-tertiary p-2" th:each="signature : ${showSignRequest.originalSignatures}"
+                                        th:attr="data-signature-id=${signature.type == 'SIMPLE' ? signature.identifier : null}">
+                                        <span class="es-recipient-status text-nowrap text-secondary-emphasis">
+                                            <span th:insert="~{fragments/signatures/sign-level :: signature(${signature})}" th:with="compactLevel=true"></span>
+                                        </span>
+                                        <span class="recipient-name flex-grow-1" th:data-signature-id="${signature.identifier}">
+                                            <span th:if="${!#strings.isEmpty(signature.signer)}" th:text="${signature.signer}" th:title="${signature.email}"></span>
+                                            <span th:if="${#strings.isEmpty(signature.signer)}" th:text="#{validation.signature.unknownSigner}"></span>
+                                            <br th:if="${signature.date != null}"/>
+                                            <span th:if="${signature.date != null}" class="small bg-primary-subtle pe-1 ps-1"
+                                                  th:text="${#dates.format(signature.date, 'dd/MM/yyyy HH:mm')}"></span>
+                                        </span>
+                                    </li>
+                                </ul>
+                            </th:block>
                         </div>
                     </div>
                 </th:block>
 
                 <!-- Message si circuit non démarré -->
                 <th:block th:if="${showSignRequest.steps.size() == 0}">
-                    <div class="step-vertical">
-                        <div class="step-vertical-content bg-light p-1 rounded">
-                            <p class="text-muted">Le circuit n’est pas démarré</p>
+                    <div class="es-step-vertical">
+                        <div class="es-step-vertical-content p-2">
+                            <p class="text-muted" th:text="#{stepsCard.workflowNotStarted}"></p>
                             <button th:if="${signRequestFull.updateAllowed  && (signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).draft  || signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).pending)}"
                                     class="btn btn-sm btn-outline-primary"
                                     type="button"
                                     data-bs-toggle="modal"
-                                    data-bs-target="#addStep"
+                                    data-bs-target="#es-id-add-step"
                                     data-step-number="0"
-                                    title="Ajouter la première étape">
-                                <i class="fi fi-rr-plus-small"></i> Ajouter la première étape
+                                    th:title="#{stepsCard.addFirstStep}">
+                                <i class="fi fi-rr-plus-small"></i> <span th:text="#{stepsCard.addFirstStep}"></span>
                             </button>
                         </div>
                     </div>
@@ -105,11 +127,13 @@
                 <th:block th:each="liveWorkflowStep, iterator : ${showSignRequest.steps}">
                     <th:block th:with="stepNumber=${iterator.index + 1},
                                     isNextCompleted=${stepNumber + 1 < signRequestFull.currentStepNumber},
-                                    isCompleted=${stepNumber < signRequestFull.currentStepNumber},
+                                    isExpired=${signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).expired || showSignRequest.signBookLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).expired},
+                                    isRefused=${(signRequestLight.status != null && signRequestLight.status.isRefusedOrExpired()) || (showSignRequest.signBookLight.status != null && showSignRequest.signBookLight.status.isRefusedOrExpired())},
+                                    hasRefusedAction=${showSignRequest.recipientActions != null && liveWorkflowStep.recipients != null && !liveWorkflowStep.recipients.?[#vars.showSignRequest.recipientActions.get(#this.id)?.actionType == T(org.esupportail.esupsignature.entity.enums.ActionType).refused].isEmpty()},
+                                    isCompleted=${isRefused ? liveWorkflowStep.isCompletedForSignRequest(showSignRequest.recipientActions) : stepNumber < signRequestFull.currentStepNumber},
                                     isCurrent=${stepNumber == signRequestFull.currentStepNumber},
-                                    isPending=${signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).pending},
-                                    isRefused=${signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).refused},
-                                    isDraft=${signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).draft},
+                                    isPending=${!isRefused && signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).pending},
+                                    isDraft=${!isRefused && signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).draft},
                                     isEditableStatus=${isDraft || isPending},
                                     isWorkflowFinished=${showSignRequest.signBookLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).completed
                                          || showSignRequest.signBookLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).exported
@@ -121,20 +145,21 @@
                         <div th:id="'liveStep-' + ${stepNumber}"
                             class="toggle-layer-div"
                             th:data-step="${stepNumber}"
-                            th:classappend="'step-vertical'
+                            th:data-layer-id="'layer_' + ${liveWorkflowStep.id}"
+                            th:classappend="'es-step-vertical'
                                 + ${(!isAutoSignFailed && (isCompleted  || (isCurrent  && !isPending  && !isRefused  && !isDraft))) ? ' complete' : ''}
                                 + ${(!isAutoSignFailed && isCurrent  && isPending  && !isRefused  && !isDraft) ? ' active' : ''}
-                                + ${((isCurrent  && isRefused) || isAutoSignFailed) ? ' refused' : ''}">
+                                + ${(((isCurrent || hasRefusedAction) && isRefused && !isCompleted) || isAutoSignFailed) ? ' refused' : ''}">
 
                             <!-- Icône -->
-                            <div class="step-vertical-icon">
+                            <div class="es-step-vertical-icon">
                                 <!-- Étape à venir -->
-                                <th:block th:if="${stepNumber > signRequestFull.currentStepNumber  || isDraft}">
+                                <th:block th:if="${(stepNumber > signRequestFull.currentStepNumber && !isCompleted && !hasRefusedAction) || isDraft}">
                                     <i th:class="${isAutoSign ? 'fi fi-rr-cloud-gear-automation' : 'fi fi-rr-pending'}"></i>
                                 </th:block>
 
                                 <!-- Étape en cours -->
-                                <th:block th:if="${isCurrent}">
+                                <th:block th:if="${(isCurrent || hasRefusedAction) && !isCompleted}">
                                     <i th:if="${isPending && !isAutoSignFailed}" class="fi fi-rr-duration-alt"></i>
                                     <i th:if="${isRefused || isAutoSignFailed}" class="fi fi-rr-cross-small"></i>
                                     <i th:if="${!isPending  && !isRefused  && !isDraft  && !isWorkflowFinished  && !isAutoSignFailed && !isAutoSign}" class="fi fi-rr-attribution-pencil"></i>
@@ -143,42 +168,38 @@
 
                                 <!-- Étape complétée -->
                                 <th:block th:if="${isCompleted  || (isCurrent  && isWorkflowFinished)}">
-                                    <i th:if="${(!isRefused  && !isAutoSign)  || isCompleted}" class="fi fi-rr-check"></i>
-                                    <i th:if="${!isRefused  && isAutoSign}" class="fi fi-rr-cloud-gear-automation"></i>
+                                    <i th:if="${!isRefused  || isCompleted}" class="fi fi-rr-check"></i>
                                     <i th:if="${isRefused && !isCompleted}" class="fi fi-rr-cross-small"></i>
                                 </th:block>
                             </div>
 
                             <!-- Contenu -->
-                            <div class="step-vertical-content bg-light p-1 rounded">
-                                <div class="d-flex flex-column">
-                                    <div class="d-flex justify-content-between align-items-start gap-2">
-                                        <div class="d-flex flex-wrap align-items-center gap-2">
-                                            <b th:text="#{'signbook.signtype.' + ${liveWorkflowStep.signType}}"></b>
-                                            <span th:replace="~{user/signrequests/cards/levelcard :: levelcard(liveWorkflowStep=${liveWorkflowStep})}"></span>
-                                        </div>
-
-                                        <!-- Indicateurs -->
-                                        <div class="step-indicators">
-                                            <small th:if="${isAutoSign && liveWorkflowStep.autoSignStatus == null}"
-                                                   class="badge bg-info"
-                                                   th:text="#{autosign.status.pending}"></small>
-                                            <small th:if="${isAutoSign && liveWorkflowStep.autoSignStatus == true}"
-                                                   class="badge bg-success"
-                                                   th:text="#{autosign.status.success}"></small>
-                                            <small th:if="${isAutoSign && liveWorkflowStep.autoSignStatus == false}"
-                                                   class="badge bg-danger"
-                                                   th:text="#{autosign.status.failed}"></small>
-                                            <span th:if="${liveWorkflowStep.recipients.size() > 1}" th:unless="${liveWorkflowStep.allSignToComplete}" title="Une signature suffit" class="step-indicator">
-                                        <i class="fi fi-rr-users-slash"></i>
-                                    </span>
-                                            <span th:if="${liveWorkflowStep.allSignToComplete}" title="Tous les participants doivent signer" class="step-indicator">
-                                        <i class="fi fi-rr-users-alt"></i>
-                                    </span>
-                                            <span th:if="${liveWorkflowStep.repeatable}" title="Étape infinie" class="step-indicator">
-                                        <i class="fi fi-rr-infinite-cycle"></i>
-                                    </span>
-                                        </div>
+                            <div class="es-step-vertical-content p-2">
+                                <div class="d-flex flex-column mb-1">
+                                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2"
+                                         th:with="stepSignatures=${showSignRequest.signatureEvidences.?[stepNumber != null && stepNumber == #vars.stepNumber]},
+                                                  stepSignLevels=${stepSignatures.![(signLevel == 'simple' || signLevel == 'advanced' || signLevel == 'qualified') ? signLevel : (signatureId != null ? 'digital' : null)]},
+                                                  effectiveSignLevels=${#sets.toSet(stepSignLevels.?[#this != null])},
+                                                  showEffectiveLevels=${!isAutoSignFailed && (isCompleted || (isCurrent && isWorkflowFinished)) && liveWorkflowStep.signType == T(org.esupportail.esupsignature.entity.enums.SignType).signature && !effectiveSignLevels.isEmpty()}">
+                                        <b th:text="#{'signbook.signtype.' + ${liveWorkflowStep.signType}}"></b>
+                                        <th:block th:if="${showEffectiveLevels && recipientAction == null}" th:each="effectiveSignLevel : ${effectiveSignLevels}">
+                                            <span th:replace="~{user/signrequests/cards/levelcard :: levelcard(liveWorkflowStep=${liveWorkflowStep}, effectiveSignLevel=${effectiveSignLevel}, signatureCompleted=true, compactSignLevel=true)}"></span>
+                                        </th:block>
+                                        <th:block th:if="${!showEffectiveLevels || recipientAction != null}">
+                                            <th:block th:if="${liveWorkflowStep.signType == T(org.esupportail.esupsignature.entity.enums.SignType).signature}">
+                                                <span class="es-step-level-bound border bg-light rounded-1 ps-1 d-inline-flex align-items-center gap-1" th:title="#{fastSign.minimumLevel}" th:aria-label="#{fastSign.minimumLevel}">
+                                                    <small th:text="#{fastSign.minimumLevelShort}"></small>
+                                                    <span th:replace="~{user/signrequests/cards/levelcard :: levelcard(liveWorkflowStep=${liveWorkflowStep}, effectiveSignLevel=${liveWorkflowStep.minSignLevel.name()}, compactSignLevel=true)}"></span>
+                                                </span>
+                                                <span class="es-step-level-bound border bg-light rounded-1 ps-1 d-inline-flex align-items-center gap-1" th:title="#{fastSign.maximumLevel}" th:aria-label="#{fastSign.maximumLevel}">
+                                                    <small th:text="#{fastSign.maximumLevelShort}"></small>
+                                                    <span th:replace="~{user/signrequests/cards/levelcard :: levelcard(liveWorkflowStep=${liveWorkflowStep}, effectiveSignLevel=${liveWorkflowStep.maxSignLevel.name()}, compactSignLevel=true)}"></span>
+                                                </span>
+                                            </th:block>
+                                            <th:block th:unless="${liveWorkflowStep.signType == T(org.esupportail.esupsignature.entity.enums.SignType).signature}">
+                                                <span th:replace="~{user/signrequests/cards/levelcard :: levelcard(liveWorkflowStep=${liveWorkflowStep})}"></span>
+                                            </th:block>
+                                        </th:block>
                                     </div>
 
                                     <!-- Description -->
@@ -188,10 +209,13 @@
 
                                     <!-- Destinataires (si pas automatique) -->
                                     <th:block th:if="${!isAutoSign}">
-                                        <table class="table table-sm table-borderless step-recipients">
+                                        <ul class="es-step-recipients list-unstyled d-flex flex-column gap-1 mt-2 mb-0">
                                             <th:block th:each="recipient : ${liveWorkflowStep.recipients}" th:with="recipientAction=${showSignRequest.recipientActions.get(recipient.id)}">
-                                                <tr>
-                                                    <td class="recipient-name bg-light w-100">
+                                                <li class="es-recipient-layer d-flex align-items-center gap-2 rounded border bg-body-tertiary p-1 flex-wrap"
+                                                    th:data-recipient-id="${recipient.id}"
+                                                    th:data-layer-id="${'layer_' + liveWorkflowStep.id}"
+                                                    th:data-step="${stepNumber}">
+                                                    <span class="recipient-name flex-grow-1" th:data-recipient-email="${recipient.user.email}">
                                                         <span th:if="${!#strings.isEmpty(recipient.user.firstname)  && !#strings.isEmpty(recipient.user.name)}"
                                                             th:text="${recipient.user.firstname + ' ' + recipient.user.name}"
                                                             th:title="${recipient.user.email}"></span>
@@ -201,192 +225,193 @@
                                                         <br/>
                                                         <span class="small bg-primary-subtle pe-1 ps-1" th:if="${recipientAction != null  && recipientAction.actionType.name() == 'signed'}"
                                                             th:text="${#dates.format(recipientAction.date, 'dd/MM/YYYY HH:mm')}"></span>
-                                                    </td>
-                                                    <td class="recipient-status bg-light">
+                                                    </span>
+                                                    <span class="es-recipient-status flex-shrink-0" th:data-recipient-email="${recipient.user.email}">
                                                         <i th:if="${recipientAction != null  && recipientAction.actionType.name() == 'signed'}"
                                                             class="fi fi-rr-check-circle text-success"
-                                                            th:title="|A signé le ${#dates.format(recipientAction.date, 'dd/MM/YYYY HH:mm')}|"></i>
+                                                            th:title="#{stepsCard.signedAt(${#dates.format(recipientAction.date, 'dd/MM/YYYY HH:mm')})}"></i>
                                                         <i th:if="${recipientAction != null  && recipientAction.actionType.name() == 'none'  && isPending}"
                                                             class="fi fi-rr-clock text-warning"
-                                                            title="En attente de signature"></i>
+                                                            th:title="#{signbook.participant.status.title.pending}"></i>
                                                         <i th:if="${recipientAction != null  && recipientAction.actionType.name() == 'none'  && !isPending}"
                                                             class="fi fi-rr-minus text-secondary"
-                                                            title="Aucune action"></i>
+                                                            th:title="#{stepsCard.noAction}"></i>
                                                         <i th:if="${recipientAction != null  && recipientAction.actionType.name() == 'refused'}"
                                                             class="fi fi-rr-cross-circle text-danger"
-                                                            title="A refusé le document"></i>
-                                                    </td>
-                                                </tr>
-                                                    <!-- Modal envoyer nouveau lien -->
-                                                <th:block th:if="${signRequestFull.manager  && recipient.user.userType.name() == 'external'  && isPending}">
-                                                    <div th:id="'menu-' + ${recipient.id}" data-bs-focus="false" class="modal border-1 border-secondary" style="top:220px;--bs-modal-border-color:var(--bs-secondary)">
-                                                        <div class="modal-dialog">
-                                                            <div class="modal-content">
-                                                                <div class="modal-header"><h3>Envoyer un nouveau lien d’accès</h3></div>
-                                                                <div class="modal-body">
-                                                                    <p>Confirmer l’envoi d’un nouveau lien d’accès</p>
-                                                                    <div th:if="${enableSms != 'EMAIL'}">
-                                                                        <span th:if="${globalProperties.smsRequired}">Mobile obligatoire</span>
-                                                                        <span th:unless="${globalProperties.smsRequired}">Mobile facultatif</span>
-                                                                        <br>
-                                                                        <input type="tel"
-                                                                            th:id="'phone_' + ${recipient.id}"
-                                                                            name="phone"
-                                                                            class="form-control js-resend-otp-phone"
-                                                                            th:value="${recipient.user.hidedPhone}">
-                                                                        <br><br>
-                                                                    </div>
-                                                                    <button type="button"
-                                                                            th:id="'confirmBtn_' + ${recipient.id}"
-                                                                            class="btn btn-success float-end mb-2 js-resend-otp-confirm"
-                                                                            th:attr="data-signbook-id=${showSignRequest.signBookLight.id},data-recipient-id=${recipient.user.id}"
-                                                                            title="Envoyer un nouveau lien d'accès"
-                                                                            style="right: 17px; bottom: 7px !important; position: absolute;">
-                                                                        Confirmer
-                                                                    </button>
-                                                                    <br><br>
-                                                                    <button class="btn btn-secondary float-start js-step-menu-hide"
-                                                                            title="Fermer"
-                                                                            th:attr="data-menu-target='menu-' + ${recipient.id}">
-                                                                        Annuler
-                                                                    </button>
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                </th:block>
+                                                            th:title="#{signbook.participant.status.title.refused}"></i>
+                                                    </span>
+                                                </li>
                                             </th:block>
-                                        </table>
+                                        </ul>
                                     </th:block>
                                 </div>
-                                <th:block th:with="canResendLink=${isCurrent && signRequestFull.manager && isPending && !liveWorkflowStep.recipients.?[user.userType.name() == 'external'].isEmpty()},
+                                <th:block th:with="canNotifyCurrentStep=${isCurrent && isPending && showSignRequest.signBookLight.status?.name() == 'pending'},
+                                                   canResendLink=${canNotifyCurrentStep && signRequestFull.manager && !liveWorkflowStep.recipients.?[signed != true && user != null && user.email != null && user.userType?.name() == 'external'].isEmpty()},
+                                                   canReplayInternal=${canNotifyCurrentStep && showSignRequest.canReplayNotif && !liveWorkflowStep.recipients.?[signed != true && user != null && user.email != null && user.userType?.name() != 'external'].isEmpty()},
                                                    canShowLayerActions=${!signRequestFull.hasDocumentsHistory && (isCompleted || isWorkflowFinished)},
-                                                   canDownloadHistory=${signRequestFull.hasDocumentsHistory},
+                                                   canDownloadHistory=${signRequestFull.hasDocumentsHistory && showSignRequest.workflow.downloadAllowed},
                                                    canAddStep=${signRequestFull.updateAllowed && !isNextCompleted && isEditableStatus},
                                                    canUpdateStep=${signRequestFull.updateAllowed && !isAutoSign && isEditableStatus && stepNumber >= signRequestFull.currentStepNumber},
                                                    canDeleteStep=${signRequestFull.updateAllowed && signRequestFull.manager && isEditableStatus && showSignRequest.steps.size() > 1 && showSignRequest.steps.size() > signRequestFull.currentStepNumber && stepNumber >= signRequestFull.currentStepNumber},
                                                    canResetAutoSign=${isCurrent && isAutoSign && liveWorkflowStep.autoSignStatus == false && signRequestFull.manager},
-                                                   hasStepMenu=${canResendLink || canShowLayerActions || canDownloadHistory || canAddStep || canUpdateStep || canDeleteStep || canResetAutoSign}">
-                                <div class="wv-100 dropdown dropdown-center float-end" th:classappend="${hasStepMenu ? '' : ' pb-1'}">
-                                    <button th:if="${hasStepMenu}"
-                                            class="btn btn-sm btn-transparent text-dark border-secondary-subtle"
-                                            type="button"
-                                            data-bs-toggle="dropdown"
-                                            data-bs-popper="static"
-                                            aria-haspopup="true"
-                                            aria-expanded="false">
-                                        <i class="fi fi-rr-menu-dots"></i>
-                                    </button>
-                                    <ul th:if="${hasStepMenu}" class="dropdown-menu dropdown-menu-end p-1" style="width:292px; text-wrap: auto; overflow: clip;">
-                                        <li th:if="${canResetAutoSign}">
-                                            <button class="d-flex align-items-center btn btn-transparent text-dark w-100 text-left"
-                                                    type="button"
-                                                    data-bs-toggle="modal"
-                                                    th:data-bs-target="'#es-reset-auto-sign-' + ${liveWorkflowStep.id}">
-                                                <i class="fi fi-rr-refresh"></i>&nbsp;<span th:text="#{autosign.reset.action}"></span>
-                                            </button>
-                                        </li>
-                                        <th:block th:each="recipient : ${liveWorkflowStep.recipients}" th:with="recipientAction=${showSignRequest.recipientActions.get(recipient.id)}">
-                                            <li th:if="${isCurrent  && signRequestFull.manager  && recipient.user.userType.name() == 'external'  && isPending}">
-                                                <button class="d-flex align-items-center btn btn-transparent text-dark w-100 text-left js-step-menu-toggle"
-                                                        title="Envoyer un nouveau lien d'accès"
-                                                        th:attr="data-menu-target='menu-' + ${recipient.id}">
-                                                    <i class="fi fi-rr-link"></i> Renvoyer un lien d’accès à <span th:text="${recipient.user.email}"></span>
+                                                   hasStepMenu=${canReplayInternal || canResendLink || canShowLayerActions || canDownloadHistory || canAddStep || canUpdateStep || canDeleteStep || canResetAutoSign}">
+                                <div class="d-flex justify-content-between align-items-baseline">
+                                    <div class="step-indicators">
+                                        <small th:if="${isAutoSign && liveWorkflowStep.autoSignStatus == null}"
+                                               class="badge bg-info"
+                                               th:text="#{autosign.status.pending}"></small>
+                                        <small th:if="${isAutoSign && liveWorkflowStep.autoSignStatus == true}"
+                                               class="badge bg-success"
+                                               th:text="#{autosign.status.success}"></small>
+                                        <small th:if="${isAutoSign && liveWorkflowStep.autoSignStatus == false}"
+                                               class="badge bg-danger"
+                                               th:text="#{autosign.status.failed}"></small>
+                                        <span th:if="${liveWorkflowStep.recipients.size() > 1}" th:unless="${liveWorkflowStep.allSignToComplete}" th:title="#{stepsCard.oneSignatureEnough}" class="step-indicator">
+                                                                                <i class="fi fi-rr-users-slash"></i>
+                                                                            </span>
+                                        <span th:if="${liveWorkflowStep.allSignToComplete}" th:title="#{stepsCard.allParticipantsMustSign}" class="step-indicator">
+                                                                                <i class="fi fi-rr-users-alt"></i>
+                                                                            </span>
+                                        <span th:if="${liveWorkflowStep.repeatable}" th:title="#{stepsCard.repeatableStep}" class="step-indicator">
+                                                                                <i class="fi fi-rr-infinite-cycle"></i>
+                                                                            </span>
+                                    </div>
+                                    <div class="wv-100 dropdown dropdown-center float-end" th:classappend="${hasStepMenu ? '' : ' pb-1'}">
+                                        <button th:if="${hasStepMenu}"
+                                                th:id="'es-step-dropdown-' + ${stepNumber}"
+                                                th:title="#{common.label.actions}"
+                                                th:aria-label="#{common.label.actions}"
+                                                class="btn btn-sm es-btn-transparent text-dark"
+                                                type="button"
+                                                data-bs-toggle="dropdown"
+                                                data-bs-popper="static"
+                                                aria-haspopup="true"
+                                                aria-expanded="false">
+                                            <i class="fi fi-rr-menu-dots"></i>
+                                        </button>
+                                        <ul th:if="${hasStepMenu}" class="dropdown-menu dropdown-menu-end p-1" style="width:292px; text-wrap: auto; overflow: clip;">
+                                            <li th:if="${canResetAutoSign}">
+                                                <button class="d-flex align-items-center btn es-btn-transparent text-dark w-100 text-left"
+                                                        type="button"
+                                                        data-bs-toggle="modal"
+                                                        th:data-bs-target="'#es-id-reset-auto-sign-' + ${liveWorkflowStep.id}">
+                                                    <i class="fi fi-rr-refresh"></i>&nbsp;<span th:text="#{autosign.reset.action}"></span>
                                                 </button>
                                             </li>
-                                        </th:block>
-                                        <!-- Bouton visualisation document -->
-                                        <th:block th:if="${canShowLayerActions}">
-                                            <li>
-                                                <button class="display-layer-btn d-flex align-items-center btn btn-transparent text-dark w-100 text-left"
-                                                         th:data-step="${stepNumber}"
-                                                         th:data-layer-id="${'layer_' + liveWorkflowStep.id}">
-                                                    <i class="fi fi-rr-land-layer-location"></i> Voir le document à cette étape
+                                            <li th:if="${canReplayInternal}">
+                                                <button type="button" th:id="'es-step-replay-internal-' + ${stepNumber}"
+                                                        class="d-flex align-items-baseline gap-2 btn es-btn-transparent text-dark w-100 text-start"
+                                                        data-bs-toggle="modal" data-bs-target="#es-replay-notif-modal" data-internal-only="true">
+                                                    <i class="fi fi-rr-bullhorn flex-shrink-0" aria-hidden="true"></i>
+                                                    <span th:text="#{signButtons.notifyInternal}"></span>
                                                 </button>
                                             </li>
-                                            <li>
-                                                <button class="toggle-layer-btn d-flex align-items-center btn btn-transparent text-dark w-100 text-left"
-                                                         th:data-step="${stepNumber}"
-                                                         th:data-layer-id="${'layer_' + liveWorkflowStep.id}">
-                                                    <i class="fi fi-rr-layers"></i> Afficher les modifications
-                                                </button>
-                                            </li>
-                                            <li>
-                                                <a class="d-flex align-items-center btn btn-transparent text-dark w-100 text-left"
-                                                   th:href="@{'/ws-secure/global/get-layered-file/' + ${signRequestLight.id} + '/' + ${stepNumber}}"
-                                                   target="_blank"
-                                                   title="Télécharger le document à cette étape" style="font-weight: revert; font-size: revert;">
-                                                    <i class="fi fi-rr-download"></i> Télécharger le document à cette étape
-                                                </a>
-                                            </li>
-                                        </th:block>
+                                            <th:block th:if="${canResendLink}" th:each="recipient : ${liveWorkflowStep.recipients}">
+                                                <li th:if="${recipient.signed != true && recipient.user != null && recipient.user.email != null && recipient.user.userType?.name() == 'external'}">
+                                                    <button type="button"
+                                                            th:id="'es-resend-access-link-' + ${recipient.id}"
+                                                            class="d-flex align-items-baseline gap-2 btn es-btn-transparent text-dark w-100 text-start"
+                                                            th:title="#{requestModal.link.resend}"
+                                                            data-bs-toggle="modal"
+                                                            data-bs-target="#es-replay-notif-modal"
+                                                            th:data-recipient-id="${recipient.id}">
+                                                        <i class="fi fi-rr-link flex-shrink-0" aria-hidden="true"></i>
+                                                        <span class="overflow-hidden text-wrap">
+                                                            <span class="d-block" th:text="#{requestModal.link.resend}"></span>
+                                                            <span class="d-block small text-body-secondary text-break" th:text="${recipient.user.email}"></span>
+                                                        </span>
+                                                    </button>
+                                                </li>
+                                            </th:block>
+                                            <!-- Bouton visualisation document -->
+                                            <th:block th:if="${canShowLayerActions}">
+                                                <li>
+                                                    <button class="display-layer-btn d-flex align-items-center btn es-btn-transparent text-dark w-100 text-left"
+                                                             th:data-step="${stepNumber}"
+                                                             th:data-layer-id="${'layer_' + liveWorkflowStep.id}">
+                                                        <i class="fi fi-rr-land-layer-location"></i> <span th:text="#{stepsCard.viewAtStep}"></span>
+                                                    </button>
+                                                </li>
+                                                <li>
+                                                    <button class="toggle-layer-btn d-flex align-items-center btn es-btn-transparent text-dark w-100 text-left"
+                                                             th:data-step="${stepNumber}"
+                                                             th:data-layer-id="${'layer_' + liveWorkflowStep.id}">
+                                                        <i class="fi fi-rr-layers"></i> <span th:text="#{stepsCard.showChanges}"></span>
+                                                    </button>
+                                                </li>
+                                                <li th:if="${showSignRequest.workflow.downloadAllowed}">
+                                                    <a class="d-flex align-items-center btn es-btn-transparent text-dark w-100 text-left"
+                                                       th:href="@{'/ws-secure/global/get-layered-file/' + ${signRequestLight.id} + '/' + ${stepNumber}}"
+                                                       target="_blank"
+                                                       th:title="#{stepsCard.downloadAtStep}" style="font-weight: revert; font-size: revert;">
+                                                        <i class="fi fi-rr-download"></i> <span th:text="#{stepsCard.downloadAtStep}"></span>
+                                                    </a>
+                                                </li>
+                                            </th:block>
 
-                                        <!-- Lien téléchargement historique -->
-                                        <th:block th:if="${canDownloadHistory}">
-                                            <li>
-                                                <a class="d-flex align-items-center btn btn-transparent text-dark w-100 text-left"
-                                                   th:href="@{'/ws-secure/global/get-documents-history/' + ${signRequestLight.id} + '/documents/' + ${iterator.index}}"
-                                                   title="Récupérer le document signé à cette étape">
-                                                    <i class="fi fi-rr-download"></i> Télécharger
-                                                </a>
-                                            </li>
-                                        </th:block>
-                                         <li th:if="${canAddStep}">
-                                             <button class="d-flex align-items-center btn btn-transparent text-dark w-100 text-left"
-                                                     type="button"
-                                                     data-bs-toggle="modal"
-                                                     data-bs-target="#addStep"
-                                                     th:attr="data-step-number=${stepNumber}">
-                                                 <i class="fi fi-rr-plus"></i> Ajouter une étape après
-                                             </button>
-                                         </li>
-                                         <li th:if="${canUpdateStep}">
-                                             <button class="d-flex align-items-center btn btn-transparent text-dark w-100 text-left"
-                                                     type="button"
-                                                     data-bs-toggle="modal"
-                                                     th:data-bs-target="'#modal-update-' + ${stepNumber}">
-                                                 <i class="fi fi-rr-pencil"></i> Modifier l'étape
-                                             </button>
-                                         </li>
-                                         <li th:if="${canDeleteStep}">
-                                             <form th:id="'del_' + ${iterator.index}"
-                                                   th:action="'/user/signbooks/remove-live-step/' + ${showSignRequest.signBookLight.id} + '/' + ${iterator.index}"
-                                                   th:method="delete">
-                                                 <button type="submit"
-                                                         data-confirm-message="Voulez-vous vraiment supprimer cette étape ?"
-                                                         class="d-flex align-items-center btn btn-transparent text-danger w-100 text-left js-confirm-submit"
-                                                         >
-                                                     <i class="fi fi-rr-trash"></i> Supprimer l'étape
+                                            <!-- Lien téléchargement historique -->
+                                            <th:block th:if="${canDownloadHistory}">
+                                                <li>
+                                                    <a class="d-flex align-items-center btn es-btn-transparent text-dark w-100 text-left"
+                                                       th:href="@{'/ws-secure/global/get-documents-history/' + ${signRequestLight.id} + '/documents/' + ${iterator.index}}"
+                                                       th:title="#{stepsCard.retrieveSignedDocument}">
+                                                        <i class="fi fi-rr-download"></i> <span th:text="#{common.action.download}"></span>
+                                                    </a>
+                                                </li>
+                                            </th:block>
+                                             <li th:if="${canAddStep}">
+                                                 <button class="d-flex align-items-center btn es-btn-transparent text-dark w-100 text-left"
+                                                         type="button"
+                                                         data-bs-toggle="modal"
+                                                         data-bs-target="#es-id-add-step"
+                                                         th:attr="data-step-number=${stepNumber}">
+                                                     <i class="fi fi-rr-plus"></i> <span th:text="#{stepsCard.addStepAfter}"></span>
                                                  </button>
-                                             </form>
-                                         </li>
-                                    </ul>
+                                             </li>
+                                             <li th:if="${canUpdateStep}">
+                                                 <button class="d-flex align-items-center btn es-btn-transparent text-dark w-100 text-left"
+                                                         type="button"
+                                                         data-bs-toggle="modal"
+                                                         th:data-bs-target="'#modal-update-' + ${stepNumber}">
+                                                     <i class="fi fi-rr-pencil"></i> <span th:text="#{stepsCard.editStep}"></span>
+                                                 </button>
+                                             </li>
+                                             <li th:if="${canDeleteStep}">
+                                                 <form th:id="'del_' + ${iterator.index}"
+                                                       th:action="'/user/signbooks/remove-live-step/' + ${showSignRequest.signBookLight.id} + '/' + ${iterator.index}"
+                                                       th:method="delete">
+                                                     <button type="submit"
+                                                             th:data-confirm-message="#{stepsCard.deleteStepConfirm}"
+                                                             class="d-flex align-items-center btn es-btn-transparent text-danger w-100 text-left js-confirm-submit"
+                                                             >
+                                                         <i class="fi fi-rr-trash"></i> <span th:text="#{stepsCard.deleteStep}"></span>
+                                                     </button>
+                                                 </form>
+                                             </li>
+                                        </ul>
+                                    </div>
                                 </div>
                                 </th:block>
                             </div>
                             <div th:if="${isCurrent && isAutoSign && liveWorkflowStep.autoSignStatus == false && signRequestFull.manager}"
-                                 class="modal fade"
-                                 th:id="'es-reset-auto-sign-' + ${liveWorkflowStep.id}"
+                                 class="modal modal-warning fade es-modal-confirmation"
+                                 th:id="'es-id-reset-auto-sign-' + ${liveWorkflowStep.id}"
                                  tabindex="-1"
-                                 th:attr="aria-labelledby='es-reset-auto-sign-label-' + ${liveWorkflowStep.id}"
+                                 th:attr="aria-labelledby='es-id-reset-auto-sign-label-' + ${liveWorkflowStep.id}"
                                  aria-hidden="true">
-                                <div class="modal-dialog">
+                                <div class="modal-dialog modal-lg">
                                     <div class="modal-content">
                                         <form th:action="@{'/user/signbooks/' + ${showSignRequest.signBookLight.id} + '/auto-sign/' + ${liveWorkflowStep.id} + '/reset'}"
                                               method="post">
                                             <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-                                            <div class="modal-header">
-                                                <h1 class="modal-title fs-5"
-                                                    th:id="'es-reset-auto-sign-label-' + ${liveWorkflowStep.id}"
-                                                    th:text="#{autosign.reset.title}"></h1>
-                                                <button type="button" class="btn-close" data-bs-dismiss="modal"
-                                                        th:aria-label="#{autosign.reset.cancel}"></button>
+                                            <div class="modal-body text-body-secondary text-break">
+                                                <th:block th:replace="~{fragments/widgets/dialog-heading :: heading(${'es-id-reset-auto-sign-label-' + liveWorkflowStep.id}, 'autosign.reset.title', 'warning', 'refresh')}"></th:block>
+                                                <p class="mb-0" th:text="#{autosign.reset.confirm}"></p>
                                             </div>
-                                            <div class="modal-body" th:text="#{autosign.reset.confirm}"></div>
-                                            <div class="modal-footer">
-                                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"
+                                            <div class="modal-footer flex-nowrap gap-2 border-0">
+                                                <button type="button" class="btn btn-outline-secondary m-0 text-break" data-bs-dismiss="modal"
                                                         th:text="#{autosign.reset.cancel}"></button>
-                                                <button type="submit" class="btn btn-primary"
+                                                <button type="submit" class="btn btn-primary m-0 text-break"
                                                         th:text="#{autosign.reset.submit}"></button>
                                             </div>
                                         </form>
@@ -396,36 +421,69 @@
                             <div th:if="${signRequestFull.updateAllowed && !isAutoSign && isEditableStatus && stepNumber >= signRequestFull.currentStepNumber}"
                                  data-bs-focus="false"
                                  role="dialog"
-                                 class="modal modal-lg fade"
+                                 class="modal modal-xl fade"
                                  th:id="'modal-update-' + ${stepNumber}"
                                  tabindex="-1"
                                  th:attr="aria-labelledby='modal-update-label-' + ${stepNumber}"
                                  aria-hidden="true">
-                                <div class="modal-dialog">
+                                <div class="modal-dialog modal-dialog-centered">
                                     <div class="modal-content">
                                         <form th:action="'/user/signbooks/update-recipients/' + ${showSignRequest.signBookLight.id}" th:method="post" enctype="multipart/form-data">
                                             <div class="modal-header">
-                                                <h1 class="modal-title fs-5" th:id="'modal-update-label-' + ${stepNumber}" th:text="'Modifier l’etape : ' + ${stepNumber}"></h1>
-                                                <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close"></button>
+                                                <h1 class="modal-title fs-5" th:id="'modal-update-label-' + ${stepNumber}" th:text="#{stepsCard.editStepNumber(${stepNumber})}"></h1>
+                                                <button type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal" th:aria-label="#{common.action.close}"></button>
                                             </div>
                                             <div class="modal-body">
                                                 <input type="hidden" name="stepNumber" th:value="${stepNumber}">
-                                                <div class="alert alert-warning">Tous les participants n'ayant pas encore signe seront remplaces a cette etape</div>
+                                                <div th:if="${liveWorkflowStep.signType == T(org.esupportail.esupsignature.entity.enums.SignType).signature}" class="form-group mb-3 es-step-sign-levels" th:attr="data-es-step-number=${stepNumber}">
+                                                    <div class="d-flex flex-wrap align-items-center">
+                                                        <span class="form-label mb-0" th:text="#{fastSign.levels}"></span>
+                                                        <th:block th:replace="~{fragments/signatures/sign-type-help :: levels('es-id-update-step-level-help-' + ${stepNumber})}"></th:block>
+                                                    </div>
+                                                    <div class="d-flex flex-column flex-sm-row gap-3">
+                                                        <div class="w-100 position-relative es-sign-level-field">
+                                                            <label th:for="'es-id-update-step-min-level-' + ${stepNumber}" th:text="#{fastSign.minimumLevel}"></label>
+                                                            <select class="es-slim-select-simple es-sign-level-select" name="minSignLevel" th:id="'es-id-update-step-min-level-' + ${stepNumber}" required>
+                                                                <th:block th:each="signLevel : ${T(org.esupportail.esupsignature.entity.enums.SignLevel).values()}">
+                                                                    <option th:replace="~{fragments/signatures/sign-level :: option(${signLevel}, ${signLevel == liveWorkflowStep.minSignLevel})}"></option>
+                                                                </th:block>
+                                                            </select>
+                                                        </div>
+                                                        <div class="w-100 position-relative es-sign-level-field">
+                                                            <label th:for="'es-id-update-step-max-level-' + ${stepNumber}" th:text="#{fastSign.maximumLevel}"></label>
+                                                            <select class="es-slim-select-simple es-sign-level-select" name="maxSignLevel" th:id="'es-id-update-step-max-level-' + ${stepNumber}" required>
+                                                                <th:block th:each="signLevel : ${T(org.esupportail.esupsignature.entity.enums.SignLevel).values()}">
+                                                                    <option th:replace="~{fragments/signatures/sign-level :: option(${signLevel}, ${signLevel == liveWorkflowStep.maxSignLevel})}"></option>
+                                                                </th:block>
+                                                            </select>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div th:id="'es-id-alert-replace-unsigned-participants-' + ${stepNumber}" class="alert alert-warning" th:text="#{stepsCard.replaceUnsignedParticipants}"></div>
+                                                <ul th:if="${liveWorkflowStep.recipients.?[signed == true].size() > 0}" class="list-unstyled">
+                                                    <li th:each="recipient : ${liveWorkflowStep.recipients.?[signed == true]}">
+                                                        <span th:text="${recipient.user.firstname + ' ' + recipient.user.name + ' (' + recipient.user.email + ')'}"></span>
+                                                        <span class="badge text-bg-secondary" th:text="#{stepsCard.signedRecipientLocked}"></span>
+                                                    </li>
+                                                </ul>
                                                 <div class="form-group mb-3">
-                                                    <label class="form-label" th:for="'recipientsEmails-' + ${stepNumber}">Choisir les participants *</label>
-                                                    <select class="auto-select-users" data-es-check-cert="true" name="recipientsEmails" th:id="'recipientsEmails-' + ${stepNumber}" multiple="multiple" required="required">
-                                                        <option data-placeholder="true"></option>
-                                                        <th:block th:each="recipient : ${liveWorkflowStep.recipients}">
-                                                            <option th:value="${recipient.user.email}" th:text="${recipient.user.email}" selected="selected"></option>
-                                                        </th:block>
+                                                    <label class="form-label" th:for="'es-id-recipients-emails-' + ${stepNumber}" th:text="#{workflow.chooseParticipants}"></label>
+                                                    <div th:id="('es-id-recipients-emails-' + ${stepNumber}) + '-loading'" class="es-user-select-loading position-relative w-100" aria-busy="true">
+                                                        <select class="auto-select-users" data-es-check-cert="true" name="recipientsEmails" th:id="'es-id-recipients-emails-' + ${stepNumber}" multiple="multiple" th:required="${liveWorkflowStep.recipients.?[signed == true].isEmpty()}">
+                                                            <option data-placeholder="true"></option>
+                                                            <th:block th:each="recipient : ${liveWorkflowStep.recipients.?[signed != true]}">
+                                                                <option th:value="${recipient.user.email}" th:text="${recipient.user.firstname} + ' ' + ${recipient.user.name} + ' (' + ${recipient.user.email} + ')'" selected="selected"></option>
+                                                            </th:block>
 
-                                                    </select>
-                                                    <div th:id="'tempUsers-recipientsEmails-' + ${stepNumber}"></div>
+                                                        </select>
+                                                        <div th:replace="~{fragments/widgets/skeleton :: userSelect(('es-id-recipients-emails-' + ${stepNumber}) + '-skeleton')}"></div>
+                                                    </div>
+                                                    <div th:id="'es-id-recipients-emails-' + ${stepNumber} + '-external-users'"></div>
                                                 </div>
                                             </div>
                                             <div class="modal-footer">
-                                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
-                                                <button type="submit" class="btn btn-primary">Valider</button>
+                                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
+                                                <button type="submit" class="btn btn-primary" th:text="#{common.action.validate}"></button>
                                             </div>
                                         </form>
                                     </div>
@@ -440,13 +498,13 @@
                     <th:block th:with="canShowTarget=${showSignRequest.signBookLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).exported
                          || showSignRequest.signBookLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).cleaned
                          || showSignRequest.signBookLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).archived}">
-                        <div class="step-vertical"
-                            th:class="'step-vertical' + ${(target.targetOk  || canShowTarget) ? ' complete' : ''}">
-                            <div class="step-vertical-icon">
+                        <div class="es-step-vertical"
+                            th:class="'es-step-vertical' + ${(target.targetOk  || canShowTarget) ? ' complete' : ''}">
+                            <div class="es-step-vertical-icon">
                                 <i class="fi fi-rr-file-export"></i>
                             </div>
-                            <div class="step-vertical-content">
-                                <p>Export vers</p>
+                            <div class="es-step-vertical-content">
+                                <p th:text="#{stepsCard.exportTo}"></p>
                                 <p th:text="${target.protectedTargetUri}"></p>
                             </div>
                         </div>
@@ -458,15 +516,15 @@
                                  || showSignRequest.signBookLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).exported
                                  || showSignRequest.signBookLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).cleaned
                                  || showSignRequest.signBookLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).archived}">
-                    <div class="step-vertical complete signed">
-                        <div class="step-vertical-icon">
+                    <div class="es-step-vertical complete signed">
+                        <div class="es-step-vertical-icon">
                             <i class="fi fi-rr-flag"></i>
                         </div>
-                        <div class="step-vertical-content bg-light d-flex align-items-center justify-content-between">
+                        <div class="es-step-vertical-content d-flex align-items-center justify-content-between">
                             <div>
-                                <b>Procédure terminée</b>
+                                <b th:text="#{stepsCard.completed}"></b>
                                 <p th:if="${showSignRequest.workflow.sendAlertToAllRecipients}">
-                                    Les intervenants ont été informés par mail
+                                    <span th:text="#{stepsCard.participantsNotified}"></span>
                                 </p>
                             </div>
                             <div class="wv-100 dropdown float-end"
@@ -475,7 +533,10 @@
                                      && !globalProperties.hideSendSignRequest
                                      && showSignRequest.signedDocuments != null
                                      && showSignRequest.signedDocuments.size() > 0}">
-                                <button class="btn btn-sm btn-transparent text-dark border-secondary-subtle me-1"
+                                <button id="es-completed-request-dropdown"
+                                        th:title="#{common.label.actions}"
+                                        th:aria-label="#{common.label.actions}"
+                                        class="btn btn-sm es-btn-transparent text-dark me-1"
                                         type="button"
                                         data-bs-toggle="dropdown"
                                         data-bs-popper="static"
@@ -485,14 +546,14 @@
                                 </button>
                                 <ul class="dropdown-menu dropdown-menu-end p-1" style="width:292px; text-wrap: auto; overflow: clip;">
                                     <li>
-                                        <button class="js-reuse-last-signed-file d-flex align-items-center btn btn-transparent text-dark w-100 text-left"
+                                        <button class="js-reuse-last-signed-file d-flex align-items-center btn es-btn-transparent text-dark w-100 text-left"
                                                 type="button"
                                                 data-bs-toggle="modal"
-                                                data-bs-target="#wiz-fast-sign-modal"
+                                                data-bs-target="#es-id-wiz-fast-sign-modal"
                                                 th:attr="data-document-id=${showSignRequest.signedDocuments[showSignRequest.signedDocuments.size() - 1].id},
                                                          data-filename=${showSignRequest.signedDocuments[showSignRequest.signedDocuments.size() - 1].fileName}">
-                                            <span class="spinner-border spinner-border-sm d-none me-1 js-reuse-last-signed-spinner" aria-hidden="true"></span>
-                                            <i class="fi fi-rr-paper-plane js-reuse-last-signed-icon"></i> Nouvelle demande depuis ce document
+                                            <span class="es-spinner es-spinner-sm d-none me-1 js-reuse-last-signed-spinner" aria-hidden="true"></span>
+                                            <i class="fi fi-rr-paper-plane js-reuse-last-signed-icon"></i> <span th:text="#{stepsCard.newRequestFromDocument}"></span>
                                         </button>
                                     </li>
                                 </ul>
@@ -502,28 +563,28 @@
                 </th:block>
 
                 <!-- Fin de procédure (refusée) -->
-                <th:block th:if="${showSignRequest.signBookLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).refused}">
-                    <div class="step-vertical complete refused">
-                        <div class="step-vertical-icon">
+                <th:block th:if="${(showSignRequest.signBookLight.status != null && showSignRequest.signBookLight.status.isRefusedOrExpired())}">
+                    <div class="es-step-vertical complete refused">
+                        <div class="es-step-vertical-icon">
                             <i class="fi fi-rr-triangle-warning"></i>
                         </div>
-                        <div class="step-vertical-content bg-light d-flex align-items-center">
+                        <div class="es-step-vertical-content d-flex align-items-center">
                             <div>
-                                <b>Procédure refusée</b>
+                                <b th:text="${showSignRequest.signBookLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).expired ? #messages.msg('stepsCard.expired') : #messages.msg('stepsCard.refused')}"></b>
                                 <p th:if="${showSignRequest.workflow.sendAlertToAllRecipients}">
-                                    Les intervenants ont été informés par mail
+                                    <span th:text="#{stepsCard.participantsNotified}"></span>
                                 </p>
                                 <th:block th:if="${showSignRequest.clonedSignRequests != null && !showSignRequest.clonedSignRequests.isEmpty()}">
-                                    <p class="mb-1">Relances créées à partir de cette demande :</p>
+                                    <p class="mb-1" th:text="#{stepsCard.clonedRequests}"></p>
                                     <ul class="mb-0 ps-3">
                                         <li th:each="clonedSignRequest : ${showSignRequest.clonedSignRequests}">
                                             <a th:href="'/' + ${showSignRequest.urlProfil} + '/signrequests/' + ${clonedSignRequest.id}"
-                                               th:text="|Demande n°${clonedSignRequest.id}|"
+                                               th:text="#{stepsCard.requestNumber(${clonedSignRequest.id})}"
                                                class="text-decoration-none"></a>
                                             <br>
                                             <span th:if="${clonedSignRequest.createBy != null && !#strings.isEmpty(clonedSignRequest.createBy.eppn)}"
                                                   class="text-muted small"
-                                                  th:text="'par ' + ${clonedSignRequest.createBy.firstname} + ' ' + ${clonedSignRequest.createBy.name}"></span>
+                                                  th:text="#{stepsCard.createdBy(${clonedSignRequest.createBy.firstname + ' ' + clonedSignRequest.createBy.name})}"></span>
                                         </li>
                                     </ul>
                                 </th:block>
@@ -536,10 +597,9 @@
 
         <!-- Message si pas de workflow -->
         <th:block th:unless="${showSignRequest.steps != null}">
-            <div class="alert alert-info" role="alert">
-                Aucun circuit défini pour cette demande
+            <div id="es-id-alert-signrequest-no-workflow" class="alert alert-info" role="alert">
+                <span th:text="#{stepsCard.noWorkflow}"></span>
             </div>
         </th:block>
     </div>
-</div>
 </html>

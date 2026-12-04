@@ -1,0 +1,43 @@
+{
+  "name": "esup-signature-frontend",
+  "private": true,
+  "scripts": {
+    "ncu": "ncu",
+    "build": "node src/main/frontend/copy-resources.mjs"
+  },
+  "dependencies": {
+    "@eonasdan/tempus-dominus": "6.10.4",
+    "@flaticon/flaticon-uicons": "3.3.1",
+    "@highlightjs/cdn-assets": "11.12.0",
+    "@melloware/coloris": "0.26.0",
+    "@popperjs/core": "2.11.8",
+    "@tarekraafat/autocomplete.js": "10.2.11",
+    "@tiptap/core": "3.35.1",
+    "@tiptap/extension-image": "3.35.1",
+    "@tiptap/extension-table": "3.35.1",
+    "@tiptap/extension-text-align": "3.35.1",
+    "@tiptap/extension-text-style": "3.35.1",
+    "@tiptap/starter-kit": "3.35.1",
+    "ace-builds": "1.45.2",
+    "bootstrap": "5.3.9",
+    "bs-stepper": "1.7.0",
+    "croppie": "2.6.5",
+    "driver.js": "1.14.0",
+    "echarts": "6.1.0",
+    "filepond": "5.0.4",
+    "htmx.org": "4.0.2",
+    "intl-tel-input": "29.5.12",
+    "konva": "10.12.0",
+    "moment": "2.31.0",
+    "overlayscrollbars": "2.17.1",
+    "pdfjs-dist": "6.5.438",
+    "signature_pad": "5.1.8",
+    "slim-select": "4.7.0",
+    "sortablejs": "1.15.7"
+  },
+  "devDependencies": {
+    "axe-core": "4.14.1",
+    "esbuild": "0.28.2",
+    "npm-check-updates": "23.1.1"
+  }
+}

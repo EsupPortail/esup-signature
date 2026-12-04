@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<th:block th:fragment="resources">
+    <link rel="preload" th:href="@{/fonts/Lexend-Regular.ttf}" as="font" type="font/ttf" crossorigin="anonymous">
+    <link rel="preload" th:href="@{/fonts/Lexend-Medium.ttf}" as="font" type="font/ttf" crossorigin="anonymous">
+    <link rel="preload" th:href="@{/fonts/Lexend-SemiBold.ttf}" as="font" type="font/ttf" crossorigin="anonymous">
+    <link rel="preload" th:href="@{/fonts/Lexend-Bold.ttf}" as="font" type="font/ttf" crossorigin="anonymous">
+    <link rel="stylesheet" th:href="@{/css/fonts.css(version=${versionApp})}">
+</th:block>
+</html>

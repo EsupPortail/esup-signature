@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<section th:fragment="forced-signature-params(workflowStep)"
+         th:id="'es-id-step-forced-signature-' + ${workflowStep.id}"
+         th:with="params=${workflowStep.forceSignRequestParams}" class="border-top pt-3">
+    <h6 class="h6 fw-semibold text-uppercase mb-3" th:text="#{workflow.step.forcedSignature.title}"></h6>
+    <div th:id="'es-id-step-forced-signature-activation-' + ${workflowStep.id}" class="form-check form-switch mb-3">
+        <input type="checkbox" class="form-check-input" name="forceSignatureParamsEnabled" value="true"
+               th:id="'es-id-step-forced-signature-enabled-' + ${workflowStep.id}"
+               th:data-es-forced-signature-fields="'es-id-step-forced-signature-fields-' + ${workflowStep.id}"
+               th:aria-controls="'es-id-step-forced-signature-fields-' + ${workflowStep.id}"
+               th:checked="${params != null}">
+        <label class="form-check-label" th:for="'es-id-step-forced-signature-enabled-' + ${workflowStep.id}"
+               th:text="#{workflow.step.forcedSignature.enabled}"></label>
+    </div>
+    <fieldset th:id="'es-id-step-forced-signature-fields-' + ${workflowStep.id}"
+              th:disabled="${params == null}" class="d-flex flex-column gap-3">
+        <div th:id="'es-id-step-forced-signature-addWatermark-container-' + ${workflowStep.id}" class="form-check form-switch">
+            <input type="checkbox" class="form-check-input" name="addWatermark" value="true"
+                   th:id="'es-id-step-forced-signature-addWatermark-' + ${workflowStep.id}"
+                   th:checked="${params != null && params.addWatermark == true}">
+            <label class="form-check-label" th:for="'es-id-step-forced-signature-addWatermark-' + ${workflowStep.id}">
+                <i class="fi fi-rr-background me-1" aria-hidden="true"></i> <span th:text="#{userSettings.watermark}"></span>
+            </label>
+        </div>
+        <div th:id="'es-id-step-forced-signature-extraType-container-' + ${workflowStep.id}" class="form-check form-switch">
+            <input type="checkbox" class="form-check-input" name="extraType" value="true"
+                   th:id="'es-id-step-forced-signature-extraType-' + ${workflowStep.id}"
+                   th:checked="${params != null && params.extraType == true}">
+            <label class="form-check-label" th:for="'es-id-step-forced-signature-extraType-' + ${workflowStep.id}">
+                <i class="fi fi-rr-shield-plus me-1" aria-hidden="true"></i> <span th:text="#{workflow.signatureType}"></span>
+            </label>
+        </div>
+        <div th:id="'es-id-step-forced-signature-extraName-container-' + ${workflowStep.id}" class="form-check form-switch">
+            <input type="checkbox" class="form-check-input" name="extraName" value="true"
+                   th:id="'es-id-step-forced-signature-extraName-' + ${workflowStep.id}"
+                   th:checked="${params != null && params.extraName == true}">
+            <label class="form-check-label" th:for="'es-id-step-forced-signature-extraName-' + ${workflowStep.id}">
+                <i class="fi fi-rr-user me-1" aria-hidden="true"></i> <span th:text="#{userSettings.firstnameLastname}"></span>
+            </label>
+        </div>
+        <div th:id="'es-id-step-forced-signature-extraDate-container-' + ${workflowStep.id}" class="form-check form-switch">
+            <input type="checkbox" class="form-check-input" name="extraDate" value="true"
+                   th:id="'es-id-step-forced-signature-extraDate-' + ${workflowStep.id}"
+                   th:checked="${params != null && params.extraDate == true}">
+            <label class="form-check-label" th:for="'es-id-step-forced-signature-extraDate-' + ${workflowStep.id}">
+                <i class="fi fi-rr-clock me-1" aria-hidden="true"></i> <span th:text="#{userSettings.signatureDate}"></span>
+            </label>
+        </div>
+        <div th:id="'es-id-step-forced-signature-text-container-' + ${workflowStep.id}" class="d-flex flex-column gap-1">
+            <label class="form-label mb-0" th:for="'es-id-step-forced-signature-text-' + ${workflowStep.id}">
+                <i class="fi fi-rr-text me-1" aria-hidden="true"></i> <span th:text="#{userSettings.freeText}"></span>
+            </label>
+            <textarea class="form-control" name="extraText" rows="3" maxlength="255"
+                      th:id="'es-id-step-forced-signature-text-' + ${workflowStep.id}"
+                      th:text="${params?.extraText}"></textarea>
+        </div>
+    </fieldset>
+</section>
+</html>

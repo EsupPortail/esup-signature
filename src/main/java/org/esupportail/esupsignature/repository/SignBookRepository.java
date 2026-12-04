@@ -1,13 +1,10 @@
 package org.esupportail.esupsignature.repository;
 
-import org.esupportail.esupsignature.dto.projection.jpa.HomePostitItemProjection;
-import org.esupportail.esupsignature.dto.projection.jpa.HomeSignRequestItemProjection;
-import org.esupportail.esupsignature.dto.projection.jpa.LiveWorkflowStepProjectionDto;
-import org.esupportail.esupsignature.dto.projection.jpa.LiveWorkflowStepRecipientProjectionDto;
-import org.esupportail.esupsignature.dto.projection.jpa.LiveWorkflowTargetProjectionDto;
-import org.esupportail.esupsignature.dto.projection.jpa.SignBookListMetadataProjection;
-import org.esupportail.esupsignature.dto.projection.jpa.SignBookViewerProjectionDto;
-import org.esupportail.esupsignature.dto.projection.jpa.UserProjectionDto;
+import jakarta.persistence.LockModeType;
+import org.esupportail.esupsignature.dto.page.user.signbook.SignBookDateFilters;
+import org.esupportail.esupsignature.dto.projection.chart.WorkflowDurationChartProjectionDto;
+import org.esupportail.esupsignature.dto.projection.chart.WorkflowStatusChartProjectionDto;
+import org.esupportail.esupsignature.dto.projection.jpa.*;
 import org.esupportail.esupsignature.entity.SignBook;
 import org.esupportail.esupsignature.entity.User;
 import org.esupportail.esupsignature.entity.Workflow;
@@ -15,25 +12,97 @@ import org.esupportail.esupsignature.entity.enums.ArchiveStatus;
 import org.esupportail.esupsignature.entity.enums.SignRequestStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.CrudRepository;
 import org.springframework.data.repository.query.Param;
 
-import java.util.Date;
 import java.util.Collection;
+import java.util.Date;
 import java.util.List;
 import java.util.Optional;
 
 public interface SignBookRepository extends CrudRepository<SignBook, Long> {
+
+    @Query("select distinct sb from SignBook sb left join fetch sb.tags t left join fetch t.parentTag where sb.id in :ids")
+    List<SignBook> findWithTagsByIdIn(@Param("ids") List<Long> ids);
+
+    String TAG_FILTER = " and (:filterTags = false or exists (select 1 from LiveWorkflow tagWorkflow where tagWorkflow = sb.liveWorkflow and tagWorkflow.workflow.id in :tagWorkflowIds) or (not exists (select 1 from LiveWorkflow requestWorkflow where requestWorkflow = sb.liveWorkflow and requestWorkflow.workflow is not null) and (select count(distinct requestTag.parentTag.id) from SignBook taggedRequest join taggedRequest.tags requestTag where taggedRequest = sb and requestTag.id in :requestTagIds) = :tagBranchCount))";
+
+
+    @Query(nativeQuery = true, value = """
+            SELECT COALESCE(status, 'unknown') AS status, COUNT(*) AS count
+            FROM sign_book
+            WHERE create_date >= :startDate AND create_date < :endDateExclusive
+            GROUP BY COALESCE(status, 'unknown') ORDER BY count DESC, status
+            """)
+    List<WorkflowStatusChartProjectionDto> countStatusesByPeriod(
+            @Param("startDate") Date startDate, @Param("endDateExclusive") Date endDateExclusive);
+
+    @Query(nativeQuery = true, value = """
+            SELECT COALESCE(archive_status, 'none') AS status, COUNT(*) AS count
+            FROM sign_book
+            WHERE create_date >= :startDate AND create_date < :endDateExclusive
+            GROUP BY COALESCE(archive_status, 'none') ORDER BY count DESC, status
+            """)
+    List<WorkflowStatusChartProjectionDto> countArchiveStatusesByPeriod(
+            @Param("startDate") Date startDate, @Param("endDateExclusive") Date endDateExclusive);
+
+    @Query(nativeQuery = true, value = """
+            WITH dossiers AS (
+                SELECT sb.id, sb.workflow_name AS circuit, w.id AS workflow_id,
+                       EXTRACT(EPOCH FROM (sb.end_date - sb.create_date)) AS duree_secondes,
+                       COUNT(DISTINCT lws.id) AS nb_etapes,
+                       COUNT(DISTINCT r.user_id) AS nb_intervenants
+                FROM sign_book sb
+                LEFT JOIN live_workflow lw ON lw.id = sb.live_workflow_id
+                LEFT JOIN workflow w ON w.id = lw.workflow_id
+                LEFT JOIN user_account u ON u.id = w.create_by_id
+                LEFT JOIN live_workflow_live_workflow_steps llws ON llws.live_workflow_id = lw.id
+                LEFT JOIN live_workflow_step lws ON lws.id = llws.live_workflow_steps_id
+                LEFT JOIN live_workflow_step_recipients lwsr ON lwsr.live_workflow_step_id = lws.id
+                LEFT JOIN recipient r ON r.id = lwsr.recipients_id
+                WHERE sb.status IN ('completed', 'exported')
+                  AND sb.create_date >= :startDate AND sb.create_date < :endDateExclusive
+                  AND sb.end_date IS NOT NULL AND sb.end_date >= sb.create_date
+                  AND (:workflowType = 'all'
+                    OR (:workflowType = 'system' AND u.eppn = 'system' AND w.from_code IS NOT TRUE)
+                    OR (:workflowType = 'users' AND u.eppn <> 'system' AND w.from_code IS NOT TRUE)
+                    OR (:workflowType = 'code' AND w.from_code IS TRUE))
+                GROUP BY sb.id, sb.workflow_name, w.id, sb.create_date, sb.end_date
+            ), tags_par_circuit AS (
+                SELECT d.circuit, STRING_AGG(DISTINCT t.name, ', ' ORDER BY t.name) AS tags
+                FROM (SELECT DISTINCT circuit, workflow_id FROM dossiers) d
+                JOIN workflow_tags wt ON wt.workflow_id = d.workflow_id
+                JOIN tag t ON t.id = wt.tags_id
+                GROUP BY d.circuit
+            ), statistiques AS (
+                SELECT circuit, COUNT(*) AS dossiersReussis,
+                       MIN(nb_etapes) AS nbEtapesMin, MAX(nb_etapes) AS nbEtapesMax,
+                       MIN(nb_intervenants) AS nbIntervenantsMin, MAX(nb_intervenants) AS nbIntervenantsMax,
+                       ROUND((AVG(duree_secondes) / 3600)::numeric, 2) AS delaiMoyenHeures,
+                       ROUND((AVG(duree_secondes) / 86400)::numeric, 2) AS delaiMoyenJours
+                FROM dossiers GROUP BY circuit
+            )
+            SELECT s.*, COALESCE(t.tags, '') AS tags
+            FROM statistiques s
+            LEFT JOIN tags_par_circuit t ON t.circuit IS NOT DISTINCT FROM s.circuit
+            ORDER BY s.dossiersReussis DESC, s.circuit
+            """)
+    List<WorkflowDurationChartProjectionDto> findWorkflowDurations(
+            @Param("startDate") Date startDate, @Param("endDateExclusive") Date endDateExclusive,
+            @Param("workflowType") String workflowType);
+
+    @Query("select sb.id from SignBook sb where sb.status = 'pending' "
+            + "and (sb.deleted is null or sb.deleted = false) and sb.expireDate <= :now")
+    List<Long> findIdsToExpire(@Param("now") Date now);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select sb from SignBook sb where sb.id = :id")
     Optional<SignBook> findByIdForUpdate(@Param("id") Long id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select sb from SignRequest sr join sr.parentSignBook sb where sr.id = :signRequestId")
+    @Query("select sb from SignBook sb join sb.signRequests sr where sr.id = :signRequestId")
     Optional<SignBook> findBySignRequestIdForUpdate(@Param("signRequestId") Long signRequestId);
 
     @Query("""
@@ -76,6 +145,7 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
                    coalesce(ws.changeable, false) as changeable,
                    lws.signType as signType,
                    lws.minSignLevel as minSignLevel,
+                   lws.maxSignLevel as maxSignLevel,
                    coalesce(lws.autoSign, false) as autoSign,
                    lws.autoSignStatus as autoSignStatus,
                    coalesce(lws.allSignToComplete, false) as allSignToComplete,
@@ -95,6 +165,7 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
             select lws.id as stepId,
                    r.id as recipientId,
                    r.signed as signed,
+                   r.allowedExternalAuths as allowedExternalAuths,
                    u.id as userId,
                    u.firstname as userFirstname,
                    u.name as userName,
@@ -178,6 +249,7 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
                    sr.id as signRequestId,
                    sr.title as title,
                    sr.status as status,
+                   creator.eppn as createByEppn,
                    exists (
                        select 1
                        from sign_request_viewed_by srvb
@@ -210,6 +282,7 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
                    ) as firstOriginalFileName
             from sign_book_sign_requests sbs
             join sign_request sr on sr.id = sbs.sign_requests_id
+            left join user_account creator on creator.id = sr.create_by_id
             where sbs.sign_book_id in (:ids)
             order by sbs.sign_book_id, sbs.sign_requests_order
             """, nativeQuery = true)
@@ -239,6 +312,13 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
             """)
     List<SignBook> findByTeamContaining(User user);
 
+    // Keep date columns bare and bind typed, non-null values even when a filter is inactive.
+    String LIST_DATE_FILTERS = """
+            and (:#{#dateFilters.endedInactive} = true or sb.endDate between :#{#dateFilters.endedStart} and :#{#dateFilters.endedEnd})
+            and (:#{#dateFilters.updatedInactive} = true or sb.updateDate between :#{#dateFilters.updatedStart} and :#{#dateFilters.updatedEnd})
+            and (:#{#dateFilters.deletedInactive} = true or sb.deleteDate between :#{#dateFilters.deletedStart} and :#{#dateFilters.deletedEnd})
+            """;
+
     @Query("""
             select sb from SignBook sb
             where (:workflowFilter is null or sb.workflowName = :workflowFilter)
@@ -248,8 +328,8 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
             and (:statusFilter is null or :statusFilter = 'deleted' or sb.status = :statusFilter)
             and (:statusFilter is null or (sb.deleted is null and :statusFilter != 'deleted') or sb.deleted = :deleted or (:deleted is true and sb.status = 'deleted'))
             and (sb.createDate between :startDateFilter and :endDateFilter)
-            """)
-    Page<SignBook> findSignBooksAllPaged(SignRequestStatus statusFilter, Boolean deleted, String workflowFilter, String docTitleFilter, User creatorFilter, Date startDateFilter, Date endDateFilter, Pageable pageable);
+            """ + LIST_DATE_FILTERS + TAG_FILTER)
+    Page<SignBook> findSignBooksAllPaged(SignRequestStatus statusFilter, Boolean deleted, String workflowFilter, String docTitleFilter, User creatorFilter, Date startDateFilter, Date endDateFilter, SignBookDateFilters dateFilters, Pageable pageable, boolean filterTags, List<Long> tagWorkflowIds, List<Long> requestTagIds, int tagBranchCount);
 
     @Query("""
             select sb from SignBook sb
@@ -277,8 +357,8 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
                         and key(rhs).user = :user
                   )
               )
-        """)
-    Page<SignBook> findByRecipientAndCreateByEppnIndexed(User user, String workflowFilter, String docTitleFilter, User creatorFilter, Date startDateFilter, Date endDateFilter, Pageable pageable);
+        """ + LIST_DATE_FILTERS + TAG_FILTER)
+    Page<SignBook> findByRecipientAndCreateByEppnIndexed(User user, String workflowFilter, String docTitleFilter, User creatorFilter, Date startDateFilter, Date endDateFilter, SignBookDateFilters dateFilters, Pageable pageable, boolean filterTags, List<Long> tagWorkflowIds, List<Long> requestTagIds, int tagBranchCount);
 
     @Query("""
            select sb from SignBook sb
@@ -327,8 +407,8 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
                        and r.user = :recipientUser
                  )
              )
-           """)
-    Page<SignBook> findByRecipientAndCreateByEppnIndexed(User recipientUser, User user, String workflowFilter, String docTitleFilter, User creatorFilter, Date startDateFilter, Date endDateFilter, Pageable pageable);
+           """ + LIST_DATE_FILTERS + TAG_FILTER)
+    Page<SignBook> findByRecipientAndCreateByEppnIndexed(User recipientUser, User user, String workflowFilter, String docTitleFilter, User creatorFilter, Date startDateFilter, Date endDateFilter, SignBookDateFilters dateFilters, Pageable pageable, boolean filterTags, List<Long> tagWorkflowIds, List<Long> requestTagIds, int tagBranchCount);
 
     @Query("""
            select sb from SignBook sb
@@ -355,8 +435,8 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
                     and r.user = :recipientUser
                 )
             )
-        """)
-    Page<SignBook> findByWorkflowId(User recipientUser, SignRequestStatus statusFilter, Boolean deleted, Long workflowId, String docTitleFilter, User creatorFilter, Date startDateFilter, Date endDateFilter, Pageable pageable, User user);
+        """ + LIST_DATE_FILTERS)
+    Page<SignBook> findByWorkflowId(User recipientUser, SignRequestStatus statusFilter, Boolean deleted, Long workflowId, String docTitleFilter, User creatorFilter, Date startDateFilter, Date endDateFilter, SignBookDateFilters dateFilters, Pageable pageable, User user);
 
     @Query("""
            select sb from SignBook sb
@@ -383,6 +463,7 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
                     and r.user = :recipientUser
                 )
             )
+        """ + LIST_DATE_FILTERS + """
             order by
                 case when :endDateSortAsc = true then coalesce(
                     sb.endDate,
@@ -398,7 +479,7 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
                 ) end desc,
                 sb.id desc
         """)
-    Page<SignBook> findByWorkflowIdOrderByEffectiveEndDate(User recipientUser, SignRequestStatus statusFilter, Boolean deleted, Long workflowId, String docTitleFilter, User creatorFilter, Date startDateFilter, Date endDateFilter, Pageable pageable, User user, Boolean endDateSortAsc);
+    Page<SignBook> findByWorkflowIdOrderByEffectiveEndDate(User recipientUser, SignRequestStatus statusFilter, Boolean deleted, Long workflowId, String docTitleFilter, User creatorFilter, Date startDateFilter, Date endDateFilter, SignBookDateFilters dateFilters, Pageable pageable, User user, Boolean endDateSortAsc);
 
     @Query("""
             select sb from SignBook sb
@@ -421,8 +502,8 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
                     where lws in elements(sb.liveWorkflow.liveWorkflowSteps)
                       and r.user = :recipientUser
                   ))
-            """)
-    Page<SignBook> findByWorkflowIdHided(User recipientUser, SignRequestStatus statusFilter, Boolean deleted, Long workflowId, String docTitleFilter, User creatorFilter, Date startDateFilter, Date endDateFilter, Pageable pageable, User user);
+            """ + LIST_DATE_FILTERS)
+    Page<SignBook> findByWorkflowIdHided(User recipientUser, SignRequestStatus statusFilter, Boolean deleted, Long workflowId, String docTitleFilter, User creatorFilter, Date startDateFilter, Date endDateFilter, SignBookDateFilters dateFilters, Pageable pageable, User user);
 
     @Query("""
             select sb from SignBook sb
@@ -445,6 +526,7 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
                     where lws in elements(sb.liveWorkflow.liveWorkflowSteps)
                       and r.user = :recipientUser
                   ))
+        """ + LIST_DATE_FILTERS + """
               order by
                   case when :endDateSortAsc = true then coalesce(
                       sb.endDate,
@@ -460,7 +542,7 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
                   ) end desc,
                   sb.id desc
             """)
-    Page<SignBook> findByWorkflowIdHidedOrderByEffectiveEndDate(User recipientUser, SignRequestStatus statusFilter, Boolean deleted, Long workflowId, String docTitleFilter, User creatorFilter, Date startDateFilter, Date endDateFilter, Pageable pageable, User user, Boolean endDateSortAsc);
+    Page<SignBook> findByWorkflowIdHidedOrderByEffectiveEndDate(User recipientUser, SignRequestStatus statusFilter, Boolean deleted, Long workflowId, String docTitleFilter, User creatorFilter, Date startDateFilter, Date endDateFilter, SignBookDateFilters dateFilters, Pageable pageable, User user, Boolean endDateSortAsc);
 
     @Query("""
             select distinct sb.subject from SignBook sb
@@ -469,6 +551,10 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
             and sb.status <> 'deleted' and (sb.deleted is null or sb.deleted != true)
             """)
     List<String> findByWorkflowNameSubjects(Long workflowId, String searchString);
+
+    default Page<SignBook> findToSign(User user, String workflowFilter, String docTitleFilter, User creatorFilter, Date startDateFilter, Date endDateFilter, Pageable pageable) {
+        return findToSign(user, workflowFilter, docTitleFilter, creatorFilter, startDateFilter, endDateFilter, SignBookDateFilters.NONE, pageable, false, List.of(-1L), List.of(-1L), 0);
+    }
 
     @Query("""
         select sb from SignBook sb
@@ -493,8 +579,8 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
               where lws = sb.liveWorkflow.currentStep
                 and r.user = :user
           )
-        """)
-    Page<SignBook> findToSign(User user, String workflowFilter, String docTitleFilter, User creatorFilter, Date startDateFilter, Date endDateFilter, Pageable pageable);
+        """ + LIST_DATE_FILTERS + TAG_FILTER)
+    Page<SignBook> findToSign(User user, String workflowFilter, String docTitleFilter, User creatorFilter, Date startDateFilter, Date endDateFilter, SignBookDateFilters dateFilters, Pageable pageable, boolean filterTags, List<Long> tagWorkflowIds, List<Long> requestTagIds, int tagBranchCount);
 
     @Query("""
             select count(s) from SignBook s where s.status = :status and (s.deleted is null or s.deleted != true) and :user not member of s.hidedBy and s.createBy = :user
@@ -582,8 +668,11 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
         """, nativeQuery = true)
     Long countToSignShared(@Param("userEppn") String userEppn, @Param("authUserEppn") String authUserEppn);
 
-    @Query("select distinct sb from SignBook sb join sb.liveWorkflow.currentStep.recipients r where size(sb.signRequests) = 0 and (r.user = :user or sb.createBy = :user)")
-    Page<SignBook> findEmpty(User user, Pageable pageable);
+    String CREATION_DATE_FILTER = " and (cast(:startDateFilter as timestamp) is null or sb.createDate >= :startDateFilter)"
+            + " and (cast(:endDateFilter as timestamp) is null or sb.createDate <= :endDateFilter)";
+
+    @Query("select distinct sb from SignBook sb join sb.liveWorkflow.currentStep.recipients r where size(sb.signRequests) = 0 and (r.user = :user or sb.createBy = :user)" + CREATION_DATE_FILTER + LIST_DATE_FILTERS + TAG_FILTER)
+    Page<SignBook> findEmpty(User user, Date startDateFilter, Date endDateFilter, SignBookDateFilters dateFilters, Pageable pageable, boolean filterTags, List<Long> tagWorkflowIds, List<Long> requestTagIds, int tagBranchCount);
 
     @Query("select count(distinct sb) from SignBook sb join sb.liveWorkflow.currentStep.recipients r where size(sb.signRequests) = 0 and (r.user = :user or sb.createBy = :user)")
     Long countEmpty(User user);
@@ -609,8 +698,8 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
                     and key(rhs).user = :user
                     and rhs.actionType = 'refused'
               )
-            """)
-    Page<SignBook> findSignedByRecipientNotDeleted(User user, String workflowFilter, String docTitleFilter, User creatorFilter, Pageable pageable);
+            """ + CREATION_DATE_FILTER + LIST_DATE_FILTERS + TAG_FILTER)
+    Page<SignBook> findSignedByRecipientNotDeleted(User user, String workflowFilter, String docTitleFilter, User creatorFilter, Date startDateFilter, Date endDateFilter, SignBookDateFilters dateFilters, Pageable pageable, boolean filterTags, List<Long> tagWorkflowIds, List<Long> requestTagIds, int tagBranchCount);
 
     @Query("""
             select sb from SignBook sb
@@ -626,11 +715,15 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
                     and key(rhs).user = :user
                     and rhs.actionType = 'refused'
               )
-            """)
-    Page<SignBook> findRefusedByRecipientNotDeleted(User user, String workflowFilter, String docTitleFilter, User creatorFilter, Pageable pageable);
+            """ + CREATION_DATE_FILTER + LIST_DATE_FILTERS + TAG_FILTER)
+    Page<SignBook> findRefusedByRecipientNotDeleted(User user, String workflowFilter, String docTitleFilter, User creatorFilter, Date startDateFilter, Date endDateFilter, SignBookDateFilters dateFilters, Pageable pageable, boolean filterTags, List<Long> tagWorkflowIds, List<Long> requestTagIds, int tagBranchCount);
 
-    @Query("select distinct sb from SignBook sb join sb.hidedBy hb where hb = :hidedBy")
-    Page<SignBook> findByHidedById(User hidedBy, Pageable pageable);
+    default Page<SignBook> findByHidedById(User hidedBy, Pageable pageable) {
+        return findByHidedById(hidedBy, null, null, SignBookDateFilters.NONE, pageable, false, List.of(-1L), List.of(-1L), 0);
+    }
+
+    @Query("select distinct sb from SignBook sb join sb.hidedBy hb where hb = :hidedBy" + CREATION_DATE_FILTER + LIST_DATE_FILTERS + TAG_FILTER)
+    Page<SignBook> findByHidedById(User hidedBy, Date startDateFilter, Date endDateFilter, SignBookDateFilters dateFilters, Pageable pageable, boolean filterTags, List<Long> tagWorkflowIds, List<Long> requestTagIds, int tagBranchCount);
 
     @Query("""
             select sb from SignBook sb
@@ -639,8 +732,8 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
             and size(sb.signRequests) > 0
             and sb.status = :status
             and (sb.deleted is null or sb.deleted != true)
-            """)
-    Page<SignBook> findByCreateByIdAndStatusAndSignRequestsNotNull(User user, SignRequestStatus status, Pageable pageable);
+            """ + CREATION_DATE_FILTER + LIST_DATE_FILTERS + TAG_FILTER)
+    Page<SignBook> findByCreateByIdAndStatusAndSignRequestsNotNull(User user, SignRequestStatus status, Date startDateFilter, Date endDateFilter, SignBookDateFilters dateFilters, Pageable pageable, boolean filterTags, List<Long> tagWorkflowIds, List<Long> requestTagIds, int tagBranchCount);
 
     @Query("""
             select sb from SignBook sb
@@ -651,8 +744,12 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
             or sb.status = 'archived'
             or sb.status = 'cleaned')
             and (sb.deleted is null or sb.deleted != true)
-            """)
-    Page<SignBook> findCompleted(User user, Pageable pageable);
+            """ + CREATION_DATE_FILTER + LIST_DATE_FILTERS + TAG_FILTER)
+    Page<SignBook> findCompleted(User user, Date startDateFilter, Date endDateFilter, SignBookDateFilters dateFilters, Pageable pageable, boolean filterTags, List<Long> tagWorkflowIds, List<Long> requestTagIds, int tagBranchCount);
+
+    default Page<SignBook> findByCreateByIdDeleted(User user, Pageable pageable) {
+        return findByCreateByIdDeleted(user, null, null, SignBookDateFilters.NONE, pageable, false, List.of(-1L), List.of(-1L), 0);
+    }
 
     @Query("""
             select sb from SignBook sb
@@ -660,8 +757,8 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
             and :user not member of sb.hidedBy
             and size(sb.signRequests) > 0
             and (sb.deleted = true or sb.status = 'deleted')
-            """)
-    Page<SignBook> findByCreateByIdDeleted(User user, Pageable pageable);
+            """ + CREATION_DATE_FILTER + LIST_DATE_FILTERS + TAG_FILTER)
+    Page<SignBook> findByCreateByIdDeleted(User user, Date startDateFilter, Date endDateFilter, SignBookDateFilters dateFilters, Pageable pageable, boolean filterTags, List<Long> tagWorkflowIds, List<Long> requestTagIds, int tagBranchCount);
 
     List<SignBook> findByStatus(SignRequestStatus signRequestStatus);
 
@@ -691,8 +788,30 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
     @Query("select count(sb) from SignBook sb where sb.liveWorkflow.workflow = :workflow and (sb.hidedBy) is empty")
     int countByLiveWorkflowWorkflow(Workflow workflow);
 
-    @Query("select sb from SignBook sb join sb.viewers u where u = :user")
-    Page<SignBook> findByViewersContaining(User user, Pageable pageable);
+    @Query("""
+            select sb from SignBook sb
+            where :user member of sb.viewers
+              and (sb.createDate between :startDateFilter and :endDateFilter)
+              and (:workflowFilter is null or sb.workflowName = :workflowFilter)
+              and (:creatorFilter is null or sb.createBy = :creatorFilter)
+              and (:docTitleFilter is null or lower(sb.subject) like :docTitleFilter escape '\\')
+              and (
+                  :recipientUser is null
+                  or exists (
+                      select 1 from SignRequest sr
+                      join sr.recipientHasSigned rhs
+                      where sr.parentSignBook = sb
+                        and key(rhs).user = :recipientUser
+                  )
+                  or exists (
+                      select 1 from LiveWorkflowStep lws
+                      join lws.recipients r
+                      where lws = sb.liveWorkflow.currentStep
+                        and r.user = :recipientUser
+                  )
+              )
+            """ + LIST_DATE_FILTERS + TAG_FILTER)
+    Page<SignBook> findByViewersContaining(User user, User recipientUser, String workflowFilter, String docTitleFilter, User creatorFilter, Date startDateFilter, Date endDateFilter, SignBookDateFilters dateFilters, Pageable pageable, boolean filterTags, List<Long> tagWorkflowIds, List<Long> requestTagIds, int tagBranchCount);
 
     @Query("select count(sb) from SignBook sb join sb.viewers u where u.eppn = :userEppn and sb.status = 'pending'")
     Long countByViewersContaining(String userEppn);
@@ -786,8 +905,8 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
         ))
         and (sb.createDate between :startDateFilter and :endDateFilter)
         and (:creatorFilter is null or sb.createBy = :creatorFilter)
-        """)
-    Page<SignBook> findOnShareByEppn(String eppn, User recipientUser, String workflowFilter, String docTitleFilter, User creatorFilter, Date startDateFilter, Date endDateFilter, Pageable pageable);
+        """ + LIST_DATE_FILTERS + TAG_FILTER)
+    Page<SignBook> findOnShareByEppn(String eppn, User recipientUser, String workflowFilter, String docTitleFilter, User creatorFilter, Date startDateFilter, Date endDateFilter, SignBookDateFilters dateFilters, Pageable pageable, boolean filterTags, List<Long> tagWorkflowIds, List<Long> requestTagIds, int tagBranchCount);
 
     List<SignBook> findByCreateByEppn(String userEppn);
 
@@ -799,5 +918,6 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
             and (sb.deleted = true or sb.status = 'deleted')
             """)
     Long countByCreateByEppnAndDeleted(User user);
+
 }
 

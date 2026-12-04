@@ -1,21 +1,25 @@
+import {setStyles} from "../../utils/DomGeometry.js?version=@version@";
+import {cloneTemplate} from "../../utils/DomTemplates.js?version=@version@";
 export class SignSpaceManager {
 
 	static SIGNATURE_PLACEMENT_MARGIN = 2;
+	static DISPLAY_MODE_USABLE = "usable";
+	static DISPLAY_MODE_EDITABLE = "editable";
+	static DISPLAY_MODE_GHOST = "ghost";
 
 	constructor(state, options = {}) {
 		this.state = state;
+		this.listeners = new WeakMap();
 		this.options = {
-			signSpaceNamespace: options.signSpaceNamespace ?? ".signSpaceManager",
 			getPdfViewer: options.getPdfViewer ?? (() => null),
 			getSignPlacementController: options.getSignPlacementController ?? (() => null),
 			getCurrentSignRequestParamses: options.getCurrentSignRequestParamses ?? (() => []),
 			getSpots: options.getSpots ?? (() => []),
 			getCurrentStepNumber: options.getCurrentStepNumber ?? (() => null),
+			getStatus: options.getStatus ?? (() => null),
 			isSignable: options.isSignable ?? (() => false),
-			isEditable: options.isEditable ?? (() => false),
 			isManager: options.isManager ?? (() => false),
 			isCreator: options.isCreator ?? (() => false),
-			status: options.status ?? (() => null),
 			getBrowserZoom: options.getBrowserZoom ?? (() => 1),
 			requestAddSign: options.requestAddSign ?? (() => {}),
 			findSpotIdForSignParams: options.findSpotIdForSignParams ?? (() => null),
@@ -24,215 +28,230 @@ export class SignSpaceManager {
 		};
 	}
 
-	canDisplaySignSpaces() {
-		return !['completed', 'exported', 'refused', 'deleted', 'archived', 'cleaned'].includes(this.options.status())
-			&& (this.options.isSignable() || this.options.isEditable() || this.options.isManager());
+	canEditSignSpots() {
+		return this.options.isManager() || this.options.isCreator();
 	}
 
 	initSignFields() {
-		if (!this.canDisplaySignSpaces()) {
-			this.destroy();
-			$(".sign-space").remove();
-			return;
-		}
-		const signParamsToDisplay = this.getSignParamsToDisplay();
+		const signSpotsToDisplay = this.getSignSpotDisplays();
 		const pdfViewer = this.options.getPdfViewer();
 		if (pdfViewer == null) {
 			return;
 		}
-		for (let i = 0; i < signParamsToDisplay.length; i++) {
-			let currentSignRequestParams = signParamsToDisplay[i];
-			const isSignableField = this.isCurrentSignableParam(currentSignRequestParams) && this.options.isSignable();
-			const signSpaceId = this.getSignSpaceId(currentSignRequestParams, i, isSignableField);
-			let signSpaceDiv = $("#" + signSpaceId);
+		for (let i = 0; i < signSpotsToDisplay.length; i++) {
+			const {signParams: currentSignRequestParams, displayMode, signIndex} = signSpotsToDisplay[i];
+			const isSignableField = displayMode === SignSpaceManager.DISPLAY_MODE_USABLE;
+			const isGhostField = displayMode === SignSpaceManager.DISPLAY_MODE_GHOST;
+			const signSpaceId = this.getSignSpaceId(currentSignRequestParams, signIndex ?? i, isSignableField);
+			let signSpaceDiv = document.getElementById(signSpaceId);
+			const documentOverlayZIndex = signSpaceDiv?.style.getPropertyValue('--es-document-overlay-z-index')
+				|| currentSignRequestParams.documentOverlayZIndex;
 
-			if (this.options.isSignable() || this.options.isEditable() || this.options.isManager()) {
-				if(signSpaceDiv.length) {
-					signSpaceDiv.off(this.options.signSpaceNamespace);
-					try {
-						if (signSpaceDiv.hasClass("ui-droppable")) {
-							signSpaceDiv.droppable("destroy");
-						}
-					} catch (error) {
-						// Ignore partially initialized droppable widgets.
+			if(signSpaceDiv != null) {
+				this.listeners.get(signSpaceDiv)?.abort();
+				try {
+					if (signSpaceDiv.classList.contains("es-placement-droppable")) {
+						placementInteractions.drop(signSpaceDiv, "destroy");
 					}
-					signSpaceDiv.remove();
+				} catch (error) {
+					// Ignore partially initialized droppable widgets.
 				}
-				if (this.shouldHideSpotSignSpace(currentSignRequestParams)) {
-					continue;
-				}
-				const spotId = this.options.findSpotIdForSignParams(currentSignRequestParams);
-				const deleteBtnHtml = this.options.isManager() && spotId != null
-					? "<button type='button' class='slot-delete-btn btn btn-sm btn-danger' title='Supprimer l’emplacement'><i class='fi fi-rr-trash'></i></button>"
-					: "";
-				let cssClasses = "sign-space";
-				if (isSignableField) {
-					cssClasses += " sign-field";
-					if (currentSignRequestParams.ready) {
-						cssClasses += " sign-field-dropped";
-					}
-				}
-				const rawStepNumber = currentSignRequestParams?.stepNumber;
-				const resolvedStepNumber = Number.isFinite(parseInt(rawStepNumber, 10))
-					? parseInt(rawStepNumber, 10)
-					: parseInt(this.options.getCurrentStepNumber(), 10);
-
-				let signSpaceHtml = "<div id='" + signSpaceId + "' title='Emplacement de signature : " + (currentSignRequestParams.comment || "") + "' class='" + cssClasses + "' data-es-spot-id='" + (spotId == null ? "" : spotId) + "' data-es-step-number='" + (Number.isFinite(resolvedStepNumber) ? resolvedStepNumber : "") + "' data-es-pos-page='" + currentSignRequestParams.signPageNumber + "' data-es-pos-x='" + currentSignRequestParams.xPos + "' data-es-sign-name='" + (currentSignRequestParams.pdSignatureFieldName || "") + "' data-es-pos-y='" + currentSignRequestParams.yPos + "' data-es-sign-width='" + currentSignRequestParams.signWidth + "' data-es-sign-height='" + currentSignRequestParams.signHeight + "'>" + deleteBtnHtml + "</div>";
-				$("#pdf").append(signSpaceHtml);
-				signSpaceDiv = $("#" + signSpaceId);
-
-				if (isSignableField) {
-					signSpaceDiv.off("click" + this.options.signSpaceNamespace).on("click" + this.options.signSpaceNamespace, () => this.options.requestAddSign(i));
-					this.renderSignSpaceContent(signSpaceDiv, {
-						isSignableField: true,
-						ready: currentSignRequestParams.ready === true
-					});
-					this.makeItDroppable(signSpaceDiv);
-				} else {
-					const stepNumberFromDom = parseInt(signSpaceDiv.attr("data-es-step-number"), 10);
-					this.renderSignSpaceContent(signSpaceDiv, {
-						isSignableField: false,
-						stepNumber: stepNumberFromDom
-					});
-					if (Number.isFinite(stepNumberFromDom)) {
-						signSpaceDiv.off("mouseenter" + this.options.signSpaceNamespace).on("mouseenter" + this.options.signSpaceNamespace, () => this.highlightLiveStep(stepNumberFromDom));
-						signSpaceDiv.off("mouseleave" + this.options.signSpaceNamespace).on("mouseleave" + this.options.signSpaceNamespace, () => this.resetLiveStepHighlight());
-					}
-				}
-
-				if (this.options.isManager()) {
-					this.options.bindSignSpaceDelete(signSpaceDiv);
-				}
-				signSpaceDiv.show();
-				const pageTop = pdfViewer.getPageTopInPdf(currentSignRequestParams.signPageNumber);
-				const pageLeft = pdfViewer.getPageLeftInPdf(currentSignRequestParams.signPageNumber);
-				const xPos = Math.round(currentSignRequestParams.xPos * pdfViewer.scale + pageLeft);
-				const yPos = Math.round(currentSignRequestParams.yPos * pdfViewer.scale + pageTop);
-				signSpaceDiv.css("left", xPos);
-				signSpaceDiv.css("top", yPos);
-				const renderedWidth = Math.round(currentSignRequestParams.signWidth * pdfViewer.scale * this.options.getBrowserZoom());
-				const renderedHeight = Math.round(currentSignRequestParams.signHeight * pdfViewer.scale * this.options.getBrowserZoom());
-				signSpaceDiv.css("width", renderedWidth + "px");
-				signSpaceDiv.css("height", renderedHeight + "px");
-				this.updateSignSpaceFontSize(signSpaceDiv, renderedHeight);
+				signSpaceDiv.remove();
 			}
+			if (this.shouldHideSpotSignSpace(currentSignRequestParams)) {
+				continue;
+			}
+			const spotId = this.options.findSpotIdForSignParams(currentSignRequestParams);
+			let cssClasses = "es-sign-space";
+			if (isSignableField) {
+				cssClasses += " es-sign-field";
+				if (currentSignRequestParams.ready) {
+					cssClasses += " es-sign-field-dropped";
+				}
+			} else if (isGhostField) {
+				cssClasses += " sign-space-ghost";
+			}
+			const rawStepNumber = currentSignRequestParams?.stepNumber;
+			const resolvedStepNumber = Number.isFinite(parseInt(rawStepNumber, 10))
+				? parseInt(rawStepNumber, 10)
+				: parseInt(this.options.getCurrentStepNumber(), 10);
+
+            const slot = cloneTemplate('es-id-sign-space-template').firstElementChild;
+            slot.id = signSpaceId;
+            slot.title += ' : ' + (currentSignRequestParams.comment || '');
+            slot.className = cssClasses;
+            if (!(this.options.isManager() && !isGhostField && spotId != null)) slot.querySelector('button').remove();
+            const data = {esDisplayMode: displayMode, esSpotId: spotId ?? '', esStepNumber: Number.isFinite(resolvedStepNumber) ? resolvedStepNumber : '', esPosPage: currentSignRequestParams.signPageNumber, esPosX: currentSignRequestParams.xPos, esSignName: currentSignRequestParams.pdSignatureFieldName || '', esPosY: currentSignRequestParams.yPos, esSignWidth: currentSignRequestParams.signWidth, esSignHeight: currentSignRequestParams.signHeight};
+            Object.assign(slot.dataset, data);
+            if (documentOverlayZIndex && !isGhostField) {
+                slot.style.setProperty('--es-document-overlay-z-index', documentOverlayZIndex);
+            }
+            document.getElementById('es-id-pdf').append(slot);
+			signSpaceDiv = slot;
+			const controller = new AbortController();
+			this.listeners.set(slot, controller);
+
+			if (isSignableField) {
+				signSpaceDiv.addEventListener("click", () => this.options.requestAddSign(signIndex), {signal: controller.signal});
+				this.renderSignSpaceContent(signSpaceDiv, {
+					isSignableField: true,
+					ready: currentSignRequestParams.ready === true
+				});
+				this.makeItDroppable(signSpaceDiv);
+			} else {
+				const stepNumberFromDom = parseInt(signSpaceDiv?.getAttribute("data-es-step-number"), 10);
+				this.renderSignSpaceContent(signSpaceDiv, {
+					isSignableField: false,
+					stepNumber: stepNumberFromDom
+				});
+				if (!isGhostField && Number.isFinite(stepNumberFromDom)) {
+					signSpaceDiv.addEventListener("mouseenter", () => this.highlightLiveStep(stepNumberFromDom), {signal: controller.signal});
+					signSpaceDiv.addEventListener("mouseleave", () => this.resetLiveStepHighlight(), {signal: controller.signal});
+				}
+			}
+
+			if (this.options.isManager() && !isGhostField) {
+				this.options.bindSignSpaceDelete(signSpaceDiv, controller.signal);
+			}
+			if (signSpaceDiv != null) { signSpaceDiv.hidden = false; signSpaceDiv.style.display = ''; }
+			const pageTop = pdfViewer.getPageTopInPdf(currentSignRequestParams.signPageNumber);
+			const pageLeft = pdfViewer.getPageLeftInPdf(currentSignRequestParams.signPageNumber);
+			const xPos = Math.round(currentSignRequestParams.xPos * pdfViewer.scale + pageLeft);
+			const yPos = Math.round(currentSignRequestParams.yPos * pdfViewer.scale + pageTop);
+			setStyles(signSpaceDiv, {left: xPos});
+			setStyles(signSpaceDiv, {top: yPos});
+			const renderedWidth = Math.round(currentSignRequestParams.signWidth * pdfViewer.scale * this.options.getBrowserZoom());
+			const renderedHeight = Math.round(currentSignRequestParams.signHeight * pdfViewer.scale * this.options.getBrowserZoom());
+			setStyles(signSpaceDiv, {width: renderedWidth + "px"});
+			setStyles(signSpaceDiv, {height: renderedHeight + "px"});
+			this.updateSignSpaceFontSize(signSpaceDiv, renderedHeight);
 		}
 	}
 
 	renderSignSpaceContent(signSpaceDiv, { isSignableField = false, ready = false, stepNumber = null } = {}) {
-		signSpaceDiv.children(".sign-content").remove();
+		signSpaceDiv.querySelectorAll(":scope > .es-sign-content").forEach(element => element.remove());
 		this.updateSignSpaceDeleteButtonVisibility(signSpaceDiv, {
 			isSignableField,
 			ready
 		});
 		if (isSignableField) {
 			if (!ready) {
-				signSpaceDiv.append("<div class='sign-content'><span class='sign-icon fi fi-rr-add'></span><span class='sign-text text-uppercase'>Votre signature ici</span></div>");
+				signSpaceDiv.append(cloneTemplate('es-id-sign-space-own-template'));
 			}
 		} else {
 			const parsedStepNumber = parseInt(stepNumber, 10);
-			const stepLabel = Number.isFinite(parsedStepNumber) ? " étape " + parsedStepNumber : "";
-			signSpaceDiv.append("<div class='sign-content'><span class='sign-text text-uppercase'>Emplacement de signature" + stepLabel + "</span></div>");
+            const content = cloneTemplate('es-id-sign-space-content-template');
+            if (Number.isFinite(parsedStepNumber)) content.querySelector('[data-sign-step]').textContent = ' ' + content.querySelector('.es-sign-text').dataset.stepLabel + ' ' + parsedStepNumber;
+            signSpaceDiv.append(content);
 		}
 		this.updateSignSpaceFontSize(signSpaceDiv);
 	}
 
 	updateSignSpaceDeleteButtonVisibility(signSpaceDiv, { isSignableField = false, ready = false } = {}) {
-		const deleteBtn = signSpaceDiv.children(".slot-delete-btn");
-		if (!deleteBtn.length) {
+		const deleteBtn = signSpaceDiv.querySelector(":scope > .es-slot-delete-btn");
+		if (deleteBtn == null) {
 			return;
 		}
 		if (isSignableField) {
-			deleteBtn.toggle(!ready);
+			deleteBtn.style.display = '';
+			if (ready) deleteBtn.style.display = 'none';
 			return;
 		}
-		deleteBtn.show();
+		deleteBtn.style.display = '';
 	}
 
 	updateSignSpaceFontSize(signSpaceDiv, renderedHeight = null) {
 		const effectiveHeight = Number.isFinite(renderedHeight)
 			? renderedHeight
-			: parseInt(signSpaceDiv.css("height"), 10);
+			: parseInt(getComputedStyle(signSpaceDiv).getPropertyValue("height"), 10);
 		if (!Number.isFinite(effectiveHeight)) {
 			return;
 		}
-		signSpaceDiv.css("font-size", Math.round(effectiveHeight * 0.15) + "px");
-		signSpaceDiv.find(".sign-icon").css("font-size", Math.round(effectiveHeight * 0.45) + "px");
+		setStyles(signSpaceDiv, {fontSize: Math.round(effectiveHeight / 8) + "px"});
 	}
 
 	getSignSpaceId(signParams, index, isSignableField) {
 		if (isSignableField) {
-			return "signSpace_" + index;
+			return "es-id-sign-space_" + index;
 		}
 		const spotId = this.options.findSpotIdForSignParams(signParams);
 		if (spotId != null) {
-			return "signSpace_spot_" + spotId;
+			return "es-id-sign-space_spot_" + spotId;
 		}
-		return "signSpace_readonly_" + index;
+		return "es-id-sign-space_readonly_" + index;
 	}
 
-	isCurrentSignableParam(signParams) {
-		const currentParams = Array.isArray(this.options.getCurrentSignRequestParamses()) ? this.options.getCurrentSignRequestParamses() : [];
-		for (let i = 0; i < currentParams.length; i++) {
-			const current = currentParams[i];
-			if (current?.id != null && signParams?.id != null && parseInt(current.id, 10) === parseInt(signParams.id, 10)) {
-				return true;
-			}
-			const sameGeo = parseInt(current?.signPageNumber, 10) === parseInt(signParams?.signPageNumber, 10)
-				&& parseInt(current?.xPos, 10) === parseInt(signParams?.xPos, 10)
-				&& parseInt(current?.yPos, 10) === parseInt(signParams?.yPos, 10)
-				&& parseInt(current?.signWidth, 10) === parseInt(signParams?.signWidth, 10)
-				&& parseInt(current?.signHeight, 10) === parseInt(signParams?.signHeight, 10);
-			if (sameGeo) {
-				return true;
-			}
+	prepareSignSpotDisplayLists() {
+		if (!this.canDisplaySignSpots()) {
+			return {usable: [], editable: [], ghost: []};
 		}
-		return false;
-	}
 
-	getSignParamsToDisplay() {
 		const currentParams = Array.isArray(this.options.getCurrentSignRequestParamses()) ? this.options.getCurrentSignRequestParamses() : [];
 		const spots = Array.isArray(this.options.getSpots()) ? this.options.getSpots() : [];
+		const usable = this.options.isSignable() ? currentParams : [];
+		const remainingSpots = this.options.isManager()
+			? spots
+			: usable.length > 0
+				? this.options.filterSpotsNotCurrentStep(spots)
+				: spots;
 
-		if (this.options.isManager() || (this.options.isEditable() && this.options.isCreator())) {
-			const merged = [...currentParams, ...spots];
-			const byKey = new Map();
-			for (let i = 0; i < merged.length; i++) {
-				const item = merged[i];
-				const idKey = item != null && item.id != null ? "id:" + item.id : null;
-				const geoKey = "geo:" + [item?.signPageNumber, item?.xPos, item?.yPos, item?.signWidth, item?.signHeight].join("|");
-				const key = idKey || geoKey;
-				if (!byKey.has(key)) {
-					byKey.set(key, item);
-				}
-			}
-			return Array.from(byKey.values());
+		if (this.canEditSignSpots()) {
+			return {usable, editable: remainingSpots, ghost: []};
 		}
 
-		return currentParams;
+		return {usable, editable: [], ghost: remainingSpots};
+	}
+
+	canDisplaySignSpots() {
+		const status = this.options.getStatus();
+		return status === "draft" || status === "pending";
+	}
+
+	getSignSpotDisplays() {
+		const lists = this.prepareSignSpotDisplayLists();
+		const prioritizedDisplays = [
+			...lists.usable.map((signParams, signIndex) => ({signParams, displayMode: SignSpaceManager.DISPLAY_MODE_USABLE, signIndex})),
+			...lists.editable.map(signParams => ({signParams, displayMode: SignSpaceManager.DISPLAY_MODE_EDITABLE})),
+			...lists.ghost.map(signParams => ({signParams, displayMode: SignSpaceManager.DISPLAY_MODE_GHOST}))
+		];
+
+		return prioritizedDisplays.filter((display, index, displays) =>
+			displays.findIndex(candidate => this.areSameSignSpots(candidate.signParams, display.signParams)) === index
+		);
+	}
+
+	areSameSignSpots(first, second) {
+		const firstId = parseInt(first?.id, 10);
+		const secondId = parseInt(second?.id, 10);
+		if (Number.isFinite(firstId) && Number.isFinite(secondId) && firstId === secondId) {
+			return true;
+		}
+
+		const geometryProperties = ["signPageNumber", "xPos", "yPos", "signWidth", "signHeight"];
+		return geometryProperties.every(property => {
+			const firstValue = parseInt(first?.[property], 10);
+			const secondValue = parseInt(second?.[property], 10);
+			return Number.isFinite(firstValue) && Number.isFinite(secondValue) && firstValue === secondValue;
+		});
 	}
 
 	refreshSignFields() {
-		if (!this.canDisplaySignSpaces()) {
-			$(".sign-space").hide();
-			return;
-		}
 		const pdfViewer = this.options.getPdfViewer();
 		if (pdfViewer == null) {
 			return;
 		}
-		$(".sign-space").each((_, element) => {
-			const signSpaceDiv = $(element);
-			const signHeight = parseFloat(signSpaceDiv.attr("data-es-sign-height"));
+		document.querySelectorAll(".es-sign-space").forEach(element => {
+			const signSpaceDiv = element;
+			const signHeight = parseFloat(signSpaceDiv?.getAttribute("data-es-sign-height"));
 			const renderedHeight = Math.round(signHeight * pdfViewer.scale);
-			const renderedWidth = Math.round(parseFloat(signSpaceDiv.attr("data-es-sign-width")) * pdfViewer.scale);
-			signSpaceDiv.css("width", renderedWidth + "px");
-			signSpaceDiv.css("height", renderedHeight + "px");
-			const pageNum = parseInt(signSpaceDiv.attr("data-es-pos-page"), 10);
+			const renderedWidth = Math.round(parseFloat(signSpaceDiv?.getAttribute("data-es-sign-width")) * pdfViewer.scale);
+			setStyles(signSpaceDiv, {width: renderedWidth + "px"});
+			setStyles(signSpaceDiv, {height: renderedHeight + "px"});
+			const pageNum = parseInt(signSpaceDiv?.getAttribute("data-es-pos-page"), 10);
 			const pageTop = pdfViewer.getPageTopInPdf(pageNum);
 			const pageLeft = pdfViewer.getPageLeftInPdf(pageNum);
-			signSpaceDiv.css("left", signSpaceDiv.attr("data-es-pos-x") * pdfViewer.scale + pageLeft + 'px');
-			signSpaceDiv.css("top", signSpaceDiv.attr("data-es-pos-y") * pdfViewer.scale + pageTop + 'px');
+			setStyles(signSpaceDiv, {left: signSpaceDiv?.getAttribute("data-es-pos-x") * pdfViewer.scale + pageLeft + 'px'});
+			setStyles(signSpaceDiv, {top: signSpaceDiv?.getAttribute("data-es-pos-y") * pdfViewer.scale + pageTop + 'px'});
 			this.updateSignSpaceFontSize(signSpaceDiv, renderedHeight);
 		});
 	}
@@ -246,29 +265,29 @@ export class SignSpaceManager {
 		for (let i = 0; i < allParams.length; i++) {
 			const signRequestParams = allParams[i];
 			const cross = signRequestParams?.cross;
-			if (cross != null && cross.attr("id") === draggableId) {
+			if (cross != null && cross.id === draggableId) {
 				return signRequestParams;
 			}
 		}
 		return null;
 	}
 
-	placeSignOnOverlappingSignSpace(signRequestParams) {
+	placeSignOnOverlappingSignSpace(signRequestParams, options) {
 		const cross = signRequestParams?.cross;
-		if (cross == null || !cross.length || !cross.hasClass("drop-sign") || signRequestParams?.signSpace != null) {
+		if (cross == null || !(cross?.classList.contains("drop-sign") ?? false) || signRequestParams?.signSpace != null) {
 			return false;
 		}
 
-		const crossRect = cross.get(0)?.getBoundingClientRect?.();
+		const crossRect = cross.getBoundingClientRect?.();
 		if (crossRect == null) {
 			return false;
 		}
 
 		let bestMatch = null;
 		let bestOverlapArea = 0;
-		$(".sign-space").each((_, element) => {
-			const signSpaceDiv = $(element);
-			if (!signSpaceDiv.is(":visible") || signSpaceDiv.data("locked") != null) {
+		document.querySelectorAll(".es-sign-space.es-sign-field").forEach(element => {
+			const signSpaceDiv = element;
+			if (signSpaceDiv.getClientRects().length === 0 || signSpaceDiv?.dataset.locked != null) {
 				return;
 			}
 			const rect = element.getBoundingClientRect?.();
@@ -288,15 +307,15 @@ export class SignSpaceManager {
 			return false;
 		}
 
-		return this.applySignRequestParamsToSignSpace(bestMatch, signRequestParams);
+		return this.applySignRequestParamsToSignSpace(bestMatch, signRequestParams, options);
 	}
 
 	scrollToPlacedSignSpace(signSpaceDiv, pdfViewer) {
-		if (signSpaceDiv == null || !signSpaceDiv.length || pdfViewer == null) {
+		if (signSpaceDiv == null || pdfViewer == null) {
 			return;
 		}
-		const pageNum = parseInt(signSpaceDiv.attr("data-es-pos-page"), 10);
-		const signSpaceTop = parseInt(signSpaceDiv.css("top"), 10);
+		const pageNum = parseInt(signSpaceDiv?.getAttribute("data-es-pos-page"), 10);
+		const signSpaceTop = parseInt(getComputedStyle(signSpaceDiv).getPropertyValue("top"), 10);
 		const pageTop = Number.isFinite(pageNum) && typeof pdfViewer.getPageTopInPdf === "function"
 			? pdfViewer.getPageTopInPdf(pageNum)
 			: 0;
@@ -308,114 +327,71 @@ export class SignSpaceManager {
 		}
 	}
 
-	applySignRequestParamsToSignSpace(signSpaceDiv, signRequestParams) {
+	applySignRequestParamsToSignSpace(signSpaceDiv, signRequestParams, { scrollToSlot = true } = {}) {
 		const signPlacementController = this.options.getSignPlacementController();
 		const pdfViewer = this.options.getPdfViewer();
-		if (signPlacementController == null || pdfViewer == null || signSpaceDiv == null || !signSpaceDiv.length || signRequestParams == null) {
+		if (signPlacementController == null || pdfViewer == null || signSpaceDiv == null || signRequestParams == null) {
 			return false;
 		}
 		const cross = signRequestParams.cross;
-		if (cross == null || !cross.length) {
+		if (cross == null) {
 			return false;
 		}
-		signSpaceDiv.data("locked", cross.attr("id"));
-		signSpaceDiv.removeClass("sign-field");
-		signSpaceDiv.addClass("sign-field-dropped");
-		signSpaceDiv.css("pointer-events", "none");
+		const pageNum = Number.parseInt(signSpaceDiv?.getAttribute("data-es-pos-page"), 10);
+		const targetX = Number.parseFloat(signSpaceDiv?.getAttribute("data-es-pos-x"));
+		const targetY = Number.parseFloat(signSpaceDiv?.getAttribute("data-es-pos-y"));
+		const slotWidth = Number.parseFloat(signSpaceDiv?.getAttribute("data-es-sign-width"));
+		const slotHeight = Number.parseFloat(signSpaceDiv?.getAttribute("data-es-sign-height"));
+		if (!Number.isFinite(pageNum) || !Number.isFinite(targetX) || !Number.isFinite(targetY)
+			|| !signRequestParams.fitToSignSpace(slotWidth, slotHeight, SignSpaceManager.SIGNATURE_PLACEMENT_MARGIN)) {
+			return false;
+		}
+
+		signRequestParams.signPageNumber = pageNum;
+		signRequestParams.xPos = targetX;
+		signRequestParams.yPos = targetY;
+		cross?.setAttribute("page", pageNum);
+		signRequestParams.firstLaunch = false;
+		signRequestParams.updateScale(pdfViewer.scale);
+
+		signRequestParams.inside = signRequestParams.isInsideCurrentPage();
+		if (!signRequestParams.inside) {
+			signRequestParams.refreshVisualState();
+			signPlacementController.refreshSteps();
+			return false;
+		}
+
+		signSpaceDiv.dataset.locked = cross.id;
+		signSpaceDiv?.classList.remove("es-sign-field");
+		signSpaceDiv?.classList.add("es-sign-field-dropped");
+		setStyles(signSpaceDiv, {pointerEvents: "none"});
 		this.renderSignSpaceContent(signSpaceDiv, {
 			isSignableField: true,
 			ready: true
 		});
-
 		signRequestParams.signSpace = signSpaceDiv;
-		const pageNum = parseInt(signSpaceDiv.attr("data-es-pos-page"), 10);
-		const targetX = parseInt(signSpaceDiv.attr("data-es-pos-x"), 10);
-		const targetY = parseInt(signSpaceDiv.attr("data-es-pos-y"), 10);
-		signRequestParams.signPageNumber = pageNum;
-		signRequestParams.xPos = Number.isFinite(targetX) ? targetX : 0;
-		signRequestParams.yPos = Number.isFinite(targetY) ? targetY : 0;
-		cross.attr("page", pageNum);
-		signRequestParams.firstLaunch = false;
-		signRequestParams.applyCurrentSignRequestParams();
-
-		let resizedUi = { size: { width: 0, height: 0 }};
-		let width = parseInt(cross.css("width"), 10);
-		let height = parseInt(cross.css("height"), 10);
-		let maxWidth  = parseInt(signSpaceDiv.css("width"), 10);
-		let maxHeight = parseInt(signSpaceDiv.css("height"), 10);
-		if (!Number.isFinite(width) || width <= 0) {
-			width = Math.round(signRequestParams.signWidth * pdfViewer.scale);
-		}
-		if (!Number.isFinite(height) || height <= 0) {
-			height = Math.round(signRequestParams.signHeight * pdfViewer.scale);
-		}
-		if (!Number.isFinite(maxWidth) || maxWidth <= 0 || !Number.isFinite(maxHeight) || maxHeight <= 0) {
-			return false;
-		}
-		let ratio = width / height;
-		resizedUi.size.width  = maxWidth;
-		resizedUi.size.height = resizedUi.size.width / ratio;
-		if (resizedUi.size.height > maxHeight) {
-			resizedUi.size.height = maxHeight;
-			resizedUi.size.width  = resizedUi.size.height * ratio;
-		}
-		const placementMargin = SignSpaceManager.SIGNATURE_PLACEMENT_MARGIN;
-		const maxInnerWidth = maxWidth - placementMargin;
-		const maxInnerHeight = maxHeight - placementMargin;
-		if (maxInnerWidth <= 0 || maxInnerHeight <= 0) {
-			return false;
-		}
-		resizedUi.size.width = resizedUi.size.width - placementMargin;
-		resizedUi.size.height = resizedUi.size.height - placementMargin;
-		signRequestParams.resize(resizedUi);
-
-		for (let i = 0; i < 4; i++) {
-			const renderedWidth = signRequestParams.signWidth * pdfViewer.scale;
-			const renderedHeight = signRequestParams.signHeight * pdfViewer.scale;
-			if (renderedWidth <= maxInnerWidth && renderedHeight <= maxInnerHeight) {
-				break;
-			}
-			const resizeRatio = Math.min(maxInnerWidth / renderedWidth, maxInnerHeight / renderedHeight);
-			if (!Number.isFinite(resizeRatio) || resizeRatio <= 0) {
-				break;
-			}
-			signRequestParams.resize({
-				size: {
-					width: renderedWidth * resizeRatio,
-					height: renderedHeight * resizeRatio
-				}
-			});
-		}
-
-		const finalRenderedWidth = signRequestParams.signWidth * pdfViewer.scale;
-		const finalRenderedHeight = signRequestParams.signHeight * pdfViewer.scale;
-		const fitTolerance = 1;
-		const finalFits = finalRenderedWidth <= maxInnerWidth + fitTolerance
-			&& finalRenderedHeight <= maxInnerHeight + fitTolerance;
-		cross.css("width", finalRenderedWidth);
-		cross.css("background-size", finalRenderedWidth);
-		cross.css("height", finalRenderedHeight);
-		signRequestParams.inside = finalFits;
 		signRequestParams.dropped = true;
 
-		const slotIndex = parseInt(signSpaceDiv.attr("id")?.split("_")[1], 10);
+		const slotIndex = parseInt(signSpaceDiv?.getAttribute("id")?.match(/^es-id-sign-space_(\d+)$/)?.[1], 10);
 		if (Number.isFinite(slotIndex) && signPlacementController.currentSignRequestParamses?.[slotIndex] != null) {
-			signPlacementController.currentSignRequestParamses[slotIndex].ready = finalFits;
+			signPlacementController.currentSignRequestParamses[slotIndex].ready = true;
 		}
-		signRequestParams.ready = finalFits;
+		signRequestParams.ready = true;
 		if (typeof signRequestParams.refreshVisualState === "function") {
 			signRequestParams.refreshVisualState();
 		}
 		if (typeof signPlacementController.refreshSteps === "function") {
 			signPlacementController.refreshSteps();
 		}
-		window.requestAnimationFrame?.(() => this.scrollToPlacedSignSpace(signSpaceDiv, pdfViewer));
+		if (scrollToSlot) {
+			window.requestAnimationFrame?.(() => this.scrollToPlacedSignSpace(signSpaceDiv, pdfViewer));
+		}
 		return true;
 	}
 
 	placeSignOnSlot(slotIndex, signRequestParams) {
-		const signSpaceDiv = $("#signSpace_" + slotIndex);
-		if (!signSpaceDiv.length) {
+		const signSpaceDiv = document.getElementById("es-id-sign-space_" + slotIndex);
+		if (signSpaceDiv == null) {
 			return false;
 		}
 		return this.applySignRequestParamsToSignSpace(signSpaceDiv, signRequestParams);
@@ -428,76 +404,35 @@ export class SignSpaceManager {
 			return;
 		}
 		const manager = this;
-		signSpaceDiv.droppable({
+		placementInteractions.drop(signSpaceDiv, {
 			tolerance: "touch",
-			hoverClass: "ui-droppable-hover",
+			hoverClass: "es-placement-droppable-hover",
 			accept: ".drop-sign",
 			drop: function (event, ui) {
-				if ($(this).data("locked") != null) {
+				if (this.dataset.locked != null) {
 					return;
 				}
-				const signRequestParams = manager.findPlacedSignRequestParams(ui.draggable.attr("id"));
+				const signRequestParams = manager.findPlacedSignRequestParams(ui.draggable.id);
 				if (signRequestParams != null) {
-					manager.applySignRequestParamsToSignSpace($(this), signRequestParams);
-				}
-			},
-			out: function (event, ui) {
-				if ($(this).data("locked") != null && $(this).data("locked") !== ui.draggable.attr("id")) {
-					return;
-				}
-				$(this).removeData("locked");
-				$(this).removeClass("sign-space-disabled ui-state-disabled");
-				$(this).addClass("sign-field");
-				$(this).removeClass("sign-field-dropped");
-				const slotIndex = parseInt($(this).attr("id")?.split("_")[1], 10);
-				if (Number.isFinite(slotIndex) && signPlacementController.currentSignRequestParamses?.[slotIndex] != null) {
-					signPlacementController.currentSignRequestParamses[slotIndex].ready = false;
-				}
-				manager.renderSignSpaceContent($(this), {
-					isSignableField: true,
-					ready: false
-				});
-				$(this).css("pointer-events", "auto");
-				if ($(this).hasClass("ui-droppable")) {
-					try {
-						$(this).droppable("enable");
-					} catch (error) {
-						// Ignore partially initialized droppable widgets.
-					}
-				}
-				for (let i = 0; i < signPlacementController.signRequestParamses.size; i++) {
-					let signRequestParams = Array.from(signPlacementController.signRequestParamses.values())[i];
-					let cross = signRequestParams.cross;
-					if (cross.attr("id") === ui.draggable.attr("id")) {
-						if (cross.data("ui-resizable") || cross.data("resizable")) {
-							cross.resizable("enable");
-						}
-						signRequestParams.signSpace = null;
-						signRequestParams.ready = false;
-						signRequestParams.dropped = false;
-						if (typeof signRequestParams.refreshVisualState === "function") {
-							signRequestParams.refreshVisualState();
-						}
-						if (typeof signPlacementController.refreshSteps === "function") {
-							signPlacementController.refreshSteps();
-						}
-					}
+					manager.applySignRequestParamsToSignSpace(this, signRequestParams);
 				}
 			}
 		});
 	}
 
 	setSignSpacesDroppableEnabled(enabled) {
-		$(".sign-space").each((_, element) => {
-			const signSpace = $(element);
-			if (signSpace.hasClass("ui-droppable")) {
+		document.querySelectorAll(".es-sign-space").forEach(element => {
+			const signSpace = element;
+			if (signSpace.classList.contains("es-placement-droppable")) {
 				try {
-					signSpace.droppable(enabled ? "enable" : "disable");
+					let command = "disable";
+					if (enabled) command = "enable";
+					placementInteractions.drop(signSpace, command);
 				} catch (error) {
 					// Ignore non-initialized droppable elements.
 				}
 			}
-			signSpace.toggleClass("sign-space-disabled", !enabled);
+			signSpace?.classList.toggle("sign-space-disabled", !enabled);
 		});
 	}
 
@@ -507,23 +442,23 @@ export class SignSpaceManager {
 			return;
 		}
 		this.resetLiveStepHighlight();
-		const liveStep = $("#liveStep-" + parsedStepNumber);
-		if (liveStep.length) {
-			liveStep.find(".step-vertical-content").addClass("step-vertical-content-hover");
+		const liveStep = document.getElementById("liveStep-" + parsedStepNumber);
+		if (liveStep != null) {
+			liveStep.querySelectorAll(".es-step-vertical-content").forEach(element => element.classList.add("es-step-vertical-content-hover"));
 		}
 	}
 
 	resetLiveStepHighlight() {
-		$("[id^='liveStep-']").find(".step-vertical-content").removeClass("step-vertical-content-hover");
+		document.querySelectorAll("[id^='liveStep-'] .es-step-vertical-content").forEach(element => element.classList.remove("es-step-vertical-content-hover"));
 	}
 
 	destroy() {
-		$(".sign-space").each((_, element) => {
-			const signSpace = $(element);
-			signSpace.off(this.options.signSpaceNamespace);
+		document.querySelectorAll(".es-sign-space").forEach(element => {
+			const signSpace = element;
+			this.listeners.get(signSpace)?.abort();
 			try {
-				if (signSpace.hasClass("ui-droppable")) {
-					signSpace.droppable("destroy");
+				if (signSpace.classList.contains("es-placement-droppable")) {
+					placementInteractions.drop(signSpace, "destroy");
 				}
 			} catch (error) {
 				// Ignore partially initialized droppable widgets.

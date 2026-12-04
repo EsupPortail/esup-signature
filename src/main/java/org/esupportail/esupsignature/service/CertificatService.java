@@ -1,5 +1,6 @@
 package org.esupportail.esupsignature.service;
 
+import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
 import com.google.common.cache.CacheLoader;
 import com.google.common.cache.LoadingCache;
@@ -16,6 +17,8 @@ import eu.europa.esig.dss.token.SignatureTokenConnection;
 import eu.europa.esig.dss.validation.CertificateValidator;
 import eu.europa.esig.dss.validation.reports.CertificateReports;
 import jakarta.annotation.PostConstruct;
+import org.esupportail.esupsignature.dss.model.LocalCertificatesChangedEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.esupportail.esupsignature.config.GlobalProperties;
 import org.esupportail.esupsignature.config.certificat.SealCertificatProperties;
 import org.esupportail.esupsignature.config.sign.SignProperties;
@@ -25,6 +28,7 @@ import org.esupportail.esupsignature.entity.Certificat;
 import org.esupportail.esupsignature.entity.User;
 import org.esupportail.esupsignature.entity.WorkflowStep;
 import org.esupportail.esupsignature.entity.enums.UserType;
+import org.esupportail.esupsignature.entity.enums.SignLevel;
 import org.esupportail.esupsignature.exception.EsupSignatureKeystoreException;
 import org.esupportail.esupsignature.exception.EsupSignatureRuntimeException;
 import org.esupportail.esupsignature.repository.AppliVersionRepository;
@@ -33,7 +37,6 @@ import org.esupportail.esupsignature.repository.WorkflowStepRepository;
 import org.esupportail.esupsignature.service.mail.MailService;
 import org.esupportail.esupsignature.service.utils.sign.OpenSCSignatureToken;
 import org.jetbrains.annotations.NotNull;
-import org.joda.time.DateTime;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -67,6 +70,10 @@ public class CertificatService implements HealthIndicator {
     private final OpenSCSignatureToken openSCSignatureToken;
     private static LoadingCache<String, List<DSSPrivateKeyEntry>> dssPrivateKeyEntriesCache;
     private static LoadingCache<String, List<SealCertificatProperties>> sealCertificatPropertiesCache;
+    private final Cache<String, SignLevel> certificateSignLevels = CacheBuilder.newBuilder()
+            .maximumSize(1000).expireAfterWrite(10, TimeUnit.MINUTES).build();
+    private final Cache<Long, SignLevel> groupCertificateSignLevels = CacheBuilder.newBuilder()
+            .maximumSize(1000).expireAfterWrite(10, TimeUnit.MINUTES).build();
     private static boolean isCertificatWasPresent = false;
     private static boolean firstStart = true;
     private final UserService userService;
@@ -79,8 +86,10 @@ public class CertificatService implements HealthIndicator {
     private final GlobalProperties globalProperties;
     private final SignProperties signProperties;
     private final AppliVersionRepository appliVersionRepository;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
-    public CertificatService(GlobalProperties globalProperties, SignProperties signProperties, UserService userService, @Autowired(required = false) UserKeystoreService userKeystoreService, CertificateVerifier certificateVerifier, MailService mailService, CertificatRepository certificatRepository, DocumentService documentService, WorkflowStepRepository workflowStepRepository, AppliVersionRepository appliVersionRepository) {
+    public CertificatService(GlobalProperties globalProperties, SignProperties signProperties, UserService userService, @Autowired(required = false) UserKeystoreService userKeystoreService, CertificateVerifier certificateVerifier, MailService mailService, CertificatRepository certificatRepository, DocumentService documentService, WorkflowStepRepository workflowStepRepository, AppliVersionRepository appliVersionRepository, ApplicationEventPublisher applicationEventPublisher) {
+        this.applicationEventPublisher = applicationEventPublisher;
         this.globalProperties = globalProperties;
         this.userService = userService;
         this.userKeystoreService = userKeystoreService;
@@ -125,7 +134,19 @@ public class CertificatService implements HealthIndicator {
         User user = userService.getByEppn(userEppn);
         Set<String> roles = user.getRoles();
         Set<Certificat> certificats = new HashSet<>(certificatRepository.findByRolesIn(roles));
-        return new ArrayList<>(certificats);
+        return certificats.stream().sorted(Comparator.comparing(Certificat::getId)).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<Certificat> getAvailableGroupCertificates(String userEppn) {
+        return getCertificatByUser(userEppn).stream()
+                .filter(certificate -> isCertificateExpirationAllowed(certificate.getExpireDate()))
+                .toList();
+    }
+
+    private boolean isCertificateExpirationAllowed(Date expirationDate) {
+        return Boolean.TRUE.equals(signProperties.getSignWithExpiredCertificate())
+                || expirationDate == null || !expirationDate.before(new Date());
     }
 
     public List<Certificat> getAllCertificats() {
@@ -217,6 +238,7 @@ public class CertificatService implements HealthIndicator {
 
     @Transactional
     public void addCertificat(MultipartFile keystore, Set<String> roles, String password) throws IOException, EsupSignatureKeystoreException {
+        validateEncryptionKey();
         if(userKeystoreService != null) {
             Certificat certificat = new Certificat();
             byte[] keystoreBytes = keystore.getBytes();
@@ -228,6 +250,7 @@ public class CertificatService implements HealthIndicator {
             certificat.setCreateDate(certificateToken.getCreationDate());
             certificat.setExpireDate(certificateToken.getNotAfter());
             certificatRepository.save(certificat);
+            applicationEventPublisher.publishEvent(new LocalCertificatesChangedEvent());
         } else {
             logger.warn("impossible to add certificat without certificat verifier");
         }
@@ -236,11 +259,12 @@ public class CertificatService implements HealthIndicator {
     @Transactional
     public void delete(Long id) {
         Certificat certificat = getById(id);
-        List<WorkflowStep> workflowSteps = workflowStepRepository.findByCertificatId(id);
-        for(WorkflowStep workflowStep : workflowSteps) {
-            workflowStep.setCertificat(null);
-        }
+        workflowStepRepository.detachCertificat(id);
         certificatRepository.delete(certificat);
+        applicationEventPublisher.publishEvent(new LocalCertificatesChangedEvent());
+        if (certificat.getKeystore().getId() != null) {
+            groupCertificateSignLevels.invalidate(certificat.getKeystore().getId());
+        }
     }
 
     public String decryptPassword(Certificat certificat) {
@@ -283,7 +307,14 @@ public class CertificatService implements HealthIndicator {
         return new String(cipher.doFinal(ciphertext), StandardCharsets.UTF_8);
     }
 
+    private void validateEncryptionKey() {
+        if (!StringUtils.hasText(signProperties.getAes256Key())) {
+            throw new EsupSignatureKeystoreException("admin.certificats.error.aes256KeyMissing");
+        }
+    }
+
     public String encryptPassword(String password) {
+        validateEncryptionKey();
         try {
             Key aes256Key = new SecretKeySpec(signProperties.getAes256Key().getBytes(StandardCharsets.UTF_8), 0, 32, "AES");
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
@@ -410,7 +441,7 @@ public class CertificatService implements HealthIndicator {
     }
 
     @PostConstruct
-    public List<DSSPrivateKeyEntry> getSealCertificats() {
+    public synchronized List<DSSPrivateKeyEntry> getSealCertificats() {
         List<AppliVersion> appliVersions = new ArrayList<>();
         appliVersionRepository.findAll().forEach(appliVersions::add);
         if(appliVersions.isEmpty()) {
@@ -425,6 +456,12 @@ public class CertificatService implements HealthIndicator {
         }
         List<DSSPrivateKeyEntry> cachedPrivateKeyEntries = dssPrivateKeyEntriesCache.getIfPresent("keys");
         if(cachedPrivateKeyEntries != null) return cachedPrivateKeyEntries;
+        List<SealCertificatProperties> cachedSealCertificatProperties = sealCertificatPropertiesCache.getIfPresent("keys");
+        if(cachedSealCertificatProperties != null && cachedSealCertificatProperties.isEmpty()) {
+            List<DSSPrivateKeyEntry> emptyPrivateKeyEntries = new ArrayList<>();
+            dssPrivateKeyEntriesCache.put("keys", emptyPrivateKeyEntries);
+            return emptyPrivateKeyEntries;
+        }
         List<DSSPrivateKeyEntry> dssPrivateKeyEntries = new ArrayList<>();
         for(SealCertificatProperties sealCertificatProperties : globalProperties.getSealCertificatProperties().values()) {
             try {
@@ -444,12 +481,9 @@ public class CertificatService implements HealthIndicator {
                     String pkcs11Error = cause.getMessage();
                     if (pkcs11Error != null && pkcs11Error.contains("PIN")) {
                         logger.error("seal certificat PIN error");
-                        String message = "La vérification du certificat cachet est maintenant bloquée pour éviter un verrouillage définitif du certificat \n" +
-                                "Après contrôle de votre installation/configuration, lancer cette requête pour débloqué la vérification : 'UPDATE appli_version set stop_check_seal_certificat = false;'";
-                        logger.error(message);
                         appliVersions.get(0).setStopCheckSealCertificat(true);
                         appliVersionRepository.save(appliVersions.get(0));
-                        mailService.sendAdminError("Attention erreur de code PIN au niveau de votre configuration de certificat cachet !", message);
+                        mailService.sendAdminError("email.admin.sealPin.subject", "email.admin.sealPin.body");
                         break;
                     }
                     cause = cause.getCause();
@@ -459,19 +493,21 @@ public class CertificatService implements HealthIndicator {
         if(!dssPrivateKeyEntries.isEmpty()) {
             if(!isCertificatWasPresent) {
                 if(!firstStart) {
-                    String message = "certificat was found on " + globalProperties.getRootUrl();
-                    mailService.sendAdminError("Seal certificat UP", message);
+                    mailService.sendAdminError("email.admin.sealUp.subject", "email.admin.sealUp.body", globalProperties.getRootUrl());
                 } else {
                     firstStart = false;
                 }
             }
             isCertificatWasPresent = true;
-            dssPrivateKeyEntriesCache.put("keys", dssPrivateKeyEntries);
         } else if(isCertificatWasPresent) {
             String message = "certificat was present but not found on " + globalProperties.getRootUrl();
-            mailService.sendAdminError("Seal certificat DOWN", message);
+            mailService.sendAdminError("email.admin.sealDown.subject", "email.admin.sealDown.body", globalProperties.getRootUrl());
             isCertificatWasPresent = false;
             logger.error(message);
+        }
+        dssPrivateKeyEntriesCache.put("keys", dssPrivateKeyEntries);
+        if(dssPrivateKeyEntries.isEmpty()) {
+            sealCertificatPropertiesCache.put("keys", new ArrayList<>());
         }
         return dssPrivateKeyEntries;
     }
@@ -488,7 +524,7 @@ public class CertificatService implements HealthIndicator {
         if(isCertificatWasPresent && dssPrivateKeyEntries.isEmpty()) {
             certificatProblem = true;
         }
-        Date lastDate = new DateTime().plusDays(globalProperties.getNbDaysBeforeCertifWarning()).toDate();
+        Date lastDate = new Date(System.currentTimeMillis() + TimeUnit.DAYS.toMillis(globalProperties.getNbDaysBeforeCertifWarning()));
         for(Certificat certificat : getAllCertificats()) {
             if(certificat.getExpireDate().before(lastDate)) {
                 certificatProblem = true;
@@ -504,9 +540,15 @@ public class CertificatService implements HealthIndicator {
         return certificatProblem;
     }
 
-    public List<SealCertificatProperties> getCheckedSealCertificates() {
+    public synchronized List<SealCertificatProperties> getCheckedSealCertificates() {
         List<SealCertificatProperties> cachedSealCertificatProperties = sealCertificatPropertiesCache.getIfPresent("keys");
-        if(cachedSealCertificatProperties != null && !cachedSealCertificatProperties.isEmpty()) return cachedSealCertificatProperties;
+        if(cachedSealCertificatProperties != null) return cachedSealCertificatProperties;
+        List<DSSPrivateKeyEntry> cachedPrivateKeyEntries = dssPrivateKeyEntriesCache.getIfPresent("keys");
+        if(cachedPrivateKeyEntries != null && cachedPrivateKeyEntries.isEmpty()) {
+            List<SealCertificatProperties> emptySealCertificatProperties = new ArrayList<>();
+            sealCertificatPropertiesCache.put("keys", emptySealCertificatProperties);
+            return emptySealCertificatProperties;
+        }
         List<SealCertificatProperties> sealCertificatPropertieses = new ArrayList<>();
         for(Map.Entry<String, SealCertificatProperties> sealCertificatProperties : globalProperties.getSealCertificatProperties().entrySet()) {
             try {
@@ -524,17 +566,14 @@ public class CertificatService implements HealthIndicator {
                         dssPrivateKeyEntry = keys.get(0);
                     }
                 }
-                if(dssPrivateKeyEntry == null) {
-                    sealCertificatPropertieses.add(sealCertificatProperties.getValue());
-                    continue;
-                }
-                CertificateValidator validator = CertificateValidator.fromCertificate(dssPrivateKeyEntry.getCertificate());
-                validator.setCertificateVerifier(certificateVerifier);
-                CertificateReports reports = validator.validate();
-                SimpleCertificateReport simpleReport = reports.getSimpleReport();
-                CertificateQualification qualificationAtValidationTime = simpleReport.getQualificationAtValidationTime();
+                if(dssPrivateKeyEntry == null) continue;
                 sealCertificatProperties.getValue().dssPrivateKeyEntry = dssPrivateKeyEntry;
-                sealCertificatProperties.getValue().eIDasValidity = qualificationAtValidationTime.isQc() && qualificationAtValidationTime.isQscd() && qualificationAtValidationTime.isForEseal();
+                try {
+                    sealCertificatProperties.getValue().eIDasValidity = evaluateQualifiedCertificate(dssPrivateKeyEntry.getCertificate());
+                } catch (Exception e) {
+                    sealCertificatProperties.getValue().eIDasValidity = false;
+                    logger.warn("Impossible de contrôler la qualification eIDAS du certificat cachet {}", sealCertificatProperties.getKey(), e);
+                }
                 sealCertificatPropertieses.add(sealCertificatProperties.getValue());
             } catch (Exception e) {
                 logger.debug(e.getMessage());
@@ -542,7 +581,100 @@ public class CertificatService implements HealthIndicator {
         }
         sealCertificatPropertieses = sealCertificatPropertieses.stream().sorted(Comparator.comparing(SealCertificatProperties::getSealCertificatName)).toList();
         sealCertificatPropertiesCache.put("keys", sealCertificatPropertieses);
+        if(sealCertificatPropertieses.isEmpty()) {
+            dssPrivateKeyEntriesCache.put("keys", new ArrayList<>());
+        }
         return sealCertificatPropertieses;
+    }
+
+    public SignLevel getCertificateSignLevel(CertificateToken certificateToken) {
+        String certificateId = certificateToken.getDSSId().asXmlId();
+        SignLevel cachedLevel = certificateSignLevels.getIfPresent(certificateId);
+        if(cachedLevel != null) return cachedLevel;
+        SignLevel level = SignLevel.advanced;
+        try {
+            CertificateValidator validator = CertificateValidator.fromCertificate(certificateToken);
+            validator.setCertificateVerifier(certificateVerifier);
+            SimpleCertificateReport report = validator.validate().getSimpleReport();
+            // Qualification is independent of expiry; availability follows the signing configuration.
+            CertificateQualification qualification;
+            if (certificateToken.getNotAfter().before(new Date())) {
+                qualification = report.getQualificationAtCertificateIssuance();
+            } else {
+                qualification = report.getQualificationAtValidationTime();
+            }
+            if(isQualifiedCertificateQualification(qualification)) level = SignLevel.qualified;
+        } catch (Exception e) {
+            logger.warn("Unable to determine qualification for certificate {}", certificateId, e);
+        }
+        certificateSignLevels.put(certificateId, level);
+        return level;
+    }
+
+    public SignLevel getGroupCertificateSignLevel(Certificat certificat) {
+        Long keystoreId = certificat.getKeystore().getId();
+        if (keystoreId != null) {
+            SignLevel cachedLevel = groupCertificateSignLevels.getIfPresent(keystoreId);
+            if (cachedLevel != null) {
+                return cachedLevel;
+            }
+        }
+        try (Pkcs12SignatureToken token = userKeystoreService.getPkcs12Token(
+                certificat.getKeystore().getInputStream(), decryptPassword(certificat))) {
+            SignLevel level = getCertificateSignLevel(userKeystoreService.getCertificateToken(token));
+            if (keystoreId != null) {
+                groupCertificateSignLevels.put(keystoreId, level);
+            }
+            return level;
+        } catch (Exception e) {
+            logger.warn("Unable to determine qualification for group certificate {}", certificat.getId(), e);
+            return SignLevel.advanced;
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public Certificat getSigningGroupCertificate(String userEppn, SignLevel minimum) {
+        List<Certificat> certificates = getAvailableGroupCertificates(userEppn);
+        return certificates.stream().filter(certificate -> getGroupCertificateSignLevel(certificate).getValue() >= minimum.getValue())
+                .findFirst().orElseGet(() -> certificates.get(0));
+    }
+
+    public boolean isQualifiedCertificate(CertificateToken certificateToken, boolean useSealCache) {
+        if(useSealCache) {
+            List<SealCertificatProperties> cachedSealCertificates = sealCertificatPropertiesCache.getIfPresent("keys");
+            if(cachedSealCertificates != null) {
+                Optional<SealCertificatProperties> cachedSealCertificate = cachedSealCertificates.stream()
+                        .filter(sc -> sc.dssPrivateKeyEntry != null)
+                        .filter(sc -> Arrays.equals(sc.dssPrivateKeyEntry.getCertificate().getEncoded(), certificateToken.getEncoded()))
+                        .findFirst();
+                if(cachedSealCertificate.isPresent()) {
+                    return cachedSealCertificate.get().eIDasValidity;
+                }
+            }
+        }
+        return evaluateQualifiedCertificate(certificateToken);
+    }
+
+    private boolean evaluateQualifiedCertificate(CertificateToken certificateToken) {
+        CertificateValidator validator = CertificateValidator.fromCertificate(certificateToken);
+        validator.setCertificateVerifier(certificateVerifier);
+        CertificateReports reports = validator.validate();
+        SimpleCertificateReport simpleReport = reports.getSimpleReport();
+        CertificateQualification qualification;
+        if (Boolean.TRUE.equals(signProperties.getSignWithExpiredCertificate())
+                && certificateToken.getNotAfter().before(new Date())) {
+            qualification = simpleReport.getQualificationAtCertificateIssuance();
+        } else {
+            qualification = simpleReport.getQualificationAtValidationTime();
+        }
+        return isQualifiedCertificateQualification(qualification);
+    }
+
+    static boolean isQualifiedCertificateQualification(CertificateQualification qualification) {
+        return qualification != null
+                && qualification.isQc()
+                && qualification.isQscd()
+                && (qualification.isForEsig() || qualification.isForEseal());
     }
 
     @Override
@@ -564,6 +696,32 @@ public class CertificatService implements HealthIndicator {
         return globalProperties.getSealCertificatProperties().values().stream()
                 .filter(sc -> isSealCertificatDirectlyAuthorized(user, sc, isAlreadyCertSign))
                 .sorted(Comparator.comparing(SealCertificatProperties::getSealCertificatName))
+                .toList();
+    }
+
+    public boolean isSealCertificatAvailable() {
+        return !getCheckedSealCertificates().isEmpty();
+    }
+
+    public boolean isSealCertificatAvailable(String sealCertificatName) {
+        if (!hasConfiguredSealCertificat(sealCertificatName)) {
+            return false;
+        }
+        return isSealCertificatAvailable(sealCertificatName, getCheckedSealCertificates());
+    }
+
+    public List<SealCertificatProperties> getAvailableAuthorizedSealCertificatProperties(String userEppn) {
+        return getAvailableAuthorizedSealCertificatProperties(userEppn, false);
+    }
+
+    public List<SealCertificatProperties> getAvailableAuthorizedSealCertificatProperties(String userEppn, boolean isAlreadyCertSign) {
+        List<SealCertificatProperties> authorizedSealCertificatProperties = getAuthorizedSealCertificatProperties(userEppn, isAlreadyCertSign);
+        if (authorizedSealCertificatProperties.isEmpty()) {
+            return authorizedSealCertificatProperties;
+        }
+        List<SealCertificatProperties> availableSealCertificatProperties = getCheckedSealCertificates();
+        return authorizedSealCertificatProperties.stream()
+                .filter(sc -> isSealCertificatAvailable(sc.getSealCertificatName(), availableSealCertificatProperties))
                 .toList();
     }
 
@@ -589,10 +747,19 @@ public class CertificatService implements HealthIndicator {
         if (!isAlreadyCertSign) {
             return false;
         }
-        if (user.getUserType().equals(UserType.external)) {
+        if (UserType.external.equals(user.getUserType())) {
             return Boolean.TRUE.equals(sealCertificatProperties.getSealForExternals());
         }
         return Boolean.TRUE.equals(globalProperties.getSealAuthorizedForSignedFiles());
+    }
+
+    private boolean isSealCertificatAvailable(String sealCertificatName, List<SealCertificatProperties> availableSealCertificatProperties) {
+        return availableSealCertificatProperties.stream()
+                .filter(sc -> sc.dssPrivateKeyEntry == null
+                        || isCertificateExpirationAllowed(sc.dssPrivateKeyEntry.getCertificate().getNotAfter()))
+                .anyMatch(sc ->
+                Objects.equals(sc.getSealCertificatName(), sealCertificatName)
+                        || Objects.equals(sc.getSealSpareOf(), sealCertificatName));
     }
 
     public void clearSealCertificatsCache() {

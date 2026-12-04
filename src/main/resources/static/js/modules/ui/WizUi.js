@@ -1,16 +1,33 @@
+import {initSelectTags} from "../utils/SelectTags.js?version=@version@";
+import {initOtpMethods} from "../utils/SlimSelect.js?version=@version@";
+import {htmx} from "../utils/Htmx.js?version=@version@";
+import {cloneTemplate} from "../utils/DomTemplates.js?version=@version@";
 import {default as FilesInput} from "../utils/FilesInput.js?version=@version@";
 import {default as SelectUser} from "../utils/SelectUser.js?version=@version@";
 import NotificationCenter from "./NotificationCenter.js?version=@version@";
+import {syncSignLevelControls, syncSignLevelRange} from "./SignLevelUi.js?version=@version@";
 import {Step} from "../../prototypes/Step.js?version=@version@";
+import {setVisible} from "../utils/DomGeometry.js?version=@version@";
 import {Recipient} from "../../prototypes/Recipient.js?version=@version@";
 
+function message(key) {
+    return globalThis.esupMessage?.(key) ?? key;
+}
+
 export class WizUi {
+    workflowErrorMessage(details) {
+        const fragment = cloneTemplate('es-id-message-details-template');
+        fragment.querySelector('[data-message]').textContent = message('wizard.error.workflowStart');
+        fragment.querySelector('[data-details]').textContent = details;
+        return fragment.firstElementChild;
+    }
 
     constructor(workflowId, div, csrf, maxSize) {
         this.workflowId = workflowId;
         this.newSignBookId = "";
         this.newWorkflowId = "";
         this.div = div;
+        this.div.esWizard = this;
         this.csrf = csrf;
         this.maxSize = maxSize;
         this.pending = false;
@@ -24,20 +41,65 @@ export class WizUi {
         this.end = false;
         this.start = false;
         this.selfSignStartSubmitted = false;
-        this.modal = $('#' + this.div.attr('id').replace("div", "modal"));
-        $('#save-step').hide();
+        this.savingWorkflow = false;
+        this.modal = this.div.closest('.modal');
+        setVisible(document.querySelector('#es-id-save-step'), false);
         this.initListeners();
     }
 
     initListeners() {
-        this.modal.on('hidden.bs.modal', e => this.checkOnModalClose());
-        this.modal.on('shown.bs.modal', () => this.requestModalFocus());
+        this.modalController?.abort();
+        this.modalController = new AbortController();
+        const options = {signal: this.modalController.signal};
+        this.modal.addEventListener('hide.bs.modal', event => {
+            if (this.savingWorkflow) event.preventDefault();
+        }, options);
+        this.modal.addEventListener('hidden.bs.modal', e => this.checkOnModalClose(), options);
+        this.modal.addEventListener('shown.bs.modal', () => {
+            this.syncWizardSignLevelControls();
+            this.requestModalFocus();
+        }, options);
+        const signTypeControls = 'select[name="signType"], input[type="radio"][name="signType"]';
+        this.modal.addEventListener('change', e => {
+            if (e.target.matches(signTypeControls)) this.syncWizardSignLevelControls(e.target);
+        }, options);
+    }
+
+    syncWizardSignLevelControls(signTypeSelect = null) {
+        const modalElement = this.modal;
+        if (modalElement == null) {
+            return;
+        }
+        const selectedSignType = signTypeSelect ?? modalElement.querySelector('select[name="signType"], input[name="signType"]:checked');
+        const levelsContainer = modalElement.querySelector('#es-id-wiz-sign-levels');
+        syncSignLevelControls(
+            selectedSignType,
+            levelsContainer,
+            modalElement.querySelector('select[name="minSignLevel"]'),
+            modalElement.querySelector('select[name="maxSignLevel"]')
+        );
+        const sealOptions = modalElement.querySelector('#es-id-wiz-seal-options');
+        if (sealOptions != null) {
+            sealOptions.style.display = selectedSignType?.value === 'visa' ? '' : 'none';
+        }
     }
 
     requestModalFocus(options = {}) {
-        const modalElement = this.modal?.get(0);
+        const modalElement = this.modal;
         if (modalElement == null) {
             return false;
+        }
+        const invalid = Array.from(modalElement.querySelectorAll('[aria-invalid="true"], .is-invalid'))
+            .find(element => !element.disabled && element.getClientRects().length > 0);
+        if (invalid) {
+            invalid.focus();
+            return true;
+        }
+        const heading = modalElement.querySelector('.modal-header .modal-title');
+        if (heading && options.stepStart) {
+            heading.setAttribute('tabindex', '-1');
+            heading.focus();
+            return true;
         }
         if (typeof window.esupFocusModalContent === 'function') {
             return window.esupFocusModalContent(modalElement, {
@@ -54,8 +116,8 @@ export class WizUi {
         return false;
     }
 
-    focusVisibleFilePicker(selectors = ['.filepond--label-action', '.filepond--drop-label', '.btn-file', '.file-drop-zone', '#fast-sign-button', '#fast-form-close'], options = {}) {
-        const modalElement = this.modal?.get(0);
+    focusVisibleFilePicker(selectors = ['file-pond', '.btn-file', '.file-drop-zone', '#es-id-fast-sign-button', '#es-id-fast-form-close'], options = {}) {
+        const modalElement = this.modal;
         if (modalElement == null) {
             return false;
         }
@@ -70,7 +132,11 @@ export class WizUi {
             for (const selector of selectors) {
                 const element = modalElement.querySelector(selector);
                 if (isVisible(element)) {
-                    element.focus({preventScroll: true});
+                    if (element.tagName === 'FILE-POND') {
+                        element.shadowRoot?.querySelector('button[data-browse]')?.focus();
+                    } else {
+                        element.focus();
+                    }
                     return true;
                 }
             }
@@ -85,93 +151,201 @@ export class WizUi {
 
     listenHelpMarkAsReadButton(btn) {
         console.debug("debug - " + "listen to" + btn);
-        $(btn).on('click', e => this.markHelpAsRead(e));
+        btn.addEventListener('click', e => this.markHelpAsRead(e));
     }
 
-    markHelpAsRead(e) {
+    async markHelpAsRead(e) {
         let id = e.target.id.split('_')[1];
         console.info("mark help as read message " + id);
-        $.get("/user/users/mark-help-as-read/" + id);
+        try {
+            const response = await fetch('/user/users/mark-help-as-read/' + id, {
+                method: 'POST',
+                headers: {
+                    [document.querySelector('meta[name="_csrf_header"]').content]: document.querySelector('meta[name="_csrf"]').content,
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        } catch (error) {
+            console.debug('Unable to mark message as read', error);
+        }
     }
 
-    selfSignStart() {
-        console.info("start self signbook");
-        $.ajax({
-            type: "GET",
-            url: '/user/wizard/wiz-start-sign/self',
-            dataType : 'html',
-            cache: false,
-            success : html => this.selfSignDisplayForm(html),
+
+    prepareFragmentRequest(ctx, event) {
+        ctx.wizard = this;
+        ctx.wizardStart = ctx.sourceElement.dataset.esWizardStart;
+        ctx.wizardAction = ctx.sourceElement.dataset.esWizardAction;
+        if (ctx.wizardStart) return;
+        if (ctx.wizardAction === 'delete-step') {
+            this.end = this.start = this.close = false;
+            return;
+        }
+        if (!['next-step', 'add-step'].includes(ctx.wizardAction)) return;
+        const form = ctx.wizardAction === 'next-step' ? '#es-id-start-workflow-form' : '#es-id-wiz-step-form';
+        if (ctx.wizardAction === 'next-step') {
+            const url = new URL(ctx.request.action, document.baseURI);
+            url.pathname += '/' + encodeURIComponent(this.newSignBookId);
+            url.searchParams.set('workflowId', this.workflowId || 0);
+            ctx.request.action = url.pathname + url.search;
+        } else {
+            this.end = ctx.sourceElement.dataset.esWizardEnd === 'true';
+            this.start = ctx.sourceElement.dataset.esWizardStartNow === 'true';
+            const recipients = this.div.querySelector('#es-id-recipients-emails-1');
+            if (!this.end && recipients?.required && recipients.slim?.getSelected().length === 0) {
+                event.preventDefault();
+                this.div.querySelector('#es-id-wiz-participants-error').hidden = false;
+                recipients.slim.render.main.main.setAttribute('aria-invalid', 'true');
+                recipients.slim.render.main.main.focus();
+                return;
+            }
+            if (this.end) this.disableButtons();
+            const url = new URL(ctx.request.action, document.baseURI);
+            for (const key of ['end', 'start', 'close']) url.searchParams.set(key, this[key]);
+            ctx.request.action = url.pathname + url.search;
+        }
+        ctx.request.headers['Content-Type'] = 'application/json';
+        ctx.request.body = JSON.stringify(this.buildSteps(this.div.querySelectorAll(form)));
+    }
+
+    initializeFragment(ctx) {
+        if (!ctx.response?.raw.ok || ctx.error) return;
+        this.div.querySelectorAll('select.es-slim-select-tags').forEach(select => initSelectTags(select));
+        switch (ctx.wizardStart) {
+            case 'self': this.selfSignDisplayForm(); break;
+            case 'fast':
+                this.fastSignDisplayForm();
+                this.manageMinMaxLevels();
+                this.afterDisplay?.(this);
+                this.afterDisplay = null;
+                break;
+            case 'workflow': this.workflowSignDisplayForm(); this.manageMinMaxLevels(); break;
+            case 'form': this.startFormDisplayForm(); break;
+            default:
+                if (ctx.wizardAction === 'save-workflow') this.saveWorkflowDisplay();
+                else this.workflowSignNextStepDisplay();
+        }
+        this.syncWizardProgress();
+        this.requestModalFocus({stepStart: true});
+    }
+
+    syncWizardProgress(stepNumber = null) {
+        this.div.querySelectorAll('.es-wizard-progress').forEach(progress => {
+            const steps = Array.from(progress.children);
+            let current = steps.findIndex(step => step.classList.contains('active'));
+            if (stepNumber != null) current = stepNumber - 1;
+            steps.forEach((step, index) => {
+                step.classList.toggle('active', index === current);
+                step.classList.toggle('complete', index < current);
+                step.classList.toggle('disabled', index > current);
+                if (index === current) step.setAttribute('aria-current', 'step');
+                else step.removeAttribute('aria-current');
+            });
         });
     }
 
-    selfSignDisplayForm(html) {
+    handleFragmentFailure(ctx) {
+        if (ctx.response?.raw.ok && !ctx.error) return;
+        const error = ctx.error ?? new Error(ctx.text || `HTTP ${ctx.response?.status}`);
+        error.responseText = ctx.text;
+        if (ctx.wizardStart === 'workflow') {
+            this.forceCloseModal(() => NotificationCenter.showSnackbar(this.getAjaxErrorMessage(error, message('wizard.error.workflowLaunch')), 'error'));
+        } else if (ctx.wizardAction === 'next-step') {
+            this.div.querySelector('#es-id-workflow-form-submit')?.click();
+        } else if (ctx.wizardAction === 'add-step' || ctx.wizardAction === 'delete-step') {
+            this.enableButtons();
+            this.div.querySelector('#es-id-wiz-step-form-submit')?.click();
+        } else console.debug('Unable to load wizard fragment', error);
+    }
+
+    selfSignDisplayForm() {
         let self = this;
-        this.div.html(html);
-        this.input = $("#multipartFiles");
+        this.input = document.querySelector("#es-id-multipart-files");
         this.fileInput = new FilesInput(this.input, this.maxSize, this.csrf, null, false, null);
-        this.input.on("filebatchuploadsuccess", function(e) {
+        this.fileInput.input.addEventListener("filebatchuploadsuccess", async function(e) {
             if(self.selfSignStartSubmitted) {
                 return;
             }
             self.selfSignStartSubmitted = true;
-            $.ajax({
-                url: "/user/wizard/start-self-sign/" + self.newSignBookId + "?" + self.csrf.parameterName + "=" + self.csrf.token,
-                type: 'POST',
-                success: function() {
-                    location.href = "/user/signbooks/" + self.newSignBookId;
-                },
-                error: function() {
-                    self.selfSignStartSubmitted = false;
-                    self.enableButtons();
+            try {
+                const response = await fetch("/user/wizard/start-self-sign/" + self.newSignBookId + "?" + self.csrf.parameterName + "=" + self.csrf.token, {
+                    method: 'POST',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                    body: self.getRequestTagParameters()
+                });
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
                 }
-            });
-        });
-        this.input.on("fileuploaderror", function(e) {
+                location.href = "/user/signbooks/" + self.newSignBookId;
+            } catch (error) {
+                self.selfSignStartSubmitted = false;
+                self.enableButtons();
+            }
+        }, {signal: this.fileInput.abortController.signal});
+        this.fileInput.input.addEventListener("fileuploaderror", function(e) {
             self.enableButtons();
-        });
-        $("#fast-sign-button").on('click', e => self.wizCreateSign("self"));
+        }, {signal: this.fileInput.abortController.signal});
+        document.querySelector("#es-id-fast-sign-button")?.addEventListener('click', e => self.wizCreateSign("self"));
+        this.div.querySelector("#es-id-fast-form-cancel")?.addEventListener('click', () => window.location.reload());
         this.focusVisibleFilePicker();
     }
 
-    wizCreateSign(type) {
+    getRequestTagParameters() {
+        const parameters = new URLSearchParams();
+        const select = this.div.querySelector('#es-wizard-self-tags, #es-wizard-fast-tags');
+        if (select != null) {
+            parameters.set('updateTags', 'true');
+            Array.from(select.selectedOptions).forEach(option => parameters.append('tagIds', option.value));
+        }
+        return parameters;
+    }
+
+    async wizCreateSign(type) {
         console.info("create signbook");
         this.disableButtons();
         let self = this;
-        $("#multiSign").on('change', e => this.toggleAnnotationOption(e.target));
         if(this.hasSignBookId()) {
             this.uploadSignFilesOrSubmit();
             return;
         }
-        $.ajax({
-            url: "/user/wizard/wiz-create-sign/" + type + "?"+ self.csrf.parameterName + "=" + self.csrf.token,
-            type: 'POST',
-            success: function(signBookId) {
-                self.newSignBookId = signBookId
-                self.fileInput.signBookId = self.newSignBookId;
-                self.uploadSignFilesOrSubmit();
-            },
-            error: function() {
-                $("#fast-form-submit").click();
-                self.enableButtons();
+        try {
+            const response = await fetch("/user/wizard/wiz-create-sign/" + type + "?" + self.csrf.parameterName + "=" + self.csrf.token, {
+                method: 'POST',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    Accept: "application/json"
+                },
+                body: this.getRequestTagParameters()
+            });
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
             }
-        });
+            const signBookId = await response.json();
+            self.newSignBookId = signBookId;
+            self.fileInput.signBookId = self.newSignBookId;
+            self.uploadSignFilesOrSubmit();
+        } catch (error) {
+            document.querySelector("#es-id-fast-form-submit")?.click();
+            self.enableButtons();
+        }
     }
 
     uploadSignFilesOrSubmit() {
         this.fileInput.signBookId = this.newSignBookId;
-        let fileCount = this.input.fileinput('getFilesCount');
+        let fileCount = this.fileInput.adapter.command('getFilesCount');
         if(fileCount > 0) {
-            this.files = this.input.fileinput('getFileList');
-            this.input.fileinput('upload');
+            this.files = this.fileInput.adapter.command('getFileList');
+            this.fileInput.adapter.command('upload');
         } else {
             if(this.getStoredFilesCount() > 0) {
-                this.input.on('filebatchselected', event => this.input.fileinput('upload'));
-                this.input.fileinput('clear');
-                this.input.fileinput('clearFileStack');
-                this.input.fileinput('readFiles', this.files);
+                this.fileInput.input.addEventListener('filebatchselected', event => this.fileInput.adapter.command('upload'), {signal: this.fileInput.abortController.signal});
+                this.fileInput.adapter.command('clear');
+                this.fileInput.adapter.command('clearFileStack');
+                this.fileInput.adapter.command('readFiles', this.files);
             } else {
-                $("#fast-form-submit").click();
+                document.querySelector("#es-id-fast-form-submit")?.click();
                 this.enableButtons();
             }
         }
@@ -194,35 +368,50 @@ export class WizUi {
         return Object.keys(this.files).length;
     }
 
-
-    disableButtons() {
-        $("#send-form-button").attr("disabled", "disabled");
-        $("#fast-sign-button").attr("disabled", "disabled");
-        $(".send-form-spinner").removeClass("d-none");
-        $("#fast-form-close").attr("disabled", "disabled");
-        $("#send-draft-button").attr("disabled", "disabled");
-        $("#send-pending-button").attr("disabled", "disabled");
-        $("#end-workflow-sign").attr("disabled", "disabled");
-        $("#end-workflow-sign-start").attr("disabled", "disabled");
-        $("#save-step").attr("disabled", "disabled");
-        $("#wiz-end").attr("disabled", "disabled");
-        $("#wiz-start-button").attr("disabled", "disabled");
-        $('button[aria-label="Close"]').attr("disabled", "disabled");
+    disableButtons(submitButton = null) {
+        if (submitButton != null) {
+            this.activeSubmitButton = submitButton;
+        }
+        if (this.div.querySelector('#es-id-wiz-self-sign-progress')) this.syncWizardProgress(2);
+        if (this.div.querySelector('#es-id-wiz-fast-sign-progress')) this.syncWizardProgress(3);
+        document.querySelectorAll("#es-id-send-form-button").forEach(button => button.disabled = true);
+        document.querySelectorAll("#es-id-fast-sign-button").forEach(button => button.disabled = true);
+        document.querySelectorAll(".send-form-spinner").forEach(spinner => {
+            let showSpinner = true;
+            if (this.activeSubmitButton != null) {
+                showSpinner = this.activeSubmitButton.contains(spinner);
+            }
+            spinner.classList.toggle('d-none', !showSpinner);
+        });
+        document.querySelectorAll("#es-id-fast-form-close").forEach(button => button.disabled = true);
+        document.querySelectorAll("#es-id-send-draft-button").forEach(button => button.disabled = true);
+        document.querySelectorAll("#es-id-send-pending-button").forEach(button => button.disabled = true);
+        document.querySelectorAll("#es-id-end-workflow-sign").forEach(button => button.disabled = true);
+        document.querySelectorAll("#es-id-end-workflow-sign-start").forEach(button => button.disabled = true);
+        document.querySelectorAll("#es-id-save-step").forEach(button => button.disabled = true);
+        document.querySelectorAll("#es-id-wiz-end").forEach(button => button.disabled = true);
+        document.querySelectorAll("#es-id-wiz-start-button").forEach(button => button.disabled = true);
+        this.div.querySelectorAll('#es-id-fast-sign-next, #es-id-fast-sign-previous').forEach(button => button.disabled = true);
+        document.querySelectorAll('button[aria-label="Close"]').forEach(button => button.disabled = true);
     }
 
     enableButtons() {
-        $(".send-form-spinner").addClass("d-none");
-        $("#fast-sign-button").removeAttr("disabled");
-        $("#send-form-button").removeAttr("disabled");
-        $("#fast-form-close").removeAttr("disabled");
-        $("#send-draft-button").removeAttr("disabled");
-        $("#send-pending-button").removeAttr("disabled");
-        $("#end-workflow-sign").removeAttr("disabled");
-        $("#end-workflow-sign-start").removeAttr("disabled");
-        $("#save-step").removeAttr("disabled");
-        $("#wiz-end").removeAttr("disabled");
-        $("#wiz-start-button").removeAttr("disabled");
-        $('button[aria-label="Close"]').removeAttr("disabled")
+        this.activeSubmitButton = null;
+        if (this.div.querySelector('#es-id-wiz-self-sign-progress')) this.syncWizardProgress(1);
+        if (this.div.querySelector('#es-id-wiz-fast-sign-progress')) this.syncWizardProgress(this.fastSignStep ?? 1);
+        document.querySelectorAll(".send-form-spinner").forEach(spinner => spinner.classList.add("d-none"));
+        document.querySelectorAll("#es-id-fast-sign-button").forEach(button => button.disabled = false);
+        document.querySelectorAll("#es-id-send-form-button").forEach(button => button.disabled = false);
+        document.querySelectorAll("#es-id-fast-form-close").forEach(button => button.disabled = false);
+        document.querySelectorAll("#es-id-send-draft-button").forEach(button => button.disabled = false);
+        document.querySelectorAll("#es-id-send-pending-button").forEach(button => button.disabled = false);
+        document.querySelectorAll("#es-id-end-workflow-sign").forEach(button => button.disabled = false);
+        document.querySelectorAll("#es-id-end-workflow-sign-start").forEach(button => button.disabled = false);
+        document.querySelectorAll("#es-id-save-step").forEach(button => button.disabled = false);
+        document.querySelectorAll("#es-id-wiz-end").forEach(button => button.disabled = false);
+        document.querySelectorAll("#es-id-wiz-start-button").forEach(button => button.disabled = false);
+        this.div.querySelectorAll('#es-id-fast-sign-next, #es-id-fast-sign-previous').forEach(button => button.disabled = false);
+        document.querySelectorAll('button[aria-label="Close"]').forEach(button => button.disabled = false)
     }
 
     resetFastSignAfterError() {
@@ -232,414 +421,374 @@ export class WizUi {
         if(this.fileInput != null) {
             this.fileInput.signBookId = null;
         }
-        if(this.input != null && this.input.length) {
+        if(this.input != null) {
             try {
-                this.input.fileinput('cancel');
+                this.fileInput.adapter.command('cancel');
             } catch (e) {
                 console.debug("fileinput cancel skipped", e);
             }
             try {
-                this.input.fileinput('clear');
-                this.input.fileinput('clearFileStack');
-                this.input.fileinput('unlock');
+                this.fileInput.adapter.command('clear');
+                this.fileInput.adapter.command('clearFileStack');
+                this.fileInput.adapter.command('unlock');
             } catch (e) {
                 console.debug("fileinput reset skipped", e);
             }
-            this.input.val('');
+            this.input.value = '';
         }
         if(this.fileInput != null) {
             this.fileInput.updateZipOptionVisibility();
         }
         this.enableButtons();
-        $("#send-draft-button").removeAttr("disabled");
-        $("#send-pending-button").removeAttr("disabled");
+        document.querySelectorAll("#es-id-send-draft-button").forEach(button => button.disabled = false);
+        document.querySelectorAll("#es-id-send-pending-button").forEach(button => button.disabled = false);
     }
 
     fastStartSign(afterDisplay = null) {
-        let self = this;
-        console.info("start fast signbook");
-        $.ajax({
-            type: "GET",
-            url: '/user/wizard/wiz-start-sign/fast',
-            dataType : 'html',
-            cache: false,
-            success : function(html) {
-                self.fastSignDisplayForm(html);
-                self.manageMinMaxLevels();
-                if (typeof afterDisplay === "function") {
-                    afterDisplay(self);
-                }
-            }
-        });
+        this.afterDisplay = afterDisplay;
+        this.div.esWizard = this;
+        htmx.trigger(this.div, 'es-wizard-load');
     }
 
-    fastSignDisplayForm(html) {
-        this.div.html(html);
-        this.input = $("#multipartFiles");
+    fastSignDisplayForm() {
+        this.bindExpirationControls('fast');
+        this.div.querySelector('#es-id-wiz-comment-1')?.addEventListener('focus', event => event.currentTarget.placeholder = '');
+        this.input = document.querySelector("#es-id-multipart-files");
         let self = this;
         this.fileInput = new FilesInput(this.input, this.maxSize, this.csrf, null, false, null);
-        if($("#recipientsEmails-1").length) {
-            self.recipientsEmailsSelect = new SelectUser("recipientsEmails-1", null, null, this.csrf);
+        if(document.querySelector("#es-id-recipients-emails-1") != null) {
+            self.recipientsEmailsSelect = new SelectUser("es-id-recipients-emails-1", null, null, this.csrf);
         }
-        if($("#recipientsCCEmails").length) {
-            self.recipientCCSelect = new SelectUser("recipientsCCEmails", null, null, this.csrf);
+        if(document.querySelector("#es-id-recipients-cc-emails") != null) {
+            self.recipientCCSelect = new SelectUser("es-id-recipients-cc-emails", null, null, this.csrf);
         }
-        this.input.on("filebatchuploadsuccess", e => this.fastSignSubmitDatas());
-        this.input.on("fileuploaderror", function(e) {
+        this.fileInput.input.addEventListener("filebatchuploadsuccess", e => this.fastSignSubmitDatas(), {signal: this.fileInput.abortController.signal});
+        this.fileInput.input.addEventListener("fileuploaderror", function(e) {
             self.enableButtons();
+        }, {signal: this.fileInput.abortController.signal});
+        document.querySelector("#es-id-send-draft-button")?.addEventListener('click', function(event) {
+            if (!self.validateFastSignStep(1) || !self.validateFastSignStep(2)) return;
+            self.disableButtons(event.currentTarget);
+            self.pending = false;
+            self.wizCreateSign("fast");
         });
-        $("#send-draft-button").on('click', function() {
-            self.disableButtons();
-            let fileCount = self.input.fileinput('getFilesCount');
-            if(fileCount > 0 &&  self.recipientsEmailsSelect.slimSelect.getSelected().length > 0) {
-                self.pending = false;
-                self.wizCreateSign("fast");
-            } else {
-                $("#update-fast-sign-submit").click();
-                self.enableButtons();
-            }
+        document.querySelector("#es-id-send-pending-button")?.addEventListener('click', function(event) {
+            if (!self.validateFastSignStep(1) || !self.validateFastSignStep(2)) return;
+            self.disableButtons(event.currentTarget);
+            self.pending = true;
+            self.wizCreateSign("fast");
         });
-        $("#send-pending-button").on('click', function() {
-            self.disableButtons();
-            let fileCount = self.input.fileinput('getFilesCount');
-            if(fileCount > 0 &&  self.recipientsEmailsSelect.slimSelect.getSelected().length > 0) {
-                self.pending = true;
-                self.wizCreateSign("fast");
-            } else {
-                $("#update-fast-sign-submit").click();
-                self.enableButtons();
-            }
+        const root = this.div;
+        root.querySelectorAll('input[name="signType"]').forEach(input => {
+            input.addEventListener('change', () => this.syncFastSignOptions());
         });
-        $("#multiSign").on('change', e => this.toggleAnnotationOption(e.target));
-        $('#signType-1').on('change', function (e) {
-            if($(this).val() === "hiddenVisa") {
-                let multiSign = $('#multiSign');
-                multiSign.prop('checked', false);
-                multiSign.prop('disabled', 'disabled');
-                $('#singleSignWithAnnotation').prop('checked', false);
-            }
-            else {
-                let multiSign = $('#multiSign');
-                multiSign.prop('checked', true);
-                multiSign.removeAttr('disabled')
-                $('#singleSignWithAnnotation').prop('checked', true);
-            }
+        const updateAllSignToComplete = () => {
+            const checkbox = root.querySelector('#es-id-wiz-all-sign-to-complete-1');
+            checkbox.disabled = !root.querySelector('#es-id-single-steps-true-1').checked;
+            if (checkbox.disabled) checkbox.checked = false;
+        };
+        root.querySelectorAll('input[name="singleStep"]').forEach(input => {
+            input.addEventListener('change', updateAllSignToComplete);
         });
+        updateAllSignToComplete();
+        this.initializeStepControls();
+        this.syncFastSignOptions();
+        this.initFastSignSteps();
         this.requestModalFocus();
     }
 
-    fastSignSubmitDatas() {
-        let self = this;
-        let successCallback = function () {
-            location.href = "/user/signbooks/" + self.newSignBookId;
+    syncFastSignOptions() {
+        const root = this.div;
+        const selected = root.querySelector('input[name="signType"]:checked');
+        root.querySelectorAll('input[name="signType"]').forEach(input => {
+            input.closest('.es-signature-mode-choice').classList.toggle('active', input.checked);
+        });
+        const verification = selected?.value === 'hiddenVisa';
+        const multiSign = root.querySelector('#es-id-wiz-multi-sign-1');
+        multiSign.checked = !verification;
+        multiSign.disabled = verification;
+        root.querySelector('#es-id-wiz-single-sign-with-annotation-1').checked = !verification;
+        this.toggleAnnotationOption(multiSign);
+        this.syncWizardSignLevelControls(selected);
+    }
+
+    initFastSignSteps() {
+        const root = this.div;
+        const next = root.querySelector('#es-id-fast-sign-next');
+        root.querySelector('#es-id-fast-sign-previous').addEventListener('click', () => this.showFastSignStep(1));
+        next.addEventListener('click', () => {
+            if (this.validateFastSignStep(1)) this.showFastSignStep(2);
+        });
+        root.querySelector('#es-id-update-fast-sign').addEventListener('submit', event => {
+            event.preventDefault();
+            const button = this.fastSignStep === 1 ? next : root.querySelector('#es-id-send-pending-button');
+            if (!button.disabled) button.click();
+        });
+        this.showFastSignStep(1, false);
+    }
+
+    showFastSignStep(stepNumber, focus = true) {
+        const root = this.div;
+        this.fastSignStep = stepNumber;
+        for (const number of [1, 2]) {
+            const active = number === stepNumber;
+            root.querySelector(`#es-id-fast-sign-step-${number}`).classList.toggle('d-none', !active);
         }
-        let errorCallback = function(e) {
-            if(e.responseText !== "") {
+        this.syncWizardProgress(stepNumber);
+        root.querySelector('#es-id-fast-sign-next').classList.toggle('d-none', stepNumber === 2);
+        for (const selector of ['#es-id-fast-sign-previous', '#es-id-send-draft-button', '#es-id-send-pending-button']) {
+            root.querySelector(selector).classList.toggle('d-none', stepNumber === 1);
+        }
+        if (focus) {
+            const panel = root.querySelector(`#es-id-fast-sign-step-${stepNumber}`);
+            panel.setAttribute('tabindex', '-1');
+            panel.focus({preventScroll: true});
+            panel.closest('.modal-body').scrollTo({top: 0, behavior: 'instant'});
+        }
+    }
+
+    validateFastSignStep(stepNumber) {
+        const panel = this.div.querySelector(`#es-id-fast-sign-step-${stepNumber}`);
+        const invalid = Array.from(panel.querySelectorAll('input, select, textarea, file-pond'))
+            .find(control => (control.willValidate || control.tagName === 'FILE-POND') && !control.validity.valid);
+        if (invalid != null) {
+            this.showFastSignStep(stepNumber, false);
+            invalid.reportValidity();
+            return false;
+        }
+        return true;
+    }
+
+    async fastSignSubmitDatas() {
+        let self = this;
+
+        const multiSign = document.querySelector("#es-id-wiz-multi-sign-1")?.checked ?? false;
+        const singleSignWithAnnotation = document.querySelector("#es-id-wiz-single-sign-with-annotation-1")?.checked ?? false;
+        const singleStep= document.querySelector('input[name="singleStep"]:checked')?.value === 'true';
+        try {
+            const steps = this.buildSteps(document.querySelectorAll("#es-id-update-fast-sign"));
+            const response = await fetch('/user/wizard/update-fast-sign/' + this.newSignBookId + '?multiSign=' + multiSign + '&singleStep=' + singleStep + '&singleSignWithAnnotation=' + singleSignWithAnnotation + '&pending=' + self.pending + '&' + this.csrf.parameterName + '=' + this.csrf.token + '&' + this.getRequestTagParameters().toString(), {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'text/plain',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: JSON.stringify(steps)
+            });
+            if (!response.ok) {
+                const responseText = await response.text();
+                const error = new Error(responseText || `HTTP ${response.status}`);
+                error.responseText = responseText;
+                throw error;
+            }
+            location.href = "/user/signbooks/" + self.newSignBookId;
+        } catch (e) {
+            if (e.responseText) {
                 let signBookId = self.newSignBookId;
-                bootbox.alert("Une erreur s’est produite lors du démarrage du circuit :<br>" + e.responseText, function () {
-                    if(signBookId !== "") {
-                        $.ajax({
-                            method: "DELETE",
-                            url: "/ws-secure/global/silent-delete-signbook/" + signBookId + "?" + self.csrf.parameterName + "=" + self.csrf.token,
-                            cache: false,
-                            complete: function() {
+                esupDialog.alert({
+                    dialogType: 'error',
+                    message: self.workflowErrorMessage(e.responseText),
+                    callback: async function () {
+                        if (signBookId !== "") {
+                            try {
+                                const response = await fetch("/ws-secure/global/silent-delete-signbook/" + signBookId + "?" + self.csrf.parameterName + "=" + self.csrf.token, {
+                                    method: 'DELETE',
+                                    headers: {
+                                        'X-Requested-With': 'XMLHttpRequest',
+                                    },
+                                    cache: 'no-store'
+                                });
+                                if (!response.ok) {
+                                    throw new Error(`HTTP ${response.status}`);
+                                }
+                            } catch (error) {
+                                console.debug('Request failed', error);
+                            } finally {
                                 self.resetFastSignAfterError();
                             }
-                        });
-                    } else {
-                        self.resetFastSignAfterError();
+                        } else {
+                            self.resetFastSignAfterError();
+                        }
                     }
                 });
             } else {
-                $("#update-fast-sign-submit").click();
+                NotificationCenter.showSnackbar(message('wizard.error.workflowStart'), 'error');
                 self.enableButtons();
             }
         }
-        const multiSign = $("#multiSign").is(":checked");
-        const singleSignWithAnnotation = $("#singleSignWithAnnotation").is(":checked");
-        const singleStep= $('input[name="singleStep"]:checked').val() === 'true';
-        this.sendSteps('/user/wizard/update-fast-sign/' + this.newSignBookId + '?multiSign=' + multiSign + '&singleStep=' + singleStep + '&singleSignWithAnnotation=' + singleSignWithAnnotation + '&pending=' + self.pending, $("#update-fast-sign"), successCallback, errorCallback);
 
     }
 
-    workflowSignStart() {
-        let self = this;
-        console.info("start workflow signbook");
-        $.ajax({
-            type: "GET",
-            url: '/user/wizard/wiz-start-sign/workflow?workflowId=' + this.workflowId,
-            dataType : 'html',
-            cache: false,
-            success : function(html) {
-                self.workflowSignDisplayForm(html);
-                self.manageMinMaxLevels();
-            },
-            error: function(e) {
-                self.forceCloseModal(() => {
-                    NotificationCenter.showSnackbar(self.getAjaxErrorMessage(e, "Une erreur s’est produite lors du lancement du circuit"), "error");
-                });
-            }
-        });
-    }
 
-    workflowSignDisplayForm(html) {
+    workflowSignDisplayForm() {
         let self = this;
-        this.div.html(html);
-        this.input = $("#multipartFiles_" + this.workflowId);
-        if(!this.workflowId) this.input = $("#multipartFiles_0");
-        if(!this.input.length) {
+        this.bindExpirationControls('custom');
+        this.div.querySelector('#es-id-comment-wiz')?.addEventListener('focus', event => event.currentTarget.placeholder = '');
+        this.input = document.getElementById("multipartFiles_" + this.workflowId);
+        if(!this.workflowId) this.input = document.querySelector("#multipartFiles_0");
+        if(this.input == null) {
             return;
         }
-        this.newSignBookId = this.input.attr("data-es-signbook-id");
+        this.newSignBookId = this.input.dataset.esSignbookId;
         this.fileInput = new FilesInput(this.input, this.maxSize, this.csrf, null, false, this.newSignBookId);
-        if($("#recipientsCCEmails").length) {
-            this.recipientCCSelect = new SelectUser("recipientsCCEmails", null, null, this.csrf);
+        if(document.querySelector("#es-id-recipients-cc-emails") != null) {
+            this.recipientCCSelect = new SelectUser("es-id-recipients-cc-emails", null, null, this.csrf);
         }
-        this.input.on("filebatchuploadsuccess", function(e) {
+        this.fileInput.input.addEventListener("filebatchuploadsuccess", function(e) {
             self.workflowSignNextStep();
-        });
-        this.input.on("fileuploaderror", function(e) {
+        }, {signal: this.fileInput.abortController.signal});
+        this.fileInput.input.addEventListener("fileuploaderror", function(e) {
             self.enableButtons();
-        });
-        $("#wiz-start-button").on('click', function (){
+        }, {signal: this.fileInput.abortController.signal});
+        document.querySelector("#es-id-wiz-start-button")?.addEventListener('click', async function (){
+            if (!self.validateExpirationControls('custom')) return;
             self.disableButtons();
-            let fileCount = self.input.fileinput('getFilesCount');
+            let fileCount = self.fileInput.adapter.command('getFilesCount');
             if(fileCount > 0) {
                 if(self.hasSignBookId()) {
                     self.fileInput.signBookId = self.newSignBookId;
-                    self.input.fileinput("upload")
+                    self.fileInput.adapter.command("upload")
                     return;
                 }
-                let title = $("#title-wiz").val() ?? "";
-                let comment = $("#comment-wiz").val();
-                $.ajax({
-                    type: "POST",
-                    url: '/user/wizard/wiz-create-workflow-sign?workflowId=' + self.workflowId + "&title=" + title + "&comment=" + comment + "&" + self.csrf.parameterName + "=" + self.csrf.token,
-                    success: function (signBookId) {
-                        self.newSignBookId = signBookId
-                        self.fileInput.signBookId = self.newSignBookId;
-                        self.input.fileinput("upload")
-                    },
-                    error: function () {
-                        $("#wiz-start-button").removeAttr("disabled");
+                let title = document.querySelector("#es-id-title-wiz")?.value ?? "";
+                let comment = document.querySelector("#es-id-comment-wiz")?.value;
+                try {
+                    const response = await fetch('/user/wizard/wiz-create-workflow-sign?workflowId=' + self.workflowId + "&title=" + encodeURIComponent(title) + "&comment=" + encodeURIComponent(comment ?? '') + "&" + self.csrf.parameterName + "=" + self.csrf.token, {
+                        method: 'POST',
+                        headers: {
+                            'X-Requested-With': 'XMLHttpRequest',
+                            Accept: "application/json"
+                        }
+                    });
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}`);
                     }
-                });
+                    const signBookId = await response.json();
+                    self.newSignBookId = signBookId;
+                    self.fileInput.signBookId = self.newSignBookId;
+                    self.fileInput.adapter.command("upload");
+                } catch (error) {
+                    document.querySelectorAll("#es-id-wiz-start-button").forEach(button => button.disabled = false);
+                }
             } else {
-                $("#start-workflow-submit").click();
+                document.querySelector("#es-id-start-workflow-submit")?.click();
                 self.enableButtons();
             }
         });
-        $('button[id^="markHelpAsReadButton_"]').each((index, e) => this.listenHelpMarkAsReadButton(e));
+        document.querySelectorAll('button[id^="markHelpAsReadButton_"]').forEach(button => this.listenHelpMarkAsReadButton(button));
         this.requestModalFocus();
     }
 
-    wizardFormStart(formId) {
-        console.info("start wizard form");
-        $.ajax({
-            type: "GET",
-            url: '/user/wizard/wiz-start-form/'+ formId,
-            dataType : 'html',
-            cache: false,
-            success : html => this.startFormDisplayForm(html)
-        });
-    }
 
-    wizardWorkflowStart() {
-        let self = this;
-        console.info("start wizard workflow");
-        $.ajax({
-            type: "GET",
-            url: '/user/wizard/wiz-start-workflow',
-            dataType : 'html',
-            cache: false,
-            success : function(html) {
-                self.workflowSignNextStepDisplay(html);
-                self.manageMinMaxLevels();
-            }
-        });
-    }
 
     workflowSignNextStep() {
-        console.info("Next workflow step");
-        let id = this.workflowId;
-        if(id === "") {
-            id = 0;
-        }
-        let self = this;
-        let successCallback = function (html) {
-            self.workflowSignNextStepDisplay(html)
-        }
-        let errorCallback = function (e) {
-            $("#workflow-form-submit").click();
-        }
-        this.sendSteps('/user/wizard/wiz-new-step/' + self.newSignBookId + '?workflowId=' + id, $("#start-workflow-form"), successCallback, errorCallback);
-        this.div.html("");
+        this.div.esWizard = this;
+        const nextButton = this.div.querySelector('#es-id-wiz-start-button');
+        htmx.trigger(nextButton, 'es-wizard-next');
     }
 
-    workflowSignNextStepDisplay(html) {
+    workflowSignNextStepDisplay() {
         console.info("Last workflow step");
         let self = this;
-        this.div.html(html);
         self.manageMinMaxLevels();
-        $('[id^="recipientsEmails-"]').each(function (){
-            if($(this).is('select')) {
-                let maxRecipient = $(this).attr('data-es-max-recipient');
-                self.recipientsEmailsSelect = new SelectUser($(this).attr('id'), maxRecipient, null, self.csrf);
-            }
+        document.querySelectorAll('select[id^="es-id-recipients-emails-"]').forEach(select => {
+            self.recipientsEmailsSelect = new SelectUser(select.id, select.dataset.esMaxRecipient, null, self.csrf);
         });
-        if($("#targetEmailsSelect").length) {
-            new SelectUser("targetEmailsSelect", null, null, this.csrf);
+        if(document.querySelector("#es-id-target-emails-select") != null) {
+            new SelectUser("es-id-target-emails-select", null, null, this.csrf);
         }
-        if($("#recipientsCCEmails").length) {
-            this.recipientCCSelect = new SelectUser("recipientsCCEmails", null, null, this.csrf);
+        if(document.querySelector("#es-id-recipients-cc-emails") != null) {
+            this.recipientCCSelect = new SelectUser("es-id-recipients-cc-emails", null, null, this.csrf);
         }
-        let workflowIdInput = $("#workflowId");
-        if(workflowIdInput.length) {
-            this.newWorkflowId = workflowIdInput.val();
+        let workflowIdInput = document.querySelector("#es-id-workflow-id");
+        if(workflowIdInput != null) {
+            this.newWorkflowId = workflowIdInput.value;
         }
-        const workflowStepForm = $("#wiz-step-form");
+        const workflowStepForm = document.querySelector("#es-id-wiz-step-form");
         const initialWorkflowStepFormState = this.getWorkflowStepFormState(workflowStepForm);
-        workflowStepForm.on("input change", ":input", () => {
+        const updateFormState = () => {
             window.setTimeout(() => {
                 const formChanged = this.getWorkflowStepFormState(workflowStepForm) !== initialWorkflowStepFormState;
-                $("#end-workflow-sign, #end-workflow-sign-start").prop("disabled", formChanged);
+                document.querySelectorAll("#es-id-end-workflow-sign, #es-id-end-workflow-sign-start").forEach(button => button.disabled = formChanged);
             }, 0);
+        };
+        workflowStepForm?.addEventListener('input', updateFormState);
+        workflowStepForm?.addEventListener('change', updateFormState);
+        this.initializeStepControls();
+        document.querySelector("#es-id-wiz-exit")?.addEventListener('click', e => this.wizardExit());
+        document.querySelector("#es-id-save-workflow-form")?.addEventListener('submit', event => {
+            event.preventDefault();
+            this.saveWorkflow();
         });
-        $("#end-workflow-sign-start").on('click', function (){
-            self.end = true;
-            self.start = true;
-            $("#recipientsEmails-1").removeAttr("required");
-            self.workflowSignSubmitStepData();
-        });
-        $("#end-workflow-sign").on('click', function (){
-            self.end = true;
-            self.start = false;
-            $("#recipientsEmails-1").removeAttr("required");
-            self.workflowSignSubmitStepData();
-        });
-        $('#signType-1').on('change', function (e) {
-            if($(this).val() === "hiddenVisa") {
-                let multiSign = $('#multiSign-1');
-                multiSign.prop('checked', false);
-                multiSign.prop('disabled', 'disabled');
-                $('#singleSignWithAnnotation-1').prop('checked', false);
-            }
-            else {
-                let multiSign = $('#multiSign-1');
-                multiSign.prop('checked', true);
-                multiSign.removeAttr('disabled')
-                $('#singleSignWithAnnotation-1').prop('checked', true);
-            }
-        });
-        $("#multiSign-1").on('change', e => this.toggleAnnotationOption(e.target));
-        $("#wiz-end").on('click', e => this.wizardEnd());
-        $("#wiz-exit").on('click', e => this.wizardExit());
-        $("#save-workflow").on('click', e => this.saveWorkflow());
-        $("#save-step").on('click', e => this.workflowSignSubmitStepData());
-        $("button[id^='delete-step-']").on('click', e => {
-            e.preventDefault();
-            this.workflowSignDeleteStepData($(e.currentTarget).data('es-step-id'));
-        });
-        $("#send-draft-button").on('click', e => this.workflowSignSubmitLastStepData(false));
-        $("#send-pending-button").on('click', e => this.workflowSignSubmitLastStepData(true));
+        document.querySelector("#es-id-save-workflow")?.addEventListener('click', e => this.saveWorkflow());
+        document.querySelector("#es-id-send-draft-button")?.addEventListener('click', e => this.workflowSignSubmitLastStepData(false, e.currentTarget));
+        document.querySelector("#es-id-send-pending-button")?.addEventListener('click', e => this.workflowSignSubmitLastStepData(true, e.currentTarget));
         this.requestModalFocus();
     }
 
     getWorkflowStepFormState(form) {
-        const fields = form.find(":input").not("[type='submit']").map(function (index) {
-            const field = $(this);
-            const type = (field.attr("type") || this.tagName).toLowerCase();
-            return {
-                key: this.id || this.name || index,
-                type: type,
-                value: type === "checkbox" || type === "radio" ? field.prop("checked") : field.val(),
-                disabled: field.prop("disabled")
-            };
-        }).get();
+        const fields = Array.from(form?.querySelectorAll('input:not([type="submit"]), select, textarea, button:not([type="submit"])') ?? [], (field, index) => {
+            const type = (field.getAttribute('type') || field.tagName).toLowerCase();
+            let value = field.value;
+            if (type === 'checkbox' || type === 'radio') value = field.checked;
+            else if (field.multiple) value = Array.from(field.selectedOptions, option => option.value);
+            return {key: field.id || field.name || index, type, value, disabled: field.disabled};
+        });
         return JSON.stringify(fields);
     }
 
-    workflowSignSubmitStepData() {
-        console.info("Submit step");
+
+
+    async workflowSignSubmitLastStepData(pending, submitButton = null) {
+        this.disableButtons(submitButton)
         let self = this;
-        let mode = "workflow";
-        let elementId = -1;
-        if (this.newSignBookId !== "") {
-            mode = "signbook";
-            elementId = this.newSignBookId;
-        } else if (this.newWorkflowId !== "") {
-            elementId = this.newWorkflowId;
+
+        try {
+            const steps = this.buildSteps(document.querySelectorAll("li[id^='es-id-wiz-config-step-']"));
+            const response = await fetch('/user/wizard/wiz-init-workflow/' + this.newSignBookId + '?pending=' + pending + '&' + this.csrf.parameterName + '=' + this.csrf.token, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'text/plain',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: JSON.stringify(steps)
+            });
+            if (!response.ok) {
+                const responseText = await response.text();
+                const error = new Error(responseText || `HTTP ${response.status}`);
+                error.responseText = responseText;
+                throw error;
+            }
+            location.href = "/user/signbooks/" + self.newSignBookId;
+        } catch (e) {
+            self.enableButtons();
+            if (e.responseText) {
+                esupDialog.alert({dialogType: 'error', message: self.workflowErrorMessage(e.responseText)});
+            } else {
+                document.querySelector("#es-id-send-sign-submit")?.click();
+            }
         }
-        let selectRecipientsEmails = $("#recipientsEmails-1");
-        if(selectRecipientsEmails.attr("required") != null && selectRecipientsEmails.find(`[data-es-check-cert='true']`).prevObject[0].slim.getSelected().length === 0) {
-            $("#wiz-step-form-submit").click();
+    }
+
+    async saveWorkflow() {
+        const form = document.getElementById('es-id-save-workflow-form');
+        if (this.savingWorkflow || (form != null && !form.reportValidity())) return;
+        const errorAlert = document.querySelector("#es-wizard-save-error");
+        const saveButton = document.querySelector("#es-id-save-workflow");
+        errorAlert.classList.add('d-none');
+        errorAlert.textContent = '';
+        const title = document.querySelector("#workflowName")?.value;
+        if (title.length > 255) {
+            errorAlert.textContent = errorAlert.dataset.titleErrorMessage;
+            errorAlert.classList.remove('d-none');
             return;
         }
-        if (self.end) {
-            this.disableButtons();
-        }
-        let successCallback = function(html) {
-            self.workflowSignNextStepDisplay(html)
-            self.manageMinMaxLevels();
-        };
-        let errorCallback = function (data) {
-            if (self.end) {
-                self.enableButtons();
-            }
-            $("#wiz-step-form-submit").click();
-        };
-        let url = '/user/wizard/wiz-add-step-' + mode +  '/' + elementId + '?end=' + self.end + '&start=' + self.start + '&close=' + self.close;
-        this.sendSteps(url, $("#wiz-step-form"), successCallback, errorCallback);
-
-    }
-
-    workflowSignDeleteStepData(stepId) {
-        console.info("Delete step");
-        let self = this;
-        let mode = "workflow";
-        let elementId = -1;
-        self.end = false;
-        self.start = false;
-        self.close = false;
-        if (this.newSignBookId !== "") {
-            mode = "signbook";
-            elementId = this.newSignBookId;
-        } else if (this.newWorkflowId !== "") {
-            elementId = this.newWorkflowId;
-        }
-        $.ajax({
-            url: '/user/wizard/wiz-delete-step-' + mode + '/' + elementId + '/' + stepId + '?' + self.csrf.parameterName + '=' + self.csrf.token,
-            type: 'POST',
-            success: function(html) {
-                self.workflowSignNextStepDisplay(html);
-                self.manageMinMaxLevels();
-            },
-            error: function() {
-                $("#wiz-step-form-submit").click();
-            }
-        });
-    }
-
-    workflowSignSubmitLastStepData(pending) {
-        this.disableButtons()
-        let self = this;
-        let successCallback = function() {
-            location.href = "/user/signbooks/" + self.newSignBookId;
-        }
-        let errorCallback = function(e) {
-            self.enableButtons();
-            if(e.responseText !== "")  {
-                bootbox.alert("Une erreur s’est produite lors du démarrage du circuit :<br>" + e.responseText, function () {});
-            } else {
-                $("#send-sign-submit").click();
-            }
-        }
-        this.sendSteps('/user/wizard/wiz-init-workflow/' + this.newSignBookId + '?pending=' + pending, $("li[id^='step-wiz-']"), successCallback, errorCallback);
-    }
-
-    saveWorkflow() {
+        this.savingWorkflow = true;
+        saveButton.disabled = true;
         let csrf = this.csrf;
-        let name = $("#workflowName").val();
+        let name = document.querySelector("#workflowName")?.value;
         let self = this;
         let mode = "workflow";
         let elementId = -1;
@@ -649,41 +798,52 @@ export class WizUi {
         } else if (this.newWorkflowId !== "") {
             elementId = this.newWorkflowId;
         }
-        $.ajax({
-            url: "/user/wizard/wiz-save-"+ mode +"/" + elementId + "?name=" + name + "&viewers=" + self.recipientCCSelect.slimSelect.getSelected() + "&" + csrf.parameterName + "=" + csrf.token,
-            type: 'POST',
-            success: function() {
-                if(self.newSignBookId !== "") {
-                    location.href = "/user/signbooks/" + self.newSignBookId;
-                } else {
-                    location.href = "/user";
+        let errorMessage = errorAlert.dataset.errorMessage;
+        try {
+            const response = await fetch("/user/wizard/wiz-save-" + mode + "/" + elementId + "?" + new URLSearchParams({name, viewers: self.recipientCCSelect?.slimSelect.getSelected().join(',') || ''}) + "&" + csrf.parameterName + "=" + csrf.token, {
+                method: 'POST',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
                 }
-            },
-            error: function() {
-                $("#save-workflow-submit").click();
+            });
+            if (!response.ok) {
+                try {
+                    const body = await response.json();
+                    errorMessage = body.message || errorMessage;
+                } catch (parseError) {
+                    // Keep the localized fallback for non-JSON responses.
+                }
+                throw new Error(errorMessage);
             }
-        });
+            if (self.newSignBookId !== "") {
+                location.href = "/user/signbooks/" + self.newSignBookId;
+            } else {
+                location.href = "/user";
+            }
+        } catch (error) {
+            errorAlert.textContent = errorMessage;
+            errorAlert.classList.remove('d-none');
+        } finally {
+            this.savingWorkflow = false;
+            saveButton.disabled = false;
+        }
     }
 
     wizardExit() {
+        if (this.savingWorkflow) return;
         location.href = "/user/signbooks/" + this.newSignBookId;
     }
 
-    wizardEnd() {
-        let self = this;
-        $.ajax({
-            url: "/user/wizard/wiz-save-workflow/" + self.newWorkflowId,
-            type: 'GET',
-            success: html => self.saveWorkflowDisplay(html)
-        });
-    }
 
-    saveWorkflowDisplay(html) {
-        this.div.html(html);
-        if($("#recipientsCCEmails").length) {
-            this.recipientCCSelect = new SelectUser("recipientsCCEmails", null, null, this.csrf);
+    saveWorkflowDisplay() {
+        if(document.querySelector("#es-id-recipients-cc-emails") != null) {
+            this.recipientCCSelect = new SelectUser("es-id-recipients-cc-emails", null, null, this.csrf);
         }
-        $("#save-workflow").on('click', e => this.saveWorkflow());
+        document.querySelector("#es-id-save-workflow-form")?.addEventListener('submit', event => {
+            event.preventDefault();
+            this.saveWorkflow();
+        });
+        document.querySelector("#es-id-save-workflow")?.addEventListener('click', e => this.saveWorkflow());
         this.requestModalFocus();
 
     }
@@ -691,24 +851,48 @@ export class WizUi {
     checkOnModalClose() {
         let self = this;
         if(self.newSignBookId || self.newWorkflowId) {
-            bootbox.confirm("Attention si vous fermez cette fenêtre, les modifications seront perdues", function(result) {
-                if(result) {
-                    if (self.newWorkflowId !== "") {
-                        $.ajax({
-                            method: "DELETE",
-                            url: "/ws-secure/global/silent-delete-workflow/" + self.newWorkflowId + "?" + self.csrf.parameterName + "=" + self.csrf.token,
-                            cache: false
-                        });
-                    } else if (self.newSignBookId !== "") {
-                        $.ajax({
-                            method: "DELETE",
-                            url: "/ws-secure/global/silent-delete-signbook/" + self.newSignBookId + "?" + self.csrf.parameterName + "=" + self.csrf.token,
-                            cache: false
-                        });
+            esupDialog.confirm({
+                dialogType: 'warning',
+                message: message('wizard.closeWarning'),
+                callback: async function(result) {
+                    if(result) {
+                        const workflowId = self.newWorkflowId;
+                        const signBookId = self.newSignBookId;
+                        self.closeModal();
+                        if (workflowId !== "") {
+                            try {
+                                const response = await fetch("/ws-secure/global/silent-delete-workflow/" + workflowId + "?" + self.csrf.parameterName + "=" + self.csrf.token, {
+                                    method: 'DELETE',
+                                    headers: {
+                                        'X-Requested-With': 'XMLHttpRequest',
+                                    },
+                                    cache: 'no-store'
+                                });
+                                if (!response.ok) {
+                                    throw new Error(`HTTP ${response.status}`);
+                                }
+                            } catch (error) {
+                                console.debug('Request failed', error);
+                            }
+                        } else if (signBookId !== "") {
+                            try {
+                                const response = await fetch("/ws-secure/global/silent-delete-signbook/" + signBookId + "?" + self.csrf.parameterName + "=" + self.csrf.token, {
+                                    method: 'DELETE',
+                                    headers: {
+                                        'X-Requested-With': 'XMLHttpRequest',
+                                    },
+                                    cache: 'no-store'
+                                });
+                                if (!response.ok) {
+                                    throw new Error(`HTTP ${response.status}`);
+                                }
+                            } catch (error) {
+                                console.debug('Request failed', error);
+                            }
+                        }
+                    } else {
+                        bootstrap.Modal.getOrCreateInstance(self.modal).show();
                     }
-                    self.closeModal();
-                } else {
-                    self.modal.modal('show');
                 }
             });
         } else {
@@ -756,6 +940,7 @@ export class WizUi {
     }
 
     cleanupModalState() {
+        this.stepController?.abort();
         if(this.recipientCCSelect != null) {
             this.recipientCCSelect.slimSelect.destroy();
             this.recipientCCSelect = null;
@@ -774,23 +959,22 @@ export class WizUi {
         this.close = false;
         this.end = false;
         this.start = false;
-        this.div.html("");
+        this.div.replaceChildren();
     }
 
     forceCloseModal(callback = null) {
         const finalizeClose = () => {
             this.cleanupModalState();
-            this.modal.off('hidden.bs.modal');
-            this.modal.unbind();
+            this.modalController?.abort();
             if (typeof callback === 'function') {
                 callback();
             }
         };
 
-        this.modal.off('hidden.bs.modal');
-        if (this.modal.hasClass('show')) {
-            this.modal.one('hidden.bs.modal', () => finalizeClose());
-            this.modal.modal('hide');
+        this.modalController?.abort();
+        if (this.modal.classList.contains('show')) {
+            this.modal.addEventListener('hidden.bs.modal', finalizeClose, {once: true});
+            bootstrap.Modal.getOrCreateInstance(this.modal).hide();
             return;
         }
         finalizeClose();
@@ -800,202 +984,298 @@ export class WizUi {
         this.forceCloseModal();
     }
 
-    startFormDisplayForm(html) {
-        let self = this;
-        this.div.html(html);
-        $('[id^="recipientsEmails-"]').each(function (){
-            if($(this).slimSelect != null) {
-                $(this).slimSelect.destroy();
-            }
-            let maxRecipient = $(this).attr('data-es-max-recipient');
-            new SelectUser($(this).attr('id'), maxRecipient, null, self.csrf);
+    startFormDisplayForm() {
+        document.querySelectorAll('select[id^="es-id-recipients-emails-"]').forEach(select => {
+            select.slim?.destroy();
+            new SelectUser(select.id, select.dataset.esMaxRecipient, null, self.csrf);
         });
-        $("#send-form-button").on("click", e => this.sendForm(e));
-        $('button[id^="markHelpAsReadButton_"]').each((index, e) => this.listenHelpMarkAsReadButton(e));
-        if($("#targetEmailsSelect").length) {
-            new SelectUser("targetEmailsSelect", null, null, this.csrf);
+        this.initializeStepControls();
+        document.querySelector("#es-id-send-form-button")?.addEventListener("click", e => this.sendForm(e));
+        document.querySelectorAll('button[id^="markHelpAsReadButton_"]').forEach(button => this.listenHelpMarkAsReadButton(button));
+        if(document.querySelector("#es-id-target-emails-select") != null) {
+            new SelectUser("es-id-target-emails-select", null, null, this.csrf);
         }
+        const form = this.div.querySelector('#es-id-send-form');
+        const syncProgress = () => {
+            let stepNumber = 1;
+            if (form.matches(':valid')) stepNumber = 2;
+            this.syncWizardProgress(stepNumber);
+        };
+        form.addEventListener('input', syncProgress, {signal: this.stepController.signal});
+        form.addEventListener('change', syncProgress, {signal: this.stepController.signal});
+        syncProgress();
         this.requestModalFocus();
     }
 
-    sendForm(e) {
-        let self = this;
+    async sendForm(e) {
+        const form = document.getElementById('es-id-send-form');
+        if (!form.reportValidity()) {
+            return;
+        }
         this.disableButtons();
-        let formId = $(e.target).attr('data-es-form-id');
-        let successCallback = function(id) {
+        const formId = e.currentTarget.getAttribute('data-es-form-id');
+
+        const title = form.querySelector('[name="title"]')?.value ?? "";
+        try {
+            const steps = this.buildSteps(document.querySelectorAll("li[id^='es-id-wiz-form-step-']"));
+            let body = JSON.stringify(steps);
+            const headers = {
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            };
+            const fileInput = document.getElementById('es-id-form-document');
+            if (fileInput != null) {
+                body = new FormData();
+                body.append('steps', new Blob([JSON.stringify(steps)], {type: 'application/json'}));
+                body.append('multipartFile', fileInput.files[0]);
+            } else {
+                headers['Content-Type'] = 'application/json';
+            }
+            const response = await fetch('/user/datas/send-form/' + formId + '?title=' + encodeURIComponent(title) + '&pending=' + false + '&' + this.csrf.parameterName + '=' + this.csrf.token, {
+                method: 'POST',
+                headers: headers,
+                body: body
+            });
+            if (!response.ok) {
+                const responseText = await response.text();
+                const error = new Error(responseText || `HTTP ${response.status}`);
+                error.responseText = responseText;
+                throw error;
+            }
+            const id = await response.json();
             location.href = "/user/signbooks/" + id;
-        };
-        let errorCallback = function(e) {
-            $("#send-form-submit").click();
-            self.enableButtons();
-        };
-        const title = $('#send-form').find('[name="title"]').val() ?? "";
-        this.sendSteps('/user/datas/send-form/' + formId + '?title=' + encodeURIComponent(title) + '&pending=' + false, $("li[id^='step-form-']"), successCallback, errorCallback);
+        } catch (e) {
+            this.enableButtons();
+            NotificationCenter.showSnackbar(this.getAjaxErrorMessage(e, message('wizard.error.workflowLaunch')), 'error');
+        }
     }
 
-    sendSteps(url, stepsSources, successCallback, errorCallback) {
-        let self = this;
-        let errorMsg = new Object();
-        errorMsg.responseText = "500";
-        let steps = [];
-        let i = 0;
-        stepsSources.each(function() {
-            i++;
-            let step = new Step();
-            step.stepNumber=i;
-            step.title = $('#title').val();
-            step.comment = $("#comment").val();
-            let recipientsSelect = $('#recipientsEmails-' + i).find(`[data-es-check-cert='true']`).prevObject[0];
-            if(recipientsSelect) {
-                let recipientsEmails = recipientsSelect.slim.getSelected();
-                recipientsEmails.forEach(function (email) {
-                    let recipient = new Recipient();
+    bindExpirationControls(type) {
+        const root = this.div;
+        const mode = root.querySelector(`#es-id-${type}-expiration-mode`);
+        if (mode == null) return;
+        const update = () => {
+            for (const value of ['date', 'days']) {
+                const active = mode.value === value;
+                const input = root.querySelector(`#es-id-${type}-expiration-${value}`);
+                root.querySelector(`#es-id-${type}-expiration-${value}-group`).classList.toggle('d-none', !active);
+                input.disabled = !active;
+                input.required = active;
+            }
+        };
+        mode.addEventListener('change', update);
+        update();
+    }
+
+    validateExpirationControls(type) {
+        const root = this.div;
+        const mode = root.querySelector(`#es-id-${type}-expiration-mode`);
+        if (mode == null || mode.value === 'none') return true;
+        return root.querySelector(`#es-id-${type}-expiration-${mode.value}`).reportValidity();
+    }
+
+    getStepControl(source, field) {
+        const slot = source.dataset.esWizSlot ?? "1";
+        return source.querySelector(`#es-id-wiz-${field}-${slot}`);
+    }
+
+    buildSteps(stepsSources) {
+        const steps = [];
+        const root = this.div;
+        let invalid = false;
+        Array.from(stepsSources).forEach((source, index) => {
+            const step = new Step();
+            const control = field => this.getStepControl(source, field);
+            const slot = source.dataset.esWizSlot ?? "1";
+            const expirationType = source.id === 'es-id-update-fast-sign' ? 'fast' : 'custom';
+            const expirationMode = source.querySelector(`#es-id-${expirationType}-expiration-mode`);
+            if (expirationMode != null) {
+                step.expirationMode = expirationMode.value;
+                step.expireDate = expirationMode.value === 'date'
+                    ? source.querySelector(`#es-id-${expirationType}-expiration-date`).value || null : null;
+                const days = source.querySelector(`#es-id-${expirationType}-expiration-days`).value;
+                step.nbDaysBeforeExpire = expirationMode.value === 'days' && days !== '' ? Number(days) : null;
+            }
+            // The submitted order is independent of the form's UI slot.
+            step.stepNumber = index + 1;
+            step.title = root.querySelector('#es-id-title')?.value;
+            step.comment = control('comment')?.value;
+            const recipientsSelect = source.querySelector(`#es-id-recipients-emails-${slot}`);
+            if (recipientsSelect != null) {
+                recipientsSelect.slim.getSelected().forEach(email => {
+                    const recipient = new Recipient();
                     recipient.email = email;
-                    let id = email.replaceAll("@", "_").replaceAll(".", "_");
-                    let extInfos = $("div[id='recipient_" + id + "']");
-                    recipient.name = extInfos.find("#name_" + id).val();
-                    recipient.firstName = extInfos.find("#firstname_" + id).val();
-                    recipient.phone = extInfos.find("#phone_" + id).val();
-                    recipient.forceSms = extInfos.find("#forcesms_" + id).prop("checked");
+                    Object.assign(recipient, SelectUser.getExternalUserInfo(recipientsSelect.id, email));
                     step.recipients.push(recipient);
                 });
             }
-            $('div[id^="extRecipient-"]').each(function() {
-                if($(this).attr("id").includes("-" + i + "-")) {
-                    let recipient = new Recipient();
-                    recipient.email = $(this).attr("data-es-email");
-                    let extInfos = $(this);
-                    recipient.name = extInfos.find("#names").val();
-                    if(recipient.name == null || recipient.name === '') {
-                        errorCallback(errorMsg);
-                        return;
-                    }
-                    recipient.firstName = extInfos.find("#firstnames").val();
-                    if(recipient.firstName == null || recipient.firstName === '') {
-                        errorCallback(errorMsg);
-                        return;
-                    }
-                    recipient.phone = extInfos.find("#phones").val();
-                    recipient.forceSms = extInfos.find("#forcesmses").prop("checked");
-                    step.recipients.push(recipient);
+            source.querySelectorAll('[data-es-wiz-external-user]').forEach(card => {
+                const field = suffix => document.getElementById(card.id + "-" + suffix);
+                if (recipientsSelect != null && !recipientsSelect.slim.getSelected().includes(card.dataset.esEmail)) return;
+                const recipient = step.recipients.find(item => item.email === card.dataset.esEmail) ?? new Recipient();
+                recipient.email = card.dataset.esEmail;
+                recipient.name = field('name').value;
+                recipient.firstName = field('firstname').value;
+                recipient.phone = field('phone').value;
+                recipient.forceSms = field('force-sms')?.checked;
+                const methods = field('otp-methods');
+                if (methods != null) {
+                    recipient.allowedExternalAuths = Array.from(methods.selectedOptions, option => option.value).join(',');
                 }
-            })
-            $('select[name="recipientsCCEmails"] option:selected').each(function() {
-                step.recipientsCCEmails.push($(this).val());
+                if (!recipient.name || !recipient.firstName) {
+                    invalid = true;
+                    return;
+                }
+                if (!step.recipients.includes(recipient)) step.recipients.push(recipient);
             });
-            step.userSignFirst = $('#userSignFirst').is(':checked');
-            let allSignToComplete = $('#all-sign-to-complete-' + i);
-            if(allSignToComplete.length) {
-                step.allSignToComplete = allSignToComplete.is(':checked');
-            }
-            let changeable = $('#changeable-' + i);
-            if(changeable.length) {
-                step.changeable = changeable.is(':checked');
-            }
-            let repeatable = $('#repeatable-' + i);
-            if(repeatable.length) {
-                step.repeatable = repeatable.is(':checked');
-            }
-            let autoSign = $('#autoSign-' + i);
-            if(autoSign.length) {
-                step.autoSign = autoSign.is(':checked');
-            }
-            let multiSign = $('#multiSign-' + i);
-            if(multiSign.length) {
-                step.multiSign = multiSign.is(':checked');
-            }
-            let singleSignWithAnnotation = $('#singleSignWithAnnotation-' + i);
-            if(singleSignWithAnnotation.length) {
-                step.singleSignWithAnnotation = singleSignWithAnnotation.is(':checked');
-            }
-            let signType = $('#signType-' + i);
-            if(signType.length) {
-                step.signType = signType.val();
-            }
-            let minSignLevel = $('#minSignLevel-' + i);
-            if(minSignLevel.length) {
-                step.minSignLevel = minSignLevel.val();
-            }
-            let maxSignLevel = $('#maxSignLevel-' + i);
-            if(maxSignLevel.length) {
-                step.maxSignLevel = maxSignLevel.val();
-            }
-            let sealVisa = $('#sealVisa-' + i);
-            if(sealVisa.length) {
-                step.sealVisa = sealVisa.prop("checked");
-            }
-            signType.on('change', function (e) {
-                if($(this).val() === "hiddenVisa") {
-                    let multiSign = $('#multiSign-' + i);
-                    multiSign.prop('checked', false);
-                    multiSign.prop('disabled', 'disabled');
-                    $('#singleSignWithAnnotation-' + i).prop('checked', false);
-                }
-                else {
-                    let multiSign = $('#multiSign-' + i);
-                    multiSign.prop('checked', true);
-                    multiSign.removeAttr('disabled')
-                    $('#singleSignWithAnnotation' + i).prop('checked', true);
-                }
+            root.querySelectorAll('select[name="recipientsCCEmails"] option:checked').forEach(option => {
+                step.recipientsCCEmails.push(option.value);
             });
-            step.targetEmails = $('#targetEmailsSelect').val();
-            step.forceAllSign = $('input[name="forceAllSign"]').is(":checked");
+            step.userSignFirst = source.querySelector('#es-id-user-sign-first')?.checked ?? false;
+            const booleans = {
+                allSignToComplete: 'all-sign-to-complete', changeable: 'changeable',
+                repeatable: 'repeatable', autoSign: 'auto-sign', multiSign: 'multi-sign',
+                singleSignWithAnnotation: 'single-sign-with-annotation', sealVisa: 'seal-visa'
+            };
+            Object.entries(booleans).forEach(([property, field]) => {
+                const element = control(field);
+                if (element != null) step[property] = element.checked;
+            });
+            const signType = control('sign-type') ?? source.querySelector('input[name="signType"]:checked');
+            if (signType != null) step.signType = signType.value;
+            const minLevel = control('min-sign-level');
+            const maxLevel = control('max-sign-level');
+            if (minLevel != null) step.minSignLevel = minLevel.value;
+            if (maxLevel != null) step.maxSignLevel = maxLevel.value;
+            const targets = root.querySelector('#es-id-target-emails-select');
+            if (targets != null) {
+                const values = Array.from(targets.selectedOptions)
+                    .filter(option => !option.disabled && !option.parentElement.matches('optgroup:disabled'))
+                    .map(option => option.value);
+                if (targets.multiple) step.targetEmails = values;
+                else if (values.length > 0) step.targetEmails = values[0];
+                else step.targetEmails = null;
+            } else {
+                step.targetEmails = undefined;
+            }
+            step.forceAllSign = root.querySelector('input[name="forceAllSign"]')?.checked ?? false;
             steps.push(step);
         });
-        $.post({
-            url: url + '&' + self.csrf.parameterName + '=' + self.csrf.token,
-            contentType: "application/json",
-            data: JSON.stringify(steps),
-            success: e => successCallback(e),
-            error: e => errorCallback(e)
-        });
+        if (invalid) {
+            const error = new Error('500');
+            error.responseText = '500';
+            throw error;
+        }
+        return steps;
     }
 
     toggleAnnotationOption(element) {
-        let annotationOption;
-        let idSuffix = element.id.split('-')[1]; // Récupère le numéro (ex: '1', '2', etc.)
-        if(idSuffix === undefined) {
-            annotationOption = document.getElementById(`singleSignWithAnnotation`);
-        } else {
-            annotationOption = document.getElementById(`singleSignWithAnnotation-${idSuffix}`);
-        }
-        if (annotationOption) {
-            annotationOption.disabled = element.checked;
-        }
+        const annotationOption = document.getElementById(element.dataset.esAnnotationId);
+        if (annotationOption != null) annotationOption.disabled = element.checked;
     }
 
-    manageMinMaxLevels() {
-        const signLevelMap = {
-            'simple': 2,
-            'advanced': 3,
-            'qualified': 4
-        };
-
-        document.querySelectorAll('select[id^="minSignLevel-"]').forEach(minSelect => {
-            const idSuffix = minSelect.id.replace('minSignLevel-', '');
-            const maxSelect = document.getElementById('maxSignLevel-' + idSuffix);
-            if (!maxSelect) return;
-
-            const updateMaxOptions = () => {
-                const minValueNum = signLevelMap[minSelect.value] || 0;
-                Array.from(maxSelect.options).forEach(option => {
-                    const optionValueNum = signLevelMap[option.value] || 0;
-                    option.disabled = optionValueNum < minValueNum;
-                });
-
-                // Ajuste la valeur actuelle si elle est inférieure au min
-                if ((signLevelMap[maxSelect.value] || 0) < minValueNum) {
-                    maxSelect.value = minSelect.value;
+    initializeStepControls() {
+        this.stepController?.abort();
+        this.stepController = new AbortController();
+        const options = {signal: this.stepController.signal};
+        const root = this.div;
+        const recipients = root.querySelector('#es-id-recipients-emails-1');
+        const changeable = root.querySelector('#es-id-wiz-changeable-1');
+        if (recipients && changeable) {
+            const updateRequired = () => {
+                recipients.required = !changeable.checked;
+                const error = root.querySelector('#es-id-wiz-participants-error');
+                if (error && (!recipients.required || recipients.slim?.getSelected().length > 0)) {
+                    error.hidden = true;
+                    recipients.slim?.render.main.main.removeAttribute('aria-invalid');
                 }
             };
+            changeable.addEventListener('change', updateRequired, options);
+            recipients.addEventListener('change', updateRequired, options);
+            updateRequired();
+            recipients.addEventListener('change', () => {
+                const endButton = root.querySelector('#es-id-wiz-end');
+                if (endButton) endButton.disabled = recipients.selectedOptions.length > 0;
+            }, options);
+        }
+        root.querySelectorAll('input[data-es-annotation-id]').forEach(input =>
+            input.addEventListener('change', event => this.toggleAnnotationOption(event.currentTarget), options));
+        root.querySelectorAll('select[id^="es-id-wiz-sign-type-"]').forEach(select =>
+            select.addEventListener('change', event => {
+                const source = event.currentTarget.closest('form, [data-es-wiz-slot]');
+                const multiSign = this.getStepControl(source, 'multi-sign');
+                const annotation = this.getStepControl(source, 'single-sign-with-annotation');
+                const verification = event.currentTarget.value === 'hiddenVisa';
+                if (multiSign != null) {
+                    multiSign.checked = !verification;
+                    multiSign.disabled = verification;
+                }
+                if (annotation != null) annotation.checked = !verification;
+                if (multiSign != null) this.toggleAnnotationOption(multiSign);
+            }, options));
+        root.querySelectorAll('select[data-es-max-level-id]').forEach(minSelect => {
+            const maxSelect = document.getElementById(minSelect.dataset.esMaxLevelId);
+            if (maxSelect == null) return;
+            const update = () => syncSignLevelRange(minSelect, maxSelect);
+            minSelect.addEventListener('change', update, options);
+            update();
+        });
+        root.querySelectorAll('select[data-field="otp-methods"]').forEach(initOtpMethods);
+        this.initializeExternalPhones(root);
+    }
 
-            // Initial update au chargement
-            updateMaxOptions();
-
-            // Update au changement
-            minSelect.removeEventListener('change', updateMaxOptions);
-            minSelect.addEventListener('change', updateMaxOptions);
+    initializeExternalPhones(root) {
+        root.querySelectorAll('input[data-es-wiz-phone]').forEach(input => {
+            if (input.dataset.intlPhoneInitialized === "true") return;
+            input.dataset.intlPhoneInitialized = "true";
+            const card = input.closest('[data-es-wiz-external-user]');
+            const methods = document.getElementById(card.id + '-otp-methods');
+            if (methods != null && input.required) {
+                SelectUser.requirePhoneForPin(methods, input);
+            }
+            const errorMsg = document.getElementById(card.id + '-phone-error');
+            const validMsg = document.getElementById(card.id + '-phone-valid');
+            const iti = intlTelInput(input, {
+                allowedNumberTypes: ["FIXED_LINE", "MOBILE"], strictMode: true,
+                separateDialCode: false, numberDisplayFormat: "NATIONAL", countryOrder: ["fr"],
+                initialCountry: "fr",
+                customPlaceholder: () => input.dataset.phonePlaceholder,
+                uiTranslations: {searchPlaceholder: input.dataset.searchPlaceholder}
+            });
+            if (input.value === "") iti.setSelectedCountry("fr");
+            input.addEventListener('focusout', () => {
+                const valid = iti.isValidNumber();
+                errorMsg.classList.toggle('d-none', valid);
+                validMsg.classList.toggle('d-none', !valid);
+                if (valid) input.value = iti.getNumber();
+                else errorMsg.textContent = input.dataset.inputError;
+            });
         });
     }
 
+    manageMinMaxLevels() {
+        this.initializeStepControls();
+        this.syncWizardSignLevelControls();
+    }
+
 }
+
+// Each request retains its owning wizard even if its trigger disappears during the swap.
+document.addEventListener('htmx:before:request', event => {
+    const ctx = event.detail.ctx;
+    if (ctx.wizard) return;
+    try { ctx.target?.esWizard?.prepareFragmentRequest(ctx, event); }
+    catch (error) { ctx.error = error; event.preventDefault(); }
+});
+document.addEventListener('htmx:after:swap', event => {
+    const ctx = event.detail.ctx;
+    if (ctx.wizardInitialized) return;
+    ctx.wizardInitialized = true;
+    try { ctx.wizard?.initializeFragment(ctx); } catch (error) { ctx.error = error; }
+});
+document.addEventListener('htmx:finally:request', event => {
+    const ctx = event.detail.ctx;
+    if (ctx.wizardFinalized) return;
+    ctx.wizardFinalized = true;
+    ctx.wizard?.handleFragmentFailure(ctx);
+});

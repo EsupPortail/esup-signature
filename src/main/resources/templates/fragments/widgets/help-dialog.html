@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<div id="help" th:fragment="help">
+    <p>
+        <span th:text="#{help.guide.prefix}"></span> <a id="es-user-documentation-link" th:href="${userDocumentationUrl}" target="_blank" rel="noopener noreferrer" th:text="#{help.guide.link}"></a>
+    </p>
+    <hr>
+    <p th:text="#{help.signing.title}"></p>
+    <ul>
+        <li class="mb-2" th:if="${user != null && user.userType != null && user.userType.name() != 'external'}">
+            <span th:text="#{help.signing.image}"></span> <a href='user/users' target='_blank' th:text="#{help.signing.settings}"></a>
+        </li>
+        <li class="mb-2">
+            <span th:text="#{help.signing.usb}"></span>
+            <br>
+            <span th:text="#{help.signing.client}"></span> <a target="_blank" href="https://github.com/EsupPortail/esup-dss-client/releases/latest">Esup-DSS-Client</a>
+            <br>
+            <span th:text="#{help.signing.clientUsage}"></span>
+        </li>
+    </ul>
+    <hr>
+    <div th:if="${currentUri != null && (currentUri == '/user' || currentUri == '/user/users' || (signRequestLight != null && currentUri == '/user/signrequests/' + signRequestLight.id))}" class="col-12 text-center">
+        <button id="es-id-help-start-button" class="btn btn-primary mx-auto" th:text="#{help.tutorial.restart}"></button>
+    </div>
+    <hr>
+    <p>
+        <span th:text="#{help.contact}"></span>
+        <a th:if="${workflow == null || workflow.mailFrom == null}" th:href="'mailto:' + ${globalProperties.applicationEmail}" target="_blank" th:text="${globalProperties.applicationEmail}"></a>
+        <a th:if="${workflow != null && workflow.mailFrom != null}" th:href="'mailto:' + ${workflow.mailFrom}" target="_blank" th:text="${workflow.mailFrom}"></a>
+    </p>
+</div>
+</html>

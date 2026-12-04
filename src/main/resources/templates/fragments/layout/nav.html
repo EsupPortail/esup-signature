@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<!--/*@thymesVar id="user" type="org.esupportail.esupsignature.entity.User"*/-->
+<!--/*@thymesVar id="authUser" type="org.esupportail.esupsignature.entity.User"*/-->
+<!--/*@thymesVar id="suUsers" type="java.util.List<org.esupportail.esupsignature.entity.User>"*/-->
+<!--/*@thymesVar id="globalProperties" type="org.esupportail.esupsignature.config.GlobalProperties"*/-->
+<!--/*@thymesVar id="keystoreFileName" type="java.lang.String"*/-->
+<header id="es-id-header" th:fragment="nav" class="fixed-top" th:with="isUserOnSu = ${userEppn != authUserEppn}, currentPage=${ {true: 'page', false: null}}, currentSection=${ {true: 'true', false: null}}">
+<form id="es-default-sign-image-form" method="post" th:action="@{/user/users}" class="d-none"></form>
+    <nav id="es-id-navbar" th:data-bs-theme="${navbarDark} ? 'dark' : 'light'" class="nav nav-pills navbar navbar-expand-sm border-bottom" th:classappend="|${(isUserOnSu && user.name != null) ? 'es-bg-striped' : ''} ${#authorization.expression('hasAuthority(''ROLE_PREVIOUS_ADMINISTRATOR'')') ? 'bg-danger' : ''}">
+        <a id="es-id-link-home-mobile" th:classappend="${ {true: 'es-navbar-active', false: null}[activeMenu == 'home']}"
+            th:aria-current="${currentPage[activeMenu == 'home']}" tabindex="0" type="button" th:if="${#authorization.expression('hasRole(''ROLE_USER'')')}"
+            th:aria-label="#{nav.home}" href="/user" class="btn text-nowrap es-btn-transparent text-left d-flex d-sm-none align-items-center">
+            <i class="fi fi-rr-home" ></i></a>
+        <a th:if="${#authorization.expression('hasRole(''ROLE_USER'')')}" href="/" class="navbar-brand d-flex flex-row justify-content-start ms-2 pe-2" aria-label="Esup-Signature">
+            <img id="logo" alt="Logo Esup-Signature" th:src="${navbarDark} ? @{/images/logo.svg} : @{/images/logo-alt.png}"/>
+        </a>
+        <img id="logo" th:if="${user.userType.name() == 'external'}" alt="Logo Esup-Signature" th:src="${navbarDark} ? @{/images/logo.svg} : @{/images/logo-alt.png}"/>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#es-id-navbar-toggle" aria-controls="es-id-navbar-toggle" aria-expanded="false" th:aria-label="#{nav.openMenu}">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div id="es-id-navbar-toggle" class="collapse navbar-collapse justify-content-between">
+            <ul id="es-id-navbar-buttons" class="navbar-nav gap-1" th:if="${#authorization.expression('isAuthenticated()')}">
+                <li class="nav-item d-none d-sm-block" th:if="${#authorization.expression('hasRole(''ROLE_USER'')')}">
+                    <a id="es-id-link-home" tabindex="0" th:classappend="${ {true: 'es-navbar-active', false: null}[activeMenu == 'home']}"
+                        th:aria-current="${currentPage[activeMenu == 'home']}" type="button"
+                        th:aria-label="#{nav.home}" href="/user" class="btn text-nowrap es-btn-transparent text-left d-flex align-items-center gap-2">
+                        <i class="fi fi-rr-home" ></i>
+                        <span class="es-nav-item-label d-none d-xxl-inline" th:text="#{nav.home}"></span>
+                    </a>
+                </li>
+                <li class="nav-item" th:if="${userEppn == authUserEppn && #authorization.expression('hasRole(''ROLE_USER'')')}">
+                    <a id="es-id-link-dashboard" th:classappend="${ {true: 'es-navbar-active', false: null}[activeMenu == 'signbooks']}"
+                        th:aria-current="${currentPage[activeMenu == 'signbooks']}" th:if="${userEppn == authUserEppn || isOneSignShare || isOneReadShare}"
+                        href="/user/signbooks" class="btn text-nowrap es-btn-transparent text-left d-flex align-items-center gap-2">
+                        <i class="fi fi-rr-ballot"></i>
+                        <span class="es-nav-item-label d-none d-xl-inline" th:text="#{nav.dashboard}"></span><span id="es-id-navbar-badge-to-sign" th:if="${nbToSign > 0}" aria-hidden="true" th:title="#{nav.requestsToSign}" class="badge rounded-pill bg-danger d-none d-md-inline" th:text="${nbToSign}" style="font-size: clamp(0.65rem, 1vw, 0.75rem);"></span>
+                    </a>
+                </li>
+                <li class="nav-item" th:if="${userEppn == authUserEppn && #authorization.expression('hasRole(''ROLE_USER'')')}">
+                    <a id="es-id-link-manager" th:if="${managedWorkflowsSize > 0}" th:classappend="${ {true: 'es-navbar-active', false: null}[activeMenu == 'manage']}"
+                        th:aria-current="${currentPage[activeMenu == 'manage']}" href="/user/manage"
+                        class="btn text-nowrap es-btn-transparent text-left d-flex align-items-center gap-2">
+                        <i class="fi fi-rr-list-check"></i>
+                        <span class="es-nav-item-label d-none d-xl-inline" th:text="#{nav.supervisor}"></span>
+                    </a>
+                </li>
+                <li class="nav-item dropdown" th:if="${userEppn == authUserEppn && globalProperties.shareMode > 0 && #authorization.expression('hasRole(''ROLE_USER'')') && suUsers != null && !#lists.isEmpty(suUsers.?[eppn != null && eppn != #vars.user.eppn])}">
+                    <a
+                        id="es-id-link-rigths" class="btn text-nowrap es-btn-transparent text-left dropdown-toggle d-flex align-items-center gap-2"
+                        th:classappend="${ {true: 'es-navbar-active', false: null}[activeMenu == 'shares']}"
+                        th:aria-current="${currentSection[activeMenu == 'shares']}"
+                        href="#"
+                        role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                        <i class="fi fi-rr-users-gear"></i>
+                        <span class="es-nav-item-label d-none d-lg-inline" th:text="#{nav.permissions}"></span>
+                    </a>
+                    <div class="dropdown-menu border-secondary-subtle align-items-center" aria-labelledby="es-id-link-rigths" >
+                        <div id="es-id-navbar-su-users-list">
+                            <th:block th:each="suUser : ${suUsers}">
+                                <form th:method="'post'" th:action="'/user/users/shares/change?eppn=' + ${suUser.eppn} + '&userShareId=' + ${suUser.userShareId}" class="d-inline" th:unless="${suUser.eppn == user.eppn}"><button type="submit" th:title="'Entrer en mode délégation pour ' + ${suUser.firstname} + ' ' + ${suUser.name}"    class="btn text-nowrap d-flex es-btn-transparent text-left m-1 gap-2" style="width: 250px;">
+                                    <i class="fi fi-rr-users"></i><span class="es-nav-item-label" th:text="${suUser.firstname} + ' ' + ${suUser.name} "></span>
+                                </button></form>
+                            </th:block>
+                        </div>
+                    </div>
+                </li>
+                <li class="nav-item dropdown" th:if="${userEppn != authUserEppn  && globalProperties.shareMode > 0}">
+                    <form th:method="'post'" th:action="'/user/users/shares/change'" class="d-inline" th:if="${userEppn != authUserEppn}"><button type="submit" id="es-id-link-undelegate"  class="btn text-nowrap es-btn-transparent btn-outline-secondary d-flex align-items-center gap-2">
+                        <i class="fi fi-rr-user-slash"></i>
+                        <span class="es-nav-item-label d-none d-xl-inline" th:text="#{nav.leaveDelegation}"></span>
+                    </button></form>
+                </li>
+                <li class="nav-item" th:if="${isRoleManager && userEppn == authUserEppn}" title="Menu gestionnaire">
+                    <a
+                        id="es-id-link-manager-space" href="/manager/workflows" class="btn text-nowrap es-btn-transparent d-flex align-items-center gap-2"
+                        th:classappend="${ {true: 'es-navbar-active', false: null}[managerMenu == 'active']}"
+                        th:aria-current="${currentPage[managerMenu == 'active']}">
+                        <i class= "fi fi-rr-practice"></i>
+                        <span class="es-nav-item-label d-none d-xxl-inline" th:text="#{nav.manager}"></span>
+                    </a>
+                </li>
+                <li class="nav-item" th:if="${#authorization.expression('hasRole(''ROLE_ADMIN'')') && userEppn == authUserEppn}" th:title="#{nav.admin}">
+                    <a
+                        id="es-id-link-admin-space" th:aria-label="#{nav.admin}" href="/admin" class="btn text-nowrap es-btn-transparent d-flex align-items-center gap-2"
+                        th:classappend="${ {true: 'es-navbar-active', false: null}[adminMenu == 'active']}"
+                        th:aria-current="${currentPage[adminMenu == 'active']}">
+                        <i class="fi fi-rr-chess-queen"></i>
+                        <span class="es-nav-item-label d-none d-xxxl-inline" th:text="#{nav.admin}"></span>
+                    </a>
+                </li>
+            </ul>
+            <ul id="es-id-user-buttons" class="navbar-nav">
+                <li class="d-flex align-items-center" th:if="${#authorization.expression('hasAuthority(''ROLE_PREVIOUS_ADMINISTRATOR'')')}" title="Logout SU">
+                    <form th:action="'/su-logout'" method="POST">
+                        <button id="es-id-link-su" type="submit" class="btn text-nowrap btn-outline-secondary"><i class="fi fi-rr-spy"></i></button>
+                    </form>
+                </li>
+                <li class="nav-item d-flex align-items-center justify-content-between gap-2">
+                    <div th:replace="~{fragments/layout/language-selector :: language-selector}"></div>
+                </li>
+                <li class="nav-item d-flex align-items-center gap-1"
+                    th:with="otpLogout=${#authorization.expression('hasRole(''ROLE_OTP'')')}">
+                    <a id="es-id-user-toggle" class="btn text-nowrap es-btn-transparent user-toggle d-inline-flex align-items-center me-1 p-1 px-3"
+                       th:classappend="${ {true: 'es-navbar-active', false: null}[activeMenu == 'user']}"
+                       th:aria-current="${currentSection[activeMenu == 'user']}"
+                       type="button" href="#es-id-user-infos"
+                       aria-expanded="false"
+                       aria-controls="es-id-user-infos"
+                       data-bs-toggle="collapse">
+                        <span id="es-id-navbar-dss-client-indicator"
+                              class="badge rounded-pill d-inline-flex align-items-center gap-1"
+                              th:classappend="${hasConnectedDssClient} ? 'text-bg-success' : 'text-bg-light text-muted'"
+                              th:title="${hasConnectedDssClient} ? #{nav.dssClient.connected} : #{nav.dssClient.disconnected}"
+                              role="status">
+                            <i class="fi fi-rr-usb-pendrive" aria-hidden="true"></i>
+                            <span class="visually-hidden" th:text="${hasConnectedDssClient} ? #{nav.dssClient.connected} : #{nav.dssClient.disconnected}"></span>
+                        </span> 
+                        <b id="es-id-navbar-user-display-name" class="es-nav-item-label d-none d-xl-inline" th:text="${!#strings.isEmpty(user.name) && !#strings.isEmpty(user.firstname) ? user.firstname + ' ' + user.name : user.email}"></b>
+                        <div class="user-toggle align-middle ms-2">
+                            <div id="es-id-navbar-user-avatar" class="rounded-circle text-dark d-flex align-items-center justify-content-center fw-semibold"
+                                 style="width: 2rem; height: 2rem; flex-shrink: 0; font-size: 0.75rem;"
+                                 th:with="firstInitial=${user.firstname != null && !#strings.isEmpty(user.firstname) ? #strings.substring(user.firstname, 0, 1) : ''},
+                              lastInitial=${user.name != null && !#strings.isEmpty(user.name) ? #strings.substring(user.name, 0, 1) : ''},
+                              initials=${#strings.toUpperCase(firstInitial + lastInitial)},
+                              hue=${(T(java.lang.Math).abs(1L * #strings.defaultString(user.email, '').toLowerCase().hashCode()) % 360 * 137) % 360}"
+                                 th:styleappend="'background-color: hsl(' + ${hue} + ', 70%, 75%);'"
+                                 th:text="${!#strings.isEmpty(initials) ? initials : '?'}">
+                                ??
+                            </div>
+                        </div>
+                    </a>
+                    <form th:if="${otpLogout || #authorization.expression('hasRole(''ROLE_USER'')')}"
+                          th:action="@{/logout}" method="post" class="es-confirm-submit d-xl-none"
+                          th:data-confirm-message="#{nav.logout.confirm}">
+                        <button id="link-disconnect2" type="submit"
+                                class="btn es-btn-transparent text-nowrap d-flex align-items-center gap-2"
+                                th:aria-label="#{nav.logout}">
+                            <i class="fi fi-rr-power fs-5" aria-hidden="true"></i>
+                            <span th:if="${otpLogout}" th:text="#{nav.logout}"></span>
+                        </button>
+                    </form>
+                </li>
+                <li class="nav-item d-flex align-items-center">
+                    <a id="link-help" rel="noreferrer" th:title="#{nav.onlineHelp}" data-bs-toggle="modal"
+                       data-bs-target="#es-id-help-modal" th:aria-label="#{nav.userGuide}" class="btn es-btn-transparent text-nowrap d-none d-md-flex" th:href="${userDocumentationUrl}">
+                        <i class="fi fi-rr-interrogation" style="font-size: 18px;"></i>
+                    </a>
+                </li>
+            </ul>
+        </div>
+    </nav>
+    <div id="es-id-user-infos" th:if="${user.name != null && !#authorization.expression('hasRole(''ROLE_OTP'')')}" class="alert alert-light position-absolute user-infos es-drop-shadows collapse text-start p-2 p-sm-3 mb-0">
+        <div id="es-id-user-infos-identity" class="d-flex align-items-center gap-3 mb-3">
+            <div id="es-id-navbar-user-avatar2" class="rounded-circle text-dark d-flex align-items-center justify-content-center fw-semibold"
+                 style="width: 3rem; height: 3rem; flex-shrink: 0;"
+                 th:with="firstInitial=${user.firstname != null && !#strings.isEmpty(user.firstname) ? #strings.substring(user.firstname, 0, 1) : ''},
+                      lastInitial=${user.name != null && !#strings.isEmpty(user.name) ? #strings.substring(user.name, 0, 1) : ''},
+                      initials=${#strings.toUpperCase(firstInitial + lastInitial)},
+                      hue=${(T(java.lang.Math).abs(1L * #strings.defaultString(user.email, '').toLowerCase().hashCode()) % 360 * 137) % 360}"
+                 th:styleappend="'background-color: hsl(' + ${hue} + ', 70%, 75%);'"
+                 th:text="${!#strings.isEmpty(initials) ? initials : '?'}">
+                ??
+            </div>
+            <div id="es-id-user-infos-name" class="text-break">
+                <div id="es-id-user-infos-full-name" class="fw-semibold" th:text="${user.firstname + ' ' + user.name}"></div>
+                <span class="small text-body-secondary" th:text="${user.email}"></span>
+            </div>
+        </div>
+        <ul class="list-unstyled mb-3 d-flex flex-row justify-content-between">
+            <li th:if="${user.userType.name == 'ldap' && user.accessToken != null}" class="px-2 py-2">
+                <span class="d-block small text-body-secondary" th:text="#{nav.apiToken}"></span>
+                <input type="text" th:value="${user.accessToken}" style="width: 100%" disabled>
+            </li>
+            <li class="px-2 py-2">
+                <div class="d-inline-flex"><i class="fi fi-rr-usb-pendrive" aria-hidden="true"></i> <span class="d-block small text-body-secondary" th:text="#{nav.dssClient}"></span></div>
+                <div id="es-id-navbar-dss-client-status">
+                    <span th:if="${hasConnectedDssClient}" class="badge text-bg-success" th:text="#{nav.status.connected}"></span>
+                    <span th:unless="${hasConnectedDssClient}" class="badge text-bg-secondary" th:text="#{nav.status.disconnected}"></span>
+                </div>
+            </li>
+            <li th:if="${!globalProperties.disableCertStorage}" class="px-2 py-2">
+                <div class="d-inline-flex"><i class="fi fi-rr-user-key" aria-hidden="true"></i> <span class="d-block small text-body-secondary" th:text="#{nav.pkcs12}"></span></div>
+                <div id="es-id-navbar-keystore-content" class="text-break">
+                    <th:block th:replace="~{fragments/signatures/keystore :: keystore(${keystoreFileName}, false, ${user.userType.name() != 'external'})}"></th:block>
+                </div>
+            </li>
+        </ul>
+        <a id="es-id-link-user-params" th:unless="${isUserOnSu}" class="btn btn-light border-0 text-body text-start rounded-3 d-flex align-items-center justify-content-start gap-2 w-100 mb-2"
+            th:aria-label="#{nav.editSettings}"
+            href="/user/users">
+            <span class="d-inline-flex align-items-center justify-content-center rounded-3 p-1 flex-shrink-0 fs-6 lh-1 bg-primary-subtle text-primary-emphasis" style="width: 1.5rem; height: 1.5rem;">
+                <i class="fi fi-rr-user-gear" aria-hidden="true"></i>
+            </span>
+            <span th:text="#{nav.editSettings}"></span>
+        </a>
+        <a id="es-id-link-delegate" th:if="${userEppn == authUserEppn && globalProperties.shareMode > 0 && #authorization.expression('hasRole(''ROLE_USER'')')}"
+            class="btn btn-light border-0 text-body text-start rounded-3 d-flex align-items-center justify-content-start gap-2 w-100 mb-2"
+            th:aria-label="#{nav.delegations}" href="/user/users/shares">
+            <span class="d-inline-flex align-items-center justify-content-center rounded-3 p-1 flex-shrink-0 fs-6 lh-1 bg-info-subtle text-info-emphasis" style="width: 1.5rem; height: 1.5rem;">
+                <i class="fi fi-rr-refer" aria-hidden="true"></i>
+            </span>
+            <span th:text="#{signButtons.addDelegation}"></span>
+        </a>
+        <a id="es-id-link-replace" th:if="${userEppn == authUserEppn && globalProperties.shareMode > 0 && #authorization.expression('hasRole(''ROLE_USER'')')}"
+            class="btn btn-light border-0 text-body text-start rounded-3 d-flex align-items-center justify-content-start gap-2 w-100 mb-2"
+            th:aria-label="#{nav.replacement}" href="/user/users/replace">
+            <span class="d-inline-flex align-items-center justify-content-center rounded-3 p-1 flex-shrink-0 fs-6 lh-1 bg-warning-subtle text-warning-emphasis" style="width: 1.5rem; height: 1.5rem;">
+                <i class="fi fi-rr-together-people" aria-hidden="true"></i>
+            </span>
+            <span th:text="#{settings.workspace.configureReplacement}"></span>
+        </a>
+        <div id="es-id-user-infos-actions" th:unless="${isUserOnSu}" class="border-top pt-2">
+            <form id="es-id-user-logout-form" th:action="@{/logout}" method="post">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                <button id="es-id-link-disconnect" type="submit"
+                        class="btn btn-light border-secondary-subtle rounded-pill d-flex align-items-center justify-content-center gap-2 w-100 px-2"
+                        th:aria-label="#{nav.logout}">
+                    <i class="fi fi-rr-power" aria-hidden="true"></i><span th:text="#{nav.logout}"></span>
+                </button>
+            </form>
+        </div>
+    </div>
+    <script type="module" th:src="'/js/modules/bootstrap/NavBootstrap.js?version=' + ${versionApp}"></script>
+</header>
+</html>

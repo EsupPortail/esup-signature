@@ -5,9 +5,11 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "sms")
 public class SmsProperties {
 
+    /** Active le service d’envoi SMS ; le PIN par mail reste disponible si false. */
     private boolean enableSms;
     /**
-     * Nom du service de SMS (SMSU, OVH, EMAIL)
+     * Nom du service de SMS (SMSU, OVH) ou fallback mail (EMAIL).
+     * EMAIL est incompatible avec global.sms-required=true.
      */
     private String serviceName;
     /**
@@ -26,10 +28,6 @@ public class SmsProperties {
      * OVH : clé API (X-Ovh-Application)
      */
     private String apiKey;
-    /**
-     * OVH : mot de passe API pour le calcul de la signature (X-Ovh-Signature)
-     */
-    private String apiSecret;
     /**
      * OVH : clé client (X-Ovh-Consumer)
      */

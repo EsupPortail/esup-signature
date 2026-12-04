@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<!--/*@thymesVar id="messageNews" type="java.util.List<org.esupportail.esupsignature.entity.Message>"*/-->
+<!--/*@thymesVar id="messageError" type="java.lang.String"*/-->
+<!--/*@thymesVar id="messageWarn" type="java.lang.String"*/-->
+<!--/*@thymesVar id="messageSuccess" type="java.lang.String"*/-->
+<!--/*@thymesVar id="messageInfo" type="java.lang.String"*/-->
+<!--/*@thymesVar id="messageCustom" type="java.lang.String"*/-->
+<!--/*@thymesVar id="form" type="org.esupportail.esupsignature.entity.Form"*/-->
+<div th:fragment="message">
+		<div id="es-id-snackbar" class="es-notification es-notification--snackbar" role="alert" aria-live="assertive" aria-atomic="true" aria-hidden="true" data-es-delay="3000"
+			 th:attr="data-message-type=${message != null ? message.type : ''},
+					  data-message-text=${message != null ? message.text : ''}"></div>
+	<div id="toast-backdrop" class="es-notification-backdrop"></div>
+	<div style="width: 100%; position: absolute; left: 0; top: 0; pointer-events: none;">
+			<script type="module" th:src="'/js/modules/bootstrap/NotificationBootstrap.js?version=' + ${versionApp}"></script>
+        <div th:each="messageNew : ${messageNews}" th:id="'es-id-news-message-' + ${messageNew.id}" hidden data-es-news-message>
+            <h4 th:id="'es-id-news-message-title-' + ${messageNew.id}">
+                <span th:if="${!#strings.isEmpty(messageNew.title)}" th:text="${messageNew.title}"></span>
+                <span th:if="${#strings.isEmpty(messageNew.title)}" th:text="#{admin.messages.untitled}"></span>
+            </h4>
+            <div th:id="'es-id-news-message-content-' + ${messageNew.id}" class="text-start" th:utext="${messageNew.text}"></div>
+            <button type="button" th:id="'markAsReadButton_' + ${messageNew.id}" class="btn btn-primary">
+                <i class="fi fi-rr-eye-crossed" aria-hidden="true"></i>
+                <span th:text="#{message.markAsRead}"></span>
+            </button>
+        </div>
+		<div id="toast-custom" class="toast es-toast toast-md es-notification es-notification--panel es-notification--md bg-white" role="alert" aria-live="assertive" aria-atomic="true" aria-hidden="true" data-es-delay="30000" data-es-backdrop="true" data-es-notification-kind="custom">
+			<div class="toast-body">
+				<button type="button" class="btn-close" th:title="#{common.action.close}" data-es-dismiss="notification" th:aria-label="#{common.action.close}">
+				</button>
+				<h4 class="me-auto text-dark" th:text="#{common.label.message}"></h4>
+				<h5 id="message-custom"></h5>
+			</div>
+			<progress id="es-id-progress-custom" class="progress-bar bg-white"></progress>
+		</div>
+		<div id="toast-help" class="toast es-toast toast-xl es-notification es-notification--panel es-notification--xl bg-white" role="alert" aria-live="assertive" aria-atomic="true" aria-hidden="true" data-es-delay="999999999" data-es-backdrop="true" data-es-notification-kind="help">
+			<div class="toast-body toast-body-news es-notification__body--news">
+				<button type="button" class="btn-close" th:title="#{common.action.close}" data-es-dismiss="notification" th:aria-label="#{common.action.close}">
+				</button>
+				<h4 class="me-auto text-dark" th:text="#{common.label.help}"></h4>
+				<h5 id="message-help"></h5>
+			</div>
+			<div class="toast-footer es-notification__footer">
+				<button th:if="${form}" th:id="'markHelpAsReadButton_' + ${form.id}" class="btn btn-success me-2 mb-2 float-end" data-es-dismiss="notification" th:aria-label="#{common.action.close}">
+					<i class="fi fi-rr-eye-crossed"></i>
+					<span th:text="#{message.markAsRead}"></span>
+				</button>
+			</div>
+		</div>
+	</div>
+</div>
+</html>

@@ -1,11 +1,23 @@
-export function markIntroAsRead(helpKey, isOtp = false) {
+export async function markIntroAsRead(helpKey, isOtp = false) {
     const previousUiMe = readUiMe();
     const previousValue = previousUiMe?.uiParams?.[helpKey];
 
     updateCachedIntroState(helpKey, 'true');
 
-    return $.get(getMarkIntroUrl(helpKey, isOtp))
-        .fail(() => restoreCachedIntroState(helpKey, previousValue));
+    try {
+        const response = await fetch(getMarkIntroUrl(helpKey, isOtp), {
+            method: 'POST',
+            headers: {
+                [document.querySelector('meta[name="_csrf_header"]').content]: document.querySelector('meta[name="_csrf"]').content,
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    } catch (error) {
+        restoreCachedIntroState(helpKey, previousValue);
+        // Existing callers ignore the return value; avoid an unhandled rejection.
+        console.debug('Unable to mark intro as read', error);
+    }
 }
 
 function getMarkIntroUrl(helpKey, isOtp) {

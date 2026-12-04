@@ -7,7 +7,7 @@ import org.esupportail.esupsignature.service.interfaces.fs.smb.SmbAccessImpl;
 import org.esupportail.esupsignature.service.interfaces.fs.vfs.VfsAccessImpl;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 import java.net.URI;
@@ -17,39 +17,32 @@ public class FsAccessFactoryService {
 
 	private static final Logger logger = LoggerFactory.getLogger(FsAccessFactoryService.class);
 
-	private SmbAccessImpl smbAccessImpl;
+	private final ObjectProvider<SmbAccessImpl> smbAccessProvider;
 
-	private VfsAccessImpl vfsAccessImpl;
+	private final ObjectProvider<VfsAccessImpl> vfsAccessProvider;
 
-	private CmisAccessImpl cmisAccessImpl;
+	private final ObjectProvider<CmisAccessImpl> cmisAccessProvider;
 
-	@Autowired(required = false)
-	public void setSmbAccessImpl(SmbAccessImpl smbAccessImpl) {
-		this.smbAccessImpl = smbAccessImpl;
-	}
-
-	@Autowired(required = false)
-	public void setVfsAccessImpl(VfsAccessImpl vfsAccessImpl) {
-		this.vfsAccessImpl = vfsAccessImpl;
-	}
-
-	@Autowired(required = false)
-	public void setCmisAccessImpl(CmisAccessImpl cmisAccessImpl) {
-		this.cmisAccessImpl = cmisAccessImpl;
+	public FsAccessFactoryService(ObjectProvider<SmbAccessImpl> smbAccessProvider,
+			ObjectProvider<VfsAccessImpl> vfsAccessProvider,
+			ObjectProvider<CmisAccessImpl> cmisAccessProvider) {
+		this.smbAccessProvider = smbAccessProvider;
+		this.vfsAccessProvider = vfsAccessProvider;
+		this.cmisAccessProvider = cmisAccessProvider;
 	}
 
 	public FsAccessService getFsAccessService(String uri) throws EsupSignatureFsException {
 		DocumentIOType type = getPathIOType(uri);
-		switch (type) {
-			case smb:
-				return smbAccessImpl;
-			case vfs:
-				return vfsAccessImpl;
-			case cmis:
-				return cmisAccessImpl;
-			default:
-				return null;
+		FsAccessService service = switch (type) {
+			case smb -> smbAccessProvider.getIfAvailable();
+			case vfs -> vfsAccessProvider.getIfAvailable();
+			case cmis -> cmisAccessProvider.getIfAvailable();
+			default -> null;
+		};
+		if (service == null) {
+			throw new EsupSignatureFsException("No filesystem service configured for type: " + type);
 		}
+		return service;
 	}
 
 	public DocumentIOType getPathIOType(String path) throws EsupSignatureFsException {

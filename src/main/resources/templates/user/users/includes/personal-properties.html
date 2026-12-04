@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="section" id="es-personal-properties-section" class="es-section p-3">
+    <h2 class="h5 fw-semibold mb-1" th:text="#{user.settings.personal.properties}"></h2>
+    <p class="text-body-secondary small mb-3" th:text="#{user.properties.description}"></p>
+    <form id="es-personal-properties-form" th:action="@{/user/users/personal-properties}" method="post"
+          th:attr="hx-post=@{/user/users/personal-properties}" hx-target="#es-personal-properties-section" hx-swap="outerHTML"
+          hx-sync="this:drop" hx-disabled-elt="find button">
+        <div id="es-personal-properties-table-wrapper" class="table-responsive">
+            <table class="table table-sm table-hover mb-0 es-home-documents-table">
+<thead class="table-light"><tr>
+<th scope="col" th:text="#{user.properties.custom.label}"></th>
+<th scope="col" th:text="#{user.properties.custom.value}"></th>
+<th class="text-end text-nowrap ps-3" scope="col"><span th:text="#{user.properties.actions}"></span></th>
+</tr></thead>
+<tbody id="es-personal-properties-rows">
+<tr th:each="property : ${signTextpartPrefills}" th:id="${'es-personal-property-row-' + property.value.id}">
+<th scope="row"><label th:for="${'es-personal-property-' + property.value.id}" th:text="${property.value.label}"></label></th>
+<td>
+<input class="form-control" data-personal-property-value="" maxlength="255" th:aria-describedby="${'es-personal-property-help-' + property.value.id}" th:disabled="${!property.value.editable}" th:id="${'es-personal-property-' + property.value.id}" th:name="${'personalProperties[' + property.key + ']'}" th:readonly="${!property.value.editable}" th:required="${property.value.editable &amp;&amp; #strings.startsWith(property.key, 'custom:')}" th:value="${property.value.value}" type="text"/>
+<p class="form-text mb-0" th:id="${'es-personal-property-help-' + property.value.id}">
+<span th:if="${!property.value.available}" th:text="#{signature.textpart.prefill.unavailable}"></span>
+<span th:if="${property.value.available &amp;&amp; !property.value.editable}" th:text="#{signature.textpart.prefill.profile.locked}"></span>
+</p>
+</td>
+<td class="text-end text-nowrap ps-3">
+<button class="btn btn-sm es-btn-transparent text-danger" data-remove-personal-property-row="" th:aria-label="#{user.properties.remove}" th:if="${property.value.editable &amp;&amp; #strings.startsWith(property.key, 'custom:')}" th:title="#{user.properties.remove}" type="button"><i aria-hidden="true" class="fi fi-rr-trash"></i></button>
+<button class="btn btn-sm es-btn-transparent text-danger" data-clear-personal-property-value="" th:aria-label="#{user.properties.clear}" th:if="${property.value.editable &amp;&amp; !#strings.startsWith(property.key, 'custom:')}" th:title="#{user.properties.clear}" type="button"><i aria-hidden="true" class="fi fi-rr-trash"></i></button>
+</td>
+</tr>
+</tbody>
+</table>
+        </div>
+        <p id="es-personal-properties-empty" class="text-body-secondary small" th:classappend="${ {true:'d-none',false:''}[!#maps.isEmpty(signTextpartPrefills)]}" th:text="#{user.properties.empty}"></p>
+        <div id="es-personal-properties-deleted" hidden></div>
+        <div id="es-personal-properties-actions" class="d-flex flex-wrap gap-2">
+            <button id="es-personal-property-add" type="button" class="btn btn-outline-secondary"
+                    th:attr="hx-get=@{/user/users/personal-properties/row}" hx-target="#es-personal-properties-rows" hx-swap="beforeend"
+                    hx-disabled-elt="this"><i class="fi fi-rr-plus me-2" aria-hidden="true"></i><span th:text="#{user.properties.add}"></span></button>
+            <button id="es-personal-properties-save" type="submit" class="btn btn-primary" th:text="#{user.properties.save}"></button>
+        </div>
+        <div id="es-personal-properties-status" role="status" aria-live="polite">
+            <span th:if="${personalPropertiesSaved == true}" class="text-success" th:text="#{user.properties.saved}"></span>
+        </div>
+    </form>
+</div>
+<table><tbody>
+<tr th:fragment="new-row" th:id="${'es-personal-property-row-' + rowId}">
+    <td>
+        <label class="visually-hidden" th:for="${'es-personal-property-label-' + rowId}" th:text="#{user.properties.custom.label}"></label>
+        <input th:id="${'es-personal-property-label-' + rowId}" name="newLabels" data-new-personal-property-label th:placeholder="#{user.properties.custom.label}" class="form-control" type="text" maxlength="248" required/>
+    </td>
+    <td>
+        <label class="visually-hidden" th:for="${'es-personal-property-value-' + rowId}" th:text="#{user.properties.custom.value}"></label>
+        <input th:id="${'es-personal-property-value-' + rowId}" name="newValues" th:placeholder="#{user.properties.custom.value}" class="form-control" type="text" maxlength="255" required/>
+    </td>
+    <td class="text-end text-nowrap ps-3"><button type="button" class="btn btn-sm es-btn-transparent text-danger" data-remove-personal-property-row
+                th:aria-label="#{user.properties.remove}" th:title="#{user.properties.remove}"><i class="fi fi-rr-trash" aria-hidden="true"></i></button></td>
+</tr>
+</tbody></table>
+<span th:fragment="error" class="text-danger" role="alert" th:text="${personalPropertiesError}"></span>
+</body>
+</html>

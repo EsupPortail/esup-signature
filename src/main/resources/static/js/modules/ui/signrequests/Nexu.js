@@ -1,6 +1,51 @@
+import {setVisible} from "../../utils/DomGeometry.js?version=@version@";
+import {commitNexuPreference} from './SignatureModeSelection.js?version=@version@';
+
 export class Nexu {
 
-    constructor(addExtra, ids, currentSignType, urlProfil, massSignReportId, rootUrl, rootElement = null) {
+    static serverUrl(rootUrl, path) {
+        const url = new URL(rootUrl + path, window.location.href);
+        if (url.origin !== window.location.origin) {
+            throw new TypeError();
+        }
+        return url.href;
+    }
+
+    static csrfHeaders() {
+        const name = document.querySelector('meta[name="_csrf_header"]').content;
+        const token = document.querySelector('meta[name="_csrf"]').content;
+        return {[name]: token};
+    }
+
+    static async postJson(path, data, onSuccess) {
+        try {
+            const response = await fetch(Nexu.serverUrl(Nexu.rootUrl, path), {
+                method: 'POST',
+                headers: {...Nexu.csrfHeaders(), 'Content-Type': 'application/json; charset=utf-8',
+                    Accept: 'application/json, text/javascript, */*; q=0.01', 'X-Requested-With': 'XMLHttpRequest'},
+                body: JSON.stringify(data)
+            });
+            const responseText = await response.text();
+            let payload;
+            try {
+                if (response.status !== 204) payload = JSON.parse(responseText);
+            } catch (error) {
+                error.responseText = responseText;
+                throw error;
+            }
+            if (!response.ok) {
+                const error = new Error(`HTTP ${response.status}`);
+                error.responseText = responseText;
+                error.responseJSON = payload;
+                throw error;
+            }
+            onSuccess(payload);
+        } catch (error) {
+            await Nexu.error(error);
+        }
+    }
+
+    constructor(addExtra, ids, currentSignType, urlProfil, massSignReportId, rootUrl, rootElement = null, clientAvailabilityListener = null) {
         Nexu.urlProfil = urlProfil;
         if(massSignReportId != null) {
             Nexu.massSignReportId = massSignReportId;
@@ -10,7 +55,7 @@ export class Nexu {
         Nexu.rootUrl = rootUrl ?? window.location.origin;
         Nexu.addExtra = addExtra;
         Nexu.ids = ids;
-        Nexu.rootElement = rootElement instanceof jQuery ? rootElement.get(0) : rootElement;
+        Nexu.rootElement = rootElement;
         Nexu.i = 0;
         Nexu.version;
         Nexu.certificateData;
@@ -18,37 +63,46 @@ export class Nexu {
         this.keyId = null;
         this.bindingPorts = "9795";
         this.detectedPort = "";
-        this.successDiv = Nexu.find("#success");
-        this.successDiv.hide();
+        this.clientAvailabilityListener = clientAvailabilityListener;
+        this.successDiv = Nexu.find("#es-id-success");
+        setVisible(this.successDiv, false);
         let self = this;
-        $(document).ready(function() {
+        const initialize = () => {
             self.checkNexuClient().then(function(e) {
                 console.info("Esup-DSS-Client est lancé !");
-                $("#nexu_missing_alert").hide();
-                $("#no-options").hide();
-                $("#no-options-alert").hide();
-                $("#selectTypeDiv").show();
+                setVisible(document.getElementById("es-id-nexu-missing-alert"), false);
+                setVisible(document.getElementById("es-id-no-options"), false);
+                setVisible(document.getElementById("es-id-select-type-div"), true);
                 if(ids != null) {
                     self.loadScript();
                 }
-                // $("#certType > option[value='nexuCert']").removeAttr('disabled');
                 if(currentSignType === 'nexuSign') {
-                    $("#certType").val("nexuCert").trigger("change");
-                    $("#nexu_ready_alert").show();
-                    Nexu.find("#alertNexu").hide();
-                    $("#signLaunchButton").show();
+                    setVisible(document.getElementById("nexu_ready_alert"), true);
+                    Nexu.setProcessState('active');
+                    setVisible(document.getElementById("es-id-signature-panel-submit"), true);
                 }
+                self.notifyClientAvailability(true);
                 self.updateSignModal();
-                $("#certType > option[value='nexuCert']").removeAttr('unavailable');
             }).catch(function(e){
                 console.info("Esup-DSS-Client non lancé !");
-                $("#nexu_ready_alert").hide();
-                Nexu.find("#alertNexu").show();
-                $("#nexu_missing_alert").show();
-                self.updateSignModal()
-                $("#certType > option[value='nexuCert']").attr('unavailable', 'unavailable');
+                setVisible(document.getElementById("nexu_ready_alert"), false);
+                Nexu.setProcessState('legacy-unavailable');
+                setVisible(document.getElementById("es-id-nexu-missing-alert"), true);
+                self.notifyClientAvailability(false);
+                self.updateSignModal();
             });
-        });
+        };
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initialize, {once: true});
+        } else {
+            initialize();
+        }
+    }
+
+    notifyClientAvailability(available) {
+        if (typeof this.clientAvailabilityListener === "function") {
+            this.clientAvailabilityListener(available);
+        }
     }
 
     static getRootElement() {
@@ -57,15 +111,19 @@ export class Nexu {
 
     static find(selector) {
         const rootElement = Nexu.getRootElement();
-        if (rootElement == null) {
-            return $(selector);
-        }
-        const root = $(rootElement);
-        if (root.is(selector)) {
-            return root;
-        }
-        const scopedMatch = root.find(selector);
-        return scopedMatch.length ? scopedMatch : $(selector);
+        if (rootElement?.matches(selector)) return rootElement;
+        return rootElement?.querySelector(selector) ?? document.querySelector(selector);
+    }
+
+    static setProcessState(state) {
+        const rootElement = Nexu.getRootElement();
+        if (rootElement == null) return;
+        rootElement.querySelectorAll('[data-nexu-view]').forEach(element => {
+            setVisible(element, element.dataset.nexuView.split(/\s+/).includes(state));
+        });
+        rootElement.querySelectorAll('[data-nexu-action-state]').forEach(element => {
+            element.classList.toggle('d-none', !element.dataset.nexuActionState.split(/\s+/).includes(state));
+        });
     }
 
     static getGlobalScope() {
@@ -116,37 +174,12 @@ export class Nexu {
     }
 
     updateSignModal() {
-        $("#certType").children().each(function (e) {
-            let nbOptions = $("#certType option:not(:disabled):not([unavailable])").length;
-            if (nbOptions === 0) {
-                // $("#nexuCheck").removeClass("d-none");
-                $("#no-options").show();
-                $("#no-options-alert").show();
-                $("#signCommentDiv").hide();
-                $("#signGotoNextContainer").hide();
-                // $("#selectTypeDiv").hide();
-                $("#checkValidateAdvancedSignButton").hide();
-                $("#launchNoInfiniteSignButton").hide();
-                $("#launch-infinite-sign-button").hide();
-                $("#checkValidateSignButtonEnd").hide();
-                $("#checkValidateSignButtonNext").hide();
-            } else {
-                // $("#nexuCheck").addClass("d-none");
-                $("#no-options").hide();
-                $("#no-options-alert").hide();
-                $("#signCommentDiv").show();
-                $("#signGotoNextContainer").show();
-                // $("#selectTypeDiv").show();
-                $("#checkValidateAdvancedSignButton").show();
-                $("#launchNoInfiniteSignButton").show();
-                $("#launch-infinite-sign-button").show();
-                $("#checkValidateSignButtonEnd").show();
-                $("#checkValidateSignButtonNext").show();
-            }
-            if($("#certType").val() === "imageStamp") {
-                $("#noSeal").show();
-            }
-        });
+        const radioModes = document.querySelectorAll("input[name='certType']");
+        if (!radioModes.length) return;
+        const hasAvailableMode = Array.from(radioModes).some(input => input.dataset.modeAvailable === "true");
+        setVisible(document.getElementById('es-id-no-options'), !hasAvailableMode);
+        document.querySelectorAll("#es-id-sign-comment-div, #es-id-sign-goto-next-container, #es-id-check-validate-advanced-sign-button, #es-id-launch-no-infinite-sign-button, #es-id-launch-infinite-sign-button, #es-id-check-validate-sign-button-end, #es-id-check-validate-sign-button-next")
+            .forEach(element => setVisible(element, hasAvailableMode));
     }
 
     static getDataToSign(certificateData) {
@@ -172,7 +205,7 @@ export class Nexu {
             console.log("init tokenId : " + this.tokenId + "," + this.keyId);
             let url = "/nexu-sign/get-data-to-sign";
             let toSend = { signingCertificate: signingCertificate, certificateChain: certificateChain, encryptionAlgorithm: encryptionAlgorithm };
-            callUrl(Nexu.rootUrl + url + "?massSignReportId=" + Nexu.massSignReportId + "&addExtra=" + Nexu.addExtra + "&id=" + Nexu.ids[Nexu.i], "POST", JSON.stringify(toSend), Nexu.sign, Nexu.error);
+            Nexu.postJson(url + "?massSignReportId=" + Nexu.massSignReportId + "&addExtra=" + Nexu.addExtra + "&id=" + Nexu.ids[Nexu.i], toSend, Nexu.sign);
         }
     }
 
@@ -200,7 +233,7 @@ export class Nexu {
         if(signatureData.response != null) {
             let signatureValue = signatureData.response.signatureValue;
             let toSend = {signatureValue: signatureValue};
-            callUrl(Nexu.rootUrl + "/nexu-sign/sign-document?massSignReportId=" + Nexu.massSignReportId + "&id=" + Nexu.ids[Nexu.i], "POST", JSON.stringify(toSend), Nexu.downloadSignedDocument, Nexu.error);
+            Nexu.postJson("/nexu-sign/sign-document?massSignReportId=" + Nexu.massSignReportId + "&id=" + Nexu.ids[Nexu.i], toSend, Nexu.downloadSignedDocument);
         } else {
             const merror = {
                 errorMessage: "Erreur au moment de la signature du document"
@@ -212,33 +245,42 @@ export class Nexu {
     static downloadSignedDocument() {
         if(Nexu.ids.length > Nexu.i + 1) {
             Nexu.i++
-            Nexu.find("#current-doc-num").html(Nexu.i + 1);
+            if (Nexu.find("#es-id-current-doc-num")) Nexu.find("#es-id-current-doc-num").innerHTML = Nexu.i + 1;
             Nexu.getDataToSign(Nexu.certificateData);
             // nexu_get_certificates(Nexu.getDataToSign, Nexu.error);
         } else {
+            commitNexuPreference(Nexu.ids);
             Nexu.updateProgressBar("Signature terminée", "100%");
             let bar = Nexu.find('#bar');
-            bar.removeClass('progress-bar-striped active');
-            bar.addClass('progress-bar-success');
+            bar?.classList.remove('progress-bar-striped', 'active');
+            bar?.classList.add('es-progress-bar-success');
             if(Nexu.ids.length === 1) {
                 window.location.href = "/" + Nexu.urlProfil + "/signrequests/" + Nexu.ids[0];
             } else {
                 window.location.href = "/" + Nexu.urlProfil + "/signbooks";
             }
-            Nexu.find("#success").show();
+            setVisible(Nexu.find("#es-id-success"), true);
+            Nexu.setProcessState('success');
         }
     }
 
-    static error(error) {
+    static async error(error) {
         console.error(error);
-        Nexu.find('#bar').removeClass('progress-bar-success active').addClass('progress-bar-danger');
+        Nexu.setProcessState('error');
+        if (Nexu.find('#es-id-error-description')) Nexu.find('#es-id-error-description').textContent = 'Vous pouvez corriger le problème puis relancer la procédure.';
+        setVisible(Nexu.find('#es-id-collapse-error'), true);
+        Nexu.find('#bar')?.classList.remove('es-progress-bar-success', 'active');
+        Nexu.find('#bar')?.classList.add('es-progress-bar-danger');
         // if user explicitly cancelled the operation, don't flood with error reports
         try {
             const jsonResp = error && error.responseJSON ? error.responseJSON : null;
-                if (jsonResp != null && (jsonResp.error === 'user.cancel' || (jsonResp.errorMessage && jsonResp.errorMessage.includes('The user has cancelled')))) {
-                Nexu.find('#errorText').html("Opération annulée par l'utilisateur");
-                Nexu.find('#error').show();
-                Nexu.find('#success').hide();
+            if (jsonResp != null && (jsonResp.errorCode === 'user.cancel' || jsonResp.error === 'user.cancel' || (jsonResp.errorMessage && jsonResp.errorMessage.includes('The user has cancelled')))) {
+                if (Nexu.find('#es-id-error-text')) Nexu.find('#es-id-error-text').textContent = jsonResp.userMessage || "Opération annulée par l'utilisateur";
+                if (Nexu.find('#es-id-error-description')) Nexu.find('#es-id-error-description').textContent = 'Aucune signature n’a été enregistrée. Vous pourrez relancer la procédure quand vous le souhaitez.';
+                if (Nexu.find('#es-id-errorcontent')) Nexu.find('#es-id-errorcontent').textContent = jsonResp.technicalDetail || '';
+                setVisible(Nexu.find('#es-id-collapse-error'), Boolean(jsonResp.technicalDetail));
+                setVisible(Nexu.find('#es-id-error'), true);
+                setVisible(Nexu.find('#es-id-success'), false);
                 // set cooldown to avoid immediate re-trigger (increase to 30s to be conservative)
                 Nexu._userCanceled = true;
                 Nexu._cancelCooldownUntil = Date.now() + (30 * 1000);
@@ -256,53 +298,56 @@ export class Nexu {
             if (error.responseJSON !=null) {
                 let jsonResp = error.responseJSON;
                 console.error(jsonResp);
-                if (jsonResp.feedback != null && jsonResp.feedback.stacktrace != null) {
-                    Nexu.find("#errorcontent").html(jsonResp.feedback.stacktrace);
+                if (jsonResp.userMessage != null) {
+                    if (Nexu.find("#es-id-error-text")) Nexu.find("#es-id-error-text").textContent = jsonResp.userMessage;
+                    if (Nexu.find("#es-id-errorcontent")) Nexu.find("#es-id-errorcontent").textContent = jsonResp.technicalDetail || jsonResp.errorMessage || jsonResp.userMessage;
+                } else if (jsonResp.feedback != null && jsonResp.feedback.stacktrace != null) {
+                    if (Nexu.find("#es-id-errorcontent")) Nexu.find("#es-id-errorcontent").innerHTML = jsonResp.feedback.stacktrace;
                     if (jsonResp.feedback.stacktrace.includes("No slot")) {
-                        Nexu.find("#errorText").html("Aucune clé n'a été détecté");
+                        if (Nexu.find("#es-id-error-text")) Nexu.find("#es-id-error-text").textContent = "Aucune clé n'a été détecté";
                     } else if (jsonResp.feedback.stacktrace.includes("keystore password was incorrect")) {
-                        Nexu.find("#errorText").html("Le mot de passe du keystore est incorrect");
+                        if (Nexu.find("#es-id-error-text")) Nexu.find("#es-id-error-text").textContent = "Le mot de passe du keystore est incorrect";
                     } else if (jsonResp.feedback.stacktrace.includes("CKR_PIN_INCORRECT")) {
-                        Nexu.find("#errorText").html("Le code PIN est incorrect. Attention, après 3 essais infructueux, votre certificat sera définitivement bloqué !");
+                        if (Nexu.find("#es-id-error-text")) Nexu.find("#es-id-error-text").textContent = "Le code PIN est incorrect. Attention, après 3 essais infructueux, votre certificat sera définitivement bloqué !";
                     }
                 } else if (jsonResp.message != null) {
                     if (jsonResp.message.includes("is expired")) {
-                        Nexu.find("#errorText").html("Votre certificat est expiré");
+                        if (Nexu.find("#es-id-error-text")) Nexu.find("#es-id-error-text").textContent = "Votre certificat est expiré";
                     } else if (jsonResp.message.includes("revoked") || jsonResp.message.includes("suspended")) {
-                        Nexu.find("#errorText").html("Votre certificat est révoqué");
+                        if (Nexu.find("#es-id-error-text")) Nexu.find("#es-id-error-text").textContent = "Votre certificat est révoqué";
                     }
-                    Nexu.find("#errorcontent").html(jsonResp.message);
+                    if (Nexu.find("#es-id-errorcontent")) Nexu.find("#es-id-errorcontent").innerHTML = jsonResp.message;
                 } else if (jsonResp.errorMessage != null) {
                     if (jsonResp.errorMessage.includes("The user has cancelled the operation")) {
-                        Nexu.find("#errorText").html("Opération annulée par l'utilisateur");
+                        if (Nexu.find("#es-id-error-text")) Nexu.find("#es-id-error-text").textContent = "Opération annulée par l'utilisateur";
                     }
-                    Nexu.find("#errorcontent").html(jsonResp.errorMessage);
+                    if (Nexu.find("#es-id-errorcontent")) Nexu.find("#es-id-errorcontent").innerHTML = jsonResp.errorMessage;
                 } else if (jsonResp.trace != null) {
                     if (jsonResp.trace.includes("is expired")) {
-                        Nexu.find("#errorText").html("Votre certificat est expiré");
+                        if (Nexu.find("#es-id-error-text")) Nexu.find("#es-id-error-text").textContent = "Votre certificat est expiré";
                     } else if (jsonResp.trace.includes("revoked") || (jsonResp.message != null && jsonResp.message.includes("suspended"))) {
-                        Nexu.find("#errorText").html("Votre certificat est révoqué");
+                        if (Nexu.find("#es-id-error-text")) Nexu.find("#es-id-error-text").textContent = "Votre certificat est révoqué";
                     } else {
-                        Nexu.find("#errorText").html("Erreur indéterminée : " + jsonResp.message);
+                        if (Nexu.find("#es-id-error-text")) Nexu.find("#es-id-error-text").textContent = "Erreur indéterminée : " + jsonResp.message;
                     }
-                    Nexu.find("#errorcontent").html(jsonResp.trace);
+                    if (Nexu.find("#es-id-errorcontent")) Nexu.find("#es-id-errorcontent").innerHTML = jsonResp.trace;
                 } else if (jsonResp.error != null) {
-                    Nexu.find("#errorcontent").html(jsonResp.error);
+                    if (Nexu.find("#es-id-errorcontent")) Nexu.find("#es-id-errorcontent").innerHTML = jsonResp.error;
                 } else {
-                    Nexu.find("#errorcontent").html(JSON.stringify(jsonResp));
+                    if (Nexu.find("#es-id-errorcontent")) Nexu.find("#es-id-errorcontent").innerHTML = JSON.stringify(jsonResp);
                 }
             } else {
                 const responseText = error.responseText ?? error.errorMessage ?? "";
-                Nexu.find("#errorcontent").html(responseText);
+                if (Nexu.find("#es-id-errorcontent")) Nexu.find("#es-id-errorcontent").innerHTML = responseText;
                 if(responseText.includes("Expired")) {
-                    Nexu.find("#errorText").html("Votre certificat est expiré");
+                    if (Nexu.find("#es-id-error-text")) Nexu.find("#es-id-error-text").textContent = "Votre certificat est expiré";
                 } else if (error.errorMessage != null && error.errorMessage !== "") {
-                    Nexu.find("#errorText").html("Erreur lors de la communication avec Esup-DSS-Client");
+                    if (Nexu.find("#es-id-error-text")) Nexu.find("#es-id-error-text").textContent = "Erreur lors de la communication avec Esup-DSS-Client";
                 }
             }
         }
-        Nexu.find("#error").show();
-        Nexu.find("#success").hide();
+        setVisible(Nexu.find("#es-id-error"), true);
+        setVisible(Nexu.find("#es-id-success"), false);
         try {
             // avoid flooding the backend when many errors happen (one report per ids set)
             Nexu._reportedErrorKeys = Nexu._reportedErrorKeys || new Set();
@@ -316,8 +361,10 @@ export class Nexu {
             // clear key after 5 minutes so we can report again later if needed
             setTimeout(() => { Nexu._reportedErrorKeys.delete(key); }, 5 * 60 * 1000);
 
-            const url = Nexu.rootUrl + '/nexu-sign/error';
+            const url = Nexu.serverUrl(Nexu.rootUrl, '/nexu-sign/error');
             const payload = new URLSearchParams();
+            payload.set(document.querySelector('meta[name="_csrf_parameter"]').content,
+                document.querySelector('meta[name="_csrf"]').content);
             if (Nexu.massSignReportId != null && Nexu.massSignReportId !== '') payload.append('massSignReportId', Nexu.massSignReportId);
             if (idsParam !== '') payload.append('ids', idsParam);
 
@@ -326,40 +373,26 @@ export class Nexu {
                 try {
                     const blob = new Blob([payload.toString()], { type: 'application/x-www-form-urlencoded' });
                     const sent = navigator.sendBeacon(url, blob);
-                    console.debug('sendBeacon result', sent, url, payload.toString());
-                    return;
+                    console.debug('sendBeacon result', sent, url);
+                    if (sent) {
+                        return;
+                    }
                 } catch (e) {
                     console.warn('sendBeacon failed, will fallback to fetch', e);
                 }
             }
 
-            // fallback to fetch with keepalive which is better than many simultaneous ajax requests
-            if (typeof fetch === 'function') {
-                try {
-                    fetch(url, {
-                        method: 'POST',
-                        body: payload.toString(),
-                        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                        mode: 'cors',
-                        credentials: 'same-origin',
-                        keepalive: true
-                    }).then(resp => console.debug('error report resp', resp.status)).catch(err => console.warn('error reporting failed', err));
-                    return;
-                } catch (e) {
-                    console.warn('fetch reporting failed, will fallback to ajax', e);
-                }
-            }
-
-            // final fallback to jQuery ajax (old behavior), but with short timeout and no concurrency
-            $.ajax({
-                type: 'POST',
-                url: url + '?' + payload.toString(),
-                crossDomain: true,
-                dataType: 'json',
-                async: true,
-                cache: false,
-                timeout: 5000
-            }).always(function() { console.debug('legacy error report sent'); });
+            // Keepalive preserves error reporting while the page is leaving.
+            const response = await fetch(url, {
+                method: 'POST',
+                body: payload.toString(),
+                headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                mode: 'cors',
+                credentials: 'same-origin',
+                keepalive: true
+            });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            console.debug('error report resp', response.status);
         } catch (e) {
             console.warn('Unable to report error to server', e);
         }
@@ -367,52 +400,39 @@ export class Nexu {
 
     static updateProgressBar(action, percent) {
         console.log("update " + action);
-        Nexu.find('#bar-text').html(action);
+        if (Nexu.find('#es-id-bar-text')) Nexu.find('#es-id-bar-text').textContent = action;
         const bar = Nexu.find('#bar');
-        bar.width(percent);
-        bar.closest('.progress').attr('aria-valuenow', Number.parseInt(percent, 10));
+        if (bar) bar.style.width = percent;
+        bar?.closest('.progress')?.setAttribute('aria-valuenow', Number.parseInt(percent, 10));
     }
 
     checkNexuClient() {
+        // Aggregate concurrent port probes: resolve on detection, reject only when all probes fail.
         return new Promise((resolve, reject) => {
-            console.log("Start checking Esup-DSS-Client");
-            let ports = this.bindingPorts.split(",");
-            let detectNexu = false;
-            let self = this;
-            let breakOut = false;
-            let i = 0;
-            ports.forEach(function (port) {
-                if(breakOut) {
-                    return false;
-                }
-                let url = "http://127.0.0.1:" + port.trim() + "/nexu-info";
-                console.info("check nexu on " + url);
-                $.ajax({
-                    type: "GET",
-                    url: url,
-                    crossDomain: true,
-                    dataType: "json",
-                    async: true,
-                    cache: false,
-                }).done(function (data) {
-                    i++;
-                    console.info("Esup-DSS-Client detected on " + url);
-                    detectNexu = true;
-                    self.detectedPort = port.trim();
-                    self.checkNexu(data);
+            const ports = this.bindingPorts.split(',');
+            let failures = 0;
+            let detected = false;
+            ports.forEach(async port => {
+                const url = 'http://127.0.0.1:' + port.trim() + '/nexu-info';
+                try {
+                    const response = await fetch(url, {
+                        headers: {Accept: 'application/json'},
+                        cache: 'no-store'
+                    });
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                    const data = await response.json();
+                    if (detected) return;
+                    detected = true;
+                    this.detectedPort = port.trim();
+                    this.checkNexu(data);
                     Nexu.version = data.version;
-                    $("#nexu_missing_alert").hide();
-                    $("#no-options").hide();
-                    $("#no-options-alert").hide();
-                    $("#selectTypeDiv").show();
-                    breakOut = true;
-                    resolve("detected");
-                }).fail(function (jqXHR, textStatus, errorThrown) {
-                    if(i >= ports.length - 1) {
-                        reject(0);
-                    }
-                    i++;
-                });
+                    document.querySelectorAll('#es-id-nexu-missing-alert, #es-id-no-options').forEach(element => setVisible(element, false));
+                    setVisible(document.getElementById('es-id-select-type-div'), true);
+                    resolve('detected');
+                } catch (error) {
+                    failures++;
+                    if (failures === ports.length && !detected) reject(0);
+                }
             });
         });
     }
@@ -420,10 +440,11 @@ export class Nexu {
     checkNexu(data) {
         console.log("Contrôle de l'application Esup-DSS-Client");
         if(data.version.startsWith("1.0") || data.version.startsWith("1.24") || data.version.startsWith("1.23") || data.version.startsWith("1.22") || data.version.startsWith("1.8")) {
-            $("#nexu_ready_alert").show();
-            $("#submit-button").prop('disabled', false);
+            setVisible(document.getElementById("nexu_ready_alert"), true);
+            const submitButton = document.getElementById('submit-button');
+            if (submitButton) submitButton.disabled = false;
         } else {
-            $("#nexu_version_alert").show();
+            setVisible(document.getElementById("nexu_version_alert"), true);
             console.log("bad esup-dss-client version : " + data.version);
         }
     }
@@ -431,7 +452,7 @@ export class Nexu {
     loadScript() {
         let url = "http://127.0.0.1:" + this.detectedPort + "/nexu.js";
         console.info("loading esup-dss-client script : " + url);
-        Nexu.find("#current-doc-num").html("1");
+        if (Nexu.find("#es-id-current-doc-num")) Nexu.find("#es-id-current-doc-num").innerHTML = "1";
 
         // coordination between tabs: use BroadcastChannel when available and localStorage as fallback
         const LS_KEY = 'esup-dss-client-ready';
@@ -559,39 +580,33 @@ export class Nexu {
         });
     }
 
-    static loadClientScriptAsBlob(url, requiredFunctionName) {
-        return new Promise((resolve, reject) => {
-            $.ajax({
-                type: "GET",
-                url: url,
-                crossDomain: true,
-                dataType: "text",
-                cache: false,
-                success: function(data) {
-                    if (typeof data !== 'string' || data.indexOf(requiredFunctionName) === -1) {
-                        reject(new Error("le script Esup-DSS-Client ne contient pas " + requiredFunctionName));
-                        return;
-                    }
-                    const blobUrl = URL.createObjectURL(new Blob([data], {type: "text/javascript"}));
-                    const script = document.createElement('script');
-                    script.type = 'text/javascript';
-                    script.src = blobUrl;
-                    script.async = true;
-                    script.onload = () => {
-                        URL.revokeObjectURL(blobUrl);
-                        console.debug("Esup-DSS-Client script loaded from blob fallback", {src: url});
-                        resolve();
-                    };
-                    script.onerror = () => {
-                        URL.revokeObjectURL(blobUrl);
-                        reject(new Error("erreur de chargement du fallback blob pour " + url));
-                    };
-                    document.head.appendChild(script);
-                },
-                error: function(jqXHR, textStatus, errorThrown) {
-                    reject(new Error(errorThrown || textStatus || "lecture du script Esup-DSS-Client impossible"));
-                }
-            });
+    static async loadClientScriptAsBlob(url, requiredFunctionName) {
+        const response = await fetch(url, {
+            headers: {Accept: 'text/javascript'},
+            cache: 'no-store'
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.text();
+        if (!data.includes(requiredFunctionName)) {
+            throw new Error("le script Esup-DSS-Client ne contient pas " + requiredFunctionName);
+        }
+        // Script execution still completes through browser events, independently of the HTTP request.
+        await new Promise((resolve, reject) => {
+            const blobUrl = URL.createObjectURL(new Blob([data], {type: 'text/javascript'}));
+            const script = document.createElement('script');
+            script.type = 'text/javascript';
+            script.src = blobUrl;
+            script.async = true;
+            script.onload = () => {
+                URL.revokeObjectURL(blobUrl);
+                console.debug('Esup-DSS-Client script loaded from blob fallback', {src: url});
+                resolve();
+            };
+            script.onerror = () => {
+                URL.revokeObjectURL(blobUrl);
+                reject(new Error("erreur de chargement du fallback blob pour " + url));
+            };
+            document.head.appendChild(script);
         });
     }
 

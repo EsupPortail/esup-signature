@@ -14,8 +14,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.esupportail.esupsignature.dto.ui.global.UiMessageDto;
 import org.esupportail.esupsignature.dto.ws.RecipientWsDto;
+import org.esupportail.esupsignature.dto.ws.SedaExportDataWsDto;
 import org.esupportail.esupsignature.dto.ws.SignRequestStepsWsDto;
 import org.esupportail.esupsignature.dto.ws.WorkflowStepDto;
 import org.esupportail.esupsignature.entity.AuditTrail;
@@ -27,9 +27,9 @@ import org.esupportail.esupsignature.exception.EsupSignatureException;
 import org.esupportail.esupsignature.exception.EsupSignatureMailException;
 import org.esupportail.esupsignature.exception.EsupSignatureRuntimeException;
 import org.esupportail.esupsignature.service.*;
+import org.esupportail.esupsignature.service.export.SedaExportDataProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -37,7 +37,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.io.IOException;
 import java.util.List;
@@ -57,16 +56,31 @@ public class SignRequestWsController {
 
     private final SignRequestParamsService signRequestParamsService;
     private final LiveWorkflowStepService liveWorkflowStepService;
+    private final SedaExportDataProvider sedaExportDataProvider;
 
-    public SignRequestWsController(SignRequestService signRequestService, RecipientService recipientService, SignBookService signBookService, SignRequestParamsService signRequestParamsService, LiveWorkflowStepService liveWorkflowStepService) {
+    public SignRequestWsController(SignRequestService signRequestService, RecipientService recipientService, SignBookService signBookService, SignRequestParamsService signRequestParamsService, LiveWorkflowStepService liveWorkflowStepService, SedaExportDataProvider sedaExportDataProvider) {
         this.signRequestService = signRequestService;
         this.recipientService = recipientService;
         this.signBookService = signBookService;
         this.signRequestParamsService = signRequestParamsService;
         this.liveWorkflowStepService = liveWorkflowStepService;
+        this.sedaExportDataProvider = sedaExportDataProvider;
     }
 
-    @CrossOrigin
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<Map<String, String>> invalidRequestTags(IllegalArgumentException exception) {
+        return ResponseEntity.badRequest().body(Map.of("error", exception.getMessage()));
+    }
+
+    @GetMapping(value = "/{id}/seda-export-data", produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(security = @SecurityRequirement(name = "x-api-key"), description = "Récupération des données nécessaires à un export SEDA",
+            responses = @ApiResponse(description = "Données d'export SEDA", content = @Content(schema = @Schema(implementation = SedaExportDataWsDto.class))))
+    @PreAuthorize("@wsAccessTokenService.readWorkflowAccess(#id, #xApiKey)")
+    public SedaExportDataWsDto getSedaExportData(@Parameter(description = "Identifiant de la demande", required = true) @PathVariable Long id,
+                                                 @ModelAttribute("xApiKey") @Parameter(hidden = true) String xApiKey) {
+        return sedaExportDataProvider.buildExportData(id);
+    }
+
     @PostMapping(value ="/scan", consumes = {MediaType.MULTIPART_FORM_DATA_VALUE, MediaType.APPLICATION_JSON_VALUE})
     @Operation(security = @SecurityRequirement(name = "x-api-key"), description = "Recupération des paramètres de signature du documents")
     @PreAuthorize("@wsAccessTokenService.isAllAccess(#xApiKey)")
@@ -78,7 +92,6 @@ public class SignRequestWsController {
         return ResponseEntity.ok().body(signRequestParamsService.scanSignatureFields(multipartFiles[0].getInputStream(), null, 1, signRequestParamsDetectionPattern, false, orderSignsByName));
     }
 
-    @CrossOrigin
     @PostMapping(value ="/new", consumes = {MediaType.MULTIPART_FORM_DATA_VALUE, MediaType.APPLICATION_JSON_VALUE})
     @Operation(security = @SecurityRequirement(name = "x-api-key"), description = "Création d'une demande de signature")
     @PreAuthorize("@wsAccessTokenService.isAllAccess(#xApiKey)")
@@ -144,6 +157,8 @@ public class SignRequestWsController {
                                     @RequestParam(required = false) @Parameter(description = "Commentaire") String comment,
                                     @RequestParam(required = false) @Parameter(description = "Envoyer la demande automatiquement") Boolean pending,
                                     @RequestParam(required = false) @Parameter(description = "Emplacement final", example = "smb://drive.univ-ville.fr/forms-archive/") String targetUrl,
+                                    @RequestParam(required = false) @Parameter(description = "Emplacements finaux", example = "[smb://drive.univ-ville.fr/forms-archive/]") List<String> targetUrls,
+                                    @RequestParam(required = false) List<Long> tagIds,
                                     @RequestParam(required = false) @Parameter(description = "Retour au format json (facultatif, false par défaut)") Boolean json,
                                     @ModelAttribute("xApiKey") @Parameter(hidden = true) String xApiKey,
                                     @RequestParam(required = false) @Parameter(deprecated = true, description = "Liste des participants") List<String> recipientsEmails,
@@ -169,6 +184,9 @@ public class SignRequestWsController {
         if(keepSignFields == null) {
             keepSignFields = false;
         }
+        if((targetUrls == null || targetUrls.isEmpty()) && StringUtils.hasText(targetUrl)) {
+            targetUrls = List.of(targetUrl);
+        }
         List<WorkflowStepDto> workflowStepDtos;
         if(stepsJsonString == null && recipientEmails != null) {
             workflowStepDtos = recipientService.convertRecipientEmailsToStep(recipientEmails);
@@ -183,7 +201,7 @@ public class SignRequestWsController {
             workflowStepDtos = recipientService.convertStepsJsonStringToWorkflowStepDtos(stepsJsonString);
         }
         if(workflowStepDtos != null) {
-            Map<SignBook, String> signBookStringMap = signBookService.createAndSendSignBook(title, multipartFiles, pending, workflowStepDtos, createByEppn, true, forceAllSign, targetUrl, signRequestParamsDetectionPattern, keepSignFields);
+            Map<SignBook, String> signBookStringMap = signBookService.createAndSendSignBook(title, multipartFiles, pending, workflowStepDtos, createByEppn, true, forceAllSign, targetUrls, signRequestParamsDetectionPattern, keepSignFields, tagIds);
             List<String> signRequestIds = signBookStringMap.keySet().stream().flatMap(sb -> sb.getSignRequests().stream().map(signRequest -> signRequest.getId().toString())).toList();
             if(signRequestIds.isEmpty()) {
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("-1");
@@ -192,13 +210,12 @@ public class SignRequestWsController {
             if(json) {
                 return ResponseEntity.ok(signRequestIds);
             } else {
-                return ResponseEntity.ok(org.apache.commons.lang.StringUtils.join(signRequestIds, ","));
+                return ResponseEntity.ok(org.apache.commons.lang3.StringUtils.join(signRequestIds, ","));
             }
         }
         return ResponseEntity.internalServerError().body("-1");
     }
 
-    @CrossOrigin
     @GetMapping(value = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(security = @SecurityRequirement(name = "x-api-key"), description = "Récupération d'une demande de signature",
             responses = @ApiResponse(description = "SignRequest", content = @Content(schema = @Schema(implementation = SignRequest.class))))
@@ -208,7 +225,6 @@ public class SignRequestWsController {
         return signRequestService.getJson(id);
     }
 
-    @CrossOrigin
     @PostMapping(value = "/replay-notif/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(security = @SecurityRequirement(name = "x-api-key"), description = "Relance une demande de signature",
             responses = @ApiResponse(description = "SignRequest", content = @Content(schema = @Schema(implementation = SignRequest.class))))
@@ -217,7 +233,6 @@ public class SignRequestWsController {
         return signRequestService.replayNotif(id, "system");
     }
 
-    @CrossOrigin
     @GetMapping(value = {"/{id}/steps", "/steps/{id}" }, produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(security = @SecurityRequirement(name = "x-api-key"), description = "Récupération des étapes d'une demande",
             responses = @ApiResponse(description = "SignRequest", content = @Content(schema = @Schema(implementation = SignRequest.class))))
@@ -227,7 +242,6 @@ public class SignRequestWsController {
         return signRequestService.getStepsDto(id);
     }
 
-    @CrossOrigin
     @GetMapping(value = {"/{id}/status", "/status/{id}"})
     @Operation(security = @SecurityRequirement(name = "x-api-key"), description = "Récupération du statut d'une demande de signature")
     @PreAuthorize("@wsAccessTokenService.readWorkflowAccess(#id, #xApiKey)")
@@ -236,7 +250,6 @@ public class SignRequestWsController {
         return signRequestService.getStatus(id);
     }
 
-    @CrossOrigin
     @GetMapping(value = {"/{id}/audit-trail", "/audit-trail/{id}"})
     @Operation(security = @SecurityRequirement(name = "x-api-key"), description = "Récupération du dossier de preuve de la demande", responses = @ApiResponse(description = "AuditTrail", content = @Content(schema = @Schema(implementation = AuditTrail.class))))
     @PreAuthorize("@wsAccessTokenService.readWorkflowAccess(#id, #xApiKey)")
@@ -245,7 +258,6 @@ public class SignRequestWsController {
         return signRequestService.getAuditTrailJson(id);
     }
 
-    @CrossOrigin
     @PostMapping(value = {"/{id}/update-recipients", "/update-recipients/{id}"}, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(security = @SecurityRequirement(name = "x-api-key"), description = "Modifier les destinataires d'une étape de demande de signature")
     @PreAuthorize("@wsAccessTokenService.updateWorkflowAccess(#id, #xApiKey)")
@@ -259,7 +271,6 @@ public class SignRequestWsController {
         return ResponseEntity.ok().build();
     }
 
-    @CrossOrigin
     @DeleteMapping("/{id}")
     @Operation(security = @SecurityRequirement(name = "x-api-key"), description = "Supprimer une demande de signature définitivement")
     @PreAuthorize("@wsAccessTokenService.updateWorkflowAccess(#id, #xApiKey)")
@@ -274,7 +285,6 @@ public class SignRequestWsController {
         return ResponseEntity.ok().build();
     }
 
-    @CrossOrigin
     @DeleteMapping("/soft/{id}")
     @Operation(security = @SecurityRequirement(name = "x-api-key"), description = "Supprimer une demande de signature")
     @PreAuthorize("@wsAccessTokenService.updateWorkflowAccess(#id, #xApiKey)")
@@ -289,7 +299,6 @@ public class SignRequestWsController {
         return ResponseEntity.ok().build();
     }
 
-    @CrossOrigin
     @DeleteMapping("/{id}/signbook")
     @Operation(security = @SecurityRequirement(name = "x-api-key"), description = "Supprimer le parapheur dans lequel se trouve la demande ciblée")
     @PreAuthorize("@wsAccessTokenService.updateWorkflowAccess(#id, #xApiKey)")
@@ -301,7 +310,7 @@ public class SignRequestWsController {
     }
 
     @GetMapping(value = "/get-last-file/{id}")
-    @Operation(security = @SecurityRequirement(name = "x-api-key"), description = "Récupérer le dernier fichier signé d'une demande", responses = @ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = byte[].class), mediaType = MediaType.APPLICATION_PDF_VALUE)))
+    @Operation(security = @SecurityRequirement(name = "x-api-key"), description = "api.signrequests.lastFile", responses = @ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = byte[].class), mediaType = MediaType.APPLICATION_OCTET_STREAM_VALUE)))
     @PreAuthorize("@wsAccessTokenService.readWorkflowAccess(#id, #xApiKey)")
     public ResponseEntity<Void> getLastFileFromSignRequest(@PathVariable("id") Long id,
                                                            @ModelAttribute("xApiKey") @Parameter(hidden = true) String xApiKey, HttpServletResponse httpServletResponse) throws IOException, EsupSignatureException {
@@ -310,12 +319,27 @@ public class SignRequestWsController {
     }
 
     @GetMapping(value = "/get-last-file-and-report/{id}")
-    @Operation(security = @SecurityRequirement(name = "x-api-key"), description = "Récupérer le dernier fichier signé d'une demande", responses = @ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = byte[].class), mediaType = MediaType.APPLICATION_PDF_VALUE)))
+    @Operation(security = @SecurityRequirement(name = "x-api-key"), description = "api.signrequests.lastFileAndReport", responses = @ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = byte[].class), mediaType = "application/zip")))
     @PreAuthorize("@wsAccessTokenService.readWorkflowAccess(#id, #xApiKey)")
     public ResponseEntity<Void> getLastFileAndReport(@PathVariable("id") Long id,
                                                      @ModelAttribute("xApiKey") @Parameter(hidden = true) String xApiKey, HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse) {
         try {
-            signRequestService.getSignedFileAndReportResponse(id, httpServletRequest, httpServletResponse, true);
+            signRequestService.getSignedFileAndReportResponse(id, httpServletResponse, true);
+            return ResponseEntity.ok().build();
+        } catch (Exception e) {
+            logger.error(e.getMessage(), e);
+        }
+        return ResponseEntity.notFound().build();
+    }
+
+    @GetMapping(value = "/get-last-report/{id}", produces = MediaType.APPLICATION_PDF_VALUE)
+    @Operation(security = @SecurityRequirement(name = "x-api-key"), description = "api.signrequests.lastReport", responses = @ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = byte[].class), mediaType = MediaType.APPLICATION_PDF_VALUE)))
+    @PreAuthorize("@wsAccessTokenService.readWorkflowAccess(#id, #xApiKey)")
+    public ResponseEntity<Void> getLastReport(@PathVariable("id") Long id,
+                                             @ModelAttribute("xApiKey") @Parameter(hidden = true) String xApiKey,
+                                             HttpServletResponse httpServletResponse) {
+        try {
+            signRequestService.getProofDossierResponse(id, httpServletResponse, true);
             return ResponseEntity.ok().build();
         } catch (Exception e) {
             logger.error(e.getMessage(), e);

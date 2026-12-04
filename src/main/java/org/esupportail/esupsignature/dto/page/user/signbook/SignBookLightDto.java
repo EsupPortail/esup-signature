@@ -9,6 +9,11 @@ import java.util.List;
 
 public class SignBookLightDto {
 
+    private RequestTagSelectionDto requestTags = new RequestTagSelectionDto();
+
+    public RequestTagSelectionDto getRequestTags() { return requestTags; }
+    public void setRequestTags(RequestTagSelectionDto requestTags) { this.requestTags = requestTags; }
+
     private Long id;
     private String workflowName;
     private String subject;
@@ -18,6 +23,7 @@ public class SignBookLightDto {
     private Boolean editable;
     private ArchiveStatus archiveStatus;
     private Date createDate;
+    private Date expireDate;
     private List<ShowSignRequestDto.SignBookViewerDto> viewers;
 
     public Long getId() { return id; }
@@ -38,6 +44,8 @@ public class SignBookLightDto {
     public void setArchiveStatus(ArchiveStatus archiveStatus) { this.archiveStatus = archiveStatus; }
     public Date getCreateDate() { return createDate; }
     public void setCreateDate(Date createDate) { this.createDate = createDate; }
+    public Date getExpireDate() { return expireDate; }
+    public void setExpireDate(Date expireDate) { this.expireDate = expireDate; }
     public List<ShowSignRequestDto.SignBookViewerDto> getViewers() { return viewers; }
     public void setViewers(List<ShowSignRequestDto.SignBookViewerDto> viewers) { this.viewers = viewers; }
 
@@ -50,5 +58,6 @@ public class SignBookLightDto {
     public Boolean editable() { return editable; }
     public ArchiveStatus archiveStatus() { return archiveStatus; }
     public Date createDate() { return createDate; }
+    public Date expireDate() { return expireDate; }
     public List<ShowSignRequestDto.SignBookViewerDto> viewers() { return viewers; }
 }

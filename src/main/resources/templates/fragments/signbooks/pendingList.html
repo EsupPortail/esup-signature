@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<div id="es-id-pending-list" th:fragment="pending-list">
+    <div id="es-id-list-sign-request-table" class="es-div-scrollable scrollbar-style rounded-3" style="max-height: 400px; overflow-x: hidden;">
+        <div class="d-flex col-12 mb-2">
+            <table th:if="${pendingSignBooks.size() > 0}" class="table table-sm table-borderless table-striped table-hover">
+                <thead >
+                <th style="width: 80px;"></th>
+                <th class="text-break d-none d-md-table-cell" style="width: 40px;"></th>
+                <th class="col-nom" style="font-size: clamp(0.875rem, 1.2vw, 1rem);" th:text="#{common.label.name}"></th>
+                <th class="d-none d-xxl-table-cell" style="font-size: clamp(0.875rem, 1.2vw, 1rem);" th:text="#{common.label.type}"></th>
+                <!--                <th class="d-none d-md-table-cell" th:text="#{attachment.creator}"></th>-->
+                <th style="font-size: clamp(0.875rem, 1.2vw, 1rem);">Émis le</th>
+                </thead>
+                <tbody>
+                <th:block th:each="signBook : ${pendingSignBooks}">
+                    <tr th:if="${signBook.signRequests.size() > 0}" th:title="${signBook.description}" th:data-href="'/user/signrequests/' + ${signBook.signRequests.get(0).id}" th:class="${signBook.signRequests.size() < 2} ? 'es-clickable-row'" data-bs-toggle="collapse" th:data-bs-target="'#row_' + ${signBook.id}" th:with="signRequest = ${signBook.signRequests.get(0)}" style="font-size: clamp(0.875rem, 1.2vw, 1rem);">
+                        <td>
+                            <div class="d-flex flex-row align-items-center justify-content-between gap-1">
+                                <i th:unless="${signRequest.attachments.isEmpty()}" class="fi fi-rr-clip" title="La demande contient des pièces jointes"></i>
+                                <i th:if="${signRequest.attachments.isEmpty()}" class="fi fi-rr-clip text-transparent"></i>
+                                <button th:if="${signBook.postits.isEmpty() && signBook.description == null}" type="button" class="badge bg-light text-light border-0 opacity-0">0</button>
+                                <button onclick="event.stopPropagation();" title="Afficher la discussion" th:if="${!signBook.postits.isEmpty() && signBook.description == null}" type="button"
+                                        class="badge es-bg-postit rounded-pill bg-success-subtle text-success-emphasis d-inline-flex align-items-center gap-1 border-0" th:id="commentButton- + ${signBook.id}" data-bs-toggle="dropdown">
+                                    <i class="fi fi-rr-comments small d-inline-flex lh-1" aria-hidden="true"></i>
+                                    <span th:text="${signBook.postits.size()}"></span>
+                                </button>
+                                <button onclick="event.stopPropagation();" title="Afficher la discussion" th:if="${signBook.postits.isEmpty() && signBook.description != null && signBook.description != ''}"
+                                        type="button"
+                                        class="badge es-bg-postit rounded-pill bg-success-subtle text-success-emphasis d-inline-flex align-items-center gap-1 border-0" th:id="commentButton- + ${signBook.id}" data-bs-toggle="dropdown">
+                                    <i class="fi fi-rr-comments small d-inline-flex lh-1" aria-hidden="true"></i>
+                                    <span>1</span>
+                                </button>
+                                <button onclick="event.stopPropagation();" title="Afficher la discussion" th:if="${!signBook.postits.isEmpty() && signBook.description != null && signBook.description != ''}" type="button"
+                                        class="badge es-bg-postit rounded-pill bg-success-subtle text-success-emphasis d-inline-flex align-items-center gap-1 border-0" th:id="commentButton- + ${signBook.id}" data-bs-toggle="dropdown">
+                                    <i class="fi fi-rr-comments small d-inline-flex lh-1" aria-hidden="true"></i>
+                                    <span th:text="${signBook.postits.size() + 1}"></span>
+                                </button>
+                                <ul class="dropdown-menu es-comment-preview shadow border-0 rounded-3 p-2" th:aria-labelledby="'commentButton-' + ${signBook.id}">
+                                    <li th:if="${signBook.description != null}" class="dropdown-item-text px-2 py-2">
+                                        <p class="es-comment-preview-text small text-secondary mb-0" th:text="${signBook.description}"></p>
+                                    </li>
+                                    <th:block th:each="postit : ${signBook.postits}">
+                                        <li th:if="${postit}" class="dropdown-item-text px-2 py-2">
+                                            <strong class="d-block small text-success mb-1" th:if="${postit.createBy != null}" th:text="${postit.createBy.firstname} + ' ' + ${postit.createBy.name}"></strong>
+                                            <p class="es-comment-preview-text small text-body mb-0" th:text="${postit.text}"></p>
+                                        </li>
+                                    </th:block>
+                                </ul>
+                            </div>
+                        </td>
+                        <td class="text-break d-none d-md-table-cell">
+                            <i th:if="${signBook.signRequests.size() > 1}" class="fi fi-rr-folder-open" style="font-size: clamp(0.875rem, 1.2vw, 1rem);"></i>
+                            <i th:unless="${signBook.signRequests.size() > 1}" class="fi fi-rr-file" style="font-size: clamp(0.875rem, 1.2vw, 1rem);"></i>
+                        </td>
+                        <td th:classappend="${!signBook.signRequests.get(0).viewedBy.contains(user)} ? 'fw-bold' : ''" class="text-break" style="font-size: clamp(0.875rem, 1.2vw, 1rem); min-width: 200px; overflow: hidden; text-overflow: ellipsis;">
+                            <span th:if="${signBook.signRequests.size() > 1}">
+                                <span th:text="${signBook.signRequests.get(0).getOriginalDocuments().get(0).getFileName()} + ', ...'"></span>
+                                <i class="fi fi-rr-angle-small-down"></i>
+                            </span>
+                            <span th:if="${signBook.signRequests.size() == 1}" th:text="${signBook.subject}"></span>
+                        </td>
+                        <td th:classappend="${!signBook.signRequests.get(0).viewedBy.contains(user)} ? 'fw-bold' : ''" class="text-break d-none d-xxl-table-cell" style="font-size: clamp(0.875rem, 1.2vw, 1rem); max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" th:text="${signBook.workflowName}">
+                        </td>
+                        <!--                    <td th:classappend="${!signBookLight.signRequests.get(0).viewedBy.contains(user)} ? 'fw-bold' : ''" class="text-break d-none d-md-table-cell" style="width: 300px;" th:text="${signBookLight.createBy.firstname} + ' ' + ${signBookLight.createBy.name}">-->
+                        <!--                    </td>-->
+                        <td th:classappend="${!signBook.signRequests.get(0).viewedBy.contains(user)} ? 'fw-bold' : ''" class="text-break text-nowrap" style="font-size: clamp(0.875rem, 1.2vw, 1rem); min-width: 120px;"><span th:text="${#dates.format(signBook.createDate, 'dd/MM/yyyy HH:mm')}"></span>
+                        </td>
+                    </tr>
+                    <tr th:title="${signBook.description}" th:if="${signBook.signRequests.size() > 1}">
+                        <td colspan="6">
+                            <div class="collapse" th:id="'row_' + ${signBook.id}">
+                                <table class="table table-hover">
+                                    <th:block th:each="signRequest : ${signBook.signRequests}">
+                                        <tr class='es-clickable-row' th:data-href="'/user/signrequests/' + ${signRequest.id}" style="font-size: clamp(0.875rem, 1.2vw, 1rem);">
+                                            <td style="width: 40px;">
+                                                <i class="fi fi-rr-file" style="font-size: clamp(0.875rem, 1.2vw, 1rem);"></i>
+                                            </td>
+                                            <td th:text="${signRequest.title}" style="max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"></td>
+                                            <td style="width: 100px;">
+                                                <span th:if="${signRequest.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).pending}" class="badge rounded-pill es-badge-status bg-warning-subtle text-warning-emphasis" style="font-size: clamp(0.65rem, 1vw, 0.75rem);"><i class="fi fi-rr-clock"></i> <span th:text="#{signbook.status.pending}"></span></span>
+                                                <span th:if="${(signRequest.status != null && signRequest.status.isRefusedOrExpired())}" class="badge rounded-pill es-badge-status bg-danger-subtle text-danger-emphasis"><i class="fi fi-rr-clock"></i> <span th:text="#{'signbook.status.' + ${signRequest.status}}"></span></span>
+                                                <span th:if="${signRequest.status != T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).pending && (signRequest.status == null || !signRequest.status.isRefusedOrExpired())}" class="badge rounded-pill es-badge-status bg-success-subtle text-success-emphasis" style="font-size: clamp(0.65rem, 1vw, 0.75rem);"><i class="fi fi-rr-check-circle"></i> <span th:text="#{signbook.status.completed}"></span></span>
+                                            </td>
+                                        </tr>
+                                    </th:block>
+                                </table>
+                            </div>
+                        </td>
+                    </tr>
+                </th:block>
+                </tbody>
+            </table>
+            <div id="es-id-alert-no-pending-document" th:unless="${pendingSignBooks.size() > 0}" class="alert alert-secondary text-center w-100">
+                Aucun document à signer pour le moment
+            </div>
+        </div>
+    </div>
+</div>
+</html>

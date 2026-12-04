@@ -1,21 +1,11 @@
 package org.esupportail.esupsignature.dto.mapper;
 
+import org.esupportail.esupsignature.service.TagService;
+
 import org.esupportail.esupsignature.dto.page.user.signbook.SignBookFullDto;
 import org.esupportail.esupsignature.dto.page.user.signrequest.ShowSignRequestDto;
-import org.esupportail.esupsignature.dto.projection.jpa.HomePostitItemProjection;
-import org.esupportail.esupsignature.dto.projection.jpa.HomeSignRequestItemProjection;
-import org.esupportail.esupsignature.dto.projection.jpa.LiveWorkflowStepProjectionDto;
-import org.esupportail.esupsignature.dto.projection.jpa.LiveWorkflowStepRecipientProjectionDto;
-import org.esupportail.esupsignature.dto.projection.jpa.LiveWorkflowTargetProjectionDto;
-import org.esupportail.esupsignature.dto.projection.jpa.SignBookListMetadataProjection;
-import org.esupportail.esupsignature.dto.projection.jpa.SignBookViewerProjectionDto;
-import org.esupportail.esupsignature.entity.Comment;
-import org.esupportail.esupsignature.entity.Document;
-import org.esupportail.esupsignature.entity.LiveWorkflowStep;
-import org.esupportail.esupsignature.entity.Recipient;
-import org.esupportail.esupsignature.entity.SignBook;
-import org.esupportail.esupsignature.entity.SignRequest;
-import org.esupportail.esupsignature.entity.User;
+import org.esupportail.esupsignature.dto.projection.jpa.*;
+import org.esupportail.esupsignature.entity.*;
 import org.esupportail.esupsignature.entity.enums.SignRequestStatus;
 import org.springframework.stereotype.Component;
 
@@ -37,7 +27,13 @@ public class UiSignBookMapper {
     public SignBookFullDto toSignBookListItemDto(SignBook signBook, String userEppn, SignBookListMetadataProjection metadata) {
         Integer currentStepNumber = signBook.getLiveWorkflow() != null ? signBook.getLiveWorkflow().getCurrentStepNumber() : null;
         int signRequestCount = metadata != null && metadata.getSignRequestCount() != null ? metadata.getSignRequestCount().intValue() : 0;
-        return toSignBookFullDto(signBook, userEppn, false, currentStepNumber, List.of(), List.of(), List.of(), toPrimarySignRequestData(metadata), signRequestCount, false);
+        SignBookFullDto dto = toSignBookFullDto(signBook, userEppn, false, currentStepNumber, List.of(), List.of(), List.of(), toPrimarySignRequestData(metadata), signRequestCount, false);
+        if (signBook.getLiveWorkflow() != null && signBook.getLiveWorkflow().getWorkflow() != null) {
+            dto.setTagColumns(TagService.getTagColumnValues(signBook.getLiveWorkflow().getWorkflow().getTags()));
+        } else {
+            dto.setTagColumns(TagService.getTagColumnValues(signBook.getTags()));
+        }
+        return dto;
     }
 
     public List<SignBookFullDto.SignRequestDocumentDto> toSignRequestDocumentDtosFromProjections(List<HomeSignRequestItemProjection> signRequests) {
@@ -51,7 +47,7 @@ public class UiSignBookMapper {
                 signRequest.getFileName(),
                 null,
                 null,
-                null
+                signRequest.getCreateByEppn()
         )).toList();
     }
 
@@ -145,7 +141,7 @@ public class UiSignBookMapper {
                 currentSignType,
                 toParticipantSteps(signBook, primarySignRequest, signRequestCount == 1),
                 formatDate(signBook.getEndDate()),
-                Boolean.TRUE.equals(signBook.getDeleted()) ? "Supprimé le : " + formatDate(signBook.getUpdateDate()) : null,
+                formatDate(signBook.getDeleteDate()),
                 toLastSignedDocumentDateLabel(signBook, primarySignRequest, signRequestCount),
                 refusedCommentTitle,
                 toPrimarySignRequestDto(signBook, primarySignRequest, userEppn, signRequestCount),
@@ -157,6 +153,8 @@ public class UiSignBookMapper {
                 liveWorkflowSteps,
                 liveWorkflowTargets
         );
+        dto.setCreateDateLabel(formatDate(signBook.getCreateDate()));
+        dto.setUpdateDateLabel(formatDate(resolveUpdateDate(signBook, primarySignRequest)));
         dto.setSignRequestCount(signRequestCount);
         return dto;
     }
@@ -219,23 +217,25 @@ public class UiSignBookMapper {
         List<SignBookFullDto.ParticipantStepDto> participantSteps = new ArrayList<>();
         for (int i = 0; i < signBook.getLiveWorkflow().getLiveWorkflowSteps().size(); i++) {
             LiveWorkflowStep liveWorkflowStep = signBook.getLiveWorkflow().getLiveWorkflowSteps().get(i);
+            boolean refusedStep = Objects.equals(liveWorkflowStep, signBook.getLiveWorkflow().getCurrentStep())
+                    && ((signBook.getStatus() != null && signBook.getStatus().isRefusedOrExpired())
+                    || (primarySignRequest != null && primarySignRequest.status() != null
+                    && primarySignRequest.status().isRefusedOrExpired()));
             List<SignBookFullDto.ParticipantDto> recipients = liveWorkflowStep.getRecipients().stream()
-                    .map(recipient -> toParticipantDto(recipient, primarySignRequest, singleDocument))
+                    .map(recipient -> toParticipantDto(recipient, primarySignRequest, singleDocument, refusedStep))
                     .toList();
             participantSteps.add(new SignBookFullDto.ParticipantStepDto(i + 1, recipients));
         }
         return participantSteps;
     }
 
-    private SignBookFullDto.ParticipantDto toParticipantDto(Recipient recipient, PrimarySignRequestData primarySignRequest, boolean singleDocument) {
+    private SignBookFullDto.ParticipantDto toParticipantDto(Recipient recipient, PrimarySignRequestData primarySignRequest, boolean singleDocument, boolean refusedStep) {
         String statusKey = null;
         if (singleDocument && primarySignRequest != null) {
-            if (Boolean.TRUE.equals(recipient.getSigned())) {
-                if (primarySignRequest.status() == SignRequestStatus.refused) {
-                    statusKey = "refused";
-                } else {
-                    statusKey = "signed";
-                }
+            if (refusedStep) {
+                statusKey = "refused";
+            } else if (Boolean.TRUE.equals(recipient.getSigned())) {
+                statusKey = "signed";
             } else if (primarySignRequest.status() == SignRequestStatus.pending) {
                 statusKey = "pending";
             } else {
@@ -282,6 +282,19 @@ public class UiSignBookMapper {
             return null;
         }
         return signRequest.getOriginalDocuments().get(0).getFileName();
+    }
+
+    private Date resolveUpdateDate(SignBook signBook, PrimarySignRequestData primarySignRequest) {
+        if (signBook.getUpdateDate() != null) {
+            return signBook.getUpdateDate();
+        }
+        if (signBook.getEndDate() != null) {
+            return signBook.getEndDate();
+        }
+        if (primarySignRequest != null && primarySignRequest.lastSignedDocumentDate() != null) {
+            return primarySignRequest.lastSignedDocumentDate();
+        }
+        return signBook.getCreateDate();
     }
 
     private String toLastSignedDocumentDateLabel(SignBook signBook, PrimarySignRequestData primarySignRequest, int signRequestCount) {

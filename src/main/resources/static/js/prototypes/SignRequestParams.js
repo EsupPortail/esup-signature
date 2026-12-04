@@ -1,18 +1,28 @@
+import {layoutSize, layoutPosition, setStyles} from "../modules/utils/DomGeometry.js?version=@version@";
+import {annotationStrokeLimits, annotationStrokeWidth, renderVectorAnnotation} from "../modules/ui/signrequests/VectorAnnotationRenderer.js?version=@version@";
+import {layoutTextAnnotation, textAnnotationDisplay, reconcileTextAnnotationInput} from "../modules/ui/signrequests/TextAnnotationLayout.js?version=@version@";
+import {createPrefillSelect} from "../modules/ui/signrequests/SignTextpartPrefill.js?version=@version@";
+import {focusSignatureSubmit} from "../modules/ui/signrequests/SignKeyboardNavigation.js?version=@version@";
+import {cloneTemplate} from "../modules/utils/DomTemplates.js?version=@version@";
 import {EventFactory} from "../modules/utils/EventFactory.js?version=@version@";
 import {UserUi} from "../modules/ui/users/UserUi.js?version=@version@";
 import {UserSignaturePad} from "../modules/ui/users/UserSignaturePad.js?version=@version@";
 import NotificationCenter from "../modules/ui/NotificationCenter.js?version=@version@";
 import {SignatureImageResolver, SPECIAL_SIGN_IMAGE_NUMBERS} from "../modules/ui/signrequests/SignatureImageResolver.js?version=@version@";
 import {MobileSignatureFlow} from "../modules/ui/signrequests/MobileSignatureFlow.js?version=@version@";
+import {bringDocumentOverlayToFront} from "../modules/ui/signrequests/DocumentOverlayStack.js?version=@version@";
 
 let activeKeyboardPlacementId = null;
-const activeKeyboardPlacementNamespace = ".signRequestParamsKeyboardActive";
-const inactivePlacementZIndex = 1028;
-const activePlacementZIndex = 1029;
+let activeKeyboardPlacementController = null;
 
 export class SignRequestParams extends EventFactory {
 
-    constructor(isOtp, signRequestParamsModel, id, scale, page, userName, authUserName, restore, isSign, isVisa, isElec, phone, light, signImages, scrollTop, csrf, signType, signatureUiConfig = null, signRequestId = null) {
+    #textLayout = null;
+    #textDisplay = {value: "", offsets: [0]};
+    #textSelectedOnPointerDown = false;
+    #textDragged = false;
+
+    constructor(isOtp, signRequestParamsModel, id, scale, page, userName, authUserName, restore, isSign, isVisa, isElec, phone, light, signImages, scrollTop, csrf, signType, signatureUiConfig = null, signRequestId = null, restoredSignRequestParams = null) {
         super();
         const explicitModelSignImageNumber = Number.parseInt(signRequestParamsModel?.signImageNumber, 10);
         const explicitModelSignScale = Number.parseFloat(signRequestParamsModel?.signScale);
@@ -41,6 +51,7 @@ export class SignRequestParams extends EventFactory {
             enumerable: false,
         });
         this.fontSize = this.#getDefaultFontSize();
+        this.strokeWidth = null;
         this.signWidth = 200;
         this.signHeight = 100;
         this.addWatermark = null;
@@ -60,7 +71,6 @@ export class SignRequestParams extends EventFactory {
         this.originalHeight = this.signHeight;
         this.id = id;
         this.userUI = null;
-        this.faImages = ["check-solid", "times-solid", "circle-regular", "minus-solid"];
         this.signImages = signImages;
         this.currentScale = parseFloat(scale);
         this.signPageNumber = 1;
@@ -70,6 +80,7 @@ export class SignRequestParams extends EventFactory {
         this.userName = userName;
         this.authUserName = authUserName;
         this.ready = null;
+        this.locked = false;
         this.isShare = (userName !== authUserName);
         this.restore = restore;
         this.isSign = isSign;
@@ -81,7 +92,7 @@ export class SignRequestParams extends EventFactory {
             if(localStorage.getItem("zoom") != null) {
                 this.signScale = parseFloat(localStorage.getItem("zoom"));
             } else {
-                localStorage.setItem("zoom", this.signScale);
+                this.#saveLocalPreference("zoom", this.signScale);
             }
         }
         this.firstLaunch = true;
@@ -89,7 +100,6 @@ export class SignRequestParams extends EventFactory {
         this.cross = null;
         this.signSpace = null;
         this.submitAddSpotBtn = null;
-        this.border = null;
         this.tools = null;
         this.divExtra = null;
         this.textareaExtra = null;
@@ -98,7 +108,6 @@ export class SignRequestParams extends EventFactory {
         this.signRequestId = signRequestId;
         this.spotStepNumber = null;
         this.spotRecipientId = null;
-        this.signColorPicker = null;
         this.restoreExtraOnTop = false;
         this.allPages = false;
         this.extraWidth = 0;
@@ -117,7 +126,7 @@ export class SignRequestParams extends EventFactory {
         this.padMargin = 0;
         this.inside = true;
         this.isLight = light;
-        this.resizeNamespace = ".signRequestParamsResize-" + this.id;
+        this.abortController = new AbortController();
         this.mobileSignToken = null;
         this.mobileSignPollingInterval = null;
         this.mobilePreviewRequested = false;
@@ -152,15 +161,25 @@ export class SignRequestParams extends EventFactory {
                 this.isExtraText = false;
             }
             this.#initCross();
-            if(!restore && isSign) {
+            if(!restore && isSign && !this.hasForcedSignatureParams) {
                 this.#restoreFromFavorite();
             }
+            if (isVisa) {
+                this.#applyVisaSignatureParams(SignRequestParams.resolveVisaSignatureParams(
+                    this.signatureUiConfig, restoredSignRequestParams
+                ));
+            }
             if(explicitModelUiState != null && isSign) {
-                this.#applyExplicitModelUiState(explicitModelUiState);
+                if (restoredSignRequestParams != null) {
+                    this.#applyRestoredModelUiState(explicitModelUiState);
+                } else {
+                    this.#applyExplicitModelUiState(explicitModelUiState);
+                }
             }
         }
         this.stringLength = 1;
-        if(signRequestParamsModel == null || (this.xPos===0 && this.yPos===0)) {
+        if(signRequestParamsModel == null || !Number.isFinite(this.xPos) || !Number.isFinite(this.yPos)
+                || (this.xPos === 0 && this.yPos === 0)) {
             const pageLayout = this.#getPageLayout(this.signPageNumber);
             const zoom = this.getBrowserZoom();
             const initialRenderedWidth = this.signWidth * this.signScale;
@@ -170,13 +189,33 @@ export class SignRequestParams extends EventFactory {
             let mid = scrollTop + this.#getViewportHeight() / 2;
             this.yPos = (mid - this.offset) / scale / this.getBrowserZoom();
         }
-        if (!light && this.cross != null && this.cross.length) {
+        if (!light && this.cross != null) {
             const explicitExtraText = explicitModelUiState?.extraText;
-            if(this.textareaExtra != null && explicitExtraText != null && explicitExtraText !== "") {
+            if(this.textareaExtra != null && explicitExtraText != null && explicitExtraText !== ""
+                    && (!isVisa || restoredSignRequestParams != null)) {
                 this.savedText = explicitExtraText;
                 this.extraText = explicitExtraText;
-                this.textareaExtra.val(explicitExtraText);
+                if (this.textareaExtra != null) this.textareaExtra.value = explicitExtraText;
                 this.#refreshExtraDiv();
+            }
+            if (this.hasForcedSignatureParams) {
+                const params = this.signatureUiConfig.forceSignRequestParams;
+                this.#applyVisaSignatureParams({
+                    ...params,
+                    extraText: params.extraText ?? "",
+                    isExtraText: (params.extraText ?? "") !== "",
+                    addImage: true
+                });
+                this.#toggleMinimalTools(this.hasForcedSignatureParams);
+                for (const tool of ['sign-extra', 'sign-image', 'watermark', 'extra-tools']) {
+                    const group = document.getElementById("es-id-" + tool + "_" + this.id);
+                    setStyles(group, {display: 'none'});
+                    group?.querySelectorAll('button').forEach(button => button.disabled = true);
+                }
+                this.textareaExtra?.toggleAttribute("readonly", true);
+            }
+            if (this.isSign || this.isVisa) {
+                this.#updateSize();
             }
             this.applyCurrentSignRequestParams();
             this.refreshVisualState();
@@ -184,6 +223,17 @@ export class SignRequestParams extends EventFactory {
         this.lastWidth = window.innerWidth;
         this.lastHeight = window.innerHeight;
         this.#initEventListeners();
+    }
+
+    get hasForcedSignatureParams() {
+        return this.isSign && this.signImageNumber !== SPECIAL_SIGN_IMAGE_NUMBERS.PARAPHE
+            && this.signatureUiConfig?.forceSignRequestParams != null;
+    }
+
+    #saveLocalPreference(key, value) {
+        if (!this.hasForcedSignatureParams) {
+            localStorage.setItem(key, value);
+        }
     }
 
     #getDefaultFontSize() {
@@ -211,57 +261,82 @@ export class SignRequestParams extends EventFactory {
     }
 
     #initEventListeners() {
+        this.tools?.querySelectorAll("button").forEach(button => button.setAttribute("data-ui-tooltip", "false"));
         let self = this;
+        if (this.signImageNumber >= -4 && this.signImageNumber <= -1) {
+            document.querySelector("#es-id-default-tools_" + this.id)?.classList.add("d-inline-flex", "align-items-center", "gap-1");
+            document.querySelector("#es-id-vector-thickness-controls_" + this.id)?.classList.remove("d-none");
+            document.querySelector("#es-id-vector-thickness-controls_" + this.id)?.classList.add("d-inline-flex");
+            document.querySelector("#es-id-vector-thinner_" + this.id)?.addEventListener("click", () => this.setAnnotationStrokeWidth(this.getAnnotationStrokeWidth() - 0.5), {signal: this.abortController.signal});
+            document.querySelector("#es-id-vector-thicker_" + this.id)?.addEventListener("click", () => this.setAnnotationStrokeWidth(this.getAnnotationStrokeWidth() + 0.5), {signal: this.abortController.signal});
+        }
         if(self.light == null || !self.light) {
-            this.cross.on("mousedown click", function(e) {
+            ["mousedown","click"].forEach(type => this.cross?.addEventListener(type, function(e) {
                 e.stopPropagation();
+                if (self.textareaPart != null && e.type === "mousedown") {
+                    self.#textSelectedOnPointerDown = !self.locked;
+                    self.#textDragged = false;
+                }
                 self.#wantUnlock();
+                if (e.type === "click" && e.target?.closest(".es-extra-tools") == null) {
+                    document.getElementById("es-id-extra-tools_" + self.id)?.classList.add("d-none");
+                }
                 self.#refreshToolsPosition();
-            });
-            $("#crossTools_" + this.id).on("click", function(e) {
+                if (e.target?.closest("input, textarea, select, button, [contenteditable], .es-placement-resizable-handle") == null
+                        && (self.textareaPart == null || document.activeElement !== self.textareaPart)) {
+                    self.cross.focus({preventScroll: true});
+                }
+            }, {signal: this.abortController.signal}));
+            document.querySelector("#es-id-cross-tools_" + this.id)?.addEventListener("click", function(e) {
                 e.stopPropagation();
-            });
+            }, {signal: this.abortController.signal});
         }
         [
-            ["#signDrop_", () => this.#deleteSign()],
-            ["#signNextImage_", () => this.#nextSignImage()],
-            ["#signPrevImage_", () => this.#prevSignImage()],
-            ["#displayMoreTools_", () => this.#displayMoreTools()],
-            ["#allPages_", () => this.#toggleAllPages()],
-            ["#signImage_", () => this.#toggleImage()],
-            ["#signExtra_", () => this.#toggleExtra()],
-            ["#signExtraOnTop_", () => this.#setExtraLayout(true)],
-            ["#signExtraRight_", () => this.#setExtraLayout(false)],
-            ["#extraType_", () => this.#toggleType()],
-            ["#extraName_", () => this.#toggleName()],
-            ["#extraDate_", () => this.#toggleDate()],
-            ["#extraText_", () => this.#toggleText()]
+            ["#es-id-sign-drop_", () => this.#deleteSign()],
+            ["#es-id-sign-next-image_", () => this.#nextSignImage()],
+            ["#es-id-sign-prev-image_", () => this.#prevSignImage()],
+            ["#es-id-display-more-tools_", () => this.#displayMoreTools()],
+            ["#es-id-all-pages_", () => this.#toggleAllPages()],
+            ["#es-id-sign-image_", () => this.#toggleImage()],
+            ["#es-id-sign-extra_", () => this.#toggleExtra()],
+            ["#es-id-sign-extra-on-top_", () => this.#setExtraLayout(true)],
+            ["#es-id-sign-extra-right_", () => this.#setExtraLayout(false)],
+            ["#es-id-extra-type_", () => this.#toggleType()],
+            ["#es-id-extra-name_", () => this.#toggleName()],
+            ["#es-id-extra-date_", () => this.#toggleDate()],
+            ["#es-id-extra-text_", () => this.#toggleText()]
         ].forEach(([selectorPrefix, handler]) => {
-            $(selectorPrefix + this.id).on("mousedown", handler);
+            document.querySelector(selectorPrefix + this.id)?.addEventListener("click", event => {
+                if (!this.hasForcedSignatureParams || ["#es-id-sign-drop_", "#es-id-sign-next-image_", "#es-id-sign-prev-image_"].includes(selectorPrefix)) {
+                    handler(event);
+                }
+            }, {signal: this.abortController.signal});
         });
-        $("#watermark_" + this.id).on("mousedown", e => this.#toggleWatermark(e));
-        this.canvasBtn = $("#canvasBtn_" + this.id);
-        this.canvasBtn.remove();
-        // this.canvasBtn.on("mousedown", function(){
-        //     self.#enableCanvas();
-        // });
-        this.mobileCanvasBtn = $("#mobileCanvasBtn_" + this.id);
-        this.mobileCanvasBtn.on("mousedown", function() {
-            self.#startMobileSignatureFlow();
-        });
-        this.eraseCanvasBtn = $("#eraseCanvasBtn_" + this.id);
-        this.eraseCanvasBtn.on("mousedown", function() {
+        document.querySelector("#es-id-watermark_" + this.id)?.addEventListener("click", e => {
+            if (!this.hasForcedSignatureParams) this.#toggleWatermark(e);
+        }, {signal: this.abortController.signal});
+        document.querySelector("#es-id-sign-duplicate_" + this.id)?.addEventListener("mousedown", e => e.stopPropagation(), {signal: this.abortController.signal});
+        document.querySelector("#es-id-sign-duplicate_" + this.id)?.addEventListener("click", () => this.fireEvent("duplicate", [this]), {signal: this.abortController.signal});
+        if (this.signImages === SPECIAL_SIGN_IMAGE_NUMBERS.SPOT || this.signImageNumber === SPECIAL_SIGN_IMAGE_NUMBERS.PARAPHE) {
+            document.querySelector("#es-id-sign-duplicate_" + this.id)?.remove();
+        }
+        this.canvasBtn = document.querySelector("#es-id-canvas-btn_" + this.id);
+        this.canvasBtn?.remove();
+        this.mobileCanvasBtn = document.querySelector("#es-id-mobile-canvas-btn_" + this.id);
+        this.mobileCanvasBtn?.addEventListener("click", function() {
+            self.#toggleSignModal();
+        }, {signal: this.abortController.signal});
+        this.eraseCanvasBtn = document.querySelector("#es-id-erase-canvas-btn_" + this.id);
+        this.eraseCanvasBtn?.addEventListener("click", function() {
             self.#clearCanvasSignature();
-        });
-        $("#signImageBtn_" + this.id).on("mousedown", () => this.#toggleSignModal());
+        }, {signal: this.abortController.signal});
+        document.querySelector("#signImageBtn_" + this.id)?.addEventListener("click", () => this.#toggleSignModal(), {signal: this.abortController.signal});
         this.#ensureMobileSignModalListeners();
         const THRESHOLD = 100;
         const DEBOUNCE_DELAY = 100;
         let resizeTimer = null;
         if(!self.isLight) {
-            $(window)
-                .off("resize" + this.resizeNamespace)
-                .on("resize" + this.resizeNamespace, () => {
+            window.addEventListener("resize", () => {
                 clearTimeout(resizeTimer);
                 resizeTimer = setTimeout(() => {
                     const w = window.innerWidth;
@@ -270,24 +345,25 @@ export class SignRequestParams extends EventFactory {
                     const deltaH = Math.abs(h - self.lastHeight);
                     if (w === self.lastWidth || (deltaW < THRESHOLD && deltaH < THRESHOLD)) return;
                     const pageLayout = self.#getPageLayout(self.signPageNumber);
-                    self.cross.css('top', Math.round(self.yPos * self.currentScale * self.getBrowserZoom() + pageLayout.top) + 'px');
-                    self.cross.css('left', Math.round(self.xPos * self.currentScale * self.getBrowserZoom() + pageLayout.left) + 'px');
-                    self.cross.css('width', Math.round(self.signWidth * self.currentScale * self.getBrowserZoom()) + 'px');
-                    self.cross.css('height', Math.round(self.signHeight * self.currentScale * self.getBrowserZoom()) + 'px');
+                    setStyles(self.cross, {top: Math.round(self.yPos * self.currentScale * self.getBrowserZoom() + pageLayout.top) + 'px'});
+                    setStyles(self.cross, {left: Math.round(self.xPos * self.currentScale * self.getBrowserZoom() + pageLayout.left) + 'px'});
+                    setStyles(self.cross, {width: Math.round(self.signWidth * self.currentScale * self.getBrowserZoom()) + 'px'});
+                    setStyles(self.cross, {height: Math.round(self.signHeight * self.currentScale * self.getBrowserZoom()) + 'px'});
                     if(self.addExtra) {
-                        self.divExtra.css("width", self.extraWidth * self.currentScale * self.getBrowserZoom() + "px");
-                        self.divExtra.css("font-size", self.#getExtraRenderedFontSize() + "px");
+                        setStyles(self.divExtra, {width: self.extraWidth * self.currentScale * self.getBrowserZoom() + "px"});
+                        setStyles(self.divExtra, {fontSize: self.#getExtraRenderedFontSize() + "px"});
                     }
                     self.lastWidth = w;
                     self.lastHeight = h;
                     self.#refreshAllPagesSigns();
                 }, DEBOUNCE_DELAY);
-            });
+            }, {signal: this.abortController.signal});
+            this.abortController.signal.addEventListener('abort', () => clearTimeout(resizeTimer), {once: true});
         }
     }
 
     #getScrollContainer() {
-        return document.getElementById("workspace");
+        return document.getElementById("es-id-workspace-pdf");
     }
 
     #getScrollTop() {
@@ -319,42 +395,42 @@ export class SignRequestParams extends EventFactory {
     }
 
     #getPageRelativeTop(pageNumber) {
-        const page = $("#page_" + pageNumber);
-        if (!page.length) {
+        const page = document.querySelector("#es-id-page_" + pageNumber);
+        if (page == null) {
             return 0;
         }
-        return Math.round(page.position()?.top ?? 0);
+        return Math.round(layoutPosition(page)?.top ?? 0);
     }
 
     #getPageRelativeLeft(pageNumber) {
-        const page = $("#page_" + pageNumber);
-        if (!page.length) {
+        const page = document.querySelector("#es-id-page_" + pageNumber);
+        if (page == null) {
             return 0;
         }
-        return Math.round(page.position()?.left ?? 0);
+        return Math.round(layoutPosition(page)?.left ?? 0);
     }
 
     #getPageLayout(pageNumber) {
-        const page = $("#page_" + pageNumber);
-        if (!page.length) {
-            const pdf = $("#pdf");
+        const page = document.querySelector("#es-id-page_" + pageNumber);
+        if (page == null) {
+            const pdf = document.querySelector("#es-id-pdf");
             return {
                 top: 0,
                 left: 0,
-                width: parseInt(pdf.css("width"), 10) || 0,
-                height: parseInt(pdf.css("height"), 10) || 0
+                width: parseInt(getComputedStyle(pdf).getPropertyValue("width"), 10) || 0,
+                height: parseInt(getComputedStyle(pdf).getPropertyValue("height"), 10) || 0
             };
         }
         return {
-            top: Math.round(page.position()?.top ?? 0),
-            left: Math.round(page.position()?.left ?? 0),
-            width: Math.round(page.outerWidth() || 0),
-            height: Math.round(page.outerHeight() || 0)
+            top: Math.round(layoutPosition(page)?.top ?? 0),
+            left: Math.round(layoutPosition(page)?.left ?? 0),
+            width: Math.round(layoutSize(page, 'width', true) || 0),
+            height: Math.round(layoutSize(page, 'height', true) || 0)
         };
     }
 
     #getPageNumberFromElement(pageElement) {
-        const rawPageNumber = $(pageElement).attr("page-num") ?? pageElement.id?.split("_")[1];
+        const rawPageNumber = pageElement?.getAttribute("page-num") ?? pageElement.id?.split("_")[1];
         const pageNumber = parseInt(rawPageNumber, 10);
         return Number.isFinite(pageNumber) ? pageNumber : null;
     }
@@ -368,10 +444,10 @@ export class SignRequestParams extends EventFactory {
     #getNearestPageNumberFromRect(rect) {
         const centerX = (rect.left + rect.right) / 2;
         const centerY = (rect.top + rect.bottom) / 2;
-        let bestPageNumber = parseInt(this.cross.attr("page"), 10) || this.signPageNumber;
+        let bestPageNumber = parseInt(this.cross?.getAttribute("page"), 10) || this.signPageNumber;
         let bestScore = Number.POSITIVE_INFINITY;
 
-        $(".pdf-page").each((_, pageElement) => {
+        document.querySelectorAll(".es-pdf-page").forEach((pageElement) => {
             const pageNumber = this.#getPageNumberFromElement(pageElement);
             if (!Number.isFinite(pageNumber)) {
                 return;
@@ -397,9 +473,10 @@ export class SignRequestParams extends EventFactory {
         const renderedHeightPixels = Math.max(0, Math.round(this.signHeight * scaleFactor));
         const centeredLeftPixels = pageLayout.left + Math.max(0, (pageLayout.width - renderedWidthPixels) / 2);
         const viewportCenterY = this.#getScrollTop() + this.#getViewportHeight() / 2;
-        const centeredTopPixels = Math.max(pageLayout.top, viewportCenterY - renderedHeightPixels / 2);
+        const maxTop = Math.max(0, pageLayout.height - renderedHeightPixels);
+        const centeredTop = Math.max(0, viewportCenterY - pageLayout.top - renderedHeightPixels / 2);
         this.xPos = Math.round((centeredLeftPixels - pageLayout.left) / scaleFactor);
-        this.yPos = Math.max(0, Math.round((centeredTopPixels - pageLayout.top) / scaleFactor));
+        this.yPos = Math.min(Math.round(centeredTop / scaleFactor), Math.floor(maxTop / scaleFactor));
     }
 
     centerOnCurrentViewport() {
@@ -412,16 +489,16 @@ export class SignRequestParams extends EventFactory {
     }
 
     #refreshPageAttributeFromRect(rect) {
-        let detectedPage = parseInt(this.cross.attr("page"), 10) || this.signPageNumber;
+        let detectedPage = parseInt(this.cross?.getAttribute("page"), 10) || this.signPageNumber;
         const centerX = (rect.left + rect.right) / 2;
         const centerY = (rect.top + rect.bottom) / 2;
         let bestOverlapPage = null;
         let bestOverlapArea = 0;
 
-        $(".pdf-page").each((_, pageElement) => {
+        for (const pageElement of document.querySelectorAll(".es-pdf-page")) {
             const pageNumber = this.#getPageNumberFromElement(pageElement);
             if (!Number.isFinite(pageNumber)) {
-                return;
+                continue;
             }
             const pageRect = pageElement.getBoundingClientRect();
             const centerInsidePage = centerX >= pageRect.left
@@ -432,7 +509,7 @@ export class SignRequestParams extends EventFactory {
                 detectedPage = pageNumber;
                 bestOverlapPage = pageNumber;
                 bestOverlapArea = Number.POSITIVE_INFINITY;
-                return false;
+                break;
             }
 
             const overlapArea = this.#getRectOverlapArea(rect, pageRect);
@@ -440,7 +517,7 @@ export class SignRequestParams extends EventFactory {
                 bestOverlapArea = overlapArea;
                 bestOverlapPage = pageNumber;
             }
-        });
+        }
 
         if (bestOverlapArea > 0 && Number.isFinite(bestOverlapPage)) {
             detectedPage = bestOverlapPage;
@@ -449,7 +526,7 @@ export class SignRequestParams extends EventFactory {
         }
 
         this.signPageNumber = detectedPage;
-        this.cross.attr("page", detectedPage);
+        this.cross?.setAttribute("page", detectedPage);
         return detectedPage;
     }
 
@@ -457,13 +534,10 @@ export class SignRequestParams extends EventFactory {
         this.#createCross();
         this.#madeCrossDraggable();
         this.#madeCrossResizable();
-        this.#createBorder();
         this.#createTools();
         this.extraWidth = 0;
         this.extraHeight = 0;
-        if(this.isSign) {
-            // this.#createColorPicker();
-        } else {
+        if (!this.isSign) {
             this.#toggleMinimalTools();
         }
         if(this.restore) {
@@ -475,7 +549,7 @@ export class SignRequestParams extends EventFactory {
             }
         }
         if(this.isVisa || this.isSign) {
-            this.signHeight = 0;
+            this.signHeight = this.originalHeight * this.signScale;
             if(this.isVisa) {
                 this.addWatermark = false;
                 this.extraText = "";
@@ -484,7 +558,7 @@ export class SignRequestParams extends EventFactory {
                 this.extraDate = false;
                 this.isExtraText = true;
                 this.addExtra = false;
-                this.#toggleMinimalTools();
+                this.#toggleMinimalTools(this.hasForcedSignatureParams);
                 this.#toggleExtra();
                 this.#toggleName();
                 this.#toggleDate();
@@ -500,7 +574,7 @@ export class SignRequestParams extends EventFactory {
                 this.#toggleExtraOnTop();
             }
         }
-        if(this.restore && this.isSign) {
+        if(this.restore && this.isSign && !this.hasForcedSignatureParams) {
             const storedSignNumber = Number.parseInt(localStorage.getItem('signNumber'), 10);
             if (Number.isFinite(storedSignNumber)) {
                 this.fireEvent("nextSign", storedSignNumber);
@@ -516,47 +590,39 @@ export class SignRequestParams extends EventFactory {
             }
         }
         if(this.isShare && this.isSign) {
-            if(this.signColorPicker != null) {
-                // this.signColorPicker.spectrum("destroy");
-                this.signColorPicker.hide();
-            }
             this.addWatermark = true;
             this.#toggleWatermark();
             this.addExtra = false;
             this.#toggleExtra();
             this.isExtraText = false;
             this.#toggleText();
-            $("#signExtra_" + this.id).hide();
-            $("#extraType_" + this.id).hide();
-            $("#extraName_" + this.id).hide();
+            setStyles(document.querySelector("#es-id-sign-extra_" + this.id), {display: 'none'});
+            setStyles(document.querySelector("#es-id-extra-type_" + this.id), {display: 'none'});
+            setStyles(document.querySelector("#es-id-extra-name_" + this.id), {display: 'none'});
             this.extraName = true;
             this.#toggleName();
             this.extraType = true;
             this.#toggleType();
             this.savedText = this.userName + "\nP.O.\n" + this.authUserName;
             this.extraText = this.savedText;
-            this.textareaExtra.val(this.savedText);
+            if (this.textareaExtra != null) this.textareaExtra.value = this.savedText;
             this.#refreshExtraDiv();
             this.#updateSize();
-            this.textareaExtra.attr("readonly", true);
+            this.textareaExtra?.toggleAttribute("readonly", true);
         }
 
         if(this.isOtp && this.isSign) {
-            $("#canvasBtn_" + this.id).remove();
-            $("#mobileCanvasBtn_" + this.id).remove();
-            $("#eraseCanvasBtn_" + this.id).remove();
+            document.querySelector("#es-id-canvas-btn_" + this.id)?.remove();
+            document.querySelector("#es-id-mobile-canvas-btn_" + this.id)?.remove();
+            document.querySelector("#es-id-erase-canvas-btn_" + this.id)?.remove();
             this.#toggleExtra();
             this.#toggleText();
             if(this.userName.length < 2) {
                 this.#toggleName();
             }
-            if(this.phone != null) {
-                $("#extraTypeDiv_" + this.id).html("<span>Signature OTP : " + this.phone + "<br></span>");
-            } else {
-                $("#extraTypeDiv_" + this.id).html("<span>Signature OTP<br></span>");
-            }
-            // $("#extraTools_" + this.id).remove();
-            $("#crossTools_" + this.id).css("top", "-45px");
+            const otp = cloneTemplate('es-id-sign-otp-template');
+            if (this.phone != null) otp.querySelector('[data-sign-phone]').textContent = ' : ' + this.phone;
+            document.querySelector("#es-id-extra-type-div_" + this.id)?.replaceChildren(otp);
             const externalSignatureParams = this.#getExternalSignatureParams();
             if(externalSignatureParams != null) {
                 this.addWatermark = !externalSignatureParams.addWatermark;
@@ -573,38 +639,37 @@ export class SignRequestParams extends EventFactory {
                 this.#toggleText();
                 if(externalSignatureParams.extraText != null) {
                     this.extraText = externalSignatureParams.extraText;
-                    this.textareaExtra.val(externalSignatureParams.extraText);
+                    if (this.textareaExtra != null) this.textareaExtra.value = externalSignatureParams.extraText;
                 }
                 this.extraOnTop = !externalSignatureParams.extraOnTop;
                 this.#toggleExtraOnTop();
-                $("#extraTools_" + this.id).remove();
-                $("#displayMoreTools_" + this.id).remove();
+                document.querySelector("#es-id-extra-tools_" + this.id)?.remove();
+                document.querySelector("#es-id-display-more-tools_" + this.id)?.remove();
             }
         }
-        this.cross.attr("page", this.signPageNumber);
+        this.cross?.setAttribute("page", this.signPageNumber);
     }
 
     #initLight() {
-        this.cross = $("#cross_" + this.id);
-        this.border = $("#borders_" + this.id);
-        this.tools = $("#crossTools_" + this.id);
-        this.canvas = $("#canvas_" + this.id);
+        this.cross = document.querySelector("#es-id-cross_" + this.id);
+        this.tools = document.querySelector("#es-id-cross-tools_" + this.id);
+        this.canvas = document.querySelector("#es-id-canvas_" + this.id);
         this.signScale=2;
         this.originalWidth = 300;
         this.originalHeight = 75;
         this.signWidth = 300;
         this.signHeight = 150;
-        this.cross.css("width", this.originalWidth + "px");
-        this.cross.css("height", this.originalHeight + "px");
-        this.cross.css('background-position', "bottom");
+        setStyles(this.cross, {width: this.originalWidth + "px"});
+        setStyles(this.cross, {height: this.originalHeight + "px"});
+        setStyles(this.cross, {backgroundPosition: "bottom"});
         this.#restoreFromFavorite();
         let img = "data:image/jpeg;charset=utf-8;base64, " + this.signImages[0];
-        this.canvas.css("background-image", "url('" + img + "')");
-        this.canvas.css('background-size', 200);
-        this.canvas.css('background-repeat', "no-repeat");
+        setStyles(this.canvas, {backgroundImage: "url('" + img + "')"});
+        setStyles(this.canvas, {backgroundSize: '200px'});
+        setStyles(this.canvas, {backgroundRepeat: "no-repeat"});
         if(this.text != null) {
-            this.textareaExtra.attr("readonly", true);
-            this.textareaExtra.attr("disabled", true);
+            this.textareaExtra?.toggleAttribute("readonly", true);
+            this.textareaExtra?.toggleAttribute("disabled", true);
         }
         this.#refreshExtraDiv();
         this.extraOnTop = !this.extraOnTop;
@@ -614,39 +679,35 @@ export class SignRequestParams extends EventFactory {
     #initSpot() {
         console.log("init spot");
         this.#createCross();
+        this.cross?.classList.add("cross-spot");
         this.#madeCrossDraggable();
         this.#madeCrossResizable();
-        this.#createBorder();
         this.#createTools();
         this.#updateSize();
         this.#toggleMinimalTools();
-        this.cross.append("<div class='text-black overflow-hidden' style='font-weight: bold; width: 100%; height: 100%;font-size: "+ 8 * this.currentScale +"px;'>Positionner le champ de signature et cliquer sur enregistrer</div>");
-        this.cross.css("width", Math.round(this.signWidth * this.signScale * this.currentScale) + "px");
-        this.cross.css("height", Math.round(this.signHeight * this.signScale * this.currentScale) + "px");
-        this.cross.css("font-size", Math.round(this.#getDefaultFontSize() * this.signScale * this.currentScale) - 1  + "px");
-        const spotToolsHtml = "<div id='spot-tools_" + this.id + "' class='badge bg-light border border-1 border-secondary-subtle position-absolute d-flex justify-content-start gap-2' style='padding: 4px; z-index: 4; top: -46px; left: 0;'>" +
-            "<button id='delete-add-spot' type='button' class='btn btn-sm btn-transparent text-danger' title='Annuler'><i class='fi fi-rr-trash'></i></button>" +
-            "<button id='submit-add-spot' type='button' class='btn btn-sm btn-transparent text-success' title='Enregistrer'><i class='fi fi-rr-floppy-disk-pen'></i></button>" +
-            "</div>";
-        this.cross.prepend(spotToolsHtml);
-        $("#spot-tools_" + this.id).on("mousedown click", function(e) {
+        const positionHelp = cloneTemplate('es-id-sign-position-help-template');
+        this.cross.append(positionHelp);
+        setStyles(this.cross, {width: Math.round(this.signWidth * this.signScale * this.currentScale) + "px"});
+        setStyles(this.cross, {height: Math.round(this.signHeight * this.signScale * this.currentScale) + "px"});
+        this.#updateSpotFontSize();
+        const spotTools = cloneTemplate('es-id-spot-tools-template');
+        spotTools.firstElementChild.id = 'es-id-spot-tools_' + this.id;
+        this.cross.prepend(spotTools);
+        ["mousedown","click"].forEach(type => document.querySelector("#es-id-spot-tools_" + this.id)?.addEventListener(type, function(e) {
             e.stopPropagation();
-        });
+        }, {signal: this.abortController.signal}));
         this.tools.remove();
-        this.border.remove();
-        this.cross.css("border", "1px solid var(--color-rgba-0-0-0-01)");
-        this.submitAddSpotBtn = $("#submit-add-spot");
-        this.submitAddSpotBtn.on("click", function () {
-            $("#spot-modal").modal("show");
-        });
+        this.submitAddSpotBtn = document.querySelector("#es-id-submit-add-spot");
+        this.submitAddSpotBtn?.addEventListener("click", function () {
+            bootstrap.Modal.getOrCreateInstance(document.querySelector("#es-id-spot-modal")).show();
+        }, {signal: this.abortController.signal});
         let self = this;
-        $("#delete-add-spot").on("click", function (){
+        document.querySelector("#es-id-delete-add-spot")?.addEventListener("click", function (){
             self.#deleteSign();
-        });
-        this.saveSpotButton = $("#save-spot-button")
-        this.saveSpotButton.unbind();
-        this.saveSpotButton.on('click', e => this.#saveSpot(e));
-        const dragRect = this.cross[0]?.getBoundingClientRect?.();
+        }, {signal: this.abortController.signal});
+        this.saveSpotButton = document.querySelector("#es-id-save-spot-button");
+        this.saveSpotButton?.addEventListener('click', e => this.#saveSpot(e), {signal: this.abortController.signal});
+        const dragRect = this.cross?.getBoundingClientRect?.();
         if (dragRect != null) {
             this.#refreshPageAttributeFromRect(dragRect);
             this.#updatePlacementState(dragRect);
@@ -655,20 +716,34 @@ export class SignRequestParams extends EventFactory {
         }
     }
 
-    #saveSpot() {
-        $(window).off("beforeunload.signPositionPendingChanges");
-        const stepField = $("[name='spotStepNumber']").first();
-        const recipientField = $("[name='recipientId']").first();
-        const stepSlim = stepField.get(0)?.slim;
-        const recipientSlim = recipientField.get(0)?.slim;
+    #updateSpotFontSize(renderedHeight = null) {
+        if (this.signImages !== SPECIAL_SIGN_IMAGE_NUMBERS.SPOT) {
+            return;
+        }
+        let effectiveHeight = renderedHeight;
+        if (!Number.isFinite(effectiveHeight)) {
+            effectiveHeight = parseInt(getComputedStyle(this.cross).getPropertyValue("height"), 10);
+        }
+        if (!Number.isFinite(effectiveHeight)) {
+            return;
+        }
+        setStyles(this.cross, {fontSize: Math.round(effectiveHeight / 8) + "px"});
+        this.cross.querySelectorAll(".es-sign-icon").forEach(icon => icon.style.fontSize = Math.round(effectiveHeight / 4) + "px");
+    }
 
-        this.spotStepNumber = stepField.val();
+    async #saveSpot() {
+        const stepField = document.querySelector("[name='spotStepNumber']");
+        const recipientField = document.querySelector("[name='recipientId']");
+        const stepSlim = stepField?.slim;
+        const recipientSlim = recipientField?.slim;
+
+        this.spotStepNumber = stepField?.value;
         if ((this.spotStepNumber == null || this.spotStepNumber === "") && stepSlim != null && typeof stepSlim.getSelected === "function") {
             const slimValue = stepSlim.getSelected();
             this.spotStepNumber = Array.isArray(slimValue) ? (slimValue[0] ?? "") : (slimValue ?? "");
         }
 
-        this.spotRecipientId = recipientField.val();
+        this.spotRecipientId = recipientField?.value;
         if ((this.spotRecipientId == null || this.spotRecipientId === "") && recipientSlim != null && typeof recipientSlim.getSelected === "function") {
             const slimValue = recipientSlim.getSelected();
             this.spotRecipientId = Array.isArray(slimValue) ? (slimValue[0] ?? "") : (slimValue ?? "");
@@ -679,14 +754,14 @@ export class SignRequestParams extends EventFactory {
             if(this.spotRecipientId === "") {
                 this.spotRecipientId = null;
             }
-            if (!this.inside || !this.#isInsideCurrentPage()) {
+            if (!this.inside || !this.isInsideCurrentPage()) {
                 this.#syncSpotSaveState();
                 return;
             }
-            const saveSpotButton = $("#save-spot-button");
-            const initialBtnHtml = saveSpotButton.html();
-            saveSpotButton.prop("disabled", true);
-            let commentUrlParams = "comment=" + encodeURIComponent($("#spotComment").val() ?? "") +
+            const saveSpotButton = document.querySelector("#es-id-save-spot-button");
+            const initialBtnHtml = saveSpotButton?.innerHTML;
+            saveSpotButton?.toggleAttribute("disabled", true);
+            let commentUrlParams = "comment=" + encodeURIComponent(document.querySelector("#es-id-spot-comment")?.value ?? "") +
                 "&commentPosX=" + Math.round(this.xPos * this.getBrowserZoom()) +
                 "&commentPosY=" + Math.round(this.yPos * this.getBrowserZoom()) +
                 "&commentScale=" + this.signScale / this.getBrowserZoom() +
@@ -694,40 +769,50 @@ export class SignRequestParams extends EventFactory {
                 "&spotStepNumber=" + this.spotStepNumber +
                 (this.spotRecipientId != null ? "&recipientId=" + this.spotRecipientId : "") +
                 "&" + this.csrf.parameterName + "=" + this.csrf.token;
-            this.signRequestId = saveSpotButton.attr("data-es-signrequest-id");
+            this.signRequestId = saveSpotButton?.getAttribute("data-es-signrequest-id");
             let url = "/user/signrequests/add-spot/" + this.signRequestId + "?" + commentUrlParams;
             if (this.signType === "form") {
                 url = "/" + this.userName + "/forms/add-spot/" + this.signRequestId + "?" + commentUrlParams;
             }
-            $.ajax({
-                method: 'POST',
-                url: url,
-                success: (data) => {
-                    $("#spot-modal").modal("hide");
-                    saveSpotButton.removeClass("btn-success").addClass("btn-outline-success");
-                    saveSpotButton.html("<i class='fi fi-rr-check'></i> Enregistre");
-
-                    this.transformToDisplayedSpot(data);
-
-                    NotificationCenter.showSnackbar("Emplacement enregistré", "success", {delay: 2500});
-
-                    setTimeout(() => {
-                        saveSpotButton.removeClass("btn-outline-success").addClass("btn-success");
-                        saveSpotButton.html(initialBtnHtml);
-                        saveSpotButton.prop("disabled", false);
-                    }, 1000);
-                },
-                error: (error) => {
-                    saveSpotButton.prop("disabled", false);
-                    saveSpotButton.html(initialBtnHtml);
-                    const message = error?.responseText || "Erreur lors de l'enregistrement de l'emplacement";
-                    bootbox.alert(message);
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        Accept: "text/plain"
+                    }
+                });
+                if (!response.ok) {
+                    const responseText = await response.text();
+                    const error = new Error(responseText || `HTTP ${response.status}`);
+                    error.responseText = responseText;
+                    throw error;
                 }
-            });
+                const data = await response.text();
+                bootstrap.Modal.getOrCreateInstance(document.querySelector("#es-id-spot-modal")).hide();
+                saveSpotButton?.classList.remove("btn-success");
+                saveSpotButton?.classList.add("btn-outline-success");
+                saveSpotButton?.replaceChildren(cloneTemplate('es-id-spot-saved-template'));
+                this.transformToDisplayedSpot(data);
+                NotificationCenter.showSnackbar("Emplacement enregistré", "success", {
+                    delay: 2500
+                });
+                setTimeout(() => {
+                    saveSpotButton?.classList.remove("btn-outline-success");
+                    saveSpotButton?.classList.add("btn-success");
+                    saveSpotButton.innerHTML = initialBtnHtml;
+                    saveSpotButton?.toggleAttribute("disabled", false);
+                }, 1000);
+            } catch (error) {
+                saveSpotButton?.toggleAttribute("disabled", false);
+                saveSpotButton.innerHTML = initialBtnHtml;
+                const message = error?.responseText || globalThis.esupMessage('dialog.message.saveSpotFailed');
+                esupDialog.alert({dialogType: 'error', message});
+            }
         }
     }
 
-    #isInsideCurrentPage() {
+    isInsideCurrentPage() {
         const pageLayout = this.#getPageLayout(this.signPageNumber);
         const scaleFactor = this.currentScale * this.getBrowserZoom();
         const pageWidth = Math.round((pageLayout.width || 0) / scaleFactor);
@@ -752,19 +837,19 @@ export class SignRequestParams extends EventFactory {
         if (this.signImages !== SPECIAL_SIGN_IMAGE_NUMBERS.SPOT) {
             return;
         }
-        const canSave = this.inside && this.#isInsideCurrentPage();
+        const canSave = this.inside && this.isInsideCurrentPage();
         const title = canSave
             ? "Enregistrer"
             : "L'emplacement doit etre entierement dans une page";
-        if (this.submitAddSpotBtn != null && this.submitAddSpotBtn.length) {
-            this.submitAddSpotBtn.prop("disabled", !canSave);
-            this.submitAddSpotBtn.attr("title", title);
-            this.submitAddSpotBtn.toggleClass("text-success", canSave);
-            this.submitAddSpotBtn.toggleClass("text-secondary", !canSave);
+        if (this.submitAddSpotBtn != null) {
+            this.submitAddSpotBtn?.toggleAttribute("disabled", Boolean(!canSave));
+            this.submitAddSpotBtn?.setAttribute("title", title);
+            this.submitAddSpotBtn?.classList.toggle("text-success", canSave);
+            this.submitAddSpotBtn?.classList.toggle("text-secondary", !canSave);
         }
-        if (this.saveSpotButton != null && this.saveSpotButton.length) {
-            this.saveSpotButton.prop("disabled", !canSave);
-            this.saveSpotButton.attr("title", title);
+        if (this.saveSpotButton != null) {
+            this.saveSpotButton?.toggleAttribute("disabled", Boolean(!canSave));
+            this.saveSpotButton?.setAttribute("title", title);
         }
     }
 
@@ -774,61 +859,74 @@ export class SignRequestParams extends EventFactory {
             return;
         }
 
-        const spotDomId = "signSpace_spot_" + parsedSpotId;
+        const spotDomId = "es-id-sign-space_spot_" + parsedSpotId;
         const spotSelector = "#" + spotDomId;
-        $(spotSelector).remove();
+        document.querySelector(spotSelector)?.remove();
 
         // Figer totalement l'objet edition avant de le transformer en spot visuel.
-        if (this.cross.hasClass("ui-draggable")) {
-            try { this.cross.draggable("destroy"); } catch (e) {}
+        if (this.cross?.classList.contains("es-placement-draggable")) {
+            try { placementInteractions.drag(this.cross, "destroy"); } catch (e) {}
         }
-        try { this.cross.resizable("destroy"); } catch (e) {}
+        try { placementInteractions.resize(this.cross, "destroy"); } catch (e) {}
         this.tools && this.tools.remove();
-        this.border && this.border.remove();
         this.#deactivateKeyboardPlacement();
 
         const pageLayout = this.#getPageLayout(this.signPageNumber);
         const zoom = this.getBrowserZoom();
         const cssLeft = Math.round(this.xPos * this.currentScale * zoom + pageLayout.left);
         const cssTop = Math.round(this.yPos * this.currentScale * zoom + pageLayout.top);
-        const cssWidth = parseInt(this.cross.css("width"), 10) || Math.round(this.signWidth * this.currentScale * zoom);
-        const cssHeight = parseInt(this.cross.css("height"), 10) || Math.round(this.signHeight * this.currentScale * zoom);
+        const cssWidth = parseInt(getComputedStyle(this.cross).getPropertyValue("width"), 10) || Math.round(this.signWidth * this.currentScale * zoom);
+        const cssHeight = parseInt(getComputedStyle(this.cross).getPropertyValue("height"), 10) || Math.round(this.signHeight * this.currentScale * zoom);
         const pdfWidth = parseInt(cssWidth / (this.currentScale * zoom), 10) || 0;
         const pdfHeight = parseInt(cssHeight / (this.currentScale * zoom), 10) || 0;
         const spotStepNumber = parseInt(this.spotStepNumber, 10);
-        const stepLabel = Number.isFinite(spotStepNumber) ? " étape " + spotStepNumber : "";
+        const spot = cloneTemplate('es-id-sign-space-template').firstElementChild;
+        spot.id = spotDomId;
+        Object.assign(spot.dataset, {esSpotId: parsedSpotId, esStepNumber: Number.isFinite(spotStepNumber) ? spotStepNumber : '', esPosPage: this.signPageNumber, esPosX: this.xPos, esPosY: this.yPos, esSignWidth: pdfWidth, esSignHeight: pdfHeight});
+        if (this.spotRecipientId != null) spot.dataset.esRecipientId = this.spotRecipientId;
+        const content = cloneTemplate('es-id-sign-space-content-template');
+        if (Number.isFinite(spotStepNumber)) content.querySelector('[data-sign-step]').textContent = ' ' + content.querySelector('.es-sign-text').dataset.stepLabel + ' ' + spotStepNumber;
+        spot.append(content);
+        const documentOverlayZIndex = this.cross.style.getPropertyValue('--es-document-overlay-z-index');
+        spot.style.setProperty('--es-document-overlay-z-index', documentOverlayZIndex);
+        document.getElementById('es-id-pdf').append(spot);
 
-        const spotHtml = "<div id='" + spotDomId + "' title='Emplacement de signature' class='sign-space' data-es-spot-id='" + parsedSpotId + "' data-es-step-number='" + (Number.isFinite(spotStepNumber) ? spotStepNumber : "") + "' data-es-pos-page='" + this.signPageNumber + "' data-es-pos-x='" + this.xPos + "' data-es-pos-y='" + this.yPos + "' data-es-sign-width='" + pdfWidth + "' data-es-sign-height='" + pdfHeight + "'" + (this.spotRecipientId != null ? " data-es-recipient-id='" + this.spotRecipientId + "'" : "") + "><button type='button' class='slot-delete-btn btn btn-sm btn-danger' title='Supprimer l’emplacement'><i class='fi fi-rr-trash'></i></button><div class='sign-content'><span class='sign-text text-uppercase'>Emplacement de signature" + stepLabel + "</span></div></div>";
-        $("#pdf").append(spotHtml);
+        const spotDiv = document.querySelector(spotSelector);
+        setStyles(spotDiv, {left: cssLeft + "px"});
+        setStyles(spotDiv, {top: cssTop + "px"});
+        setStyles(spotDiv, {width: cssWidth + "px"});
+        setStyles(spotDiv, {height: cssHeight + "px"});
+        setStyles(spotDiv, {fontSize: Math.round(cssHeight * 0.15) + "px"});
+        spotDiv.querySelectorAll(".es-sign-icon").forEach(icon => icon.style.fontSize = Math.round(cssHeight * 0.45) + "px");
 
-        const spotDiv = $(spotSelector);
-        spotDiv.css("left", cssLeft + "px");
-        spotDiv.css("top", cssTop + "px");
-        spotDiv.css("width", cssWidth + "px");
-        spotDiv.css("height", cssHeight + "px");
-        spotDiv.css("font-size", Math.round(cssHeight * 0.15) + "px");
-        spotDiv.find(".sign-icon").css("font-size", Math.round(cssHeight * 0.45) + "px");
-
-        const deleteBtn = spotDiv.find(".slot-delete-btn");
-        deleteBtn.on("click", (e) => {
+        const deleteBtn = spotDiv?.querySelector(".es-slot-delete-btn");
+        deleteBtn?.addEventListener("click", async (e) => {
             e.stopPropagation();
             let deleteUrl = "/ws-secure/global/delete-spot/" + this.signRequestId + "/" + parsedSpotId + "?" + this.csrf.parameterName + "=" + this.csrf.token;
             if (this.signType === "form") {
                 deleteUrl = "/" + this.userName + "/forms/delete-spot/" + this.signRequestId + "/" + parsedSpotId + "?" + this.csrf.parameterName + "=" + this.csrf.token;
             }
-            $.ajax({
-                method: "DELETE",
-                url: deleteUrl,
-                success: () => {
-                    spotDiv.remove();
-                    this.fireEvent("spotDeleted", [parsedSpotId]);
+            try {
+                const response = await fetch(deleteUrl, {
+                    method: 'DELETE',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                    }
+                });
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
                 }
-            });
-        });
+                spotDiv.remove();
+                this.fireEvent("spotDeleted", [parsedSpotId]);
+            } catch (error) {
+                console.debug('Request failed', error);
+            }
+        }, {signal: this.abortController.signal});
 
         // Notify upper layers so the new spot can become immediately signable when applicable.
         this.fireEvent("spotSaved", [{
             id: parsedSpotId,
+            documentOverlayZIndex,
             signPageNumber: this.signPageNumber,
             xPos: this.xPos,
             yPos: this.yPos,
@@ -859,62 +957,66 @@ export class SignRequestParams extends EventFactory {
     }
 
     #createCross() {
-        let divName = "cross_" + this.id;
-        let div;
-        if(this.isSign) {
-            div = "<div id='" + divName + "' class='cross'>" +
-                "<canvas id='canvas_" + this.id + "' style='z-index:9 !important; position: absolute; bottom: " + (this.padMargin + 2) + "px; background-color: var(--color-rgba-248-249-250-05); display: none;'></canvas>" +
-                "</div>";
-            $("#pdf").prepend(div);
-            this.cross = $("#" + divName);
-            this.cross.css("width", "200");
-            this.canvas = $("#canvas_" + this.id);
-            this.canvas.css("width", 200);
-        } else {
-            div = "<div id='" + divName + "' class='cross'>" +
-                "</div>"+
-                "<input type='hidden' id='canvas_" + this.id + "'/>"
-            ;
-            $("#pdf").prepend(div);
-            this.cross = $("#" + divName);
-            this.canvas = this.canvasBtn = $("#canvas_" + this.id);
+        let divName = "es-id-cross_" + this.id;
+        const fragment = cloneTemplate(this.isSign ? 'es-id-sign-cross-template' : 'es-id-sign-cross-empty-template');
+        const cross = fragment.querySelector('.es-cross');
+        cross.id = divName;
+        const canvas = fragment.querySelector(this.isSign ? 'canvas' : 'input');
+        canvas.id = 'es-id-canvas_' + this.id;
+        if (this.isSign) canvas.style.bottom = this.padMargin + 2 + 'px';
+        document.getElementById('es-id-pdf').prepend(fragment);
+        this.cross = cross;
+        this.canvas = canvas;
+        if (this.isSign) {
+            setStyles(this.cross, {width: 200});
+            setStyles(this.canvas, {width: 200});
+        } else this.canvasBtn = this.canvas;
 
-        }
-
-        this.cross.css("position", "absolute");
-        // Keep a stable absolute origin even when #pdf layout changes (flex/center).
-        this.cross.css("left", "0px");
-        this.cross.css("top", "0px");
-        this.cross.css("z-index", inactivePlacementZIndex);
-        this.cross.attr("data-id", this.id);
+        setStyles(this.cross, {position: "absolute"});
+        // Keep a stable absolute origin even when #es-id-pdf layout changes (flex/center).
+        setStyles(this.cross, {left: "0px"});
+        setStyles(this.cross, {top: "0px"});
+        bringDocumentOverlayToFront(cross);
+        this.cross?.setAttribute("data-id", this.id);
+        this.cross?.setAttribute("tabindex", "-1");
 
     }
 
     #activateKeyboardPlacement() {
         activeKeyboardPlacementId = this.id;
-        $(document)
-            .off('keydown' + activeKeyboardPlacementNamespace)
-            .on('keydown' + activeKeyboardPlacementNamespace, e => this.#handleKeydown(e));
+        activeKeyboardPlacementController?.abort();
+        activeKeyboardPlacementController = new AbortController();
+        document.addEventListener('keydown', e => {
+            if (this.#handleKeydown(e) === false) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+        }, {signal: activeKeyboardPlacementController.signal});
     }
 
     #deactivateKeyboardPlacement() {
         if (activeKeyboardPlacementId === this.id) {
             activeKeyboardPlacementId = null;
-            $(document).off('keydown' + activeKeyboardPlacementNamespace);
+            activeKeyboardPlacementController?.abort();
+            activeKeyboardPlacementController = null;
+        }
+        if (this.cross?.getAttribute('aria-labelledby') === 'es-id-placement-keyboard-label') {
+            ["role","aria-labelledby","aria-describedby"].forEach(name => this.cross?.removeAttribute(name));
         }
     }
 
     #isKeyboardPlacementActive() {
         return activeKeyboardPlacementId === this.id
             && this.tools != null
-            && !this.tools.hasClass("d-none");
+            && !this.tools?.classList.contains("d-none");
     }
 
     refreshVisualState() {
-        if (this.cross == null || !this.cross.length) {
+        if (this.cross == null) {
             return;
         }
-        const dragRect = this.cross[0]?.getBoundingClientRect?.();
+        this.cross?.classList.toggle("es-cross-dropped", this.signSpace != null && this.dropped);
+        const dragRect = this.cross?.getBoundingClientRect?.();
         if (dragRect != null) {
             this.#refreshPageAttributeFromRect(dragRect);
             this.#updatePlacementState(dragRect);
@@ -924,40 +1026,90 @@ export class SignRequestParams extends EventFactory {
     }
 
     activatePlacement() {
-        if (this.isLight || this.cross == null || !this.cross.length) {
+        if (this.isLight || this.cross == null) {
             return;
         }
         this.#wantUnlock();
     }
 
+    restorePlacementAppearance(params) {
+        this.strokeWidth = params.strokeWidth ?? null;
+        this.red = params.red ?? 0;
+        this.green = params.green ?? 0;
+        this.blue = params.blue ?? 0;
+        if (params.allPages != null && params.allPages !== this.allPages) {
+            this.#toggleAllPages();
+        }
+        this.signWidth = params.signWidth * this.signScale;
+        this.signHeight = params.signHeight * this.signScale;
+        if (this.signImageNumber >= -4 && this.signImageNumber <= -1) {
+            this.originalWidth = params.signWidth;
+            this.originalHeight = params.signHeight;
+            if (this.signImageNumber !== -4) {
+                this.originalWidth = Math.min(this.originalWidth, this.originalHeight);
+                this.originalHeight = this.originalWidth;
+                this.signWidth = this.originalWidth * this.signScale;
+                this.signHeight = this.signWidth;
+            }
+            this.#renderVectorAnnotation();
+        }
+        this.applyCurrentSignRequestParams();
+        // Normalize before display, using the same geometry as draft saves and drops.
+        if (!this.synchronizePositionWithRenderedCross()) {
+            this.#refreshAllPagesSigns();
+        }
+    }
+
+    placeNearCopySource(xPos, yPos) {
+        const pageLayout = this.#getPageLayout(this.signPageNumber);
+        const scale = this.currentScale * this.getBrowserZoom();
+        const maxX = Math.max(0, Math.floor(pageLayout.width / scale - this.signWidth));
+        const maxY = Math.max(0, Math.floor(pageLayout.height / scale - this.signHeight));
+        const offset = 20;
+        const sourceX = Math.min(xPos, maxX);
+        const sourceY = Math.min(yPos, maxY);
+        this.xPos = sourceX + offset;
+        this.yPos = sourceY + offset;
+        if (this.xPos > maxX && sourceX > maxX - sourceX) {
+            this.xPos = Math.max(0, sourceX - offset);
+        }
+        if (this.yPos > maxY && sourceY > maxY - sourceY) {
+            this.yPos = Math.max(0, sourceY - offset);
+        }
+        this.xPos = Math.min(this.xPos, maxX);
+        this.yPos = Math.min(this.yPos, maxY);
+        this.applyCurrentSignRequestParams();
+        this.#refreshAllPagesSigns();
+    }
+
     hideDuringInitialPlacement() {
-        this.cross?.css("visibility", "hidden");
+        setStyles(this.cross, {visibility: "hidden"});
     }
 
     showAfterInitialPlacement() {
-        this.cross?.css("visibility", "");
+        setStyles(this.cross, {visibility: ""});
     }
 
     #enableCanvas() {
-        if (this.cross.hasClass("ui-draggable")) {
-            this.cross.draggable("disable");
+        if (this.cross?.classList.contains("es-placement-draggable")) {
+            placementInteractions.drag(this.cross, "disable");
         }
-        this.canvas.show();
-        this.canvas.css({
+        setStyles(this.canvas, {display: ''});
+        setStyles(this.canvas, {
             cursor: "crosshair",
             pointerEvents: ""
         });
-        this.cross.css("background-image", "");
-        this.userSignaturePad = new UserSignaturePad("canvas_" + this.id);
-        this.userSignaturePad.signImageBase64 = $("#signImageBase64_" + this.id, 1, 2);
+        setStyles(this.cross, {backgroundImage: ""});
+        this.userSignaturePad = new UserSignaturePad("es-id-canvas_" + this.id);
+        this.userSignaturePad.signImageBase64 = document.getElementById("signImageBase64_" + this.id);
     }
 
     #disableCanvas() {
-        if(this.signType != null && this.cross.hasClass("ui-draggable")) {
-            this.cross.draggable("enable");
+        if(this.signType != null && this.cross?.classList.contains("es-placement-draggable")) {
+            placementInteractions.drag(this.cross, "enable");
         }
-        this.canvas.hide();
-        this.canvas.css({
+        setStyles(this.canvas, {display: 'none'});
+        setStyles(this.canvas, {
             backgroundImage: "",
             backgroundPosition: "",
             backgroundRepeat: "",
@@ -966,8 +1118,8 @@ export class SignRequestParams extends EventFactory {
             cursor: "",
             pointerEvents: ""
         });
-        $("#signImageBase64_" + this.id).val("");
-        this.eraseCanvasBtn?.addClass("d-none");
+        if (document.querySelector("#signImageBase64_" + this.id) != null) document.querySelector("#signImageBase64_" + this.id).value = "";
+        this.eraseCanvasBtn?.classList.add("d-none");
         if(this.userSignaturePad != null) {
             this.userSignaturePad.clear();
             this.userSignaturePad.signImageBase64 = null;
@@ -980,11 +1132,11 @@ export class SignRequestParams extends EventFactory {
     #clearCanvasSignature() {
         if (this.userSignaturePad == null) {
             this.#enableCanvas();
-        } else if (this.cross.hasClass("ui-draggable")) {
-            this.cross.draggable("disable");
+        } else if (this.cross?.classList.contains("es-placement-draggable")) {
+            placementInteractions.drag(this.cross, "disable");
         }
-        this.canvas.show();
-        this.canvas.css({
+        setStyles(this.canvas, {display: ''});
+        setStyles(this.canvas, {
             cursor: "crosshair",
             pointerEvents: ""
         });
@@ -998,7 +1150,7 @@ export class SignRequestParams extends EventFactory {
             ensureCanvasReadyForMobilePreview: () => this.#ensureCanvasReadyForMobilePreview(),
             enableDragAfterMobilePreview: () => this.#enableDragAfterMobilePreview(),
             loadSignatureImage: signImageBase64 => this.userSignaturePad.loadImage(signImageBase64),
-            showEraseButton: () => this.eraseCanvasBtn?.removeClass("d-none"),
+            showEraseButton: () => this.eraseCanvasBtn?.classList.remove("d-none"),
             hasSignatureImage: () => this.userSignaturePad != null && !!this.userSignaturePad.signImageBase64Val,
             getSignatureImageBase64: () => this.userSignaturePad.signImageBase64Val,
             changeSignImage: signImageNumber => this.changeSignImage(signImageNumber)
@@ -1018,22 +1170,22 @@ export class SignRequestParams extends EventFactory {
             this.#enableCanvas();
             return;
         }
-        if (this.cross.hasClass("ui-draggable")) {
-            this.cross.draggable("disable");
+        if (this.cross?.classList.contains("es-placement-draggable")) {
+            placementInteractions.drag(this.cross, "disable");
         }
-        this.canvas.show();
-        this.canvas.css({
+        setStyles(this.canvas, {display: ''});
+        setStyles(this.canvas, {
             cursor: "crosshair",
             pointerEvents: ""
         });
-        this.cross.css("background-image", "");
+        setStyles(this.cross, {backgroundImage: ""});
     }
 
     #enableDragAfterMobilePreview() {
-        if (this.cross.hasClass("ui-draggable")) {
-            this.cross.draggable("enable");
+        if (this.cross?.classList.contains("es-placement-draggable")) {
+            placementInteractions.drag(this.cross, "enable");
         }
-        this.canvas.css({
+        setStyles(this.canvas, {
             cursor: "move",
             pointerEvents: "none"
         });
@@ -1049,23 +1201,77 @@ export class SignRequestParams extends EventFactory {
             (navigator.msMaxTouchPoints > 0));
     }
 
-    #startMobileSignatureFlow() {
-        this.mobileSignatureFlow.start();
-    }
-
     #createTools() {
         let tools = this.#getTools()
-        tools.removeClass("d-none");
+        tools?.classList.remove("d-none");
         this.cross.prepend(tools);
         this.tools = tools;
     }
 
-    #createBorder() {
-        let border = "<div id='border_" + this.id + "' class='static-border' style='width: 100%; height: 100%;'>" +
+    #attachPrefill(textarea) {
+        document.getElementById('es-sign-textpart-prefill-' + this.id)?.remove();
+        if ((this.isSign && (this.hasForcedSignatureParams || this.isShare || this.text != null))
+                || textarea.readOnly || textarea.matches(':disabled')) {
+            return;
+        }
+        const prefill = createPrefillSelect(textarea.id, this.id, () => {
+            if (this.locked || textarea.readOnly || textarea.matches(':disabled')
+                    || (this.isSign && (this.hasForcedSignatureParams || this.isShare || this.text != null))) {
+                return false;
+            }
+            if (this.textareaPart === textarea) {
+                if (this.cross?.classList.contains('es-placement-draggable')) placementInteractions.drag(this.cross, 'disable');
+                setStyles(this.textareaPart, {pointerEvents: 'auto'});
+            }
+        });
+        if (prefill) {
+            prefill.classList.add('es-cross-tools', 'position-absolute', 'border-0');
+            prefill.dataset.prefillTarget = textarea.id;
+            this.cross.append(prefill);
+            const sync = () => this.#syncPrefillView();
+            const syncAfterBlur = () => window.setTimeout(sync, 0);
+            textarea.addEventListener('focus', sync, {signal: this.abortController.signal});
+            textarea.addEventListener('blur', syncAfterBlur, {signal: this.abortController.signal});
+            prefill.addEventListener('focusin', sync, {signal: this.abortController.signal});
+            prefill.addEventListener('focusout', syncAfterBlur, {signal: this.abortController.signal});
+            const select = document.getElementById(prefill.id + '-select');
+            textarea.addEventListener('keydown', event => {
+                if (event.key === 'Tab' && !event.shiftKey && !select.disabled && !prefill.classList.contains('d-none')) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    select.focus();
+                }
+            }, {signal: this.abortController.signal});
+            select.addEventListener('keydown', event => {
+                if (event.key === 'Tab' && event.shiftKey) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    textarea.focus();
+                }
+            }, {signal: this.abortController.signal});
+            this.#syncPrefillView();
+        }
+    }
 
-            "</div>"
-        this.cross.prepend(border);
-        this.border = $("#border_" + this.id);
+    #syncPrefillView() {
+        const prefill = document.getElementById('es-sign-textpart-prefill-' + this.id);
+        if (!prefill) return;
+        const textarea = document.getElementById(prefill.dataset.prefillTarget);
+        const isTextPart = this.textareaPart === textarea;
+        const focused = document.activeElement === textarea || prefill.contains(document.activeElement);
+        const visible = textarea != null && focused && !this.locked && !textarea.readOnly && !textarea.matches(':disabled')
+                && textarea.style.display !== 'none' && (isTextPart || (this.addExtra && this.isExtraText));
+        prefill.classList.toggle('d-none', !visible);
+        if (!visible) return;
+        const fieldRect = textarea.getBoundingClientRect();
+        const cross = this.cross;
+        const crossRect = cross.getBoundingClientRect();
+        const scaleX = crossRect.width / cross.offsetWidth || 1;
+        const scaleY = crossRect.height / cross.offsetHeight || 1;
+        prefill.style.left = (fieldRect.left - crossRect.left) / scaleX + 'px';
+        prefill.style.top = (fieldRect.bottom - crossRect.top) / scaleY + 'px';
+        prefill.style.bottom = 'auto';
+        prefill.style.width = fieldRect.width / scaleX + 'px';
     }
 
     #restoreUserParams() {
@@ -1109,20 +1315,79 @@ export class SignRequestParams extends EventFactory {
                 this.addImage = true;
                 this.#toggleImage();
             } else {
-                let signImageBtn = $("#signImage_" + this.id);
+                let signImageBtn = document.querySelector("#es-id-sign-image_" + this.id);
                 if(!this.addImage) {
-                    signImageBtn.addClass("btn-outline-dark");
+                    signImageBtn?.classList.add("btn-outline-dark");
                 }
                 if(!this.addExtra) {
-                    signImageBtn.attr("disabled", true);
+                    signImageBtn?.toggleAttribute("disabled", true);
                 }
             }
         } else {
             if(!this.addExtra) {
-                $("#signImage_" + this.id).attr("disabled", true);
+                document.querySelector("#es-id-sign-image_" + this.id)?.toggleAttribute("disabled", true);
             }
         }
         this.#syncExtraLayoutButtons();
+    }
+
+    static resolveVisaSignatureParams(signatureUiConfig, restoredSignRequestParams = null) {
+        const params = restoredSignRequestParams ?? signatureUiConfig?.visaSignatureParams;
+        if (params == null) {
+            return null;
+        }
+        return {
+            ...params,
+            extraText: params.extraText ?? "",
+            textPart: null
+        };
+    }
+
+    #applyVisaSignatureParams(params) {
+        if (params == null) {
+            return;
+        }
+        // Keep the image enabled while updating the extra controls.
+        if (!this.addImage) {
+            this.#toggleImage();
+        }
+        if (!this.addExtra) {
+            this.#toggleExtra();
+        }
+        if (params.extraType != null && params.extraType !== this.extraType) {
+            this.#toggleType();
+        }
+        if (params.extraName != null && params.extraName !== this.extraName) {
+            this.#toggleName();
+        }
+        if (params.extraDate != null && params.extraDate !== this.extraDate) {
+            this.#toggleDate();
+        }
+        this.savedText = params.extraText;
+        if (params.isExtraText != null && params.isExtraText !== this.isExtraText) {
+            this.#toggleText();
+        }
+        if (params.addImage != null && params.addImage !== this.addImage) {
+            this.#toggleImage();
+        }
+        if (params.extraOnTop != null) {
+            this.#setExtraLayout(params.extraOnTop);
+        }
+        if (params.addExtra != null && params.addExtra !== this.addExtra) {
+            this.#toggleExtra();
+        }
+        if (params.addWatermark != null && params.addWatermark !== this.addWatermark) {
+            this.#toggleWatermark();
+        }
+        if (params.allPages != null && params.allPages !== this.allPages) {
+            this.#toggleAllPages();
+        }
+        this.signImageNumber = params.signImageNumber ?? this.signImageNumber;
+        this.textPart = null;
+        this.extraText = this.isExtraText ? params.extraText : "";
+        if (this.textareaExtra != null) this.textareaExtra.value = this.extraText;
+        this.#refreshExtraDiv();
+        this.#updateSize();
     }
 
     #applyExplicitModelUiState(explicitModelUiState) {
@@ -1160,8 +1425,39 @@ export class SignRequestParams extends EventFactory {
             }
         }
 
-        if (explicitModelUiState.addImage === false && this.addExtra && this.addImage) {
-            this.addImage = true;
+        if (explicitModelUiState.addImage !== this.addImage && this.addExtra) {
+            this.#toggleImage();
+        }
+        this.#syncExtraLayoutButtons();
+    }
+
+    #applyRestoredModelUiState(explicitModelUiState) {
+        if (explicitModelUiState == null || !this.isSign || this.isVisa) {
+            return;
+        }
+        if (explicitModelUiState.addWatermark !== this.addWatermark) {
+            this.#toggleWatermark();
+        }
+        if (explicitModelUiState.addExtra !== this.addExtra) {
+            this.#toggleExtra();
+        }
+        if (explicitModelUiState.addExtra) {
+            this.#setExtraLayout(explicitModelUiState.extraOnTop);
+            if (explicitModelUiState.extraType !== this.extraType) {
+                this.#toggleType();
+            }
+            if (explicitModelUiState.extraName !== this.extraName) {
+                this.#toggleName();
+            }
+            if (explicitModelUiState.extraDate !== this.extraDate) {
+                this.#toggleDate();
+            }
+            this.savedText = explicitModelUiState.extraText;
+            if ((explicitModelUiState.extraText !== "") !== this.isExtraText) {
+                this.#toggleText();
+            }
+        }
+        if (explicitModelUiState.addImage !== this.addImage && this.addExtra) {
             this.#toggleImage();
         }
         this.#syncExtraLayoutButtons();
@@ -1174,11 +1470,11 @@ export class SignRequestParams extends EventFactory {
         }
 
         if (this.extraOnTop) {
-            this.divExtra.addClass("div-extra-top");
-            this.divExtra.removeClass("div-extra-right");
+            this.divExtra?.classList.add("es-div-extra-top");
+            this.divExtra?.classList.remove("es-div-extra-right");
         } else {
-            this.divExtra.addClass("div-extra-right");
-            this.divExtra.removeClass("div-extra-top");
+            this.divExtra?.classList.add("es-div-extra-right");
+            this.divExtra?.classList.remove("es-div-extra-top");
         }
 
         this.#refreshExtraDiv();
@@ -1195,26 +1491,30 @@ export class SignRequestParams extends EventFactory {
 
     #madeCrossDraggable() {
         let self = this;
-        this.cross.draggable({
-            containment: "#pdf",
-            cancel: "button, input, textarea, select, option, .cross-tools, .extra-tools",
-            snap: ".pdf-page",
+        placementInteractions.drag(this.cross, {
+            containment: "#es-id-pdf",
+            cancel: "button, input, textarea, select, option, .es-cross-tools, .es-extra-tools, .es-placement-resizable-handle",
+            snap: ".es-pdf-page",
             snapMode: "inner",
             snapTolerance: 10 / this.getBrowserZoom(),
             refreshPositions:true,
             scroll: true,
             start: function() {
+                if (self.textareaPart != null) {
+                    self.#textDragged = true;
+                    self.textareaPart.blur();
+                }
                 self.setSlotDeleteButtonsEnabled(false);
                 self.detachFromCurrentSignSpace();
             },
             drag: function() {
                 if(self.firstLaunch) {
                     self.firstLaunch = false;
-                    self.cross.css("background-color", "var(--color-rgba-248-249-250-09)");
+                    setStyles(self.cross, {backgroundColor: "var(--color-rgba-248-249-250-09)"});
                 }
-                self.tools.addClass("d-none");
+                self.tools?.classList.add("d-none");
                 if (self.signImages === SPECIAL_SIGN_IMAGE_NUMBERS.SPOT) {
-                    const dragRect = self.cross[0]?.getBoundingClientRect?.();
+                    const dragRect = self.cross?.getBoundingClientRect?.();
                     if (dragRect != null) {
                         self.#refreshPageAttributeFromRect(dragRect);
                         self.#updatePlacementState(dragRect);
@@ -1229,23 +1529,25 @@ export class SignRequestParams extends EventFactory {
 
     #dragStop(event, ui, { keepCrossFocus = false } = {}) {
         this.setSlotDeleteButtonsEnabled(true);
-        const dragRect = this.cross[0].getBoundingClientRect();
-        this.#refreshPageAttributeFromRect(dragRect);
-        this.#updatePlacementState(dragRect);
-        this.tools.removeClass("d-none");
-        if($(event.originalEvent.target).attr("id") != null && $("#border_" + $(event.originalEvent.target).attr("id").split("_")[1]).hasClass("cross-warning") && this.firstCrossAlert) {
-            this.firstCrossAlert = false;
-            bootbox.alert("Attention votre signature superpose un autre élément du document cela pourrait nuire à sa lecture. Vous pourrez tout de même la valider même si elle est de couleur orange", null);
+        if (this.signSpace == null) {
+            const dragRect = this.cross.getBoundingClientRect();
+            this.#refreshPageAttributeFromRect(dragRect);
+            this.#afterDropRefresh(ui);
+            this.#updatePlacementState(this.cross.getBoundingClientRect());
         }
-        this.#afterDropRefresh(ui);
+        this.tools?.classList.remove("d-none");
+        if(this.cross?.classList.contains("es-cross-warning") && this.firstCrossAlert) {
+            this.firstCrossAlert = false;
+            esupDialog.alert({dialogType: 'warning', message: globalThis.esupMessage('dialog.message.signatureOverlap')});
+        }
         this.#refreshToolsPosition();
         this.#syncSpotSaveState();
         if(this.signImages !== SPECIAL_SIGN_IMAGE_NUMBERS.SPOT) {
-            let signLaunchButton = $("#signLaunchButton");
-            if(signLaunchButton.length) {
-                signLaunchButton.addClass("pulse-success");
+            let signLaunchButton = document.querySelector("#es-id-signature-panel-submit");
+            if(signLaunchButton != null) {
+                signLaunchButton?.classList.add("pulse-success");
                 if (!keepCrossFocus) {
-                    signLaunchButton.focus();
+                    signLaunchButton?.focus();
                 }
             }
         }
@@ -1256,13 +1558,14 @@ export class SignRequestParams extends EventFactory {
                 this.#refreshToolsPosition();
             });
         }
+        this.fireEvent("dragStop", [this]);
     }
 
     #updatePlacementState(dragRect) {
         this.inside = false;
-        const pages = $(".pdf-page");
+        const pages = document.querySelectorAll(".es-pdf-page");
         const epsilon = 1;
-        pages.each((_, pageElement) => {
+        pages.forEach((pageElement) => {
             const pageRect = pageElement.getBoundingClientRect();
             if (
                 dragRect.left >= pageRect.left - epsilon &&
@@ -1282,13 +1585,13 @@ export class SignRequestParams extends EventFactory {
     }
 
     #refreshTextOverflowState() {
-        const textRect = this.cross[0]?.getBoundingClientRect?.();
+        const textRect = this.cross?.getBoundingClientRect?.();
         if (textRect == null) {
             return;
         }
         this.inside = false;
-        const epsilon = 1;
-        $(".pdf-page").each((_, pageElement) => {
+        const epsilon = 0;
+        document.querySelectorAll(".es-pdf-page").forEach((pageElement) => {
             const pageRect = pageElement.getBoundingClientRect();
             if (
                 textRect.left >= pageRect.left - epsilon &&
@@ -1300,68 +1603,92 @@ export class SignRequestParams extends EventFactory {
             }
         });
         this.#computeBgColor();
-        const signActionButtons = $("#signActionButtons button");
-        signActionButtons.prop("disabled", !this.inside);
-        signActionButtons.toggleClass("btn-success", this.inside);
-        signActionButtons.toggleClass("btn-secondary", !this.inside);
-        $("#signActionButtons").attr("aria-busy", !this.inside ? "true" : "false");
+        const signActionButtons = document.querySelectorAll("#es-id-sign-action-buttons button");
+        signActionButtons.forEach(element => { element?.toggleAttribute("disabled", Boolean(!this.inside)); });
+        signActionButtons.forEach(element => { element?.classList.toggle("btn-success", this.inside); });
+        signActionButtons.forEach(element => { element?.classList.toggle("btn-secondary", !this.inside); });
+        document.querySelector("#es-id-sign-action-buttons")?.setAttribute("aria-busy", !this.inside ? "true" : "false");
     }
 
     #refreshToolsPosition() {
+        this.#syncPrefillView();
         const tools = this.signImages === SPECIAL_SIGN_IMAGE_NUMBERS.SPOT
-            ? $("#spot-tools_" + this.id)
+            ? document.querySelector("#es-id-spot-tools_" + this.id)
             : this.tools;
-        if (tools == null || !tools.length || this.cross == null || !this.cross.length) {
+        if (tools == null || this.cross == null) {
             return;
         }
-        const crossRect = this.cross.get(0)?.getBoundingClientRect?.();
+        const crossRect = this.cross?.getBoundingClientRect?.();
         if (crossRect == null) {
             return;
         }
         this.#refreshPageAttributeFromRect(crossRect);
-        const pageRect = $("#page_" + this.signPageNumber).get(0)?.getBoundingClientRect?.();
+        const pageRect = document.querySelector("#es-id-page_" + this.signPageNumber)?.getBoundingClientRect?.();
         const pageTop = pageRect?.top ?? null;
-        const topOffset = -46;
-        if (pageTop != null && crossRect.top + topOffset < pageTop) {
-            tools.css({
-                top: Math.round(this.cross.outerHeight() + 2) + "px",
+        const toolsHeight = layoutSize(tools, 'height', true);
+        const toolsSpacing = 8;
+        const toolsOffset = `calc(100% + ${toolsSpacing}px)`;
+        if (pageTop != null && crossRect.top - toolsHeight - toolsSpacing < pageTop) {
+            setStyles(tools, {
+                top: toolsOffset,
                 bottom: "auto",
                 "z-index": 1031
             });
             return;
         }
-        tools.css({
-            top: topOffset + "px",
-            bottom: "auto",
+        setStyles(tools, {
+            top: "auto",
+            bottom: toolsOffset,
             "z-index": 1031
         });
     }
 
     #computeBgColor() {
         if (!this.inside) {
-            this.cross.css("background-color", "var(--color-rgba-255-151-151-05)");
+            setStyles(this.cross, {backgroundColor: "var(--color-rgba-255-151-151-05)"});
             return;
         }
-        if(this.signSpace != null && this.signSpace.ready) {
-            this.cross.css("background-color", "var(--color-rgba-220-250-220-08)");
+        if(this.signSpace != null && this.ready) {
+            setStyles(this.cross, {backgroundColor: "var(--color-rgba-220-250-220-08)"});
         } else {
-            this.cross.css("background-color", "var(--color-rgba-255-255-255-09)");
+            if(this.signImageNumber < 0) {
+                setStyles(this.cross, {backgroundColor: "transparent"});
+            } else {
+                setStyles(this.cross, {backgroundColor: "var(--color-rgba-255-255-255-09)"});
+            }
         }
     }
 
     #enableCrossResizable() {
-        if(!this.dropped && this.cross != null && (this.cross.data("ui-resizable") || this.cross.data("resizable"))) {
-            this.cross.resizable("enable");
+        if(!this.dropped && this.cross != null && (this.cross.classList.contains("es-placement-resizable"))) {
+            placementInteractions.resize(this.cross, "enable");
         }
     }
 
     #madeCrossResizable() {
         let self = this;
-        this.cross.resizable({
-            handles: "n, e, s, w, ne, se, sw, nw",
-            aspectRatio: true,
-            containment: "#pdf",
+        const horizontalOnly = this.signImageNumber === -4;
+        const vectorAnnotation = this.signImageNumber >= -4 && this.signImageNumber <= -1;
+        if (vectorAnnotation) {
+            this.cross?.classList.add("es-cross-vector-annotation");
+        }
+        let handles = "n, e, s, w, ne, se, sw, nw";
+        if (horizontalOnly) {
+            handles = "e, w";
+            this.cross?.classList.add("es-cross-horizontal-resize");
+        }
+        placementInteractions.resize(this.cross, {
+            handles,
+            aspectRatio: !horizontalOnly,
+            containment: "#es-id-pdf",
             start: function(event, ui) {
+                if (vectorAnnotation) {
+                    const minimumSize = Math.max(1, 8 * self.currentScale);
+                    placementInteractions.resize(self.cross, "option", "minWidth", minimumSize);
+                    if (!horizontalOnly) {
+                        placementInteractions.resize(self.cross, "option", "minHeight", minimumSize);
+                    }
+                }
                 window.__isResizingCross = true;
                 // Sauvegarder la position initiale
                 self.initialPosition = {
@@ -1375,10 +1702,34 @@ export class SignRequestParams extends EventFactory {
                 };
             },
             resize: function(event, ui) {
+                if (horizontalOnly) {
+                    const pageLayout = self.#getPageLayout(self.signPageNumber);
+                    if (pageLayout.width > 0) {
+                        const originalLeft = ui.originalPosition.left;
+                        const originalRight = originalLeft + ui.originalSize.width;
+                        if (ui.position.left !== originalLeft) {
+                            ui.position.left = Math.max(pageLayout.left, ui.position.left);
+                            ui.size.width = originalRight - ui.position.left;
+                        } else {
+                            const pageRight = pageLayout.left + pageLayout.width;
+                            ui.size.width = Math.min(ui.size.width, Math.max(ui.originalSize.width, pageRight - originalLeft));
+                        }
+                    }
+                    ui.size.height = ui.originalSize.height;
+                    ui.position.top = ui.originalPosition.top;
+                    self.signWidth = ui.size.width / self.currentScale;
+                    self.originalWidth = self.signWidth / self.signScale;
+                    self.#renderVectorAnnotation();
+                    return;
+                }
                 let maxWidth = ((self.originalWidth + self.extraWidth / self.signScale) * 1.5 * self.currentScale);
                 let maxHeight = ((self.originalHeight + self.extraHeight / self.signScale) * 1.5 * self.currentScale);
-                let minWidth = ((self.originalWidth + self.extraWidth / self.signScale) * .3 * self.currentScale);
-                let minHeight = ((self.originalHeight + self.extraHeight / self.signScale) * .3 * self.currentScale);
+                let minWidth = 0;
+                let minHeight = 0;
+                if (!vectorAnnotation) {
+                    minWidth = ((self.originalWidth + self.extraWidth / self.signScale) * .3 * self.currentScale);
+                    minHeight = ((self.originalHeight + self.extraHeight / self.signScale) * .3 * self.currentScale);
+                }
 
                 // Sauvegarder les valeurs originales avant correction
                 let originalWidth = ui.size.width;
@@ -1425,15 +1776,16 @@ export class SignRequestParams extends EventFactory {
                 if(self.textareaPart != null) {
                     self.signScale = self.#getNewScale(ui);
                     self.#resizeText();
-                    self.signWidth = parseInt(self.textareaPart.css("width")) / self.currentScale;
+                    self.signWidth = parseInt(getComputedStyle(self.textareaPart).getPropertyValue("width")) / self.currentScale;
                     self.extraWidth = self.extraWidth / self.signScale;
-                    self.canvas.css("width", (self.signWidth * self.currentScale * self.signScale));
-                    self.canvas.css("height", (self.signHeight * self.currentScale * self.signScale));
+                    setStyles(self.canvas, {width: self.signWidth * self.currentScale * self.signScale});
+                    setStyles(self.canvas, {height: self.signHeight * self.currentScale * self.signScale});
                 } else {
                     self.resize(ui);
                 }
                 if (self.signImages === SPECIAL_SIGN_IMAGE_NUMBERS.SPOT) {
-                    const dragRect = self.cross[0]?.getBoundingClientRect?.();
+                    self.#updateSpotFontSize(ui.size.height);
+                    const dragRect = self.cross?.getBoundingClientRect?.();
                     if (dragRect != null) {
                         self.#refreshPageAttributeFromRect(dragRect);
                         self.#updatePlacementState(dragRect);
@@ -1441,9 +1793,11 @@ export class SignRequestParams extends EventFactory {
                 }
             },
             stop: function(event, ui) {
-                self.signScale = self.#getNewScale(ui);
+                if (!horizontalOnly) {
+                    self.signScale = self.#getNewScale(ui);
+                }
                 if(self.signImageNumber >= 0) {
-                    localStorage.setItem("zoom", self.signScale);
+                    self.#saveLocalPreference("zoom", self.signScale);
                 }
                 self.#afterDropRefresh(ui);
                 const dragRect = this.getBoundingClientRect();
@@ -1456,42 +1810,58 @@ export class SignRequestParams extends EventFactory {
     }
 
     #afterDropRefresh(ui) {
-        this.signPageNumber = parseInt(this.cross.attr("page"), 10) || this.signPageNumber;
+        this.signPageNumber = parseInt(this.cross?.getAttribute("page"), 10) || this.signPageNumber;
         const pageLayout = this.#getPageLayout(this.signPageNumber);
         const scaleFactor = this.currentScale * this.getBrowserZoom();
-        const currentLeft = parseInt(this.cross.css("left"), 10);
-        const currentTop = parseInt(this.cross.css("top"), 10);
-        const absoluteLeft = Number.isFinite(currentLeft) ? currentLeft : ui.position.left;
-        const absoluteTop = Number.isFinite(currentTop) ? currentTop : ui.position.top;
-        const renderedWidth = this.cross.outerWidth() || Math.round(this.signWidth * scaleFactor);
-        const renderedHeight = this.cross.outerHeight() || Math.round(this.signHeight * scaleFactor);
+        const currentLeft = parseFloat(getComputedStyle(this.cross).getPropertyValue("left"));
+        const currentTop = parseFloat(getComputedStyle(this.cross).getPropertyValue("top"));
+        let absoluteLeft = ui.position.left;
+        let absoluteTop = ui.position.top;
+        if (Number.isFinite(currentLeft)) {
+            absoluteLeft = currentLeft;
+        }
+        if (Number.isFinite(currentTop)) {
+            absoluteTop = currentTop;
+        }
+        const renderedWidth = layoutSize(this.cross, 'width', true) || Math.round(this.signWidth * scaleFactor);
+        const renderedHeight = layoutSize(this.cross, 'height', true) || Math.round(this.signHeight * scaleFactor);
         const snapMargin = Math.round(10 / this.getBrowserZoom());
-        const pageMaxX = Math.round((pageLayout.width - renderedWidth) / scaleFactor);
-        const pageMaxY = Math.round((pageLayout.height - renderedHeight) / scaleFactor);
-        const rawX = Math.round((absoluteLeft - pageLayout.left) / scaleFactor);
-        const rawY = Math.round((absoluteTop - pageLayout.top) / scaleFactor);
-        const snappedX = rawX <= snapMargin ? 0 : (pageMaxX - rawX <= snapMargin ? pageMaxX : rawX);
-        const snappedY = rawY <= snapMargin ? 0 : (pageMaxY - rawY <= snapMargin ? pageMaxY : rawY);
+        const pageMaxX = Math.floor((pageLayout.width - renderedWidth) / scaleFactor);
+        const pageMaxY = Math.floor((pageLayout.height - renderedHeight) / scaleFactor);
+        let snappedX = Math.round((absoluteLeft - pageLayout.left) / scaleFactor);
+        let snappedY = Math.round((absoluteTop - pageLayout.top) / scaleFactor);
+        if (snappedX <= snapMargin) {
+            snappedX = 0;
+        } else if (pageMaxX - snappedX <= snapMargin) {
+            snappedX = pageMaxX;
+        }
+        if (snappedY <= snapMargin) {
+            snappedY = 0;
+        } else if (pageMaxY - snappedY <= snapMargin) {
+            snappedY = pageMaxY;
+        }
         this.xPos = Math.max(0, Math.min(snappedX, pageMaxX));
         this.yPos = Math.max(0, Math.min(snappedY, pageMaxY));
-        console.log("x : " + this.xPos + ", y : " + this.yPos + ", page : " + this.signPageNumber);
-        if(this.textareaPart != null) {
+        setStyles(this.cross, {
+            left: pageLayout.left + this.xPos * scaleFactor,
+            top: pageLayout.top + this.yPos * scaleFactor
+        });
+        if (this.textareaPart != null) {
             this.#resizeText();
         }
         this.#refreshAllPagesSigns();
     }
 
-
     synchronizePositionWithRenderedCross() {
-        if (this.cross == null || !this.cross.length || this.signSpace != null) {
+        if (this.cross == null || this.signSpace != null) {
             return false;
         }
-        const renderedRect = this.cross.get(0)?.getBoundingClientRect?.();
+        const renderedRect = this.cross?.getBoundingClientRect?.();
         if (renderedRect == null) {
             return false;
         }
-        const left = parseInt(this.cross.css("left"), 10);
-        const top = parseInt(this.cross.css("top"), 10);
+        const left = parseFloat(getComputedStyle(this.cross).getPropertyValue("left"));
+        const top = parseFloat(getComputedStyle(this.cross).getPropertyValue("top"));
         this.#refreshPageAttributeFromRect(renderedRect);
         this.#afterDropRefresh({
             position: {
@@ -1508,37 +1878,27 @@ export class SignRequestParams extends EventFactory {
         }
     }
 
-    #updateSignSpaceFontSize(signSpaceDiv) {
-        const renderedHeight = parseInt(signSpaceDiv.css("height"), 10);
-        if (!Number.isFinite(renderedHeight)) {
-            return;
-        }
-        signSpaceDiv.css("font-size", Math.round(renderedHeight * 0.15) + "px");
-        signSpaceDiv.find(".sign-icon").css("font-size", Math.round(renderedHeight * 0.45) + "px");
-    }
-
     #resetSignSpace(signSpace = this.signSpace) {
         if (signSpace == null) {
             return;
         }
-        signSpace.removeData("locked");
-        signSpace.removeClass("sign-space-disabled ui-state-disabled sign-field-dropped");
-        signSpace.addClass("sign-field");
-        signSpace.css("pointer-events", "auto");
-        if (signSpace.hasClass("ui-droppable")) {
+        delete signSpace.dataset.locked;
+        signSpace?.classList.remove("sign-space-disabled", "es-sign-field-dropped");
+        signSpace?.classList.add("es-sign-field");
+        setStyles(signSpace, {pointerEvents: "auto"});
+        if (signSpace?.classList.contains("es-placement-droppable")) {
             try {
-                signSpace.droppable("enable");
+                placementInteractions.drop(signSpace, "enable");
             } catch (error) {
             }
         }
-        signSpace.children(".sign-content").remove();
-        signSpace.children(".slot-delete-btn").show();
-        signSpace.append("<div class='sign-content'><span class='sign-icon fi fi-rr-add'></span><span class='sign-text text-uppercase'>Votre signature ici</span></div>");
-        this.#updateSignSpaceFontSize(signSpace);
+        signSpace.querySelectorAll(":scope > .es-sign-content").forEach(element => element.remove());
+        signSpace.querySelectorAll(":scope > .es-slot-delete-btn").forEach(element => element.style.display = "");
+        signSpace.append(cloneTemplate('es-id-sign-space-own-template'));
     }
 
     setSlotDeleteButtonsEnabled(enabled) {
-        $(".slot-delete-btn").css("pointer-events", enabled ? "auto" : "none");
+        document.querySelectorAll(".es-slot-delete-btn").forEach(element => { setStyles(element, {pointerEvents: enabled ? "auto" : "none"}); });
     }
 
     detachFromCurrentSignSpace() {
@@ -1546,7 +1906,7 @@ export class SignRequestParams extends EventFactory {
             return null;
         }
         const currentSignSpace = this.signSpace;
-        const slotIndex = parseInt(currentSignSpace.attr("id")?.split("_")[1], 10);
+        const slotIndex = parseInt(currentSignSpace?.getAttribute("id")?.match(/^es-id-sign-space_(\d+)$/)?.[1], 10);
         this.ready = false;
         this.dropped = false;
         this.#resetSignSpace(currentSignSpace);
@@ -1557,15 +1917,15 @@ export class SignRequestParams extends EventFactory {
     }
 
     #deleteSign() {
-        this.resetMobileSignatureFlow({clearToken: true});
+        this.destroy();
         MobileSignatureFlow.clearActiveFlow(this.mobileSignatureFlow);
         this.setSlotDeleteButtonsEnabled(true);
         this.#deleteAllPagesSigns();
-        this.cross.attr("remove", "true");
+        this.cross?.setAttribute("remove", "true");
         this.cross.remove();
-        const signSpaceId = this.signSpace?.attr("id")?.split("_")[1] ?? null;
+        const signSpaceId = this.signSpace?.getAttribute("id")?.match(/^es-id-sign-space_(\d+)$/)?.[1] ?? null;
         this.fireEvent("delete", [signSpaceId]);
-        $('#insert-btn').removeAttr('disabled');
+        document.querySelector('#insert-btn')?.removeAttribute('disabled');
         if (this.signSpace != null) {
             this.ready = false;
             this.#resetSignSpace();
@@ -1577,21 +1937,25 @@ export class SignRequestParams extends EventFactory {
         this.#deleteSign();
     }
 
+    destroy() {
+        if (this.abortController.signal.aborted) return;
+        this.abortController.abort();
+        this.#deactivateKeyboardPlacement();
+        this.userSignaturePad?.destroy();
+        this.resetMobileSignatureFlow({clearToken: true, force: true});
+        if (this.cross != null) {
+            placementInteractions.drag(this.cross, 'destroy');
+            placementInteractions.resize(this.cross, 'destroy');
+        }
+    }
+
     #getTools() {
         let self = this;
-        let tools = $("#crossTools_x").clone();
-        tools.attr("id", tools.attr("id").split("_")[0] + "_" + self.id);
-        tools.children().each(function () {
-            $(this).attr("id", $(this).attr("id").split("_")[0] + "_" + self.id);
-        });
-        tools.children().children().each(function () {
-            if($(this).attr("id")) {
-                if($(this).attr('id').split("_")[0] === "textExtra") {
-                    $(this).remove();
-                } else {
-                    $(this).attr("id", $(this).attr("id").split("_")[0] + "_" + self.id);
-                }
-            }
+        let tools = document.querySelector("#es-id-cross-tools_x")?.cloneNode(true);
+        tools?.setAttribute("id", tools?.getAttribute("id").replace(/_x$/, "_" + self.id));
+        tools.querySelectorAll("[id]").forEach(element => {
+            if (element.id === "es-id-text-extra_x") element.remove();
+            else element.id = element.id.replace(/_x$/, "_" + self.id);
         });
         return tools;
     }
@@ -1609,12 +1973,41 @@ export class SignRequestParams extends EventFactory {
             return true;
         }
 
+        if (!this.cross.contains(activeElement) && !this.tools.contains(activeElement)) {
+            return true;
+        }
+
+        if (e.key === "Escape" && !activeElement?.closest(".modal.show")) {
+            e.preventDefault();
+            e.stopPropagation();
+            this.lock();
+            focusSignatureSubmit();
+            return false;
+        }
+
+        if (e.key === "Tab" && !e.shiftKey && activeElement === this.cross) {
+            const firstTool = Array.from(this.tools.querySelectorAll("button:enabled")).find(button => button.getClientRects().length > 0);
+            if (firstTool != null) {
+                e.preventDefault();
+                firstTool.focus();
+                return false;
+            }
+        }
+
         if (
             activeTagName === "INPUT"
             || activeTagName === "TEXTAREA"
             || activeTagName === "SELECT"
             || activeElement?.isContentEditable === true
         ) {
+            return true;
+        }
+
+        if (this.handleClipboardKeydown(e)) {
+            return false;
+        }
+
+        if (activeElement !== this.cross) {
             return true;
         }
 
@@ -1625,14 +2018,17 @@ export class SignRequestParams extends EventFactory {
         ) {
             this.#deleteSign();
         }
+        if (!["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"].includes(e.key)) {
+            return true;
+        }
         if(this.#isKeyboardPlacementActive()) {
             let position,
                 draggable = this.cross,
-                container = $('#pdf');
+                container = document.querySelector('#es-id-pdf');
 
             const distance = e.ctrlKey ? 50 : 2;
 
-            position = draggable.position();
+            position = layoutPosition(draggable);
 
             switch (e.keyCode) {
                 case 37:
@@ -1653,12 +2049,15 @@ export class SignRequestParams extends EventFactory {
             if (
                 position.left >= 0 &&
                 position.top >= 0 &&
-                position.left + draggable.width() <= container.width() &&
-                position.top + draggable.height() <= container.height()
+                position.left + layoutSize(draggable, 'width', false) <= layoutSize(container, 'width', false) &&
+                position.top + layoutSize(draggable, 'height', false) <= layoutSize(container, 'height', false)
             ) {
-                draggable.css(position);
+                if (this.textareaPart != null) {
+                    this.#constrainTextPosition({position});
+                }
+                setStyles(draggable, position);
 
-                const rect = draggable[0].getBoundingClientRect();
+                const rect = draggable.getBoundingClientRect();
                 const margin = 100;
                 const scrollStep = distance;
                 const workspace = this.#getScrollContainer();
@@ -1684,13 +2083,31 @@ export class SignRequestParams extends EventFactory {
         }
     }
 
+    handleClipboardKeydown(e) {
+        const activeElement = document.activeElement;
+        const key = e.key?.toLowerCase();
+        if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.repeat
+                || key !== "c"
+                || activeElement?.closest("input, textarea, select, [contenteditable], .modal")
+                || (!this.cross?.contains(activeElement) && !this.tools?.contains(activeElement))
+                || window.getSelection()?.toString()) {
+            return false;
+        }
+        const request = {handled: false};
+        this.fireEvent("clipboard", [request]);
+        if (request.handled) {
+            e.preventDefault();
+        }
+        return request.handled;
+    }
+
     #unlock() {
-        this.cross.css("z-index", activePlacementZIndex);
-        this.cross.removeClass("hide-handles");
+        this.locked = false;
+        this.cross?.classList.remove("es-resize-locked");
         this.#refreshToolsPosition();
-        this.tools.removeClass("d-none");
+        this.tools?.classList.remove("d-none");
         if(this.textareaExtra != null) {
-            this.textareaExtra.removeClass("sign-textarea-lock");
+            this.textareaExtra?.classList.remove("es-sign-textarea-lock");
         }
         this.#activateKeyboardPlacement();
         this.#computeBgColor();
@@ -1735,9 +2152,17 @@ export class SignRequestParams extends EventFactory {
         this.#cycleSignImage(-1);
     }
 
-    initParaph() {
+    initParaph(restore = false) {
         this.ready = false;
         this.isSign = false;
+        if(restore) {
+            this.#toggleMinimalTools();
+            this.#deleteAllPagesSigns();
+            this.syncExtraLayoutFromState();
+            this.applyCurrentSignRequestParams();
+            this.#refreshAllPagesSigns();
+            return;
+        }
         this.addWatermark = true;
         this.#toggleWatermark();
         this.addExtra = true;
@@ -1765,17 +2190,20 @@ export class SignRequestParams extends EventFactory {
     }
 
     positionBottomRightFirstPage() {
-        const targetPageNumber = 1;
+        this.positionBottomRight(1);
+    }
+
+    positionBottomRight(targetPageNumber) {
         const pageLayout = this.#getPageLayout(targetPageNumber);
         const scaleFactor = this.currentScale * this.getBrowserZoom();
         const pageWidth = Math.round((pageLayout.width || 0) / scaleFactor);
         const pageHeight = Math.round((pageLayout.height || 0) / scaleFactor);
         this.signPageNumber = targetPageNumber;
-        this.cross.attr("page", targetPageNumber);
+        this.cross?.setAttribute("page", targetPageNumber);
         this.xPos = Math.max(0, pageWidth - this.signWidth - 1);
         this.yPos = Math.max(0, pageHeight - this.signHeight - 1);
         this.applyCurrentSignRequestParams();
-        const dragRect = this.cross[0]?.getBoundingClientRect?.();
+        const dragRect = this.cross?.getBoundingClientRect?.();
         if (dragRect != null) {
             this.#updatePlacementState(dragRect);
         }
@@ -1792,83 +2220,68 @@ export class SignRequestParams extends EventFactory {
             }
             this.signWidth = Math.round(this.originalWidth * this.signScale) + this.extraWidth;
             this.signHeight = Math.round(this.originalHeight * this.signScale) + this.extraHeight;
-            this.cross.css('width', (this.signWidth * this.currentScale));
-            this.cross.css('height', (this.signHeight * this.currentScale));
-            this.canvas.css("width", ((this.signWidth - this.extraWidth - this.padMargin) * this.currentScale));
-            this.canvas.css("height", ((this.signHeight - this.extraHeight - this.padMargin) * this.currentScale));
+            setStyles(this.cross, {width: this.signWidth * this.currentScale});
+            setStyles(this.cross, {height: this.signHeight * this.currentScale});
+            setStyles(this.canvas, {width: (this.signWidth - this.extraWidth - this.padMargin) * this.currentScale});
+            setStyles(this.canvas, {height: (this.signHeight - this.extraHeight - this.padMargin) * this.currentScale});
             if(this.addImage) {
-                this.cross.css('background-size', (this.signWidth - this.extraWidth) * this.currentScale);
+                setStyles(this.cross, {backgroundSize: (this.signWidth - this.extraWidth) * this.currentScale + 'px'});
             }
             this.#updateSize();
         } else {
-            this.signWidth = Math.round(parseInt(this.cross.css("width"))/ (this.currentScale));
-            this.signHeight = Math.round(parseInt(this.cross.css("height"))/ (this.currentScale));
+            this.signWidth = Math.round(parseInt(getComputedStyle(this.cross).getPropertyValue("width"))/ (this.currentScale));
+            this.signHeight = Math.round(parseInt(getComputedStyle(this.cross).getPropertyValue("height"))/ (this.currentScale));
         }
         this.fireEvent("sizeChanged", ['ok']);
     }
 
     #displayMoreTools() {
-        $("#extraTools_" + this.id).toggleClass("d-none");
-        if(!this.light) {
-            this.cross.resizable("disable");
-        }
+        document.querySelector("#es-id-extra-tools_" + this.id)?.classList.toggle("d-none");
     }
 
-    // #createColorPicker() {
-    //     this.signColorPicker = $('#signColorPicker_' + this.id);
-    //     this.signColorPicker.spectrum({
-    //         type: "color",
-    //         showPaletteOnly: true,
-    //         hideAfterPaletteSelect: true,
-    //         preferredFormat: "hex",
-    //         change: color => this.#changeSignColor(color)
-    //     });
-    // }
-
     #deleteAllPagesSigns() {
-        $("#allPages_" + this.id).removeClass("btn-outline-dark");
+        document.querySelector("#es-id-all-pages_" + this.id)?.classList.remove("btn-outline-dark");
         this.allPages = false;
-        $(".cross-ghost_" + this.id).remove();
+        document.querySelectorAll(".cross-ghost_" + this.id).forEach(element => element.remove());
     }
 
     #toggleAllPages() {
         if(this.allPages) {
             this.#deleteAllPagesSigns();
         } else {
-            $("#allPages_" + this.id).addClass("btn-outline-dark");
+            document.querySelector("#es-id-all-pages_" + this.id)?.classList.add("btn-outline-dark");
             this.allPages = true;
-            $(".cross-ghost_" + this.id).remove();
+            document.querySelectorAll(".cross-ghost_" + this.id).forEach(element => element.remove());
             let self = this;
-            const signTopOnPage = parseInt(self.cross.css('top')) - self.#getPageRelativeTop(self.signPageNumber);
-            const signLeftOnPage = parseInt(self.cross.css('left')) - self.#getPageRelativeLeft(self.signPageNumber);
+            const signTopOnPage = parseInt(getComputedStyle(self.cross).getPropertyValue('top')) - self.#getPageRelativeTop(self.signPageNumber);
+            const signLeftOnPage = parseInt(getComputedStyle(self.cross).getPropertyValue('left')) - self.#getPageRelativeLeft(self.signPageNumber);
 
-            $("[id^='page_'].pdf-page").each(function() {
-                const pageNum = parseInt($(this).attr('id').split('_')[1]);
+            document.querySelectorAll("[id^='es-id-page_'].es-pdf-page").forEach(page => {
+                const pageNum = parseInt(page.id.split('_')[1]);
                 if(pageNum === parseInt(self.signPageNumber)) {
                     return;
                 }
                 const pageOffset = self.#getPageRelativeTop(pageNum);
                 const pageLeft = self.#getPageRelativeLeft(pageNum);
-                const ghostClone = self.cross.clone();
-                ghostClone.attr('class', 'cross-ghost_' + self.id);
-                ghostClone.css({
+                const ghostClone = self.cross?.cloneNode(true);
+                ghostClone?.setAttribute('class', 'cross-ghost_' + self.id);
+                setStyles(ghostClone, {
                     'opacity': '0.8',
                     'background-repeat': 'no-repeat',
                     'pointer-events': 'none',
                     'position': 'absolute',
                     'top': (signTopOnPage + pageOffset) + 'px',
                     'left': (signLeftOnPage + pageLeft) + 'px',
-                    'z-index': '1000',
                     'border': '1px dashed var(--color-rgba-0-0-0-02)',
                     'filter': 'grayscale(100%)'
                 });
-                ghostClone.removeAttr('id');
-                ghostClone.addClass(self.cross.attr('class'));
-                ghostClone.find('[id]').removeAttr('id');
-                ghostClone.find('.cross-tools').remove();
-                ghostClone.find('.ui-resizable-handle').remove();
-                ghostClone.find('textarea').attr("disabled", true);
-                $(this).append(ghostClone);
+                ghostClone?.removeAttribute('id');
+                ghostClone?.classList.add(...String(self.cross?.getAttribute('class')).split(/\s+/).filter(Boolean));
+                ghostClone.querySelectorAll('[id]').forEach(element => element.removeAttribute('id'));
+                ghostClone.querySelectorAll('.es-cross-tools').forEach(element => element.remove());
+                ghostClone.querySelectorAll('.es-placement-resizable-handle, .es-placement-transformer').forEach(element => element.remove());
+                ghostClone.querySelectorAll("textarea").forEach(element => element.disabled = true);
+                page.append(ghostClone);
             });
         }
     }
@@ -1878,21 +2291,21 @@ export class SignRequestParams extends EventFactory {
             e.stopPropagation();
         }
         if(this.addWatermark) {
-            $("#watermark_" + this.id).removeClass("btn-outline-dark");
-            this.cross.removeClass("watermark-width");
-            this.cross.removeClass("watermark-height");
+            document.querySelector("#es-id-watermark_" + this.id)?.classList.remove("btn-outline-dark");
+            this.cross?.classList.remove("es-watermark-width");
+            this.cross?.classList.remove("es-watermark-height");
             this.addWatermark = false;
         } else {
-            $("#watermark_" + this.id).addClass("btn-outline-dark");
+            document.querySelector("#es-id-watermark_" + this.id)?.classList.add("btn-outline-dark");
             if(this.extraOnTop) {
-                this.cross.addClass("watermark-width");
+                this.cross?.classList.add("es-watermark-width");
             } else {
-                this.cross.addClass("watermark-height");
+                this.cross?.classList.add("es-watermark-height");
             }
             this.addWatermark = true;
         }
         if(!this.firstLaunch && !this.isShare) {
-            localStorage.setItem('addWatermark', this.addWatermark);
+            this.#saveLocalPreference('addWatermark', this.addWatermark);
         }
         this.#refreshAllPagesSigns();
     }
@@ -1907,19 +2320,19 @@ export class SignRequestParams extends EventFactory {
                         this.#toggleExtraOnTop();
                     }
                 }
-                this.canvas.hide();
-                this.divExtra.removeClass("div-extra-right");
-                this.divExtra.addClass("div-extra-top");
+                setStyles(this.canvas, {display: 'none'});
+                this.divExtra?.classList.remove("es-div-extra-right");
+                this.divExtra?.classList.add("es-div-extra-top");
                 this.signImageNumber = 0;
                 this.extraWidth = 0;
                 this.signWidth = this.signWidth / 2;
-                this.cross.css('background-size', 0);
-                $("#signImage_" + this.id).addClass("btn-outline-dark");
-                $("#signExtra_" + this.id).attr("disabled", true);
-                $("#signPrevImage_" + this.id).attr("disabled", true);
-                $("#signNextImage_" + this.id).attr("disabled", true);
+                setStyles(this.cross, {backgroundSize: '0px'});
+                document.querySelector("#es-id-sign-image_" + this.id)?.classList.add("btn-outline-dark");
+                document.querySelector("#es-id-sign-extra_" + this.id)?.toggleAttribute("disabled", true);
+                document.querySelector("#es-id-sign-prev-image_" + this.id)?.toggleAttribute("disabled", true);
+                document.querySelector("#es-id-sign-next-image_" + this.id)?.toggleAttribute("disabled", true);
                 if(!this.isShare) {
-                    localStorage.setItem('addImage', false);
+                    this.#saveLocalPreference('addImage', false);
                 }
                 this.addImage = !this.addImage;
                 this.#syncExtraLayoutButtons();
@@ -1928,29 +2341,29 @@ export class SignRequestParams extends EventFactory {
             }
         } else {
             console.log(this.canvas);
-            if(this.canvas.css("touch-action") === "none") {
-                this.canvas.show();
+            if(getComputedStyle(this.canvas).getPropertyValue("touch-action") === "none") {
+                setStyles(this.canvas, {display: ''});
             }
             if(!this.extraOnTop) {
-                this.divExtra.removeClass("div-extra-top");
-                this.divExtra.addClass("div-extra-right");
+                this.divExtra?.classList.remove("es-div-extra-top");
+                this.divExtra?.classList.add("es-div-extra-right");
             }
             this.signImageNumber = 0;
             this.extraWidth = this.signWidth;
             this.signWidth = this.signWidth * 2;
-            this.cross.css('background-size', (this.signWidth - this.extraWidth) * this.currentScale);
-            $("#signImage_" + this.id).removeClass("btn-outline-dark");
-            $("#signExtra_" + this.id).attr("disabled", false);
-            $("#signPrevImage_" + this.id).attr("disabled", false);
-            $("#signNextImage_" + this.id).attr("disabled", false);
+            setStyles(this.cross, {backgroundSize: (this.signWidth - this.extraWidth) * this.currentScale + 'px'});
+            document.querySelector("#es-id-sign-image_" + this.id)?.classList.remove("btn-outline-dark");
+            document.querySelector("#es-id-sign-extra_" + this.id)?.toggleAttribute("disabled", false);
+            document.querySelector("#es-id-sign-prev-image_" + this.id)?.toggleAttribute("disabled", false);
+            document.querySelector("#es-id-sign-next-image_" + this.id)?.toggleAttribute("disabled", false);
             if(this.restoreExtraOnTop) {
                 this.restoreExtraOnTop = false;
                 this.#toggleExtraOnTop();
             }
             this.#syncExtraLayoutButtons();
             if(!this.isShare) {
-                localStorage.setItem('addExtra', true);
-                localStorage.setItem('addImage', true);
+                this.#saveLocalPreference('addExtra', true);
+                this.#saveLocalPreference('addImage', true);
             }
             this.addImage = !this.addImage;
             this.#refreshExtraDiv()
@@ -1961,47 +2374,51 @@ export class SignRequestParams extends EventFactory {
 
     #toggleExtra() {
         this.addExtra = !this.addExtra;
-        let self = this;
-        const signImageButton = $("#signImage_" + this.id);
+        const signImageButton = document.querySelector("#es-id-sign-image_" + this.id);
         if(this.addExtra) {
-            $("#signExtra_" + this.id).addClass("btn-outline-dark");
-            signImageButton.attr("disabled", false);
+            document.querySelector("#es-id-sign-extra_" + this.id)?.classList.add("btn-outline-dark");
+            signImageButton?.toggleAttribute("disabled", false);
             if(!this.addImage) {
-                signImageButton.addClass("btn-outline-dark");
+                signImageButton?.classList.add("btn-outline-dark");
             }
             if(this.divExtra == null) {
                 this.typeSign = "Signature";
                 if (this.isVisa) this.typeSign = "Visa";
-                let divExtraHtml = "<div id='divExtra_" + this.id + "' class='div-extra div-extra-top' style='position: absolute;z-index: 5;'></div>";
-                this.cross.prepend(divExtraHtml);
-                this.divExtra = $("#divExtra_" + this.id);
-                this.divExtra.append("<span id='extraTypeDiv_"+ this.id +"' style='display: none;'>" + this.typeSign + "<br/></span>");
-                this.divExtra.append("<span id='extraNameDiv_"+ this.id +"' style='display: none;'>" + this.userName + "<br/></span>");
-                this.divExtra.append("<span id='extraDateDiv_"+ this.id +"' style='display: none;'>le " + moment().format('DD/MM/YYYY HH:mm:ss Z') + "<br/></span>");
-                setInterval(function() {
-                    self.#refreshDate();
-                }, 1000);
+                const extra = cloneTemplate('es-id-sign-extra-template').firstElementChild;
+                extra.id = 'es-id-div-extra_' + this.id;
+                this.cross.prepend(extra);
+                this.divExtra = extra;
+                ['type', 'name', 'date'].forEach(type => {
+                    const line = cloneTemplate('es-id-sign-extra-line-template').firstElementChild;
+                    line.id = 'es-id-extra-' + type + '-div_' + this.id;
+                    this.divExtra.append(line);
+                });
+                this.divExtra.querySelector('#es-id-extra-type-div_' + this.id + ' [data-sign-line-text]').textContent = this.typeSign;
+                this.divExtra.querySelector('#es-id-extra-name-div_' + this.id + ' [data-sign-line-text]').textContent = this.userName;
+                this.#refreshDate();
+                const refreshDateInterval = setInterval(() => this.#refreshDate(), 1000);
+                this.abortController.signal.addEventListener('abort', () => clearInterval(refreshDateInterval), {once: true});
                 this.#addTextArea();
-                this.changeSignImage(this.signImageNumber ?? 0);
+                if (!this.isVisa) {
+                    this.changeSignImage(this.signImageNumber ?? 0);
+                }
             } else {
-                this.divExtra.removeClass("d-none");
+                this.divExtra?.classList.remove("d-none");
             }
             this.#refreshExtraDiv();
-            this.extraHeight = Math.round(parseInt(this.divExtra.css("height"))/ (this.currentScale * this.getBrowserZoom()));
-            this.signHeight += this.extraHeight;
-            // if(!this.restoreExtra && this.restore && !this.isVisa) {
-            //     this.#restoreUserParams();
-            //     this.restoreExtra = true;
-            // }
+            if (this.light || (!this.isSign && !this.isVisa)) {
+                this.extraHeight = Math.round(parseInt(getComputedStyle(this.divExtra).getPropertyValue("height")) / (this.currentScale * this.getBrowserZoom()));
+                this.signHeight += this.extraHeight;
+            }
         } else {
             if(!this.extraOnTop) {
                 this.#toggleExtraOnTop();
             }
-            signImageButton.attr("disabled", true);
-            signImageButton.removeClass("btn-outline-dark");
-            $("#signExtra_" + this.id).removeClass("btn-outline-dark");
+            signImageButton?.toggleAttribute("disabled", true);
+            signImageButton?.classList.remove("btn-outline-dark");
+            document.querySelector("#es-id-sign-extra_" + this.id)?.classList.remove("btn-outline-dark");
             if(this.divExtra != null) {
-                this.divExtra.addClass("d-none");
+                this.divExtra?.classList.add("d-none");
             }
             this.signHeight -= this.extraHeight;
             this.extraHeight = 0;
@@ -2009,7 +2426,7 @@ export class SignRequestParams extends EventFactory {
         this.#syncExtraLayoutButtons();
         this.#updateSize();
         if(!this.firstLaunch && !this.isShare) {
-            localStorage.setItem('addExtra', this.addExtra);
+            this.#saveLocalPreference('addExtra', this.addExtra);
         }
         this.#refreshAllPagesSigns();
     }
@@ -2019,25 +2436,25 @@ export class SignRequestParams extends EventFactory {
     }
 
     #refreshExtraLayoutButtons() {
-        const extraOnTopButton = $("#signExtraOnTop_" + this.id);
-        const extraRightButton = $("#signExtraRight_" + this.id);
+        const extraOnTopButton = document.querySelector("#es-id-sign-extra-on-top_" + this.id);
+        const extraRightButton = document.querySelector("#es-id-sign-extra-right_" + this.id);
 
         if(this.extraOnTop) {
-            extraOnTopButton.addClass("btn-outline-dark");
-            extraRightButton.removeClass("btn-outline-dark");
+            extraOnTopButton?.classList.add("btn-outline-dark");
+            extraRightButton?.classList.remove("btn-outline-dark");
         } else {
-            extraOnTopButton.removeClass("btn-outline-dark");
-            extraRightButton.addClass("btn-outline-dark");
+            extraOnTopButton?.classList.remove("btn-outline-dark");
+            extraRightButton?.classList.add("btn-outline-dark");
         }
     }
 
     #hasActiveExtraContent() {
-        return this.extraType || this.extraName || this.extraDate || !this.isExtraText;
+        return this.extraType || this.extraName || this.extraDate || this.isExtraText;
     }
 
     #syncExtraLayoutButtons() {
-        const extraOnTopButton = $("#signExtraOnTop_" + this.id);
-        const extraRightButton = $("#signExtraRight_" + this.id);
+        const extraOnTopButton = document.querySelector("#es-id-sign-extra-on-top_" + this.id);
+        const extraRightButton = document.querySelector("#es-id-sign-extra-right_" + this.id);
         const hasActiveExtraContent = this.#hasActiveExtraContent();
 
         if(!hasActiveExtraContent) {
@@ -2047,19 +2464,37 @@ export class SignRequestParams extends EventFactory {
             }
             this.extraOnTop = true;
             if(this.divExtra != null) {
-                this.divExtra.addClass("div-extra-top");
-                this.divExtra.removeClass("div-extra-right");
+                this.divExtra?.classList.add("es-div-extra-top");
+                this.divExtra?.classList.remove("es-div-extra-right");
             }
         }
 
         this.#refreshExtraLayoutButtons();
 
         const shouldDisable = !this.addExtra || !hasActiveExtraContent;
-        extraOnTopButton.attr("disabled", shouldDisable);
-        extraRightButton.attr("disabled", shouldDisable);
+        extraOnTopButton?.toggleAttribute("disabled", Boolean(shouldDisable));
+        extraRightButton?.toggleAttribute("disabled", Boolean(shouldDisable));
     }
 
     #setExtraLayout(extraOnTop) {
+        if (this.divExtra != null && !this.light && (this.isSign || this.isVisa)) {
+            this.extraOnTop = extraOnTop;
+            this.divExtra.classList.toggle("es-div-extra-top", extraOnTop);
+            this.divExtra.classList.toggle("es-div-extra-right", !extraOnTop);
+            if (this.addWatermark) {
+                this.cross.classList.toggle("es-watermark-width", extraOnTop);
+                this.cross.classList.toggle("es-watermark-height", !extraOnTop);
+            }
+            this.#refreshExtraLayoutButtons();
+            this.#updateSize();
+            this.#refreshExtraDiv();
+            this.#updateSize();
+            if (!this.firstLaunch && !this.isShare) {
+                this.#saveLocalPreference('extraOnTop', extraOnTop);
+            }
+            this.#refreshAllPagesSigns();
+            return;
+        }
         if(this.divExtra != null) {
             if(this.extraOnTop === extraOnTop) {
                 this.#refreshExtraLayoutButtons();
@@ -2067,77 +2502,76 @@ export class SignRequestParams extends EventFactory {
             }
             if(extraOnTop) {
                 if(this.addWatermark) {
-                    this.cross.removeClass("watermark-height")
-                    this.cross.addClass("watermark-width")
+                    this.cross?.classList.remove("es-watermark-height")
+                    this.cross?.classList.add("es-watermark-width")
                 }
-                this.divExtra.addClass("d-none");
+                this.divExtra?.classList.add("d-none");
                 this.signWidth -= this.extraWidth;
                 this.extraWidth = 0;
-                this.divExtra.removeClass("d-none");
+                this.divExtra?.classList.remove("d-none");
                 this.extraOnTop = true;
                 this.#refreshExtraDiv();
-                this.extraHeight = Math.round(parseInt(this.divExtra.css("height"))/ (this.currentScale * this.getBrowserZoom()));
+                this.extraHeight = Math.round(parseInt(getComputedStyle(this.divExtra).getPropertyValue("height"))/ (this.currentScale * this.getBrowserZoom()));
                 this.signHeight = this.originalHeight * this.signScale + this.extraHeight
                 if(this.light == null || !this.light) {
-                    this.canvas.css("width", (this.signWidth - this.extraWidth - this.padMargin) * this.currentScale + "px");
-                    this.canvas.css("height", (this.signHeight - this.extraHeight - this.padMargin) * this.currentScale + "px");
-                    this.cross.css("width", this.signWidth * this.currentScale + "px");
-                    this.cross.css("height", this.signHeight * this.currentScale + "px");
+                    setStyles(this.canvas, {width: (this.signWidth - this.extraWidth - this.padMargin) * this.currentScale + "px"});
+                    setStyles(this.canvas, {height: (this.signHeight - this.extraHeight - this.padMargin) * this.currentScale + "px"});
+                    setStyles(this.cross, {width: this.signWidth * this.currentScale + "px"});
+                    setStyles(this.cross, {height: this.signHeight * this.currentScale + "px"});
                 } else {
-                    this.cross.css("width", this.originalWidth * this.currentScale + "px");
-                    this.cross.css("height", (this.originalHeight + this.extraHeight) * this.currentScale + "px");
-                    this.canvas.css("height", this.originalHeight + "px")
+                    setStyles(this.cross, {width: this.originalWidth * this.currentScale + "px"});
+                    setStyles(this.cross, {height: (this.originalHeight + this.extraHeight) * this.currentScale + "px"});
+                    setStyles(this.canvas, {height: this.originalHeight + "px"})
                 }
-                this.divExtra.addClass("div-extra-top");
-                this.divExtra.removeClass("div-extra-right");
+                this.divExtra?.classList.add("es-div-extra-top");
+                this.divExtra?.classList.remove("es-div-extra-right");
                 if(this.isLight) {
-                    this.canvas.css("top", "");
-                    this.cross.css("background-position", "center bottom");
+                    setStyles(this.canvas, {top: ""});
+                    setStyles(this.cross, {backgroundPosition: "center bottom"});
                     this.signScale=2;
-                    this.cross.css("width", 400 + "px");
-                    this.cross.css("height", this.signHeight + "px");
-                    // this.cross.css("height", 150 + "px");
+                    setStyles(this.cross, {width: 400 + "px"});
+                    setStyles(this.cross, {height: this.signHeight + "px"});
                 }
             } else {
                 if(this.addWatermark) {
-                    this.cross.addClass("watermark-height")
-                    this.cross.removeClass("watermark-width")
+                    this.cross?.classList.add("es-watermark-height")
+                    this.cross?.classList.remove("es-watermark-width")
                 }
-                this.divExtra.addClass("d-none");
+                this.divExtra?.classList.add("d-none");
                 this.signHeight -= this.extraHeight;
                 this.extraHeight = 0;
                 // this.#updateSize();
-                this.divExtra.removeClass("d-none");
+                this.divExtra?.classList.remove("d-none");
                 this.extraOnTop = false;
                 this.#refreshExtraDiv();
-                this.signWidth = parseInt(this.cross.css("width")) / (this.currentScale * this.getBrowserZoom()) * 2;
+                this.signWidth = parseInt(getComputedStyle(this.cross).getPropertyValue("width")) / (this.currentScale * this.getBrowserZoom()) * 2;
                 this.extraWidth = this.signWidth / 2;
                 if(this.light == null || !this.light) {
-                    this.cross.css("width", this.signWidth * this.currentScale + "px");
-                    this.cross.css("height", this.signHeight * this.currentScale + "px");
-                    this.canvas.css("width", (this.signWidth - this.extraWidth - this.padMargin) * this.currentScale + "px");
-                    this.canvas.css("height", (this.signHeight - this.extraHeight - this.padMargin) * this.currentScale + "px");
+                    setStyles(this.cross, {width: this.signWidth * this.currentScale + "px"});
+                    setStyles(this.cross, {height: this.signHeight * this.currentScale + "px"});
+                    setStyles(this.canvas, {width: (this.signWidth - this.extraWidth - this.padMargin) * this.currentScale + "px"});
+                    setStyles(this.canvas, {height: (this.signHeight - this.extraHeight - this.padMargin) * this.currentScale + "px"});
                 } else {
-                    this.cross.css("width", 400 * this.currentScale + "px");
-                    this.cross.css("height", 100 * this.currentScale + "px");
-                    this.cross.css("background-position", "center");
+                    setStyles(this.cross, {width: 400 * this.currentScale + "px"});
+                    setStyles(this.cross, {height: 100 * this.currentScale + "px"});
+                    setStyles(this.cross, {backgroundPosition: "center"});
                 }
-                this.divExtra.addClass("div-extra-right");
-                this.divExtra.removeClass("div-extra-top");
+                this.divExtra?.classList.add("es-div-extra-right");
+                this.divExtra?.classList.remove("es-div-extra-top");
                 if(this.isLight) {
-                    this.signHeight = parseInt(this.cross.css("height"));
-                    this.canvas.css("top", "");
-                    this.cross.css("background-position", "center left");
-                    this.cross.css("width", 800 + "px");
-                    this.cross.css("height", 200 + "px");
-                    this.canvas.css("background-size", 200 + "px");
-                    this.canvas.css("top", 0);
+                    this.signHeight = parseInt(getComputedStyle(this.cross).getPropertyValue("height"));
+                    setStyles(this.canvas, {top: ""});
+                    setStyles(this.cross, {backgroundPosition: "center left"});
+                    setStyles(this.cross, {width: 800 + "px"});
+                    setStyles(this.cross, {height: 200 + "px"});
+                    setStyles(this.canvas, {backgroundSize: 200 + "px"});
+                    setStyles(this.canvas, {top: 0});
                     this.signScale=2;
                 }
             }
             this.#refreshExtraLayoutButtons();
             if(!this.firstLaunch && !this.isShare) {
-                localStorage.setItem('extraOnTop', this.extraOnTop);
+                this.#saveLocalPreference('extraOnTop', this.extraOnTop);
             }
         }
         this.#syncExtraLayoutButtons();
@@ -2147,10 +2581,11 @@ export class SignRequestParams extends EventFactory {
     }
 
     #refreshDate() {
-        $("#extraDateDiv_" + this.id).html("le " + moment().format('DD/MM/YYYY HH:mm:ss Z') + "<br/>");
+        const previousHeight = this.divExtra?.offsetHeight ?? 0;
+        const dateLine = document.getElementById('es-id-extra-date-div_' + this.id);
+        if (dateLine) dateLine.querySelector('[data-sign-line-text]').textContent = dateLine.dataset.datePrefix + ' ' + moment().format('DD/MM/YYYY HH:mm:ss Z');
         if(this.divExtra != null && this.addExtra && this.extraDate) {
-            const previousHeight = this.divExtra[0]?.offsetHeight ?? 0;
-            const nextHeight = this.divExtra[0]?.offsetHeight ?? 0;
+            const nextHeight = this.divExtra?.offsetHeight ?? 0;
             if(previousHeight !== nextHeight) {
                 this.#updateSize();
                 this.#refreshAllPagesSigns();
@@ -2167,21 +2602,21 @@ export class SignRequestParams extends EventFactory {
                 this.addExtra = true;
                 this.#toggleExtra();
             }
-            $("#extraTypeDiv_" + this.id).hide();
-            $("#extraType_" + this.id).removeClass("btn-outline-dark");
+            setStyles(document.querySelector("#es-id-extra-type-div_" + this.id), {display: 'none'});
+            document.querySelector("#es-id-extra-type_" + this.id)?.classList.remove("btn-outline-dark");
         } else {
             if(this.addExtra === false) {
                 this.#toggleExtra();
             }
-            $("#extraTypeDiv_" + this.id).show();
-            $("#extraType_" + this.id).addClass("btn-outline-dark");
+            setStyles(document.querySelector("#es-id-extra-type-div_" + this.id), {display: ''});
+            document.querySelector("#es-id-extra-type_" + this.id)?.classList.add("btn-outline-dark");
         }
         this.extraType = !this.extraType;
         this.#syncExtraLayoutButtons();
         this.#updateSize();
         this.#refreshExtraDiv();
         if(!this.firstLaunch && !this.isShare) {
-            localStorage.setItem('extraType', this.extraType);
+            this.#saveLocalPreference('extraType', this.extraType);
         }
         this.#refreshAllPagesSigns();
     }
@@ -2195,21 +2630,21 @@ export class SignRequestParams extends EventFactory {
                 this.addExtra = true;
                 this.#toggleExtra();
             }
-            $("#extraNameDiv_" + this.id).hide();
-            $("#extraName_" + this.id).removeClass("btn-outline-dark");
+            setStyles(document.querySelector("#es-id-extra-name-div_" + this.id), {display: 'none'});
+            document.querySelector("#es-id-extra-name_" + this.id)?.classList.remove("btn-outline-dark");
         } else {
             if(this.addExtra === false) {
                 this.#toggleExtra();
             }
-            $("#extraNameDiv_" + this.id).show();
-            $("#extraName_" + this.id).addClass("btn-outline-dark");
+            setStyles(document.querySelector("#es-id-extra-name-div_" + this.id), {display: ''});
+            document.querySelector("#es-id-extra-name_" + this.id)?.classList.add("btn-outline-dark");
         }
         this.extraName = !this.extraName;
         this.#syncExtraLayoutButtons();
         this.#updateSize();
         this.#refreshExtraDiv();
         if(!this.firstLaunch && !this.isShare) {
-            localStorage.setItem('extraName', this.extraName);
+            this.#saveLocalPreference('extraName', this.extraName);
         }
         this.#refreshAllPagesSigns();
     }
@@ -2223,21 +2658,21 @@ export class SignRequestParams extends EventFactory {
                 this.addExtra = true;
                 this.#toggleExtra();
             }
-            $("#extraDateDiv_" + this.id).hide();
-            $("#extraDate_" + this.id).removeClass("btn-outline-dark");
+            setStyles(document.querySelector("#es-id-extra-date-div_" + this.id), {display: 'none'});
+            document.querySelector("#es-id-extra-date_" + this.id)?.classList.remove("btn-outline-dark");
         } else {
             if(this.addExtra === false) {
                 this.#toggleExtra();
             }
-            $("#extraDateDiv_" + this.id).show();
-            $("#extraDate_" + this.id).addClass("btn-outline-dark");
+            setStyles(document.querySelector("#es-id-extra-date-div_" + this.id), {display: ''});
+            document.querySelector("#es-id-extra-date_" + this.id)?.classList.add("btn-outline-dark");
         }
         this.extraDate = !this.extraDate;
         this.#syncExtraLayoutButtons();
         this.#updateSize();
         this.#refreshExtraDiv();
         if(!this.firstLaunch && !this.isShare) {
-            localStorage.setItem('extraDate', this.extraDate);
+            this.#saveLocalPreference('extraDate', this.extraDate);
         }
         this.#refreshAllPagesSigns();
     }
@@ -2247,95 +2682,129 @@ export class SignRequestParams extends EventFactory {
             return;
         }
         this.#refreshAllPagesSigns();
-        let textExtra = $("#textExtra_" + this.id);
+        if (this.textareaExtra == null) {
+            this.isExtraText = false;
+        }
         if(this.isExtraText) {
             if(!this.extraName && !this.extraDate && this.isExtraText && !this.extraType) {
                 this.addExtra = true;
                 this.#toggleExtra();
             }
-            $("#extraText_" + this.id).removeClass("btn-outline-dark");
-            textExtra.hide();
-            this.savedText = this.textareaExtra.val();
-            this.textareaExtra.val("");
+            document.querySelector("#es-id-extra-text_" + this.id)?.classList.remove("btn-outline-dark");
+            setStyles(this.textareaExtra, {display: 'none'});
+            this.savedText = this.textareaExtra?.value;
+            if (this.textareaExtra != null) this.textareaExtra.value = "";
             this.extraText = "";
         } else {
             if(this.addExtra === false) {
                 this.#toggleExtra();
             }
-            textExtra.show();
-            $("#extraText_" + this.id).addClass("btn-outline-dark");
+            setStyles(this.textareaExtra, {display: ''});
+            document.querySelector("#es-id-extra-text_" + this.id)?.classList.add("btn-outline-dark");
             this.extraText = this.savedText;
-            this.textareaExtra.val(this.savedText);
+            if (this.textareaExtra != null) this.textareaExtra.value = this.savedText;
         }
         this.isExtraText = !this.isExtraText;
         this.#syncExtraLayoutButtons();
         this.#updateSize();
         this.#refreshExtraDiv();
         if(!this.firstLaunch && !this.isShare) {
-            localStorage.setItem('extraText', this.isExtraText);
+            this.#saveLocalPreference('extraText', this.isExtraText);
         }
         this.#refreshAllPagesSigns();
     }
 
     #updateSize() {
+        if (!this.light && (this.isSign || this.isVisa)) {
+            // Rebuild from the image dimensions: hidden DOM retains its computed
+            // height, and adding/subtracting previous reservations causes drift.
+            const imageWidth = this.originalWidth * this.signScale;
+            const imageHeight = this.originalHeight * this.signScale;
+            this.extraWidth = 0;
+            this.extraHeight = 0;
+            if (this.addExtra && !this.extraOnTop && this.addImage) {
+                this.extraWidth = imageWidth;
+            }
+            this.signWidth = imageWidth + this.extraWidth;
+            // Apply the available width before measuring wrapped text.
+            setStyles(this.cross, {width: this.signWidth * this.currentScale});
+            if (this.addExtra && this.extraOnTop && this.divExtra != null) {
+                // Editing decorations must not change the PDF text reservation.
+                this.divExtra.classList.add("border-0");
+                this.textareaExtra?.classList.add("py-0");
+                this.extraHeight = layoutSize(this.divExtra, 'height') / this.currentScale;
+            }
+            this.signHeight = imageHeight + this.extraHeight;
+            setStyles(this.cross, {width: this.signWidth * this.currentScale, height: this.signHeight * this.currentScale});
+            setStyles(this.canvas, {
+                width: (imageWidth - this.padMargin) * this.currentScale,
+                height: (imageHeight - this.padMargin) * this.currentScale
+            });
+            if (this.addImage) {
+                setStyles(this.cross, {backgroundSize: imageWidth * this.currentScale + 'px'});
+            }
+            return;
+        }
         if(this.extraOnTop) {
             this.signHeight -= this.extraHeight;
             this.extraHeight = 0;
             if(this.divExtra != null) {
-                this.extraHeight = Math.round(parseInt(this.divExtra.css("height"))/ (this.currentScale));
+                this.extraHeight = Math.round(parseInt(getComputedStyle(this.divExtra).getPropertyValue("height"))/ (this.currentScale));
             }
             this.signHeight += this.extraHeight;
-            this.cross.css("height", this.signHeight * this.currentScale + "px");
-            this.canvas.css("height", (this.signHeight - this.extraHeight - this.padMargin) * this.currentScale + "px");
+            setStyles(this.cross, {height: this.signHeight * this.currentScale + "px"});
+            setStyles(this.canvas, {height: (this.signHeight - this.extraHeight - this.padMargin) * this.currentScale + "px"});
         } else {
             this.signWidth -= this.extraWidth;
             if(this.addImage) {
                 this.extraWidth = Math.round(this.originalWidth * this.signScale);
             }
             this.signWidth += this.extraWidth;
-            this.cross.css("width", this.signWidth * this.currentScale + "px");
-            this.canvas.css("width", (this.signWidth - this.extraWidth - this.padMargin) * this.currentScale + "px");
+            setStyles(this.cross, {width: this.signWidth * this.currentScale + "px"});
+            setStyles(this.canvas, {width: (this.signWidth - this.extraWidth - this.padMargin) * this.currentScale + "px"});
         }
     }
 
     #addTextArea() {
-        let divExtraHtml = "<textarea id='textExtra_" + this.id + "' tabindex='0' class='sign-textarea align-top' style='display: none;' rows='1' cols='30'></textarea>";
-        this.divExtra.append(divExtraHtml);
-        this.textareaExtra = $("#textExtra_" + this.id);
-        this.textareaExtra.css('width', '100%');
-        this.textareaExtra.css('line-height', this.#getExtraLineHeightFactor());
-        this.textareaExtra.attr('cols', '30');
-        this.textareaExtra.attr('rows', '1');
-        this.textareaExtra.on("input", () => this.#refreshExtraDiv());
-        document.getElementById("textExtra_" + this.id).addEventListener('touchstart', function(event) {
+        const textarea = cloneTemplate('es-id-sign-extra-text-template').firstElementChild;
+        textarea.id = 'es-id-text-extra_' + this.id;
+        this.divExtra.append(textarea);
+        this.textareaExtra = document.querySelector("#es-id-text-extra_" + this.id);
+        setStyles(this.textareaExtra, {width: '100%'});
+        setStyles(this.textareaExtra, {lineHeight: this.#getExtraLineHeightFactor()});
+        this.textareaExtra?.setAttribute('cols', '30');
+        this.textareaExtra?.setAttribute('rows', '1');
+        this.textareaExtra?.addEventListener("input", () => this.#refreshExtraDiv(), {signal: this.abortController.signal});
+        this.#attachPrefill(textarea);
+        document.getElementById("es-id-text-extra_" + this.id).addEventListener('touchstart', function(event) {
             event.preventDefault();
             this.focus();
-        });
+        }, {signal: this.abortController.signal});
     }
 
     #refreshExtraDiv() {
         if(this.divExtra != null && !this.light) {
             const isResizing = window.__isResizingCross === true;
-            const previousHeight = this.divExtra[0]?.offsetHeight ?? 0;
+            const previousHeight = this.divExtra?.offsetHeight ?? 0;
             let maxLines = 2;
             if(this.extraOnTop) maxLines = 1;
             if(!this.extraName) maxLines++;
             if(!this.extraDate) maxLines++;
             if(!this.extraType) maxLines++;
             const fontSize = this.#getExtraRenderedFontSize();
-            this.divExtra.css("font-size", fontSize + "px");
-            this.divExtra.css("line-height", this.#getExtraLineHeightFactor());
+            setStyles(this.divExtra, {fontSize: fontSize + "px"});
+            setStyles(this.divExtra, {lineHeight: this.#getExtraLineHeightFactor()});
             if(this.textareaExtra != null) {
-                this.textareaExtra.css("line-height", this.#getExtraLineHeightFactor());
+                setStyles(this.textareaExtra, {lineHeight: this.#getExtraLineHeightFactor()});
             }
-            let text = this.textareaExtra.val();
+            let text = this.textareaExtra?.value;
             let lines = text.split(/\r|\r\n|\n/);
             if(lines.length > maxLines) {
                 lines = lines.slice(0, maxLines);
             }
             text = "";
-            const textAreaWidth = this.textareaExtra[0]?.clientWidth ?? 0;
-            const fontFamily = this.divExtra.css("font-family") || "LiberationSans-Regular, sans-serif";
+            const textAreaWidth = this.textareaExtra?.clientWidth ?? 0;
+            const fontFamily = getComputedStyle(this.divExtra).getPropertyValue("font-family") || "LiberationSans-Regular, sans-serif";
             for(let i = 0; i < lines.length; i++) {
                 let c = document.createElement("canvas");
                 let ctx = c.getContext("2d");
@@ -2352,93 +2821,148 @@ export class SignRequestParams extends EventFactory {
                 }
             }
             this.extraText = text;
-            this.textareaExtra.val(text);
-            let rows = parseInt(this.textareaExtra.attr("rows"));
+            if (this.textareaExtra != null) this.textareaExtra.value = text;
+            let rows = parseInt(this.textareaExtra?.getAttribute("rows"));
             if(lines.length !== rows) {
-                this.textareaExtra.attr("rows", lines.length);
+                this.textareaExtra?.setAttribute("rows", lines.length);
                 this.#updateSize();
             }
             if(this.light) {
-                this.divExtra.css("font-size", "unset");
+                setStyles(this.divExtra, {fontSize: "unset"});
             }
-            const nextHeight = this.divExtra[0]?.offsetHeight ?? 0;
+            const nextHeight = this.divExtra?.offsetHeight ?? 0;
             if(!isResizing && previousHeight !== nextHeight) {
                 this.#updateSize();
             }
         }
         this.#refreshAllPagesSigns();
+        this.#syncPrefillView();
     }
 
-    #toggleMinimalTools() {
-        $("#signPrevImage_" + this.id).hide();
-        $("#signNextImage_" + this.id).hide();
+    #toggleMinimalTools(allowImageChanges = false) {
+        if (!allowImageChanges) {
+            setStyles(document.querySelector("#es-id-sign-prev-image_" + this.id), {display: 'none'});
+            setStyles(document.querySelector("#es-id-sign-next-image_" + this.id), {display: 'none'});
+        }
         if(!this.isVisa) {
-            $("#signExtra_" + this.id).hide();
-            $("#signImage_" + this.id).hide();
-            $("#watermark_" + this.id).hide();
+            setStyles(document.querySelector("#es-id-sign-extra_" + this.id), {display: 'none'});
+            setStyles(document.querySelector("#es-id-sign-image_" + this.id), {display: 'none'});
+            setStyles(document.querySelector("#es-id-watermark_" + this.id), {display: 'none'});
         }
-        $("#signExtraOnTop_" + this.id).hide();
-        $("#signExtraRight_" + this.id).hide();
-        $("#allPages_" + this.id).hide();
-        if(this.signColorPicker != null) {
-            // this.signColorPicker.spectrum("destroy");
-            this.signColorPicker.hide();
+        setStyles(document.querySelector("#es-id-sign-extra-on-top_" + this.id), {display: 'none'});
+        setStyles(document.querySelector("#es-id-sign-extra-right_" + this.id), {display: 'none'});
+        setStyles(document.querySelector("#es-id-all-pages_" + this.id), {display: 'none'});
+        setStyles(document.querySelector("#es-id-sign-color-picker_" + this.id), {display: 'none'});
+        document.querySelector("#es-id-canvas-btn_" + this.id)?.remove();
+        if (!allowImageChanges) {
+            document.querySelector("#es-id-mobile-canvas-btn_" + this.id)?.remove();
+            document.querySelector("#es-id-erase-canvas-btn_" + this.id)?.remove();
         }
-        $("#signColorPicker_" + this.id).hide();
-        $("#canvasBtn_" + this.id).remove();
-        $("#mobileCanvasBtn_" + this.id).remove();
-        $("#eraseCanvasBtn_" + this.id).remove();
-        $("#displayMoreTools_" + this.id).remove();
+        document.querySelector("#es-id-display-more-tools_" + this.id)?.remove();
 
     }
 
-    #resizeText() {
-        const minCols = 10;
-        const extraPx = 6;
-        let fontSize = this.fontSize * this.currentScale;
-        const roundedFontSize = Math.round(fontSize);
-        this.textareaPart.css("font-size", roundedFontSize + "px");
-
-        const text = this.textareaPart.val() || "";
-        const lines = text.split(/\r\n|\r|\n/);
-
-        if (lines[0] && lines[0].length > 0) {
-            this.textareaPart.css("width", "");
+    #constrainTextPosition(ui) {
+        const page = document.querySelector("#es-id-page_" + this.signPageNumber);
+        if (page == null) {
+            return;
         }
+        const pageRect = page.getBoundingClientRect();
+        const rect = this.cross.getBoundingClientRect();
+        const left = parseFloat(getComputedStyle(this.cross).getPropertyValue("left")) || 0;
+        const top = parseFloat(getComputedStyle(this.cross).getPropertyValue("top")) || 0;
+        ui.position.left = Math.max(left + pageRect.left - rect.left,
+            Math.min(ui.position.left, left + pageRect.right - rect.right));
+        ui.position.top = Math.max(top + pageRect.top - rect.top,
+            Math.min(ui.position.top, top + pageRect.bottom - rect.bottom));
+    }
 
-        const canvas = document.createElement("canvas");
-        const ctx = canvas.getContext("2d");
-        const fontFamily = this.textareaPart.css("font-family") || "sans-serif";
-        ctx.font = `${roundedFontSize}px ${fontFamily}`;
-
-        const sample = "W";
-        const avgCharWidth = ctx.measureText(sample).width / sample.length;
-
-        const maxLen = lines.reduce((m, l) => Math.max(m, l.length), 0);
-
-        let finalPxWidth;
-        if (maxLen <= minCols) {
-            finalPxWidth = Math.ceil(avgCharWidth * minCols) + extraPx;
-        } else {
-            let maxWidth = 0;
-            for (const l of lines) {
-                const w = ctx.measureText(l).width;
-                if (w > maxWidth) maxWidth = w;
+    #resizeText(requestedWidth = null, position = null, selection = null) {
+        const initialLayout = this.#textLayout == null;
+        const scale = this.currentScale;
+        const text = String(this.textPart ?? "").replace(/\r\n|\r/g, "\n");
+        if (selection == null && document.activeElement === this.textareaPart) {
+            selection = {
+                selectionStart: this.#textDisplay.offsets[this.textareaPart.selectionStart],
+                selectionEnd: this.#textDisplay.offsets[this.textareaPart.selectionEnd]
+            };
+        }
+        const minimumWidth = Math.ceil(this.fontSize * 1.1 + 2);
+        let width = Math.max(minimumWidth, requestedWidth ?? this.#textLayout?.width ?? 160);
+        // Use the same quantization as signWidth/signScale in the existing request contract.
+        width = Math.round(width / this.signScale) * this.signScale;
+        const page = document.querySelector("#es-id-page_" + this.signPageNumber);
+        let availableHeight = Infinity;
+        if (page != null) {
+            const pageRect = page.getBoundingClientRect();
+            const rect = this.cross.getBoundingClientRect();
+            let left = rect.left;
+            if (position != null) {
+                left += position.left - (parseFloat(getComputedStyle(this.cross).getPropertyValue("left")) || 0);
             }
-            finalPxWidth = Math.ceil(maxWidth) + extraPx;
+            const availableWidth = (pageRect.right - Math.max(pageRect.left, left)) / scale;
+            availableHeight = (pageRect.bottom - Math.max(pageRect.top, rect.top)) / scale;
+            if (!initialLayout) {
+                width = Math.min(width, Math.floor(availableWidth / this.signScale) * this.signScale);
+            }
         }
-
-        this.textareaPart.css("width", finalPxWidth + "px");
-        this.textareaPart.attr("rows", Math.max(lines.length, 1));
-        this.textareaPart.attr("cols", Math.max(minCols, Math.ceil(finalPxWidth / avgCharWidth)));
-
-        this.signWidth = Math.round(parseInt(this.textareaPart.css("width"))/ (this.currentScale * this.getBrowserZoom()));
-        this.signHeight = Math.round(parseInt(this.textareaPart.css("height"))/ (this.currentScale * this.getBrowserZoom()));
-
-        this.cross.css("width", this.textareaPart.css("width"));
-        this.cross.css("height", this.textareaPart.css("height"));
+        let layout = null;
+        try {
+            layout = layoutTextAnnotation(text, this.fontSize, width);
+        } catch (error) {
+            if (!(error instanceof RangeError)) throw error;
+        }
+        if ((layout == null || layout.height > availableHeight || this.fontSize < 1) && !initialLayout) {
+            this.textPart = this.#textLayout.text;
+            this.fontSize = this.#textLayout.fontSize;
+            if (this.textareaPart != null) this.textareaPart.value = this.#textDisplay.value;
+            return false;
+        }
+        if (layout == null) return false;
+        const height = layout.height;
+        this.textPart = layout.text;
+        this.signWidth = width;
+        this.signHeight = height;
+        this.#textLayout = {...layout, width, fontSize: this.fontSize, minimumWidth};
+        this.#textDisplay = textAnnotationDisplay(layout);
+        if (this.textareaPart != null) this.textareaPart.value = this.#textDisplay.value;
+        if (selection != null && document.activeElement === this.textareaPart) {
+            let start = this.#textDisplay.offsets.lastIndexOf(selection.selectionStart);
+            let end = this.#textDisplay.offsets.lastIndexOf(selection.selectionEnd);
+            if (start < 0) start = this.#textDisplay.value.length;
+            if (end < 0) end = start;
+            this.textareaPart.setSelectionRange(start, end);
+        }
+        const context = document.createElement("canvas").getContext("2d");
+        context.font = `${this.fontSize}px ${getComputedStyle(this.textareaPart).getPropertyValue("font-family")}`;
+        const metrics = context.measureText("Mg");
+        const lineHeight = this.fontSize * 1.2;
+        let topPadding = 1;
+        if (Number.isFinite(metrics.fontBoundingBoxAscent) && Number.isFinite(metrics.fontBoundingBoxDescent)) {
+            topPadding = this.fontSize + 1 - metrics.fontBoundingBoxAscent
+                - (lineHeight - metrics.fontBoundingBoxAscent - metrics.fontBoundingBoxDescent) / 2;
+        }
+        setStyles(this.textareaPart, {
+            fontSize: this.fontSize * scale + "px",
+            lineHeight: lineHeight * scale + "px",
+            padding: `${topPadding * scale}px ${scale}px ${scale}px`,
+            width: width * scale + "px",
+            height: height * scale + "px"
+        });
+        setStyles(this.cross, {width: width * scale + "px", height: height * scale + "px"});
+        if (initialLayout && page != null) {
+            const ui = {position: {
+                left: parseFloat(getComputedStyle(this.cross).getPropertyValue("left")) || 0,
+                top: parseFloat(getComputedStyle(this.cross).getPropertyValue("top")) || 0
+            }};
+            this.#constrainTextPosition(ui);
+            setStyles(this.cross, ui.position);
+            this.synchronizePositionWithRenderedCross();
+        }
         this.#refreshTextOverflowState();
+        this.#syncPrefillView();
         this.#refreshAllPagesSigns();
+        return true;
     }
 
     #getImageDimensions(file) {
@@ -2455,97 +2979,119 @@ export class SignRequestParams extends EventFactory {
         })
     }
 
-    #convertImgToBase64URL(url, callback, outputFormat){
-        let img = new Image();
-        img.crossOrigin = 'Anonymous';
-        img.onload = function(){
-            let canvas = document.createElement('CANVAS'),
-                ctx = canvas.getContext('2d'), dataURL;
-            canvas.height = img.height;
-            canvas.width = img.width;
-            ctx.drawImage(img, 0, 0);
-            dataURL = canvas.toDataURL(outputFormat);
-            callback(dataURL);
-            canvas = null;
-        };
-        img.src = url;
-    }
-
     #toggleSignModal() {
+        if (this.userUI == null && window.userUi != null) {
+            this.userUI = window.userUi;
+        }
         if (this.userUI == null) {
             this.userUI = new UserUi(undefined, undefined, undefined, undefined, undefined, this.signatureUiConfig);
         }
         window.userUi = this.userUI;
-        $("#add-sign-image").modal("show");
+        const modalElement = document.getElementById('es-id-add-sign-image');
+        const selectionHandler = event => {
+            const selection = event.detail;
+            if (selection && selection.selectedSignImageNumber != null && Array.isArray(selection.signImages)) {
+                this.signImages = selection.signImages;
+                this.changeSignImage(selection.selectedSignImageNumber, true);
+            }
+        };
+        document.addEventListener('userSignatureSelected', selectionHandler, {signal: this.abortController.signal});
+        modalElement.addEventListener('hidden.bs.modal', () => {
+            document.removeEventListener('userSignatureSelected', selectionHandler);
+        }, {once: true});
+        bootstrap.Modal.getOrCreateInstance(modalElement).show();
+    }
+
+    fitToSignSpace(slotWidth, slotHeight, margin) {
+        const width = this.originalWidth * this.signScale + this.extraWidth;
+        const height = this.originalHeight * this.signScale + this.extraHeight;
+        // Leave room for rounding the image dimensions to whole PDF units.
+        const scaleRatio = Math.min((slotWidth - margin - 0.5) / width, (slotHeight - margin - 0.5) / height);
+        if (!Number.isFinite(scaleRatio) || scaleRatio <= 0 || width <= 0 || height <= 0) {
+            return false;
+        }
+        this.#setResizedDimensions(this.signScale * scaleRatio);
+        return true;
+    }
+
+    #setResizedDimensions(newScale) {
+        const ratio = newScale / this.signScale;
+        this.extraWidth *= ratio;
+        this.extraHeight *= ratio;
+        this.signScale = newScale;
+        this.signWidth = Math.round(this.originalWidth * newScale) + this.extraWidth;
+        this.signHeight = Math.round(this.originalHeight * newScale) + this.extraHeight;
     }
 
     resize(ui) {
-        let newScale = this.#getNewScale(ui);
-        let ratio = newScale / this.signScale;
-        this.extraWidth = this.extraWidth * ratio;
-        this.extraHeight = this.extraHeight * ratio;
-
-        this.signScale = newScale;
-        this.signWidth = Math.round(this.originalWidth * this.signScale) + this.extraWidth;
-        this.signHeight = Math.round(this.originalHeight * this.signScale) + this.extraHeight;
+        this.#setResizedDimensions(this.#getNewScale(ui));
+        if (this.signImageNumber >= -4 && this.signImageNumber <= -1) {
+            this.#renderVectorAnnotation();
+            return;
+        }
 
         if (this.addExtra && this.divExtra != null) {
             if (!this.extraOnTop) {
-                this.divExtra.css('width', Math.round(this.extraWidth * this.currentScale) + "px");
+                setStyles(this.divExtra, {width: Math.round(this.extraWidth * this.currentScale) + "px"});
             } else {
-                this.divExtra.css('width', Math.round(this.originalWidth * this.signScale * this.currentScale) + "px");
+                setStyles(this.divExtra, {width: Math.round(this.originalWidth * this.signScale * this.currentScale) + "px"});
             }
         }
 
         if (this.addImage) {
-            this.cross.css('background-size', Math.round(ui.size.width - this.extraWidth * this.currentScale) + "px");
+            setStyles(this.cross, {backgroundSize: Math.round(ui.size.width - this.extraWidth * this.currentScale) + "px"});
         }
         if (this.addExtra && this.divExtra != null) {
             this.#refreshExtraDiv();
         }
-        this.canvas.css("width", (this.signWidth - this.extraWidth - this.padMargin) * this.currentScale);
-        this.canvas.css("height", (this.signHeight - this.extraHeight - this.padMargin) * this.currentScale);
+        setStyles(this.canvas, {width: (this.signWidth - this.extraWidth - this.padMargin) * this.currentScale});
+        setStyles(this.canvas, {height: (this.signHeight - this.extraHeight - this.padMargin) * this.currentScale});
     }
 
     applyCurrentSignRequestParams() {
         const pageLayout = this.#getPageLayout(this.signPageNumber);
-        this.cross.css('top', Math.round(this.yPos * this.currentScale * this.getBrowserZoom() + pageLayout.top) + 'px');
-        this.cross.css('left', Math.round(this.xPos * this.currentScale * this.getBrowserZoom() + pageLayout.left) + 'px');
-        this.cross.css("width", this.signWidth * this.currentScale + "px");
-        this.cross.css("height", this.signHeight * this.currentScale + "px");
+        setStyles(this.cross, {top: (this.yPos * this.currentScale * this.getBrowserZoom() + pageLayout.top) + 'px'});
+        setStyles(this.cross, {left: (this.xPos * this.currentScale * this.getBrowserZoom() + pageLayout.left) + 'px'});
+        setStyles(this.cross, {width: this.signWidth * this.currentScale + "px"});
+        setStyles(this.cross, {height: this.signHeight * this.currentScale + "px"});
+        this.#updateSpotFontSize();
     }
 
     updateScale(scale) {
         this.currentScale = scale;
         const zoom = this.getBrowserZoom();
         const pageLayout = this.#getPageLayout(this.signPageNumber);
-        this.cross.css("width", this.signWidth * scale + "px");
-        this.cross.css("height", this.signHeight * scale + "px");
-        this.cross.css("left", this.xPos * scale * zoom + pageLayout.left + 'px');
-        this.cross.css("top", this.yPos * scale * zoom + pageLayout.top + 'px');
-        this.canvas.css("width", (this.signWidth * scale - this.extraWidth) + "px");
-        this.canvas.css("height", (this.signHeight * scale - this.extraHeight) + "px");
+        setStyles(this.cross, {width: this.signWidth * scale + "px"});
+        setStyles(this.cross, {height: this.signHeight * scale + "px"});
+        this.#updateSpotFontSize();
+        setStyles(this.cross, {left: this.xPos * scale * zoom + pageLayout.left + 'px'});
+        setStyles(this.cross, {top: this.yPos * scale * zoom + pageLayout.top + 'px'});
+        setStyles(this.canvas, {width: ((this.signWidth - this.extraWidth - this.padMargin) * scale) + "px"});
+        setStyles(this.canvas, {height: ((this.signHeight - this.extraHeight - this.padMargin) * scale) + "px"});
         if(this.addImage) {
             if(this.extraOnTop) {
-                this.cross.css('background-size', this.signWidth * scale);
+                setStyles(this.cross, {backgroundSize: this.signWidth * scale + 'px'});
             } else {
-                this.cross.css('background-size', this.signWidth * scale / 2);
+                setStyles(this.cross, {backgroundSize: this.signWidth * scale / 2 + 'px'});
             }
         }
         if(this.addExtra) {
             if(this.extraOnTop) {
-                this.divExtra.css("width", Math.round(this.originalWidth * this.signScale * scale) + "px");
+                setStyles(this.divExtra, {width: Math.round(this.originalWidth * this.signScale * scale) + "px"});
             } else {
-                this.divExtra.css("width", this.extraWidth * scale + "px");
+                setStyles(this.divExtra, {width: this.extraWidth * scale + "px"});
             }
-            this.divExtra.css("font-size", this.#getExtraRenderedFontSize() + "px");
-            this.divExtra.css("line-height", this.#getExtraLineHeightFactor());
+            setStyles(this.divExtra, {fontSize: this.#getExtraRenderedFontSize() + "px"});
+            setStyles(this.divExtra, {lineHeight: this.#getExtraLineHeightFactor()});
             if(this.textareaExtra != null) {
-                this.textareaExtra.css("line-height", this.#getExtraLineHeightFactor());
+                setStyles(this.textareaExtra, {lineHeight: this.#getExtraLineHeightFactor()});
             }
         }
         if(this.divExtra != null) {
             this.#refreshExtraDiv();
+        }
+        if (!this.light && (this.isSign || this.isVisa)) {
+            this.#updateSize();
         }
         if(this.textareaPart != null) {
             this.#resizeText();
@@ -2553,56 +3099,67 @@ export class SignRequestParams extends EventFactory {
     }
 
     lock() {
+        const lockStateChanged = !this.locked;
+        if (this.textareaPart != null) {
+            {
+this.textareaPart?.toggleAttribute("readonly", true);
+setStyles(this.textareaPart, {pointerEvents: "none"});
+}
+            this.textareaPart.blur();
+        }
         if(this.textareaPart == null) {
             this.#enableCrossResizable();
         }
-        $("#extraTools_" + this.id).addClass("d-none");
-        if (this.cross.hasClass("ui-draggable")) {
-            this.cross.draggable("enable");
+        document.querySelector("#es-id-extra-tools_" + this.id)?.classList.add("d-none");
+        if (this.cross?.classList.contains("es-placement-draggable")) {
+            placementInteractions.drag(this.cross, "enable");
         }
-        this.cross.css("z-index", inactivePlacementZIndex);
-        this.cross.addClass("hide-handles");
-        this.tools.addClass("d-none");
+        this.cross?.classList.add("es-resize-locked");
+        this.tools?.classList.add("d-none");
         if(this.userSignaturePad != null) {
             this.userSignaturePad.signaturePad.off();
-            this.canvas.css({
+            setStyles(this.canvas, {
                 cursor: "move",
                 pointerEvents: "none"
             });
         }
         if(!this.firstLaunch) {
-            this.canvasBtn.show();
-            this.mobileCanvasBtn.show();
-            this.eraseCanvasBtn.show();
+            setStyles(this.canvasBtn, {display: ''});
+            setStyles(this.mobileCanvasBtn, {display: ''});
+            setStyles(this.eraseCanvasBtn, {display: ''});
         }
         if(this.textareaExtra != null) {
-            this.textareaExtra.addClass("sign-textarea-lock");
+            this.textareaExtra?.classList.add("es-sign-textarea-lock");
         }
         this.#deactivateKeyboardPlacement();
-        this.canvasBtn.removeClass("d-none");
-        this.mobileCanvasBtn.removeClass("d-none");
+        this.canvasBtn?.classList.remove("d-none");
+        this.mobileCanvasBtn?.classList.remove("d-none");
         this.#computeBgColor();
+        this.locked = true;
+        this.#syncPrefillView();
+        if(lockStateChanged) {
+            this.fireEvent("lock", [this]);
+        }
     }
 
     getBrowserZoom() {
         return 1 || 1;
     }
 
-
     simulateDrop() {
         if(this.firstLaunch) {
             // À l'initialisation, la position visuelle est déjà calculée correctement.
-            // Simuler un drag dans un conteneur scrollable (#workspace) décale les coordonnées
+            // Simuler un drag dans un conteneur scrollable (#es-id-workspace-pdf) décale les coordonnées
             // clientY/clientX et peut attribuer la mauvaise page au premier ajout.
             // On synchronise donc directement l'état logique avec la position rendue.
-            if (!this.cross || !this.cross.length || !this.cross.closest("html").length) {
+            if (this.cross == null || !this.cross.isConnected) {
                 console.warn("Cross element not in DOM, cannot simulate drop for sign " + this.id);
                 return;
             }
             this.firstLaunch = false;
-            this.cross.css("background-color", "var(--color-rgba-248-249-250-09)");
+            setStyles(this.cross, {backgroundColor: "var(--color-rgba-248-249-250-09)"});
 
-            const dragRect = this.cross[0]?.getBoundingClientRect?.();
+            const dragRect = this.cross?.getBoundingClientRect?.();
             if (dragRect == null) {
                 return;
             }
@@ -2611,66 +3168,200 @@ export class SignRequestParams extends EventFactory {
             this.#updatePlacementState(dragRect);
             this.#afterDropRefresh({
                 position: {
-                    left: parseInt(this.cross.css("left"), 10) || 0,
-                    top: parseInt(this.cross.css("top"), 10) || 0
+                    left: parseInt(getComputedStyle(this.cross).getPropertyValue("left"), 10) || 0,
+                    top: parseInt(getComputedStyle(this.cross).getPropertyValue("top"), 10) || 0
                 }
             });
             this.#refreshToolsPosition();
             this.#syncSpotSaveState();
-            let signLaunchButton = $("#signLaunchButton");
-            signLaunchButton.focus();
+            let signLaunchButton = document.querySelector("#es-id-signature-panel-submit");
+            signLaunchButton?.focus();
         }
     }
 
-    turnToText() {
-        $("#signImage_" + this.id).remove();
+    turnToText(restoredSignRequestParams = null) {
+        if (restoredSignRequestParams == null) {
+            this.fontSize = Math.max(1, Math.round(this.fontSize / 1.4));
+        }
+        this.textPart = restoredSignRequestParams?.textPart ?? this.textPart ?? "";
+        document.querySelector("#es-id-sign-image_" + this.id)?.remove();
+        this.cross?.classList.add("es-cross-text");
         let self = this;
-        let divExtraHtml = "<textarea id='textPart_" + this.id + "' class='sign-textarea align-top' rows='1' style='overflow: hidden'></textarea>";
-        this.cross.append(divExtraHtml);
-        this.textareaPart = $("#textPart_" + this.id);
-        this.textareaPart.css('width', '100%');
-        this.border.remove();
-        this.fontSize = this.#getDefaultFontSize();
-        this.textareaPart.on("input", function () {
-            self.textPart = $(this).val();
-            self.#resizeText();
+        const textarea = cloneTemplate('es-id-sign-text-part-template').firstElementChild;
+        textarea.id = 'es-id-text-part_' + this.id;
+        this.cross.append(textarea);
+        this.textareaPart = document.querySelector("#es-id-text-part_" + this.id);
+        this.textareaPart?.setAttribute("wrap", "off");
+        document.fonts?.load(`${this.fontSize}px LiberationSans-Regular`).then(() => {
+            if (textarea.isConnected) {
+                this.#resizeText();
+            }
         });
-        this.#resizeText();
-        this.cross.resizable("destroy");
-        let textGrow = $("#textGrow_" + this.id);
-        let textReduce = $("#textReduce_" + this.id);
-        textGrow.show();
-        textReduce.show();
-        textGrow.on("click", function () {
-            self.fontSize = self.fontSize + 1
-            self.#resizeText();
-        });
-        textReduce.on("click", function () {
-            self.fontSize = self.fontSize - 1
-            self.#resizeText();
-        });
-        if (this.cross.hasClass("ui-draggable")) {
-            this.cross.draggable("enable");
+        if (this.textareaPart != null) this.textareaPart.value = this.textPart;
+        this.textareaPart?.addEventListener("input", function (event) {
+            if (event?.isComposing) return;
+            const input = reconcileTextAnnotationInput(self.textPart, self.#textDisplay,
+                this.value, this.selectionStart, this.selectionEnd);
+            self.textPart = input.text;
+            self.#resizeText(null, null, input);
+            self.fireEvent("placementStateChanged", [self]);
+        }, {signal: this.abortController.signal});
+        this.textareaPart?.addEventListener("compositionend", function () {
+            this.dispatchEvent(new Event("input", {bubbles: true}));
+        }, {signal: this.abortController.signal});
+        this.textareaPart?.addEventListener("beforeinput", event => {
+            const field = this.textareaPart;
+            if (field.selectionStart !== field.selectionEnd || event?.isComposing) return;
+            const cursor = field.selectionStart;
+            let rawStart = this.#textDisplay.offsets[cursor];
+            let rawEnd = rawStart;
+            if (event?.inputType === "deleteContentBackward" && cursor > 0
+                    && this.#textDisplay.offsets[cursor - 1] === rawStart) {
+                const previous = Array.from(this.textPart.slice(0, rawStart)).at(-1);
+                if (previous != null) rawStart -= previous.length;
+            } else if (event?.inputType === "deleteContentForward"
+                    && this.#textDisplay.offsets[cursor + 1] === rawStart) {
+                const next = Array.from(this.textPart.slice(rawStart))[0];
+                if (next != null) rawEnd += next.length;
+            }
+            if (rawEnd > rawStart) {
+                event.preventDefault();
+                this.textPart = this.textPart.slice(0, rawStart) + this.textPart.slice(rawEnd);
+                this.#resizeText(null, null, {selectionStart: rawStart, selectionEnd: rawStart});
+                this.fireEvent("placementStateChanged", [this]);
+            }
+        }, {signal: this.abortController.signal});
+        ["copy","cut"].forEach(type => this.textareaPart?.addEventListener(type, event => {
+            const field = this.textareaPart;
+            const start = this.#textDisplay.offsets[field.selectionStart];
+            const end = this.#textDisplay.offsets[field.selectionEnd];
+            if (start === end || event?.clipboardData == null) return;
+            event.preventDefault();
+            event.clipboardData.setData("text/plain", this.textPart.slice(start, end));
+            if (event.type === "cut") {
+                this.textPart = this.textPart.slice(0, start) + this.textPart.slice(end);
+                this.#resizeText(null, null, {selectionStart: start, selectionEnd: start});
+                this.fireEvent("placementStateChanged", [this]);
+            }
+        }, {signal: this.abortController.signal}));
+        this.#attachPrefill(textarea);
+        let restoredWidth = null;
+        if (restoredSignRequestParams?.signWidth != null) {
+            restoredWidth = restoredSignRequestParams.signWidth * this.signScale;
         }
-        this.textareaPart.css('pointer-events', 'none');
-        this.textareaPart.focusout(function (){
-            if (self.cross.hasClass("ui-draggable")) {
-                self.cross.draggable("enable");
+        this.#resizeText(restoredWidth);
+        placementInteractions.resize(this.cross, "destroy");
+        for (const direction of ["e", "w"]) {
+            const handle = document.createElement("div");
+            handle.id = `es-text-resize-${direction}-${this.id}`;
+            handle.className = `es-placement-resizable-handle es-placement-resizable-${direction}`;
+            this.cross.append(handle);
+            let resizeStart = null;
+            handle.addEventListener("pointerdown", event => {
+                if (this.locked || event.button !== 0) {
+                    return;
+                }
+                event.preventDefault();
+                event.stopPropagation();
+                this.#textDragged = true;
+                this.textareaPart.blur();
+                resizeStart = {
+                    pointerId: event.pointerId,
+                    x: event.clientX,
+                    width: this.signWidth,
+                    left: parseFloat(getComputedStyle(this.cross).getPropertyValue("left")) || 0,
+                    top: parseFloat(getComputedStyle(this.cross).getPropertyValue("top")) || 0
+                };
+                document.addEventListener("pointermove", resizeText, {signal: this.abortController.signal});
+                document.addEventListener("pointerup", finishResize, {signal: this.abortController.signal});
+                document.addEventListener("pointercancel", finishResize, {signal: this.abortController.signal});
+            }, {signal: this.abortController.signal});
+            const resizeText = event => {
+                if (resizeStart == null || event.pointerId !== resizeStart.pointerId) {
+                    return;
+                }
+                let delta = (event.clientX - resizeStart.x) / this.currentScale;
+                if (direction === "w") {
+                    delta = -delta;
+                }
+                const width = Math.max(this.#textLayout.minimumWidth, resizeStart.width + delta);
+                const position = {left: resizeStart.left, top: resizeStart.top};
+                if (direction === "w") {
+                    position.left += (resizeStart.width - width) * this.currentScale;
+                }
+                const page = document.querySelector("#es-id-page_" + this.signPageNumber);
+                if (page != null && direction === "w") {
+                    const rect = this.cross.getBoundingClientRect();
+                    const pageRect = page.getBoundingClientRect();
+                    const minimumLeft = (parseFloat(getComputedStyle(this.cross).getPropertyValue("left")) || 0) + pageRect.left - rect.left;
+                    position.left = Math.max(minimumLeft, position.left);
+                }
+                let boundedWidth = width;
+                if (direction === "w") {
+                    boundedWidth = resizeStart.width + (resizeStart.left - position.left) / this.currentScale;
+                }
+                if (this.#resizeText(boundedWidth, position)) {
+                    setStyles(this.cross, position);
+                    this.#refreshTextOverflowState();
+                    this.#refreshToolsPosition();
+                }
+            };
+            const finishResize = event => {
+                if (resizeStart == null || event.pointerId !== resizeStart.pointerId) {
+                    return;
+                }
+                resizeStart = null;
+                document.removeEventListener("pointermove", resizeText);
+                document.removeEventListener("pointerup", finishResize);
+                document.removeEventListener("pointercancel", finishResize);
+                this.synchronizePositionWithRenderedCross();
+                this.fireEvent("placementStateChanged", [this]);
+            };
+        }
+        placementInteractions.handles(this.cross, {handles: "e, w"});
+        let textGrow = document.querySelector("#es-id-text-grow_" + this.id);
+        let textReduce = document.querySelector("#es-id-text-reduce_" + this.id);
+        setStyles(textGrow, {display: ''});
+        setStyles(textReduce, {display: ''});
+        textGrow?.addEventListener("click", function () {
+            self.fontSize = self.fontSize + 1;
+            self.#resizeText();
+            self.fireEvent("placementStateChanged", [self]);
+        }, {signal: this.abortController.signal});
+        textReduce?.addEventListener("click", function () {
+            self.fontSize = Math.max(1, self.fontSize - 1);
+            self.#resizeText();
+            self.fireEvent("placementStateChanged", [self]);
+        }, {signal: this.abortController.signal});
+        setStyles(this.textareaPart, {pointerEvents: 'none'});
+        this.textareaPart.addEventListener("focusout", function (){
+            setStyles(self.textareaPart, {pointerEvents: 'none'});
+        }, {signal: this.abortController.signal});
+        this.cross?.addEventListener("click", function (e) {
+            if ((e.target?.closest("button, input, select, .es-cross-tools, .es-placement-resizable-handle") != null)
+                    || !self.#textSelectedOnPointerDown || self.#textDragged) {
+                return;
             }
-            self.textareaPart.css('pointer-events', 'none');
-        });
-        this.cross.mouseup(function (){
-            if (self.cross.hasClass("ui-draggable")) {
-                self.cross.draggable("disable");
-            }
-            self.textareaPart.css('pointer-events', 'auto');
+            {
+self.textareaPart?.toggleAttribute("readonly", false);
+setStyles(self.textareaPart, {pointerEvents: 'auto'});
+}
             self.textareaPart.focus();
-        });
+        }, {signal: this.abortController.signal});
+        this.textareaPart?.addEventListener("focus", function () {
+            if (!self.locked) {
+                {
+self.textareaPart?.toggleAttribute("readonly", false);
+setStyles(self.textareaPart, {pointerEvents: "auto"});
+}
+                self.#syncPrefillView();
+            }
+        }, {signal: this.abortController.signal});
     }
 
-    changeSignImage(imageNum) {
+    changeSignImage(imageNum, preserveSize = false) {
         this.#disableCanvas();
-        this.eraseCanvasBtn?.addClass("d-none");
+        this.eraseCanvasBtn?.classList.add("d-none");
         return new Promise((resolve, reject) => {
             const normalizedImageNum = imageNum == null ? null : Number.parseInt(imageNum, 10);
             if (imageNum != null && !Number.isNaN(normalizedImageNum)) {
@@ -2687,12 +3378,14 @@ export class SignRequestParams extends EventFactory {
                     let img = null;
                     if(this.signImages[resolvedImageNumber] != null) {
                         img = "data:image/jpeg;charset=utf-8;base64, " + this.signImages[resolvedImageNumber];
-                        this.cross.css("background-image", "url('" + img + "')");
+                        setStyles(this.cross, {backgroundImage: "url('" + img + "')"});
                         let sizes = this.#getImageDimensions(img);
                         sizes.then(result => {
-                            this.changeSignSize(result);
+                            if (!preserveSize) {
+                                this.changeSignSize(result);
+                            }
                             if(requestedSignImageNumber !== SPECIAL_SIGN_IMAGE_NUMBERS.SPOT) {
-                                localStorage.setItem('signNumber', requestedSignImageNumber);
+                                this.#saveLocalPreference('signNumber', requestedSignImageNumber);
                             }
                             this.#refreshAllPagesSigns();
                             resolve(img);
@@ -2701,23 +3394,48 @@ export class SignRequestParams extends EventFactory {
                         reject(new Error("Unable to resolve sign image from local state"));
                     }
                 }
-            } else if(imageNum < 0) {
+            } else if (imageNum >= -4 && imageNum <= -1) {
                 this.signImageNumber = imageNum;
-                let self = this;
-                this.#convertImgToBase64URL('/images/' + this.faImages[Math.abs(imageNum) - 1] + '.png', function(img) {
-                    self.cross.css("background-image", "url('" + img + "')");
-                    let sizes = self.#getImageDimensions(img);
-                    sizes.then(result => {
-                        self.changeSignSize(result);
-                        self.#refreshAllPagesSigns();
-                        resolve(img);
-                    }).catch(reject);
-                });
-                this.addExtra = true;
-                this.extraOnTop = true;
-                this.#toggleExtra();
+                let height = 100;
+                if (imageNum === -4) {
+                    height = 20;
+                }
+                this.changeSignSize({w: 100, h: height});
+                this.#renderVectorAnnotation();
+                this.#refreshAllPagesSigns();
+                resolve();
             }
         });
+    }
+
+    getAnnotationStrokeWidth() {
+        return annotationStrokeWidth(this.signImageNumber, this.signWidth, this.signHeight, this.strokeWidth);
+    }
+
+    setAnnotationStrokeWidth(value) {
+        if (this.signImageNumber < -4 || this.signImageNumber > -1 || !Number.isFinite(value)) return;
+        this.strokeWidth = annotationStrokeWidth(this.signImageNumber, this.signWidth, this.signHeight,
+            Math.round(Math.max(0.25, value) * 100) / 100);
+        this.#renderVectorAnnotation();
+        this.fireEvent("placementStateChanged", [this]);
+    }
+
+    #renderVectorAnnotation() {
+        const namespace = "http://www.w3.org/2000/svg";
+        let svg = document.getElementById("es-id-vector-annotation_" + this.id);
+        if (svg == null) {
+            svg = document.createElementNS(namespace, "svg");
+            svg.id = "es-id-vector-annotation_" + this.id;
+            svg.classList.add("position-absolute", "top-0", "start-0", "w-100", "h-100", "pe-none");
+            svg.setAttribute("aria-hidden", "true");
+            svg.setAttribute("fill", "#000");
+            this.cross.prepend(svg);
+        }
+        renderVectorAnnotation(svg, this.signImageNumber, this.signWidth, this.signHeight, this.strokeWidth);
+        const limits = annotationStrokeLimits(this.signImageNumber, this.signWidth, this.signHeight);
+        const thickness = this.getAnnotationStrokeWidth();
+        document.querySelector("#es-id-vector-thinner_" + this.id)?.toggleAttribute("disabled", Boolean(thickness <= limits.minimum + 0.000001));
+        document.querySelector("#es-id-vector-thicker_" + this.id)?.toggleAttribute("disabled", Boolean(thickness >= limits.maximum - 0.000001));
     }
 
 }

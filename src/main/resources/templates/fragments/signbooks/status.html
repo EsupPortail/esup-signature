@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+    <span class="d-flex align-items-center badge rounded-pill es-badge-status" th:classappend="${extraClasses} + (${statusValue == 'deleted'} ? ' bg-danger text-white' : ' bg-' + #{'signbook.status.color.' + ${statusValue}} + '-subtle text-' + #{'signbook.status.color.' + ${statusValue}} + '-emphasis')" th:fragment="badge(statusValue, tooltip, extraClasses)" th:title="${tooltip != null} ? ${tooltip} : #{'signbook.status.' + ${statusValue}}">
+        <i aria-hidden="true" class="fi" th:classappend="#{'signbook.status.icon.' + ${statusValue}}">
+        </i>
+        <span class="d-md-inline-flex small-status" th:text="${statusValue == 'deleted'} ? #{adminForm.deleted} : #{'signbook.status.' + ${statusValue}}">
+        </span>
+    </span>
+    <option th:fragment="filterOption(statusValue, selected)"
+            th:with="label=${#messages.msg('signbook.status.' + statusValue)},
+                     color=${#messages.msg('signbook.status.color.' + statusValue)},
+                     icon=${#messages.msg('signbook.status.icon.' + statusValue)},
+                     tone=${statusValue == 'deleted' ? 'bg-danger text-white' : 'bg-' + color + '-subtle text-' + color + '-emphasis'}"
+            th:value="${statusValue}" th:selected="${selected}" th:text="${label}"
+            th:data-html="${'&lt;span class=&quot;badge rounded-pill d-inline-flex align-items-center gap-1 text-wrap text-start ' + tone +
+                            '&quot;&gt;&lt;i class=&quot;fi ' +
+                            icon + '&quot; aria-hidden=&quot;true&quot;&gt;&lt;/i&gt;&lt;span&gt;' + #strings.escapeXml(label) + '&lt;/span&gt;&lt;/span&gt;'}">
+    </option>
+    <div class="text-center"  th:fragment="status(signBookLight)" th:with="statusValue=${signBookLight.status != null ? signBookLight.status.toString() : null}">
+        <th:block th:if="${!signBookLight.deleted}" th:with="tooltip=${statusValue == 'refused' ? (refusedCommentTitle != null ? refusedCommentTitle : (comments != null &amp;&amp; comments.size() &gt; 0 ? comments.get(comments.size() - 1).text : '')) : null}">
+            <span th:replace="~{fragments/signbooks/status :: badge(${statusValue}, ${tooltip}, '')}">
+            </span>
+        </th:block>
+        <th:block th:if="${signBookLight.deleted}">
+            <span th:replace="~{fragments/signbooks/status :: badge('deleted', #{signbook.status.beforeDeletion(#{'signbook.status.' + ${statusValue}})}, '')}">
+            </span>
+        </th:block>
+    </div>
+</html>

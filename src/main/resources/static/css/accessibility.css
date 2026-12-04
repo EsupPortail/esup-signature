@@ -1,0 +1,399 @@
+/* Optional display overrides. Document images, signatures and PDF canvases are preserved. */
+#es-skip-link {
+    z-index: 1090;
+}
+
+:root[data-es-high-contrast] {
+    color-scheme: light;
+    --bs-body-color: #17212b;
+    --bs-body-color-rgb: 23, 33, 43;
+    --bs-body-bg: #fff;
+    --bs-body-bg-rgb: 255, 255, 255;
+    --bs-secondary-color: #49515a;
+    --bs-secondary-color-rgb: 73, 81, 90;
+    --bs-tertiary-color: #49515a;
+    --bs-secondary-bg: #f1f4f8;
+    --bs-tertiary-bg: #f1f4f8;
+    --bs-emphasis-color: #17212b;
+    --bs-emphasis-color-rgb: 23, 33, 43;
+    --bs-border-color: #55616e;
+    --bs-border-color-translucent: #55616e;
+    --bs-primary: #0645ad;
+    --bs-primary-rgb: 6, 69, 173;
+    --bs-primary-bg-subtle: #e8f0ff;
+    --bs-primary-text-emphasis: #063578;
+    --bs-secondary: #49515a;
+    --bs-secondary-rgb: 73, 81, 90;
+    --bs-success: #146c43;
+    --bs-success-rgb: 20, 108, 67;
+    --bs-danger: #9b1c31;
+    --bs-danger-rgb: 155, 28, 49;
+    --bs-link-color: #0645ad;
+    --bs-link-color-rgb: 6, 69, 173;
+    --bs-link-hover-color: #032c73;
+    --bs-link-hover-color-rgb: 3, 44, 115;
+    --bs-focus-ring-color: rgb(6 69 173 / 45%);
+    --es-surface: #fff;
+    --es-canvas: #fff;
+    --es-border: #55616e;
+    --es-heading: #17212b;
+    --es-muted: #49515a;
+    --es-action-color: var(--es-heading);
+    --es-sidebar-background: #fff;
+    --es-sign-outline-width: 2px;
+    --ss-primary-color: #0645ad;
+    --ss-bg-color: #fff;
+    --ss-font-color: #17212b;
+    --ss-font-placeholder-color: #49515a;
+    --ss-placeholder-color: #49515a;
+    --ss-border-color: #55616e;
+}
+
+:root[data-es-high-contrast] :is(.es-auth-page, .es-auth-overview, .es-auth-portal, .es-auth-card,
+    .card, .modal-content, .offcanvas, .ss-main, .ss-content) {
+    color: #17212b;
+    background-color: #fff;
+    background-image: none;
+}
+
+:root[data-es-high-contrast] :is(.text-muted, .text-secondary, .text-body-secondary, .text-body-tertiary, .text-black-50) {
+    color: #49515a !important;
+}
+
+:root[data-es-high-contrast] .text-warning {
+    color: #745100 !important;
+}
+
+:root[data-es-high-contrast] .text-info {
+    color: #075985 !important;
+}
+
+:root[data-es-high-contrast] .text-white-50 {
+    color: #fff !important;
+}
+
+:root[data-es-high-contrast] .badge:is(.bg-warning, .bg-info, .bg-light) {
+    color: #17212b !important;
+}
+
+:root[data-es-high-contrast] .es-badge-status {
+    --bs-secondary-text-emphasis: #17212b;
+    --bs-secondary-bg-subtle: #f1f4f8;
+    --bs-secondary-border-subtle: var(--bs-secondary-bg-subtle);
+    --bs-warning-text-emphasis: #624500;
+    --bs-warning-border-subtle: #fff4ce;
+    --bs-success-text-emphasis: #0a3622;
+    --bs-success-border-subtle: #e8f5eb;
+    --bs-danger-text-emphasis: #761525;
+    --bs-danger-border-subtle: #fce9ed;
+    font-weight: 700;
+}
+
+:root[data-es-high-contrast] #es-signbooks-navigation-tools .btn-outline-secondary {
+    --bs-btn-color: var(--bs-body-color);
+    --bs-btn-bg: var(--bs-body-bg);
+    --bs-btn-border-color: var(--bs-body-color);
+    --bs-btn-hover-color: var(--bs-body-bg);
+    --bs-btn-hover-bg: var(--bs-body-color);
+    --bs-btn-hover-border-color: var(--bs-body-color);
+    --bs-btn-active-color: var(--bs-body-bg);
+    --bs-btn-active-bg: var(--bs-body-color);
+    --bs-btn-active-border-color: var(--bs-body-color);
+}
+
+:root[data-es-high-contrast] #es-signbooks-navigation-tools .btn-light {
+    --bs-btn-border-color: var(--bs-danger);
+    --bs-btn-hover-border-color: var(--bs-danger);
+    --bs-btn-active-border-color: var(--bs-danger);
+}
+
+:root[data-es-high-contrast] :is(.form-control, .form-select, .form-check-input, .ss-main) {
+    border-color: #55616e !important;
+}
+
+:root[data-es-high-contrast] :is(.form-control, .form-select)::placeholder {
+    color: #49515a;
+    opacity: 1;
+}
+
+:root[data-es-high-contrast] .form-check-input:checked {
+    background-color: #0645ad;
+    border-color: #0645ad !important;
+}
+
+:root[data-es-high-contrast] :is(.form-control, .form-select, .form-check-input):focus {
+    box-shadow: 0 0 0 .25rem var(--bs-focus-ring-color);
+}
+
+:root[data-es-high-contrast] .btn-primary {
+    --bs-btn-bg: #0645ad;
+    --bs-btn-border-color: #0645ad;
+    --bs-btn-hover-bg: #032c73;
+    --bs-btn-hover-border-color: #032c73;
+    --bs-btn-active-bg: #032c73;
+    --bs-btn-active-border-color: #032c73;
+}
+
+:root[data-es-high-contrast] .start-wizard-buttons {
+    color: #032c73 !important;
+    background: #0D6EFD40 !important;
+    border-color: #032c73 !important;
+}
+
+:root[data-es-high-contrast] .start-wizard-buttons i {
+    color: #032c73 !important;
+}
+
+:root[data-es-high-contrast] #es-id-navbar {
+    --es-navbar-border-color: currentColor;
+    --es-navbar-focus-color: currentColor;
+}
+
+:root[data-es-high-contrast] #es-id-navbar .form-check-input {
+    border-color: var(--es-navbar-color) !important;
+}
+
+/* Keyboard focus overrides apply only to the accessible display. */
+:root[data-es-high-contrast] :is(a, button, input, textarea, select, summary, [tabindex], [contenteditable="true"]):focus-visible {
+    outline: 3px solid #0645ad !important;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 5px #fff !important;
+}
+
+@media (forced-colors: active) {
+    :root[data-es-high-contrast] :is(a, button, input, textarea, select, summary, [tabindex], [contenteditable="true"]):focus-visible {
+        outline-color: Highlight !important;
+    }
+}
+
+/* Inline links remain identifiable without relying on their colour. */
+:root[data-es-high-contrast] :is(p, dd, .alert) a:not(.btn) {
+    text-decoration: underline !important;
+    text-underline-offset: .15em;
+}
+
+/* Targets identified by the zoom and text-spacing probes; PDF layers keep their geometry. */
+:root[data-es-high-contrast] :is(#es-id-message-header-label, #es-id-user-settings-breadcrumb-title,
+    #es-id-workflow-name-ws-tabs > p, .es-signature-element-title,
+    .es-signature-element-text:not([hidden]), .es-signature-element-metadata,
+    .es-signature-element-metadata span:last-child) {
+    min-width: 0;
+    white-space: normal !important;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+    height: auto;
+}
+
+:root[data-es-high-contrast] .es-signature-element-metadata {
+    flex-wrap: wrap;
+}
+
+:root[data-es-high-contrast] :is(#es-id-input-group-file03, #es-id-vanilla-upload) {
+    min-width: 0;
+    max-width: 100%;
+    height: auto;
+}
+
+/* Opaque interface surfaces make contrast independent of decorative gradients. */
+:root[data-es-high-contrast] :is(.es-auth-overview, .es-auth-portal, .es-auth-card,
+    .modal-header, #es-id-navbar .es-btn-transparent, .modal-body, .modal-footer, .popover, .popover-body, .tooltip-inner,
+    .dropdown-menu, .dropdown-item, .list-group-item, .accordion-button,
+    .es-signature-element-card, .es-signature-element-preview) {
+    color: #17212b;
+    background-color: #fff;
+    background-image: none;
+}
+
+:root[data-es-high-contrast] #es-id-navbar .es-navbar-active {
+    color: #17212b;
+    background-color: #e8f0ff;
+    border: 1px solid currentColor;
+}
+
+:root[data-es-high-contrast] :is(.text-primary, .link-primary) {
+    color: #0645ad !important;
+}
+
+:root[data-es-high-contrast] .text-success {
+    color: #146c43 !important;
+}
+
+:root[data-es-high-contrast] .text-danger {
+    color: #9b1c31 !important;
+}
+
+:root[data-es-high-contrast] :is(.bg-primary, .bg-success, .bg-danger, .bg-secondary,
+    .btn-primary, .btn-danger, .btn-secondary, .btn-success) {
+    color: #fff !important;
+}
+
+:root[data-es-high-contrast] .btn-danger {
+    --bs-btn-bg: #9b1c31;
+    --bs-btn-border-color: #9b1c31;
+    --bs-btn-hover-bg: #761525;
+    --bs-btn-hover-border-color: #761525;
+    --bs-btn-active-bg: #761525;
+    --bs-btn-active-border-color: #761525;
+}
+
+:root[data-es-high-contrast] .btn-secondary {
+    --bs-btn-bg: #49515a;
+    --bs-btn-border-color: #49515a;
+    --bs-btn-hover-bg: #343a40;
+    --bs-btn-hover-border-color: #343a40;
+    --bs-btn-active-bg: #343a40;
+    --bs-btn-active-border-color: #343a40;
+}
+
+:root[data-es-high-contrast] .btn-close,
+:root[data-es-high-contrast] .form-control::placeholder,
+:root[data-es-high-contrast] #es-id-mega-search::placeholder {
+    opacity: 1;
+}
+
+:root[data-es-high-contrast] .es-signature-mode-choice:has(input:checked) {
+    border: 2px solid #0645ad;
+    background: #e8f0ff;
+    color: #17212b;
+}
+
+:root[data-es-high-contrast] .es-signature-mode-choice:focus-within {
+    outline: 3px solid #0645ad;
+    outline-offset: 2px;
+}
+
+/* Keep enlarged text inside the narrow sign-in and preferences layouts. */
+:root[data-es-high-contrast] :is(#es-id-signin-overview-title,
+    #es-id-favorite-sign-request-params-options .form-check-label) {
+    overflow-wrap: anywhere;
+    min-width: 0;
+    max-width: 100%;
+}
+
+:root[data-es-high-contrast] .ss-main .ss-values :is(.ss-single, .ss-placeholder) {
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+}
+
+:root[data-es-high-contrast] :is(#es-id-input-group-file03, #es-id-vanilla-upload)::file-selector-button {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    max-width: 100%;
+}
+
+/* Draw focus inside containers whose ancestors clip the outer ring. */
+:root[data-es-high-contrast] :is(details > summary, #es-id-pdf .textLayer):focus-visible {
+    outline-offset: -3px;
+    box-shadow: inset 0 0 0 6px #fff !important;
+}
+
+/* Let PDF commands occupy their own space and wrap instead of hiding off-screen. */
+:root[data-es-high-contrast] body.es-signrequest-page #es-id-document-tools-overlay {
+    height: auto;
+    z-index: 19;
+}
+
+@media (min-width: 1400px) {
+    :root[data-es-high-contrast] body.es-signrequest-page.es-signature-inspector:not(.es-signature-panel-hidden):not(.es-signature-panel-modal-mode):has(#es-id-signature-panel-host:not([hidden])) #es-id-document-tools-overlay {
+        padding-right: calc(22rem + 5px);
+        padding-left: 5px;
+    }
+}
+
+:root[data-es-high-contrast] body.es-signrequest-page #es-id-tools.es-tools {
+    position: static;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    height: auto;
+    flex-wrap: wrap !important;
+    overflow: visible !important;
+    transform: none;
+}
+
+:root[data-es-high-contrast] #es-id-document-zoom {
+    width: auto;
+    min-width: 3em;
+}
+
+/* Show the complete signature preview without adding hover-only content. */
+:root[data-es-high-contrast] .thumbnail,
+:root[data-es-high-contrast] .thumbnail:hover {
+    position: static;
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    top: auto;
+    left: auto;
+    z-index: auto;
+}
+
+:root[data-es-high-contrast] .es-signature-default-choice[aria-current="true"] {
+    border: 2px solid currentColor;
+    border-radius: var(--bs-border-radius);
+}
+
+/* Accessible display uses native title hints instead of scripted tooltips. */
+:root[data-es-high-contrast] .tooltip {
+    display: none;
+}
+
+/* Reserve the site map space to keep the navbar stable across display modes. */
+#es-header-site-map-link {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    visibility: hidden;
+}
+
+/* Keep the site map reachable when the responsive layout hides the footer. */
+:root[data-es-high-contrast] #es-header-site-map-link {
+    visibility: visible;
+}
+
+/* Outline the pages without changing PDF or signature placement coordinates. */
+:root[data-es-high-contrast] #es-id-pdf .page {
+    outline: 2px solid #111;
+    outline-offset: -2px;
+}
+
+:root[data-es-high-contrast] .es-cross.cross-spot {
+    outline-color: var(--bs-border-color);
+}
+
+:root[data-es-high-contrast] :is(.es-sign-space, .es-sign-field):not(.es-sign-field-dropped, .sign-space-ghost, .sign-space-disabled) {
+    color: #0a3622;
+    background-color: #e8f5eb;
+    border-color: var(--bs-success) !important;
+}
+
+:root[data-es-high-contrast] :is(.es-sign-space, .es-sign-field):not(.es-sign-field-dropped, .sign-space-ghost, .sign-space-disabled)
+    :is(.es-sign-content, .es-sign-icon) {
+    color: inherit;
+}
+
+:root[data-es-high-contrast] :is(.es-sign-space, .es-sign-field):not(.es-sign-field-dropped, .sign-space-ghost, .sign-space-disabled):is(
+    :hover, .es-placement-droppable-hover, .drop-hover) {
+    background-color: #bfe5cd !important;
+    border-color: #0a3622 !important;
+    border-style: solid;
+}
+
+/* The light footer must not inherit white text from its bg-secondary utility. */
+:root[data-es-high-contrast] .es-footer.footer-light {
+    color: #17212b !important;
+    background: #fff !important;
+}
+
+:root[data-es-high-contrast] .es-footer-light-link {
+    color: #0645ad !important;
+    text-decoration: underline;
+    text-underline-offset: .15em;
+}
+
+:root[data-es-high-contrast] .es-footer-light-link:is(:hover, :focus-visible) {
+    color: #032c73 !important;
+}

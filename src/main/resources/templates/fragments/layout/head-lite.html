@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<!--/*@thymesVar id="version" type="java.lang.String"*/-->
+	<head th:fragment="head">
+        <th:block th:fragment="resources">
+		<meta charset="utf-8" />
+        <meta name="htmx-config" content='{"includeIndicatorCSS":false,"history":false,"mode":"same-origin","noSwap":[204,304,"4xx","5xx"],"defaultSettleDelay":0}'>
+		<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+		<meta name="googlebot" content="noindex" />
+		<meta name="robots" content="noindex" />
+		<meta name="esup-sign-buttons-expand-label" th:content="#{signButtons.expand}">
+		<meta name="esup-sign-buttons-collapse-label" th:content="#{signButtons.collapse}">
+		<base href="/" />
+
+		<link rel="stylesheet" th:href="@{/vendor/bootstrap/dist/css/bootstrap.min.css(version=${versionApp})}" />
+		<link rel="stylesheet" th:href="@{/vendor/intl-tel-input/dist/css/intlTelInput.css(version=${versionApp})}" />
+        <th:block th:replace="~{fragments/layout/icons :: resources(false)}"></th:block>
+        <th:block th:replace="~{fragments/layout/fonts :: resources}"></th:block>
+		<link rel="stylesheet" th:href="'/css/app.css?version=' + ${versionApp}" />
+        <link rel="stylesheet" th:href="@{${navbarDark == true ? '/css/navbar-dark.css' : '/css/navbar-light.css'}(version=${versionApp})}" />
+
+		<th:block th:replace="~{fragments/layout/scripts :: core}"></th:block>
+
+		<script th:src="@{/vendor/croppie/croppie.min.js(version=${versionApp})}"></script>
+
+		<th:block th:replace="~{fragments/layout/scripts :: common}"></th:block>
+
+		<link rel="icon" type="image/png" th:href="@{/images/favicon.ico}" />
+
+		<title th:if="${pageTitleKey != null}" th:text="${#messages.msg('page.title.format', #messages.msg(pageTitleKey), #messages.msg('application.title'))}"></title>
+        <title th:unless="${pageTitleKey != null}" th:text="#{application.title}"></title>
+
+	        </th:block>
+	</head>
+
+</html>

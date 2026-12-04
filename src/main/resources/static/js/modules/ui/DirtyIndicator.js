@@ -1,4 +1,4 @@
-export function attachDirtyIndicator({ form, saveButton, extraInputs = [], extraStateProviders = [] }) {
+export function attachDirtyIndicator({ form, saveButton, extraInputs = [], extraStateProviders = [], markCleanOnSubmit = true, onDirtyChange = null }) {
     if (!form || !saveButton) {
         return null;
     }
@@ -6,7 +6,11 @@ export function attachDirtyIndicator({ form, saveButton, extraInputs = [], extra
     const trackedRoot = form;
 
     const setDirty = isDirty => {
-        saveButton.classList.toggle('form-dirty-indicator', isDirty);
+        if (onDirtyChange) {
+            onDirtyChange(isDirty);
+        } else {
+            saveButton.classList.toggle('es-form-dirty-indicator', isDirty);
+        }
     };
 
     const getTrackedElements = () => {
@@ -57,7 +61,7 @@ export function attachDirtyIndicator({ form, saveButton, extraInputs = [], extra
         }
     }, true);
 
-    if (trackedRoot.tagName === 'FORM') {
+    if (trackedRoot.tagName === 'FORM' && markCleanOnSubmit) {
         trackedRoot.addEventListener('submit', () => setDirty(false));
     }
 
@@ -68,13 +72,6 @@ export function attachDirtyIndicator({ form, saveButton, extraInputs = [], extra
         input.addEventListener('change', refreshDirtyState);
         input.addEventListener('input', refreshDirtyState);
     });
-
-    if (window.jQuery) {
-        const $message = window.jQuery('#message');
-        if ($message.length) {
-            $message.on('summernote.change summernote.blur summernote.keyup summernote.paste', refreshDirtyState);
-        }
-    }
 
     setDirty(false);
 

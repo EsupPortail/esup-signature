@@ -1,8 +1,5 @@
 package org.esupportail.esupsignature.service.interfaces.extvalue.impl;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.annotation.Resource;
 import org.esupportail.esupsignature.entity.SignRequest;
 import org.esupportail.esupsignature.entity.User;
 import org.esupportail.esupsignature.service.UserService;
@@ -28,14 +25,16 @@ public class LdapExtValue implements ExtValue {
 
 	private static final Logger logger = LoggerFactory.getLogger(LdapExtValue.class);
 
-	@Resource
-	private UserService userService;
+	private final UserService userService;
+	private final LdapPersonService ldapPersonService;
+	private final LdapOrganizationalUnitService ldapOrganizationalUnitService;
 
-	@Resource
-	private LdapPersonService ldapPersonService;
-
-	@Resource
-	private LdapOrganizationalUnitService ldapOrganizationalUnitService;
+	public LdapExtValue(UserService userService, LdapPersonService ldapPersonService,
+						LdapOrganizationalUnitService ldapOrganizationalUnitService) {
+		this.userService = userService;
+		this.ldapPersonService = ldapPersonService;
+		this.ldapOrganizationalUnitService = ldapOrganizationalUnitService;
+	}
 
 	@Override
 	public String getName() {
@@ -76,15 +75,15 @@ public class LdapExtValue implements ExtValue {
 			if (returnTypes[0].equals("person")) {
 				List<PersonLdap> personLdaps = ldapPersonService.search(searchString);
 				for (PersonLdap personLdap : personLdaps) {
+					Map<String, Object> attributes = personLdap.getAttributes();
 					try {
-						StringBuilder result = new StringBuilder(PersonLdap.class.getMethod(methodName).invoke(personLdap).toString());
+						StringBuilder result = new StringBuilder(getPersonAttribute(attributes, returnValues[0]).toString());
 						if (returnTypes.length > 1) {
 							for (int i = 1; i < returnTypes.length; i++) {
-								String methodNameNext = "get" + returnValues[i].substring(0, 1).toUpperCase() + returnValues[i].substring(1);
 								if (returnTypes[i].equals("person")) {
-									result.append(separator).append(PersonLdap.class.getMethod(methodNameNext).invoke(personLdap).toString());
+									result.append(separator).append(getPersonAttribute(attributes, returnValues[i]).toString());
 								} else if (returnTypes[i].equals("organizationalUnit")) {
-									Object ou = PersonLdap.class.getMethod(methodNameNext).invoke(personLdap);
+									Object ou = getPersonAttribute(attributes, returnValues[i]);
 									if (ou != null) {
 										List<Map<String, Object>> resultMap = getMapsOfOU(ou.toString(), "getDescription");
 										if (resultMap.size() > 0) {
@@ -100,7 +99,7 @@ public class LdapExtValue implements ExtValue {
 							stringObjectMap.put("text", result.toString());
 							mapList.add(stringObjectMap);
 						}
-					} catch (IllegalAccessException | NoSuchMethodException | InvocationTargetException e) {
+					} catch (NoSuchMethodException e) {
 						logger.error("error on get ldap search return attribut : " + returnValues[0], e);
 					}
 				}
@@ -110,6 +109,17 @@ public class LdapExtValue implements ExtValue {
 			}
 		}
 		return mapList;
+	}
+
+	private Object getPersonAttribute(Map<String, Object> attributes, String name) throws NoSuchMethodException {
+        if (attributes.containsKey(name)) {
+            return attributes.get(name);
+        }
+		String attributeName = name.substring(0, 1).toLowerCase(Locale.ROOT) + name.substring(1);
+		if (!attributes.containsKey(attributeName)) {
+			throw new NoSuchMethodException(name);
+		}
+		return attributes.get(attributeName);
 	}
 
 	private List<Map<String, Object>> getMapsOfOU(String searchString, String name) {
@@ -134,9 +144,7 @@ public class LdapExtValue implements ExtValue {
 		if(user != null && user.getEppn() != null) {
 			PersonLdap personLdap = userService.findPersonLdapByUser(user);
 			if (personLdap != null) {
-				ObjectMapper oMapper = new ObjectMapper();
-				TypeReference<Map<String, Object>> type = new TypeReference<>(){};
-				values.putAll(oMapper.convertValue(personLdap, type));
+				values.putAll(personLdap.getAttributes());
 				if(values.containsKey("postalAddress") && values.get("postalAddress") != null) {
 					String postalAddress = values.get("postalAddress").toString();
 					if (postalAddress != null) {

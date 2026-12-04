@@ -7,9 +7,7 @@ import org.apache.chemistry.opencmis.commons.SessionParameter;
 import org.apache.chemistry.opencmis.commons.data.ContentStream;
 import org.apache.chemistry.opencmis.commons.enums.BaseTypeId;
 import org.apache.chemistry.opencmis.commons.enums.BindingType;
-import org.apache.chemistry.opencmis.commons.enums.Updatability;
 import org.apache.chemistry.opencmis.commons.enums.VersioningState;
-import org.apache.chemistry.opencmis.commons.exceptions.CmisBaseException;
 import org.apache.chemistry.opencmis.commons.impl.dataobjects.ContentStreamImpl;
 import org.esupportail.esupsignature.exception.EsupSignatureFsException;
 import org.esupportail.esupsignature.service.interfaces.fs.FsAccessService;
@@ -17,89 +15,35 @@ import org.esupportail.esupsignature.service.interfaces.fs.FsFile;
 import org.esupportail.esupsignature.service.interfaces.fs.UploadActionType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.DisposableBean;
-import org.springframework.util.ResourceUtils;
 
 import javax.activation.MimetypesFileTypeMap;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.util.*;
 
-public class CmisAccessImpl extends FsAccessService implements DisposableBean {
+public class CmisAccessImpl extends FsAccessService {
 
 	private static final Logger logger = LoggerFactory.getLogger(CmisAccessImpl.class);
 
-	protected ResourceUtils resourceUtils;
-	
 	protected Session cmisSession;
 	
-	protected String respositoryId;
+	protected final String respositoryId;
 	
-	private String login;
+	private final String login;
 	
-	private String password;
+	private final String password;
 	
-	// rootPath=@root@" for chemistry cmis server
-	protected String rootId = null;
-	
-	protected String rootPath = null;
-	
-	private static final Set<Updatability> CREATE_UPDATABILITY = new HashSet<Updatability>();
-    static {
-        CREATE_UPDATABILITY.add(Updatability.ONCREATE);
-        CREATE_UPDATABILITY.add(Updatability.READWRITE);
-    }
-	
-	public void setLogin(String login) {
+	public CmisAccessImpl(String uri, String login, String password, String respositoryId) {
+		super(uri);
 		this.login = login;
-	}
-
-	public void setPassword(String password) {
 		this.password = password;
-	}
-
-	public void setResourceUtils(ResourceUtils resourceUtils) {
-		this.resourceUtils = resourceUtils;
-	}
-
-	public void setRespositoryId(String respositoryId) {
 		this.respositoryId = respositoryId;
-	}
-
-	public void setRootId(String rootId) {
-		this.rootId = rootId;
-	}
-
-	public void setRootPath(String rootPath) {
-		this.rootPath = rootPath;
-	}
-
-	protected void manipulateUri(Map<String, String> userInfos, String formUsername) {
-		if(rootPath != null & userInfos != null) {
-			for(String userInfoKey : userInfos.keySet()) {
-					String userInfo = userInfos.get(userInfoKey);
-					String userInfoKeyToken = TOKEN_SPECIAL_CHAR.concat(userInfoKey).concat(TOKEN_SPECIAL_CHAR);
-					// in nuxeo @ is replaced by - in path
-					userInfo = userInfo.replaceAll("@", "-");
-					// in nuxeo . is replaced by - in path
-					userInfo = userInfo.replaceAll("\\.", "-");
-					this.rootPath = this.rootPath.replaceAll(userInfoKeyToken, userInfo);
-			}
-		}	
-		if(formUsername != null) {
-			this.rootPath = this.rootPath.replaceAll(TOKEN_FORM_USERNAME, formUsername);
-		}
-		if(this.uriManipulateService != null)
-			this.uri = this.uriManipulateService.manipulate(rootPath);
 	}
 
 	private String constructPath(String path) {
 		if(path.equals("")) {
-			if(rootId != null)
-				path = rootId;
-			else if(rootPath!=null)
-				path = cmisSession.getObjectByPath(rootPath).getId();
-			else
-				path = cmisSession.getRootFolder().getId();
+			path = cmisSession.getRootFolder().getId();
 		} else {
 			path = path.replace("cmis://", "/");
 		}
@@ -118,42 +62,53 @@ public class CmisAccessImpl extends FsAccessService implements DisposableBean {
 	}
 
 	@Override
-	public void open() {
-
-		super.open();
-		
+	protected void open() {
 		if(!this.isOpened()) {
-			Map<String, String> parameters = new HashMap<String, String>();
-			parameters.put(SessionParameter.BINDING_TYPE, BindingType.ATOMPUB.value());
-			parameters.put(SessionParameter.ATOMPUB_URL, (uri  + "/atom/cmis/").replaceAll("(?<!(http:|https:))//", "/"));
-			parameters.put(SessionParameter.REPOSITORY_ID, respositoryId);
-			parameters.put(SessionParameter.USER, login);
-			parameters.put(SessionParameter.PASSWORD, password);
 			try {
-				cmisSession = SessionFactoryImpl.newInstance().createSession(parameters);	
-			} catch(Exception e) {
-				logger.error("failed to retrieve cmisSession : " + parameters.get(SessionParameter.ATOMPUB_URL) + " , repository is not accessible or simply not started ?");
-			}
-		}
-	}
-	
-	@Override
-	public boolean isOpened() {
+                cmisSession = createSession(false);
+            } catch (Exception exception) {
+                logger.error("failed to retrieve cmisSession, repository is not accessible");
+            }
+        }
+    }
+
+    public boolean testConnection() {
+        Session session = createSession(true);
+        try {
+            return session.getRootFolder() != null;
+        } finally {
+            session.clear();
+        }
+    }
+
+    private Session createSession(boolean healthCheck) {
+        Map<String, String> parameters = new HashMap<>();
+        parameters.put(SessionParameter.BINDING_TYPE, BindingType.ATOMPUB.value());
+        parameters.put(SessionParameter.ATOMPUB_URL, (uri + "/atom/cmis/").replaceAll("(?<!(http:|https:))//", "/"));
+        parameters.put(SessionParameter.REPOSITORY_ID, respositoryId);
+        parameters.put(SessionParameter.USER, login);
+        parameters.put(SessionParameter.PASSWORD, password);
+        if (healthCheck) {
+            parameters.put(SessionParameter.CONNECT_TIMEOUT, "1000");
+            parameters.put(SessionParameter.READ_TIMEOUT, "1000");
+        }
+        return SessionFactoryImpl.newInstance().createSession(parameters);
+    }
+
+	private boolean isOpened() {
 		return cmisSession != null;
 	}
-	
-	public void destroy() throws Exception {
-		this.close();
-	}
 
-	@Override
-	public Object cd(String path) {
+	private Object cd(String path) {
 		return getCmisObject(path);
 	}
 
 	@Override
 	public void close() {
-		if(cmisSession != null) cmisSession.clear();
+		if(cmisSession != null) {
+			cmisSession.clear();
+			cmisSession = null;
+		}
 	}
 
 
@@ -178,17 +133,14 @@ public class CmisAccessImpl extends FsAccessService implements DisposableBean {
 
 	}
 
-	@Override
-	public FsFile getFile(String path) {
-		CmisObject cmisObject = getCmisObject(path);
-		return toFsFile(cmisObject);
-	}
-	
 	private FsFile toFsFile(CmisObject cmisObject) {
 		FsFile fsFile = new FsFile();
 		Document document = (Document) cmisObject;
-		InputStream inputStream = document.getContentStream().getStream();
-		fsFile.setInputStream(inputStream);
+		try (InputStream inputStream = document.getContentStream().getStream()) {
+			fsFile.setInputStream(new ByteArrayInputStream(inputStream.readAllBytes()));
+		} catch (IOException e) {
+			throw new EsupSignatureFsException("Unable to read CMIS document " + document.getName(), e);
+		}
 		fsFile.setName(document.getName());
 		fsFile.setContentType(document.getContentStreamMimeType());
 		fsFile.setId(cmisObject.getProperty("nuxeo:pathSegment").getValueAsString());
@@ -197,8 +149,7 @@ public class CmisAccessImpl extends FsAccessService implements DisposableBean {
 		return fsFile;
 	}
 
-	@Override
-	public String createFile(String parentPath, String title, String type) {
+	private String createFile(String parentPath, String title, String type) {
     	if(cmisSession != null) {
 			title = constructPath(title).replaceFirst("/", "");
 			logger.info("try to create : " + title + " in " + parentPath);
@@ -249,45 +200,6 @@ public class CmisAccessImpl extends FsAccessService implements DisposableBean {
 	}
 
 	@Override
-	public boolean moveCopyFilesIntoDirectory(String path, List<String> filesToCopy, boolean copy) throws EsupSignatureFsException {
-		try {
-			Folder targetFolder = (Folder)getCmisObject(path);
-			if(copy) {
-				//return false;
-				for(String fileTocopy : filesToCopy) {
-					FileableCmisObject cmisObjectToCopy = (FileableCmisObject) getCmisObject(fileTocopy);
-					cmisObjectToCopy.addToFolder(targetFolder, true);
-				}
-			} else {
-				for(String fileTocopy : filesToCopy) {
-
-					// get parent folder id of  fileTocopy
-					List<String> relParentsIds = Arrays.asList(fileTocopy.split("/"));
-					String sourceFolderId;
-					if(relParentsIds.size()>1) {
-						String lid_name = relParentsIds.get(relParentsIds.size()-2);
-						List<String> lid_nameList = Arrays.asList(lid_name.split("@"));
-						sourceFolderId = lid_nameList.get(0);
-					} else {
-						// that's the root
-						sourceFolderId = getCmisObject("").getId();
-					}
-
-					ObjectId sourceFolderObjectId = cmisSession.createObjectId(sourceFolderId);
-					ObjectId targetFolderObjectId = cmisSession.createObjectId(targetFolder.getId());
-
-					FileableCmisObject cmisObjectToCutPast = (FileableCmisObject) getCmisObject(fileTocopy);
-					cmisObjectToCutPast.move(sourceFolderObjectId, targetFolderObjectId);
-				}
-			}
-			return true;
-		} catch(CmisBaseException e) {
-			logger.warn("error when copy/cust/past files : maybe that's because this operation is not allowed for the user ?", e);
-		}
-		return false;
-	}
-
-	@Override
 	public boolean putFile(String dir, String filename, InputStream inputStream, UploadActionType uploadOption) {
 		//must manage the upload option.
 		Folder targetFolder = (Folder) getCmisObject(dir);
@@ -309,11 +221,6 @@ public class CmisAccessImpl extends FsAccessService implements DisposableBean {
 	}
 
 	@Override
-	public boolean checkFolder(String path) {
-		return cd(path) != null;
-	}
-
-	@Override
 	public void remove(FsFile fsFile) throws EsupSignatureFsException {
 		CmisObject cmisObject = getCmisObject(fsFile.getPath() + fsFile.getId());
 		if(cmisObject != null) {
@@ -322,15 +229,6 @@ public class CmisAccessImpl extends FsAccessService implements DisposableBean {
 			logger.error("unable to delete file");
 			throw new EsupSignatureFsException("unable to delete file, file not exist");
 		}
-	}
-
-	@Override
-	public boolean renameFile(String path, String title) throws EsupSignatureFsException {
-		CmisObject cmisObject = getCmisObject(path);
-		HashMap<String, String> m = new HashMap<String, String>();
-        m.put("cmis:name",title);
-        cmisObject.updateProperties(m); 
-		return true;
 	}
 
 	@Override

@@ -8,7 +8,7 @@ import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.info.License;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import jakarta.servlet.MultipartConfigElement;
-import org.esupportail.esupsignature.entity.Config;
+import nz.net.ultraq.thymeleaf.layoutdialect.LayoutDialect;
 import org.esupportail.esupsignature.service.ConfigService;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.servlet.MultipartConfigFactory;
@@ -31,20 +31,20 @@ import org.thymeleaf.extras.springsecurity6.dialect.SpringSecurityDialect;
 public class WebAppConfig implements WebMvcConfigurer {
 
 	private final GlobalProperties globalProperties;
-    private final ConfigService configService;
 
 	public WebAppConfig(GlobalProperties globalProperties, ConfigService configService) {
 		this.globalProperties = globalProperties;
-        this.configService = configService;
-        Config config = configService.getConfig();
-        if(config.getHideAutoSign() != null) {
-            globalProperties.setHideAutoSign(config.getHideAutoSign());
-        }
+        configService.applyConfigurationOverrides(configService.getConfig());
     }
 
 	@Bean
 	public HiddenHttpMethodFilter hiddenHttpMethodFilter() {
 		return new HiddenHttpMethodFilter();
+	}
+
+	@Bean
+	public LayoutDialect layoutDialect() {
+		return new LayoutDialect();
 	}
 
 	@Bean

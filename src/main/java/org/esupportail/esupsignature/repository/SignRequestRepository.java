@@ -1,16 +1,15 @@
 package org.esupportail.esupsignature.repository;
 
-import org.esupportail.esupsignature.dto.projection.jpa.AttachmentProjectionDto;
-import org.esupportail.esupsignature.dto.projection.jpa.DocumentProjectionDto;
-import org.esupportail.esupsignature.dto.projection.jpa.SignRequestLightProjectionDto;
-import org.esupportail.esupsignature.dto.projection.jpa.SignRequestProjectionDto;
-import org.esupportail.esupsignature.dto.projection.jpa.SignRequestTabProjectionDto;
+import org.esupportail.esupsignature.entity.WorkflowStep;
+import jakarta.persistence.LockModeType;
+import org.esupportail.esupsignature.dto.projection.jpa.*;
 import org.esupportail.esupsignature.entity.Comment;
 import org.esupportail.esupsignature.entity.SignRequest;
 import org.esupportail.esupsignature.entity.WsAccessToken;
 import org.esupportail.esupsignature.entity.enums.SignRequestStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.CrudRepository;
 import org.springframework.data.repository.PagingAndSortingRepository;
@@ -21,7 +20,28 @@ import java.util.Optional;
 
 public interface SignRequestRepository extends CrudRepository<SignRequest, Long>, PagingAndSortingRepository<SignRequest, Long> {
 
+    @Query("select s.id from SignRequest s where s.auditTrail is not null and s.auditTrail.documentCheckSum is null and s.status = org.esupportail.esupsignature.entity.enums.SignRequestStatus.completed and s.parentSignBook.status = org.esupportail.esupsignature.entity.enums.SignRequestStatus.completed")
+    List<Long> findCompletedIdsWithoutAuditTrailCheckSum();
+    @Query("""
+        select distinct s from WorkflowStep s left join fetch s.users u left join fetch u.roles left join fetch u.favoriteSignRequestParams
+        where s.id in (select ws.id from SignRequest sr join sr.parentSignBook.liveWorkflow.workflow.workflowSteps ws where sr.id = :id)
+           or s.id in (select lws.workflowStep.id from SignRequest sr join sr.parentSignBook.liveWorkflow.liveWorkflowSteps lws where sr.id = :id)
+        """)
+    List<WorkflowStep> findWorkflowStepsForJson(Long id);
+
+
     List<SignRequest> findByIdIn(List<Long> ids);
+
+    @Query("""
+            select sr.id as id, w.id as workflowId from SignRequest sr
+            left join sr.parentSignBook sb left join sb.liveWorkflow lw left join lw.workflow w
+            where sr.id = :id
+            """)
+    SignRequestWorkflowProjectionDto findWorkflowContextById(@Param("id") Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select sr from SignRequest sr where sr.id = :id")
+    Optional<SignRequest> findByIdForUpdate(@Param("id") Long id);
 
     @Query("""
             select distinct s from SignRequest s
@@ -165,6 +185,7 @@ public interface SignRequestRepository extends CrudRepository<SignRequest, Long>
                    s.deleted as deleted,
                    s.token as token,
                    cb.id as createById,
+                   cb.email as createByEmail,
                    cb.eppn as createByEppn,
                    cb.firstname as createByFirstname,
                    cb.name as createByName
@@ -230,7 +251,7 @@ public interface SignRequestRepository extends CrudRepository<SignRequest, Long>
     @Query(value = "select * from sign_request where DATE_PART('day', now() - create_date) > :nbBeforeDelete and status = 'pending' and warning_readed = true", nativeQuery = true)
     List<SignRequest> findByOlderPendingAndWarningReaded(Integer nbBeforeDelete);
 
-    @Query(value = "select s from SignRequest s join SignBook as sb on sb.id = s.parentSignBook.id where sb.endDate is null and s.cleanDocumentsHistoryDate is null and s.status != 'pending' and s.status != 'draft' and s.status != 'uploading' and s.status != 'refused'")
+    @Query(value = "select s from SignRequest s join SignBook as sb on sb.id = s.parentSignBook.id where sb.endDate is null and s.cleanDocumentsHistoryDate is null and s.status != 'pending' and s.status != 'draft' and s.status != 'uploading' and s.status not in ('refused', 'expired')")
     List<SignRequest> findSignRequestsByCleanDocumentsHistoryDateIsNull();
 }
 

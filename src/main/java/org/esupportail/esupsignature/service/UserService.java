@@ -10,12 +10,14 @@ import jakarta.validation.Validator;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.validator.routines.EmailValidator;
 import org.esupportail.esupsignature.config.GlobalProperties;
+import org.esupportail.esupsignature.dto.ui.global.WorkflowStepUserDto;
+import org.esupportail.esupsignature.dto.projection.jpa.WorkflowStepUserProjectionDto;
 import org.esupportail.esupsignature.config.security.WebSecurityProperties;
 import org.esupportail.esupsignature.config.security.shib.ShibProperties;
 import org.esupportail.esupsignature.dto.projection.jpa.RoleManagerProjectionDto;
+import org.esupportail.esupsignature.dto.projection.jpa.UserProjectionDto;
 import org.esupportail.esupsignature.dto.ws.RecipientWsDto;
 import org.esupportail.esupsignature.dto.ws.SignRequestParamsWsDto;
-import org.esupportail.esupsignature.dto.projection.jpa.UserProjectionDto;
 import org.esupportail.esupsignature.entity.*;
 import org.esupportail.esupsignature.entity.enums.EmailAlertFrequency;
 import org.esupportail.esupsignature.entity.enums.UiParams;
@@ -31,6 +33,7 @@ import org.esupportail.esupsignature.service.ldap.entry.AliasLdap;
 import org.esupportail.esupsignature.service.ldap.entry.OrganizationalUnitLdap;
 import org.esupportail.esupsignature.service.ldap.entry.PersonLdap;
 import org.esupportail.esupsignature.service.ldap.entry.PersonLightLdap;
+import org.esupportail.esupsignature.service.security.TrustedDomainService;
 import org.esupportail.esupsignature.service.utils.database.LikePatternUtils;
 import org.esupportail.esupsignature.service.utils.file.FileService;
 import org.hibernate.Hibernate;
@@ -78,6 +81,7 @@ public class UserService {
     private final LdapGroupService ldapGroupService;
     private final LdapOrganizationalUnitService ldapOrganizationalUnitService;
     private final ShibProperties shibProperties;
+    private final TrustedDomainService trustedDomainService;
     private final UserRepository userRepository;
     private final FileService fileService;
     private final DocumentService documentService;
@@ -94,7 +98,11 @@ public class UserService {
                        @Autowired(required = false) LdapAliasService ldapAliasService,
                        @Autowired(required = false) LdapGroupService ldapGroupService,
                        @Autowired(required = false) LdapOrganizationalUnitService ldapOrganizationalUnitService,
-                       ShibProperties shibProperties, UserRepository userRepository, FileService fileService, DocumentService documentService, UserListService userListService, ObjectMapper objectMapper, SignRequestParamsRepository signRequestParamsRepository, RecipientRepository recipientRepository, Validator validator) {
+                       ShibProperties shibProperties, TrustedDomainService trustedDomainService,
+                       UserRepository userRepository, FileService fileService, DocumentService documentService,
+                       UserListService userListService, ObjectMapper objectMapper,
+                       SignRequestParamsRepository signRequestParamsRepository,
+                       RecipientRepository recipientRepository, Validator validator) {
         this.globalProperties = globalProperties;
         this.webSecurityProperties = webSecurityProperties;
         this.ldapPersonService = ldapPersonService;
@@ -103,6 +111,7 @@ public class UserService {
         this.ldapGroupService = ldapGroupService;
         this.ldapOrganizationalUnitService = ldapOrganizationalUnitService;
         this.shibProperties = shibProperties;
+        this.trustedDomainService = trustedDomainService;
         this.userRepository = userRepository;
         this.fileService = fileService;
         this.documentService = documentService;
@@ -173,6 +182,16 @@ public class UserService {
         return list;
     }
 
+    public List<Long> getUserIdsToAnonymize() {
+        Integer delay = globalProperties.getDelayBeforeAnonymization();
+        if (delay != null && delay > 0) {
+            Calendar calendar = Calendar.getInstance();
+            calendar.add(Calendar.DAY_OF_YEAR, -delay);
+            return userRepository.findUserIdsToAnonymize(calendar.getTime());
+        }
+        return Collections.emptyList();
+    }
+
     public List<User> getAllLdapUsers() {
         return userRepository.findAllByUserType(UserType.ldap);
     }
@@ -207,7 +226,7 @@ public class UserService {
         if (eppn.equals("creator")) {
             return getCreatorUser();
         }
-        User user = getByEppn(eppn);
+        User user = userRepository.findByEppnWithReplacement(eppn).orElse(null);
         if (user != null) {
             if(user.getKeystore() != null) {
                 user.setKeystoreFileName(user.getKeystore().getFileName());
@@ -347,7 +366,12 @@ public class UserService {
             }
         }
         if (!StringUtils.hasText(mail)) {
-            User existingUser = StringUtils.hasText(eppn) ? getByEppn(eppn) : null;
+            User existingUser;
+            if (StringUtils.hasText(eppn)) {
+                existingUser = getByEppn(eppn);
+            } else {
+                existingUser = null;
+            }
             if (existingUser == null) {
                 throw new EsupSignatureUserException(MISSING_INSTITUTIONAL_EMAIL_MESSAGE);
             }
@@ -412,7 +436,7 @@ public class UserService {
     @Transactional
     public void updateUserAndSignRequestParams(String authUserEppn, String signImageBase64, Boolean saveSignRequestParams, Boolean returnToHomeAfterSign, EmailAlertFrequency emailAlertFrequency, Integer emailAlertHour, DayOfWeek emailAlertDay, MultipartFile multipartKeystore, String signRequestParamsJsonString) throws IOException {
         SignRequestParams signRequestParams = null;
-        if(BooleanUtils.isNotTrue(saveSignRequestParams)) {
+        if(!Boolean.FALSE.equals(globalProperties.getEnableFavoriteSignRequestParams()) && BooleanUtils.isNotTrue(saveSignRequestParams)) {
             try {
                 SignRequestParams signRequestParamsJson = objectMapper.readValue(signRequestParamsJsonString, SignRequestParams.class);
                 signRequestParams = new SignRequestParams();
@@ -441,6 +465,7 @@ public class UserService {
                 signRequestParams.setGreen(signRequestParamsJson.getGreen());
                 signRequestParams.setBlue(signRequestParamsJson.getBlue());
                 signRequestParams.setFontSize(signRequestParamsJson.getFontSize());
+                signRequestParams.setStrokeWidth(signRequestParamsJson.getStrokeWidth());
             } catch (JsonProcessingException e) {
                 logger.warn("no signRequestParams returned", e);
             }
@@ -548,8 +573,9 @@ public class UserService {
             users.addAll(userRepository.findByNameStartingWithIgnoreCase(LikePatternUtils.startsWithPattern(searchString.toUpperCase(Locale.ROOT))));
             users.addAll(userRepository.findByEmailStartingWith(LikePatternUtils.startsWithPattern(searchString)));
             users.removeIf(user -> user.getEppn().equals("system") || user.getEppn().equals("scheduler") || (!globalProperties.getSearchForExternalUsers() && (user.getUserType().equals(UserType.external)) || user.getEmail() == null || user.getEmail().equals(searchString)));
+            Map<Long, WorkflowStepUserDto> userViews = getWorkflowUserViews(users.stream().map(User::getId).toList());
             for (User user : users) {
-                personLightLdaps.add(getPersonLdapLightFromUser(user));
+                personLightLdaps.add(getPersonLdapLightFromView(userViews.get(user.getId())));
             }
             if (ldapPersonLightService != null) {
                 List<PersonLightLdap> ldapSearchList = ldapPersonLightService.searchLight(searchString);
@@ -570,18 +596,23 @@ public class UserService {
             List<User> personLightLdapsToAdd = new ArrayList<>();
             for(PersonLightLdap personLightLdap : personLightLdaps) {
                 User user = isUserByEmailExist(personLightLdap.getMail());
+                if (user != null) {
+                    personLightLdap.setId(user.getId());
+                }
                 if(user != null && user.getReplaceByUser() != null) {
                     personLightLdapsToRemove.add(personLightLdap);
                     personLightLdapsToAdd.add(user);
                 }
             }
+            userViews.putAll(getWorkflowUserViews(personLightLdapsToAdd.stream().map(User::getId)
+                    .filter(id -> !userViews.containsKey(id)).toList()));
             personLightLdaps.removeAll(personLightLdapsToRemove);
             personLightLdaps.removeAll(personLightLdaps.stream().filter(personLightLdap -> globalProperties.getForcedExternalsDomainList().stream().anyMatch(personLightLdap.getMail()::contains)).toList());
             for (User user : users) {
                 if(user.getEppn().equals("creator")) {
-                    personLightLdaps.add(getPersonLdapLightFromUser(user));
+                    personLightLdaps.add(getPersonLdapLightFromView(userViews.get(user.getId())));
                 }
-                PersonLightLdap personLightLdap = getPersonLdapLightFromUser(user);
+                PersonLightLdap personLightLdap = getPersonLdapLightFromView(userViews.get(user.getId()));
                 if(personLightLdaps.stream().noneMatch(existingPersonLightLdap -> existingPersonLightLdap != null && existingPersonLightLdap.getMail() != null && existingPersonLightLdap.getMail().equalsIgnoreCase(personLightLdap.getMail()))) {
                     if(user.getUserType().equals(UserType.group)) {
                         personLightLdap.setDisplayName(personLightLdap.getDisplayName());
@@ -591,7 +622,7 @@ public class UserService {
             }
             for(User userToAdd : personLightLdapsToAdd) {
                 if(personLightLdaps.stream().noneMatch(personLightLdap -> personLightLdap.getEduPersonPrincipalName().equals(userToAdd.getEppn()))) {
-                    personLightLdaps.add(getPersonLdapLightFromUser(userToAdd));
+                    personLightLdaps.add(getPersonLdapLightFromView(userViews.get(userToAdd.getId())));
                 }
             }
             for(Map.Entry<String,String> string : userListService.getListsNames(searchString).entrySet()) {
@@ -632,10 +663,41 @@ public class UserService {
         return personLdap;
     }
 
+    @Transactional(readOnly = true)
+    public void prepareSignBookUsersForExport(Collection<Long> bookIds) {
+        if (!bookIds.isEmpty()) {
+            userRepository.findSignBookUsersForExport(new HashSet<>(bookIds));
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public Map<Long, WorkflowStepUserDto> getWorkflowUserViews(Collection<Long> userIds) {
+        Map<Long, WorkflowStepUserDto> result = new LinkedHashMap<>();
+        if (!userIds.isEmpty()) {
+            for (WorkflowStepUserProjectionDto row : userRepository.findWorkflowUserViews(new HashSet<>(userIds), new Date())) {
+                result.put(row.getId(), WorkflowStepUserDto.from(row));
+            }
+        }
+        return result;
+    }
+
+    @Transactional(readOnly = true)
+    public WorkflowStepUserDto getWorkflowUserView(User user) {
+        if (user.getId() == null) {
+            return WorkflowStepUserDto.from(user);
+        }
+        return getWorkflowUserViews(List.of(user.getId())).get(user.getId());
+    }
+
     public PersonLightLdap getPersonLdapLightFromUser(User user) {
+        return getPersonLdapLightFromView(getWorkflowUserView(user));
+    }
+
+    private PersonLightLdap getPersonLdapLightFromView(WorkflowStepUserDto user) {
         PersonLightLdap personLdap = new PersonLightLdap();
-        User currentReplaceByUser = user.getCurrentReplaceByUser();
+        WorkflowStepUserDto currentReplaceByUser = user.getCurrentReplaceByUser();
         if(currentReplaceByUser != null) {
+            personLdap.setId(currentReplaceByUser.getId());
             personLdap.setUid(currentReplaceByUser.getEppn());
             personLdap.setSn(currentReplaceByUser.getName());
             personLdap.setGivenName(currentReplaceByUser.getFirstname());
@@ -643,6 +705,7 @@ public class UserService {
             personLdap.setMail(currentReplaceByUser.getEmail());
             personLdap.setEduPersonPrincipalName(user.getEppn());
         } else {
+            personLdap.setId(user.getId());
             personLdap.setUid(user.getEppn());
             personLdap.setSn(user.getName());
             personLdap.setGivenName(user.getFirstname());
@@ -689,7 +752,11 @@ public class UserService {
 
     @Transactional
     public void disableIntro(String authUserEppn, String name) {
-        setUiParams(authUserEppn, UiParams.valueOf(name), "true");
+        try {
+            setUiParams(authUserEppn, UiParams.valueOf(name), "true");
+        } catch (IllegalArgumentException e) {
+            logger.warn("invalid UiParams name: " + name);
+        }
     }
 
     @Transactional
@@ -699,47 +766,25 @@ public class UserService {
             logger.warn("unable to load favorites: user {} not found", authUserEppn);
             return new ArrayList<>();
         }
-        if(authUser.getUiParams().containsKey(uiParams)) {
-            return Arrays.stream(authUser.getUiParams().get(uiParams).split(",")).map(s -> {
-                try {
-                    return Long.valueOf(s);
-                } catch (NumberFormatException e) {
-                    return null;
-                }
-            }).filter(Objects::nonNull).toList();
-        }
-        return new ArrayList<>();
+        return List.copyOf(getFavorites(authUser, uiParams));
     }
 
     @Transactional
     public boolean toggleFavorite(String authUserEppn, Long id, UiParams uiParams) {
-        boolean result;
-        User authUser = getByEppn(authUserEppn);
-        String favorites = authUser.getUiParams().get(uiParams);
-        if(favorites == null || favorites.equals("null")) {
-            favorites = "";
+        User authUser = userRepository.findByEppnForUpdate(authUserEppn).orElseThrow();
+        Set<Long> favorites = getFavorites(authUser, uiParams);
+        if (favorites.remove(id)) {
+            return false;
         }
-        List<Long> favoritesIds = new ArrayList<>(Arrays.stream(favorites.split(","))
-                .map(s -> {
-                    try {
-                        return Long.valueOf(s);
-                    } catch (NumberFormatException e) {
-                        return null;
-                    }
-                })
-                .filter(Objects::nonNull)
-                .toList());
-        if(favoritesIds.contains(id)) {
-            favoritesIds.remove(id);
-            result = false;
-        } else {
-            favoritesIds.add(id);
-            result = true;
-        }
-        favorites = favoritesIds.stream().map(String::valueOf).collect(Collectors.joining(","));
-        authUser.getUiParams().put(uiParams, favorites);
-        return result;
+        return favorites.add(id);
+    }
 
+    private Set<Long> getFavorites(User user, UiParams uiParams) {
+        return switch (uiParams) {
+            case favoriteWorkflows -> user.getFavoriteWorkflowIds();
+            case favoriteForms -> user.getFavoriteFormIds();
+            default -> throw new IllegalArgumentException(uiParams.name());
+        };
     }
 
     public UserType checkMailDomain(String email) {
@@ -753,23 +798,13 @@ public class UserService {
                 return UserType.ldap;
             } else if(domain.equals(globalProperties.getDomain()) && StringUtils.hasText(shibProperties.getPrincipalRequestHeader())) {
                 return UserType.shib;
-            } else if(StringUtils.hasText(shibProperties.getDomainsWhiteListUrl()) && StringUtils.hasText(shibProperties.getPrincipalRequestHeader())) {
-                InputStream whiteListFile = getDomainsWhiteList();
-                if (fileService.isFileContainsText(whiteListFile, domain)) {
+            } else if(StringUtils.hasText(shibProperties.getPrincipalRequestHeader())) {
+                if (trustedDomainService.isTrusted(domain)) {
                     return UserType.shib;
                 }
             }
         }
         return UserType.external;
-    }
-
-    public InputStream getDomainsWhiteList() {
-        try {
-            return fileService.getFileFromUrl(shibProperties.getDomainsWhiteListUrl());
-        } catch (Exception e) {
-            logger.error(e.getMessage());
-        }
-        return null;
     }
 
     @Transactional
@@ -797,9 +832,9 @@ public class UserService {
                 if(optionalUser.isPresent() && (optionalUser.get().getUserType().equals(UserType.external) || globalProperties.getForcedExternalsDomainList().stream().anyMatch(optionalUser.get().getEmail()::contains))) {
                     optionalUser.get().setUserType(UserType.external);
                     tempUsers.add(optionalUser.get());
-                } else {
-                    List<String> groupUsers = new ArrayList<>(userListService.getUsersEmailFromList(recipient.getEmail()));
-                    if (groupUsers.isEmpty() && (!recipient.getEmail().contains(globalProperties.getDomain()) || globalProperties.getForcedExternalsDomainList().stream().anyMatch(recipient.getEmail()::contains))) {
+                } else if (!recipient.getEmail().contains(globalProperties.getDomain()) || globalProperties.getForcedExternalsDomainList().stream().anyMatch(recipient.getEmail()::contains)) {
+                    List<String> groupUsers = userListService.getUsersEmailFromList(recipient.getEmail());
+                    if (groupUsers.isEmpty()) {
                         User recipientUser = getUserByEmail(recipient.getEmail());
                         if (recipientUser != null && (recipientUser.getUserType().equals(UserType.external) || globalProperties.getForcedExternalsDomainList().stream().anyMatch(recipient.getEmail()::contains))) {
                             recipientUser.setUserType(UserType.external);
@@ -833,15 +868,7 @@ public class UserService {
                 }
             }
         } else if(signBook.getLiveWorkflow().getWorkflow() != null) {
-            if (!signBook.getLiveWorkflow().getWorkflow().getWorkflowSteps().isEmpty()) {
-                for (WorkflowStep workflowStep : signBook.getLiveWorkflow().getWorkflow().getWorkflowSteps()) {
-                    for (User user : workflowStep.getUsers()) {
-                        if (user.getUserType().equals(UserType.external) || (user.getEppn().equals(user.getEmail()) && !user.getUserType().equals(UserType.group) && user.getEppn().equals(user.getName()))) {
-                            users.add(user);
-                        }
-                    }
-                }
-            }
+            users.addAll(userRepository.findTemporaryWorkflowUsers(signBook.getLiveWorkflow().getWorkflow().getId(), UserType.external, UserType.group));
         }
         return new ArrayList<>(users);
     }
@@ -972,7 +999,12 @@ public class UserService {
     }
 
     public void validateUserForPersistence(User user, String context) {
-        User userToValidate = user == null ? null : (User) Hibernate.unproxy(user);
+        User userToValidate;
+        if (user == null) {
+            userToValidate = null;
+        } else {
+            userToValidate = (User) Hibernate.unproxy(user);
+        }
         if (userToValidate != null && UserType.system.equals(userToValidate.getUserType())) {
             return;
         }
@@ -1113,8 +1145,12 @@ public class UserService {
         return eppn;
     }
 
+    @Transactional(readOnly = true)
     public String getFavoriteSignRequestParamsJson(String userEppn) throws JsonProcessingException {
         User user = getByEppn(userEppn);
+        if (Boolean.FALSE.equals(globalProperties.getEnableFavoriteSignRequestParams())) {
+            return objectMapper.writer().writeValueAsString(null);
+        }
         return objectMapper.writer().writeValueAsString(user.getFavoriteSignRequestParams());
     }
 
@@ -1153,20 +1189,17 @@ public class UserService {
     }
 
     @Transactional
-    public String getDefaultParaphe64(String eppn) throws IOException {
-        return fileService.getBase64Image(getDefaultParaphe(eppn), "default");
-    }
-
-    @Transactional
-    public List<User> getGroupUsers() {
-        return userRepository.findByUserType(UserType.group);
-    }
-
-    @Transactional
     public List<String> getManagersRoles(String authUserEppn) {
         return userRepository.findManagersRolesByEppn(authUserEppn).stream()
                 .sorted(Comparator.naturalOrder())
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public boolean canManageRole(String userEppn, String managerRole) {
+        return StringUtils.hasText(userEppn)
+                && StringUtils.hasText(managerRole)
+                && userRepository.findManagersRolesByEppn(userEppn).contains(managerRole);
     }
 
     @Transactional
@@ -1193,11 +1226,11 @@ public class UserService {
         try {
             Set<String> roles = user.getRoles();
             if(!Collections.disjoint(roles, globalProperties.getHideSendSignExceptRoles()))
-                myGlobalProperties.setHideSendSignRequest(!globalProperties.getHideSendSignRequest());
+                myGlobalProperties.setHideSendSignRequest(!Boolean.TRUE.equals(globalProperties.getHideSendSignRequest()));
             if(!Collections.disjoint(roles, globalProperties.getHideWizardExceptRoles()))
-                myGlobalProperties.setHideWizard(!globalProperties.getHideWizard());
+                myGlobalProperties.setHideWizard(!Boolean.TRUE.equals(globalProperties.getHideWizard()));
             if(!Collections.disjoint(roles, globalProperties.getHideAutoSignExceptRoles()))
-                myGlobalProperties.setHideAutoSign(!globalProperties.getHideAutoSign());
+                myGlobalProperties.setHideAutoSign(!Boolean.TRUE.equals(globalProperties.getHideAutoSign()));
 
             if(roles.contains("ROLE_CREATE_SIGNREQUEST")) {
                 myGlobalProperties.setHideSendSignRequest(false);
@@ -1228,10 +1261,9 @@ public class UserService {
         userRepository.delete(user);
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     public Set<String> getRoles(String userEppn) {
-        User user = getByEppn(userEppn);
-        return user.getRoles();
+        return userRepository.findRolesByEppn(userEppn);
     }
 
     @Transactional
@@ -1255,10 +1287,10 @@ public class UserService {
     }
 
     @Transactional
-    public void updateRole(String role, List<String> rolesManagers) {
+    public void updateRole(String role, List<String> rolesManagers, String authUserEppn) {
         if(rolesManagers != null) {
             for (User user : getByManagersRoles(role)) {
-                if (!rolesManagers.contains(user.getEmail())) {
+                if (!rolesManagers.contains(user.getEmail()) && !user.getEppn().equals(authUserEppn)) {
                     user.getManagersRoles().remove(role);
                 }
             }
@@ -1266,10 +1298,13 @@ public class UserService {
                 User user = getUserByEmail(mail);
                 user.getManagersRoles().add(role);
             }
-        } else {
-            for (User user : getByManagersRoles(role)) {
-                user.getManagersRoles().remove(role);
-            }
+        }
+    }
+
+    @Transactional
+    public void deleteRole(String role) {
+        for (User user : getByManagersRoles(role)) {
+            user.getManagersRoles().remove(role);
         }
     }
 

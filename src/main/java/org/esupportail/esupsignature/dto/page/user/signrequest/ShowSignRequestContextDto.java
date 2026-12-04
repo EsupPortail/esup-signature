@@ -1,8 +1,9 @@
 package org.esupportail.esupsignature.dto.page.user.signrequest;
 
 import eu.europa.esig.dss.validation.reports.Reports;
-import org.apache.commons.io.FileUtils;
+import org.esupportail.esupsignature.dto.ui.global.UiGlobalPropertiesDto.ExternalSignatureParamsDto;
 import org.esupportail.esupsignature.config.certificat.SealCertificatProperties;
+import org.esupportail.esupsignature.dto.audit.SignatureEvidenceViewDto;
 import org.esupportail.esupsignature.dto.ws.RecipientWsDto;
 import org.esupportail.esupsignature.entity.AuditTrail;
 import org.esupportail.esupsignature.entity.Comment;
@@ -33,6 +34,7 @@ public class ShowSignRequestContextDto {
     private String signImagesWarningMessage;
     private Long workflowId;
     private SignType currentStepSignType;
+    private ExternalSignatureParamsDto forceSignRequestParams;
 
     // ---- DTO finaux pré-construits ----
     private ShowSignRequestDto showSignRequest;
@@ -63,6 +65,7 @@ public class ShowSignRequestContextDto {
     private boolean signable;
     private boolean editable;
     private boolean manager;
+    private boolean spotAddAllowed;
     private boolean attachmentAlert;
     private boolean attachmentRequire;
     private boolean attachmentAddAllowed;
@@ -116,7 +119,8 @@ public class ShowSignRequestContextDto {
 
     // ---- Valeurs pré-calculées dans la transaction ----
     private boolean viewedByCurrentUser;
-    private boolean displayNotif;
+    private boolean canReplayNotif;
+    private boolean internalReplayAvailable;
     private boolean tempUsers;
     private boolean currentUserAsSigned;
     private boolean viewRight;
@@ -130,13 +134,17 @@ public class ShowSignRequestContextDto {
     private String auditTrailSize;
 
     // ---- Signature avec ----
+    private boolean formInProgress;
     private List<SignWith> signWiths;
+    private Map<SignWith, List<SignLevel>> signWithLevels;
+    private Set<SignWith> expiredSignWiths;
     private boolean sealCertOK;
     private List<SealCertificatProperties> sealCertificatPropertieses;
 
     // ---- Externes ----
     private List<RecipientWsDto> externalsRecipients;
     private List<Log> logs;
+    private List<SignatureEvidenceViewDto> signatureEvidences;
     private List<Comment> postits;
 
     // ---- Info utilisateur front (pré-calculé) ----
@@ -159,6 +167,9 @@ public class ShowSignRequestContextDto {
     public void setSignImagesWarningMessage(String signImagesWarningMessage) { this.signImagesWarningMessage = signImagesWarningMessage; }
     public Long getWorkflowId() { return workflowId; }
     public void setWorkflowId(Long workflowId) { this.workflowId = workflowId; }
+    public ExternalSignatureParamsDto getForceSignRequestParams() { return forceSignRequestParams; }
+    public void setForceSignRequestParams(ExternalSignatureParamsDto forceSignRequestParams) { this.forceSignRequestParams = forceSignRequestParams; }
+
     public SignType getCurrentStepSignType() { return currentStepSignType; }
     public void setCurrentStepSignType(SignType currentStepSignType) { this.currentStepSignType = currentStepSignType; }
     public ShowSignRequestDto getShowSignRequest() { return showSignRequest; }
@@ -201,6 +212,8 @@ public class ShowSignRequestContextDto {
     public void setEditable(boolean editable) { this.editable = editable; }
     public boolean isManager() { return manager; }
     public void setManager(boolean manager) { this.manager = manager; }
+    public boolean isSpotAddAllowed() { return spotAddAllowed; }
+    public void setSpotAddAllowed(boolean spotAddAllowed) { this.spotAddAllowed = spotAddAllowed; }
     public boolean isAttachmentAlert() { return attachmentAlert; }
     public void setAttachmentAlert(boolean attachmentAlert) { this.attachmentAlert = attachmentAlert; }
     public boolean isAttachmentRequire() { return attachmentRequire; }
@@ -279,8 +292,10 @@ public class ShowSignRequestContextDto {
     public void setNotSigned(boolean notSigned) { this.notSigned = notSigned; }
     public boolean isViewedByCurrentUser() { return viewedByCurrentUser; }
     public void setViewedByCurrentUser(boolean viewedByCurrentUser) { this.viewedByCurrentUser = viewedByCurrentUser; }
-    public boolean isDisplayNotif() { return displayNotif; }
-    public void setDisplayNotif(boolean displayNotif) { this.displayNotif = displayNotif; }
+    public boolean isCanReplayNotif() { return canReplayNotif; }
+    public void setCanReplayNotif(boolean canReplayNotif) { this.canReplayNotif = canReplayNotif; }
+    public boolean isInternalReplayAvailable() { return internalReplayAvailable; }
+    public void setInternalReplayAvailable(boolean internalReplayAvailable) { this.internalReplayAvailable = internalReplayAvailable; }
     public boolean isTempUsers() { return tempUsers; }
     public void setTempUsers(boolean tempUsers) { this.tempUsers = tempUsers; }
     public boolean isCurrentUserAsSigned() { return currentUserAsSigned; }
@@ -299,6 +314,13 @@ public class ShowSignRequestContextDto {
     public void setAuditTrail(AuditTrail auditTrail) { this.auditTrail = auditTrail; }
     public String getAuditTrailSize() { return auditTrailSize; }
     public void setAuditTrailSize(String auditTrailSize) { this.auditTrailSize = auditTrailSize; }
+    public Set<SignWith> getExpiredSignWiths() { return expiredSignWiths; }
+    public void setExpiredSignWiths(Set<SignWith> expiredSignWiths) { this.expiredSignWiths = expiredSignWiths; }
+    public Map<SignWith, List<SignLevel>> getSignWithLevels() { return signWithLevels; }
+    public void setSignWithLevels(Map<SignWith, List<SignLevel>> signWithLevels) { this.signWithLevels = signWithLevels; }
+    public boolean isFormInProgress() { return formInProgress; }
+    public void setFormInProgress(boolean formInProgress) { this.formInProgress = formInProgress; }
+
     public List<SignWith> getSignWiths() { return signWiths; }
     public void setSignWiths(List<SignWith> signWiths) { this.signWiths = signWiths; }
     public boolean isSealCertOK() { return sealCertOK; }
@@ -309,6 +331,8 @@ public class ShowSignRequestContextDto {
     public void setExternalsRecipients(List<RecipientWsDto> externalsRecipients) { this.externalsRecipients = externalsRecipients; }
     public List<Log> getLogs() { return logs; }
     public void setLogs(List<Log> logs) { this.logs = logs; }
+    public List<SignatureEvidenceViewDto> getSignatureEvidences() { return signatureEvidences; }
+    public void setSignatureEvidences(List<SignatureEvidenceViewDto> signatureEvidences) { this.signatureEvidences = signatureEvidences; }
     public List<Comment> getPostits() { return postits; }
     public void setPostits(List<Comment> postits) { this.postits = postits; }
     public Integer getSignImageNumber() { return signImageNumber; }

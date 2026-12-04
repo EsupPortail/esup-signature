@@ -20,6 +20,22 @@ import java.util.*;
 })
 @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 public class User {
+
+    @ElementCollection
+    @CollectionTable(name = "user_personal_properties", joinColumns = @JoinColumn(name = "user_id"))
+    @MapKeyColumn(name = "property_key", length = 255)
+    @Column(name = "property_value", length = 255, nullable = false)
+    @JsonIgnore
+    private Map<@Size(max = 255) String, @Size(max = 255) String> personalProperties = new LinkedHashMap<>();
+
+    public Map<String, String> getPersonalProperties() {
+        return personalProperties;
+    }
+
+    public void setPersonalProperties(Map<String, String> personalProperties) {
+        this.personalProperties = personalProperties;
+    }
+
 	
 	@Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "hibernate_sequence")
@@ -59,6 +75,33 @@ public class User {
     @Column(name = "ui_params", nullable = false)
     @JsonIgnore
     private Map<UiParams, String> uiParams = new LinkedHashMap<>();
+
+    @ElementCollection
+    @CollectionTable(name = "user_favorite_workflow", joinColumns = @JoinColumn(name = "user_id"))
+    @Column(name = "workflow_id", nullable = false)
+    @JsonIgnore
+    private Set<Long> favoriteWorkflowIds = new HashSet<>();
+
+    @ElementCollection
+    @CollectionTable(name = "user_favorite_form", joinColumns = @JoinColumn(name = "user_id"))
+    @Column(name = "form_id", nullable = false)
+    @JsonIgnore
+    private Set<Long> favoriteFormIds = new HashSet<>();
+
+    @ElementCollection(fetch = FetchType.LAZY)
+    @CollectionTable(name = "user_oidc_attributes", joinColumns = @JoinColumn(name = "user_id"))
+    @MapKeyColumn(name = "attribute_key")
+    @Column(name = "attribute_value", length = 1000)
+    @JsonIgnore
+    private Map<String, String> oidcAttributes = new HashMap<>();
+
+    public Map<String, String> getOidcAttributes() {
+        return oidcAttributes;
+    }
+
+    public void setOidcAttributes(Map<String, String> oidcAttributes) {
+        this.oidcAttributes = oidcAttributes;
+    }
 
     @Size(max = 255)
     private String formMessages = "";
@@ -127,14 +170,14 @@ public class User {
     private Set<String> roles = new HashSet<>();
 
     @JsonIgnore
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     private User replaceByUser;
 
     private Date replaceBeginDate;
 
     private Date replaceEndDate;
 
-    @OneToOne(cascade = CascadeType.REMOVE, orphanRemoval = true)
+    @OneToOne(fetch = FetchType.LAZY, cascade = CascadeType.REMOVE, orphanRemoval = true)
     private SignRequestParams favoriteSignRequestParams;
 
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -160,7 +203,7 @@ public class User {
     }
 
 	public void setName(String name) {
-        this.name = StringUtils.capitalize(name);
+        this.name = StringUtils.capitalize(name.toLowerCase());
     }
 
 	public String getFirstname() {
@@ -168,7 +211,7 @@ public class User {
     }
 
 	public void setFirstname(String firstname) {
-        this.firstname = StringUtils.capitalize(firstname);
+        this.firstname = StringUtils.capitalize(firstname.toLowerCase());
     }
 
 	public String getEppn() {
@@ -228,6 +271,14 @@ public class User {
 
     public void setUiParams(Map<UiParams, String> uiParams) {
         this.uiParams = uiParams;
+    }
+
+    public Set<Long> getFavoriteWorkflowIds() {
+        return favoriteWorkflowIds;
+    }
+
+    public Set<Long> getFavoriteFormIds() {
+        return favoriteFormIds;
     }
 
     public String getFormMessages() {

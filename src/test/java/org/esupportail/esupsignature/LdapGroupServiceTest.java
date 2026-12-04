@@ -10,12 +10,12 @@ import org.esupportail.esupsignature.exception.EsupSignatureRuntimeException;
 import org.esupportail.esupsignature.repository.ConfigRepository;
 import org.esupportail.esupsignature.service.ldap.LdapGroupService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.slf4j.LoggerFactory;
 import org.springframework.ldap.InvalidSearchFilterException;
 import org.springframework.ldap.core.ContextMapper;
 import org.springframework.ldap.core.LdapTemplate;
 import org.springframework.ldap.query.LdapQuery;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 
@@ -26,6 +26,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 class LdapGroupServiceTest {
+
+    @RegisterExtension
+    final ExpectedErrorLogsExtension expectedLogs = new ExpectedErrorLogsExtension(LdapGroupService.class);
 
     @Test
     @SuppressWarnings("unchecked")
@@ -47,8 +50,7 @@ class LdapGroupServiceTest {
         LdapGroupService service = new LdapGroupService(
                 ldapProperties,
                 mock(GlobalProperties.class),
-                mock(ConfigRepository.class));
-        ReflectionTestUtils.setField(service, "ldapTemplate", ldapTemplate);
+                mock(ConfigRepository.class), ldapTemplate);
         service.getLdapFiltersGroups().put("for.esup-signature.role.admin", "admin");
 
         assertThatThrownBy(() -> service.getGroupsOfUser("test"))
@@ -72,7 +74,7 @@ class LdapGroupServiceTest {
         LdapGroupService service = new LdapGroupService(
                 ldapProperties,
                 mock(GlobalProperties.class),
-                configRepository);
+                configRepository, mock(LdapTemplate.class));
         service.getLdapFiltersGroups().put("stale-filter", "stale-group");
 
         Logger logger = (Logger) LoggerFactory.getLogger(LdapGroupService.class);

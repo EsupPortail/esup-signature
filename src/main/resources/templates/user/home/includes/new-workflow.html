@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<!--/*@thymesVar id="workflow" type="org.esupportail.esupsignature.entity.Workflow"*/-->
+<!--/*@thymesVar id="workflows" type="java.util.List<org.esupportail.esupsignature.entity.Workflow>"*/-->
+<div id="es-id-new-workflow" th:fragment="new-workflow" class="clear">
+    <div class="d-inline-flex flex-wrap">
+        <th:block th:each="workflow : ${workflows}">
+            <div th:id="'btn-workflow2-' + ${workflow.id}" class="es-workflow-button" style="height: 184px;">
+                <button type="button" class="es-workflow-btn toggle-workflow-start btn es-btn-material border border-secondary-subtle border-opacity-10 text-center me-2 mb-2 overflow-hidden p-0 es-workflow-button"
+                    style="width: 120px; height: 170px;"
+                    th:data-es-workflow-id="${workflow.id}"
+                    th:data-es-item-id="${workflow.id}"
+                    th:attr="aria-pressed=${favoriteWorkflowIds.contains(workflow.id)}"
+                    th:aria-label="${workflow.description}">
+                    <div class="d-flex flex-column align-items-center justify-content-center h-100 w-100 gap-3">
+                        <h6>
+                            <i class="fi fi-tr-diagram-project es-project-diagram-color" style="font-size: 50px;"></i>
+                            <span th:text="${workflow.description}"></span>
+                        </h6>
+                    </div>
+                    <span class="es-favorite-icon d-flex" aria-hidden="true">
+                        <i class="fi m-0" th:classappend="${favoriteWorkflowIds.contains(workflow.id)} ? 'fi-sr-star text-warning' : 'fi-rr-star text-secondary'"></i>
+                    </span>
+                </button>
+            </div>
+        </th:block>
+        <th:block th:if="${workflows != null && workflows.size() == 0}">
+            <div id="es-id-alert-new-workflow-none-available" class="alert alert-secondary">
+                <h6 th:text="#{home.noWorkflow}">Aucun circuit</h6>
+            </div>
+        </th:block>
+    </div>
+</div>
+</html>

@@ -24,6 +24,7 @@ public class Document {
     @SequenceGenerator(name = "hibernate_sequence", allocationSize = 1)
     private Long id;
 
+	@Column(columnDefinition = "TEXT")
 	private String fileName;
 
     private Long size;

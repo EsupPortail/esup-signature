@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"><body>
+<section id="es-rgaa-assessment" th:fragment="assessment(summary)" th:if="${summary != null}" aria-labelledby="es-rgaa-assessment-title">
+    <th:block th:replace="~{fragments/rgaa/assessment :: dates(${summary})}"></th:block>
+    <h2 id="es-rgaa-assessment-title" class="h5" th:text="#{rgaa.assessment.title(${summary.total})}"></h2>
+    <p id="es-rgaa-assessment-counts" class="fw-semibold" th:text="#{rgaa.admin.progress(${summary.conform}, ${summary.nonconform}, ${summary.inapplicable}, ${summary.pending})}"></p>
+    <p th:unless="${rgaaCompact == true}" th:text="#{rgaa.assessment.scope(${summary.scanCount})}"></p>
+    <p id="es-rgaa-assessment-pending" th:unless="${summary.available}"><span th:if="${rgaaCompact == true}" th:text="#{rgaa.admin.incomplete}"></span><span th:unless="${rgaaCompact == true}" th:text="#{rgaa.assessment.pending}"></span></p>
+    <th:block th:replace="~{fragments/rgaa/assessment :: rate(${summary})}"></th:block>
+    <p th:unless="${rgaaCompact == true}" class="small" th:text="#{rgaa.assessment.explanation}"></p>
+</section>
+<p th:fragment="rate(summary)" id="es-rgaa-assessment-rate" th:if="${summary.get('percent') != null}">
+    <span th:if="${summary.available}" th:text="#{rgaa.admin.rate(${summary.percent})}"></span>
+    <span th:unless="${summary.available}" th:text="#{rgaa.admin.rate.provisional(${summary.percent})}"></span>
+</p>
+<div th:fragment="dates(summary)" id="es-rgaa-audit-dates" class="d-flex flex-wrap gap-3 small mb-2">
+    <span><span th:text="#{rgaa.dates.automatic}"></span> : <time th:if="${!#strings.isEmpty(summary.get('automaticAuditDate'))}" th:datetime="${summary.automaticAuditDate}" th:text="${summary.automaticAuditDateLabel}"></time><span th:if="${#strings.isEmpty(summary.get('automaticAuditDate'))}" th:text="#{rgaa.dates.unknown}"></span></span>
+    <span><span th:text="#{rgaa.dates.manual}"></span> : <time th:if="${!#strings.isEmpty(summary.get('manualAuditDate'))}" th:datetime="${summary.manualAuditDate}" th:text="${summary.manualAuditDateLabel}"></time><span th:if="${#strings.isEmpty(summary.get('manualAuditDate'))}" th:text="#{rgaa.dates.unknown}"></span></span>
+</div>
+</body></html>

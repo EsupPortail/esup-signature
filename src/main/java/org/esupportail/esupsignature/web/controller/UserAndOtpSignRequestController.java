@@ -4,23 +4,32 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
+import org.esupportail.esupsignature.dto.page.user.signrequest.SignRequestMessagesDto;
+import org.esupportail.esupsignature.dto.page.user.signrequest.DocumentMessageViewDto;
 import org.esupportail.esupsignature.config.GlobalProperties;
-import org.esupportail.esupsignature.dto.projection.jpa.AttachmentProjectionDto;
-import org.esupportail.esupsignature.service.security.PreAuthorizeService;
-import org.esupportail.esupsignature.service.ui.UiFetchSignRequestService;
-import org.esupportail.esupsignature.dto.page.user.signrequest.ShowSignRequestDto;
+import org.esupportail.esupsignature.dto.page.user.signrequest.AttachmentValidationStateDto;
 import org.esupportail.esupsignature.dto.page.user.signrequest.ShowSignRequestContextDto;
+import org.esupportail.esupsignature.dto.page.user.signrequest.ShowSignRequestDto;
 import org.esupportail.esupsignature.dto.page.user.signrequest.SignUiFrontDto;
+import org.esupportail.esupsignature.dto.projection.jpa.AttachmentProjectionDto;
 import org.esupportail.esupsignature.dto.ui.global.SignatureUiConfigDto;
 import org.esupportail.esupsignature.dto.ui.global.UiMessageDto;
 import org.esupportail.esupsignature.dto.ws.WorkflowStepDto;
-import org.esupportail.esupsignature.entity.*;
-import org.esupportail.esupsignature.entity.enums.*;
+import org.esupportail.esupsignature.entity.Comment;
+import org.esupportail.esupsignature.entity.SignRequest;
+import org.esupportail.esupsignature.entity.SignRequestParams;
+import org.esupportail.esupsignature.entity.User;
+import org.esupportail.esupsignature.entity.enums.SignType;
+import org.esupportail.esupsignature.entity.enums.UiParams;
 import org.esupportail.esupsignature.exception.EsupSignatureException;
 import org.esupportail.esupsignature.exception.EsupSignatureIOException;
 import org.esupportail.esupsignature.exception.EsupSignatureRuntimeException;
 import org.esupportail.esupsignature.service.*;
+import org.esupportail.esupsignature.service.security.PreAuthorizeService;
 import org.esupportail.esupsignature.service.ui.UiFetchService;
+import org.esupportail.esupsignature.service.ui.UiFetchSignRequestService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -29,8 +38,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.context.i18n.LocaleContextHolder;
+import org.thymeleaf.context.Context;
+import org.thymeleaf.spring6.SpringTemplateEngine;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -53,7 +66,6 @@ public class UserAndOtpSignRequestController {
     private final UserService userService;
     private final GlobalProperties globalProperties;
     private final SignBookService signBookService;
-    private final UiFetchService uiFetchService;
 
     private final Map<String, Object> userLocks = new ConcurrentHashMap<>();
     private final UiFetchSignRequestService uiFetchSignRequestService;
@@ -61,23 +73,26 @@ public class UserAndOtpSignRequestController {
     private final MobileSignTokenService mobileSignTokenService;
     private final DataService dataService;
     private final ObjectMapper objectMapper;
+    private final SpringTemplateEngine templateEngine;
+    private final SignRequestCommentNotificationService signRequestCommentNotificationService;
 
     private Object getLock(String authUserEppn) {
         return userLocks.computeIfAbsent(authUserEppn, k -> new Object());
     }
 
-    public UserAndOtpSignRequestController(SignRequestService signRequestService, CommentService commentService, UserService userService, GlobalProperties globalProperties, SignBookService signBookService, UiFetchService uiFetchService, UiFetchSignRequestService uiFetchSignRequestService, PreAuthorizeService preAuthorizeService, MobileSignTokenService mobileSignTokenService, DataService dataService, ObjectMapper objectMapper) {
+    public UserAndOtpSignRequestController(SignRequestService signRequestService, CommentService commentService, UserService userService, GlobalProperties globalProperties, SignBookService signBookService, UiFetchSignRequestService uiFetchSignRequestService, PreAuthorizeService preAuthorizeService, MobileSignTokenService mobileSignTokenService, DataService dataService, ObjectMapper objectMapper, SpringTemplateEngine templateEngine, SignRequestCommentNotificationService signRequestCommentNotificationService) {
         this.signRequestService = signRequestService;
         this.commentService = commentService;
         this.userService = userService;
         this.globalProperties = globalProperties;
         this.signBookService = signBookService;
-        this.uiFetchService = uiFetchService;
         this.uiFetchSignRequestService = uiFetchSignRequestService;
         this.preAuthorizeService = preAuthorizeService;
         this.mobileSignTokenService = mobileSignTokenService;
         this.dataService = dataService;
         this.objectMapper = objectMapper;
+        this.templateEngine = templateEngine;
+        this.signRequestCommentNotificationService = signRequestCommentNotificationService;
     }
 
     @PreAuthorize("@preAuthorizeService.signRequestView(#id, #userEppn, #authUserEppn)")
@@ -103,7 +118,10 @@ public class UserAndOtpSignRequestController {
         }
         ShowSignRequestDto showSignRequest = context.getShowSignRequest();
         SignatureUiConfigDto signatureUiConfig = SignatureUiConfigDto.fromGlobalProperties(globalProperties);
+        signatureUiConfig.setForceSignRequestParams(context.getForceSignRequestParams());
         model.addAttribute("favoriteSignRequestParamsJson", favoriteSignRequestParamsJson);
+        model.addAttribute("defaultSignatureParamsJson", objectMapper.writeValueAsString(
+                Boolean.FALSE.equals(globalProperties.getEnableFavoriteSignRequestParams()) ? globalProperties.getDefaultSignatureParams() : null));
         model.addAttribute("signatureUiConfig", signatureUiConfig);
         model.addAttribute("signatureUiConfigJson", objectMapper.writeValueAsString(signatureUiConfig));
         model.addAttribute("originalDocumentsJson", objectMapper.writeValueAsString(showSignRequest.getOriginalDocuments()));
@@ -112,7 +130,114 @@ public class UserAndOtpSignRequestController {
         model.addAttribute("showSignRequest", showSignRequest);
         model.addAttribute("signRequestFull", showSignRequest.signRequestFull());
         model.addAttribute("signRequestLight", showSignRequest.signRequestLight());
+        model.addAttribute("documentMessages", uiFetchSignRequestService.getMessages(id, userEppn, authUserEppn));
+        model.addAttribute("messageProfile", showSignRequest.getUrlProfil());
         return "user/signrequests/show";
+    }
+
+    @PreAuthorize("@preAuthorizeService.signRequestView(#id, #userEppn, #authUserEppn)")
+    @GetMapping(value = "/{id}/messages", produces = MediaType.TEXT_HTML_VALUE)
+    public String messages(@ModelAttribute("userEppn") String userEppn,
+                           @ModelAttribute("authUserEppn") String authUserEppn,
+                           @PathVariable("id") Long id, Model model, HttpServletRequest request) {
+        SignRequestMessagesDto messages = uiFetchSignRequestService.getMessages(id, userEppn, authUserEppn);
+        if (!messages.isReadable()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        model.addAttribute("documentMessages", messages);
+        model.addAttribute("messageProfile", "user");
+        if (request.getRequestURI().startsWith("/otp/")) {
+            model.addAttribute("messageProfile", "otp");
+        }
+        return "user/signrequests/cards/messages :: update";
+    }
+
+    @PreAuthorize("@preAuthorizeService.signRequestView(#id, #userEppn, #authUserEppn)")
+    @GetMapping(value = "/{id}/messages/count", produces = MediaType.TEXT_HTML_VALUE)
+    public String messageCount(@ModelAttribute("userEppn") String userEppn,
+                               @ModelAttribute("authUserEppn") String authUserEppn,
+                               @PathVariable("id") Long id, Model model, HttpServletRequest request) {
+        messages(userEppn, authUserEppn, id, model, request);
+        model.addAttribute("outOfBand", null);
+        return "user/signrequests/cards/messages :: count";
+    }
+
+    @PreAuthorize("@preAuthorizeService.signRequestView(#id, #userEppn, #authUserEppn) && @preAuthorizeService.signRequestRecipientAndViewers(#id, #userEppn)")
+    @PostMapping(value = "/{id}/messages", produces = MediaType.TEXT_HTML_VALUE)
+    public String addMessage(@ModelAttribute("userEppn") String userEppn,
+                             @ModelAttribute("authUserEppn") String authUserEppn,
+                             @PathVariable("id") Long id, @RequestParam("comment") String text,
+                             @RequestParam(value = "pageNumber", required = false) Integer pageNumber,
+                             @RequestParam(value = "posX", required = false) Integer posX,
+                             @RequestParam(value = "posY", required = false) Integer posY,
+                             @RequestParam(value = "forceSend", defaultValue = "false") boolean forceSend,
+                             Model model, HttpServletRequest request) throws EsupSignatureException {
+        requireMessageWrite(id, userEppn, authUserEppn);
+        if (text.isBlank() || (pageNumber != null && (pageNumber < 1 || posX == null || posY == null || posX < 0 || posY < 0))
+                || (pageNumber == null && (posX != null || posY != null))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        String postit = "on";
+        if (pageNumber != null) {
+            postit = null;
+        }
+        Long commentId = signRequestService.addComment(id, text, pageNumber, posX, posY, null, null, postit, null, authUserEppn, userEppn, forceSend);
+        if (commentId == null) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        return messages(userEppn, authUserEppn, id, model, request);
+    }
+
+    @PreAuthorize("@preAuthorizeService.signRequestView(#id, #userEppn, #authUserEppn)")
+    @PostMapping(value = "/{id}/messages/{commentId}/update", produces = MediaType.TEXT_HTML_VALUE)
+    public String updateMessage(@ModelAttribute("userEppn") String userEppn,
+                                @ModelAttribute("authUserEppn") String authUserEppn,
+                                @PathVariable("id") Long id, @PathVariable("commentId") Long commentId,
+                                @RequestParam("comment") String text, Model model, HttpServletRequest request) throws EsupSignatureException {
+        if (!messageForAction(id, commentId, userEppn, authUserEppn).isEditable()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        if (text.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        commentService.updateComment(id, commentId, text);
+        return messages(userEppn, authUserEppn, id, model, request);
+    }
+
+    @PreAuthorize("@preAuthorizeService.signRequestView(#id, #userEppn, #authUserEppn)")
+    @PostMapping(value = "/{id}/messages/{commentId}/delete", produces = MediaType.TEXT_HTML_VALUE)
+    public String deleteMessage(@ModelAttribute("userEppn") String userEppn,
+                                @ModelAttribute("authUserEppn") String authUserEppn,
+                                @PathVariable("id") Long id, @PathVariable("commentId") Long commentId,
+                                Model model, HttpServletRequest request) throws EsupSignatureException {
+        if (!messageForAction(id, commentId, userEppn, authUserEppn).isDeletable()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        commentService.deletePostit(id, commentId);
+        return messages(userEppn, authUserEppn, id, model, request);
+    }
+
+    @PreAuthorize("@preAuthorizeService.signRequestView(#id, #userEppn, #authUserEppn)")
+    @PostMapping("/{id}/messages/acknowledge")
+    public ResponseEntity<Void> acknowledgeMessages(@ModelAttribute("userEppn") String userEppn,
+                                                   @ModelAttribute("authUserEppn") String authUserEppn,
+                                                   @PathVariable("id") Long id, @RequestParam("commentId") Long commentId) {
+        messageForAction(id, commentId, userEppn, authUserEppn);
+        signRequestCommentNotificationService.acknowledgeMessages(id, userEppn, commentId);
+        return ResponseEntity.noContent().build();
+    }
+
+    private void requireMessageWrite(Long id, String userEppn, String authUserEppn) {
+        if (!uiFetchSignRequestService.getMessages(id, userEppn, authUserEppn).isWritable()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+    }
+
+    private DocumentMessageViewDto messageForAction(Long id, Long commentId, String userEppn, String authUserEppn) {
+        SignRequestMessagesDto messages = uiFetchSignRequestService.getMessages(id, userEppn, authUserEppn);
+        return messages.getMessages().stream()
+                .filter(message -> Objects.equals(message.getCommentId(), commentId))
+                .findFirst().orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
     }
 
     @PreAuthorize("@preAuthorizeService.signRequestView(#id, #userEppn, #authUserEppn)")
@@ -130,6 +255,37 @@ public class UserAndOtpSignRequestController {
         return ResponseEntity.ok(frontDto);
     }
 
+    @PreAuthorize("@preAuthorizeService.signRequestSign(#id, #userEppn, #authUserEppn)")
+    @GetMapping(value = "/{id}/draft", produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseBody
+    public ResponseEntity<List<SignRequestParams>> getDraftSignRequestParams(@ModelAttribute("userEppn") String userEppn,
+                                                                             @ModelAttribute("authUserEppn") String authUserEppn,
+                                                                             @PathVariable("id") Long id) {
+        return ResponseEntity.ok(signRequestService.getDraftSignRequestParams(id, userEppn));
+    }
+
+    @PreAuthorize("@preAuthorizeService.signRequestSign(#id, #userEppn, #authUserEppn)")
+    @PutMapping(value = "/{id}/draft", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseBody
+    public ResponseEntity<Void> saveDraftSignRequestParams(@ModelAttribute("userEppn") String userEppn,
+                                                           @ModelAttribute("authUserEppn") String authUserEppn,
+                                                           @PathVariable("id") Long id,
+                                                           @RequestBody List<SignRequestParams> draftSignRequestParams) {
+        signRequestService.saveDraftSignRequestParams(id, draftSignRequestParams, userEppn);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PreAuthorize("@preAuthorizeService.signRequestSign(#id, #userEppn, #authUserEppn)")
+    @PutMapping(value = "/{id}/draft-datas", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseBody
+    public ResponseEntity<Void> saveDraftDatas(@ModelAttribute("userEppn") String userEppn,
+                                              @ModelAttribute("authUserEppn") String authUserEppn,
+                                              @PathVariable("id") Long id,
+                                              @RequestBody Map<String, String> datas) throws IOException {
+        signRequestService.saveDraftDatas(id, datas, userEppn);
+        return ResponseEntity.noContent().build();
+    }
+
     @PreAuthorize("@preAuthorizeService.signRequestView(#id, #userEppn, #authUserEppn)")
     @GetMapping(value = "/{id}/form-action.js", produces = "application/javascript")
     @ResponseBody
@@ -145,7 +301,7 @@ public class UserAndOtpSignRequestController {
                 .body(script);
     }
 
-    @PreAuthorize("@preAuthorizeService.signRequestRecipientAndViewers(#id, #userEppn) || @preAuthorizeService.signRequestManager(#id, #userEppn)")
+    @PreAuthorize("@preAuthorizeService.signRequestRecipientAndViewers(#id, #userEppn)")
     @PostMapping(value = "/postit/{id}")
     public Object postit(@ModelAttribute("userEppn") String userEppn, @ModelAttribute("authUserEppn") String authUserEppn, @PathVariable("id") Long id,
                          @RequestParam(value = "comment", required = false) String comment,
@@ -166,7 +322,16 @@ public class UserAndOtpSignRequestController {
                 Map<String, Object> response = new LinkedHashMap<>();
                 response.put("success", true);
                 response.put("message", "Post-it ajouté");
-                response.put("postit", toPostitResponse(commentService.getById(commentId), id, userEppn));
+                Comment addedPostit = commentService.getById(commentId);
+                Map<String, Object> postitData = toPostitResponse(addedPostit, id, userEppn);
+                response.put("postit", postitData);
+                Context context = new Context(LocaleContextHolder.getLocale());
+                context.setVariable("postit", addedPostit);
+                context.setVariable("canEdit", postitData.get("canEdit"));
+                context.setVariable("hidden", false);
+                context.setVariable("left", 310);
+                context.setVariable("top", 310);
+                response.put("postitHtml", templateEngine.process("fragments/signrequests/postit", Set.of("postit"), context));
                 return ResponseEntity.ok(response);
             }
             model.addAttribute("message", new UiMessageDto("success", "Post-it ajouté"));
@@ -259,7 +424,7 @@ public class UserAndOtpSignRequestController {
 
     @PreAuthorize("@preAuthorizeService.signRequestAttachmentAdd(#id, #authUserEppn)")
     @PostMapping(value = "/add-attachment/{id}")
-    public Object addAttachement(@ModelAttribute("authUserEppn") String authUserEppn, @PathVariable("id") Long id,
+    public Object addAttachement(@ModelAttribute("userEppn") String userEppn, @ModelAttribute("authUserEppn") String authUserEppn, @PathVariable("id") Long id,
                                  @RequestParam(value = "multipartFiles", required = false) MultipartFile[] multipartFiles,
                                  @RequestParam(value = "link", required = false) String link,
                                  RedirectAttributes redirectAttributes, HttpServletRequest httpServletRequest) {
@@ -276,7 +441,7 @@ public class UserAndOtpSignRequestController {
             }
             if(signRequestService.addAttachement(multipartFiles, link, id, authUserEppn)) {
                 if (ajaxRequest) {
-                    return ResponseEntity.ok(buildAddAttachmentResponse(id, attachmentIdsBefore, linksBefore, link));
+                    return ResponseEntity.ok(buildAddAttachmentResponse(id, attachmentIdsBefore, linksBefore, link, userEppn, httpServletRequest));
                 }
                 redirectAttributes.addFlashAttribute("message", new UiMessageDto("info", "La piece jointe a bien été ajoutée"));
             } else {
@@ -306,7 +471,7 @@ public class UserAndOtpSignRequestController {
         logger.info("start remove attachment");
         boolean ajaxRequest = isAjaxRequest(httpServletRequest);
         try {
-            signRequestService.removeAttachement(id, attachementId);
+            signRequestService.removeAttachement(id, attachementId, authUserEppn);
             if (ajaxRequest) {
                 Map<String, Object> response = new LinkedHashMap<>();
                 response.put("success", true);
@@ -331,12 +496,16 @@ public class UserAndOtpSignRequestController {
         logger.info("start remove link");
         boolean ajaxRequest = isAjaxRequest(httpServletRequest);
         try {
-            signRequestService.removeLink(id, linkId);
+            signRequestService.removeLink(id, linkId, userEppn, authUserEppn);
             if (ajaxRequest) {
                 Map<String, Object> response = new LinkedHashMap<>();
                 response.put("success", true);
                 response.put("message", "Le lien a été supprimé");
-                response.put("links", signRequestService.getLinks(id));
+                List<String> links = signRequestService.getLinks(id);
+                response.put("links", links);
+                Context context = attachmentContext(id, httpServletRequest);
+                context.setVariable("links", links);
+                response.put("linksHtml", templateEngine.process("fragments/signrequests/attachments", Set.of("links"), context));
                 addAttachmentValidationState(response, id);
                 return ResponseEntity.ok(response);
             }
@@ -406,7 +575,7 @@ public class UserAndOtpSignRequestController {
         }
     }
 
-    @PreAuthorize("@preAuthorizeService.signRequestManager(#id, #userEppn)")
+    @PreAuthorize("@preAuthorizeService.signRequestSpotUpdate(#id, #authUserEppn)")
     @PostMapping(value = "/add-spot/{id}")
     @ResponseBody
     public ResponseEntity<String> addSpot(@ModelAttribute("userEppn") String userEppn, @ModelAttribute("authUserEppn") String authUserEppn, @PathVariable("id") Long id,
@@ -436,7 +605,7 @@ public class UserAndOtpSignRequestController {
                                                     @PathVariable("id") Long id,
                                                     @RequestBody WorkflowStepDto step) {
         try {
-            signBookService.addLiveStep(signRequestService.getById(id).getParentSignBook().getId(), step, step.getStepNumber(), authUserEppn);
+            signBookService.addRepeatableStep(id, step, userEppn, authUserEppn);
             return new ResponseEntity<>(HttpStatus.OK);
         } catch (EsupSignatureException e) {
             logger.error(e.getMessage());
@@ -461,13 +630,16 @@ public class UserAndOtpSignRequestController {
         try {
             signBookService.transfertSignRequest(signRequestId, authUserEppn, transfertRecipientsEmails, phones, names, firstnames, keepFollow);
             redirectAttributes.addFlashAttribute("message", new UiMessageDto("success", "Demande transférée"));
+            String path = httpServletRequest.getRequestURI();
+            if (path.startsWith("/otp")) {
+                invalidateOtpSession(httpServletRequest);
+                return "redirect:/otp-access/transferred";
+            }
             if(keepFollow) {
                 return "redirect:/user/signrequests/" + signRequestId;
             } else {
                 if(preAuthorizeService.checkUserViewRights(signRequestId, authUserEppn, authUserEppn)) {
-                    String path = httpServletRequest.getRequestURI();
-                    String basePath = path.startsWith("/otp") ? "/otp-access/transferred" : "/user/signrequests/" + signRequestId;
-                    return "redirect:" + basePath;
+                    return "redirect:/user/signrequests/" + signRequestId;
                 } else {
                     redirectAttributes.addFlashAttribute("message", new UiMessageDto("info", "Demande transférée, vous n'y avez plus accès"));
                     return "redirect:/user";
@@ -476,6 +648,14 @@ public class UserAndOtpSignRequestController {
         } catch (EsupSignatureRuntimeException e) {
             redirectAttributes.addFlashAttribute("message", new UiMessageDto("error", "Demande non transférée : " + e.getMessage()));
             return "redirect:/user/signrequests/" + signRequestId;
+        }
+    }
+
+    private void invalidateOtpSession(HttpServletRequest request) {
+        SecurityContextHolder.clearContext();
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            session.invalidate();
         }
     }
 
@@ -498,7 +678,7 @@ public class UserAndOtpSignRequestController {
     }
 
     @PreAuthorize("@preAuthorizeService.signRequestView(#id, #userEppn, #authUserEppn)")
-    @GetMapping(value = "/{id}/generate-mobile-token")
+    @PostMapping(value = "/{id}/generate-mobile-token")
     @ResponseBody
     public ResponseEntity<Map<String, String>> generateToken(@ModelAttribute("userEppn") String userEppn,
                                                              @ModelAttribute("authUserEppn") String authUserEppn,
@@ -558,7 +738,7 @@ public class UserAndOtpSignRequestController {
         return ResponseEntity.internalServerError().body(response);
     }
 
-    private Map<String, Object> buildAddAttachmentResponse(Long id, Set<Long> attachmentIdsBefore, Set<String> linksBefore, String submittedLink) {
+    private Map<String, Object> buildAddAttachmentResponse(Long id, Set<Long> attachmentIdsBefore, Set<String> linksBefore, String submittedLink, String userEppn, HttpServletRequest request) {
         List<AttachmentProjectionDto> attachments = signRequestService.getAttachmentProjections(id);
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("success", true);
@@ -571,9 +751,18 @@ public class UserAndOtpSignRequestController {
             }
         }
         response.put("addedAttachments", addedAttachments);
+        SignRequest signRequest = signRequestService.getById(id);
+        Context context = attachmentContext(id, request);
+        context.setVariable("attachments", addedAttachments);
+        context.setVariable("creatorEppn", signRequest.getCreateBy().getEppn());
+        context.setVariable("signRequestStatus", signRequest.getStatus());
+        context.setVariable("userEppn", userEppn);
+        response.put("attachmentsHtml", templateEngine.process("fragments/signrequests/attachments", Set.of("rows"), context));
 
         List<String> links = signRequestService.getLinks(id);
         response.put("links", links);
+        context.setVariable("links", links);
+        response.put("linksHtml", templateEngine.process("fragments/signrequests/attachments", Set.of("links"), context));
         addAttachmentValidationState(response, id);
         if (StringUtils.hasText(submittedLink) && !linksBefore.contains(submittedLink)) {
             int addedLinkIndex = links.indexOf(submittedLink);
@@ -587,8 +776,16 @@ public class UserAndOtpSignRequestController {
         return response;
     }
 
+    private Context attachmentContext(Long id, HttpServletRequest request) {
+        Context context = new Context(LocaleContextHolder.getLocale());
+        context.setVariable("signRequestId", id);
+        context.setVariable("profile", request.getRequestURI().startsWith("/otp") ? "otp" : "user");
+        context.setVariable("_csrf", request.getAttribute("_csrf"));
+        return context;
+    }
+
     private void addAttachmentValidationState(Map<String, Object> response, Long signRequestId) {
-        var validationState = signRequestService.getAttachmentValidationState(signRequestId);
+        AttachmentValidationStateDto validationState = signRequestService.getAttachmentValidationState(signRequestId);
         response.put("attachmentRequire", validationState.attachmentRequire());
         response.put("attachmentAlert", validationState.attachmentAlert());
     }
@@ -597,6 +794,7 @@ public class UserAndOtpSignRequestController {
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("id", attachment.getId());
         response.put("fileName", attachment.getFileName());
+        response.put("createBy", null);
         if (attachment.getCreateByEppn() != null || attachment.getCreateByFirstname() != null || attachment.getCreateByName() != null) {
             Map<String, Object> createBy = new LinkedHashMap<>();
             createBy.put("eppn", attachment.getCreateByEppn());

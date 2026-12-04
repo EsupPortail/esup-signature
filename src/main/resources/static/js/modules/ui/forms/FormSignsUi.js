@@ -15,7 +15,7 @@ export default class FormSignsUi {
     }
 
     initListeners() {
-        $("#saveButton").on("click", e => this.save());
+        document.getElementById('saveButton')?.addEventListener('click', () => this.save());
         this.initDirtyIndicator();
     }
 
@@ -24,7 +24,7 @@ export default class FormSignsUi {
             return;
         }
 
-        const formContainer = document.querySelector('#updateSignsModal .modal-content');
+        const formContainer = document.querySelector('#es-id-update-signs-modal .modal-content');
         const saveButton = document.getElementById('saveButton');
 
         if (!formContainer || !saveButton) {
@@ -37,34 +37,37 @@ export default class FormSignsUi {
         });
     }
 
-    save() {
-        let message = new Message();
-        message.type = "info";
-        message.text = "Enregistrement en cours";
-        message.object = null;
+    async save() {
         let self = this;
         let srpMap = [];
-        let fieldsUpdates = $('select[id^="srp_"]');
-        let i = 0;
-        fieldsUpdates.each(function() {
-            srpMap.push($(this).attr("id").split("_")[1], $(this).val());
-            i++;
+        document.querySelectorAll('select[id^="srp_"]').forEach(select => {
+            const option = select.selectedOptions[0];
+            let value = null;
+            if (option != null && !option.disabled && !option.parentElement.matches('optgroup:disabled')) value = option.value;
+            srpMap.push(select.id.split('_')[1], value);
         });
-        $.ajax({
-            type: "POST",
-            url: "/" + self.domain + "/forms/update-signs-order/" + self.formId + "?"+ this.csrf.parameterName +"=" + this.csrf.token,
-            data: {"srpMap" : JSON.stringify(srpMap)},
-            success: function(data,status) {
-                self.dirtyIndicator?.markClean();
-                document.location.reload();
-            },
-            error: function(data, status) {
-                let message = new Message();
-                message.type = "error";
-                message.text = "Problème lors de l'enregistrement";
-                message.object = null;
-                self.notificationCenter.launch(message);
-            },
-        });
+        try {
+            const response = await fetch("/" + self.domain + "/forms/update-signs-order/" + self.formId + "?" + this.csrf.parameterName + "=" + this.csrf.token, {
+                method: 'POST',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'
+                },
+                body: new URLSearchParams({
+                    "srpMap": JSON.stringify(srpMap)
+                })
+            });
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+            self.dirtyIndicator?.markClean();
+            document.location.reload();
+        } catch (data) {
+            let message = new Message();
+            message.type = "error";
+            message.text = "Problème lors de l'enregistrement";
+            message.object = null;
+            self.notificationCenter.launch(message);
+        }
     }
 }

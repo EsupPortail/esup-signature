@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<button th:fragment="resume-button" th:if="${!signRequestFull.resumeSteps.isEmpty()}"
+        id="es-id-resume-signbook-button" type="button"
+        class="btn btn-primary px-4 fw-bold flex-shrink-0"
+        data-bs-toggle="modal" data-bs-target="#es-id-resume-signbook-modal" th:title="#{signbook.resume.title}">
+    <i class="fi fi-rr-time-past" aria-hidden="true"></i> <span th:text="#{signbook.resume.title}"></span>
+</button>
+<div th:fragment="resume-modal" th:if="${!signRequestFull.resumeSteps.isEmpty()}"
+     id="es-id-resume-signbook-modal" class="modal fade es-modal-form" tabindex="-1" aria-labelledby="es-id-resume-signbook-label" aria-hidden="true">
+    <div id="es-id-resume-signbook-dialog" class="modal-dialog modal-xl">
+        <form id="es-id-resume-signbook-form" class="modal-content" method="post"
+              th:action="'/user/signbooks/' + ${showSignRequest.signBookLight.id} + '/resume'">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+            <input type="hidden" name="signRequestId" th:value="${signRequestFull.signRequestId}">
+            <div id="es-id-resume-signbook-header" class="modal-header">
+                <h3 id="es-id-resume-signbook-label" class="modal-title h4"><i class="fi fi-rr-time-past" aria-hidden="true"></i>&nbsp;<span th:text="#{signbook.resume.title}"></span></h3>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" th:aria-label="#{common.action.close}"></button>
+            </div>
+            <div id="es-id-resume-signbook-body" class="modal-body d-flex flex-column gap-3">
+                <p class="mb-0" th:text="#{signbook.resume.explanation}"></p>
+                <div id="es-id-resume-signbook-step-wrapper" class="d-flex flex-column gap-1">
+                    <label for="es-id-resume-signbook-step" th:text="#{signbook.resume.step}"></label>
+                    <select id="es-id-resume-signbook-step" name="numStep" class="form-select" required>
+                        <option value="" selected disabled th:text="#{signbook.resume.chooseStep}"></option>
+                        <option th:each="step : ${signRequestFull.resumeSteps}" th:value="${step.number}"
+                                th:disabled="${!step.available}"
+                                th:text="#{signbook.resume.stepLabel(${step.number}, ${step.description ?: ''})}"></option>
+                    </select>
+                    <p th:each="step : ${signRequestFull.resumeSteps}" th:if="${!step.available}"
+                       class="small text-danger mb-0" th:text="#{signbook.resume.stepError(${step.number}, ${step.error})}"></p>
+                </div>
+                <div id="es-id-resume-signbook-comment-wrapper" class="d-flex flex-column gap-1">
+                    <label for="es-id-resume-signbook-comment" th:text="#{signbook.resume.comment}"></label>
+                    <textarea id="es-id-resume-signbook-comment" name="comment" class="form-control" rows="3"></textarea>
+                </div>
+            </div>
+            <div id="es-id-resume-signbook-footer" class="modal-footer gap-2">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" th:text="#{signbook.resume.cancel}"></button>
+                <button id="es-id-resume-signbook-submit" type="submit" class="btn btn-primary"
+                        th:disabled="${!signRequestFull.resumeAvailable}" th:text="#{signbook.resume.confirm}"></button>
+            </div>
+        </form>
+    </div>
+</div>
+</html>

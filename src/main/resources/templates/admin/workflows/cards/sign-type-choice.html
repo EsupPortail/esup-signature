@@ -1,0 +1,5 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<th:block th:fragment="choices(idPrefix, selectedType, stepId)"
+          th:replace="~{fragments/signatures/sign-type-help :: choices(${idPrefix}, ${selectedType}, ${stepId})}"></th:block>
+</html>

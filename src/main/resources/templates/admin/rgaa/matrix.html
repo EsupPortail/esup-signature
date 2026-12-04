@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"><body>
+<section th:fragment="grid" id="es-rgaa-matrix" class="table-responsive flex-grow-1 overflow-auto es-admin-table-container scrollbar-style rounded-3" role="region" tabindex="0" aria-labelledby="es-rgaa-matrix-caption">
+    <table id="es-rgaa-admin-table" class="table table-bordered table-sm align-middle table-hover">
+        <colgroup>
+            <col class="es-rgaa-page-column">
+            <th:block th:each="criterion : ${audit.criteria}"><col th:each="test : ${criterion.tests}" class="es-rgaa-test-column"></th:block>
+        </colgroup>
+        <thead class="sticky-top">
+            <tr>
+                <th scope="col" rowspan="2" class="position-sticky start-0 z-3" th:text="#{rgaa.matrix.page}"></th>
+                <th th:each="criterion : ${audit.criteria}" scope="colgroup" th:colspan="${#lists.size(criterion.tests)}">
+                    <button type="button" class="btn btn-link p-0 fw-semibold" data-ui-tooltip="true" th:id="${'es-rgaa-criterion-help-' + #strings.replace(criterion.id, '.', '-')}" th:title="${#messages.msg('rgaa.simple.criterion.' + criterion.id)}" th:aria-label="${criterion.id + ' — ' + #messages.msg('rgaa.simple.criterion.' + criterion.id)}" th:text="${criterion.id}"></button>
+                    <th:block th:if="${criterion.get('status') != null}"><th:block th:replace="~{admin/rgaa/matrix :: criterionStatus(${criterion})}"></th:block></th:block>
+                </th>
+            </tr>
+            <tr><th:block th:each="criterion : ${audit.criteria}"><th th:each="test : ${criterion.tests}" scope="col" th:id="${'es-rgaa-test-' + #strings.replace(test.id, '.', '-')}"><button type="button" class="btn btn-link p-0 fw-semibold" data-ui-tooltip="true" th:title="${#messages.msg('rgaa.simple.test.' + test.id)}" th:aria-label="${test.id + ' — ' + #messages.msg('rgaa.simple.test.' + test.id)}" th:text="${test.id}"></button></th></th:block></tr>
+        </thead>
+        <tbody>
+            <tr th:each="page, position : ${audit.pages}" th:id="${'es-rgaa-page-' + page}">
+                <th scope="row" class="position-sticky start-0 bg-body z-1" th:text="${#messages.msg('rgaa.page.' + page)}"></th>
+                <th:block th:each="criterion : ${audit.criteria}"><td th:each="test : ${criterion.tests}" th:with="cell=${test.cells[position.index]}"><button th:replace="~{admin/rgaa/matrix :: matrixButton(${cell})}"></button></td></th:block>
+            </tr>
+        </tbody>
+    </table>
+</section>
+<button th:fragment="matrixButton(cell)" type="button" th:id="${'es-rgaa-cell-' + #strings.replace(cell.test, '.', '-') + '-' + cell.page}" th:class="${'btn btn-sm w-100 text-nowrap btn-' + cell.color}" data-bs-toggle="modal" data-bs-target="#es-rgaa-cell-modal" th:attr="hx-swap-oob=${matrixOob},hx-get=@{/admin/rgaa/cell(page=${cell.page},test=${cell.test},auditOnly=${auditOnly == true})},aria-label=${cell.test + ' — ' + #messages.msg('rgaa.page.' + cell.page) + ' — ' + #messages.msg('rgaa.admin.status.' + cell.status)}" hx-sync="#es-rgaa-cell-content:replace" hx-target="#es-rgaa-cell-content" hx-swap="innerHTML" th:title="${cell.get('reviewReason')}"><span th:text="${#messages.msg('rgaa.admin.status.' + cell.status)}"></span> <span th:if="${cell.get('manualApplied') == true}" class="ms-1" th:title="#{rgaa.review.override}"><span aria-hidden="true">&#9679;</span><span class="visually-hidden" th:text="#{rgaa.review.override}"></span></span></button>
+<th:block th:fragment="criterionStatus(criterion)" th:each="color : ${ {'inapplicable':'secondary','pending':'warning','nonconform':'danger','conform':'success'} }">
+    <span th:if="${criterion.status == color.key}" th:id="${'es-rgaa-criterion-status-' + #strings.replace(criterion.id, '.', '-')}" class="badge" th:classappend="${'text-bg-' + color.value}" th:attr="hx-swap-oob=${criterionOob},data-rgaa-status=${criterion.status}" th:text="${#messages.msg('rgaa.admin.status.' + criterion.status)}"></span>
+</th:block>
+</body></html>

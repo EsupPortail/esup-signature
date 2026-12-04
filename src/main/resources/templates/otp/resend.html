@@ -1,106 +1,42 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/head-lite :: head}"></head>
-<body>
-<header th:replace="~{fragments/nav-empty :: nav-empty}"></header>
-<main role="main">
-    <div class="es-wrapper">
-        <div id="content" class="es-content-full">
-            <div class="success-container">
-                <div class="alert alert-light">
-                    <div class="success-icon text-success">
-                        <i class="fi fi-rr-check-circle" style="font-size: 6em;"></i>
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-public}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head></head>
+<body class="es-signin-page">
+<main layout:fragment="page-main" role="main">
+    <div id="es-id-resend-wrapper" class="es-wrapper">
+        <th:block layout:replace="~{fragments/layout/content :: authentication}">
+<div layout:fragment="content">
+            <div id="es-id-resend-page" class="es-auth-page es-auth-feedback-page">
+                <section class="es-auth-portal bg-transparent w-100 p-3" aria-labelledby="es-id-resend-title">
+                    <div id="es-id-resend-card" class="es-auth-card es-auth-feedback text-center">
+                        <div id="es-id-resend-header" class="es-auth-card-header">
+                            <th:block th:replace="~{fragments/widgets/message-icon :: icon('es-id-resend-message-icon', 'success', 'check-circle')}"></th:block>
+                            <h2 id="es-id-resend-title" th:text="#{otp.resend.title}"></h2>
+                            <p class="es-auth-description">
+                                <span th:text="#{otp.resend.description}"></span>
+                                <br>
+                                <span th:text="#{otp.resend.retryHelp}"></span>
+                            </p>
+                        </div>
+
+                        <form th:action="@{/otp-access/resend}" method="post" th:object="${otp}" class="es-auth-form">
+                            <input type="hidden" th:field="*{urlId}" />
+                            <button id="es-id-auth-button" type="submit" class="es-auth-button">
+                                <span class="es-auth-button-icon" aria-hidden="true"><i class="fi fi-rr-paper-plane"></i></span>
+                                <span class="es-auth-button-label" th:text="#{otp.resend.resend}"></span>
+                            </button>
+                        </form>
+
+                        <div id="es-id-resend-panel" class="es-auth-panel es-auth-panel--primary d-flex flex-column">
+                            <p th:text="#{otp.resend.receivedSoon}"></p>
+                            <p th:text="#{otp.resend.help}"></p>
+                        </div>
                     </div>
-
-                    <h4>Lien envoyé avec succès</h4>
-                    <p class="success-description">
-                        Un nouveau lien de signature vous a été envoyé par email.
-                        <br>
-                        En cas de non récéption (> 5 minutes), retentez en cliquant ci-dessous :
-                    </p>
-
-                    <form th:action="@{/otp-access/resend}" method="post" th:object="${otp}" class="expired-form">
-                        <input type="hidden" th:field="*{urlId}" />
-                        <button type="submit" class="btn btn-primary">
-                            Faire un nouvel essai d’envoi de lien
-                        </button>
-                    </form>
-
-                    <div class="success-info">
-                        <p>Vous devriez le recevoir dans les prochaines minutes.</p>
-                        <p>Si vous ne le recevez pas, vérifiez votre dossier spam ou réessayez.</p>
-                    </div>
-                </div>
+                </section>
             </div>
         </div>
+</th:block>
     </div>
 </main>
-<footer th:replace="~{fragments/footer-light :: footer}"></footer>
-
-<style>
-    .success-container {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        min-height: 60vh;
-        padding: 2rem 1rem;
-        margin-top: 30px;
-    }
-
-    .success-icon {
-        display: flex;
-        justify-content: center;
-        margin-bottom: 1.5rem;
-    }
-
-    .success-description {
-        font-size: 1rem;
-        color: var(--bs-secondary);
-        line-height: 1.5;
-        margin-bottom: 2rem;
-        text-align: center;
-    }
-
-    .success-info {
-        background: var(--color-f8f9fa);
-        border-left: 4px solid var(--bs-success);
-        padding: 1.25rem;
-        border-radius: 6px;
-        text-align: left;
-    }
-
-    .expired-form {
-        margin-bottom: 2rem;
-    }
-
-    .btn-primary {
-        background: var(--bs-primary);
-        color: var(--bs-white);
-        padding: 0.75rem 1.5rem;
-        border: none;
-        border-radius: 6px;
-        cursor: pointer;
-        transition: all 0.2s ease;
-        width: 100%;
-    }
-
-
-    .success-info p {
-        font-size: 0.95rem;
-        color: var(--bs-secondary);
-        margin: 0.5rem 0;
-        line-height: 1.5;
-    }
-
-    .success-info p:first-child {
-        font-weight: 500;
-    }
-
-    @media (max-width: 640px) {
-        .success-description {
-            font-size: 0.95rem;
-        }
-    }
-</style>
 </body>
 </html>

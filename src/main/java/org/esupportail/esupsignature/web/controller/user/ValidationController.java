@@ -12,23 +12,24 @@ import eu.europa.esig.dss.enumerations.ValidationLevel;
 import eu.europa.esig.dss.utils.Utils;
 import eu.europa.esig.dss.validation.reports.Reports;
 import eu.europa.esig.validationreport.jaxb.ValidationReportType;
-import jakarta.annotation.Resource;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import org.apache.commons.io.FileUtils;
+import org.esupportail.esupsignature.service.validation.DocumentValidationService;
+import org.esupportail.esupsignature.service.validation.DssSignatureValidationService;
+import org.esupportail.esupsignature.config.security.CspNonce;
 import org.esupportail.esupsignature.dss.service.FOPService;
 import org.esupportail.esupsignature.dss.service.XSLTService;
 import org.esupportail.esupsignature.entity.AuditTrail;
 import org.esupportail.esupsignature.entity.SignRequest;
-import org.esupportail.esupsignature.exception.EsupSignatureRuntimeException;
+import org.esupportail.esupsignature.dto.validation.DocumentValidationResult;
+import org.esupportail.esupsignature.dto.validation.ValidationSignatureViewDto;
 import org.esupportail.esupsignature.service.AuditTrailService;
 import org.esupportail.esupsignature.service.SignRequestService;
 import org.esupportail.esupsignature.service.utils.file.FileService;
-import org.esupportail.esupsignature.service.utils.pdf.PdfService;
-import org.esupportail.esupsignature.service.utils.sign.ValidationService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -36,8 +37,10 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -45,11 +48,12 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.List;
 
 @Controller
 @SessionAttributes({ "simpleReportXml", "detailedReportXml", "diagnosticDataXml" })
 @RequestMapping("/user/validation")
-@ConditionalOnBean(ValidationService.class)
+@ConditionalOnBean(DssSignatureValidationService.class)
 public class ValidationController {
 	
 	private static final Logger logger = LoggerFactory.getLogger(ValidationController.class);
@@ -58,17 +62,15 @@ public class ValidationController {
     private final FileService fileService;
 	private final XSLTService xsltService;
 	private final FOPService fopService;
-	private final ValidationService validationService;
-	private final PdfService pdfService;
+	private final DocumentValidationService documentValidationService;
 	private final SignRequestService signRequestService;
 
-    public ValidationController(AuditTrailService auditTrailService, FileService fileService, XSLTService xsltService, FOPService fopService, ValidationService validationService, PdfService pdfService, SignRequestService signRequestService) {
+    public ValidationController(AuditTrailService auditTrailService, FileService fileService, XSLTService xsltService, FOPService fopService, SignRequestService signRequestService, DocumentValidationService documentValidationService) {
         this.auditTrailService = auditTrailService;
         this.fileService = fileService;
         this.xsltService = xsltService;
         this.fopService = fopService;
-        this.validationService = validationService;
-        this.pdfService = pdfService;
+        this.documentValidationService = documentValidationService;
         this.signRequestService = signRequestService;
     }
 
@@ -85,14 +87,32 @@ public class ValidationController {
 	@PostMapping
 	public String validate(@RequestParam(name = "multipartSignedDoc") MultipartFile multipartSignedDoc, @RequestParam(name = "multipartSignature", required = false) MultipartFile multipartSignature, Model model) throws IOException {
 		InputStream docInputStream = multipartSignedDoc.getInputStream();
-		InputStream sigInputStream = multipartSignature.getInputStream();
+		InputStream sigInputStream = multipartSignature != null && !multipartSignature.isEmpty()
+				? multipartSignature.getInputStream() : null;
 		createValidationReport(docInputStream, sigInputStream, null, model);
 		return "user/validation/result";
 	}
 
 	private void createValidationReport(InputStream docInputStream, InputStream sigInputStream, Long id, Model model) throws IOException {
 		byte[] docBytes = docInputStream.readAllBytes();
-		Reports reports = validationService.validate(new ByteArrayInputStream(docBytes), sigInputStream);
+		AuditTrail auditTrail;
+		if(id != null) {
+			SignRequest signRequest = signRequestService.getById(id);
+			model.addAttribute("signRequest", signRequest);
+			auditTrail = auditTrailService.getAuditTrailByToken(signRequest.getToken());
+		} else {
+			String checksum = fileService.getFileChecksum(new ByteArrayInputStream(docBytes));
+			auditTrail = auditTrailService.getAuditTrailFromCheksum(checksum);
+		}
+		if(auditTrail != null) {
+			model.addAttribute("auditTrail", auditTrail);
+			if (auditTrail.getDocumentSize() != null) {
+				model.addAttribute("size", FileUtils.byteCountToDisplaySize(auditTrail.getDocumentSize()));
+			}
+		}
+		DocumentValidationResult validation = documentValidationService.validate(docBytes, sigInputStream, auditTrail, true);
+		model.addAttribute("validationAvailable", validation.isValidationAvailable());
+		Reports reports = validation.getReports();
 		if(reports != null) {
 			model.addAttribute("signCount", reports.getSimpleReport().getSignatureIdList().size());
 			String xmlSimpleReport = reports.getXmlSimpleReport();
@@ -109,32 +129,31 @@ public class ValidationController {
 			model.addAttribute("diagnosticDataXml", reports.getXmlDiagnosticData());
 		} else {
 			model.addAttribute("signCount", 0);
-			model.addAttribute("simpleReport", "<h2>Impossible de valider ce document</h2>");
-			model.addAttribute("detailedReport", "<h2>Impossible de valider ce document</h2>");
 		}
-		try {
-			model.addAttribute("pdfaReport", pdfService.checkPDFA(docBytes, true));
-		} catch (EsupSignatureRuntimeException e) {
-			model.addAttribute("pdfaReport", Arrays.asList("danger", "Impossible de valider ce document"));
-			logger.error(e.getMessage());
-		}
-		AuditTrail auditTrail;
-		if(id != null) {
-			SignRequest signRequest = signRequestService.getById(id);
-			auditTrail = auditTrailService.getAuditTrailByToken(signRequest.getToken());
-		} else {
-			String checksum = fileService.getFileChecksum(docInputStream);
-			auditTrail = auditTrailService.getAuditTrailFromCheksum(checksum);
-		}
-		if(auditTrail != null) {
-			model.addAttribute("auditTrail", auditTrail);
-			model.addAttribute("size", FileUtils.byteCountToDisplaySize(auditTrail.getDocumentSize()));
-		}
+		model.addAttribute("pdfaReport", validation.getPdfaReport());
+		List<ValidationSignatureViewDto> validationSignatures = validation.getSignatures();
+		long verifiedSignatureCount = validationSignatures.stream()
+				.filter(signature -> "SUCCESS".equals(signature.getStatus())).count();
+		long warningSignatureCount = validationSignatures.stream()
+				.filter(signature -> "WARNING".equals(signature.getStatus())).count();
+		long invalidSignatureCount = validationSignatures.stream()
+				.filter(signature -> "DANGER".equals(signature.getStatus())).count();
+		model.addAttribute("validationSignatures", validationSignatures);
+		model.addAttribute("verifiedSignatureCount", verifiedSignatureCount);
+		model.addAttribute("warningSignatureCount", warningSignatureCount);
+		model.addAttribute("invalidSignatureCount", invalidSignatureCount);
 	}
 
 	@GetMapping(value = "/document/{id}")
-	public String validateDocument(@PathVariable(name="id") Long id, Model model) throws IOException {
-		createValidationReport(signRequestService.getToValidateFile(id), null, id, model);
+	@PreAuthorize("@preAuthorizeService.signRequestView(#id, #userEppn, #authUserEppn)")
+	public String validateDocument(@PathVariable(name="id") Long id, @ModelAttribute("userEppn") String userEppn,
+								   @ModelAttribute("authUserEppn") String authUserEppn, Model model) throws IOException {
+		try (InputStream input = signRequestService.getToValidateFile(id)) {
+			if (input == null) {
+				throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+			}
+			createValidationReport(input, null, id, model);
+		}
 		return "user/validation/result";
 	}
 
@@ -177,12 +196,13 @@ public class ValidationController {
 
 	@RequestMapping(value = "/diag-data.svg")
 	public @ResponseBody
-	ResponseEntity<String> downloadSVG(HttpSession session, HttpServletResponse response) {
+	ResponseEntity<String> downloadSVG(HttpSession session, HttpServletRequest request) {
 		String report = session.getAttribute("diagnosticDataXml").toString();
+		String scriptNonce = CspNonce.create(request);
 
 		HttpHeaders headers = new HttpHeaders();
 		headers.setContentType(MediaType.valueOf(MimeTypeEnum.SVG.getMimeTypeString()));
-		return new ResponseEntity<>(xsltService.generateSVG(report), headers,
+		return new ResponseEntity<>(xsltService.generateSVG(report, scriptNonce), headers,
 				HttpStatus.OK);
 	}
 

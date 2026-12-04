@@ -7,12 +7,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 
-@CrossOrigin(origins = "*")
 @RequestMapping("/log")
 @Controller
 public class ClientLoggerController {
@@ -21,7 +19,12 @@ public class ClientLoggerController {
 
     @PostMapping(consumes = {"application/json"})
     public ResponseEntity<Boolean> log(@RequestBody UiErrorDto jsonClientSideError, HttpServletRequest httpServletRequest) {
-        logger.warn("Client-side error occurred : " + jsonClientSideError);
+        long contentLength = httpServletRequest.getContentLengthLong();
+        if (contentLength > Long.parseLong("1000")) {
+            logger.warn("This signRequestLight is too big and its content will not be logged. Headers");
+        } else {
+            logger.warn("Client-side error occurred : " + jsonClientSideError);
+        }
         return new ResponseEntity<>(true, HttpStatus.OK);
     }
 

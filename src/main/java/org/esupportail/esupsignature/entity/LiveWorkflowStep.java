@@ -144,6 +144,10 @@ public class LiveWorkflowStep {
         this.multiSign = multiSign;
     }
 
+    public boolean allowsMultipleSignatureImages() {
+        return getMultiSign() || !getSignRequestParams().isEmpty();
+    }
+
     public Boolean getSingleSignWithAnnotation() {
         return Objects.requireNonNullElse(singleSignWithAnnotation, false);
     }

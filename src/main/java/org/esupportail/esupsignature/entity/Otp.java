@@ -1,9 +1,12 @@
 package org.esupportail.esupsignature.entity;
 
 import jakarta.persistence.*;
+import java.util.List;
+import org.esupportail.esupsignature.entity.enums.ExternalAuth;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import java.util.Date;
+import java.util.concurrent.TimeUnit;
 
 @Entity
 public class Otp {
@@ -36,8 +39,35 @@ public class Otp {
 
     private Boolean forceSms = false;
 
+    private Integer validityMinutes;
+    private Boolean smsRequired;
+    private Boolean userCanChangePhone;
+
     @Transient
     transient private String mailFrom;
+
+    private String allowedExternalAuths;
+    private boolean revoked;
+
+    public boolean isRevoked() {
+        return revoked;
+    }
+
+    public void setRevoked(boolean revoked) {
+        this.revoked = revoked;
+    }
+
+    public String getAllowedExternalAuths() {
+        return allowedExternalAuths;
+    }
+
+    public void setAllowedExternalAuths(String allowedExternalAuths) {
+        this.allowedExternalAuths = allowedExternalAuths;
+    }
+
+    public boolean allowsExternalAuth(ExternalAuth externalAuth) {
+        return allowedExternalAuths == null || List.of(allowedExternalAuths.split(",")).contains(externalAuth.name());
+    }
 
     public Long getId() {
         return id;
@@ -136,5 +166,33 @@ public class Otp {
 
     public void setMailFrom(String mailFrom) {
         this.mailFrom = mailFrom;
+    }
+
+    public void captureAccessPolicy(Integer validityMinutes, Boolean smsRequired, Boolean userCanChangePhone) {
+        this.validityMinutes = validityMinutes;
+        this.smsRequired = Boolean.TRUE.equals(smsRequired);
+        this.userCanChangePhone = Boolean.TRUE.equals(userCanChangePhone);
+    }
+
+    public Date expirationDate(int configuredValidityMinutes) {
+        int minutes = configuredValidityMinutes;
+        if(validityMinutes != null) {
+            minutes = validityMinutes;
+        }
+        return new Date(createDate.getTime() + TimeUnit.MINUTES.toMillis(minutes));
+    }
+
+    public boolean requiresSms(Boolean configuredSmsRequired) {
+        if(smsRequired != null) {
+            return smsRequired || isForceSms();
+        }
+        return Boolean.TRUE.equals(configuredSmsRequired) || isForceSms();
+    }
+
+    public boolean allowsPhoneChange(Boolean configuredUserCanChangePhone) {
+        if(userCanChangePhone != null) {
+            return userCanChangePhone;
+        }
+        return Boolean.TRUE.equals(configuredUserCanChangePhone);
     }
 }

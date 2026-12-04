@@ -28,13 +28,17 @@
     };
 
     const showFiltersWhenReady = () => {
-        document.querySelectorAll('.admin-list-filters-loading').forEach(filters => {
-            const selects = filters.querySelectorAll('select.slim-select-simple');
+        document.querySelectorAll('.es-admin-list-loading').forEach(content => {
+            const selects = content.querySelectorAll('.admin-list-filters select.es-slim-select-simple, .admin-list-filters select.es-slim-select-tags');
             let attempts = 0;
             const reveal = () => {
                 const ready = Array.from(selects).every(select => select.nextElementSibling?.classList.contains('ss-main'));
                 if (ready || attempts >= 60) {
-                    filters.classList.remove('admin-list-filters-loading');
+                    content.querySelectorAll('.admin-list-filters-loading').forEach(filters => {
+                        filters.classList.remove('admin-list-filters-loading');
+                    });
+                    content.classList.remove('es-admin-list-loading');
+                    content.setAttribute('aria-busy', 'false');
                     return;
                 }
                 attempts++;
@@ -73,12 +77,27 @@
             const search = normalize(input.value);
             table.querySelectorAll('tbody tr').forEach(row => {
                 const cell = row.cells[columnIndex];
-                row.classList.toggle('d-none', search !== '' && !normalize(cell ? cell.textContent : '').includes(search));
+                row.classList.toggle('d-none', search !== '' && !normalize(cell?.textContent || '').includes(search));
             });
         });
     });
 
-    document.querySelectorAll('.js-sort-name').forEach(button => {
+    const collator = new Intl.Collator(document.documentElement.lang || 'fr', {numeric: true, sensitivity: 'base'});
+    const sortValue = cell => {
+        if (!cell) {
+            return '';
+        }
+        if (cell.dataset.sortValue !== undefined) {
+            return cell.dataset.sortValue;
+        }
+        const input = cell.querySelector('input');
+        if (input) {
+            return input.value;
+        }
+        return cell.textContent.trim();
+    };
+
+    document.querySelectorAll('.js-sort-column').forEach(button => {
         const table = document.getElementById(button.dataset.tableId);
         const columnIndex = Number(button.dataset.colIndex);
         if (!table || !table.tBodies.length || Number.isNaN(columnIndex)) {
@@ -87,15 +106,27 @@
 
         button.addEventListener('click', () => {
             const tbody = table.tBodies[0];
-            const direction = button.dataset.direction === 'asc' ? -1 : 1;
-            button.dataset.direction = direction === 1 ? 'asc' : 'desc';
-            const icon = button.querySelector('i');
-            if (icon) {
-                icon.className = direction === 1 ? 'fi fi-rr-sort-amount-down' : 'fi fi-rr-sort-amount-up';
+            let direction = 1;
+            let sortDirection = 'asc';
+            let ariaSort = 'ascending';
+            let iconClass = 'fi fi-rr-sort-amount-down';
+            if (button.dataset.direction === 'asc') {
+                direction = -1;
+                sortDirection = 'desc';
+                ariaSort = 'descending';
+                iconClass = 'fi fi-rr-sort-amount-up';
             }
+            table.querySelectorAll('.js-sort-column').forEach(other => {
+                delete other.dataset.direction;
+                other.closest('th').setAttribute('aria-sort', 'none');
+                other.querySelector('i').className = 'fi fi-rr-sort-alt';
+            });
+            button.dataset.direction = sortDirection;
+            button.closest('th').setAttribute('aria-sort', ariaSort);
+            button.querySelector('i').className = iconClass;
 
             Array.from(tbody.rows)
-                .sort((a, b) => direction * normalize(a.cells[columnIndex]?.textContent || '').localeCompare(normalize(b.cells[columnIndex]?.textContent || ''), 'fr'))
+                .sort((a, b) => direction * collator.compare(sortValue(a.cells[columnIndex]), sortValue(b.cells[columnIndex])))
                 .forEach(row => tbody.appendChild(row));
         });
     });

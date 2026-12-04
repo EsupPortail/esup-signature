@@ -1,20 +1,28 @@
 package org.esupportail.esupsignature.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.annotation.Resource;
 import org.esupportail.esupsignature.entity.SignBook;
 import org.esupportail.esupsignature.entity.Target;
 import org.esupportail.esupsignature.entity.enums.DocumentIOType;
 import org.esupportail.esupsignature.exception.EsupSignatureFsException;
+import org.esupportail.esupsignature.exception.EsupSignatureRestException;
 import org.esupportail.esupsignature.repository.TargetRepository;
 import org.esupportail.esupsignature.service.interfaces.fs.FsAccessFactoryService;
+import org.esupportail.esupsignature.service.utils.HttpAcceptUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.MessageSource;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.*;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.DefaultResponseErrorHandler;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.util.DefaultUriBuilderFactory;
 import org.springframework.web.util.UriComponents;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -26,17 +34,23 @@ public class TargetService {
 
     private static final Logger logger = LoggerFactory.getLogger(TargetService.class);
 
-    @Resource
-    private TargetRepository targetRepository;
-
     private final FsAccessFactoryService fsAccessFactoryService;
+    private final TargetRepository targetRepository;
+    private final MessageSource messageSource;
+    @Value("${esup-signature.rest.connect-timeout:5000}")
+    private int connectTimeout = 5000;
+    @Value("${esup-signature.rest.read-timeout:10000}")
+    private int readTimeout = 10000;
 
-    public TargetService(FsAccessFactoryService fsAccessFactoryService) {
+    public TargetService(FsAccessFactoryService fsAccessFactoryService, TargetRepository targetRepository, MessageSource messageSource) {
         this.fsAccessFactoryService = fsAccessFactoryService;
+        this.targetRepository = targetRepository;
+        this.messageSource = messageSource;
     }
 
-    public Target getById(Long id) {
-        return targetRepository.findById(id).get();
+    public Target getWorkflowTarget(Long workflowId, Long targetId) {
+        return targetRepository.findByWorkflowIdAndTargetId(workflowId, targetId)
+                .orElseThrow(() -> new AccessDeniedException("targetId"));
     }
 
     @Transactional
@@ -53,7 +67,19 @@ public class TargetService {
 
     public void sendRest(String target, String signRequestId, String status, String step, String userEppn, String comment) throws EsupSignatureFsException {
         ResponseEntity<String> response;
-        RestTemplate restTemplate = new RestTemplate();
+        if (connectTimeout <= 0 || readTimeout <= 0) {
+            throw new IllegalStateException(messageSource.getMessage("target.rest.invalidTimeout", null, LocaleContextHolder.getLocale()));
+        }
+        SimpleClientHttpRequestFactory simpleClientHttpRequestFactory = new SimpleClientHttpRequestFactory();
+        simpleClientHttpRequestFactory.setConnectTimeout(connectTimeout);
+        simpleClientHttpRequestFactory.setReadTimeout(readTimeout);
+        DefaultUriBuilderFactory defaultUriBuilderFactory = new DefaultUriBuilderFactory();
+        defaultUriBuilderFactory.setEncodingMode(DefaultUriBuilderFactory.EncodingMode.URI_COMPONENT);
+        RestClient restClient = RestClient.builder()
+                .uriBuilderFactory(defaultUriBuilderFactory)
+                .requestFactory(simpleClientHttpRequestFactory)
+                .defaultStatusHandler(new DefaultResponseErrorHandler())
+                .build();
         UriComponents targetUri = UriComponentsBuilder.fromUriString(target)
                 .queryParam("signRequestId", signRequestId)
                 .queryParam("status", status)
@@ -63,27 +89,37 @@ public class TargetService {
                 .build();
         boolean sendOk = false;
         try {
-            response = restTemplate.getForEntity(targetUri.toUri(), String.class);
+            response = restClient.get().uri(targetUri.toUri())
+                    .accept(HttpAcceptUtils.forResponseType(String.class))
+                    .retrieve().toEntity(String.class);
             if(response.getStatusCode().equals(HttpStatus.OK)) {
                 sendOk = true;
+            } else {
+                logger.error("REST GET failed for host {}, request {}, status {}, step {}: HTTP {}", targetUri.getHost(), signRequestId, status, step, response.getStatusCode());
             }
         } catch (Exception e) {
-            logger.warn(e.getMessage());
+            logger.error("REST GET failed for host {}, request {}, status {}, step {}", targetUri.getHost(), signRequestId, status, step, e);
         }
         try {
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
             ObjectMapper objectMapper = new ObjectMapper();
             HttpEntity<String> postRequest = new HttpEntity<>(objectMapper.writeValueAsString(targetUri.getQueryParams().toSingleValueMap()), headers);
-            response = restTemplate.exchange(target, HttpMethod.POST, postRequest, String.class);
+            response = restClient.post().uri(target)
+                    .headers(httpHeaders -> httpHeaders.addAll(postRequest.getHeaders()))
+                    .body(postRequest.getBody())
+                    .accept(HttpAcceptUtils.forResponseType(String.class))
+                    .retrieve().toEntity(String.class);
             if(response.getStatusCode().equals(HttpStatus.OK)) {
                 sendOk = true;
+            } else {
+                logger.error("REST POST failed for host {}, request {}, status {}, step {}: HTTP {}", targetUri.getHost(), signRequestId, status, step, response.getStatusCode());
             }
-        }catch (Exception e) {
-            logger.warn(e.getMessage());
+        } catch (Exception e) {
+            logger.error("REST POST failed for host {}, request {}, status {}, step {}", targetUri.getHost(), signRequestId, status, step, e);
         }
         if(!sendOk) {
-            throw new EsupSignatureFsException("error sending to target " + target);
+            throw new EsupSignatureRestException(messageSource.getMessage("target.rest.unavailable", null, LocaleContextHolder.getLocale()));
         }
     }
 
@@ -129,22 +165,22 @@ public class TargetService {
     }
 
     @Transactional
-    public void toggleSendDocument(Long id) {
-        Target target = getById(id);
+    public void toggleSendDocument(Long workflowId, Long targetId) {
+        Target target = getWorkflowTarget(workflowId, targetId);
         target.setSendDocument(!target.getSendDocument());
         checkSendZip(target);
     }
 
     @Transactional
-    public void toggleSendReport(Long id) {
-        Target target = getById(id);
+    public void toggleSendReport(Long workflowId, Long targetId) {
+        Target target = getWorkflowTarget(workflowId, targetId);
         target.setSendReport(!target.getSendReport());
         checkSendZip(target);
     }
 
     @Transactional
-    public void toggleSendAttachment(Long id) {
-        Target target = getById(id);
+    public void toggleSendAttachment(Long workflowId, Long targetId) {
+        Target target = getWorkflowTarget(workflowId, targetId);
         target.setSendAttachment(!target.getSendAttachment());
         checkSendZip(target);
     }
@@ -156,8 +192,8 @@ public class TargetService {
     }
 
     @Transactional
-    public void toggleSendZip(Long id) {
-        Target target = getById(id);
+    public void toggleSendZip(Long workflowId, Long targetId) {
+        Target target = getWorkflowTarget(workflowId, targetId);
         target.setSendZip(!target.getSendZip());
     }
 

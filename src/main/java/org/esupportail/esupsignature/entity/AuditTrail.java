@@ -5,6 +5,10 @@ import jakarta.persistence.*;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Dossier de preuve technique associé au document produit par la signature.
+ * Il regroupe ses caractéristiques et les étapes nécessaires à son contrôle ultérieur.
+ */
 @Entity
 public class AuditTrail {
 
@@ -31,6 +35,9 @@ public class AuditTrail {
     private Long documentSize = 0L;
 
     private String documentCheckSum;
+
+    /** Null identifies an audit trail created by the legacy evidence system. */
+    private Integer evidenceVersion;
 
     public Long getId() {
         return id;
@@ -94,5 +101,18 @@ public class AuditTrail {
 
     public void setDocumentCheckSum(String documentCheckSum) {
         this.documentCheckSum = documentCheckSum;
+    }
+
+    public Integer getEvidenceVersion() {
+        return evidenceVersion;
+    }
+
+    public void setEvidenceVersion(Integer evidenceVersion) {
+        this.evidenceVersion = evidenceVersion;
+    }
+
+    @Transient
+    public boolean isLegacy() {
+        return evidenceVersion == null || evidenceVersion < SignRequest.CURRENT_BUSINESS_LOG_VERSION;
     }
 }

@@ -8,11 +8,14 @@ import org.apache.commons.csv.QuoteMode;
 import org.apache.commons.io.IOUtils;
 import org.esupportail.esupsignature.config.GlobalProperties;
 import org.springframework.stereotype.Service;
+import org.springframework.http.MediaType;
 
 import java.io.*;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 @Service
@@ -29,8 +32,20 @@ public class WebUtilsService {
 
 
     public void copyFileStreamToHttpResponse(String name, String contentType, String disposition, InputStream inputStream, HttpServletResponse httpServletResponse) throws IOException {
-        httpServletResponse.setContentType(contentType);
-        httpServletResponse.setHeader("Content-Disposition", disposition + "; filename=" + URLEncoder.encode(name, StandardCharsets.UTF_8).replace("+", "%20"));
+        String responseContentType = MediaType.APPLICATION_OCTET_STREAM_VALUE;
+        String responseDisposition = "attachment";
+        if (contentType != null) {
+            String baseContentType = contentType.split(";", 2)[0].trim().toLowerCase(Locale.ROOT);
+            if (List.of("application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp", "text/plain").contains(baseContentType)) {
+                responseContentType = contentType;
+                if ("inline".equals(disposition)) {
+                    responseDisposition = "inline";
+                }
+            }
+        }
+        httpServletResponse.setContentType(responseContentType);
+        httpServletResponse.setHeader("X-Content-Type-Options", "nosniff");
+        httpServletResponse.setHeader("Content-Disposition", responseDisposition + "; filename=" + URLEncoder.encode(name, StandardCharsets.UTF_8).replace("+", "%20"));
         IOUtils.copyLarge(inputStream, httpServletResponse.getOutputStream());
     }
 
@@ -61,7 +76,7 @@ public class WebUtilsService {
         }
         CSVPrinter printer = new CSVPrinter(out, csvFormat.build());
         for (Map<String, String> map : list) {
-            printer.printRecord(map.values());
+            printer.printRecord(Arrays.stream(headers).map(map::get).toList());
         }
         out.flush();
         return new ByteArrayInputStream(outputStream.toByteArray());

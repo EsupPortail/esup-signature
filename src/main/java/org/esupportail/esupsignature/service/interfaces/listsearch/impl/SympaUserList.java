@@ -5,13 +5,16 @@ import org.esupportail.esupsignature.config.GlobalProperties;
 import org.esupportail.esupsignature.exception.EsupSignatureRuntimeException;
 import org.esupportail.esupsignature.service.extdb.ExtDbService;
 import org.esupportail.esupsignature.service.interfaces.listsearch.UserList;
-import org.esupportail.esupsignature.service.utils.database.LikePatternUtils;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
+import javax.sql.DataSource;
+import java.sql.Connection;
 import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.List;
@@ -35,6 +38,21 @@ public class SympaUserList implements UserList {
     @PostConstruct
     public void initJdbcTemplate() {
         this.jdbcTemplate = extDbService.getJdbcTemplateByName("userListDataSource");
+    }
+
+    public boolean testConnection() throws SQLException {
+        DataSource dataSource = jdbcTemplate.getDataSource();
+        if (dataSource == null) {
+            return false;
+        }
+        try (Connection connection = dataSource.getConnection();
+             Statement statement = connection.createStatement()) {
+            statement.setQueryTimeout(1);
+            try (ResultSet resultSet = statement.executeQuery(
+                    "select user_subscriber from subscriber_table where 1 = 0")) {
+                return resultSet.getMetaData().getColumnCount() == 1;
+            }
+        }
     }
 
     @Override
@@ -67,6 +85,9 @@ public class SympaUserList implements UserList {
     @Override
     public List<Map.Entry<String, String>> getListOfLists(String search) {
         List<Map.Entry<String, String>> listNames = new ArrayList<>();
+        if (search.codePoints().anyMatch(codePoint -> codePoint > Character.MAX_VALUE)) {
+            return listNames;
+        }
         String pattern = "%" + search + "%";
         jdbcTemplate.query(
                 "select distinct concat(name_list, '@', robot_list) as list_name, subject_list " + "from list_table " + "where searchkey_list like ? or name_list like ?",

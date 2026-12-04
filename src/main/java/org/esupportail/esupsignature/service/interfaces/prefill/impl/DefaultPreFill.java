@@ -1,6 +1,5 @@
 package org.esupportail.esupsignature.service.interfaces.prefill.impl;
 
-import jakarta.annotation.Resource;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDResources;
 import org.apache.pdfbox.pdmodel.font.PDFont;
@@ -21,9 +20,11 @@ public class DefaultPreFill implements PreFill {
 
 	private String name = "default";
 	private String description = "Pré-remplissage par défaut (données LDAP)";
+	private final ExtValueService extValueService;
 
-	@Resource
-	private ExtValueService extValueService;
+	public DefaultPreFill(ExtValueService extValueService) {
+		this.extValueService = extValueService;
+	}
 
 	@Override
 	public String getName() {
@@ -36,6 +37,9 @@ public class DefaultPreFill implements PreFill {
 		types.put("default", Arrays.asList("system"));
 		types.put("ldap", Arrays.asList("person", "organizationalUnit"));
 		types.put("rest", Arrays.asList("data"));
+        if (extValueService.getExtValueServiceByName("oidc") != null) {
+            types.put("oidc", Arrays.asList("claims"));
+        }
 		return types;
 	}
 
@@ -65,6 +69,11 @@ public class DefaultPreFill implements PreFill {
 		if(extLdapValue != null) {
 			 ldapValues = extLdapValue.initValues(user, signRequest);
 		}
+        ExtValue oidcValue = extValueService.getExtValueServiceByName("oidc");
+        Map<String, Object> oidcValues = new HashMap<>();
+        if (oidcValue != null && fields.stream().anyMatch(field -> "oidc".equals(field.getExtValueServiceName()))) {
+            oidcValues = oidcValue.initValues(user, signRequest);
+        }
 		for(Field field : fields) {
 			if(field.getExtValueServiceName() != null && !field.getExtValueServiceName().isEmpty()) {
 				if(field.getExtValueServiceName().equals("ldap") && field.getExtValueType() != null && !field.getExtValueType().isEmpty()) {
@@ -96,6 +105,10 @@ public class DefaultPreFill implements PreFill {
 					} else {
 						field.setDefaultValue(result.toString());
 					}
+                } else if ("oidc".equals(field.getExtValueServiceName())) {
+                    if (oidcValues.containsKey(field.getExtValueReturn())) {
+                        field.setDefaultValue(oidcValues.get(field.getExtValueReturn()).toString());
+                    }
 				} else if(field.getExtValueServiceName().equals("default")) {
 					if(defaultValues.containsKey(field.getExtValueReturn())) {
 						field.setDefaultValue(defaultValues.get(field.getExtValueReturn()).toString());

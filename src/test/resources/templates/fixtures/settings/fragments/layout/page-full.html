@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" lang="fr">
+<head>
+    <meta name="_csrf" content="test-csrf"><meta name="_csrf_header" content="X-CSRF-TOKEN">
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    <link rel="stylesheet" href="/vendor/bootstrap/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/vendor/croppie/croppie.css">
+    <link rel="stylesheet" href="/css/app.css">
+    <link rel="stylesheet" href="/vendor/@flaticon/flaticon-uicons/css/regular/rounded.css">
+    <script src="/vendor/konva/konva.min.js"></script><script src="/vendor/@tarekraafat/autocomplete.js/dist/autoComplete.min.js"></script><script src="/js/modules/utils/PlacementInteractions.js"></script><script src="/js/modules/utils/Autocomplete.js"></script>
+    <script src="/vendor/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/vendor/moment/moment.js"></script>
+    <script src="/vendor/croppie/croppie.min.js"></script>
+    <script src="/vendor/signature_pad/dist/signature_pad.umd.js"></script>
+    <script>document.documentElement.dataset.globalUiReady = 'true'; globalThis.esupMessage = key => ({
+        'common.action.close': 'Fermer',
+        'common.action.cancel': 'Annuler',
+        'common.action.confirm': 'Confirmer',
+        'common.action.delete': 'Supprimer'
+    })[key] ?? key;</script>
+    <script src="/js/modules/ui/ModalUi.js"></script>
+</head>
+<body id="es-id-page" class="user-settings-page d-flex flex-column">
+<th:block th:replace="~{fragments/layout/page :: #es-skip-link}"></th:block>
+<form id="es-default-sign-image-form" method="post" action="/user/users" hidden></form>
+<th:block th:replace="~{fragments/layout/page :: #es-skip-target}"></th:block>
+<main layout:fragment="page-main"></main>
+<th:block th:replace="~{fragments/signatures/placement-templates :: templates}"></th:block>
+<th:block layout:fragment="page-scripts"></th:block>
+</body>
+</html>

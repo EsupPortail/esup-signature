@@ -1,106 +1,111 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<html th:lang="${#locale.language}" th:with="processingStatusId=${'es-wiz-workflow-processing-status-' + (workflow?.id ?: 'custom')}" xmlns:th="http://www.thymeleaf.org" xmlns:hx="http://htmx.org">
 <!--/*@thymesVar id="workflow" type="org.esupportail.esupsignature.dto.page.user.wiz.WorkflowViewDto"*/-->
 <div th:if="${workflow != null && workflow.messageToDisplay != null}" class="toast toast-xl bg-white show" role="alert" aria-live="assertive" aria-atomic="true" data-bs-delay="999999999" style="z-index: 3;">
     <div class="toast-body toast-body-news">
-        <button type="button" class="btn-close" title="Fermer float-end" data-bs-dismiss="toast" aria-label="Close"></button>
-        <h4 class="me-auto text-dark">Aide</h4>
+        <button type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="toast" th:aria-label="#{common.action.close}"></button>
+        <h4 class="me-auto text-dark" th:text="#{common.label.help}"></h4>
         <h5 th:utext="${workflow.messageToDisplay}"></h5>
     </div>
     <div class="toast-footer">
-        <button th:if="${workflow}" th:id="'markHelpAsReadButton_' + ${workflow.id}" class="btn btn-success me-2 mb-2 float-end" data-bs-dismiss="toast" aria-label="Close">
+        <button th:if="${workflow}" th:id="'markHelpAsReadButton_' + ${workflow.id}" class="btn btn-success me-2 mb-2 float-end" data-bs-dismiss="toast" th:aria-label="#{common.action.close}">
             <i class="fi fi-rr-eye-crossed"></i>
-            Marquer comme lu
+            <span th:text="#{message.markAsRead}"></span>
         </button>
     </div>
 </div>
 <div class="modal-header">
     <h4 class="modal-title"><i class="fi fi-rr-plan"></i> <span th:text="${modalTitle}"></span></h4>
-    <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close"></button>
+    <button type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal" th:aria-label="#{common.action.close}"></button>
 </div>
-<div class="modal-body">
-    <div id="stepper1" class="steps-horizontal-v2 d-flex justify-content-center" style="width: 100%;">
-        <div id="wiz-step-1" class="step-horizontal-v2 d-flex gap-2 align-items-center active">
+<div class="px-3 pt-3 pb-2 flex-shrink-0">
+    <div id="es-id-stepper1" class="es-steps-horizontal-v2 es-steps-horizontal-v2--progress es-wizard-progress w-100 d-flex justify-content-center" th:aria-label="#{wizard.progressLabel}">
+        <div id="es-id-wiz-step-1" class="es-step-horizontal-v2 d-flex gap-1 align-items-center active">
             <div class="d-flex align-items-center gap-2">
-                <div class="step-horizontal-v2-icon"><i class="fi fi-rr-cloud-upload-alt"></i></div>
+                <div class="es-step-horizontal-v2-icon"><i class="fi fi-rr-cloud-upload-alt"></i></div>
             </div>
-            <div class="step-horizontal-v2-content">
-                <span class="text-xs font-bold">Dépôt des fichiers</span>
+            <div class="es-step-horizontal-v2-content">
+                <span class="text-xs font-bold" th:text="#{wizard.files}"></span>
             </div>
         </div>
-        <div id="wiz-step-2" class="step-horizontal-v2 d-flex gap-2 align-items-center disabled">
+        <div id="es-id-wiz-step-2" class="es-step-horizontal-v2 d-flex gap-1 align-items-center disabled">
             <div class="d-flex align-items-center gap-2">
-                <div class="step-horizontal-v2-icon"><i class="fi fi-rr-diagram-project"></i></div>
+                <div class="es-step-horizontal-v2-icon"><i class="fi fi-rr-diagram-project"></i></div>
             </div>
-            <div class="step-horizontal-v2-content">
-                <span class="text-xs font-bold">Création du circuit</span>
+            <div class="es-step-horizontal-v2-content">
+                <span class="text-xs font-bold" th:text="#{wizard.workflow}"></span>
             </div>
         </div>
-        <div id="wiz-step-3" class="step-horizontal-v2 d-flex gap-2 align-items-center disabled"
+        <div id="es-id-wiz-step-3" class="es-step-horizontal-v2 d-flex gap-1 align-items-center disabled"
              th:unless="${globalProperties.hideWizardWorkflow}">
             <div class="d-flex align-items-center gap-2">
-                <div class="step-horizontal-v2-icon"><i class="fi fi-rr-disk"></i></div>
+                <div class="es-step-horizontal-v2-icon"><i class="fi fi-rr-disk"></i></div>
             </div>
-            <div class="step-horizontal-v2-content">
-                <span class="text-xs font-bold">Sauvegarde</span>
+            <div class="es-step-horizontal-v2-content">
+                <span class="text-xs font-bold" th:text="#{wizard.save}"></span>
             </div>
         </div>
-        <div id="wiz-step-4" class="step-horizontal-v2 d-flex gap-2 align-items-center disabled">
+        <div id="es-id-wiz-step-4" class="es-step-horizontal-v2 d-flex gap-1 align-items-center disabled">
             <div class="d-flex align-items-center gap-2">
-                <div class="step-horizontal-v2-icon"><i class="fi fi-rr-flag"></i></div>
+                <div class="es-step-horizontal-v2-icon"><i class="fi fi-rr-flag"></i></div>
             </div>
-            <div class="step-horizontal-v2-content">
-                <span class="text-xs font-bold">Fin</span>
+            <div class="es-step-horizontal-v2-content">
+                <span class="text-xs font-bold" th:text="#{label.validity_end}"></span>
             </div>
         </div>
     </div>
-    <hr>
-    <h4 class="d-flex justify-content-center mt-4">Dépôt des fichiers</h4>
+</div>
+<div class="modal-body">
+    <h4 class="d-flex justify-content-center" th:text="#{wizard.files}"></h4>
     <div class="col-lg-12">
-        <form id="start-workflow-form">
-            <input type="submit" id="workflow-form-submit" class="d-none">
+        <form id="es-id-start-workflow-form">
+            <th:block th:if="${workflow == null}">
+                <div th:replace="~{user/wizard/includes/expiration :: expiration('es-id-custom')}"></div>
+            </th:block>
+            <input id="es-id-workflow-form-submit" type="submit" class="d-none">
             <div th:if="${workflow == null || !workflow.namingTemplateDefined}" class="form-group mb-3">
-                <label class="form-label" for="title-wiz">Titre (Facultatif)</label>
-                <input th:required="${workflow == null}" type="text" maxlength="128" placeholder="Vous pouvez saisir un titre pour retrouver votre demande" id="title-wiz" name="title" class="form-control" autofocus>
+                <label for="es-id-title-wiz" class="form-label" th:text="#{fastSign.optionalTitle}"></label>
+                <input id="es-id-title-wiz" th:required="${workflow == null}" type="text" maxlength="128" th:placeholder="#{fastSign.titlePlaceholder}" name="title" class="form-control" autofocus>
             </div>
-            <div class="form-group mb-3">
+            <div class="form-group mb-1">
                 <div class="file-loading">
-                    <input required th:id="'multipartFiles_' + ${workflow != null ? workflow.id : '0'}" name="multipartFiles" type="file" multiple="multiple" th:accept="${globalProperties.pdfOnly} ? 'application/pdf,.zip,application/zip' : ''">
+                    <input required th:id="'multipartFiles_' + ${workflow != null ? workflow.id : '0'}" name="multipartFiles" type="file" th:attr="data-es-processing-status=${processingStatusId}" multiple="multiple" th:accept="${globalProperties.pdfOnly} ? 'application/pdf,.zip,application/zip' : ''">
                 </div>
             </div>
             <div class="form-check d-none mb-3" data-es-unzip-option-container>
                 <input class="form-check-input" type="checkbox" name="unzip" value="true" th:id="'unzip-workflow-sign-' + ${workflow != null ? workflow.id : '0'}" data-es-unzip-option>
-                <label class="form-check-label" th:for="'unzip-workflow-sign-' + ${workflow != null ? workflow.id : '0'}">Décompresser le zip pour générer une demande par fichier</label>
+                <label class="form-check-label" th:for="'unzip-workflow-sign-' + ${workflow != null ? workflow.id : '0'}" th:text="#{fastSign.unzip}"></label>
             </div>
-            <div id="forceAllSign" class="form-check form-switch form-switch-md">
-                <input class="form-check-input" type="checkbox" name="forceAllSign" id="force-all-sign-wiz">
-                <label class="form-check-label" for="force-all-sign-wiz">Imposer la signature de tous les documents envoyés (hors pièces jointes)</label>
+            <div id="es-id-wiz-force-all-sign" class="form-check form-switch form-switch-md d-none" data-es-file-count-min="2">
+                <input id="es-id-force-all-sign-wiz" class="form-check-input" type="checkbox" name="forceAllSign">
+                <label for="es-id-force-all-sign-wiz" class="form-check-label" th:text="#{fastSign.requireAllDocuments}"></label>
             </div>
             <div class="form-group mb-3">
                 <div>
-                    <label class="form-label" for="comment-wiz">Commentaire (facultatif)</label>
-                    <textarea type="text" placeholder="Vous pouvez saisir un commentaire ici. Celui-ci sera visible par tous les participants."  onfocus="this.placeholder = ''" id="comment-wiz" name="comment" class="form-control"></textarea>
+                    <label for="es-id-comment-wiz" class="form-label" th:text="#{fastSign.comment}"></label>
+                    <textarea id="es-id-comment-wiz" type="text" th:placeholder="#{fastSign.commentPlaceholder}" name="comment" class="form-control"></textarea>
                 </div>
             </div>
             <div class="form-group mb-3">
-                <label class="form-label" for="recipientsCCEmails">Choisir les observateurs en copie (facultatif)</label>
-                <select class="select-users" data-es-check-cert="true" name="recipientsCCEmails" id="recipientsCCEmails" multiple="multiple">
+                <label for="es-id-recipients-cc-emails" class="form-label" th:text="#{fastSign.viewers}"></label>
+                <select id="es-id-recipients-cc-emails" class="select-users" data-es-check-cert="true" name="recipientsCCEmails" data-es-check-external="false" multiple="multiple">
                     <option data-placeholder="true"></option>
                     <th:block th:if="${workflow != null}">
                         <option th:each="viewer : ${workflow.viewers}" selected="selected" th:value="${viewer.email}" th:text="${viewer.firstname} + ' ' + ${viewer.name} + ' (' + ${viewer.email} + ')'"></option>
                     </th:block>
                 </select>
             </div>
-            <input id="start-workflow-submit" type="submit" class="d-none">
+            <input id="es-id-start-workflow-submit" type="submit" class="d-none">
         </form>
     </div>
 </div>
 <div class="modal-footer">
-    <button id="fast-form-close" type="button" class="btn btn-secondary float-start" data-bs-dismiss="modal">Annuler</button>
-    <button type="button" id="wiz-start-button" class="btn btn-success float-end m-1">
-        <div class="send-form-spinner spinner-border d-none" style="width: 1rem; height: 1rem;">
+    <button id="es-id-fast-form-close" type="button" class="btn btn-secondary float-start" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
+    <button id="es-id-wiz-start-button" hx:post="'/user/wizard/wiz-new-step'" hx-trigger="es-wizard-next" hx-target="closest .es-wiz-transition" hx-swap="innerHTML scroll:top scrollTarget:'find .modal-body'" data-es-wizard-action="next-step" type="button" class="btn btn-success float-end m-1">
+        <div class="send-form-spinner es-spinner es-spinner-sm d-none" aria-hidden="true">
         </div>
-        Suivant
+        <span th:text="#{common.navigation.next}"></span>
     </button>
+    <p th:replace="~{fragments/widgets/file-preview :: processingStatus(${processingStatusId})}"></p>
 </div>
 </html>

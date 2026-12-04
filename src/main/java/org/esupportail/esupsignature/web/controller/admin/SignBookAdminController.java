@@ -3,15 +3,17 @@ package org.esupportail.esupsignature.web.controller.admin;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.esupportail.esupsignature.config.GlobalProperties;
+import org.esupportail.esupsignature.dto.page.user.signbook.SignBookDateFilters;
+import org.esupportail.esupsignature.dto.page.user.signbook.SignBookFullDto;
+import org.esupportail.esupsignature.dto.projection.jpa.UserProjectionDto;
 import org.esupportail.esupsignature.dto.ui.global.UiMessageDto;
 import org.esupportail.esupsignature.dto.ui.global.UiSlimSelectDto;
-import org.esupportail.esupsignature.dto.projection.jpa.UserProjectionDto;
-import org.esupportail.esupsignature.dto.page.user.signbook.SignBookFullDto;
 import org.esupportail.esupsignature.entity.SignRequest;
 import org.esupportail.esupsignature.entity.enums.SignRequestStatus;
 import org.esupportail.esupsignature.repository.SignBookRepository;
 import org.esupportail.esupsignature.service.FormService;
 import org.esupportail.esupsignature.service.SignBookService;
+import org.esupportail.esupsignature.service.TagService;
 import org.esupportail.esupsignature.service.UserService;
 import org.esupportail.esupsignature.service.WorkflowService;
 import org.esupportail.esupsignature.service.utils.database.LikePatternUtils;
@@ -27,18 +29,16 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
-import org.thymeleaf.TemplateEngine;
-import org.thymeleaf.context.Context;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @RequestMapping("/admin/signbooks")
@@ -64,26 +64,31 @@ public class SignBookAdminController {
 	private final WorkflowService workflowService;
 	private final SignBookService signBookService;
 	private final SignBookRepository signBookRepository;
-	private final TemplateEngine templateEngine;
+	private final TagService tagService;
 
-    public SignBookAdminController(FormService formService, UserService userService, WorkflowService workflowService, SignBookService signBookService, SignBookRepository signBookRepository, TemplateEngine templateEngine, GlobalProperties globalProperties) {
+    public SignBookAdminController(FormService formService, UserService userService, WorkflowService workflowService, SignBookService signBookService, SignBookRepository signBookRepository, GlobalProperties globalProperties, TagService tagService) {
         this.formService = formService;
         this.userService = userService;
         this.workflowService = workflowService;
         this.signBookService = signBookService;
         this.signBookRepository = signBookRepository;
-        this.templateEngine = templateEngine;
 		this.globalProperties = globalProperties;
+		this.tagService = tagService;
 	}
 
-	@GetMapping
+	@GetMapping(value = {"", "/list-ws"}, produces = "text/html")
 	public String list(@ModelAttribute("userEppn") String userEppn, @ModelAttribute("authUserEppn") String authUserEppn,
 					   @RequestParam(value = "statusFilter", required = false) String statusFilter,
 					   @RequestParam(value = "workflowFilter", required = false) String workflowFilter,
 					   @RequestParam(value = "docTitleFilter", required = false) String docTitleFilter,
 					   @RequestParam(value = "creatorFilter", required = false) String creatorFilter,
 					   @RequestParam(value = "dateFilter", required = false) String dateFilter,
-					   @SortDefault(value = "createDate", direction = Sort.Direction.DESC) @PageableDefault(size = 15) Pageable pageable, Model model) {
+					   @RequestParam(value = "dateOperator", defaultValue = "equal") String dateOperator,
+					   @RequestParam(value = "infiniteScrolling", required = false) Boolean infiniteScrolling,
+					   @SortDefault(value = "createDate", direction = Sort.Direction.DESC) @PageableDefault(size = 10) Pageable pageable,
+					   @RequestParam Map<String, String> requestParams, HttpServletRequest request, Model model) {
+		Map<Long, Long> tagFilters = tagService.getColumnFilters(requestParams);
+		model.addAttribute("tagColumns", tagService.getSignBookTagColumns(tagFilters));
 		if(statusFilter != null && (statusFilter.isEmpty() || statusFilter.equals("all"))) {
 			statusFilter = null;
 		}
@@ -96,13 +101,24 @@ public class SignBookAdminController {
 		if(docTitleFilter == null || (docTitleFilter.isEmpty() || docTitleFilter.equals("all"))) {
 			docTitleFilter = "";
 		}
-		if(globalProperties.getInfiniteScrolling()) {
+		boolean effectiveInfiniteScrolling = Boolean.TRUE.equals(globalProperties.getInfiniteScrolling());
+		if (infiniteScrolling != null) {
+			effectiveInfiniteScrolling = infiniteScrolling;
+		}
+		model.addAttribute("infiniteScrolling", effectiveInfiniteScrolling);
+		model.addAttribute("adminSignBooks", true);
+		model.addAttribute("signbooksMode", "admin");
+		boolean rowsOnly = request.getServletPath().endsWith("/list-ws");
+		if(effectiveInfiniteScrolling && !rowsOnly) {
 			model.addAttribute("signBooks", new PageImpl<SignBookFullDto>(new ArrayList<>(), pageable, 1));
 		} else {
-			Page<SignBookFullDto> signBooks = signBookService.getAllSignBookListItems(userEppn, statusFilter, workflowFilter, docTitleFilter, creatorFilter, dateFilter, pageable);
+			Page<SignBookFullDto> signBooks = signBookService.getAllSignBookListItems(userEppn, statusFilter, workflowFilter, docTitleFilter, creatorFilter, dateFilter, dateOperator, SignBookDateFilters.fromRequest(requestParams), pageable, tagService.getTagFilterBranches(tagFilters));
 			model.addAttribute("signBooks", signBooks);
 		}
-        model.addAttribute("statusFilter", statusFilter);
+		model.addAttribute("statusFilter", statusFilter);
+		if (rowsOnly) {
+			return "user/signbooks/includes/list-elem";
+		}
 		model.addAttribute("nbEmpty", signBookService.countEmpty(userEppn));
 		model.addAttribute("statuses", SignRequestStatus.activeValues());
 		model.addAttribute("forms", formService.getAllForms(null, null));
@@ -111,7 +127,11 @@ public class SignBookAdminController {
 		model.addAttribute("creatorFilter", creatorFilter);
 		if(!"%".equals(docTitleFilter)) model.addAttribute("docTitleFilter", docTitleFilter);
 		model.addAttribute("dateFilter", dateFilter);
-		return "admin/signbooks/list";
+		model.addAttribute("dateOperator", dateOperator);
+		model.addAttribute("dateFilterParams", requestParams);
+		model.addAttribute("workflowNames", signBookRepository.findAllWorkflowNames());
+		model.addAttribute("creators", userService.getAllUsersDto());
+		return "user/signbooks/list";
 	}
 
 	@GetMapping("/workflowNames")
@@ -129,38 +149,6 @@ public class SignBookAdminController {
 			slimSelectDtos.add(new UiSlimSelectDto(userProjectionDto.getFirstname() + " " + userProjectionDto.getName(), userProjectionDto.getEmail()));
 		}
 		return slimSelectDtos.toArray();
-	}
-
-	@GetMapping(value = "/list-ws")
-	@ResponseBody
-	public String listWs(@ModelAttribute(name = "userEppn") String userEppn, @ModelAttribute(name = "authUserEppn") String authUserEppn,
-						 @RequestParam(value = "statusFilter", required = false) String statusFilter,
-						 @RequestParam(value = "workflowFilter", required = false) String workflowFilter,
-						 @RequestParam(value = "docTitleFilter", required = false) String docTitleFilter,
-						 @RequestParam(value = "creatorFilter", required = false) String creatorFilter,
-						 @RequestParam(value = "dateFilter", required = false) String dateFilter,
-						 @SortDefault(value = "createDate", direction = Sort.Direction.DESC) @PageableDefault(size = 15) Pageable pageable, HttpServletRequest httpServletRequest, Model model) {
-		if(statusFilter != null && (statusFilter.isEmpty() || statusFilter.equals("all"))) {
-			statusFilter = null;
-		}
-		if(workflowFilter != null && (workflowFilter.isEmpty() || workflowFilter.equals("all"))) {
-			workflowFilter = null;
-		}
-		if(creatorFilter != null && (creatorFilter.isEmpty() || creatorFilter.equals("all"))) {
-			creatorFilter = null;
-		}
-		if(docTitleFilter == null || docTitleFilter.isEmpty() || docTitleFilter.equals("all")) {
-			docTitleFilter = "";
-		}
-		Page<SignBookFullDto> signBooks = signBookService.getAllSignBookListItems(userEppn, statusFilter, workflowFilter, docTitleFilter, creatorFilter, dateFilter, pageable);
-		model.addAttribute("signBooks", signBooks);
-		final Context ctx = new Context(Locale.FRENCH);
-		ctx.setVariables(model.asMap());
-        ctx.setVariable("userEppn", userEppn);
-        ctx.setVariable("statusFilter", statusFilter);
-        CsrfToken token = (CsrfToken) httpServletRequest.getAttribute(CsrfToken.class.getName());
-        ctx.setVariable("_csrf", token);
-		return templateEngine.process("admin/signbooks/includes/list-elem.html", ctx);
 	}
 
 	@GetMapping(value = "/{id}")
@@ -210,7 +198,7 @@ public class SignBookAdminController {
 		return "redirect:" + httpServletRequest.getHeader(HttpHeaders.REFERER);
 	}
 
-	@GetMapping(value = "/restore/{id}", produces = "text/html")
+	@PostMapping(value = "/restore/{id}", produces = "text/html")
 	public String restore(@ModelAttribute("authUserEppn") String authUserEppn, @PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
 		signBookService.restore(id, authUserEppn);
 		redirectAttributes.addFlashAttribute("message", new UiMessageDto("info", "Restauration effectuée"));

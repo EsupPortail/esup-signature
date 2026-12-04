@@ -12,6 +12,16 @@ import java.util.Map;
 @ConfigurationProperties(prefix = "security.oidc-user")
 public class OidcUserProperties {
 
+    private boolean attributesEnabled;
+
+    public boolean isAttributesEnabled() {
+        return attributesEnabled;
+    }
+
+    public void setAttributesEnabled(boolean attributesEnabled) {
+        this.attributesEnabled = attributesEnabled;
+    }
+
     private Map<String, Service> services = new LinkedHashMap<>();
 
     public Map<String, Service> getServices() {
@@ -28,6 +38,25 @@ public class OidcUserProperties {
         private String description = "";
         private String loginUrl;
         private String loggedOutUrl = "/logged-out";
+        private String fullNameClaim;
+        private Map<String, String> attributesClaims = new LinkedHashMap<>();
+
+        public String getFullNameClaim() {
+            return fullNameClaim;
+        }
+
+        public void setFullNameClaim(String fullNameClaim) {
+            this.fullNameClaim = fullNameClaim;
+        }
+
+        public Map<String, String> getAttributesClaims() {
+            return attributesClaims;
+        }
+
+        public void setAttributesClaims(Map<String, String> attributesClaims) {
+            this.attributesClaims = attributesClaims;
+        }
+
         private String principalClaim = "sub";
         private String emailClaim = "email";
         private String firstnameClaim = "given_name";

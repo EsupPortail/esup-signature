@@ -3,9 +3,11 @@ package org.esupportail.esupsignature.config.fs;
 import org.esupportail.esupsignature.service.interfaces.fs.opencmis.CmisAccessImpl;
 import org.esupportail.esupsignature.service.interfaces.fs.smb.SmbAccessImpl;
 import org.esupportail.esupsignature.service.interfaces.fs.vfs.VfsAccessImpl;
+import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Scope;
 
 import java.util.Properties;
 
@@ -19,16 +21,11 @@ public class FsConfig {
 	}
 
 	@Bean
+	@Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
 	@ConditionalOnProperty({"fs.smb-login"})
 	public SmbAccessImpl smbAccessImpl(){
-		SmbAccessImpl smbAccessImpl = new SmbAccessImpl();
-		smbAccessImpl.setDriveName("CIFS");
-		smbAccessImpl.setUri(fsProperties.getSmbTestUri());
-		smbAccessImpl.setJcifsConfigProperties(smbProperties());
-		smbAccessImpl.setLogin(fsProperties.getSmbLogin());
-		smbAccessImpl.setPassword(fsProperties.getSmbPassword());
-		smbAccessImpl.setDomain(fsProperties.getSmbDomain());
-		return smbAccessImpl;
+		return new SmbAccessImpl(fsProperties.getSmbTestUri(), smbProperties(), fsProperties.getSmbLogin(),
+				fsProperties.getSmbPassword(), fsProperties.getSmbDomain());
 	}
 
 	public Properties smbProperties(){
@@ -42,25 +39,18 @@ public class FsConfig {
 	}
 	
 	@Bean
+	@Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
 	@ConditionalOnProperty("fs.vfs-test-uri")
 	public VfsAccessImpl vfsAccessImpl(){
-		VfsAccessImpl vfsAccessImpl = new VfsAccessImpl();
-		vfsAccessImpl.setDriveName("VFS");
-		vfsAccessImpl.setUri(fsProperties.getVfsTestUri());
-		return vfsAccessImpl;
+		return new VfsAccessImpl(fsProperties.getVfsTestUri());
 	}
 
 	@Bean
+	@Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
 	@ConditionalOnProperty("fs.cmis-test-uri")
 	public CmisAccessImpl cmisAccessImpl(){
-		CmisAccessImpl cmisAccessImpl = new CmisAccessImpl();
-		cmisAccessImpl.setDriveName("CMIS");
-		cmisAccessImpl.setUri(fsProperties.getCmisTestUri());
-		cmisAccessImpl.setLogin(fsProperties.getCmisLogin());
-		cmisAccessImpl.setPassword(fsProperties.getCmisPassword());
-		cmisAccessImpl.setRespositoryId(fsProperties.getCmisRespositoryId());
-//		cmisAccessImpl.setRootPath(fsProperties.getCmisRootPath());
-		return cmisAccessImpl;
+		return new CmisAccessImpl(fsProperties.getCmisTestUri(), fsProperties.getCmisLogin(),
+				fsProperties.getCmisPassword(), fsProperties.getCmisRespositoryId());
 	}
 
 }

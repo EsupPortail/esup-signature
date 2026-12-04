@@ -1,11 +1,14 @@
+import {layoutPosition} from "../DomGeometry.js?version=@version@";
+
 export class PdfNavigationController {
 
     constructor(viewer) {
         this.viewer = viewer;
+        this.scrollFrame = null;
     }
 
     getWorkspaceElement() {
-        return document.getElementById('workspace');
+        return document.getElementById('es-id-workspace-pdf');
     }
 
     getScrollTop() {
@@ -24,6 +27,8 @@ export class PdfNavigationController {
     }
 
     scrollToPosition(top, behavior = 'auto') {
+        cancelAnimationFrame(this.scrollFrame);
+        this.scrollFrame = null;
         const workspace = this.getWorkspaceElement();
         if (workspace) {
             workspace.scrollTo({
@@ -40,48 +45,37 @@ export class PdfNavigationController {
         });
     }
 
-    animateScrollToPosition(top) {
+    animateScrollToPosition(top, duration = 100, left = this.getScrollLeft()) {
+        cancelAnimationFrame(this.scrollFrame);
+        const startTop = this.getScrollTop();
+        const startLeft = this.getScrollLeft();
         const targetTop = Math.max(0, top);
-        const workspace = this.getWorkspaceElement();
-        if (workspace) {
-            $(workspace).stop().animate({
-                scrollTop: targetTop
-            }, 100);
-            return;
-        }
-        $('html, body').stop().animate({
-            scrollTop: targetTop
-        }, 100);
+        const workspace = this.getWorkspaceElement() || window;
+        const start = performance.now();
+        const step = now => {
+            const progress = Math.min(1, (now - start) / duration);
+            const eased = (1 - Math.cos(Math.PI * progress)) / 2;
+            workspace.scrollTo({top: startTop + (targetTop - startTop) * eased,
+                left: startLeft + (left - startLeft) * eased, behavior: 'instant'});
+            this.scrollFrame = null;
+            if (progress < 1) this.scrollFrame = requestAnimationFrame(step);
+        };
+        this.scrollFrame = requestAnimationFrame(step);
     }
 
     getPageRelativeTop(pageNum) {
-        const page = $("#page_" + pageNum);
-        if (!page.length) {
-            return 0;
-        }
-        const firstPage = $("#page_1");
-        const pageTop = page.position()?.top ?? 0;
-        if (!firstPage.length) {
-            return Math.round(pageTop);
-        }
-        const firstPageTop = firstPage.position()?.top ?? 0;
-        return Math.round(pageTop - firstPageTop);
+        const page = document.getElementById("es-id-page_" + pageNum);
+        if (page == null) return 0;
+        const firstPage = document.getElementById("es-id-page_1");
+        return Math.round(layoutPosition(page).top - layoutPosition(firstPage).top);
     }
 
     getPageTopInPdf(pageNum) {
-        const page = $("#page_" + pageNum);
-        if (!page.length) {
-            return 0;
-        }
-        return Math.round(page.position()?.top ?? 0);
+        return Math.round(layoutPosition(document.getElementById("es-id-page_" + pageNum)).top);
     }
 
     getPageLeftInPdf(pageNum) {
-        const page = $("#page_" + pageNum);
-        if (!page.length) {
-            return 0;
-        }
-        return Math.round(page.position()?.left ?? 0);
+        return Math.round(layoutPosition(document.getElementById("es-id-page_" + pageNum)).left);
     }
 
     getVisiblePages() {
@@ -90,7 +84,7 @@ export class PdfNavigationController {
         const scrollBottom = scrollTop + this.getViewportHeight();
 
         for (let i = 1; i <= this.viewer.numPages; i++) {
-            const pageElement = document.getElementById(`page_${i}`);
+            const pageElement = document.getElementById(`es-id-page_${i}`);
             if (pageElement) {
                 const elementTop = this.getPageRelativeTop(i);
                 const elementBottom = elementTop + pageElement.offsetHeight;
@@ -115,7 +109,7 @@ export class PdfNavigationController {
 
             if(e > pagePos - 250) {
                 this.viewer.pageNum = i;
-                document.getElementById('page_num').value = this.viewer.pageNum;
+                document.getElementById('es-id-page-num').value = this.viewer.pageNum;
                 if((this.viewer.pageNum === this.viewer.numPages || this.viewer.numPages === 1) && !this.viewer.viewed) {
                     this.viewer.viewed = true;
                     this.viewer.fireEvent("reachEnd", ['ok'])
@@ -125,8 +119,8 @@ export class PdfNavigationController {
     }
 
     scrollToPage(num) {
-        let page = $("#page_" + num);
-        if(page.length) {
+        const page = document.getElementById("es-id-page_" + num);
+        if (page != null) {
             let scrollTo = this.getPageRelativeTop(num);
             this.animateScrollToPosition(scrollTo);
         }
@@ -159,45 +153,30 @@ export class PdfNavigationController {
     }
 
     focusField(field) {
-        if(field.attr("type") === "radio") {
-            this.highlightRadio(field);
-        }
+        if (field == null) return;
+        if (field.type === "radio") this.highlightRadio(field);
         field.focus();
-        let offset = field.offset();
-        if(offset != null) {
-            const workspace = this.getWorkspaceElement();
-            if (workspace) {
-                const workspaceOffset = $(workspace).offset();
-                if (workspaceOffset != null) {
-                    $(workspace).animate({
-                        scrollTop: offset.top - workspaceOffset.top + workspace.scrollTop - 170,
-                        scrollLeft: 0
-                    });
-                    return;
-                }
-            }
-            $('html, body').animate({
-                scrollTop: offset.top - 170,
-                scrollLeft: offset.left
-            });
+        const bounds = field.getBoundingClientRect();
+        const workspace = this.getWorkspaceElement();
+        if (workspace != null) {
+            const workspaceBounds = workspace.getBoundingClientRect();
+            this.animateScrollToPosition(bounds.top - workspaceBounds.top + workspace.scrollTop - 170, 400, 0);
+            return;
         }
+        this.animateScrollToPosition(bounds.top + window.scrollY - 170, 400, bounds.left + window.scrollX);
     }
 
     highlightRadio(field) {
-        $("[name='" + field.attr('name') + "']").each(function() {
-            let radio = $(this);
-            let i = 0;
-            let flashInterval = setInterval(
-                function() {
-                    radio.toggleClass('highlight');
-                    if(i > 4) {
-                        clearInterval(flashInterval);
-                        radio.removeClass('highlight');
-                    }
-                    i++;
-                },
-                1000
-            );
-        });
+        for (const radio of document.getElementsByName(field.name)) {
+            let count = 0;
+            const flashInterval = setInterval(() => {
+                radio.classList.toggle('highlight');
+                if (count > 4) {
+                    clearInterval(flashInterval);
+                    radio.classList.remove('highlight');
+                }
+                count++;
+            }, 1000);
+        }
     }
 }

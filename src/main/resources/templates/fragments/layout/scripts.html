@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:fragment="core">
+        <script th:src="@{/vendor/konva/konva.min.js(version=${versionApp})}"></script>
+        <script th:src="@{/vendor/@tarekraafat/autocomplete.js/dist/autoComplete.min.js(version=${versionApp})}"></script>
+        <script th:src="@{/js/modules/utils/PlacementInteractions.js(version=${versionApp})}"></script>
+        <script th:src="@{/js/modules/utils/Autocomplete.js(version=${versionApp})}"></script>
+        <script th:src="@{/vendor/bootstrap/dist/js/bootstrap.bundle.min.js(version=${versionApp})}"></script>
+        <script th:src="@{/vendor/moment/moment.js(version=${versionApp})}"></script>
+        <script th:if="${#locale.language == 'fr'}" th:src="@{/vendor/moment/locale/fr.js(version=${versionApp})}"></script>
+    </th:block>
+    <th:block th:fragment="common">
+        <link rel="stylesheet" th:href="@{/css/accessibility.css(version=${versionApp})}" />
+        <script th:src="@{/js/modules/ui/AccessibilityDisplay.js(version=${versionApp})}"></script>
+        <script th:src="@{/vendor/intl-tel-input/dist/js/intlTelInputWithUtils.js(version=${versionApp})}"></script>
+        <script th:src="@{/i18n/messages.js(lang=${#locale.language})}"></script>
+        <script th:src="@{/js/modules/ui/ModalUi.js(version=${versionApp})}"></script>
+        <script type="module" th:src="@{/js/modules/i18n/LanguageSelector.js(version=${versionApp})}"></script>
+        <script type="module" th:src="@{/js/modules/utils/Htmx.js(version=${versionApp})}"></script>
+    </th:block>
+    <script th:fragment="global" type="module" th:if="${versionApp != null}" th:src="@{/js/modules/bootstrap/GlobalBootstrap.js(version=${versionApp})}"></script>
+</head>
+</html>

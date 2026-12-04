@@ -48,7 +48,7 @@ public class CspReportController {
         if(isDuplicate(report)) {
             return ResponseEntity.noContent().build();
         }
-        logger.info("effectiveDirective={} violatedDirective={} blockedUri={} documentUri={} sourceFile={} lineNumber={} columnNumber={} disposition={} statusCode={} remoteAddr={} userAgent={}",
+        logger.info("effectiveDirective={} violatedDirective={} blockedUri={} documentUri={} sourceFile={} lineNumber={} columnNumber={} disposition={} statusCode={} scriptSample={} remoteAddr={} userAgent={}",
                 value(report, "effective-directive"),
                 value(report, "violated-directive"),
                 value(report, "blocked-uri"),
@@ -58,6 +58,7 @@ public class CspReportController {
                 value(report, "column-number"),
                 value(report, "disposition"),
                 value(report, "status-code"),
+                value(report, "script-sample"),
                 request.getRemoteAddr(),
                 sanitize(request.getHeader("User-Agent")));
         return ResponseEntity.noContent().build();
@@ -83,7 +84,8 @@ public class CspReportController {
                 value(report, "line-number") + "|" +
                 value(report, "column-number") + "|" +
                 value(report, "disposition") + "|" +
-                value(report, "status-code");
+                value(report, "status-code") + "|" +
+                value(report, "script-sample");
         Long previous = alreadyLoggedReports.putIfAbsent(key, now);
         return previous != null && now - previous < DUPLICATE_TTL_MILLIS;
     }
@@ -144,6 +146,7 @@ public class CspReportController {
             case "line-number" -> "lineNumber";
             case "column-number" -> "columnNumber";
             case "status-code" -> "statusCode";
+            case "script-sample" -> "sample";
             default -> key;
         };
     }

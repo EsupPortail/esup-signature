@@ -1,108 +1,142 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/head :: head}"></head>
-<link rel="stylesheet" th:href="@{/webjars/summernote/dist/summernote-lite.css}" />
-<script th:src="@{/webjars/summernote/dist/summernote-lite.js}"></script>
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-authenticated}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+<link rel="stylesheet" th:href="@{/css/rich-text-editor.css}" />
+</head>
 <body>
-<header th:replace="~{fragments/nav :: nav}"></header>
-<main role="main">
+<main layout:fragment="page-main" role="main">
     <div class="es-wrapper">
-        <nav id="breadcrumb" aria-label="breadcrumb" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase">
-            <ol id="breadcrumb-ol" class="breadcrumb">
-                <li class="breadcrumb-item"><a href="/admin" class="d-flex align-items-center"><i class="fi fi-rr-chess-queen"></i> Administration</a></li>
-                <li class="breadcrumb-item es-breadcrumb-title active">Messages</li>
+        <nav id="es-id-breadcrumb" th:aria-label="#{common.navigation.breadcrumb}" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase ps-2">
+            <ol id="es-id-breadcrumb-ol" class="breadcrumb">
+                <li class="breadcrumb-item"><a href="/admin" class="d-flex align-items-center gap-2 lh-1"><i class="fi fi-rr-chess-queen" aria-hidden="true"></i><span th:text="#{common.label.administration}"></span></a></li>
+                <li class="breadcrumb-item active"><span class="es-breadcrumb-title" th:text="#{sidebar.admin.messages}"></span></li>
             </ol>
         </nav>
-        <div id="content" class="es-content-full">
-            <div class="es-main-content d-flex">
-                <div class="es-sidebar d-flex">
-                    <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
-                </div>
-                <div class="flex-grow-1">
-                    <div class="p-0 m-2">
-                        <div class="alert alert-light">
-                            <div class="alert alert-secondary mb-2">
-                                Ici, vous pouvez ajouter un message qui sera affiché aux utilisateurs.
-                            </div>
-                            <table class="table table-borderless table-hover">
-                                <thead class="table-secondary">
-                                <tr>
-                                    <th>Message</th>
-                                    <th>Date de fin</th>
-                                    <th></th>
-                                </tr>
-                                </thead>
-                                <tbody>
-                                <th:block th:each="message :${messages}">
-                                <tr>
-	                                    <td th:utext="${message.text}"></td>
-                                    <td th:text="${#dates.format(message.endDate, 'dd/MM/yyyy')}"></td>
-                                    <td>
-                                        <button type="button" data-bs-toggle="modal" data-bs-target="#modal-warning" th:attr="data-bs-target='#modal-warning' + ${message.id }" class="btn btn-danger">
-                                            <i class="fi fi-rr-trash"></i>
-                                        </button>
-                                        <div data-bs-focus="false" class="modal modal-warning fade in" th:id="'modal-warning' + ${message.id}">
-                                            <div class="modal-dialog">
-                                                <div class="modal-content">
-                                                    <form id="command" th:action="'/admin/messages/' + ${message.id}" th:method="delete">
-                                                        <div class="modal-header">
-                                                            <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close"></button>
-                                                        </div>
-                                                        <div class="modal-body">
-                                                            <div class="alert alert-danger text-center">Confirmez-vous la suppression ?</div>
-                                                        </div>
-                                                        <div class="modal-footer">
-                                                            <button type="button" class="btn btn-outline pull-left" data-bs-dismiss="modal">Non</button>
-                                                            <button type="submit" class="btn btn-outline pull-left btn-danger">Oui</button>
-                                                        </div>
-                                                    </form>
+        <th:block layout:replace="~{fragments/layout/content :: workspace(contentClasses='', panelClasses='overflow-auto', sidebar=true)}">
+            <div layout:fragment="content-sidebar">
+                <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
+            </div>
+            <div layout:fragment="content-panel">
+                <div class="p-0 m-2">
+                    <div id="es-admin-messages-table-container" class="es-admin-table-container rounded-3 table-responsive scrollbar-style">
+                        <table class="table table-hover align-middle">
+                            <thead >
+                            <tr>
+                                <th class="w-100" th:text="#{common.label.title}"></th>
+                                <th class="text-center text-nowrap" th:text="#{label.tsp.end.date}"></th>
+                                <th scope="col" class="text-end text-nowrap ps-3" th:text="#{common.label.actions}"></th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <th:block th:each="message :${messages}">
+                            <tr>
+                                <td class="es-message-title w-100 text-break">
+                                    <span th:if="${!#strings.isEmpty(message.title)}" th:text="${message.title}"></span>
+                                    <span th:if="${#strings.isEmpty(message.title)}" class="text-body-secondary" th:text="#{admin.messages.untitled}"></span>
+                                </td>
+                                <td class="text-end text-nowrap" th:text="${#dates.format(message.endDate, 'dd/MM/yyyy')}"></td>
+                                <td class="text-end text-nowrap">
+                                    <button type="button" class="btn btn-sm es-btn-transparent text-dark" data-bs-toggle="modal"
+                                            th:attr="data-bs-target='#es-edit-message-' + ${message.id}" th:aria-label="#{common.action.edit}" th:title="#{common.action.edit}"><i class="fi fi-rr-pencil" aria-hidden="true"></i></button>
+                                    <div th:id="'es-edit-message-' + ${message.id}" class="modal fade es-message-edit-modal text-start text-wrap es-modal-form" tabindex="-1" aria-hidden="true"
+                                         th:aria-labelledby="'es-edit-message-title-' + ${message.id}">
+                                        <div th:id="'es-edit-message-dialog-' + ${message.id}" class="modal-dialog modal-xl">
+                                            <form th:id="'es-edit-message-form-' + ${message.id}" class="modal-content" method="post" th:action="@{/admin/messages/{id}/update(id=${message.id})}">
+                                                <div th:id="'es-edit-message-header-' + ${message.id}" class="modal-header">
+                                                    <h3 th:id="'es-edit-message-title-' + ${message.id}" class="modal-title h4" th:text="#{common.action.edit}"></h3>
+                                                    <button type="button" class="btn-close" data-bs-dismiss="modal" th:aria-label="#{common.action.close}"></button>
                                                 </div>
+                                                <div th:id="'es-edit-message-body-' + ${message.id}" class="modal-body">
+                                                    <label th:for="'es-edit-message-subject-' + ${message.id}" th:text="#{common.label.title}"></label>
+                                                    <input th:id="'es-edit-message-subject-' + ${message.id}" class="form-control mb-3" type="text" name="title" maxlength="255" required th:value="${message.title}" />
+                                                    <label th:for="'es-edit-message-text-' + ${message.id}" th:text="#{common.label.message}"></label>
+                                                    <th:block th:replace="~{fragments/widgets/rich-text-editor :: toolbar('es-edit-message-text-' + ${message.id})}"></th:block>
+                                                    <textarea th:id="'es-edit-message-text-' + ${message.id}" class="es-rich-text" name="text" required th:text="${message.text}"></textarea>
+                                                    <label th:for="'es-edit-message-date-' + ${message.id}" th:text="#{admin.messages.endDate}"></label>
+                                                    <input th:id="'es-edit-message-date-' + ${message.id}" class="form-control" type="date" name="endDate" required th:value="${#dates.format(message.endDate, 'yyyy-MM-dd')}" />
+                                                </div>
+                                                <div th:id="'es-edit-message-footer-' + ${message.id}" class="modal-footer gap-2">
+                                                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
+                                                    <button type="submit" class="btn btn-success" th:text="#{common.action.save}"></button>
+                                                </div>
+                                            </form>
+                                        </div>
+                                    </div>
+                                    <button type="button" data-bs-toggle="modal" data-bs-target="#modal-warning" th:attr="data-bs-target='#modal-warning' + ${message.id }" class="btn btn-sm es-btn-transparent text-danger">
+                                        <i aria-hidden="true" class="fi fi-rr-trash"></i>
+                                    </button>
+                                    <div class="modal modal-warning fade text-start text-wrap es-modal-confirmation" th:id="'modal-warning' + ${message.id}" tabindex="-1" aria-hidden="true"
+                                         th:aria-labelledby="${'es-id-delete-user-message-title-' + message.id}">
+                                        <div class="modal-dialog modal-lg">
+                                            <div class="modal-content">
+                                                <form id="command" th:action="'/admin/messages/' + ${message.id}" th:method="delete">
+                                                    <div class="modal-body">
+                                                        <th:block th:replace="~{fragments/widgets/delete-dialog :: heading(${'es-id-delete-user-message-title-' + message.id})}"></th:block>
+                                                        <div th:id="'es-id-alert-delete-user-message-confirm-' + ${message.id}" class="text-body-secondary text-break" th:text="#{adminForm.deleteConfirm}"></div>
+                                                    </div>
+                                                    <div class="modal-footer flex-nowrap gap-2 border-0">
+                                                        <button type="button" class="btn btn-outline-secondary m-0 text-break" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
+                                                        <button type="submit" class="btn btn-danger m-0 text-break" th:text="#{common.action.delete}"></button>
+                                                    </div>
+                                                </form>
                                             </div>
                                         </div>
-                                    </td>
-                                </tr>
-                                </th:block>
-                                </tbody>
-                            </table>
-                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                            </th:block>
+                            </tbody>
+                        </table>
                     </div>
-            </div>
-            <div class="es-sign-buttons es-fixed-action-btns active">
-                <ul class="list-unstyled">
-                    <li>
-                        <a data-bs-toggle="modal" data-bs-target="#newMessage" type="button" class="btn btn-transparent text-dark" title="Ajouter un message">
-                            <i class="fi fi-rr-plus"></i>
-                        </a>
-                    </li>
-                </ul>
-            </div>
-            </div>
+                </div>
         </div>
+        <th:block layout:fragment="content-actions">
+        <div id="es-id-sign-buttons-1" class="es-sign-buttons es-fixed-action-btns active">
+            <ul class="list-unstyled">
+                <li>
+                    <a data-bs-toggle="modal" data-bs-target="#es-id-new-message" type="button" class="btn es-btn-transparent text-dark" th:title="#{signButtons.addMessage}">
+                        <i class="fi fi-rr-megaphone"></i>
+                    </a>
+                </li>
+                <li><button th:replace="~{fragments/widgets/admin-help :: admin-help-button}"></button></li>
+            </ul>
+        </div>
+                </th:block>
+</th:block>
     </div>
-    <div data-bs-focus="false" class="modal fade" id="newMessage"  role="dialog" aria-labelledby="#newMessage'" aria-hidden="true">
+    <div id="es-id-new-message" class="modal fade es-modal-form"  role="dialog" aria-labelledby="#es-id-new-message'" aria-hidden="true">
         <div class="modal-dialog modal-xl" role="document">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h3 class="modal-title">Diffuser un nouveau message aux utilisateurs</h3>
-                    <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <h3 class="modal-title h4"><i class="fi fi-rr-megaphone" aria-hidden="true"></i>&nbsp;<span th:text="#{admin.messages.create}"></span></h3>
+                    <button type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal" th:aria-label="#{common.action.close}"></button>
                 </div>
                 <div class="modal-body">
                     <form th:action="'/admin/messages/add'" method="post">
-                    <div class="form-group mb-3">
-                        <label for="text">Text du message</label>
-                        <textarea class="summer-note" type="text" name="text" id="text" required="required"></textarea>
+                    <div id="es-new-message-title-field" class="form-group mb-3">
+                        <label for="es-new-message-title" th:text="#{common.label.title}"></label>
+                        <input id="es-new-message-title" class="form-control" type="text" name="title" maxlength="255" required />
                     </div>
                     <div class="form-group mb-3">
-                        <label for="endDate">Date de fin de diffusion</label>
-                        <input class="form-control" type="date" name="endDate" id="endDate" required="required" />
+                        <label for="es-id-text" th:text="#{common.label.message}"></label>
+                        <th:block th:replace="~{fragments/widgets/rich-text-editor :: toolbar('es-id-text')}"></th:block>
+                        <textarea id="es-id-text" class="es-rich-text" type="text" name="text" required="required"></textarea>
                     </div>
-                        <input type="submit" class="btn btn-success">
+                    <div class="form-group mb-3">
+                        <label for="es-id-end-date" th:text="#{admin.messages.endDate}"></label>
+                        <input id="es-id-end-date" class="form-control" type="date" name="endDate" required="required" />
+                    </div>
+                        <button type="submit" class="btn btn-success" th:text="#{common.action.save}"></button>
                     </form>
                 </div>
             </div>
         </div>
     </div>
 </main>
-<footer th:replace="~{fragments/footer :: footer}"></footer>
+<th:block layout:fragment="page-modals">
+    <div th:replace="~{fragments/widgets/admin-help :: panel(#{admin.messages.help})}"></div>
+</th:block>
+<th:block layout:fragment="page-scripts">
+</th:block>
 </body>
 </html>

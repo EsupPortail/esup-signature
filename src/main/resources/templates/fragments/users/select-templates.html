@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+    <th:block th:fragment="templates">
+        <template id="es-id-select-user-option-template">
+            <span class="d-flex align-items-center gap-2 es-select-user">
+                <span aria-hidden="true" class="es-select-user-avatar rounded-circle text-dark d-flex align-items-center justify-content-center fw-semibold flex-shrink-0">
+                </span>
+                <span class="d-flex flex-column es-select-user-details">
+                    <span class="d-flex align-items-center gap-2 flex-wrap">
+                        <span class="fw-semibold" data-user-name="">
+                        </span>
+                        <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis" th:text="#{selectUser.external}">
+                        </span>
+                    </span>
+                    <small class="es-select-user-email">
+                    </small>
+                </span>
+            </span>
+        </template>
+        <template id="es-id-external-user-template">
+            <div class="alert alert-primary">
+                <p>
+                    <span th:text="#{client.external.recipient}">
+                    </span>
+                    :
+                    <b data-external-email="">
+                    </b>
+                    ,
+                    <span th:text="#{client.external.check}">
+                    </span>
+                </p>
+                <input class="form-control" data-field="email" name="emails" type="hidden"/>
+                <div data-field="name-group" class="d-flex flex-column flex-sm-row align-items-sm-center gap-2 mb-2">
+                    <label class="col-sm-4 flex-shrink-0 mb-0" data-for="name" th:text="#{common.label.name}">
+                    </label>
+                    <input class="form-control" data-field="name" name="names" required="" type="text"/>
+                </div>
+                <div data-field="firstname-group" class="d-flex flex-column flex-sm-row align-items-sm-center gap-2 mb-2">
+                    <label class="col-sm-4 flex-shrink-0 mb-0" data-for="firstname" th:text="#{common.label.firstname}">
+                    </label>
+                    <input class="form-control" data-field="firstname" name="firstnames" required="" type="text"/>
+                </div>
+                <div data-field="phone-group" class="d-flex flex-column flex-sm-row align-items-sm-center gap-2 mb-2" data-external-phone="">
+                    <label class="col-sm-4 flex-shrink-0 mb-0" data-for="phone" th:text="#{client.external.mobile}">
+                    </label>
+                    <div data-field="phone-control" class="flex-grow-1">
+                        <input class="form-control" data-field="phone" name="phones" type="text"/>
+                        <span class="text-success my-auto d-none" data-field="phone-valid" th:text="#{client.external.valid}">
+                        </span>
+                        <span class="text-danger my-auto d-none" data-field="phone-error">
+                        </span>
+                    </div>
+                </div>
+                <div data-field="force-sms-group" class="d-flex flex-column flex-sm-row align-items-sm-center gap-2 mb-2" data-external-sms="">
+                    <label class="col-sm-4 flex-shrink-0 mb-0" data-for="force-sms" th:text="#{client.external.sms}">
+                    </label>
+                    <input class="form-check-input" data-field="force-sms" name="forcesmses" type="checkbox" value="true"/>
+                </div>
+            </div>
+        </template>
+        <template id="es-id-external-user-error-template">
+            <div class="alert alert-danger">
+                <b th:text="#{client.external.failed}">
+                </b>
+                <br/>
+                <span th:text="#{client.external.failedHelp}">
+                </span>
+                <br/>
+                <small data-error-detail="">
+                </small>
+            </div>
+        </template>
+        <template id="es-id-external-user-retry-template">
+            <div class="alert alert-danger">
+                <b th:text="#{client.external.retry}">
+                </b>
+                <br/>
+                <span th:text="#{client.external.retryHelp}">
+                </span>
+            </div>
+        </template>
+    </th:block>
+</html>

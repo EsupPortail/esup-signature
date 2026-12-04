@@ -1,6 +1,5 @@
 package org.esupportail.esupsignature.service;
 
-import jakarta.annotation.Resource;
 import org.esupportail.esupsignature.entity.Message;
 import org.esupportail.esupsignature.entity.User;
 import org.esupportail.esupsignature.repository.MessageRepository;
@@ -13,23 +12,42 @@ import org.springframework.transaction.annotation.Transactional;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 
 @Service
 public class MessageService {
 
-    @Resource
-    private MessageRepository messageRepository;
+    private final MessageRepository messageRepository;
+    private final UserService userService;
+    private final HtmlSanitizerService htmlSanitizerService;
 
-    @Resource
-    private UserService userService;
+    public MessageService(MessageRepository messageRepository,
+                          UserService userService,
+                          HtmlSanitizerService htmlSanitizerService) {
+        this.messageRepository = messageRepository;
+        this.userService = userService;
+        this.htmlSanitizerService = htmlSanitizerService;
+    }
 
-    @Resource
-    private HtmlSanitizerService htmlSanitizerService;
-
-    public void createMessage(String endDate, String text) throws ParseException {
+    public void createMessage(String endDate, String text, String title) throws ParseException {
         Message message = new Message();
         Date date = new SimpleDateFormat("yyyy-MM-dd").parse(endDate);
+        message.setTitle(validateTitle(title));
+        message.setEndDate(date);
+        message.setText(htmlSanitizerService.sanitize(text));
+        messageRepository.save(message);
+    }
+
+    @Transactional
+    public void updateMessage(Long id, String endDate, String text, String title) throws ParseException {
+        Message message = messageRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        Date date = new SimpleDateFormat("yyyy-MM-dd").parse(endDate);
+        message.setTitle(validateTitle(title));
         message.setEndDate(date);
         message.setText(htmlSanitizerService.sanitize(text));
         messageRepository.save(message);
@@ -47,7 +65,8 @@ public class MessageService {
     }
 
     public List<Message> getByUserNeverRead(User user) {
-        return sanitizeMessages(messageRepository.findByUsersNotContainsAndEndDateAfter(user, new Date()));
+        return sanitizeMessages(messageRepository.findByUsersNotContainsAndEndDateGreaterThanEqual(user,
+                Date.from(LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant())));
     }
 
     public List<Message> getByUserAlreadyRead(User user) {
@@ -66,6 +85,13 @@ public class MessageService {
         for(Message message : getByUserAlreadyRead(user)) {
             message.getUsers().remove(user);
         }
+    }
+
+    private String validateTitle(String title) {
+        if (title == null || title.isBlank() || title.strip().length() > 255) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        return title.strip();
     }
 
     private List<Message> sanitizeMessages(List<Message> messages) {

@@ -1,6 +1,5 @@
 package org.esupportail.esupsignature.service.interfaces.prefill;
 
-import jakarta.annotation.Resource;
 import org.esupportail.esupsignature.entity.Field;
 import org.esupportail.esupsignature.entity.SignRequest;
 import org.esupportail.esupsignature.entity.User;
@@ -11,8 +10,11 @@ import java.util.List;
 @Service
 public class PreFillService {
 
-	@Resource
-	private List<PreFill> preFillValues;
+	private final List<PreFill> preFillValues;
+
+	public PreFillService(List<PreFill> preFillValues) {
+		this.preFillValues = preFillValues;
+	}
 
 	public List<PreFill> getPreFillValues() {
 		return preFillValues;

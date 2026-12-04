@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+ <th:block th:fragment="templates">
+  <template id="es-id-participant-step-template">
+   <span class="es-participant-step-option d-flex align-items-center gap-2">
+    <span class="es-step-vertical-icon es-participant-step-badge">
+    </span>
+    <span class="es-participant-step-meta min-w-0">
+     <span class="es-participant-step-users">
+     </span>
+    </span>
+    <i class="fi es-participant-step-status-icon">
+    </i>
+   </span>
+  </template>
+  <template id="es-id-signbook-delete-confirm-template" th:data-title="#{client.signbooks.deleteTitle}">
+   <span>
+    <span th:text="#{client.signbooks.deleteWarning}">
+    </span>
+    <br/>
+    <span th:text="#{client.signbooks.confirm}">
+    </span>
+   </span>
+  </template>
+  <template id="es-id-signbook-delete-progress-template" th:data-title="#{client.signbooks.deleting}">
+   <div>
+    <div class="text-center">
+     <div class="justify-content-center mx-auto" id="es-id-sign-spinner">
+      <div class="es-spinner es-spinner-lg mx-auto" aria-hidden="true">
+      </div>
+     </div>
+    </div>
+   </div>
+  </template>
+  <template id="es-id-signbook-restore-progress-template" th:data-title="#{client.signbooks.restoring}">
+   <div>
+    <div class="text-center">
+     <div class="justify-content-center mx-auto" id="es-id-sign-spinner">
+      <div class="es-spinner es-spinner-lg mx-auto" aria-hidden="true">
+      </div>
+     </div>
+    </div>
+   </div>
+  </template>
+  <template id="es-id-signbook-unviewed-template">
+   <div>
+    <span th:text="#{client.signbooks.unviewedBefore}">
+    </span>
+    <span data-unviewed-count="">
+    </span>
+    <span th:text="#{client.signbooks.unviewedAfter}">
+    </span>
+    <br/>
+    <span th:text="#{client.signbooks.irrevocable}">
+    </span>
+    <br/>
+    <span th:text="#{client.signbooks.continue}">
+    </span>
+   </div>
+  </template>
+ </th:block>
+</html>

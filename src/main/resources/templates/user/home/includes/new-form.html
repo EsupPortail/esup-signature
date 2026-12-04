@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<!--/*@thymesVar id="form" type="org.esupportail.esupsignature.entity.Form"*/-->
+<!--/*@thymesVar id="forms" type="java.util.List<org.esupportail.esupsignature.entity.Form>"*/-->
+<div id="es-id-new-form" th:fragment="new-form" class="clear">
+    <div class="d-inline-flex flex-wrap">
+        <th:block th:each="form : ${forms}">
+            <div th:id="'btn-form2-' + ${form.id}" class="es-form-button" style="height: 184px;">
+                <button type="button" class="es-form-btn toggle-form-start btn es-btn-material border border-secondary-subtle border-opacity-10 text-center me-2 mb-2 overflow-hidden p-0"
+                    style="width: 120px; height: 170px;"
+                    th:classappend="${form.hideButton} ? 'd-none' : ''"
+                    th:data-es-form-id="${form.id}"
+                    th:data-es-item-id="${form.id}"
+                    th:attr="aria-pressed=${favoriteFormIds.contains(form.id)}"
+                    th:aria-label="${form.title}" >
+                    <div class="d-flex flex-column align-items-center justify-content-center h-100 w-100 gap-3">
+                        <h6>
+                            <i class="fi fi-tr-poll-h es-file-alt-color" style="font-size: 50px;"></i>
+                            <span th:text="${form.title}"></span>
+                        </h6>
+                    </div>
+                    <i class="fi fi-rr-arrow-up-right small es-btn-material-arrow" aria-hidden="true"></i>
+                    <span class="es-favorite-icon d-flex" aria-hidden="true">
+                        <i class="fi fi-rr-star m-0" style="font-size: 24px;" th:classappend="${favoriteFormIds.contains(form.id)} ? 'text-warning' : 'text-secondary'"></i>
+                    </span>
+                </button>
+            </div>
+        </th:block>
+<!--        <th:block th:if="${forms != null && forms.size() == 0}">-->
+<!--            <div class="alert alert-secondary">-->
+<!--                <h6>Aucun formulaire</h6>-->
+<!--            </div>-->
+<!--        </th:block>-->
+    </div>
+</div>
+</html>

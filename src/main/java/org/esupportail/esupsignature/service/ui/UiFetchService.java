@@ -1,6 +1,7 @@
 package org.esupportail.esupsignature.service.ui;
 
 import jakarta.servlet.http.HttpSession;
+import org.esupportail.esupsignature.service.validation.DssSignatureValidationService;
 import org.esupportail.esupsignature.config.GlobalProperties;
 import org.esupportail.esupsignature.config.sms.SmsProperties;
 import org.esupportail.esupsignature.dss.service.DSSService;
@@ -26,7 +27,6 @@ import org.esupportail.esupsignature.service.*;
 import org.esupportail.esupsignature.service.interfaces.prefill.PreFill;
 import org.esupportail.esupsignature.service.interfaces.prefill.PreFillService;
 import org.esupportail.esupsignature.service.security.PreAuthorizeService;
-import org.esupportail.esupsignature.service.utils.sign.ValidationService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
@@ -70,7 +70,7 @@ public class UiFetchService {
     private final PreAuthorizeService preAuthorizeService;
     private final Environment environment;
     private final BuildProperties buildProperties;
-    private final ValidationService validationService;
+    private final DssSignatureValidationService validationService;
     private final CertificatService certificatService;
     private final DSSService dssService;
     private final SessionRepositoryCustom sessionRepositoryCustom;
@@ -79,7 +79,7 @@ public class UiFetchService {
     private final MessageSource messageSource;
     private final MobileSignTokenService mobileSignTokenService;
 
-    public UiFetchService(GlobalProperties globalProperties, SmsProperties smsProperties, SignRequestService signRequestService, SignBookService signBookService, WorkflowService workflowService, FormService formService, UserShareService userShareService, UserService userService, UserPropertieService userPropertieService, FieldPropertieService fieldPropertieService, RecipientService recipientService, TagService tagService, PreFillService preFillService, ReportService reportService, PreAuthorizeService preAuthorizeService, Environment environment, @Autowired(required = false) BuildProperties buildProperties, ValidationService validationService, CertificatService certificatService, @Autowired(required = false) DSSService dssService, SessionRepositoryCustom sessionRepositoryCustom, UiFetchMapper uiFetchMapper, UiAdminFormMapper uiAdminFormMapper, MessageSource messageSource, MobileSignTokenService mobileSignTokenService) {
+    public UiFetchService(GlobalProperties globalProperties, SmsProperties smsProperties, SignRequestService signRequestService, SignBookService signBookService, WorkflowService workflowService, FormService formService, UserShareService userShareService, UserService userService, UserPropertieService userPropertieService, FieldPropertieService fieldPropertieService, RecipientService recipientService, TagService tagService, PreFillService preFillService, ReportService reportService, PreAuthorizeService preAuthorizeService, Environment environment, @Autowired(required = false) BuildProperties buildProperties, DssSignatureValidationService validationService, CertificatService certificatService, @Autowired(required = false) DSSService dssService, SessionRepositoryCustom sessionRepositoryCustom, UiFetchMapper uiFetchMapper, UiAdminFormMapper uiAdminFormMapper, MessageSource messageSource, MobileSignTokenService mobileSignTokenService) {
         this.globalProperties = globalProperties;
         this.smsProperties = smsProperties;
         this.signRequestService = signRequestService;
@@ -124,15 +124,13 @@ public class UiFetchService {
                 startFormId,
                 startWorkflowId,
                 "/ws-secure/ui/warnings/read",
-                "/user/search",
-                "/user/search-titles",
                 buildHomeSignBookItems(userEppn, authUserEppn, "toSign"),
                 buildHomeSignBookItems(userEppn, authUserEppn, "pending")
         );
     }
 
     @Transactional(readOnly = true)
-    public List<UiSearchResult> buildHomeSearchResults(String authUserEppn, List<UiSearchRequest> searchRequests) {
+    public List<UiSearchResult> buildHomeSearchResults(String userEppn, String authUserEppn, List<UiSearchRequest> searchRequests, Locale locale) {
         if (searchRequests == null || searchRequests.isEmpty()) {
             return List.of();
         }
@@ -142,43 +140,59 @@ public class UiFetchService {
         Set<Long> tagIds = new HashSet<>();
 
         for (UiSearchRequest searchRequest : searchRequests) {
+            if (searchRequest == null) {
+                continue;
+            }
             String value = searchRequest.getValue();
             if (!StringUtils.hasText(value)) {
                 continue;
             }
-            if (value.startsWith("tag:")) {
+            if (value.startsWith("text:")) {
+                String text = value.substring(5).trim();
+                if (StringUtils.hasText(text)) {
+                    words.add(text);
+                }
+            } else if (value.startsWith("tag:")) {
                 try {
-                    tagIds.add(Long.valueOf(value.split(":")[1]));
+                    tagIds.add(Long.valueOf(value.substring(4)));
                 } catch (NumberFormatException e) {
                     logger.warn("Tag de recherche invalide: {}", value);
                 }
             } else if (value.startsWith("type:")) {
-                types.add(value.split(":")[1]);
-            } else if (!value.contains(":")) {
-                words.add(value);
+                types.add(value.substring(5));
+            } else {
+                words.add(value.trim());
             }
         }
 
+        if (words.isEmpty() && types.isEmpty() && tagIds.isEmpty()) {
+            return List.of();
+        }
         List<UiSearchResult> searchResults = new ArrayList<>();
         List<Workflow> workflows = List.of();
         List<Form> forms = List.of();
+        boolean includeSignBooks = types.isEmpty() || types.contains("signBook") || types.contains("signBookLight");
 
-        if (types.isEmpty() || types.contains("workflow")) {
-            workflows = workflowService.getWorkflowsByUser(authUserEppn, authUserEppn).stream()
-                    .filter(workflow -> matchesTags(workflow.getTags(), tagIds) && matchesWords(workflow.getDescription(), words))
+        if (includeSignBooks || types.contains("workflow")) {
+            workflows = workflowService.getWorkflowsByUser(userEppn, authUserEppn).stream()
+                    .filter(workflow -> TagService.matchesTags(workflow.getTags(), tagIds) && matchesWords(workflow.getDescription(), words))
                     .toList();
-            searchResults.addAll(workflows.stream().map(this::toWorkflowSearchResult).toList());
+            if (types.isEmpty() || types.contains("workflow")) {
+                searchResults.addAll(workflows.stream().map(this::toWorkflowSearchResult).toList());
+            }
         }
 
-        if (types.isEmpty() || types.contains("form")) {
-            forms = formService.getFormsByUser(authUserEppn, authUserEppn).stream()
-                    .filter(form -> matchesTags(form.getTags(), tagIds) && matchesWords(form.getDescription(), words))
+        if (includeSignBooks || types.contains("form")) {
+            forms = formService.getFormsByUser(userEppn, authUserEppn).stream()
+                    .filter(form -> TagService.matchesTags(form.getTags(), tagIds) && matchesWords(form.getTitle(), words))
                     .toList();
-            searchResults.addAll(forms.stream().map(this::toFormSearchResult).toList());
+            if (types.isEmpty() || types.contains("form")) {
+                searchResults.addAll(forms.stream().map(this::toFormSearchResult).toList());
+            }
         }
 
-        if (types.isEmpty() || types.contains("signBookLight")) {
-            searchResults.addAll(buildSignBookSearchResults(authUserEppn, words, tagIds, workflows, forms));
+        if (includeSignBooks) {
+            searchResults.addAll(buildSignBookSearchResults(userEppn, authUserEppn, words, tagIds, workflows, forms));
         }
 
         return searchResults;
@@ -194,13 +208,14 @@ public class UiFetchService {
         List<String> roles = "manager".equals(workflowRole)
                 ? userService.getManagersRoles(authUserEppn)
                 : List.of();
+        Map<WorkflowStep, List<WorkflowStepUserDto>> usersByStep = workflowService.getStepUsers(workflows.stream().flatMap(workflow -> workflow.getWorkflowSteps().stream()).toList());
         return uiFetchMapper.toAdminWorkflowListViewDto(
                 workflowRole,
                 effectiveDisplayWorkflowType.name(),
                 effectiveSelectedTags.stream().map(Tag::getId).filter(Objects::nonNull).toList(),
                 tagService.getAllTags(Pageable.unpaged()).getContent().stream().map(uiFetchMapper::toAdminWorkflowTagDto).toList(),
                 roles,
-                workflows.stream().map(uiFetchMapper::toAdminWorkflowRowDto).toList()
+                workflows.stream().map(workflow -> uiFetchMapper.toAdminWorkflowRowDto(workflow, usersByStep)).toList()
         );
     }
 
@@ -238,8 +253,7 @@ public class UiFetchService {
         List<String> roles = "admin".equals(workflowRole)
                 ? userService.getAllRoles()
                 : userService.getManagersRoles(authUserEppn);
-        List<AdminWorkflowUpdateViewDto.TagDto> allTags = tagService.getAllTags(Pageable.unpaged())
-                .getContent()
+        List<AdminWorkflowUpdateViewDto.TagDto> allTags = tagService.getWorkflowTagOptions(workflow.getTags())
                 .stream()
                 .map(uiFetchMapper::toAdminWorkflowUpdateTagDto)
                 .toList();
@@ -252,20 +266,21 @@ public class UiFetchService {
                 (long) signBookService.countSignBooksByWorkflow(workflowId),
                 roles,
                 allTags,
-                selectedTagIds
+                selectedTagIds,
+                workflowService.getStepUsers(workflow.getWorkflowSteps())
         );
     }
 
     @Transactional(readOnly = true)
     public AdminWorkflowUpdateViewDto.WorkflowDto buildAdminWorkflowTargetsWorkflowView(Long workflowId) {
-        return uiFetchMapper.toAdminWorkflowUpdateWorkflowDto(workflowService.getById(workflowId));
+        Workflow workflow = workflowService.getById(workflowId);
+        return uiFetchMapper.toAdminWorkflowUpdateWorkflowDto(workflow, workflowService.getStepUsers(workflow.getWorkflowSteps()));
     }
 
     @Transactional(readOnly = true)
     public WorkflowViewDto buildWorkflowView(Long workflowId, String userEppn) {
         Workflow workflow = workflowService.getById(workflowId);
         if(workflow.getFromCode()) {
-            workflow = workflowService.computeWorkflow(workflow, null, userEppn, true);
             return uiFetchMapper.toWorkflowViewDto(workflow, workflowService.getHelpMessage(userEppn, workflow), userEppn);
         }
         return uiFetchMapper.toWorkflowViewDto(workflowService.getById(workflowId), null, userEppn);
@@ -304,7 +319,8 @@ public class UiFetchService {
                 Collections.emptyMap(),
                 List.of(),
                 Collections.emptyMap(),
-                null
+                null,
+                getFormStepUsers(form)
         );
     }
 
@@ -324,7 +340,8 @@ public class UiFetchService {
                 preFillTypeOptions,
                 List.of(),
                 Collections.emptyMap(),
-                null
+                null,
+                getFormStepUsers(form)
         );
     }
 
@@ -351,8 +368,16 @@ public class UiFetchService {
                 Collections.emptyMap(),
                 spots,
                 srpMap,
-                defaultSignImageNumber
+                defaultSignImageNumber,
+                getFormStepUsers(form)
         );
+    }
+
+    private Map<WorkflowStep, List<WorkflowStepUserDto>> getFormStepUsers(Form form) {
+        if (form.getWorkflow() != null) {
+            return workflowService.getStepUsers(form.getWorkflow().getWorkflowSteps());
+        }
+        return Map.of();
     }
 
     private List<Workflow> mergeWorkflowOptions(List<Workflow> workflows, Workflow currentWorkflow) {
@@ -424,10 +449,14 @@ public class UiFetchService {
         dto.setDescription(signBook.getDescription());
         dto.setSubject(signBook.getSubject());
         dto.setWorkflowName(signBook.getWorkflowName());
+        if (signBook.getLiveWorkflow() != null && signBook.getLiveWorkflow().getCurrentStep() != null
+                && signBook.getLiveWorkflow().getCurrentStep().getSignType() != null) {
+            dto.setSignType(signBook.getLiveWorkflow().getCurrentStep().getSignType().name());
+        }
+        dto.setCreateBy(toDisplayName(signBook.getCreateBy()));
         dto.setCreateDateLabel(formatHomeDate(signBook.getCreateDate()));
         dto.setListTitle(listTitle);
         dto.setSignRequestCount(signRequestCount);
-        dto.setViewedByCurrentUser(Boolean.TRUE.equals(primarySignRequest.getViewedByCurrentUser()));
         dto.setHasAttachments(Boolean.TRUE.equals(primarySignRequest.getHasAttachments()));
         dto.setPostits(toHomePostitItems(postits));
         dto.setSignRequests(toHomeSignRequestItems(signRequests));
@@ -460,6 +489,7 @@ public class UiFetchService {
                     dto.setId(signRequest.getSignRequestId());
                     dto.setTitle(signRequest.getTitle());
                     dto.setStatus(signRequest.getStatus());
+                    dto.setViewedByCurrentUser(Boolean.TRUE.equals(signRequest.getViewedByCurrentUser()));
                     return dto;
                 })
                 .toList();
@@ -499,20 +529,16 @@ public class UiFetchService {
 
     public UiCurrentUserDto buildUiMe(String userEppn, String authUserEppn, HttpSession httpSession) {
         if (userEppn == null) {
-            return uiFetchMapper.toUiMeDto(null, Collections.emptySet(), null, Collections.emptySet(), Collections.emptyList(), Collections.emptyList(), null, Collections.emptyMap(), null);
+            return uiFetchMapper.toUiMeDto(null, null, Collections.emptyList(), Collections.emptyList(), null, Collections.emptyMap(), null);
         }
         User user = userService.getFullUserByEppn(userEppn);
         User authUser = authUserEppn != null ? userService.getByEppn(authUserEppn) : null;
-        Set<String> userRoles = user != null ? userService.getRoles(userEppn) : Collections.emptySet();
-        Set<String> authUserRoles = authUser != null ? userService.getRoles(authUserEppn) : Collections.emptySet();
         Map<org.esupportail.esupsignature.entity.enums.UiParams, String> uiParams = authUserEppn != null
                 ? userService.getUiParams(authUserEppn)
                 : Collections.emptyMap();
         return uiFetchMapper.toUiMeDto(
                 user,
-                userRoles,
                 authUser,
-                authUserRoles,
                 authUserEppn != null ? userShareService.getSuUsers(authUserEppn) : Collections.emptyList(),
                 user != null && user.getSignImagesIds() != null ? user.getSignImagesIds() : Collections.emptyList(),
                 user != null ? user.getKeystoreFileName() : null,
@@ -522,10 +548,19 @@ public class UiFetchService {
     }
 
     public UiCountersDto buildUiCounters(String userEppn, String authUserEppn) {
+        UiCountersDto counters = buildGlobalUiCounters(userEppn, authUserEppn);
+        if (userEppn != null) {
+            counters.setReportNumber(authUserEppn != null ? reportService.countByUser(authUserEppn) : 0);
+            counters.setNbDeleted(signBookService.nbDeleted(userEppn));
+        }
+        return counters;
+    }
+
+    /** Counters shared by MVC pages; page-specific counts are loaded by their controllers. */
+    public UiCountersDto buildGlobalUiCounters(String userEppn, String authUserEppn) {
         if (userEppn == null) {
             return uiFetchMapper.toUiCountersDto(0L, 0L, 0L, 0, 0, false, false, false, false);
         }
-        Integer reportNumber = authUserEppn != null ? reportService.countByUser(authUserEppn) : 0;
         Integer managedWorkflowsSize = authUserEppn != null ? workflowService.getWorkflowByManagersContains(authUserEppn).size() : 0;
         Boolean isRoleManager = authUserEppn != null && preAuthorizeService.isManager(authUserEppn);
         Boolean isOneSignShare = authUserEppn != null && userShareService.isOneShareByType(userEppn, authUserEppn, ShareType.sign);
@@ -534,8 +569,8 @@ public class UiFetchService {
         return uiFetchMapper.toUiCountersDto(
                 signRequestService.getNbPendingSignRequests(userEppn),
                 signBookService.nbToSignSignBooks(userEppn, authUserEppn),
-                signBookService.nbDeleted(userEppn),
-                reportNumber,
+                0L,
+                0,
                 managedWorkflowsSize,
                 isRoleManager,
                 isOneSignShare,
@@ -558,7 +593,6 @@ public class UiFetchService {
                 validationService != null,
                 globalProperties.getApplicationEmail(),
                 maxInactiveInterval,
-                globalProperties.getHoursBeforeRefreshNotif(),
                 globalProperties.getInfiniteScrolling(),
                 versionApp,
                 profile
@@ -605,7 +639,7 @@ public class UiFetchService {
     }
 
     public List<UiUserLookupDto> getFavoriteUsers(String authUserEppn) {
-        return uiFetchMapper.toUiUserLookupDtos(userPropertieService.getFavoritesEmails(authUserEppn));
+        return userPropertieService.getFavoriteUsers(authUserEppn);
     }
 
     public List<String> getFavoriteFieldValues(String authUserEppn, Long fieldId) {
@@ -698,109 +732,89 @@ public class UiFetchService {
 
     private String toDisplayName(User user) {
         if (user == null) {
-            return null;
+            return "";
         }
-        return user.getFirstname() + " " + user.getName();
+        String displayName = toDisplayName(user.getFirstname(), user.getName());
+        return StringUtils.hasText(displayName) ? displayName : user.getEppn();
     }
 
-    private List<UiSearchResult> buildSignBookSearchResults(String authUserEppn, List<String> words, Set<Long> tagIds, List<Workflow> workflows, List<Form> forms) {
-        Pageable pageable = PageRequest.of(0, Integer.MAX_VALUE, Sort.by(Sort.Direction.DESC, "createDate"));
-        List<SignBook> allSignBooks = signBookService.getSignBooks(authUserEppn, authUserEppn, "all", null, null, null, null, null, pageable).getContent();
-        Set<SignBook> signBooks = new LinkedHashSet<>();
-
-        if (words.isEmpty() && workflows.isEmpty() && forms.isEmpty()) {
-            signBooks.addAll(allSignBooks);
-        } else {
-            for (String word : words) {
-                signBooks.addAll(signBookService.getSignBooks(authUserEppn, authUserEppn, "all", null, null, word, null, null, Pageable.unpaged()).getContent());
-            }
-            for (Workflow workflow : workflows) {
-                signBooks.addAll(allSignBooks.stream()
-                        .filter(signBook -> signBook.getLiveWorkflow().getWorkflow() != null && signBook.getLiveWorkflow().getWorkflow().equals(workflow))
-                        .toList());
-            }
-            for (Form form : forms) {
-                signBooks.addAll(allSignBooks.stream()
-                        .filter(signBook -> signBook.getLiveWorkflow().getWorkflow() != null && signBook.getLiveWorkflow().getWorkflow().equals(form.getWorkflow()))
-                        .toList());
+    private List<UiSearchResult> buildSignBookSearchResults(String userEppn, String authUserEppn, List<String> words, Set<Long> tagIds, List<Workflow> workflows, List<Form> forms) {
+        Pageable pageable = Pageable.unpaged(Sort.by(Sort.Direction.DESC, "createDate"));
+        String titleFilter = words.size() == 1 && workflows.isEmpty() && forms.isEmpty() ? words.getFirst() : null;
+        List<SignBook> signBooks = signBookService.getSignBooks(userEppn, authUserEppn, "all", null, null, titleFilter, null, null, pageable).getContent();
+        Map<Long, String> relatedTitles = new LinkedHashMap<>();
+        for (Workflow workflow : workflows) {
+            relatedTitles.put(workflow.getId(), workflow.getDescription());
+        }
+        for (Form form : forms) {
+            if (form.getWorkflow() != null) {
+                relatedTitles.putIfAbsent(form.getWorkflow().getId(), form.getTitle());
             }
         }
-
-        return signBooks.stream()
-                .filter(signBook -> tagIds.isEmpty() || hasAllTags(getWorkflowTags(signBook), tagIds))
-                .map(this::toSignBookSearchResult)
-                .toList();
+        List<UiSearchResult> results = new ArrayList<>();
+        for (SignBook signBook : signBooks) {
+            Workflow workflow = signBook.getLiveWorkflow() != null ? signBook.getLiveWorkflow().getWorkflow() : null;
+            String relatedTitle;
+            if (workflow != null) {
+                relatedTitle = relatedTitles.get(workflow.getId());
+            } else {
+                relatedTitle = null;
+            }
+            boolean titleMatches = matchesWords(signBook.getSubject(), words);
+            if ((titleMatches || relatedTitle != null) && TagService.matchesTags(getWorkflowTags(signBook), tagIds)) {
+                UiSearchResult result = toSignBookSearchResult(signBook);
+                if (!titleMatches) {
+                    result.setRelatedTitle(relatedTitle);
+                }
+                results.add(result);
+            }
+        }
+        return results;
     }
 
     private UiSearchResult toWorkflowSearchResult(Workflow workflow) {
         UiSearchResult searchResult = new UiSearchResult();
-        searchResult.setIcon("fi fi-rr-diagram-project project-diagram-color");
+        searchResult.setType("workflow");
+        searchResult.setIcon("fi fi-rr-diagram-project es-project-diagram-color");
         searchResult.setTitle(workflow.getDescription());
         searchResult.setUrl("/user/start-workflow/" + workflow.getId());
-        searchResult.setTags(renderTags(workflow.getTags()));
+        searchResult.setTags(workflow.getTags() == null ? List.of() : List.copyOf(workflow.getTags()));
+        searchResult.setDate(workflow.getCreateDate());
         return searchResult;
     }
 
     private UiSearchResult toFormSearchResult(Form form) {
         UiSearchResult searchResult = new UiSearchResult();
-        searchResult.setIcon("fi fi-rr-poll-h file-alt-color");
+        searchResult.setType("form");
+        searchResult.setIcon("fi fi-rr-poll-h es-file-alt-color");
         searchResult.setTitle(form.getTitle());
         searchResult.setUrl("/user/start-form/" + form.getId());
-        searchResult.setTags(renderTags(form.getTags()));
+        searchResult.setTags(form.getTags() == null ? List.of() : List.copyOf(form.getTags()));
         return searchResult;
     }
 
     private UiSearchResult toSignBookSearchResult(SignBook signBook) {
         UiSearchResult searchResult = new UiSearchResult();
+        searchResult.setType("signBook");
         searchResult.setIcon("fi fi-rr-file");
         searchResult.setTitle(signBook.getSubject());
         searchResult.setUrl("/user/signbooks/" + signBook.getId());
         searchResult.setDate(signBook.getCreateDate());
-        searchResult.setTags(renderTags(getWorkflowTags(signBook)));
-        String status = messageSource.getMessage("signbook.status." + signBook.getStatus().name(), null, Locale.ROOT);
-        String color = messageSource.getMessage("signbook.status.color." + signBook.getStatus().name(), null, Locale.ROOT);
-        String icon = messageSource.getMessage("signbook.status.icon." + signBook.getStatus().name(), null, Locale.ROOT);
-        String badge = "<div class='badge rounded-pill badge-status text-bg-" + color + "'><i class='fi " + icon + "'></i><span class='d-md-inline-flex'>" + status + "</span></div>";
-        searchResult.setStatus(badge);
+        searchResult.setCreateBy(toDisplayName(signBook.getCreateBy()));
+        searchResult.setTags(List.copyOf(getWorkflowTags(signBook)));
+        searchResult.setStatus(signBook.getStatus().name());
         return searchResult;
     }
 
     private List<Tag> getWorkflowTags(SignBook signBook) {
         if (signBook.getLiveWorkflow() == null || signBook.getLiveWorkflow().getWorkflow() == null) {
-            return List.of();
+            return signBook.getTags();
         }
         return signBook.getLiveWorkflow().getWorkflow().getTags();
     }
 
     private boolean matchesWords(String source, List<String> words) {
         return words.isEmpty() || words.stream().anyMatch(word -> source != null && source.toLowerCase(Locale.ROOT).contains(word.toLowerCase(Locale.ROOT)));
-    }
-
-    private boolean matchesTags(Collection<Tag> sourceTags, Set<Long> expectedTagIds) {
-        return expectedTagIds.isEmpty() || hasAllTags(sourceTags, expectedTagIds);
-    }
-
-    private boolean hasAllTags(Collection<Tag> sourceTags, Set<Long> expectedTagIds) {
-        Set<Long> sourceTagIds = sourceTags.stream()
-                .filter(Objects::nonNull)
-                .map(Tag::getId)
-                .filter(Objects::nonNull)
-                .collect(java.util.stream.Collectors.toSet());
-        return sourceTagIds.containsAll(expectedTagIds);
-    }
-
-    private String renderTags(Collection<Tag> tags) {
-        StringBuilder renderedTags = new StringBuilder();
-        for (Tag tag : tags) {
-            if (tag != null) {
-                renderedTags.append("<span style=\"background-color: ")
-                        .append(tag.getColor())
-                        .append("\" class=\"badge\">")
-                        .append(tag.getName())
-                        .append("</span> ");
-            }
-        }
-        return renderedTags.toString();
     }
 
 }

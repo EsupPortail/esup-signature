@@ -1,6 +1,5 @@
 package org.esupportail.esupsignature.service;
 
-import jakarta.annotation.Resource;
 import org.esupportail.esupsignature.config.GlobalProperties;
 import org.esupportail.esupsignature.dto.page.user.share.UserShareViewDto;
 import org.esupportail.esupsignature.dto.projection.jpa.UserProjectionDto;
@@ -11,42 +10,67 @@ import org.esupportail.esupsignature.repository.DataRepository;
 import org.esupportail.esupsignature.repository.FormRepository;
 import org.esupportail.esupsignature.repository.UserShareRepository;
 import org.esupportail.esupsignature.repository.WorkflowRepository;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.springframework.context.MessageSource;
+import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.*;
 
 @Service
 public class UserShareService {
 
-    private static final Logger logger = LoggerFactory.getLogger(UserShareService.class);
+    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter
+            .ofPattern("uuuu-MM-dd'T'HH:mm").withResolverStyle(ResolverStyle.STRICT);
 
     private final GlobalProperties globalProperties;
+    private final UserShareRepository userShareRepository;
+    private final FormRepository formRepository;
+    private final DataRepository dataRepository;
+    private final UserService userService;
+    private final MessageSource messageSource;
+    private final WorkflowRepository workflowRepository;
 
-    @Resource
-    private UserService userService;
-
-    @Resource
-    private UserShareRepository userShareRepository;
-
-    private static final String DATE_PATTERN = "yyyy-MM-dd'T'HH:mm";
-
-    @Resource
-    private FormRepository formRepository;
-
-    @Resource
-    private WorkflowRepository workflowRepository;
-
-    @Resource
-    private DataRepository dataRepository;
-
-    public UserShareService(GlobalProperties globalProperties) {
+    public UserShareService(GlobalProperties globalProperties,
+                            UserShareRepository userShareRepository,
+                            FormRepository formRepository,
+                            DataRepository dataRepository,
+                            UserService userService, MessageSource messageSource, WorkflowRepository workflowRepository) {
         this.globalProperties = globalProperties;
+        this.userShareRepository = userShareRepository;
+        this.formRepository = formRepository;
+        this.dataRepository = dataRepository;
+        this.userService = userService;
+        this.messageSource = messageSource;
+        this.workflowRepository = workflowRepository;
+    }
+
+    private Date parseDate(String value) {
+        if (!StringUtils.hasText(value)) {
+            return null;
+        }
+        try {
+            return Date.from(LocalDateTime.parse(value, DATE_FORMATTER).atZone(ZoneId.systemDefault()).toInstant());
+        } catch (DateTimeParseException e) {
+            throw new EsupSignatureUserException(message("usershare.error.invalidDates"));
+        }
+    }
+
+    private void validateDates(Date beginDate, Date endDate) {
+        if (beginDate != null && endDate != null && !beginDate.before(endDate)) {
+            throw new EsupSignatureUserException(message("usershare.error.invalidDates"));
+        }
+    }
+
+    private String message(String key) {
+        return messageSource.getMessage(key, null, LocaleContextHolder.getLocale());
     }
 
     @Transactional
@@ -68,8 +92,10 @@ public class UserShareService {
         return userShareRepository.findByWorkflowId(id);
     }
 
-    public void createUserShare(Boolean signWithOwnSign, Boolean forceTransmitEmails, List<Long> formsIds, List<Long> workflowsIds, String[] types, List<User> userEmails, Date beginDate, Date endDate, User user) throws EsupSignatureUserException {
+    public void createUserShare(Boolean signWithOwnSign, Boolean forceTransmitEmails, List<Long> formsIds, List<Long> workflowsIds, String[] types, List<User> userEmails, Date beginDate, Date endDate, User user, boolean includePreviousSignBooks) throws EsupSignatureUserException {
+        validateDates(beginDate, endDate);
         UserShare userShare = new UserShare();
+        userShare.setIncludePreviousSignBooks(includePreviousSignBooks);
         userShare.setUser(user);
         if(globalProperties.getShareMode() > 2) {
             userShare.setSignWithOwnSign(signWithOwnSign);
@@ -113,28 +139,27 @@ public class UserShareService {
         userShareRepository.save(userShare);
     }
 
-    public void addUserShare(User authUser, Boolean signWithOwnSign, Boolean forceTransmitEmails, Long[] form, Long[] workflow, String[] types, String[] userEmails, String beginDate, String endDate) throws EsupSignatureUserException {
+    public void addUserShare(User authUser, Boolean signWithOwnSign, Boolean forceTransmitEmails, Long[] form, Long[] workflow, String[] types, String[] userEmails, String beginDate, String endDate, boolean includePreviousSignBooks) throws EsupSignatureUserException {
         List<User> users = new ArrayList<>();
         for (String userEmail : userEmails) {
             users.add(userService.getUserByEmail(userEmail));
         }
-        Date beginDateDate = null;
-        Date endDateDate = null;
-        if (StringUtils.hasText(beginDate) && StringUtils.hasText(endDate)) {
-            try {
-                beginDateDate = new SimpleDateFormat(DATE_PATTERN).parse(beginDate);
-                endDateDate = new SimpleDateFormat(DATE_PATTERN).parse(endDate);
-            } catch (ParseException e) {
-                logger.error("error on parsing dates");
-            }
-        }
-        createUserShare(signWithOwnSign, forceTransmitEmails, Arrays.asList(form), Arrays.asList(workflow), types, users, beginDateDate, endDateDate, authUser);
+        Date beginDateDate = parseDate(beginDate);
+        Date endDateDate = parseDate(endDate);
+        createUserShare(signWithOwnSign, forceTransmitEmails, Arrays.asList(form), Arrays.asList(workflow), types, users, beginDateDate, endDateDate, authUser, includePreviousSignBooks);
     }
 
     @Transactional
-    public void updateUserShare(String authUserEppn, String[] types, String[] userEmails, String beginDate, String endDate, Long userShareId, Boolean signWithOwnSign, Boolean forceTransmitEmails) {
+    public void updateUserShare(String authUserEppn, String[] types, String[] userEmails, String beginDate, String endDate, Long userShareId, Boolean signWithOwnSign, Boolean forceTransmitEmails, boolean includePreviousSignBooks) {
         User authUser = userService.getByEppn(authUserEppn);
         UserShare userShare = getById(userShareId);
+        if (!userShare.getUser().equals(authUser)) {
+            throw new AccessDeniedException(message("usershare.error.accessDenied"));
+        }
+        Date beginDateDate = parseDate(beginDate);
+        Date endDateDate = parseDate(endDate);
+        validateDates(beginDateDate, endDateDate);
+        userShare.setIncludePreviousSignBooks(includePreviousSignBooks);
         if(globalProperties.getShareMode() > 2) {
             userShare.setSignWithOwnSign(signWithOwnSign);
         } else if(globalProperties.getShareMode() > 1) {
@@ -143,41 +168,37 @@ public class UserShareService {
             userShare.setSignWithOwnSign(true);
         }
         userShare.setForceTransmitEmails(forceTransmitEmails);
-        if(userShare.getUser().equals(authUser)) {
-            userShare.getToUsers().clear();
-            for (String userEmail : userEmails) {
-                userShare.getToUsers().add(userService.getUserByEmail(userEmail));
-            }
-            userShare.getShareTypes().clear();
-            List<ShareType> authorizedShareTypes = new ArrayList<>();
-            if(userShare.getWorkflow() != null) {
-                authorizedShareTypes.addAll(userShare.getWorkflow().getAuthorizedShareTypes());
-            }
-            if(userShare.getForm() != null ) {
-                authorizedShareTypes.addAll(userShare.getForm().getAuthorizedShareTypes());
-            }
-            if(userShare.getAllSignRequests()) {
-                authorizedShareTypes.addAll(Arrays.asList(ShareType.values()));
-            }
-            for(String type : types) {
-                if(authorizedShareTypes.contains(ShareType.valueOf(type))) {
-                    userShare.getShareTypes().add(ShareType.valueOf(type));
-                }
-            }
-            if (StringUtils.hasText(beginDate) && StringUtils.hasText(endDate)) {
-                try {
-                    userShare.setBeginDate(new SimpleDateFormat(DATE_PATTERN).parse(beginDate));
-                    userShare.setEndDate(new SimpleDateFormat(DATE_PATTERN).parse(endDate));
-                } catch (ParseException e) {
-                    logger.error("error on parsing dates");
-                }
+        userShare.getToUsers().clear();
+        for (String userEmail : userEmails) {
+            userShare.getToUsers().add(userService.getUserByEmail(userEmail));
+        }
+        userShare.getShareTypes().clear();
+        List<ShareType> authorizedShareTypes = new ArrayList<>();
+        if(userShare.getWorkflow() != null) {
+            authorizedShareTypes.addAll(userShare.getWorkflow().getAuthorizedShareTypes());
+        }
+        if(userShare.getForm() != null ) {
+            authorizedShareTypes.addAll(userShare.getForm().getAuthorizedShareTypes());
+        }
+        if(userShare.getAllSignRequests()) {
+            authorizedShareTypes.addAll(Arrays.asList(ShareType.values()));
+        }
+        for(String type : types) {
+            if(authorizedShareTypes.contains(ShareType.valueOf(type))) {
+                userShare.getShareTypes().add(ShareType.valueOf(type));
             }
         }
+        userShare.setBeginDate(beginDateDate);
+        userShare.setEndDate(endDateDate);
     }
 
     @Transactional
     public Boolean checkShareForSignRequest(String fromUserEppn, String toUserEppn, SignBook signbook, ShareType shareType) {
-        List<UserShare> userShares = userShareRepository.findByUserEppnAndToUsersEppnInAndAllSignRequestsIsTrueAndShareTypesContains(fromUserEppn, Collections.singletonList(toUserEppn), shareType);
+        return !getApplicableShares(fromUserEppn, toUserEppn, signbook, shareType).isEmpty();
+    }
+
+    private List<UserShare> getApplicableShares(String fromUserEppn, String toUserEppn, SignBook signbook, ShareType shareType) {
+        List<UserShare> userShares = new ArrayList<>(userShareRepository.findByUserEppnAndToUsersEppnInAndAllSignRequestsIsTrueAndShareTypesContains(fromUserEppn, Collections.singletonList(toUserEppn), shareType));
         if (signbook.getLiveWorkflow().getWorkflow() != null) {
             userShares.addAll(userShareRepository.findByUserEppnAndToUsersEppnInAndWorkflowAndShareTypesContains(fromUserEppn, Collections.singletonList(toUserEppn), signbook.getLiveWorkflow().getWorkflow(), shareType));
             List<Form> forms = formRepository.findByWorkflowIdEquals(signbook.getLiveWorkflow().getWorkflow().getId());
@@ -189,12 +210,36 @@ public class UserShareService {
         if(data != null && data.getForm() != null) {
             userShares.addAll(userShareRepository.findByUserEppnAndToUsersEppnInAndFormAndShareTypesContains(fromUserEppn, Collections.singletonList(toUserEppn), data.getForm(), shareType));
         }
-        for (UserShare userShare : userShares) {
-            if (checkUserShareDate(userShare) && checkUserShareDate(userShare, signbook.getCreateDate())) {
-                return true;
+        return userShares.stream().filter(userShare -> checkUserShareDate(userShare)
+                && (userShare.getIncludePreviousSignBooks() || checkUserShareDate(userShare, signbook.getCreateDate())))
+                .distinct().toList();
+    }
+
+    @Transactional(readOnly = true)
+    public UserShare getSigningShare(String fromUserEppn, String toUserEppn, SignBook signBook, Long userShareId) {
+        List<UserShare> userShares = getApplicableShares(fromUserEppn, toUserEppn, signBook, ShareType.sign);
+        if (userShareId != null) {
+            for (UserShare userShare : userShares) {
+                if (userShareId.equals(userShare.getId())) {
+                    return userShare;
+                }
             }
         }
-        return false;
+        // A session may refer to another scope; only applicable shares may determine the signer.
+        if (!userShares.isEmpty()) {
+            boolean signWithOwnSign = Boolean.TRUE.equals(userShares.get(0).getSignWithOwnSign());
+            if (userShares.stream().allMatch(userShare -> Boolean.TRUE.equals(userShare.getSignWithOwnSign()) == signWithOwnSign)) {
+                return userShares.get(0);
+            }
+        }
+        throw new AccessDeniedException(message("usershare.error.signingShare"));
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isActiveShare(Long id, String fromUserEppn, String toUserEppn) {
+        return userShareRepository.findById(id).filter(userShare -> userShare.getUser().getEppn().equals(fromUserEppn)
+                && userShare.getToUsers().stream().anyMatch(user -> toUserEppn.equals(user.getEppn()))
+                && checkUserShareDate(userShare)).isPresent();
     }
 
     public Boolean isOneShareActive(String fromUserEppn, String toUserEppn) {
@@ -212,11 +257,9 @@ public class UserShareService {
             return true;
         }
         List<UserShare> userShares = getUserShares(fromUserEppn, Collections.singletonList(toUserEppn), shareType);
-        if(shareType.equals(ShareType.sign) && !userShares.isEmpty()) {
-            return true;
-        }
         for(UserShare userShare : userShares) {
-            if(userShare.getForm().equals(form) && checkUserShareDate(userShare)) {
+            if(checkUserShareDate(userShare) && (Boolean.TRUE.equals(userShare.getAllSignRequests())
+                    || (userShare.getForm() != null && userShare.getForm().equals(form)))) {
                 return true;
             }
         }
@@ -228,11 +271,9 @@ public class UserShareService {
             return true;
         }
         List<UserShare> userShares = getUserShares(fromUserEppn, Collections.singletonList(toUserEppn), shareType);
-        if(shareType.equals(ShareType.sign) && !userShares.isEmpty()) {
-            return true;
-        }
         for(UserShare userShare : userShares) {
-            if(userShare.getWorkflow().equals(workflow) && checkUserShareDate(userShare)) {
+            if(checkUserShareDate(userShare) && (Boolean.TRUE.equals(userShare.getAllSignRequests())
+                    || (userShare.getWorkflow() != null && userShare.getWorkflow().equals(workflow)))) {
                 return true;
             }
         }
@@ -244,10 +285,7 @@ public class UserShareService {
             return true;
         }
         List<UserShare> userShares = getUserShares(fromUserEppn, Collections.singletonList(toUserEppn), shareType);
-        if(!userShares.isEmpty()) {
-            return true;
-        }
-        return false;
+        return userShares.stream().anyMatch(this::checkUserShareDate);
     }
 
     public List<UserShare> getUserShares(String fromUserEppn, List<String> toUsers, ShareType shareType) {
@@ -256,7 +294,7 @@ public class UserShareService {
 
     public Boolean checkUserShareDate(UserShare userShare, Date checkDate) {
         if((userShare.getBeginDate() == null
-                || checkDate.after(userShare.getBeginDate()))
+                || !checkDate.before(userShare.getBeginDate()))
                 && (userShare.getEndDate() == null
                 || checkDate.before(userShare.getEndDate()))) {
             return true;
@@ -290,26 +328,13 @@ public class UserShareService {
         return userShareRepository.findById(id).orElseThrow();
     }
 
-    @Transactional(readOnly = true)
-    public String resolveSignatureUserEppn(String userEppn, String authUserEppn, Long userShareId) {
-        if (userShareId == null) {
-            return userEppn;
-        }
-        UserShare userShare = getById(userShareId);
-        if (userShare.getUser() != null
-                && Objects.equals(userShare.getUser().getEppn(), userEppn)
-                && Boolean.TRUE.equals(userShare.getSignWithOwnSign())) {
-            return authUserEppn;
-        }
-        return userEppn;
-    }
-
     private UserShareViewDto toViewDto(UserShare userShare) {
         UserShareViewDto dto = new UserShareViewDto();
         dto.setId(userShare.getId());
         dto.setUserEppn(userShare.getUser().getEppn());
         dto.setSignWithOwnSign(userShare.getSignWithOwnSign());
         dto.setForceTransmitEmails(userShare.getForceTransmitEmails());
+        dto.setIncludePreviousSignBooks(userShare.getIncludePreviousSignBooks());
         dto.setForm(toFormRefDto(userShare.getForm()));
         dto.setWorkflow(toWorkflowRefDto(userShare.getWorkflow()));
         dto.setAllSignRequests(userShare.getAllSignRequests());

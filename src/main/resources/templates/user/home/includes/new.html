@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<!--/*@thymesVar id="workflow" type="org.esupportail.esupsignature.entity.Workflow"*/-->
+<!--/*@thymesVar id="forms" type="java.util.List<org.esupportail.esupsignature.entity.Form>"*/-->
+<div id="es-id-new-fragment" th:fragment="new" class="clear" th:with="isUserOnSu = ${userEppn != authUserEppn}">
+    <script type="module" th:src="'/js/modules/bootstrap/NewFragmentBootstrap.js?version=' + ${versionApp}"></script>
+    <div class="card border-0 w-100 h-100">
+        <div class="card-body">
+            <div id="es-id-new-scroll" class="text-nowrap text-wrap">
+                <div id="es-id-new-container">
+                    <div th:replace="~{user/home/includes/new-tools :: new-tools}"></div>
+                    <div id="newWorkflow" class="">
+                        <hr>
+                        <div th:replace="~{user/home/includes/new-workflow :: new-workflow}"></div>
+                    </div>
+                    <div  id="newForm">
+                        <hr>
+                        <div th:replace="~{user/home/includes/new-form :: new-form}"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</html>

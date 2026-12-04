@@ -7,7 +7,6 @@ import eu.europa.esig.dss.token.Pkcs12SignatureToken;
 import eu.europa.esig.dss.token.SignatureTokenConnection;
 import eu.europa.esig.dss.validation.CertificateValidator;
 import eu.europa.esig.dss.validation.reports.CertificateReports;
-import jakarta.annotation.Resource;
 import org.esupportail.esupsignature.entity.User;
 import org.esupportail.esupsignature.exception.EsupSignatureKeystoreException;
 import org.slf4j.Logger;
@@ -27,13 +26,13 @@ public class UserKeystoreService {
 	private static final Logger logger = LoggerFactory.getLogger(UserKeystoreService.class);
 
 	private final CertificateVerifier certificateVerifier;
+	private final UserService userService;
 
-	public UserKeystoreService(CertificateVerifier certificateVerifier) {
+	public UserKeystoreService(CertificateVerifier certificateVerifier, UserService userService) {
 		this.certificateVerifier = certificateVerifier;
+		this.userService = userService;
 	}
 
-	@Resource
-	private UserService userService;
 	
 	public Pkcs12SignatureToken getPkcs12Token(InputStream keyStoreFile, String password) throws EsupSignatureKeystoreException {
 		try {

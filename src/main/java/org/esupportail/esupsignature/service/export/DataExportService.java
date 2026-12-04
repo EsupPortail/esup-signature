@@ -1,6 +1,5 @@
 package org.esupportail.esupsignature.service.export;
 
-import jakarta.annotation.Resource;
 import org.esupportail.esupsignature.entity.*;
 import org.esupportail.esupsignature.entity.enums.ActionType;
 import org.esupportail.esupsignature.entity.enums.SignRequestStatus;
@@ -17,31 +16,44 @@ import org.springframework.transaction.annotation.Transactional;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.*;
-import java.util.stream.Collectors;
 
 @Service
 public class DataExportService {
 
     private static final Logger logger = LoggerFactory.getLogger(DataExportService.class);
 
-    @Resource
-    private DataRepository dataRepository;
+    private final DataRepository dataRepository;
+    private final FormRepository formRepository;
+    private final SignRequestService signRequestService;
+    private final DataService dataService;
+    private final WebUtilsService webUtilsService;
 
-    @Resource
-    private SignRequestService signRequestService;
-
-    @Resource
-    private DataService dataService;
-
-    @Resource
-    private FormRepository formRepository;
-
-    @Resource
-    private WebUtilsService webUtilsService;
+    public DataExportService(DataRepository dataRepository, FormRepository formRepository,
+                             SignRequestService signRequestService, DataService dataService,
+                             WebUtilsService webUtilsService) {
+        this.dataRepository = dataRepository;
+        this.formRepository = formRepository;
+        this.signRequestService = signRequestService;
+        this.dataService = dataService;
+        this.webUtilsService = webUtilsService;
+    }
 
     @Transactional(readOnly = true)
     public InputStream getCsvDatasFromForms(List<Workflow> workflows) throws IOException {
         return webUtilsService.mapListToCSV(getDatasToExport(workflows));
+    }
+
+    @Transactional(readOnly = true)
+    public InputStream getCsvDatasFromFormVersions(List<Form> forms) throws IOException {
+        return webUtilsService.mapListToCSV(getDatasFromFormVersions(forms));
+    }
+
+    private List<Map<String, String>> getDatasFromFormVersions(List<Form> forms) {
+        List<Map<String, String>> rows = new ArrayList<>();
+        for (Form form : forms) {
+            rows.addAll(getDatasToExport(form));
+        }
+        return rows;
     }
 
     @Transactional(readOnly = true)
@@ -63,7 +75,7 @@ public class DataExportService {
         List<Form> forms = formRepository.findFormByNameAndDeletedIsNullOrDeletedIsFalse(name);
         if (!forms.isEmpty()) {
             try {
-                return getDatasToExport(forms.stream().map(Form::getWorkflow).collect(Collectors.toList()));
+                return getDatasFromFormVersions(forms);
             } catch (Exception e) {
                 logger.error("get file error", e);
             }
@@ -112,7 +124,12 @@ public class DataExportService {
 
     private LinkedHashMap<String, String> getToExportDatas(Data data, SignBook signBook) {
         LinkedHashMap<String, String> toExportDatas = new LinkedHashMap<>();
-        SignRequest firstSignRequest = signBook != null && !signBook.getSignRequests().isEmpty() ? signBook.getSignRequests().get(0) : null;
+        SignRequest firstSignRequest;
+        if (signBook != null && !signBook.getSignRequests().isEmpty()) {
+            firstSignRequest = signBook.getSignRequests().get(0);
+        } else {
+            firstSignRequest = null;
+        }
         if(signBook != null) {
             toExportDatas.put("sign_request_id", firstSignRequest != null ? firstSignRequest.getId().toString() : "");
             toExportDatas.put("sign_request_attachements_size", firstSignRequest != null ? String.valueOf(firstSignRequest.getAttachments().size()) : "");
@@ -131,31 +148,28 @@ public class DataExportService {
         if(firstSignRequest != null) {
             recipientHasSigned = Optional.ofNullable(firstSignRequest.getRecipientHasSigned()).orElse(Collections.emptyMap());
         }
-        if(signBook != null) {
-            if (!recipientHasSigned.isEmpty() && (signBook.getStatus().equals(SignRequestStatus.completed) || signBook.getStatus().equals(SignRequestStatus.exported))) {
-                Optional<Action> lastActionHero = recipientHasSigned.values().stream().filter(action -> !action.getActionType().equals(ActionType.none)).findFirst();
-                if (lastActionHero.isPresent()) {
-                    toExportDatas.put("form_completed_date", lastActionHero.get().getDate().toString());
-                    toExportDatas.put("form_completed_by", recipientHasSigned.entrySet().stream()
-                            .filter(entry -> lastActionHero.get().equals(entry.getValue()))
-                            .map(Map.Entry::getKey)
-                            .map(Recipient::getUser)
-                            .filter(Objects::nonNull)
-                            .map(User::getEppn)
-                            .findFirst()
-                            .orElse(""));
-                } else {
-                    toExportDatas.put("form_completed_date", "");
-                    toExportDatas.put("form_completed_by", "");
-                }
-            } else {
-                toExportDatas.put("form_completed_date", "");
-                toExportDatas.put("form_completed_by", "");
+        String completedDate = "";
+        String completedBy = "";
+        if (signBook != null && (SignRequestStatus.completed.equals(signBook.getStatus())
+                || SignRequestStatus.exported.equals(signBook.getStatus())
+                || SignRequestStatus.archived.equals(signBook.getStatus())
+                || SignRequestStatus.cleaned.equals(signBook.getStatus()))) {
+            if (signBook.getEndDate() != null) {
+                completedDate = signBook.getEndDate().toString();
             }
-        } else {
-            toExportDatas.put("form_completed_date", "");
-            toExportDatas.put("form_completed_by", "");
+            completedBy = signBook.getSignRequests().stream()
+                    .map(SignRequest::getRecipientHasSigned)
+                    .filter(Objects::nonNull)
+                    .flatMap(actions -> actions.entrySet().stream())
+                    .filter(entry -> isDatedAction(entry.getValue()) && entry.getValue().getActionType() != ActionType.refused)
+                    .max(Comparator.comparing(entry -> entry.getValue().getDate()))
+                    .map(Map.Entry::getKey)
+                    .map(Recipient::getUser)
+                    .map(User::getEppn)
+                    .orElse("");
         }
+        toExportDatas.put("form_completed_date", completedDate);
+        toExportDatas.put("form_completed_by", completedBy);
         for(Field field : data.getForm().getFields()) {
             toExportDatas.put("form_data_" + field.getName(), data.getDatas().get(field.getName()));
         }
@@ -168,15 +182,24 @@ public class DataExportService {
                 toExportDatas.put("current_step_description", "");
             }
             int step = 1;
-            List<Map.Entry<Recipient, Action>> actionsList = recipientHasSigned.entrySet().stream().filter(recipientActionEntry -> !recipientActionEntry.getValue().getActionType().equals(ActionType.none) && recipientActionEntry.getValue().getDate() != null).sorted(Comparator.comparing(o -> o.getValue().getDate())).toList();
+            List<Map.Entry<Recipient, Action>> actionsList = recipientHasSigned.entrySet().stream().filter(entry -> isDatedAction(entry.getValue())).sorted(Comparator.comparing(o -> o.getValue().getDate())).toList();
             for (Map.Entry<Recipient, Action> actions : actionsList) {
-                toExportDatas.put("sign_step_" + step + "_user_eppn", actions.getKey().getUser().getEppn());
+                String recipientEppn = "";
+                if (actions.getKey() != null && actions.getKey().getUser() != null) {
+                    recipientEppn = actions.getKey().getUser().getEppn();
+                }
+                toExportDatas.put("sign_step_" + step + "_user_eppn", recipientEppn);
                 toExportDatas.put("sign_step_" + step + "_type", actions.getValue().getActionType().name());
                 toExportDatas.put("sign_step_" + step + "_date", actions.getValue().getDate().toString());
                 step++;
             }
         }
         return toExportDatas;
+    }
+
+    private boolean isDatedAction(Action action) {
+        return action != null && action.getDate() != null && action.getActionType() != null
+                && action.getActionType() != ActionType.none;
     }
 
 }

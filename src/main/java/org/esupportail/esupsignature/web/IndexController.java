@@ -17,6 +17,9 @@
  */
 package org.esupportail.esupsignature.web;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -27,6 +30,7 @@ import org.esupportail.esupsignature.dto.ui.global.UiMessageDto;
 import org.esupportail.esupsignature.entity.SignRequest;
 import org.esupportail.esupsignature.entity.User;
 import org.esupportail.esupsignature.service.SignRequestService;
+import org.esupportail.esupsignature.service.RgaaAuditService;
 import org.esupportail.esupsignature.service.UserService;
 import org.esupportail.esupsignature.service.ldap.LdapPersonLightService;
 import org.esupportail.esupsignature.service.ldap.entry.PersonLightLdap;
@@ -38,6 +42,8 @@ import org.esupportail.esupsignature.service.security.oauth.OidcUserSecurityServ
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.info.BuildProperties;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
@@ -49,7 +55,9 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.net.URI;
+import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 @RequestMapping("/")
@@ -70,8 +78,11 @@ public class IndexController {
 	private final UserService userService;
 	private final SignRequestService signRequestService;
 	private final LdapPersonLightService ldapPersonLightService;
+	private final ObjectMapper objectMapper;
+	private final BuildProperties buildProperties;
+	private final RgaaAuditService rgaaAuditService;
 
-	public IndexController(GlobalProperties globalProperties, PreAuthorizeService preAuthorizeService, List<SecurityService> securityServices, UserService userService, SignRequestService signRequestService, @Autowired(required = false) LdapPersonLightService ldapPersonLightService, OidcUserSecurityServiceResolver oidcUserSecurityServiceResolver) {
+	public IndexController(GlobalProperties globalProperties, PreAuthorizeService preAuthorizeService, List<SecurityService> securityServices, UserService userService, SignRequestService signRequestService, @Autowired(required = false) LdapPersonLightService ldapPersonLightService, OidcUserSecurityServiceResolver oidcUserSecurityServiceResolver, ObjectMapper objectMapper, @Autowired(required = false) BuildProperties buildProperties, RgaaAuditService rgaaAuditService) {
 		this.globalProperties = globalProperties;
         this.preAuthorizeService = preAuthorizeService;
         this.securityServices = securityServices;
@@ -79,6 +90,9 @@ public class IndexController {
         this.userService = userService;
         this.signRequestService = signRequestService;
         this.ldapPersonLightService = ldapPersonLightService;
+        this.objectMapper = objectMapper;
+        this.buildProperties = buildProperties;
+        this.rgaaAuditService = rgaaAuditService;
 	}
 
 	@GetMapping
@@ -102,6 +116,7 @@ public class IndexController {
 				logger.trace("auth user : " + auth.getName());
 				List<SecurityService> loginSecurityServices = getLoginSecurityServices();
 				model.addAttribute("securityServices", loginSecurityServices);
+				model.addAttribute("userDocumentationUrl", globalProperties.getUserDocumentationUrl());
 				model.addAttribute("globalProperties", UiGlobalPropertiesDto.fromGlobalProperties(globalProperties));
 				if(StringUtils.hasText(savedQueryString)) {
 					model.addAttribute("redirect", savedQueryString);
@@ -278,14 +293,66 @@ public class IndexController {
         httpServletResponse.addCookie(cookie);
     }
 
+    @GetMapping("/plan-du-site")
+    public String siteMap() {
+        return "site-map";
+    }
+
     @GetMapping("/rgpd")
     public String rgpd() {
         return "rgpd";
     }
 
     @GetMapping("/rgaa")
-    public String rgaa() {
+    public String rgaa(Model model) {
+        addRgaaReport(model, "rgaaAudit", "audit-summary.json");
+        addRgaaAssessment(model);
         return "rgaa";
+    }
+
+    @GetMapping("/rgaa/rapport")
+    public String rgaaReport(Model model) {
+        addRgaaReport(model, "rgaaReport", "audit-details.json");
+        addRgaaAssessment(model);
+        return "rgaa-report";
+    }
+
+    private void addRgaaAssessment(Model model) {
+        if (rgaaAuditService != null && !Boolean.TRUE.equals(model.getAttribute("rgaaAssessmentUnavailable"))) {
+            try {
+                model.addAttribute("rgaaAssessment", objectMapper.convertValue(rgaaAuditService.assessment(),
+                        new TypeReference<Map<String, Object>>() {}));
+            } catch (IOException | IllegalArgumentException e) {
+                model.addAttribute("rgaaAssessmentUnavailable", true);
+                logger.warn("rgaa.assessment", e);
+            }
+        }
+    }
+
+    private void addRgaaReport(Model model, String attribute, String filename) {
+        String version = null;
+        if (buildProperties != null) {
+            version = buildProperties.get("rgaa.version");
+        }
+        model.addAttribute("rgaaVersion", version);
+        try {
+            JsonNode report = rgaaAuditService.automaticReport();
+            if (report != null && !report.isEmpty() && StringUtils.hasText(version)
+                    && version.equals(report.path("rgaaVersion").asText())) {
+                com.fasterxml.jackson.databind.node.ObjectNode detailed = report.deepCopy();
+                detailed.set("findings", rgaaAuditService.findings(report));
+                JsonNode content = detailed;
+                if ("audit-summary.json".equals(filename)) {
+                    content = rgaaAuditService.publicSummary();
+                }
+                model.addAttribute(attribute, objectMapper.convertValue(content, new TypeReference<Map<String, Object>>() {}));
+            } else if (new ClassPathResource("accessibility/audit-details.json").exists()) {
+                model.addAttribute("rgaaReportOutdated", true);
+            }
+        } catch (IOException e) {
+            model.addAttribute("rgaaAssessmentUnavailable", true);
+            logger.warn("accessibility/{}", filename, e);
+        }
     }
 
 	@RequestMapping(value={"/robots.txt", "/robot.txt"}, produces = "text/plain")

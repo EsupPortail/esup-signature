@@ -4,34 +4,54 @@ import {attachDirtyIndicator} from "../DirtyIndicator.js?version=@version@";
 
 export class FormFieldsUi {
 
-    constructor(domain, formId, prefillTypes) {
+    constructor(domain, formId, prefillTypes, messages = {}) {
         console.info("Starting Form UI for " + formId);
         this.notificationCenter = new NotificationCenter();
         this.formId = formId;
-        this.btnSaveFields = $('#saveButton');
+        this.btnSaveFields = document.getElementById('es-id-save-button');
         this.dirtyIndicator = null;
         this.prefillTypes = prefillTypes;
+        this.messages = messages;
         this.domain = domain;
         this.initListeners();
     }
 
     initListeners() {
-        this.btnSaveFields.on('click', () => this.saveFields());
+        this.btnSaveFields?.addEventListener('click', () => this.saveFields());
         this.initDirtyIndicator();
-        let self = this;
-        $('[id^="valueServiceName_"]').each(function (){
-            $(this).on('change', e => self.updateTypes(e));
+        document.querySelectorAll('[id^="valueServiceName_"]').forEach(select => {
+            const id = select.id.split('_')[1];
+            select.addEventListener('change', event => {
+                this.updateTypes(event);
+                this.updateAttributeSuggestions(id);
+            });
+            document.getElementById('valueType_' + id).addEventListener('change', () => this.updateAttributeSuggestions(id));
+            document.getElementById('es-value-return-' + id).addEventListener('input', () => this.updateAttributeSuggestions(id));
+            this.updateAttributeSuggestions(id);
         });
+        document.querySelectorAll('[id^="prefillCheckbox_"], [id^="searchCheckbox_"]').forEach(input => {
+            input.addEventListener('click', event => this.toggleSelect(event));
+        });
+        document.getElementById('es-id-multipart-model')?.addEventListener('change', () => {
+            document.getElementById('submitModel')?.classList.remove('d-none');
+        });
+    }
 
-        $('[id^="prefillCheckbox_"]').each(function (){
-            $(this).on('click', e => self.toggleSelect(e));
+    updateAttributeSuggestions(id) {
+        const input = document.getElementById('es-value-return-' + id);
+        const datalist = document.getElementById('es-value-return-suggestions-' + id);
+        const service = document.getElementById('valueServiceName_' + id).value;
+        const type = document.getElementById('valueType_' + id).value.split(';').pop();
+        const prefix = input.value.substring(0, input.value.lastIndexOf(';') + 1);
+        const options = [];
+        document.getElementById('es-field-attribute-suggestions').querySelectorAll('option').forEach(option => {
+            if (option.dataset.service === service + ':' + type) {
+                const suggestion = document.createElement('option');
+                suggestion.value = prefix + option.value;
+                options.push(suggestion);
+            }
         });
-        $('[id^="searchCheckbox_"]').each(function (){
-            $(this).on('click', e => self.toggleSelect(e));
-        });
-        $("#multipartModel").on('change', function () {
-            $("#submitModel").removeClass("d-none");
-        });
+        datalist.replaceChildren(...options);
     }
 
     initDirtyIndicator() {
@@ -39,8 +59,8 @@ export class FormFieldsUi {
             return;
         }
 
-        const formContainer = document.querySelector('.table-fix-head');
-        const saveButton = document.getElementById('saveButton');
+        const formContainer = document.getElementById('es-id-form-fields-container');
+        const saveButton = document.getElementById('es-id-save-button');
 
         if (!formContainer || !saveButton) {
             return;
@@ -53,10 +73,10 @@ export class FormFieldsUi {
     }
 
     toggleSelect(e) {
-        let id = $(e.target).attr("id").split("_")[1];
-        let valueServiceSlim = $("#valueServiceName_" + id)[0].slim;
-        let valueTypeSlim = $("#valueType_" + id)[0].slim;
-        if(!$("#prefillCheckbox_" + id).is(':checked') && !$("#searchCheckbox_" + id).is(':checked')) {
+        let id = e.target.id.split("_")[1];
+        let valueServiceSlim = document.getElementById("valueServiceName_" + id).slim;
+        let valueTypeSlim = document.getElementById("valueType_" + id).slim;
+        if(!document.getElementById("prefillCheckbox_" + id).checked && !document.getElementById("searchCheckbox_" + id).checked) {
             valueServiceSlim.setSelected();
             valueServiceSlim.disable();
             valueTypeSlim.setSelected();
@@ -69,11 +89,11 @@ export class FormFieldsUi {
 
     updateTypes(e) {
         console.info('update types');
-        let selectedValue = $(e.target).find(":selected").attr("value");
+        let selectedValue = e.target.selectedOptions[0]?.getAttribute('value');
         for(let i = 0; i < Object.keys(this.prefillTypes).length; i++) {
             if(selectedValue === Object.keys(this.prefillTypes)[i]) {
-                let id =$(e.target).attr("id").split("_")[1];
-                let slim = $("#valueType_" + id)[0].slim;
+                let id = e.target.id.split("_")[1];
+                let slim = document.getElementById("valueType_" + id).slim;
                 console.log(slim);
                 let typeValues = [];
                 for(let j = 0; j < Object.entries(this.prefillTypes)[i][1].length; j++) {
@@ -94,7 +114,7 @@ export class FormFieldsUi {
         let fd = new FormData(form);
 
         return {
-            id: Number($(form).attr('id')),
+            id: Number(form.id),
             description: fd.get('description') || '',
             fieldType: fd.get('fieldType') || 'text',
             required: fd.has('required'),
@@ -113,18 +133,13 @@ export class FormFieldsUi {
     }
 
     async saveFields() {
-        let message = new Message();
-        message.type = "info";
-        message.text = "Enregistrement en cours";
-        message.object = null;
-
-        let forms = $('form[name^="field-update"]').toArray();
+        let forms = Array.from(document.querySelectorAll('form[name^="field-update"]'));
         let payload = forms.map(form => this.serializeFieldForm(form));
         let csrfToken = document.querySelector('meta[name="_csrf"]')?.getAttribute('content') || '';
         let csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.getAttribute('content') || 'X-CSRF-TOKEN';
 
-        this.btnSaveFields.addClass('disabled');
-        this.btnSaveFields.attr('aria-disabled', 'true');
+        this.btnSaveFields.classList.add('disabled');
+        this.btnSaveFields.setAttribute('aria-disabled', 'true');
 
         try {
             let response = await fetch(`/${this.domain}/forms/${this.formId}/fields/update-all`, {
@@ -143,7 +158,7 @@ export class FormFieldsUi {
 
             let successMessage = new Message();
             successMessage.type = "success";
-            successMessage.text = "Modifications enregistrées";
+            successMessage.text = this.messages.saveSuccess;
             successMessage.object = null;
             this.notificationCenter.launch(successMessage);
             this.dirtyIndicator?.markClean();
@@ -151,12 +166,12 @@ export class FormFieldsUi {
             console.error('save fields error', error);
             let errorMessage = new Message();
             errorMessage.type = "error";
-            errorMessage.text = "Problème lors de l'enregistrement";
+            errorMessage.text = this.messages.saveError;
             errorMessage.object = null;
             this.notificationCenter.launch(errorMessage);
         } finally {
-            this.btnSaveFields.removeClass('disabled');
-            this.btnSaveFields.removeAttr('aria-disabled');
+            this.btnSaveFields.classList.remove('disabled');
+            this.btnSaveFields.removeAttribute('aria-disabled');
         }
     }
 }

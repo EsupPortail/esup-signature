@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" lang="fr">
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
 <!--/*@thymesVar id="signBook" type="org.esupportail.esupsignature.dto.page.user.signbook.SignBookFullDto"*/-->
 <div th:fragment="stepscard-updatable">
     <div class="col-11 card text-bg-light border-light m-2">
@@ -8,25 +8,25 @@
         </div>
         <div class="card-body">
             <th:block th:if="${signBook.liveWorkflowSteps != null}">
-                <div class="steps-horizontal-v2 d-flex justify-content-center" style="width: 100%;">
+                <div class="es-steps-horizontal-v2 d-flex justify-content-center" style="width: 100%;">
                     <th:block th:each="liveWorkflowStep, iterator : ${signBook.liveWorkflowSteps}"
                               th:with="stepNumber=${iterator.index + 1},
                                        isCompleted=${stepNumber < signBook.liveWorkflowCurrentStepNumber},
                                        isCurrent=${stepNumber == signBook.liveWorkflowCurrentStepNumber},
                                        isPending=${signBook.status == 'pending'},
-                                       isRefused=${signBook.status == 'refused'}">
+                                       isRefused=${(signBook.status == 'refused' || signBook.status == 'expired')}">
                         <div th:id="'step-' + ${stepNumber}"
-                             th:class="'step-horizontal-v2 d-flex gap-2 align-items-start'
+                             th:class="'es-step-horizontal-v2 d-flex gap-2 align-items-start'
                                 + ${(isCompleted  || (isCurrent  && !isPending  && !isRefused)) ? ' complete' : ''}
                                 + ${(isCurrent  && isPending) ? ' active' : ''}
                                 + ${(stepNumber > signBook.liveWorkflowCurrentStepNumber) ? ' disabled' : ''}">
-                            <div class="step-horizontal-v2-icon mt-1">
+                            <div class="es-step-horizontal-v2-icon mt-1">
                                 <i th:if="${isCurrent  && isPending}" class="fi fi-rr-duration-alt" title="Etape en cours"></i>
                                 <i th:if="${stepNumber > signBook.liveWorkflowCurrentStepNumber}" class="fi fi-rr-pause" title="Etape a venir"></i>
                                 <i th:if="${isCurrent  && isRefused}" class="fi fi-rr-cross-small" title="Etape refusee"></i>
                                 <i th:if="${isCompleted  || (isCurrent  && !isPending  && !isRefused)}" class="fi fi-rr-check" title="Etape terminee"></i>
                             </div>
-                            <div class="step-horizontal-v2-content bg-white border p-1 rounded w-100">
+                            <div class="es-step-horizontal-v2-content bg-white border p-1 rounded w-100">
                                 <span th:text="'Etape ' + ${stepNumber}"></span>
                                 <table class="table table-sm table-hover table-borderless mb-1">
                                     <th:block th:each="recipient : ${liveWorkflowStep.recipients}">
@@ -35,7 +35,7 @@
                                             <td th:if="${#strings.isEmpty(recipient.user.firstname) && #strings.isEmpty(recipient.user.name)}" th:title="${recipient.user.email}" th:text="${recipient.user.email}"></td>
                                             <td th:if="${stepNumber >= signBook.liveWorkflowCurrentStepNumber  && signBook.status == 'pending'}" th:switch="${recipient.signed}">
                                                 <i title="a signe le document" th:case="true" class="fi fi-rr-check-circle text-success"></i>
-                                                <i title="En attente de signature" th:case="false" class="fi fi-rr-clock text-warning"></i>
+                                                <i th:title="#{signbook.participant.status.title.pending}" th:case="false" class="fi fi-rr-clock text-warning"></i>
                                             </td>
                                         </tr>
                                     </th:block>
@@ -44,14 +44,14 @@
                         </div>
                     </th:block>
                 </div>
-                <div class="steps-horizontal-v2 d-flex justify-content-center mt-4" style="width: 100%;">
+                <div class="es-steps-horizontal-v2 d-flex justify-content-center mt-4" style="width: 100%;">
                     <th:block th:if="${signBook.liveWorkflowTargets != null}">
                         <th:block th:each="target : ${signBook.liveWorkflowTargets}">
-                            <div class="step-horizontal-v2 d-flex gap-2 align-items-center" th:classappend="${target.targetOk} ? ' complete' : ' disabled'">
-                                <div class="step-horizontal-v2-icon">
+                            <div class="es-step-horizontal-v2 d-flex gap-2 align-items-center" th:classappend="${target.targetOk} ? ' complete' : ' disabled'">
+                                <div class="es-step-horizontal-v2-icon">
                                     <i class="fi fi-rr-file-export"></i>
                                 </div>
-                                <div class="step-horizontal-v2-content bg-light p-1 rounded">
+                                <div class="es-step-horizontal-v2-content bg-light p-1 rounded">
                                     <p class="mb-0">Export : <span th:text="${target.targetUri}"></span></p>
                                 </div>
                             </div>

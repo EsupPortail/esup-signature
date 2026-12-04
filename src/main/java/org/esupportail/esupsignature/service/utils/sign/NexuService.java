@@ -6,6 +6,7 @@ import eu.europa.esig.dss.model.InMemoryDocument;
 import eu.europa.esig.dss.model.ToBeSigned;
 import eu.europa.esig.dss.signature.AbstractSignatureParameters;
 import eu.europa.esig.dss.signature.DocumentSignatureService;
+import eu.europa.esig.dss.signature.MultipleDocumentsSignatureService;
 import eu.europa.esig.dss.spi.DSSUtils;
 import eu.europa.esig.dss.validation.reports.Reports;
 import org.esupportail.esupsignature.dss.DssUtilsService;
@@ -23,15 +24,15 @@ import org.esupportail.esupsignature.service.utils.file.FileService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Arrays;
-import java.util.Date;
-import java.util.List;
+import java.util.*;
 
 @Service
 public class NexuService {
@@ -62,19 +63,20 @@ public class NexuService {
 
 	@SuppressWarnings({ "rawtypes", "unchecked" })
 	@Transactional
-	public ToBeSigned getDataToSign(Long id, String userEppn, SignatureDocumentForm signatureDocumentForm) throws DSSException, IOException {
+	public ToBeSigned getDataToSign(Long id, String userEppn, AbstractSignatureForm signatureDocumentForm) throws DSSException, IOException {
 		SignRequest signRequest = signRequestRepository.findById(id).orElseThrow();
-		logger.info("Start getDataToSign with one document");
 		DocumentSignatureService service = signService.getDocumentSignatureService(signatureDocumentForm.getSignatureForm());
-		DSSDocument toSignDocument = dssUtilsService.toDSSDocument(signatureDocumentForm.getDocumentToSign());
 		AbstractSignatureParameters parameters = signService.getSignatureParameters(signRequest, userEppn, signatureDocumentForm);
-		ToBeSigned toBeSigned = service.getDataToSign(toSignDocument, parameters);
-		logger.info("End getDataToSign with one document");
-		return toBeSigned;
+		if (signatureDocumentForm instanceof SignatureMultipleDocumentsForm multipleDocumentsForm) {
+			MultipleDocumentsSignatureService multipleDocumentsService = (MultipleDocumentsSignatureService) service;
+			return multipleDocumentsService.getDataToSign(dssUtilsService.toDSSDocuments(multipleDocumentsForm.getDocumentsToSign()), parameters);
+		}
+		SignatureDocumentForm documentForm = (SignatureDocumentForm) signatureDocumentForm;
+		return service.getDataToSign(dssUtilsService.toDSSDocument(documentForm.getDocumentToSign()), parameters);
 	}
 
 	@Transactional
-	public void saveNexuSignature(Long id, SignatureDocumentForm abstractSignatureForm, String userEppn) throws IOException {
+	public void saveNexuSignature(Long id, AbstractSignatureForm abstractSignatureForm, String userEppn) throws IOException {
 		User user = userService.getByEppn(userEppn);
 		NexuSignature nexuSignature = new NexuSignature();
 		nexuSignature.setSignRequest(signRequestRepository.findById(id).orElseThrow());
@@ -87,7 +89,17 @@ public class NexuService {
 		nexuSignature.setDigestAlgorithm(abstractSignatureForm.getDigestAlgorithm());
 		nexuSignature.setEncryptionAlgorithm(abstractSignatureForm.getEncryptionAlgorithm());
 		nexuSignature.setSignatureLevel(abstractSignatureForm.getSignatureLevel());
-		nexuSignature.getDocumentToSign().add(documentService.createDocument(abstractSignatureForm.getDocumentToSign().getInputStream(), user, abstractSignatureForm.getDocumentToSign().getOriginalFilename(), abstractSignatureForm.getDocumentToSign().getContentType()));
+		List<? extends MultipartFile> documents;
+		if (abstractSignatureForm instanceof SignatureMultipleDocumentsForm multipleDocumentsForm) {
+			documents = multipleDocumentsForm.getDocumentsToSign();
+		} else {
+			documents = List.of(((SignatureDocumentForm) abstractSignatureForm).getDocumentToSign());
+		}
+		for (MultipartFile document : documents) {
+			try (InputStream input = document.getInputStream()) {
+				nexuSignature.getDocumentToSign().add(documentService.createDocument(input, user, document.getOriginalFilename(), document.getContentType()));
+			}
+		}
 		nexuSignatureRepository.save(nexuSignature);
     }
 
@@ -100,10 +112,12 @@ public class NexuService {
 	private AbstractSignatureForm getAbstractSignatureFormFromNexuSignature(NexuSignature nexuSignature) {
 		AbstractSignatureForm abstractSignatureForm;
 		if(nexuSignature.getDocumentToSign().size() > 1) {
-			abstractSignatureForm = new SignatureMultipleDocumentsForm();
-			for(Document document : nexuSignature.getDocumentToSign()) {
-				((SignatureMultipleDocumentsForm) abstractSignatureForm).getDocumentsToSign().add(document.getMultipartFile());
-			}
+			SignatureMultipleDocumentsForm multipleDocumentsForm = new SignatureMultipleDocumentsForm();
+			multipleDocumentsForm.setDocumentsToSign(nexuSignature.getDocumentToSign().stream()
+					.sorted(Comparator.comparing(Document::getId))
+					.map(Document::getMultipartFile)
+					.toList());
+			abstractSignatureForm = multipleDocumentsForm;
 		} else {
 			abstractSignatureForm = new SignatureDocumentForm();
 			((SignatureDocumentForm) abstractSignatureForm).setDocumentToSign(nexuSignature.getDocumentToSign().get(0).getMultipartFile());
@@ -125,19 +139,23 @@ public class NexuService {
 	}
 
 	@Transactional
-	public SignatureDocumentForm getSignatureForm(Long signRequestId, String userEppn, Date date) throws IOException, EsupSignatureRuntimeException {
+	public AbstractSignatureForm getSignatureForm(Long signRequestId, String userEppn, Date date) throws IOException, EsupSignatureRuntimeException {
 		SignRequest signRequest = signRequestRepository.findById(signRequestId).orElseThrow();
 		List<Document> documentsToSign = signRequestService.getToSignDocuments(signRequest.getId());
-		byte[] bytes = documentsToSign.get(0).getInputStream().readAllBytes();
-		SignRequestParams lastSignRequestParams = signService.findLastSignRequestParams(signRequest);
-		Reports reports = signService.validate(signRequest.getId());
-		if ((reports == null || reports.getDiagnosticData().getAllSignatures().isEmpty()) && signRequest.getSignRequestParams().size() > 1) {
-			bytes = signRequestService.stampImagesOnFirstSign(signRequest, signRequest.getSignRequestParams(), userEppn, userEppn, documentsToSign.get(0).getInputStream().readAllBytes(), date, null, lastSignRequestParams);
-		} else {
-			logger.warn("skip add visuals because document already signed");
+		if (documentsToSign.size() == 1 && documentsToSign.get(0).isPdf() && signRequest.getSignRequestParams().size() > 1) {
+			Reports reports = signService.validate(signRequest.getId());
+			if (reports == null || reports.getDiagnosticData().getAllSignatures().isEmpty()) {
+				Document document = documentsToSign.get(0);
+				SignRequestParams lastSignRequestParams = signService.findLastSignRequestParams(signRequest);
+				try (InputStream input = document.getInputStream()) {
+					byte[] bytes = signRequestService.stampImagesOnFirstSign(signRequest, signRequest.getSignRequestParams(), userEppn, userEppn, input.readAllBytes(), date, null, lastSignRequestParams);
+					document.setTransientInputStream(new ByteArrayInputStream(bytes));
+				}
+			}
 		}
-		documentsToSign.get(0).setTransientInputStream(new ByteArrayInputStream(bytes));
-		return signService.getAbstractSignatureForm(documentsToSign, signRequest, false);
+		AbstractSignatureForm signatureForm = signService.getAbstractSignatureForm(documentsToSign, signRequest);
+		signatureForm.setSigningDate(date);
+		return signatureForm;
 	}
 
 	@Transactional
@@ -145,14 +163,17 @@ public class NexuService {
 		User user = userService.getByEppn(userEppn);
 		SignRequest signRequest = signRequestRepository.findById(signRequestId).get();
 		if(signRequest.getAuditTrail() == null) {
-			signRequest.setAuditTrail(auditTrailService.create(signRequest.getToken()));
+			signRequest.setAuditTrail(auditTrailService.create(signRequest.getToken(), signRequest.getBusinessLogVersion()));
 		}
 		SignDocumentResponse signedDocumentResponse;
 		abstractSignatureForm.setSignatureValue(signResponse.getSignatureValue());
 		try {
+			Reports previousReports = signService.validate(signRequestId);
+			Set<String> previousSignatureIds = previousReports != null && previousReports.getSimpleReport() != null
+					? new LinkedHashSet<>(previousReports.getSimpleReport().getSignatureIdList()) : Set.of();
 			Document signedFile = nexuSign(signRequest, userEppn, abstractSignatureForm);
 			if(signedFile != null) {
-				auditTrailService.createSignAuditStep(signRequest, userEppn, signedFile, signRequest.getViewedBy().contains(user));
+				auditTrailService.createSignAuditStep(signRequest, userEppn, signedFile, signRequest.getViewedBy().contains(user), previousSignatureIds);
 				auditTrailService.closeAuditTrail(signRequest.getToken(), signedFile, signedFile.getInputStream());
 				signedDocumentResponse = new SignDocumentResponse();
 				signedDocumentResponse.setUrlToDownload("download");
@@ -167,7 +188,7 @@ public class NexuService {
 	@Transactional
 	public Document nexuSign(SignRequest signRequest, String userEppn, AbstractSignatureForm signatureDocumentForm) throws IOException, EsupSignatureException {
 		logger.info(userEppn + " launch nexu signature for signRequest : " + signRequest.getId());
-		DSSDocument dssDocument = signService.signDocument(signRequest.getId(), userEppn, (SignatureDocumentForm) signatureDocumentForm);
+		DSSDocument dssDocument = signService.signDocument(signRequest.getId(), userEppn, signatureDocumentForm);
 		InMemoryDocument signedDocument = new InMemoryDocument(DSSUtils.toByteArray(dssDocument), dssDocument.getName(), dssDocument.getMimeType());
 		return documentService.addSignedFile(signRequest, signedDocument.openStream(), fileService.getNameOnly(signRequest.getTitle()) + "." + fileService.getExtension(signedDocument.getName()), Files.probeContentType(Path.of(dssDocument.getName())), userService.getByEppn(userEppn));
 	}

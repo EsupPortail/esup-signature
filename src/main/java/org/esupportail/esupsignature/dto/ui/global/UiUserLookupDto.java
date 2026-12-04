@@ -2,6 +2,7 @@ package org.esupportail.esupsignature.dto.ui.global;
 
 public class UiUserLookupDto {
 
+    private Long id;
     private String email;
     private String firstname;
     private String name;
@@ -15,6 +16,14 @@ public class UiUserLookupDto {
         this.firstname = firstname;
         this.name = name;
         this.hidedPhone = hidedPhone;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
     }
 
     public String getEmail() {

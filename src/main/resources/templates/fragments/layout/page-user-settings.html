@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{fragments/layout/page-full}">
+<head></head>
+<body class="user-settings-page">
+<main layout:fragment="page-main" role="main">
+    <div id="es-settings-workspace" class="es-wrapper">
+        <nav id="es-id-breadcrumb" th:aria-label="#{common.navigation.breadcrumb}" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase ps-2">
+            <button id="es-settings-menu-toggle" type="button" th:unless="${user.userType.name() == 'external'}" class="es-user-settings-sidebar-toggle btn btn-sm btn-light d-xl-none ms-2" data-bs-toggle="offcanvas" data-bs-target="#es-id-sidebar" aria-controls="es-id-sidebar" th:aria-label="#{userSettings.openMenu}">
+                <i class="fi fi-rr-sidebar" aria-hidden="true"></i>
+            </button>
+            <button id="es-settings-actions-toggle" type="button" class="btn btn-sm btn-light d-xl-none ms-auto order-last" data-bs-toggle="offcanvas" data-bs-target="#es-id-float-buttons" aria-controls="es-id-float-buttons" th:aria-label="#{settings.workspace.actions}">
+                <i class="fi fi-rr-menu-dots-vertical" aria-hidden="true"></i>
+            </button>
+            <ol id="es-id-breadcrumb-ol" class="breadcrumb">
+                <li class="breadcrumb-item"><i class="fi fi-rr-user" aria-hidden="true"></i> <span th:text="${authUser.firstname} + ' ' + ${authUser.name}"></span></li>
+                <li class="breadcrumb-item es-breadcrumb-title active h-auto" th:title="#{common.label.settings}">
+                    <span id="es-id-user-settings-breadcrumb-title" class="d-block text-truncate lh-sm" th:text="#{common.label.settings}"></span>
+                </li>
+            </ol>
+        </nav>
+        <th:block layout:replace="~{fragments/layout/content :: workspace(contentClasses='es-layout-mobile-breadcrumb overflow-hidden', panelClasses='d-flex flex-column overflow-hidden', sidebar=true)}">
+            <div layout:fragment="content-sidebar">
+                <nav th:replace="~{fragments/sides/side-user :: side-user}"></nav>
+            </div>
+            <div layout:fragment="content-panel">
+                <div id="es-user-settings-view" class="h-100 w-100 overflow-hidden" th:data-error-message="#{settings.workspace.error}">
+                    <th:block layout:fragment="settings-content"></th:block>
+                </div>
+            </div>
+            <th:block layout:fragment="content-actions">
+                <aside id="es-id-float-buttons" class="es-sign-buttons es-fixed-action-btns es-sign-buttons-expanded offcanvas-xl offcanvas-end bg-body" data-always-expanded="true" tabindex="-1" th:aria-label="#{settings.workspace.actions}">
+                    <div id="es-settings-actions-header" class="offcanvas-header d-xl-none">
+                        <h2 class="h5 mb-0" th:text="#{settings.workspace.actions}"></h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#es-id-float-buttons" th:aria-label="#{common.action.close}"></button>
+                    </div>
+                    <div id="es-settings-actions-container" class="offcanvas-body d-flex flex-column gap-3 p-3">
+                        <button id="es-settings-save" type="button" data-settings-action="preferences" class="btn es-btn-transparent text-dark">
+                            <i id="es-settings-save-icon" class="fi fi-rr-disk" aria-hidden="true"></i><span class="es-sign-button-label text-wrap text-break flex-grow-1" th:text="#{settings.workspace.savePreferences}"></span>
+                        </button>
+                        <button id="es-settings-primary-delegations" type="button" data-settings-action="delegations" th:if="${globalProperties.shareMode > 0 && user.userType.name() != 'external'}" class="btn es-btn-transparent text-dark">
+                            <i class="fi fi-rr-refer" aria-hidden="true"></i><span class="es-sign-button-label text-wrap text-break flex-grow-1" th:text="#{signButtons.addDelegation}"></span>
+                        </button>
+                        <button id="es-settings-primary-remplacement" type="button" data-settings-action="remplacement" th:if="${globalProperties.shareMode > 0 && user.userType.name() != 'external'}" class="btn es-btn-transparent text-dark">
+                            <i class="fi fi-rr-together-people" aria-hidden="true"></i><span class="es-sign-button-label text-wrap text-break flex-grow-1" th:text="#{settings.workspace.configureReplacement}"></span>
+                        </button>
+                        <button id="es-settings-save-information" type="button" data-settings-action="saisies" th:unless="${user.userType.name() == 'external'}" class="btn es-btn-transparent text-dark">
+                            <i class="fi fi-rr-keyboard-down" aria-hidden="true"></i><span class="es-sign-button-label text-wrap text-break flex-grow-1" th:text="#{user.properties.add}"></span>
+                        </button>
+                        <button id="es-settings-primary-appareils" type="button" data-settings-action="appareils" th:unless="${user.userType.name() == 'external'}" class="btn es-btn-transparent text-dark">
+                            <i class="fi fi-rr-usb-pendrive" aria-hidden="true"></i><span class="es-sign-button-label text-wrap text-break flex-grow-1" th:text="#{dssClientSettings.pairClient}"></span>
+                        </button>
+                        <span id="es-settings-dirty-status" class="text-body-secondary small d-none" role="status" th:text="#{settings.workspace.unsaved}"></span>
+                        <div id="es-settings-feedback" role="status" aria-live="polite" class="small flex-shrink-0 px-3"></div>
+                    </div>
+                </aside>
+            </th:block>
+        </th:block>
+    </div>
+</main>
+<th:block layout:fragment="page-scripts">
+    <script type="module" th:src="@{/js/modules/bootstrap/UserSettingsWorkspaceBootstrap.js(version=${versionApp})}"></script>
+</th:block>
+</body>
+</html>

@@ -13,6 +13,11 @@ import java.util.Map;
 public class LdapProperties {
 
     /**
+     * Attributs supplémentaires exposés dans les valeurs externes LDAP.
+     */
+    private List<String> customAttributes = new ArrayList<>();
+
+    /**
      * Base de recherche des utilisateurs, ex : ou=people
      */
     private String searchBase = "";
@@ -258,5 +263,17 @@ public class LdapProperties {
 
     public void setAliasObjectClasses(List<String> aliasObjectClasses) {
         this.aliasObjectClasses = aliasObjectClasses;
+    }
+
+    public List<String> getCustomAttributes() {
+        return customAttributes;
+    }
+
+    public void setCustomAttributes(List<String> customAttributes) {
+        if (customAttributes == null) {
+            this.customAttributes = new ArrayList<>();
+        } else {
+            this.customAttributes = new ArrayList<>(customAttributes);
+        }
     }
 }

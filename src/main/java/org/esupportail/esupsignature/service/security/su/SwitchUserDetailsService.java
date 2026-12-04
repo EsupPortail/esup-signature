@@ -2,6 +2,7 @@ package org.esupportail.esupsignature.service.security.su;
 
 import org.esupportail.esupsignature.entity.User;
 import org.esupportail.esupsignature.service.UserService;
+import org.jspecify.annotations.NonNull;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -22,7 +23,7 @@ public class SwitchUserDetailsService implements UserDetailsService {
 
     @Override
     @Transactional(readOnly = true)
-    public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
+    public @NonNull UserDetails loadUserByUsername(@NonNull String username) throws UsernameNotFoundException {
         String eppn = userService.buildEppn(username);
         User user = userService.getByEppn(eppn);
         if (user == null) {

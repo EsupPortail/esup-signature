@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<th:block th:fragment="report">
+    <div th:attr="data-signature-count=${signatureCount},data-signature-issue=${signatureIssue}">
+        <h5 th:text="#{validation.signatures.title}"></h5>
+        <table th:if="${!simpleSignatures.isEmpty()}" class="table table-sm table-borderless">
+            <caption class="caption-top fw-semibold" th:text="#{validation.simpleProof.title}"></caption>
+            <tbody>
+                <tr th:each="signature : ${simpleSignatures}">
+                    <td class="text-nowrap"><span th:replace="~{fragments/signatures/sign-level :: badge('simple', true)}"></span></td>
+                    <td>
+                        <span th:text="${!#strings.isEmpty(signature.signer) ? signature.signer : #messages.msg('validation.signature.unknownSigner')}"></span>
+                        <span th:if="${signature.email != null}" class="d-block small text-secondary" th:text="${signature.email}"></span>
+                        <span th:if="${signature.date != null}" class="d-block small" th:text="${#dates.format(signature.date, 'dd/MM/yyyy HH:mm')}"></span>
+                    </td>
+                    <td th:switch="${signature.statusDetail}">
+                        <span th:case="'VERIFIED'" class="badge text-bg-success text-wrap" th:text="#{validation.simpleProof.verified}"></span>
+                        <span th:case="'EMBEDDED_ONLY'" class="badge text-bg-warning text-wrap" th:text="#{validation.simpleProof.embeddedOnly}"></span>
+                        <span th:case="'ALTERED'" class="badge text-bg-danger text-wrap" th:text="#{validation.simpleProof.altered}"></span>
+                        <span th:case="'HISTORY_UNAVAILABLE'" class="badge text-bg-danger text-wrap" th:text="#{validation.simpleProof.historyUnavailable}"></span>
+                        <span th:case="'UNKNOWN_PROOF'" class="badge text-bg-danger text-wrap" th:text="#{validation.simpleProof.unknown}"></span>
+                        <span th:case="*" class="badge text-bg-danger text-wrap" th:text="#{validation.simpleProof.unsupported}"></span>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+        <div th:if="${digitalReport != null}" th:utext="${digitalReport}"></div>
+    </div>
+</th:block>
+</html>

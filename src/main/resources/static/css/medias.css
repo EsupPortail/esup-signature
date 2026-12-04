@@ -1,20 +1,19 @@
+/* Improve reading comfort on wide QHD displays. */
+@media (min-width: 2200px) {
+    html {
+        font-size: 18px;
+    }
+}
+
 @media (min-width: 1900px) {
-    .d-xxxxl-table-cell {
+    .es-d-xxxxl-table-cell {
         display: table-cell !important;
     }
 
-    .d-xxxxl-block { display: block !important; }
+    .es-d-xxxxl-block { display: block !important; }
 
-    .d-xxxxl-none { display: none !important; }
+    .es-d-xxxxl-none { display: none !important; }
 
-    .d-xxxxl-inline {
-        display: inline !important;
-    }
-    .d-xxxxl-inline-flex {
-        display: inline-flex !important;
-        flex-direction: row;
-        align-items: center;
-    }
 }
 
 @media (min-width: 1800px) {
@@ -24,11 +23,6 @@
 
     .d-xxxl-inline {
         display: inline !important;
-    }
-    .d-xxxl-inline-flex {
-        display: inline-flex !important;
-        flex-direction: row;
-        align-items: center;
     }
     .d-xxxl-flex {
         display: flex !important;
@@ -40,40 +34,30 @@
         display: table-cell !important;
     }
 
-    .d-xxxl-block { display: block !important; }
-
-    .d-xxxl-none { display: none !important; }
-
     .d-xxxl-inline {
         display: inline !important;
     }
-    .d-xxxl-inline-flex {
-        display: inline-flex !important;
-        flex-direction: row;
-        align-items: center;
+}
+
+/* Progress steppers adapt to their modal width, independently of the toolbar. */
+@container step-progress (max-width: 575px) {
+    .es-steps-horizontal-v2--progress > .es-step-horizontal-v2 {
+        flex: 1 1 0;
+        flex-direction: column;
+        text-align: center;
+    }
+
+    .es-steps-horizontal-v2--progress > .es-step-horizontal-v2:not(:last-child)::after {
+        top: 20px;
     }
 }
 
-@media (max-width: 1600px) {
-    .step-horizontal-v2-icon {
-        display: none !important;
-    }
-
-    .step-horizontal-v2-content {
-        padding-left: 54px;
-    }
-}
-
-@media (max-width: 1400px) {
-    .d-xxl-flex {
-        display: flex !important;
-    }
+@media (max-width: 1399.98px) {
 
     th.col-nom { min-width: 130px; }
 
-
-    body.es-signrequest-page #sidebar.offcanvas-xxl {
-        --bs-offcanvas-bg: var(--bs-secondary-bg);
+    body.es-signrequest-page #es-id-sidebar.offcanvas-xxl {
+        --bs-offcanvas-bg: transparent;
         display: flex;
         position: fixed !important;
         left: 0;
@@ -83,47 +67,68 @@
         width: min(85vw, 300px) !important;
         height: 100vh !important;
         z-index: 1045 !important;
-        background-color: var(--bs-secondary-bg);
     }
 
-    body.es-signrequest-page #sidebar.offcanvas-xxl .offcanvas-header,
-    body.es-signrequest-page #sidebar.offcanvas-xxl .offcanvas-body {
+    body.es-signrequest-page #es-id-sidebar.offcanvas-xxl .offcanvas-header,
+    body.es-signrequest-page #es-id-sidebar.offcanvas-xxl .offcanvas-body {
         background-color: inherit;
     }
 
-    body.es-signrequest-page #sidebar.offcanvas-xxl .offcanvas-body {
+    body.es-signrequest-page #es-id-sidebar.offcanvas-xxl .offcanvas-body {
         min-height: 0;
         overflow-y: auto;
     }
 }
 
-@media (max-width: 1200px) {
+@media (max-width: 1199.98px) {
+    body.es-signrequest-page {
+        margin-bottom: 0;
+    }
+
+    body.es-signrequest-page #es-id-footer .es-footer {
+        display: none !important;
+    }
+
+    .es-page-layout {
+        --es-layout-top: 50px;
+    }
+
+    /* These pages keep their breadcrumb/sidebar controls on small screens. */
+    .es-page-layout.es-layout-mobile-breadcrumb {
+        --es-layout-top: 98px;
+    }
+
+    /* The signing workspace keeps its breadcrumb until it moves into the toolbar. */
+    .es-page-layout.es-layout-signrequest {
+        --es-layout-top: 98px;
+    }
+
     body.manage-signbooks-page,
     body.manage-list-page {
         overflow-x: clip;
     }
 
-    body.manage-signbooks-page #breadcrumb,
-    body.manage-list-page #breadcrumb {
+    body.manage-signbooks-page #es-id-breadcrumb,
+    body.manage-list-page #es-id-breadcrumb {
         display: flex;
         margin-left: 0;
     }
 
-    body.manage-signbooks-page #breadcrumb .breadcrumb,
-    body.manage-list-page #breadcrumb .breadcrumb {
+    body.manage-signbooks-page #es-id-breadcrumb .breadcrumb,
+    body.manage-list-page #es-id-breadcrumb .breadcrumb {
         min-width: 0;
         flex-wrap: nowrap;
         overflow: hidden;
     }
 
-    body.manage-signbooks-page #breadcrumb .breadcrumb-item,
-    body.manage-list-page #breadcrumb .breadcrumb-item {
+    body.manage-signbooks-page #es-id-breadcrumb .breadcrumb-item,
+    body.manage-list-page #es-id-breadcrumb .breadcrumb-item {
         min-width: 0;
         white-space: nowrap;
     }
 
-    body.manage-signbooks-page #breadcrumb .breadcrumb-item:last-child,
-    body.manage-list-page #breadcrumb .breadcrumb-item:last-child {
+    body.manage-signbooks-page #es-id-breadcrumb .breadcrumb-item:last-child,
+    body.manage-list-page #es-id-breadcrumb .breadcrumb-item:last-child {
         overflow: hidden;
         text-overflow: ellipsis;
     }
@@ -132,39 +137,35 @@
         overflow-x: clip;
     }
 
-    body.user-settings-page #breadcrumb {
+    body.user-settings-page #es-id-breadcrumb {
         display: flex;
         margin-left: 0;
         flex-wrap: nowrap;
     }
 
-    body.user-settings-page #breadcrumb .user-settings-sidebar-toggle {
+    body.user-settings-page #es-id-breadcrumb .es-user-settings-sidebar-toggle {
         flex: 0 0 auto;
     }
 
-    body.user-settings-page #breadcrumb .breadcrumb {
+    body.user-settings-page #es-id-breadcrumb .breadcrumb {
         min-width: 0;
         overflow: hidden;
         flex-wrap: nowrap;
     }
 
-    body.user-settings-page #breadcrumb .breadcrumb-item {
+    body.user-settings-page #es-id-breadcrumb .breadcrumb-item {
         min-width: 0;
         white-space: nowrap;
     }
 
-    body.user-settings-page #breadcrumb .breadcrumb-item:last-child {
+    body.user-settings-page #es-id-breadcrumb .breadcrumb-item:last-child {
         overflow: hidden;
         text-overflow: ellipsis;
     }
 
     body.user-settings-page .es-main-content {
-        box-sizing: border-box;
         width: 100%;
         max-width: 100%;
-        height: calc(100vh - 38px);
-        min-height: 0;
-        overflow: hidden;
     }
 
     body.user-settings-page .es-main-content > .flex-grow-1 {
@@ -178,7 +179,7 @@
         min-width: 0;
     }
 
-    body.user-settings-page #sidebar.offcanvas-xl {
+    body.user-settings-page #es-id-sidebar.offcanvas-xl {
         display: flex;
         position: fixed;
         top: 0;
@@ -189,12 +190,12 @@
         z-index: 1045;
     }
 
-    body.user-settings-page #sidebar .offcanvas-body {
+    body.user-settings-page #es-id-sidebar .offcanvas-body {
         overflow-y: auto;
     }
 
-    body.user-replace-page .user-replace-panel,
-    body.user-shares-list-page .user-shares-list-panel {
+    body.user-replace-page .es-user-replace-panel,
+    body.user-shares-list-page .es-user-shares-list-panel {
         min-width: 0;
         max-width: 100%;
         overflow-x: hidden;
@@ -210,7 +211,7 @@
         overflow-x: clip;
     }
 
-    body.signbooks-list-page #breadcrumb {
+    body.signbooks-list-page #es-id-breadcrumb {
         display: flex;
         margin-left: 0;
     }
@@ -221,19 +222,20 @@
         overflow: hidden;
     }
 
-    body.signbooks-list-page .signbooks-list-panel {
-        width: 100%;
+    body.signbooks-list-page .es-signbooks-list-panel {
+        flex: 1 1 0 !important;
+        width: 0;
         min-width: 0;
-        max-width: 100%;
+        max-width: none;
     }
 
-    body.signbooks-list-page #listSignRequestTable {
+    body.signbooks-list-page #es-id-list-sign-request-table {
         width: calc(100% - 1rem);
         max-width: calc(100% - 1rem);
         overflow-x: hidden;
     }
 
-    body.signbooks-list-page #sidebar.offcanvas-xl {
+    body.signbooks-list-page #es-id-sidebar.offcanvas-xl {
         display: flex;
         position: fixed;
         top: 0;
@@ -244,16 +246,12 @@
         z-index: 1045;
     }
 
-    body.signbooks-list-page #sidebar .offcanvas-body {
+    body.signbooks-list-page #es-id-sidebar .offcanvas-body {
         overflow-y: auto;
     }
 
-    body.es-signrequest-page #breadcrumb {
+    body.es-signrequest-page #es-id-breadcrumb {
         display: flex !important;
-    }
-
-    .es-content-full-fixed {
-        margin-top: 40px;
     }
 
     .navbar-brand {
@@ -261,33 +259,26 @@
         margin-right: 0px;
     }
 
-    .new-max-w {
-        width: 100%;
-    }
-
-    .second-tools,
     .es-second-tools {
         top: 104px;
     }
 
-    #breadcrumb {
+    #es-id-breadcrumb {
         display: none;
         margin-left: 0;
     }
 
-    .workspace,
     .es-workspace {
         margin-top: 0;
     }
 
-    .content,
     .es-content {
         margin-top: 100px;
         width: 100vw;
         margin-left: 0;
     }
 
-    #sidebar {
+    #es-id-sidebar {
         z-index: 10002;
         display: none;
     }
@@ -296,14 +287,14 @@
         display: none;
     }
 
-    #sidebar {
+    #es-id-sidebar {
         top : 56px;
         position: relative;
         max-width: initial;
         min-height: 0px;
     }
 
-    #sidebar.active {
+    #es-id-sidebar.active {
         top : 0px;
         position: relative;
         max-width: initial;
@@ -314,23 +305,73 @@
         display: none;
     }
 
-    .pdf-alerts-btn {
-        left: 16px;
-        top:105px;
-        position: fixed;
-        z-index: 9999;
-    }
+}
 
+@container signbooks-list (max-width: 1899.98px) {
+    body.signbooks-list-page #es-id-list-sign-request-table .es-d-xxxxl-table-cell {
+        display: none !important;
+    }
+}
+
+@container signbooks-list (max-width: 1599.98px) {
+    body.signbooks-list-page #es-id-list-sign-request-table .d-xxxl-table-cell {
+        display: none !important;
+    }
+}
+
+@container signbooks-list (max-width: 1399.98px) {
+    body.signbooks-list-page #es-id-list-sign-request-table .d-xxl-table-cell {
+        display: none !important;
+    }
+}
+
+@container signbooks-list (max-width: 1199.98px) {
+    body.signbooks-list-page #es-id-list-sign-request-table .d-xl-table-cell {
+        display: none !important;
+    }
+}
+
+@container signbooks-list (max-width: 991.98px) {
+    body.signbooks-list-page #es-id-list-sign-request-table .d-lg-table-cell {
+        display: none !important;
+    }
+}
+
+@container signbooks-list (max-width: 767.98px) {
+    body.signbooks-list-page #es-id-list-sign-request-table .d-md-table-cell {
+        display: none !important;
+    }
+}
+
+@container signbooks-list (max-width: 575.98px) {
+    body.signbooks-list-page #es-id-list-sign-request-table .d-sm-table-cell,
+    body.signbooks-list-page #es-id-list-sign-request-table .d-sm-inline {
+        display: none !important;
+    }
 }
 
 
 @media (max-width: 991.98px) {
-
-    body {
-        margin-bottom: 0;
+    .es-home-page #es-id-favorites-column.d-none {
+        display: block !important;
     }
 
-    body.signbooks-list-page #signButtons {
+
+    .es-signin-page .es-auth-split {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .es-signin-page .es-auth-overview {
+        padding: 5rem clamp(2rem, 8vw, 5rem) 3rem;
+        border-right: 0;
+        border-bottom: 1px solid var(--bs-border-color);
+    }
+
+    .es-signin-page .es-auth-portal {
+        padding: 3rem clamp(2rem, 8vw, 5rem);
+    }
+
+    body.signbooks-list-page:not(.manage-signbooks-page) #es-id-sign-buttons {
         display: none !important;
     }
 
@@ -338,21 +379,20 @@
         min-width: 110px;
     }
 
-    body.es-signrequest-page #breadcrumb {
+    body.es-signrequest-page #es-id-breadcrumb {
         display: none !important;
     }
 
     body.es-signrequest-page .es-nav-tools {
         display: flex !important;
-        align-items: stretch;
+        align-items: center;
         flex-wrap: nowrap;
         gap: 0;
         width: 100%;
-        flex: 0 0 42px;
-        height: 42px;
+        flex: 0 0 auto;
+        height: auto;
         box-sizing: border-box;
         position: relative;
-        z-index: 1032;
         background-color: var(--bs-white);
         border-bottom: 1px solid var(--color-dee2e6);
     }
@@ -361,16 +401,16 @@
         display: flex !important;
         flex: 0 1 auto;
         width: auto;
+        max-width: 50%;
         min-width: 0;
         overflow: hidden;
         align-items: center;
-        height: 100%;
+        height: 42px;
         min-height: 0;
         background: var(--bs-white);
         border-bottom: 0;
         padding-right: 0.5rem;
         position: relative;
-        z-index: 1032;
     }
 
     body.es-signrequest-page .es-nav-tools-breadcrumb:has(.es-signrequest-tabs-dropdown.show) {
@@ -384,8 +424,56 @@
         max-width: 100%;
     }
 
-    body.es-signrequest-page .es-document-navigation-tools {
-        flex: 0 0 auto;
+    body.es-signrequest-page #es-id-nav-tools {
+        width: auto;
+    }
+
+    body.es-signrequest-page #es-id-document-tools-overlay {
+        z-index: 20;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: .5rem;
+        height: auto;
+        padding: .25rem .5rem;
+    }
+
+    body.es-signrequest-page #es-id-document-tools-overlay > #es-id-tools {
+        position: static;
+        flex: 0 1 600px;
+        width: auto;
+        min-width: 0;
+        transform: none;
+    }
+
+    body.es-signrequest-page #es-id-document-tools-overlay > #es-id-message-panel {
+        position: relative;
+        top: auto;
+        left: auto;
+        width: auto;
+        min-width: 0;
+    }
+
+    body.es-signrequest-page #es-id-document-tools-overlay + #es-id-workspace-pdf #es-id-pdf {
+        margin-top: .5rem;
+    }
+
+    body.es-signrequest-page #es-id-pdf .es-cross > [id^="es-id-cross-tools_"] {
+        left: 50%;
+        transform: translateX(-50%);
+    }
+
+    body.es-signrequest-page #es-id-nav-tools-actions {
+        flex: 1 1 0;
+        width: auto !important;
+    }
+
+    .es-page-layout.es-layout-signrequest {
+        --es-layout-top: 50px;
+    }
+
+    body.es-signrequest-page .es-signrequest-main-content > .es-workspace {
+        margin-top: 0;
     }
 
     body.es-signrequest-page #ws-tabs-mobile > li,
@@ -397,14 +485,10 @@
         margin-left: 0;
     }
 
-    .workspace,
     .es-workspace {
-        margin-top: -42px;
+        margin-top: -47px;
     }
 
-    .pdf-alerts-btn {
-        top:58px;
-    }
 
     body.es-signrequest-page .modal.es-signrequest-sidepanel .modal-dialog {
         width: min(100vw, 28rem);
@@ -412,39 +496,118 @@
     }
 }
 
-@media (min-width: 576px) and (max-width: 991.98px) {
-    body.es-signrequest-page .es-nav-tools {
-        width: calc(100% + 68px);
-        max-width: none;
-    }
-}
-
 @media (max-width: 767.98px) {
-    body.user-shares-list-page .user-shares-list-container {
+    #es-id-signature-mode-choices > .es-signature-mode-choice,
+    .es-signature-type-choices > .es-signature-mode-choice {
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: center;
+        align-content: start;
+        gap: .25rem;
+        padding-inline: .25rem;
+    }
+
+    :is(#es-id-signature-mode-choices, .es-signature-type-choices) .es-signature-mode-copy {
+        flex-basis: 100%;
+        align-items: center;
+        text-align: center;
+    }
+
+    .es-signature-type-choices .es-signature-mode-title {
+        font-size: .8125rem;
+    }
+
+    .es-home-page .es-home-document-tools-column {
+        width: 4rem;
+    }
+
+    .es-home-page .es-home-document-actions-column {
+        width: 3.25rem;
+    }
+
+    .es-home-page .es-home-documents-table .es-home-document-name-column,
+    .es-home-page .es-home-document-child-title {
+        width: auto;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .es-home-page #es-id-home-document-filters [data-document-filter],
+    .es-home-page #es-id-search-filter-group > * {
+        padding: .25rem .375rem;
+        font-size: .8125rem;
+    }
+
+    body {
+        margin-bottom: 0;
+    }
+
+    body.es-signrequest-page #es-id-document-tools-overlay > #es-id-tools {
+        flex-basis: 19rem;
+    }
+
+    body.es-signrequest-page #es-id-document-tools-overlay > #es-id-message-panel {
+        flex-shrink: 0;
+    }
+
+    body.es-signrequest-page #es-id-message-panel #es-id-message-header-label,
+    body.es-signrequest-page #es-id-message-panel #es-id-message-collapse-icon {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    body.es-signrequest-page #es-id-nav-tools-actions {
+        gap: .25rem !important;
+    }
+
+    body.es-signrequest-page #es-id-tools.es-tools {
+        font-size: 12px;
+    }
+
+    body.es-signrequest-page #es-id-tools .btn {
+        width: 30px;
+    }
+
+    body.es-signrequest-page #es-id-tools .btn > i {
+        font-size: 16px;
+    }
+
+    body.es-signrequest-page #es-id-tools #es-id-page-num {
+        width: 36px;
+    }
+
+    body.es-signrequest-page #es-id-tools .es-document-tools-separator {
+        margin-inline: .125rem;
+    }
+
+    body.user-shares-list-page .es-user-shares-list-container {
         width: calc(100% - 1rem);
         height: auto;
         min-height: 0;
         overflow-x: hidden;
     }
 
-    body.user-shares-list-page .user-shares-table {
+    body.user-shares-list-page .es-user-shares-table {
         display: block;
         width: 100%;
         margin-bottom: 0;
     }
 
-    body.user-shares-list-page .user-shares-table thead {
+    body.user-shares-list-page .es-user-shares-table thead {
         display: none;
     }
 
-    body.user-shares-list-page .user-shares-table tbody,
-    body.user-shares-list-page .user-shares-table tr,
-    body.user-shares-list-page .user-shares-table td {
+    body.user-shares-list-page .es-user-shares-table tbody,
+    body.user-shares-list-page .es-user-shares-table tr,
+    body.user-shares-list-page .es-user-shares-table td {
         display: block;
         width: 100%;
     }
 
-    body.user-shares-list-page .user-shares-table tr {
+    body.user-shares-list-page .es-user-shares-table tr {
         --bs-table-bg-type: transparent;
         --bs-table-accent-bg: transparent;
         --bs-table-striped-bg: transparent;
@@ -456,7 +619,7 @@
         background: var(--bs-white);
     }
 
-    body.user-shares-list-page .user-shares-table td {
+    body.user-shares-list-page .es-user-shares-table td {
         --bs-table-bg-type: transparent;
         display: grid;
         grid-template-columns: minmax(7rem, 35%) minmax(0, 1fr);
@@ -468,11 +631,11 @@
         background-color: transparent !important;
     }
 
-    body.user-shares-list-page .user-shares-table td:last-child {
+    body.user-shares-list-page .es-user-shares-table td:last-child {
         border-bottom: 0;
     }
 
-    body.user-shares-list-page .user-shares-table td::before {
+    body.user-shares-list-page .es-user-shares-table td::before {
         content: attr(data-label);
         color: var(--bs-secondary-color);
         font-size: 0.8rem;
@@ -480,31 +643,38 @@
         text-transform: uppercase;
     }
 
-    body.user-shares-list-page .user-shares-table td ul {
+    body.user-shares-list-page .es-user-shares-table td ul {
         margin-bottom: 0;
         padding-left: 1rem;
     }
 
-    body.user-shares-list-page .user-shares-table td[data-label="Actions"] > .d-flex {
+    body.user-shares-list-page .es-user-shares-table td[data-label="Actions"] > .d-flex {
         justify-content: flex-start;
     }
 
-    body.es-signrequest-page #breadcrumb {
+    body.es-signrequest-page #es-id-breadcrumb {
         display: none !important;
     }
 
-    body.es-signrequest-page #tools.es-tools {
-        position: fixed !important;
-        top: auto !important;
-        bottom: 0;
-        /*width: auto;*/
-        max-width: none;
-        z-index: 1031;
+    .es-footer{
+        display: none !important;
     }
 
-    .footer{
-        display: none !important;
-        height: 0 !important;
+    .es-signin-page #es-id-footer .es-footer {
+        display: block !important;
+        height: auto !important;
+    }
+
+    .es-signin-page .es-footer-content {
+        flex-direction: column;
+        justify-content: center;
+        gap: 0.6rem;
+        padding: 0.9rem 1rem;
+        text-align: center;
+    }
+
+    .es-signin-page .es-footer-light-links {
+        justify-content: center;
     }
 
     #returnButton {
@@ -515,45 +685,21 @@
         margin-left: 5px;
     }
 
-    .not-viewed-position {
-        display: none;
-    }
-
-    #workspace {
+    #es-id-workspace-pdf {
         margin-top: 0;
         margin-bottom: 42px;
     }
     /*.new-width-full {*/
     /*    width: calc(100vw);*/
     /*}*/
-    #breadcrumb {
+    #es-id-breadcrumb {
         display: none;
     }
 
-    .workspace-sign,
     .es-workspace-sign {
         display: flex;
     }
 
-    .fixed-action-btns,
-    .es-fixed-action-btns {
-        bottom: 25px;
-        right: -5px;
-    }
-
-    .sign-menu {
-        max-width: initial;
-        position: relative !important;
-    }
-
-    .sign-preview {
-        overflow: auto;
-        margin-left: initial;
-    }
-
-    .pdf-alerts {
-        max-width: 350px !important;
-    }
 
     th.col-nom {
         width: 90px;
@@ -561,29 +707,20 @@
         /*text-overflow: ellipsis;*/
     }
 
-    .btn-floating.btn-lg {
+    .es-btn-floating.btn-lg {
         width: 47px;
         height: 47px;
         font-size: 12px;
     }
 
-    .extra-tools {
+    .es-extra-tools {
         right: 0px;
         top: 40px;
         position: absolute;
     }
 
-    .workspace,
     .es-workspace {
-        margin-top: -40px;
-    }
-
-    body.es-signrequest-page #tools.es-tools {
-        top: 90px;
-    }
-
-    .pdf-alerts-btn {
-        top: 58px;
+        margin-top: -47px;
     }
 
     .nav-tabs {
@@ -615,16 +752,16 @@
         background-color: var(--bs-white);
     }
 
-    .wizard-steps-preview--horizontal .step-vertical {
+    .es-wizard-steps-preview--horizontal .es-step-vertical {
         max-width: none;
         flex-basis: 100%;
     }
 
-    .wizard-step-card-header {
+    .es-wizard-step-card-header {
         flex-direction: column;
     }
 
-    .wizard-step-card-indicators {
+    .es-wizard-step-card-indicators {
         justify-content: flex-start;
     }
 
@@ -643,30 +780,42 @@
 
 @media (max-width: 640px) {
 
-    body.es-signrequest-page #workspace {
+    body.es-signrequest-page #es-id-workspace-pdf {
         margin-bottom: 0;
     }
 
-    body.manage-signbooks-page .main-content,
-    body.manage-signbooks-page .es-main-content,
-    body.manage-list-page .main-content,
-    body.manage-list-page .es-main-content {
-        margin-top: 0 !important;
+    .es-signin-page .es-auth-page {
+        padding: 0;
     }
 
-    body.user-settings-page .main-content,
-    body.user-settings-page .es-main-content {
-        margin-top: 0 !important;
+    .es-signin-page .es-auth-overview {
+        padding: 4.5rem 1.5rem 2.5rem;
     }
 
-    body.signbooks-list-page .main-content,
-    body.signbooks-list-page .es-main-content {
-        margin-top: 0 !important;
+    .es-signin-page .es-auth-portal {
+        padding: 2.5rem 1rem;
     }
 
-    .es-auth-page {
-        padding-right: 1rem;
-        padding-left:  1rem;
+    .es-auth-title {
+        font-size: 2rem;
+    }
+
+    .es-auth-lead {
+        font-size: 1rem;
+    }
+
+    .es-auth-card {
+        padding: 1.25rem;
+        border-radius: 0.75rem;
+    }
+
+    .es-auth-logo {
+        width: min(100%, 16rem);
+    }
+
+    .es-auth-resources {
+        flex-direction: column;
+        align-items: flex-start;
     }
 
     .es-auth-description,
@@ -675,48 +824,136 @@
         font-size: 0.95rem;
     }
 
-    .signin-captcha-controls {
+    .es-signin-captcha-controls {
         flex-direction: column;
     }
-    .es-content-full {
-        /*margin-top: 40px;*/
-    }
-    .workspace,
     .es-workspace {
-        margin-top: 0px;
-    }
-    .main-content, .es-main-content {
-        margin-top: -40px !important;
+        margin-top: -10px;
     }
 }
 
 @media (max-width: 575.98px) {
+    #es-id-header:has(#es-id-navbar-toggle.show)::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        background-color: rgb(0 0 0 / 35%);
+    }
 
-    body.signbooks-list-page .signbooks-status-column {
+    #es-id-navbar-toggle {
+        padding: .5rem;
+        border-top: 1px solid var(--es-navbar-border-color);
+    }
+
+    body.es-signrequest-page #es-id-document-tools-overlay {
+        gap: .25rem;
+        padding-inline: .25rem;
+    }
+
+    body.es-signrequest-page #es-id-document-tools-overlay > #es-id-tools {
+        gap: .125rem !important;
+    }
+
+    body.es-signrequest-page #es-id-tools .btn {
+        width: 28px;
+    }
+
+    body.es-signrequest-page #es-id-message-panel #es-id-message-header-toggle {
+        gap: .25rem !important;
+        padding-inline: .375rem !important;
+    }
+
+    body.signbooks-list-page .es-signbooks-status-column {
         width: 3.25rem !important;
     }
 
-    body.signbooks-list-page .signbooks-actions-column {
+    body.signbooks-list-page .es-signbooks-actions-column {
         width: 3.25rem !important;
-        text-align: center;
+        text-align: right;
     }
 
-    body.signbooks-list-page .badge-status {
+    body.signbooks-list-page .es-badge-status {
         justify-content: center;
         gap: 0;
         padding-inline: 0 !important;
     }
 
-    body.signbooks-list-page .badge-status span {
+    body.signbooks-list-page .es-badge-status span {
         display: none !important;
     }
 
-    body.es-signrequest-page #breadcrumb {
+    body.es-signrequest-page #es-id-breadcrumb {
         display: none !important;
     }
 
-    body.es-signrequest-page #signButtons {
-        display: none !important;
+    body.es-signrequest-page #es-id-nav-tools-breadcrumb {
+        flex: 0 0 auto;
+        max-width: 100%;
+        padding-inline-end: clamp(.125rem, .6cqi, .25rem);
+    }
+
+    body.es-signrequest-page #es-id-nav-tools-breadcrumb .es-display-side-btn {
+        margin-inline-start: .25rem;
+        margin-inline-end: .25rem;
+        padding-inline: .25rem;
+    }
+
+    body.es-signrequest-page #es-id-nav-tools-breadcrumb .es-document-page-button {
+        width: clamp(1.5rem, 6cqi, 2rem);
+        padding-inline: .125rem !important;
+    }
+
+    body.es-signrequest-page #es-id-nav-tools-actions {
+        flex: 1 1 auto;
+        gap: clamp(.125rem, 1cqi, .375rem) !important;
+    }
+
+    body.es-signrequest-page #es-id-nav-tools #es-id-signing-toolbar {
+        flex: 0 1 auto;
+    }
+
+    body.es-signrequest-page #es-id-nav-tools #es-id-signing-actions {
+        gap: clamp(.125rem, 1cqi, .375rem) !important;
+    }
+
+    body.es-signrequest-page #es-id-nav-tools :is(#es-id-sign-buttons-mobile-toggle, #es-id-insert-tools-toggle,
+        #es-id-add-sign-button, #es-id-refuse-launch-button, #es-id-signature-panel-submit) {
+        min-height: 44px;
+        padding-inline: clamp(.3125rem, 1.5cqi, .625rem) !important;
+    }
+
+    body.es-signrequest-page #es-id-nav-tools #es-id-add-sign-button {
+        min-width: 44px;
+    }
+
+    body.es-signrequest-page #es-id-nav-tools .es-signature-submit-label {
+        max-inline-size: clamp(4ch, 18cqi, 14ch);
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    body.es-signrequest-page #es-id-sign-buttons {
+        width: min(280px, 100vw) !important;
+        min-width: 0;
+        max-width: 100vw;
+        right: 0;
+        bottom: 0;
+        margin-top: 0;
+    }
+
+    body.es-signrequest-page #es-id-sign-buttons .es-sign-buttons-toggle {
+        display: none;
+    }
+
+    body.es-signrequest-page #es-id-sign-buttons .es-sign-button-label {
+        display: inline;
+        white-space: normal;
+    }
+
+    body.es-signrequest-page #es-id-sign-buttons .btn {
+        justify-content: flex-start !important;
     }
 
     body.es-signrequest-page .modal.es-signrequest-sidepanel .modal-dialog {
@@ -724,7 +961,7 @@
         max-width: 100vw;
     }
 
-    .nav-item-label {
+    .es-nav-item-label {
         display: inline !important;
     }
 
@@ -732,37 +969,24 @@
         position: absolute;
         width: 100%;
         top: 50px;
-        background-color: var(--bs-dark) !important;
     }
 
-    #breadcrumb {
+    #es-id-breadcrumb {
         display: none;
     }
 
-    .workspace,
     .es-workspace {
         width: 100%;
         max-width: 100%;
         min-width: 0;
         margin-top: 0;
-        padding: 3px;
     }
 
-    .workspace-sign,
     .es-workspace-sign {
         margin-top: 86px;
     }
 
-    .content-full-fixed,
-    .es-content-full-fixed {
-        width: 100% ;
-    }
 
-    .es-content-full {
-        /*margin-top: 40px;*/
-    }
-
-    .content,
     .es-content {
         overflow: auto;
         margin-top: 55px;
@@ -777,57 +1001,90 @@
         height: 30px;
     }
 
-    .pdf-alerts {
-        font-size: 10px;
-        top:101px;
-        left:0px;
-        position: fixed;
-    }
-
-    .pdf-alerts .btn {
-        font-size: 10px !important;
-    }
-
-    .pdf-alerts .alert {
-        padding: 2px !important;
-    }
-
-    .workspace,
     .es-workspace {
-        margin-top: 0px;
-    }
-
-    body.es-signrequest-page #tools.es-tools {
-        top: 90px;
-    }
-
-    .pdf-alerts-btn {
-        top:58px;
+        margin-top: -10px;
     }
 
 }
 
+@media (pointer: coarse) {
+    body.es-signrequest-page #es-id-document-tools-overlay > #es-id-tools {
+        gap: .5rem !important;
+    }
+
+    body.es-signrequest-page #es-id-document-tools-overlay #es-id-tools :is(.btn, #es-id-page-num) {
+        min-width: 44px;
+    }
+
+    body.es-signrequest-page #es-id-document-tools-overlay #es-id-tools .es-document-tools-separator {
+        display: none !important;
+    }
+
+    body.es-signrequest-page #es-id-document-tools-overlay :is(#es-id-prev, #es-id-next, #es-id-end-button:not(.es-form-dirty-indicator)) {
+        display: none !important;
+    }
+}
+
+@media (pointer: coarse) and (max-width: 575.98px) {
+    body.es-signrequest-page #es-id-document-tools-overlay #es-id-document-zoom {
+        display: none;
+    }
+
+    body.es-signrequest-page #es-id-document-tools-overlay:has(#es-id-end-button.es-form-dirty-indicator) {
+        flex-wrap: wrap;
+    }
+}
+
 @media (hover: hover) and (pointer:fine) {
-    .oidc-connect a[href]:active {
+    .es-oidc-connect a[href]:active {
         background-color: var(--color-e9ecef);
         --underline-hover-width: var(--underline-max-width);
     }
 
-    .oidc-connect a[href]:hover {
+    .es-oidc-connect a[href]:hover {
         background-color: var(--color-transparent);
         --underline-hover-width: var(--underline-max-width);
     }
 }
 
 @media (max-width: 432px) {
-    #prev{
+    body:not(.es-signrequest-page) #es-id-prev{
         display: none !important;
     }
-    #next{
+    body:not(.es-signrequest-page) #es-id-next{
         display: none !important;
     }
-    #page-indicator {
+    body:not(.es-signrequest-page) #es-id-page-indicator {
         display: none !important;
+    }
+}
+
+@container sign-tools (min-width: 916px) {
+    body.es-signrequest-page #es-id-insert-tools-toggle {
+        display: none !important;
+    }
+
+    body.es-signrequest-page #es-id-insert-tools-menu {
+        display: flex;
+        gap: .25rem;
+        position: static !important;
+        transform: none !important;
+        min-width: 0;
+        padding: 0 !important;
+        border: 0;
+        background: transparent;
+    }
+
+    body.es-signrequest-page .es-insert-tools-label {
+        display: none;
+    }
+}
+
+@container sign-tools (max-width: 915.98px) {
+    body.es-signrequest-page #es-id-insert-tools-menu .btn {
+        width: 100%;
+        justify-content: flex-start !important;
+        gap: .5rem;
     }
 }
 
@@ -845,7 +1102,7 @@
     }
 }
 
-body.es-signrequest-page #tools .steps-horizontal-v2::before {
+body.es-signrequest-page #es-id-nav-tools .es-steps-horizontal-v2::before {
     display: none;
     position: absolute;
     z-index: 0;
@@ -859,67 +1116,92 @@ body.es-signrequest-page #tools .steps-horizontal-v2::before {
     transform: translateY(-50%);
 }
 
-body.es-signrequest-page #tools .steps-horizontal-v2.es-tools-step-connector-visible::before {
+body.es-signrequest-page #es-id-nav-tools .es-steps-horizontal-v2.es-tools-step-connector-visible::before {
     display: block;
 }
 
-body.es-signrequest-page #tools .es-tools-actions .btn {
-    height: 58px;
-    min-height: 58px;
-    max-height: 58px;
+body.es-signrequest-page #es-id-nav-tools .es-tools-actions .btn {
+    min-width: 44px;
+    height: 40px;
+    min-height: 40px;
+    max-height: 40px;
 }
 
-body.es-signrequest-page #tools .es-tools-halo {
+body.es-signrequest-page #es-id-tools .btn {
+    font-weight: bold;
+}
+
+body.es-signrequest-page #es-id-nav-tools .es-tools-halo {
     --es-tools-halo-color: var(--bs-secondary-bg-subtle);
     outline: .25rem solid var(--es-tools-halo-color);
     outline-offset: 0;
 }
 
-body.es-signrequest-page #tools .es-tools-halo.btn-success,
-body.es-signrequest-page #tools .es-tools-halo.btn-outline-success {
+body.es-signrequest-page #es-id-nav-tools .es-tools-halo.btn-success,
+body.es-signrequest-page #es-id-nav-tools .es-tools-halo.btn-outline-success {
     --es-tools-halo-color: var(--bs-success-bg-subtle);
 }
 
-body.es-signrequest-page #tools .es-tools-halo.btn-danger,
-body.es-signrequest-page #tools .es-tools-halo.btn-outline-danger {
+body.es-signrequest-page #es-id-nav-tools .es-tools-halo.btn-danger,
+body.es-signrequest-page #es-id-nav-tools .es-tools-halo.btn-outline-danger {
     --es-tools-halo-color: var(--bs-danger-bg-subtle);
 }
 
-
 /* Adapt to the space occupied by the toolbar, including when the sidebar is open. */
 @container sign-tools (max-width: 1050px) {
-    body.es-signrequest-page #tools .step-horizontal-v2-icon {
+    body.es-signrequest-page #es-id-nav-tools .es-step-horizontal-v2-icon {
         display: none !important;
     }
 
-    body.es-signrequest-page #tools .step-horizontal-v2 > div:has(> .step-horizontal-v2-icon) {
+    body.es-signrequest-page #es-id-nav-tools .es-step-horizontal-v2 > div:has(> .es-step-horizontal-v2-icon) {
         display: none !important;
     }
 
-    body.es-signrequest-page #tools .es-tools-completed-status {
+    body.es-signrequest-page #es-id-nav-tools .es-tools-message {
+        display: none !important;
+    }
+
+    body.es-signrequest-page #es-id-nav-tools #es-id-comments-tools .btn > span,
+    body.es-signrequest-page #es-id-nav-tools .es-tools-secondary-label,
+    body.es-signrequest-page #es-id-nav-tools .es-tools-refuse-label {
         display: none !important;
     }
 }
-
-@container sign-tools (max-width: 850px) {
-    body.es-signrequest-page #tools .es-tools-secondary-label {
-        display: none;
-    }
+/* Match each card's hover accent to its contextual icon color. */
+.es-global-button[href="/admin/workflows"] {
+    --es-action-color: var(--color-red-ish);
 }
 
-@container sign-tools (max-width: 620px) {
-    body.es-signrequest-page #tools .es-add-sign-button-label {
-        display: none;
-    }
-
-    body.es-signrequest-page #tools .es-tools-download-label {
-        display: none;
-    }
+.es-global-button[href="/admin/forms?activeVersion=true"] {
+    --es-action-color: var(--color-blue-ish);
 }
 
-@container sign-tools (max-width: 440px) {
-    body.es-signrequest-page #tools .es-tools-refuse-label,
-    body.es-signrequest-page #tools .es-tools-or {
-        display: none;
-    }
+.es-btn-material:has(.es-project-diagram-color) {
+    --es-action-color: var(--color-red-ish);
+}
+
+.es-btn-material:has(.es-file-alt-color) {
+    --es-action-color: var(--color-blue-ish);
+}
+
+.es-global-button:has(.rounded-4.text-danger) {
+    --es-action-color: var(--bs-danger);
+}
+
+.es-global-button:has(.rounded-4.text-success) {
+    --es-action-color: var(--bs-success);
+}
+
+.btn.es-btn-material:is(:hover, :focus-visible),
+.es-home-page #es-id-new-tools .es-global-button:is(:hover, :focus-visible),
+.es-home-page #es-id-my-favorites .es-btn-material:is(:hover, :focus-visible) {
+    background-color: var(--bs-white);
+    border-color: var(--es-action-color, var(--bs-primary)) !important;
+    --bs-border-opacity: 1;
+}
+
+.btn.es-btn-material:is(:hover, :focus-visible) h5,
+.btn.es-btn-material:is(:hover, :focus-visible) h6,
+.btn.es-btn-material:is(:hover, :focus-visible) .fi-rr-arrow-up-right {
+    color: var(--es-action-color, var(--bs-primary)) !important;
 }

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body th:fragment="message(content, footer, additional)" style="margin:0; padding:0; background-color:#e8eff9;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e8eff9" style="width:100%; background-color:#e8eff9;">
+    <tr>
+        <td align="center" style="padding:28px 12px;">
+            <!--[if mso]>
+            <table role="presentation" width="680" cellpadding="0" cellspacing="0" border="0"><tr><td>
+            <![endif]-->
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff"
+                   style="width:100%; max-width:680px; table-layout:fixed; border-radius:16px; box-shadow:0 4px 18px #d5deec; background-color:#ffffff;">
+                <tr>
+                    <td th:attr="bgcolor=${navbarBackground}" th:styleappend="|background-color:${navbarBackground};|"
+                        style="padding:20px 28px; border-radius:16px 16px 0 0;">
+                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                            <tr>
+                                <td valign="middle">
+                                    <img src="cid:logo" alt="" width="121" height="30" style="display:block; border:0;">
+                                </td>
+                                <td align="right" valign="middle">
+                                    <img src="cid:logo-univ" alt="" width="82" height="30" style="display:block; border:0;">
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+                <tr>
+                    <td align="left" bgcolor="#ffffff" style="padding:16px 28px 28px; border-radius:0 0 16px 16px; background-color:#ffffff; color:#0f172a; font-family:Arial, sans-serif; font-size:16px; line-height:1.5; overflow-wrap:anywhere; word-wrap:break-word;">
+                        <th:block th:insert="${content}"></th:block>
+                    </td>
+                </tr>
+            </table>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%; max-width:680px; table-layout:fixed;">
+                <tr>
+                    <td style="padding:22px 12px 8px; color:#475569; font-family:Arial, sans-serif; font-size:13px; line-height:1.6; overflow-wrap:anywhere; word-break:break-word;">
+                        <th:block th:insert="${additional}"></th:block>
+                    </td>
+                </tr>
+                <tr th:if="${footer}">
+                    <td align="center" style="padding:12px; color:#475569; font-family:Arial, sans-serif; font-size:13px; line-height:1.6;">
+                        <img src="cid:logo-univ-footer" alt="" width="82" height="30" style="display:block; margin:0 auto 12px; border:0;">
+                        <span th:text="${mailMessages.get('application.footer')}"></span>
+                    </td>
+                </tr>
+            </table>
+            <!--[if mso]>
+            </td></tr></table>
+            <![endif]-->
+        </td>
+    </tr>
+</table>
+</body>
+
+<table th:fragment="documentTitle(title)" role="presentation" align="center" cellpadding="0" cellspacing="0" border="0"
+       style="max-width:100%; margin:0 auto 10px;">
+    <tr>
+        <td width="48" height="48" align="center" valign="middle" class="bg-primary-subtle text-primary-emphasis" bgcolor="#cfe2ff" style="width:48px; height:48px; background-color:#cfe2ff; color:#052c65; border-radius:10px;">
+            <img src="cid:logo-file" alt="" width="32" height="32" style="display:block; margin:0 auto; border:0;">
+        </td>
+        <td valign="middle" style="padding-left:12px; font-size:18px; font-weight:bold; word-break:break-word;">
+            <th:block th:insert="${title}"></th:block>
+        </td>
+    </tr>
+</table>
+
+<table th:fragment="action(url, label)" role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:24px auto 8px;">
+    <tr>
+        <td bgcolor="#1e40af" style="background-color:#1e40af; border-radius:14px; mso-padding-alt:14px 28px;">
+            <a th:href="${url}" th:text="${label}" style="display:inline-block; padding:14px 28px; color:#ffffff; font-family:Arial, sans-serif; font-size:16px; font-weight:bold; line-height:1.25; text-decoration:none; mso-padding-alt:0;"></a>
+        </td>
+    </tr>
+</table>
+</html>

@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="fr">
+<head>
+    <meta charset="UTF-8"/>
+    <title th:text="#{proofDossier.title}"></title>
+    <!-- OpenHTMLToPDF renders paged CSS, rather than Bootstrap's browser flex layout. -->
+    <style>
+        @page { size: A4; margin: 17mm 15mm 19mm;
+            @top-left { content: element(report-header); }
+            @bottom-left { content: element(report-footer); }
+            @bottom-right { content: counter(page) " / " counter(pages); color: #6c757d; font-size: 8pt; }
+        }
+        @page:first { @top-left { content: none; } }
+        body { font-family: Lexend, sans-serif; font-size: 8.2pt; line-height: 1.5; color: #212529; }
+        .header { position: running(report-header); font-size: 7pt; color: #6c757d; border-bottom: 0.5pt solid #dee2e6; padding-bottom: 3mm; }
+        .footer { position: running(report-footer); font-size: 6.5pt; color: #6c757d; }
+        .brand { font-size: 9pt; font-weight: 600; color: #1d71b8; letter-spacing: 1pt; }
+        h1 { font-size: 32pt; line-height: 1.15; font-weight: 600; color: #212529; margin: 7mm 0 4mm; }
+        h2 { font-size: 16pt; font-weight: 600; color: #212529; margin: 0 0 2mm; }
+        h3 { font-size: 11pt; font-weight: 600; margin: 0 0 3mm; color: #212529; }
+        p { margin: 0 0 3mm; }
+        strong, th { font-weight: 600; }
+        .cover { page-break-after: always; }
+        .summary-card { border: 0.5pt solid #dee2e6; border-left: 2pt solid #1d71b8; background: #f8f9fa; padding: 2.5mm 3mm; margin-bottom: 2.5mm; page-break-inside: avoid; }
+        .summary-title { font-size: 7pt; font-weight: 600; color: #1d71b8; margin-bottom: 1mm; }
+        .summary-value { font-size: 9pt; word-wrap: break-word; margin: 0; }
+        .summary-note { font-size: 6.6pt; color: #6c757d; margin: 1mm 0 0; }
+        .issue-date { font-size: 13pt; font-weight: 600; color: #1d71b8; margin: 0 0 2mm; }
+        .summary-pair { width: 100%; table-layout: fixed; border-collapse: collapse; }
+        .summary-pair td { width: 50%; vertical-align: top; }
+        .summary-pair td:first-child { padding-right: 2mm; }
+        .summary-pair td:last-child { padding-left: 2mm; }
+        .summary-problem { color: #856404; }
+        .summary-problem.FAILED { color: #b02a37; }
+        .reservations { border: 0.5pt solid #e0d2b5; background: #fffbf3; padding: 4mm; margin: 4mm 0; }
+        .reservations ul { padding-left: 4mm; margin: 0; font-size: 7.7pt; }
+        .notice { font-size: 7.5pt; color: #6c757d; }
+        .section { margin-top: 7mm; }
+        .section-heading { page-break-inside: avoid; page-break-after: avoid; border-top: 2pt solid #1d71b8; padding-top: 4mm; }
+        .section-number { color: #1d71b8; padding-right: 3mm; }
+        .section-description { font-size: 7.4pt; color: #6c757d; margin-bottom: 4mm; }
+        .block { margin-bottom: 4mm; }
+        .block-heading { page-break-after: avoid; font-size: 7pt; color: #1d71b8; font-weight: 600; margin: 3mm 0 1.5mm; word-wrap: break-word; }
+        .fields { width: 100%; border-collapse: collapse; table-layout: fixed; -fs-table-paginate: paginate; }
+        .fields th { text-align: left; font-size: 6.8pt; color: #6c757d; padding: 2mm; background: #e9ecef; }
+        .fields td { padding: 2mm; vertical-align: top; border-bottom: 0.5pt solid #dee2e6; word-wrap: break-word; }
+        .fields tr { page-break-inside: avoid; }
+        .field-label { width: 25%; }
+        .field-value { width: 50%; }
+        .scalar-value { white-space: pre-wrap; }
+        /* Match the browser badges with CSS supported by OpenHTMLToPDF. */
+        .badge { display: inline-block; padding: 1pt 4pt; font-size: 7pt; font-weight: 600; white-space: nowrap; }
+        .bg-success-subtle { background: #d1e7dd; color: #0a3622; }
+        .bg-success.bg-opacity-50 { background: #8cc3a9; color: #212529; }
+        .text-bg-success { background: #198754; color: #fff; }
+        .field-source { width: 25%; font-size: 6.6pt; color: #6c757d; }
+        .missing { color: #8d6d31; font-size: 7pt; }
+        .audit-event { page-break-inside: avoid; border-left: 2pt solid #dee2e6; padding: 2mm 3mm; margin: 0 0 3mm; background: #f8f9fa; }
+        .audit-primary { width: 100%; table-layout: fixed; border-collapse: collapse; }
+        .audit-primary td { vertical-align: top; width: 33.33%; padding-right: 2mm; word-wrap: break-word; }
+        .audit-primary .label { display: block; color: #6c757d; font-size: 6pt; }
+        .audit-details { margin-top: 1.5mm; color: #6c757d; font-size: 6.6pt; word-wrap: break-word; }
+        .audit-detail { margin-right: 3mm; }
+        .requirement { display: block; color: #7b8898; font-size: 6pt; }
+        .annexes, .checklist { page-break-before: always; }
+        .evidence { border-bottom: 0.5pt solid #dee2e6; padding: 3mm 0; page-break-inside: avoid; }
+        .evidence-name { font-weight: 600; word-wrap: break-word; }
+        .digest { font-size: 7pt; color: #6c757d; word-wrap: break-word; }
+        .checklist ol { padding-left: 6mm; }
+        .checklist li { margin-bottom: 3mm; }
+        .references { margin-top: 7mm; padding-top: 4mm; border-top: 0.5pt solid #dee2e6; font-size: 7pt; }
+        .references a { color: #1d71b8; }
+    </style>
+</head>
+<body>
+<div class="header"><span th:text="#{proofDossier.title}"></span> · <span th:text="${dossier.documentName}"></span></div>
+<div class="es-footer"><span th:text="#{proofDossier.field.dossierId}"></span> · <span th:text="${dossier.id}"></span></div>
+<div class="cover">
+    <div class="brand" th:text="#{proofDossier.brand}"></div>
+    <h1 th:text="#{proofDossier.title}"></h1>
+    <div class="summary-card">
+        <p class="summary-title"><span th:text="#{proofDossier.summary.1}"></span></p>
+        <p class="summary-value" th:text="${dossier.id != null ? dossier.id : #messages.msg('proofDossier.missing')}"></p>
+        <p class="summary-title" th:text="#{proofDossier.field.generatedAt}"></p>
+        <p class="issue-date" th:text="${issuedAt}"></p>
+        <div th:each="field : ${dossier.sections[0].blocks[0].fields}" th:if="${field.key == 'issuingInstance'}">
+            <p class="summary-title" th:text="#{proofDossier.field.issuingInstance}"></p>
+            <p class="summary-value" th:text="${field.value != null ? field.value : #messages.msg('proofDossier.missing')}"></p>
+        </div>
+    </div>
+    <div class="summary-card">
+        <p class="summary-title" th:text="#{proofDossier.summary.2}"></p>
+        <p class="summary-value" th:text="${dossier.documentName}"></p>
+        <p class="summary-note summary-problem" th:if="${dossier.reservations.contains('proofDossier.reservation.original')}" th:text="#{proofDossier.summary.originalMissing}"></p>
+        <p class="summary-note summary-problem FAILED" th:if="${dossier.reservations.contains('proofDossier.reservation.digestMismatch')}" th:text="#{proofDossier.reservation.digestMismatch}"></p>
+    </div>
+    <div class="summary-card">
+        <p class="summary-title" th:text="#{proofDossier.summary.3}"></p>
+        <p class="summary-value"><span th:text="${dossier.signatureCount}"></span> <span th:text="#{proofDossier.metrics.signatures}"></span></p>
+        <p class="summary-note" th:each="block, iterator : ${dossier.sections[2].blocks}" th:if="${iterator.index &lt; 3}">
+            <span th:each="field : ${block.fields}" th:if="${field.key == 'identity' &amp;&amp; field.value != null}" class="summary-note" th:text="${field.value}"></span>
+            <span th:each="field : ${block.fields}" th:if="${field.key == 'signatureType'}"> · <span th:text="${#messages.msg(field.value)}"></span></span>
+        </p>
+        <p class="summary-note" th:if="${dossier.signatureCount &gt; 3}" th:text="#{proofDossier.summary.moreSignatures}"></p>
+    </div>
+    <table class="summary-pair"><tr><td>
+        <div class="summary-card"><p class="summary-title" th:text="#{proofDossier.summary.4}"></p>
+            <p class="summary-note" th:text="${dossier.sections[3].blocks[0].identifier != null ? #messages.msg('proofDossier.summary.available') : #messages.msg('proofDossier.summary.missing')}"></p>
+        </div>
+    </td><td>
+        <div class="summary-card"><p class="summary-title" th:text="#{proofDossier.summary.5}"></p>
+            <p class="summary-note" th:text="${dossier.sections[4].blocks[0].identifier != null ? #messages.msg('proofDossier.summary.available') : #messages.msg('proofDossier.summary.missing')}"></p>
+        </div>
+    </td></tr><tr><td>
+        <div class="summary-card"><p class="summary-title" th:text="#{proofDossier.summary.6}"></p>
+            <p class="summary-value"><span th:text="${dossier.eventCount}"></span> <span th:text="#{proofDossier.metrics.events}"></span></p>
+            <p class="summary-note" th:text="#{proofDossier.summary.audit}"></p>
+        </div>
+    </td><td>
+        <div class="summary-card"><p class="summary-title" th:text="#{proofDossier.summary.7}"></p>
+            <p class="summary-note" th:each="field : ${dossier.sections[6].blocks[0].fields}" th:if="${field.key == 'provider'}"
+               th:text="${field.value != null ? (#messages.msgOrNull(field.value) != null ? #messages.msg(field.value) : field.value) : #messages.msg('proofDossier.summary.missing')}"></p>
+        </div>
+    </td></tr><tr><td>
+        <div class="summary-card"><p class="summary-title" th:text="#{proofDossier.summary.8}"></p>
+            <p class="summary-note summary-problem" th:if="${dossier.validationStatus != 'PASSED'}" th:classappend="${dossier.validationStatus}"
+               th:text="${#messages.msg(validationStatuses[dossier.validationStatus])}"></p>
+            <p class="summary-note" th:if="${dossier.validationStatus == 'PASSED'}" th:text="#{proofDossier.summary.validation}"></p>
+        </div>
+    </td><td>
+        <div class="summary-card"><p class="summary-title" th:text="#{proofDossier.summary.9}"></p>
+            <p class="summary-note" th:text="#{proofDossier.summary.retentionMissing}"></p>
+        </div>
+    </td></tr></table>
+    <div class="summary-card"><p class="summary-title" th:text="#{proofDossier.summary.10}"></p>
+        <p class="summary-note" th:text="#{proofDossier.value.unsealed}"></p>
+    </div>
+    <p class="notice" th:text="#{proofDossier.disclaimer}"></p>
+    <p class="notice" th:text="#{proofDossier.attachments.help}"></p>
+</div>
+<section class="section" th:each="section : ${dossier.sections}">
+    <div class="section-heading">
+        <h2><span class="section-number" th:text="${#numbers.formatInteger(section.number, 2)}"></span><span th:text="${#messages.msg(sectionTitles[section.number - 1])}"></span></h2>
+        <p class="section-description" th:text="${#messages.msg(sectionDescriptions[section.number - 1])}"></p>
+
+    </div>
+    <div th:if="${section.number == 6}">
+        <p class="notice" th:text="#{proofDossier.audit.legend}"></p>
+        <article class="audit-event" th:each="block : ${section.blocks}">
+            <p class="block-heading" th:if="${block.identifier != null}"><span th:text="${#messages.msg(sectionIdentifiers[section.number])}"></span> · <span th:text="${block.identifier}"></span></p>
+            <table class="audit-primary"><tr>
+                <td th:each="field : ${block.fields}" th:if="${field.key == 'eventDate' || field.key == 'event' || field.key == 'actor'}">
+                    <span class="label" th:text="${#messages.msg(field.messageKey)}"></span>
+                    <span th:text="${field.value == null ? #messages.msg('proofDossier.missing') : (field.key == 'event' &amp;&amp; #messages.msgOrNull(field.value) != null ? #messages.msg(field.value) : field.value)}"></span>
+                </td>
+            </tr></table>
+            <div class="audit-details">
+                <span class="audit-detail" th:each="field : ${block.fields}"
+                      th:if="${field.key != 'eventDate' &amp;&amp; field.key != 'event' &amp;&amp; field.key != 'actor' &amp;&amp; (field.value != null || field.requirement == 'mandatory') &amp;&amp; (field.key != 'correlation' || field.value != block.identifier)}">
+                    <span th:text="${#messages.msg(field.messageKey)}"></span> :
+                    <span th:text="${field.value != null ? field.value : #messages.msg('proofDossier.missing')}"></span>
+                </span>
+            </div>
+        </article>
+    </div>
+    <div class="block" th:unless="${section.number == 6}" th:each="block : ${section.blocks}">
+        <p class="block-heading" th:if="${block.identifier != null}"><span th:text="${#messages.msg(sectionIdentifiers[section.number])}"></span> · <span th:text="${block.identifier}"></span></p>
+        <table class="fields">
+            <thead><tr>
+                <th class="field-label" th:text="#{proofDossier.column.field}"></th>
+                <th class="field-value" th:text="#{proofDossier.column.value}"></th>
+                <th class="field-source" th:text="#{proofDossier.column.source}"></th>
+            </tr></thead>
+            <tbody><tr th:each="field : ${block.fields}" th:if="${field.value != null || field.requirement == 'mandatory'}">
+                <td class="field-label"><span th:text="${#messages.msg(field.messageKey)}"></span>
+                </td>
+                <td class="field-value" th:classappend="${field.status == 'missing' ? 'missing' : ''}">
+                    <div th:if="${field.value instanceof T(java.util.List) &amp;&amp; field.key != 'servicePeriods'}"
+                         th:each="value : ${field.value}">
+                        <span th:if="${field.key == 'signatureFormats' &amp;&amp; value == 'ESUP_SIMPLE'}" th:insert="~{fragments/signatures/sign-level :: badge('simple', true)}"></span>
+                        <span th:unless="${field.key == 'signatureFormats' &amp;&amp; value == 'ESUP_SIMPLE'}" th:text="${value}"></span>
+                    </div>
+                    <div th:if="${field.key == 'servicePeriods'}" th:each="period : ${field.value}">
+                        <div th:if="${period.status != null}" th:text="${period.status}"></div>
+                        <div th:if="${period.start != null}"><span th:text="#{proofDossier.field.serviceStart}"></span> : <span th:text="${period.start}"></span></div>
+                        <div th:if="${period.end != null}"><span th:text="#{proofDossier.field.serviceEnd}"></span> : <span th:text="${period.end}"></span></div>
+                    </div>
+                    <span th:if="${field.key == 'recordedLevel' &amp;&amp; signatureLevels[field.value] != null}" th:insert="~{fragments/signatures/sign-level :: badge(${field.value}, true)}"></span>
+                    <span th:if="${field.key == 'signatureFormat' &amp;&amp; field.value == 'ESUP_SIMPLE'}" th:insert="~{fragments/signatures/sign-level :: badge('simple', true)}"></span>
+                    <span class="scalar-value" th:unless="${field.value instanceof T(java.util.List) || (field.key == 'recordedLevel' &amp;&amp; signatureLevels[field.value] != null) || (field.key == 'signatureFormat' &amp;&amp; field.value == 'ESUP_SIMPLE')}"
+                          th:text="${field.value == null ? #messages.msg('proofDossier.missing') : (field.key == 'revocationStatus' &amp;&amp; revocationStatuses[field.value] != null ? #messages.msg(revocationStatuses[field.value]) : ((field.key == 'simpleResult' || field.key == 'seal' || field.key == 'digestScope' || field.key == 'verification' || field.key == 'event' || field.key == 'signatureType' || field.key == 'allScrolled' || field.key == 'certificateLocation' || field.key == 'certificate' || field.key == 'timestamp' || field.key == 'provider') &amp;&amp; #messages.msgOrNull(field.value) != null ? #messages.msg(field.value) : field.value))}"></span>
+                </td>
+                <td class="field-source"><span th:text="${#messages.msg(sources[field.source])}"></span>
+                    <span class="requirement" th:if="${field.nature == 'declared' &amp;&amp; field.source != 'declared'}" th:text="#{proofDossier.nature.declared}"></span></td>
+            </tr></tbody>
+        </table>
+    </div>
+</section>
+<div class="reservations">
+    <h3 th:text="#{proofDossier.reservations}"></h3>
+    <ul><li th:each="reservation : ${dossier.reservations}" th:text="${#messages.msg(reservation)}"></li></ul>
+</div>
+<section class="annexes">
+    <h2 th:text="#{proofDossier.attachments.title}"></h2>
+    <p class="section-description" th:text="#{proofDossier.attachments.description}"></p>
+    <div class="evidence" th:each="evidence : ${dossier.evidence}">
+        <p class="evidence-name" th:text="${evidence.name}"></p>
+        <p class="notice"><span th:text="${evidence.mediaType}"></span> · <span th:text="${evidence.size}"></span> <span th:text="#{proofDossier.metrics.bytes}"></span></p>
+        <p class="digest"><span th:text="#{proofDossier.attachments.digest}"></span><br/><span th:text="${evidence.sha3_256}"></span></p>
+    </div>
+</section>
+<section class="checklist">
+    <h2 th:text="#{proofDossier.checklist.title}"></h2>
+    <ol>
+        <li th:text="#{proofDossier.checklist.1}"></li>
+        <li th:text="#{proofDossier.checklist.2}"></li>
+        <li th:text="#{proofDossier.checklist.3}"></li>
+        <li th:text="#{proofDossier.checklist.4}"></li>
+        <li th:text="#{proofDossier.checklist.5}"></li>
+        <li th:text="#{proofDossier.checklist.6}"></li>
+        <li th:text="#{proofDossier.checklist.7}"></li>
+        <li th:text="#{proofDossier.checklist.8}"></li>
+        <li th:text="#{proofDossier.checklist.9}"></li>
+        <li th:text="#{proofDossier.checklist.10}"></li>
+    </ol>
+    <div class="references">
+        <h3 th:text="#{proofDossier.references.title}"></h3>
+        <p th:text="#{proofDossier.references.scope}"></p>
+        <p th:each="number : ${#numbers.sequence(1, 10)}"><span th:text="${#messages.msg(sectionTitles[number - 1])}"></span> : <span th:text="${#messages.msg(sectionReferences[number - 1])}"></span></p>
+        <p><a href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000032042461" th:text="#{proofDossier.references.civil1366}"></a> · <a href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000032042456" th:text="#{proofDossier.references.civil1367}"></a></p>
+        <p><a href="https://eur-lex.europa.eu/eli/reg/2014/910" th:text="#{proofDossier.references.eidas}"></a></p>
+        <p><a href="https://www.etsi.org/deliver/etsi_en/319100_319199/31910201/01.04.01_60/en_31910201v010401p.pdf" th:text="#{proofDossier.references.etsi1}"></a></p>
+        <p><a href="https://www.etsi.org/deliver/etsi_ts/119100_119199/11910202/01.04.01_60/ts_11910202v010401p.pdf" th:text="#{proofDossier.references.etsi2}"></a></p>
+        <p th:text="#{proofDossier.references.other}"></p>
+    </div>
+</section>
+</body>
+</html>

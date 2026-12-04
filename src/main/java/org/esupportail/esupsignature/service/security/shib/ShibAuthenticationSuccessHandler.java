@@ -1,6 +1,5 @@
 package org.esupportail.esupsignature.service.security.shib;
 
-import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.esupportail.esupsignature.entity.enums.UserType;
@@ -10,30 +9,39 @@ import org.esupportail.esupsignature.service.UserService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.authentication.preauth.PreAuthenticatedAuthenticationToken;
 import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
-import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.authentication.session.RegisterSessionAuthenticationStrategy;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.savedrequest.DefaultSavedRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 
 @Service
 public class ShibAuthenticationSuccessHandler extends SavedRequestAwareAuthenticationSuccessHandler {
 
 	private static final Logger logger = LoggerFactory.getLogger(ShibAuthenticationSuccessHandler.class);
 
-	@Resource
-	private UserService userService;
+	private final UserService userService;
+	private final RegisterSessionAuthenticationStrategy registerSessionAuthenticationStrategy;
 
-	@Resource
-	private RegisterSessionAuthenticationStrategy registerSessionAuthenticationStrategy;
+	public ShibAuthenticationSuccessHandler(UserService userService,
+	                                        RegisterSessionAuthenticationStrategy registerSessionAuthenticationStrategy) {
+		this.userService = userService;
+		this.registerSessionAuthenticationStrategy = registerSessionAuthenticationStrategy;
+	}
 
 	@Override
 	public void onAuthenticationSuccess(HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse, Authentication authentication) throws IOException {
+		Authentication sessionAuthentication = authentication;
 		String eppn = authentication.getName();
         String email = httpServletRequest.getHeader("mail");
         String name = httpServletRequest.getHeader("sn");
@@ -44,6 +52,16 @@ public class ShibAuthenticationSuccessHandler extends SavedRequestAwareAuthentic
 			firstname = new String(firstname.getBytes(StandardCharsets.ISO_8859_1), StandardCharsets.UTF_8);
 			try {
 				userService.createUserWithAuthentication(eppn, name, firstname, email, authentication, UserType.shib);
+				if(!userService.getManagersRoles(eppn).isEmpty()) {
+					List<GrantedAuthority> authorities = new ArrayList<>(authentication.getAuthorities());
+					if(authorities.stream().noneMatch(authority -> "ROLE_MANAGER".equals(authority.getAuthority()))) {
+						authorities.add(new SimpleGrantedAuthority("ROLE_MANAGER"));
+					}
+					PreAuthenticatedAuthenticationToken managerAuthentication = new PreAuthenticatedAuthenticationToken(authentication.getPrincipal(), authentication.getCredentials(), authorities);
+					managerAuthentication.setDetails(authentication.getDetails());
+					sessionAuthentication = managerAuthentication;
+					SecurityContextHolder.getContext().setAuthentication(sessionAuthentication);
+				}
 			} catch (EsupSignatureUserException e) {
 				logger.warn("Shibboleth authentication refused for {}: {}", authentication.getName(), e.getMessage());
 				clearAuthentication(httpServletRequest);
@@ -54,7 +72,7 @@ public class ShibAuthenticationSuccessHandler extends SavedRequestAwareAuthentic
 		} else {
 			throw new EsupSignatureRuntimeException("At least one shib attribut is missing. Needed attributs are eppn, sn and givenName");
 		}
-		registerSessionAuthenticationStrategy.onAuthentication(authentication, httpServletRequest, httpServletResponse);
+		registerSessionAuthenticationStrategy.onAuthentication(sessionAuthentication, httpServletRequest, httpServletResponse);
 		httpServletRequest.getSession().setAttribute("securityServiceName", "shib");
 		DefaultSavedRequest defaultSavedRequest = (DefaultSavedRequest) httpServletRequest.getSession().getAttribute("SPRING_SECURITY_SAVED_REQUEST");
 		if(defaultSavedRequest != null) {

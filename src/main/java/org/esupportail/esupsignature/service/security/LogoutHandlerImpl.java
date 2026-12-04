@@ -92,8 +92,7 @@ public class LogoutHandlerImpl implements LogoutHandler {
                         if (authentication != null && authentication.getPrincipal() instanceof OidcUser oidcUser && securityService instanceof OidcSecurityService oidcSecurityService) {
                             String idToken = oidcUser.getIdToken().getTokenValue();
                             String endSessionEndpoint = oidcSecurityService.getLogoutUrl();
-                            String redirectUri = globalProperties.getRootUrl().replaceAll("/+$", "") +
-                                    "/" + securityService.getLoggedOutUrl().replaceAll("^/+", "");
+                            String redirectUri = oidcSecurityService.getPostLogoutRedirectUrl(globalProperties.getRootUrl());
                             String logoutUrl = endSessionEndpoint +
                                     "?id_token_hint=" + idToken +
                                     "&post_logout_redirect_uri=" + URLEncoder.encode(redirectUri, StandardCharsets.UTF_8) +

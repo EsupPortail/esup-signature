@@ -1,10 +1,11 @@
 package org.esupportail.esupsignature.web.controller.admin;
 
-import jakarta.annotation.Resource;
 import org.esupportail.esupsignature.dto.ui.global.UiMessageDto;
 import org.esupportail.esupsignature.exception.EsupSignatureKeystoreException;
 import org.esupportail.esupsignature.service.CertificatService;
 import org.esupportail.esupsignature.service.UserService;
+import org.springframework.context.MessageSource;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -20,6 +21,16 @@ import java.util.Set;
 @PreAuthorize("hasRole('ROLE_ADMIN')")
 public class CertificatController {
 
+    private final CertificatService certificatService;
+    private final UserService userService;
+    private final MessageSource messageSource;
+
+    public CertificatController(CertificatService certificatService, UserService userService, MessageSource messageSource) {
+        this.certificatService = certificatService;
+        this.userService = userService;
+        this.messageSource = messageSource;
+    }
+
     @ModelAttribute("adminMenu")
     String getCurrentMenu() {
         return "active";
@@ -29,12 +40,6 @@ public class CertificatController {
     public String getActiveMenu() {
         return "certificats";
     }
-
-    @Resource
-    private CertificatService certificatService;
-
-    @Resource
-    private UserService userService;
 
     @GetMapping
     public String list(Model model) {
@@ -55,7 +60,9 @@ public class CertificatController {
             certificatService.addCertificat(keystore, roleNames, password);
             redirectAttributes.addFlashAttribute("message", new UiMessageDto("success", "Certificat ajouté"));
         } catch (IOException | EsupSignatureKeystoreException e) {
-            redirectAttributes.addFlashAttribute("message", new UiMessageDto("error", "Erreur lors de l'ajout du keystore : <br>" + e.getMessage()));
+            redirectAttributes.addFlashAttribute("message", new UiMessageDto("error", messageSource.getMessage("admin.certificats.error.add",
+                    new Object[]{messageSource.getMessage(e.getMessage(), null, e.getMessage(), LocaleContextHolder.getLocale())},
+                    LocaleContextHolder.getLocale())));
         }
 
         return "redirect:/admin/certificats";
@@ -69,7 +76,7 @@ public class CertificatController {
         return "redirect:/admin/certificats";
     }
 
-    @GetMapping("/refresh")
+    @PostMapping("/refresh")
     public String refreshCertificat(RedirectAttributes redirectAttributes) {
         certificatService.clearSealCertificatsCache();
         redirectAttributes.addFlashAttribute("message", new UiMessageDto("success", "Certificats rafraichis"));

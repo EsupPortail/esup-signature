@@ -1,10 +1,15 @@
 package org.esupportail.esupsignature.web.controller.admin;
 
+import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.context.MessageSource;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.BooleanUtils;
+import org.esupportail.esupsignature.dto.page.admin.AdminWorkflowListViewDto;
+import org.esupportail.esupsignature.dto.page.admin.AdminWorkflowUpdateViewDto;
 import org.esupportail.esupsignature.dto.ui.global.UiMessageDto;
+import org.esupportail.esupsignature.dto.ui.global.UiGlobalPropertiesDto.ExternalSignatureParamsDto;
 import org.esupportail.esupsignature.dto.ws.RecipientWsDto;
 import org.esupportail.esupsignature.dto.ws.WorkflowStepDto;
 import org.esupportail.esupsignature.entity.Tag;
@@ -24,6 +29,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -32,12 +38,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.io.InputStream;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collection;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 
 @RequestMapping({"/manager/workflows", "/admin/workflows"})
 @Controller
@@ -61,8 +62,10 @@ public class WorkflowAdminController {
 	private final List<ExternalAuth> externalAuths;
 	private final UiFetchService uiFetchService;
 	private final TagService tagService;
+	private final ChartsService chartsService;
+    private final MessageSource messageSource;
 
-	public WorkflowAdminController(TargetService targetService, UserService userService, RecipientService recipientService, SignBookService signBookService, WorkflowService workflowService, WorkflowStepService workflowStepService, CertificatService certificatService, PreAuthorizeService preAuthorizeService, List<ExternalAuth> externalAuths, UiFetchService uiFetchService, TagService tagService) {
+	public WorkflowAdminController(TargetService targetService, UserService userService, RecipientService recipientService, SignBookService signBookService, WorkflowService workflowService, WorkflowStepService workflowStepService, CertificatService certificatService, PreAuthorizeService preAuthorizeService, List<ExternalAuth> externalAuths, UiFetchService uiFetchService, TagService tagService, ChartsService chartsService, MessageSource messageSource) {
 		this.targetService = targetService;
 		this.userService = userService;
 		this.recipientService = recipientService;
@@ -74,6 +77,8 @@ public class WorkflowAdminController {
         this.externalAuths = externalAuths;
 		this.uiFetchService = uiFetchService;
 		this.tagService = tagService;
+		this.chartsService = chartsService;
+        this.messageSource = messageSource;
     }
 
 	@GetMapping
@@ -89,17 +94,19 @@ public class WorkflowAdminController {
 				selectedTags.add(tagService.getById(tagId));
 			}
 		}
-		var view = uiFetchService.buildAdminWorkflowListView(authUserEppn, workflowRole, displayWorkflowType, selectedTags);
+		AdminWorkflowListViewDto view = uiFetchService.buildAdminWorkflowListView(authUserEppn, workflowRole, displayWorkflowType, selectedTags);
 		model.addAttribute("displayWorkflowType", view.displayWorkflowType());
 		model.addAttribute("workflowRole", view.workflowRole());
 		model.addAttribute("workflows", view.workflows());
 		model.addAttribute("roles", view.roles());
 		model.addAttribute("allTags", view.allTags());
+        model.addAttribute("parentTagIds", tagService.getParentTagIds());
 		model.addAttribute("selectedTagIds", view.selectedTagIds());
         return "admin/workflows/list";
 	}
 
     @GetMapping(value = "/targets/{id}")
+	@PreAuthorize("@preAuthorizeService.workflowManager(#id, #authUserEppn) || hasRole('ROLE_ADMIN')")
     public String targets(@ModelAttribute("authUserEppn") String authUserEppn, @PathVariable("id") Long id, Model model, RedirectAttributes redirectAttributes, HttpServletRequest httpServletRequest) {
         String path = httpServletRequest.getRequestURI();
         if (!path.startsWith("/admin")) {
@@ -116,6 +123,7 @@ public class WorkflowAdminController {
 
 
     @GetMapping(value = "/steps/{id}")
+	@PreAuthorize("@preAuthorizeService.workflowManager(#id, #authUserEppn) || hasRole('ROLE_ADMIN')")
 	public String steps(@ModelAttribute("authUserEppn") String authUserEppn, @PathVariable("id") Long id, Model model, RedirectAttributes redirectAttributes, HttpServletRequest httpServletRequest) {
         String path = httpServletRequest.getRequestURI();
 		if (!path.startsWith("/admin")) {
@@ -127,7 +135,7 @@ public class WorkflowAdminController {
 			return "redirect:/admin/workflows";
 		}
 		model.addAttribute("fromAdmin", true);
-		var workflow = uiFetchService.buildAdminWorkflowTargetsWorkflowView(id);
+		AdminWorkflowUpdateViewDto.WorkflowDto workflow = uiFetchService.buildAdminWorkflowTargetsWorkflowView(id);
 		model.addAttribute("workflow", workflow);
 		model.addAttribute("certificats", certificatService.getAllCertificatViews());
 		model.addAttribute("sealCertificatPropertieses", certificatService.getCheckedSealCertificates());
@@ -136,6 +144,7 @@ public class WorkflowAdminController {
 	}
 
 	@PostMapping(produces = "text/html")
+	@PreAuthorize("@userService.canManageRole(#authUserEppn, #managerRole) || hasRole('ROLE_ADMIN')")
 	public String create(@ModelAttribute("authUserEppn") String authUserEppn,
 						 @RequestParam(name = "title") String title,
 						 @RequestParam(name = "description") String description,
@@ -143,18 +152,17 @@ public class WorkflowAdminController {
 		if(title == null) {
 			title = description;
 		}
-		Workflow workflow;
 		try {
+			Workflow workflow = workflowService.createManagedWorkflow(title, description, authUserEppn, managerRole);
 			if(userService.getRoles(authUserEppn).contains("ROLE_ADMIN")) {
-				workflow = workflowService.createWorkflow(title, description, userService.getSystemUser(), managerRole);
 				return "redirect:/admin/workflows/update/" + workflow.getId();
 			} else {
-				workflow = workflowService.createWorkflow(title, description, userService.getByEppn(authUserEppn), managerRole);
-				workflow.setManagerRole(managerRole);
 				return "redirect:/manager/workflows/update/" + workflow.getId();
 			}
 		} catch (DataIntegrityViolationException dive) {
             redirectAttributes.addFlashAttribute("message", new UiMessageDto("error", "Un circuit possède déjà ce préfixe"));
+		} catch (AccessDeniedException e) {
+			throw e;
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("message", new UiMessageDto("error", e.getMessage()));
         }
@@ -162,6 +170,7 @@ public class WorkflowAdminController {
     }
 
     @GetMapping(value = "/update/{id}")
+	@PreAuthorize("@preAuthorizeService.workflowManager(#id, #authUserEppn) || hasRole('ROLE_ADMIN')")
     public String updateForm(@ModelAttribute("authUserEppn") String authUserEppn, @PathVariable("id") Long id, Model model, RedirectAttributes redirectAttributes, HttpServletRequest httpServletRequest) {
         String path = httpServletRequest.getRequestURI();
 		String workflowRole;
@@ -173,11 +182,12 @@ public class WorkflowAdminController {
 			redirectAttributes.addFlashAttribute("message", new UiMessageDto("error", "Accès non autorisé"));
 			return "redirect:/user";
 		}
-		var view = uiFetchService.buildAdminWorkflowUpdateView(authUserEppn, workflowRole, id);
+		AdminWorkflowUpdateViewDto view = uiFetchService.buildAdminWorkflowUpdateView(authUserEppn, workflowRole, id);
 		model.addAttribute("workflowRole", view.getWorkflowRole());
 		model.addAttribute("workflow", view.getWorkflow());
 		model.addAttribute("externalAuths", externalAuths);
 		model.addAttribute("nbWorkflowSignRequests", view.getNbWorkflowSignRequests());
+		model.addAttribute("chartWorkflowSignBooksStatus", chartsService.getWorkflowSignBooksStatus(id));
 		model.addAttribute("sourceTypes", DocumentIOType.values());
 		model.addAttribute("targetTypes", DocumentIOType.values());
 		model.addAttribute("shareTypes", ShareType.values());
@@ -185,6 +195,7 @@ public class WorkflowAdminController {
 		model.addAttribute("missingRoles", getMissingRoles(view.getWorkflow().getRoles(), view.getRoles()));
 		model.addAttribute("missingDashboardRoles", getMissingRoles(view.getWorkflow().getDashboardRoles(), view.getRoles()));
 		model.addAttribute("allTags", view.getAllTags());
+        model.addAttribute("parentTagIds", tagService.getParentTagIds());
 		model.addAttribute("selectedTagIds", view.getSelectedTagIds());
         return "admin/workflows/update";
     }
@@ -202,7 +213,17 @@ public class WorkflowAdminController {
 						 RedirectAttributes redirectAttributes, HttpServletRequest httpServletRequest) {
 		User user = userService.getByEppn(authUserEppn);
 		if(preAuthorizeService.workflowManager(workflow.getId(), authUserEppn) || userService.getRoles(authUserEppn).contains("ROLE_ADMIN")) {
-			Workflow updateWorkflow = workflowService.update(workflow, user, types, managers, authUserEppn, missingRoles, removeMissingRoles, missingDashboardRoles, removeMissingDashboardRoles);
+            Workflow updateWorkflow;
+            try {
+                updateWorkflow = workflowService.update(workflow, user, types, managers, authUserEppn, missingRoles, removeMissingRoles, missingDashboardRoles, removeMissingDashboardRoles);
+            } catch (IllegalArgumentException exception) {
+                redirectAttributes.addFlashAttribute("message", new UiMessageDto("danger", messageSource.getMessage(exception.getMessage(), null, LocaleContextHolder.getLocale())));
+                String workflowRole = "manager";
+                if (httpServletRequest.getRequestURI().startsWith("/admin")) {
+                    workflowRole = "admin";
+                }
+                return "redirect:/" + workflowRole + "/workflows/update/" + workflow.getId();
+            }
 			workflowService.addViewers(updateWorkflow.getId(), viewersEmails);
 			if(httpServletRequest.getRequestURI().contains("/manager/") && preAuthorizeService.workflowManager(workflow.getId(), authUserEppn)) {
 				return "redirect:/manager/workflows/update/" + updateWorkflow.getId();
@@ -297,17 +318,21 @@ public class WorkflowAdminController {
 							 @RequestParam(name="minSignLevel", required = false) SignLevel minSignLevel,
 							 @RequestParam(name="maxSignLevel", required = false) SignLevel maxSignLevel,
 							 @RequestParam(name="sealVisa", required = false) Boolean sealVisa,
-							 RedirectAttributes redirectAttributes, HttpServletRequest httpServletRequest) {
+							 @RequestParam(name = "forceSignatureParamsEnabled", defaultValue = "false") boolean forceSignatureParamsEnabled,
+                             @ModelAttribute("forcedSignatureParams") ExternalSignatureParamsDto appearance,
+                             RedirectAttributes redirectAttributes, HttpServletRequest httpServletRequest) {
+        Long selectedStepId = null;
 		try {
-			workflowStepService.updateStep(id, step, signType, description, changeable, repeatable, multiSign, singleSignWithAnnotation, allSignToComplete, maxRecipients, attachmentAlert, attachmentRequire, autoSign, certificatSelection, minSignLevel, maxSignLevel, sealVisa);
+			selectedStepId = workflowStepService.updateStep(id, step, signType, description, changeable, repeatable, multiSign, singleSignWithAnnotation, allSignToComplete, maxRecipients, attachmentAlert, attachmentRequire, autoSign, certificatSelection, minSignLevel, maxSignLevel, sealVisa, forceSignatureParamsEnabled, appearance);
 		} catch (EsupSignatureRuntimeException e) {
 			redirectAttributes.addFlashAttribute("message", new UiMessageDto("error", e.getMessage()));
 		}
+        String stepAnchor = selectedStepId != null ? "#es-id-workflow-step-" + selectedStepId : "";
         String path = httpServletRequest.getRequestURI();
 		if (!path.startsWith("/admin")) {
-			return "redirect:/manager/workflows/steps/" + id;
+			return "redirect:/manager/workflows/steps/" + id + stepAnchor;
 		} else if(userService.getRoles(authUserEppn).contains("ROLE_ADMIN")) {
-			return "redirect:/admin/workflows/steps/" + id;
+			return "redirect:/admin/workflows/steps/" + id + stepAnchor;
 		}
 		redirectAttributes.addFlashAttribute("message", new UiMessageDto("error", "Accès non autorisé"));
 		return "redirect:/user";
@@ -318,7 +343,7 @@ public class WorkflowAdminController {
 	public String removeStepRecipient(@ModelAttribute("authUserEppn") String authUserEppn, @PathVariable("id") Long id,
 									  @PathVariable("workflowStepId") Long workflowStepId,
 									  @RequestParam(value = "userToRemoveEppn") String userToRemoveEppn, RedirectAttributes redirectAttributes, HttpServletRequest httpServletRequest) {
-		workflowStepService.removeStepRecipient(workflowStepId, userToRemoveEppn);
+		workflowStepService.removeStepRecipient(id, workflowStepId, userToRemoveEppn);
 		redirectAttributes.addFlashAttribute("message", new UiMessageDto("info", "Participant supprimé"));
         String path = httpServletRequest.getRequestURI();
 		if (!path.startsWith("/admin")) {
@@ -337,7 +362,7 @@ public class WorkflowAdminController {
 								   @PathVariable("id") Long id,
 								   @PathVariable("workflowStepId") Long workflowStepId,
 								   @RequestParam String recipientsEmails, RedirectAttributes redirectAttributes) throws EsupSignatureRuntimeException {
-		WorkflowStep workflowStep = workflowStepService.addStepRecipients(workflowStepId, recipientService.convertRecipientEmailsToRecipientDto(Arrays.stream(recipientsEmails.split(",")).toList()));
+		WorkflowStep workflowStep = workflowStepService.addStepRecipients(id, workflowStepId, recipientService.convertRecipientEmailsToRecipientDto(Arrays.stream(recipientsEmails.split(",")).toList()));
 		redirectAttributes.addFlashAttribute("message", new UiMessageDto("info", "Participant ajouté"));
 		return "redirect:/admin/workflows/steps/" + id + "#" + workflowStep.getId();
 	}
@@ -359,7 +384,7 @@ public class WorkflowAdminController {
 		return "redirect:/user";
 	}
 
-	@GetMapping(value = "/get-files-from-source/{id}")
+	@PostMapping(value = "/get-files-from-source/{id}")
 	@PreAuthorize("@preAuthorizeService.workflowManager(#id, #authUserEppn) || hasRole('ROLE_ADMIN')")
 	public String getFileFromSource(@ModelAttribute("authUserEppn") String authUserEppn, @PathVariable("id") Long id, HttpServletRequest httpServletRequest, RedirectAttributes redirectAttributes) throws EsupSignatureRuntimeException {
 		User user = userService.getByEppn(authUserEppn);
@@ -452,32 +477,32 @@ public class WorkflowAdminController {
 	@PutMapping("toggle-send-document/{id}/{targetId}")
 	@PreAuthorize("@preAuthorizeService.workflowManager(#id, #authUserEppn) || hasRole('ROLE_ADMIN')")
 	public String toggleSendDocument(@ModelAttribute("authUserEppn") String authUserEppn, @PathVariable("id") Long id, @PathVariable("targetId") Long targetId, RedirectAttributes redirectAttributes) {
-		targetService.toggleSendDocument(targetId);
+		targetService.toggleSendDocument(id, targetId);
 		redirectAttributes.addFlashAttribute("message", new UiMessageDto("info", "Envoi des documents modifié"));
-		return "redirect:/admin/workflows/targets/" + id + "#targets";
+		return "redirect:/admin/workflows/targets/" + id + "#es-id-targets";
 	}
 
 	@PutMapping("toggle-send-report/{id}/{targetId}")
 	@PreAuthorize("@preAuthorizeService.workflowManager(#id, #authUserEppn) || hasRole('ROLE_ADMIN')")
 	public String toggleSendReport(@ModelAttribute("authUserEppn") String authUserEppn, @PathVariable("id") Long id, @PathVariable("targetId") Long targetId, RedirectAttributes redirectAttributes) {
-		targetService.toggleSendReport(targetId);
+		targetService.toggleSendReport(id, targetId);
 		redirectAttributes.addFlashAttribute("message", new UiMessageDto("info", "Envoi du rapport modifié"));
-		return "redirect:/admin/workflows/targets/" + id + "#targets";
+		return "redirect:/admin/workflows/targets/" + id + "#es-id-targets";
 	}
 
 	@PutMapping("toggle-send-attachment/{id}/{targetId}")
 	@PreAuthorize("@preAuthorizeService.workflowManager(#id, #authUserEppn) || hasRole('ROLE_ADMIN')")
 	public String toggleSendAttachment(@ModelAttribute("authUserEppn") String authUserEppn, @PathVariable("id") Long id, @PathVariable("targetId") Long targetId, RedirectAttributes redirectAttributes) {
-		targetService.toggleSendAttachment(targetId);
+		targetService.toggleSendAttachment(id, targetId);
 		redirectAttributes.addFlashAttribute("message", new UiMessageDto("info", "Envoi des pièces jointes modifié"));
-		return "redirect:/admin/workflows/targets/" + id + "#targets";
+		return "redirect:/admin/workflows/targets/" + id + "#es-id-targets";
 	}
 
 	@PutMapping("toggle-send-zip/{id}/{targetId}")
 	@PreAuthorize("@preAuthorizeService.workflowManager(#id, #authUserEppn) || hasRole('ROLE_ADMIN')")
 	public String toggleSendZip(@ModelAttribute("authUserEppn") String authUserEppn, @PathVariable("id") Long id, @PathVariable("targetId") Long targetId, RedirectAttributes redirectAttributes) {
-		targetService.toggleSendZip(targetId);
+		targetService.toggleSendZip(id, targetId);
 		redirectAttributes.addFlashAttribute("message", new UiMessageDto("info", "Envoi par ZIP"));
-		return "redirect:/admin/workflows/targets/" + id + "#targets";
+		return "redirect:/admin/workflows/targets/" + id + "#es-id-targets";
 	}
 }

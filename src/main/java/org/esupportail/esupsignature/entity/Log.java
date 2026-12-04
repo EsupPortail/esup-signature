@@ -2,11 +2,16 @@ package org.esupportail.esupsignature.entity;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
+import org.esupportail.esupsignature.entity.enums.BusinessActionType;
 import org.springframework.beans.factory.annotation.Configurable;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import java.util.Date;
 
+/**
+ * Événement de la chronologie métier d'une demande ou d'un carnet de signatures.
+ * Il décrit un fait passé du processus sans porter l'état fonctionnel courant.
+ */
 @Entity
 @Configurable
 @Table(indexes = {
@@ -63,6 +68,49 @@ public class Log {
     private Integer stepNumber;
 
 	private Long signRequestId;
+
+    private String eventId;
+
+    private Integer eventVersion;
+
+    private String eventType;
+
+    private String scopeType;
+
+    private Date occurredAt;
+
+    private Date recordedAt;
+
+    private String outcome;
+
+    @Column(columnDefinition = "TEXT")
+    private String signatureId;
+
+    private String signLevel;
+
+    private String signatureQualification;
+
+    private String validationIndication;
+
+    private String validationSubIndication;
+
+    private String signatureFormat;
+
+    private String certificateId;
+
+    private String documentDigest;
+
+    private String proofIssuer;
+
+    private String digestAlgorithm;
+
+    private String digestScope;
+
+    private Long revisionLength;
+
+    private Integer proofVersion;
+
+    private String operationId;
 
 	public Long getSignRequestId() {
         return this.signRequestId;
@@ -223,5 +271,65 @@ public class Log {
     public void setStepNumber(Integer stepNumber) {
         this.stepNumber = stepNumber;
     }
+
+    public String getEventId() { return eventId; }
+    public void setEventId(String eventId) { this.eventId = eventId; }
+    public Integer getEventVersion() { return eventVersion; }
+    public void setEventVersion(Integer eventVersion) { this.eventVersion = eventVersion; }
+    public String getEventType() { return eventType; }
+    public void setEventType(String eventType) { this.eventType = eventType; }
+
+    @Transient
+    public String getEventTypeMessageKey() {
+        if (eventType == null) {
+            return null;
+        }
+        try {
+            return BusinessActionType.valueOf(eventType).getMessageKey();
+        } catch (IllegalArgumentException exception) {
+            return null;
+        }
+    }
+    @Transient
+    public String getActionMessageKey() {
+        return "signRequest : Preuve de signature".equals(action)
+                ? "signRequestDetails.history.signatureProof" : getEventTypeMessageKey();
+    }
+    public String getScopeType() { return scopeType; }
+    public void setScopeType(String scopeType) { this.scopeType = scopeType; }
+    public Date getOccurredAt() { return occurredAt; }
+    public void setOccurredAt(Date occurredAt) { this.occurredAt = occurredAt; }
+    public Date getRecordedAt() { return recordedAt; }
+    public void setRecordedAt(Date recordedAt) { this.recordedAt = recordedAt; }
+    public String getOutcome() { return outcome; }
+    public void setOutcome(String outcome) { this.outcome = outcome; }
+    public String getSignatureId() { return signatureId; }
+    public void setSignatureId(String signatureId) { this.signatureId = signatureId; }
+    public String getSignLevel() { return signLevel; }
+    public void setSignLevel(String signLevel) { this.signLevel = signLevel; }
+    public String getSignatureQualification() { return signatureQualification; }
+    public void setSignatureQualification(String signatureQualification) { this.signatureQualification = signatureQualification; }
+    public String getValidationIndication() { return validationIndication; }
+    public void setValidationIndication(String validationIndication) { this.validationIndication = validationIndication; }
+    public String getValidationSubIndication() { return validationSubIndication; }
+    public void setValidationSubIndication(String validationSubIndication) { this.validationSubIndication = validationSubIndication; }
+    public String getSignatureFormat() { return signatureFormat; }
+    public void setSignatureFormat(String signatureFormat) { this.signatureFormat = signatureFormat; }
+    public String getCertificateId() { return certificateId; }
+    public void setCertificateId(String certificateId) { this.certificateId = certificateId; }
+    public String getDocumentDigest() { return documentDigest; }
+    public void setDocumentDigest(String documentDigest) { this.documentDigest = documentDigest; }
+    public String getProofIssuer() { return proofIssuer; }
+    public void setProofIssuer(String proofIssuer) { this.proofIssuer = proofIssuer; }
+    public String getDigestAlgorithm() { return digestAlgorithm; }
+    public void setDigestAlgorithm(String digestAlgorithm) { this.digestAlgorithm = digestAlgorithm; }
+    public String getDigestScope() { return digestScope; }
+    public void setDigestScope(String digestScope) { this.digestScope = digestScope; }
+    public Long getRevisionLength() { return revisionLength; }
+    public void setRevisionLength(Long revisionLength) { this.revisionLength = revisionLength; }
+    public Integer getProofVersion() { return proofVersion; }
+    public void setProofVersion(Integer proofVersion) { this.proofVersion = proofVersion; }
+    public String getOperationId() { return operationId; }
+    public void setOperationId(String operationId) { this.operationId = operationId; }
 
 }

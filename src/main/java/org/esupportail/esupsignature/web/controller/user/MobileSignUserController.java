@@ -11,7 +11,6 @@ import org.springframework.web.bind.annotation.*;
 import java.util.HashMap;
 import java.util.Map;
 
-@CrossOrigin(origins = "*")
 @RequestMapping(path = {"/user/users", "/otp/users"})
 @Controller
 public class MobileSignUserController {
@@ -26,7 +25,7 @@ public class MobileSignUserController {
         this.mobileSignTokenService = mobileSignTokenService;
     }
 
-    @GetMapping("/mobile-sign/generate-token")
+    @PostMapping("/mobile-sign/generate-token")
     @ResponseBody
     public ResponseEntity<Map<String, String>> generateToken(@ModelAttribute("authUserEppn") String authUserEppn) {
         try {

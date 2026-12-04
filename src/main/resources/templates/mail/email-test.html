@@ -1,9 +1,12 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <head>
-	<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 </head>
-<body class="bg-light">
-Test mail esup-signature
+<body th:replace="~{mail/layout.html :: message(~{:: content}, false, ~{})}">
+<th:block th:fragment="content">
+    <p style="margin:0;" th:text="${mailMessages.get('email.test.subject')}"></p>
+</th:block>
 </body>
 </html>

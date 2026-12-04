@@ -2,47 +2,72 @@ export class PdfProgressController {
 
     constructor(viewer) {
         this.viewer = viewer;
+        this.pdfDiv = viewer.pdfDiv;
+    }
+
+    getMessage(key) {
+        return document.getElementById('es-id-pdf-loading-status')?.dataset[key] ?? '';
+    }
+
+    announce(text) {
+        const status = document.getElementById('es-id-pdf-loading-status');
+        if (status != null && status.textContent !== text) status.textContent = text;
     }
 
     startProgress() {
+        document.getElementById("es-id-pdf-progress-bar")?.classList.add("es-progress-visible");
+        this.pdfDiv?.setAttribute('aria-busy', 'true');
         this.setProgressBarState("bg-dark");
-        this.updateProgress(5, "Préparation du rendu…", true);
+        const text = this.getMessage('loading');
+        this.updateProgress(5, text, true);
+        this.announce(text);
     }
 
-    stopProgress(){
+    stopProgress() {
+        this.pdfDiv?.setAttribute('aria-busy', 'false');
+        document.getElementById("es-id-pdf-progress-bar")?.classList.remove("es-progress-visible");
         this.setProgressBarState("bg-dark");
-        this.updateProgress(100, "Chargement terminé", false);
+        const text = this.getMessage('complete');
+        this.updateProgress(100, text, false);
+        this.announce(text);
     }
 
     resetProgress() {
-        $("#pdf-progress-bar").removeClass("es-progress-visible");
+        document.getElementById("es-id-pdf-progress-bar")?.classList.remove("es-progress-visible");
         this.setProgressBarState("bg-dark");
         this.updateProgress(0, "", false);
     }
 
-    failProgress(text = "Impossible d’afficher le document") {
-        $("#pdf-progress-bar").addClass("es-progress-visible");
+    failProgress(text = this.getMessage('error')) {
+        this.pdfDiv?.setAttribute('aria-busy', 'false');
+        document.getElementById("es-id-pdf-progress-bar")?.classList.add("es-progress-visible");
         this.setProgressBarState("bg-danger");
         this.updateProgress(100, text, false);
+        this.announce(text);
     }
 
     setProgressBarState(stateClass) {
-        $("#pdf-progress-bar .progress-bar")
-            .removeClass("bg-dark bg-danger bg-warning bg-success")
-            .addClass(stateClass);
+        document.querySelectorAll('#es-id-pdf-progress-bar .progress-bar').forEach(bar => {
+            bar.classList.remove('bg-dark', 'bg-danger', 'bg-warning', 'bg-success');
+            bar.classList.add(stateClass);
+        });
     }
 
     updateRenderProgress() {
-        const progress = this.viewer.numPages > 0 ? Math.round(this.viewer.renderedPages / this.viewer.numPages * 100) : 0;
-        this.updateProgress(progress, "Chargement de la page " + this.viewer.renderedPages + "/" + this.viewer.numPages, this.viewer.renderedPages < this.viewer.numPages);
+        let progress = 0;
+        if (this.viewer.numPages > 0) progress = Math.round(this.viewer.renderedPages / this.viewer.numPages * 100);
+        const text = this.getMessage('page').replace('{0}', this.viewer.renderedPages).replace('{1}', this.viewer.numPages);
+        this.updateProgress(progress, text, this.viewer.renderedPages < this.viewer.numPages);
     }
 
     updateProgress(progress, text, animated) {
-        const progressBar = $("#pdf-progress-bar .progress-bar");
-        progressBar
-            .toggleClass("progress-bar-striped progress-bar-animated", animated)
-            .css("width", progress + "%")
-            .attr("aria-valuenow", progress);
-        $("#pdf-progress-bar .progress-label").text(text);
+        document.querySelectorAll('#es-id-pdf-progress-bar .progress-bar').forEach(bar => {
+            bar.classList.toggle('progress-bar-striped', animated);
+            bar.classList.toggle('progress-bar-animated', animated);
+            bar.style.width = progress + '%';
+            bar.setAttribute('aria-valuenow', String(progress));
+        });
+        const label = document.getElementById('es-id-pdf-progress-label');
+        if (label) label.textContent = text;
     }
 }

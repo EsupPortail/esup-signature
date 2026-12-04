@@ -1,7 +1,6 @@
 package org.esupportail.esupsignature.web.controller.admin;
 
 
-import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletResponse;
 import org.apache.commons.io.IOUtils;
 import org.esupportail.esupsignature.entity.Form;
@@ -14,8 +13,10 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
-import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseBody;
 
 import java.io.InputStream;
 import java.net.URLEncoder;
@@ -31,22 +32,12 @@ public class ExportController {
 	
 	private static final Logger logger = LoggerFactory.getLogger(ExportController.class);
 
-	@ModelAttribute("activeMenu")
-	public String getActiveMenu() {
-		return "export";
-	}
+	private final DataExportService dataExportService;
+	private final FormService formService;
 
-	@Resource
-	private DataExportService dataExportService;
-
-	@Resource
-	private FormService formService;
-
-	@GetMapping
-	public String list(@ModelAttribute("userEppn") String userEppn, Model model) {
-		List<Form> forms = formService.getFormsByUser(userEppn, userEppn);
-		model.addAttribute("forms", forms);
-		return "admin/export/list";
+	public ExportController(DataExportService dataExportService, FormService formService) {
+		this.dataExportService = dataExportService;
+		this.formService = formService;
 	}
 
 	@GetMapping(value = "/form/{name}/datas/csv", produces="text/csv")

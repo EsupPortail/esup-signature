@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-authenticated}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<body>
+<main layout:fragment="page-main" role="main">
+    <div class="es-wrapper">
+        <nav id="es-id-breadcrumb" th:aria-label="#{common.navigation.breadcrumb}" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase ps-2">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="/admin" class="d-flex align-items-center gap-2 lh-1"><i class="fi fi-rr-chess-queen" aria-hidden="true"></i><span th:text="#{common.label.administration}"></span></a></li>
+                <li class="breadcrumb-item active" aria-current="page"><span class="es-breadcrumb-title" th:text="#{sidebar.admin.monitoring}"></span></li>
+            </ol>
+        </nav>
+        <th:block layout:replace="~{fragments/layout/content :: workspace(contentClasses='', panelClasses='d-flex flex-column overflow-hidden', sidebar=true)}">
+            <div layout:fragment="content-sidebar">
+                <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
+            </div>
+            <div layout:fragment="content-panel">
+                <div id="es-id-instance-status-content" class="es-main-content-admin overflow-auto scrollbar-style d-flex flex-column gap-2 p-2">
+                    <header id="es-monitoring-header" class="d-flex flex-wrap align-items-center justify-content-between gap-3 flex-shrink-0 z-0">
+                        <h1 class="h3 fw-semibold d-flex align-items-center gap-3 mb-0">
+                            <span class="d-inline-flex align-items-center justify-content-center rounded-4 p-2 flex-shrink-0 fs-5 lh-1 bg-primary-subtle text-primary-emphasis" style="width: 2.5rem; height: 2.5rem;">
+                                <i class="fi fi-rr-pulse" aria-hidden="true"></i>
+                            </span>
+                            <span th:text="#{sidebar.admin.monitoring}"></span>
+                        </h1>
+                        <form method="get">
+                            <button id="es-monitoring-refresh" type="submit" class="btn btn-outline-primary d-inline-flex align-items-center gap-2">
+                                <i class="fi fi-rr-refresh" aria-hidden="true"></i>
+                                <span th:text="#{monitoring.refresh}"></span>
+                            </button>
+                        </form>
+                    </header>
+                    <div id="es-monitoring-grid" th:data-reorder-label="#{admin.cards.reorder}"
+                         th:data-widen-label="#{admin.cards.widen}" th:data-narrow-label="#{admin.cards.narrow}" class="d-grid column-gap-2 align-items-start w-100 flex-shrink-0">
+                        <section id="es-id-instance-environment" class="es-section p-3 mb-0" aria-labelledby="es-id-instance-environment-title">
+                            <h2 id="es-id-instance-environment-title" class="h5 mb-2" th:text="#{adminConfig.environmentStatus}"></h2>
+                            <dl class="d-flex flex-column gap-1 mb-0">
+                                <div id="es-id-instance-version">
+                                    <dt th:text="#{footer.version}"></dt>
+                                    <dd class="mb-0" th:text="${versionApp}"></dd>
+                                </div>
+                                <div id="es-id-instance-latest-version"
+                                     th:if="${globalProperties != null && !#strings.isEmpty(#strings.trim(globalProperties.newVersion))}">
+                                    <dt th:text="#{monitoring.latestVersion}"></dt>
+                                    <dd class="mb-0" th:text="${globalProperties.newVersion}"></dd>
+                                </div>
+                                <div id="es-id-instance-ghostscript">
+                                    <dt th:text="#{adminConfig.ghostscript}"></dt>
+                                    <dd class="mb-0" th:if="${gsVersion != null}" th:text="${gsVersion}"></dd>
+                                    <dd class="mb-0 text-danger" th:unless="${gsVersion != null}" th:text="#{adminConfig.ghostscriptNotDetected}"></dd>
+                                </div>
+                                <div id="es-id-instance-opensc">
+                                    <dt th:text="#{adminConfig.opensc}"></dt>
+                                    <dd class="mb-0" th:if="${openscVersion != null}" th:text="${openscVersion}"></dd>
+                                    <dd class="mb-0 text-danger" th:unless="${openscVersion != null}" th:text="#{adminConfig.openscNotDetected}"></dd>
+                                </div>
+                            </dl>
+                            <p th:if="${gsVersion == null}" class="small text-body-secondary mt-2 mb-0" th:text="#{monitoring.ghostscriptHelp}"></p>
+                            <p th:if="${openscVersion == null}" class="small text-body-secondary mt-2 mb-0" th:text="#{monitoring.openScHelp}"></p>
+                        </section>
+                        <section id="es-monitoring-jvm" class="es-section p-3 mb-0" aria-labelledby="es-monitoring-jvm-title">
+                            <h2 id="es-monitoring-jvm-title" class="h5 mb-3" th:text="#{monitoring.jvm}"></h2>
+                            <div id="es-monitoring-jvm-metrics" class="d-flex flex-wrap gap-4">
+                                <section class="flex-fill" aria-labelledby="es-monitoring-memory-title">
+                                    <h3 id="es-monitoring-memory-title" class="h6" th:text="#{monitoring.memory}"></h3>
+                                    <div id="es-monitoring-heap" th:if="${heapPercent != null}" class="progress mb-3"
+                                         role="progressbar" th:aria-label="#{monitoring.heapUsed}"
+                                         th:attr="aria-valuenow=${heapPercent}" aria-valuemin="0" aria-valuemax="100">
+                                        <div id="es-monitoring-heap-bar" class="progress-bar" th:style="|width: ${heapPercent}%|"></div>
+                                    </div>
+                                    <dl class="d-flex flex-wrap gap-3 mb-0">
+                                        <th:block th:each="metric : ${ {'heapUsed', 'heapCommitted', 'heapMax', 'nonHeapUsed'} }">
+                                            <div th:id="|es-monitoring-${metric}|">
+                                                <dt th:text="#{${'monitoring.' + metric}}"></dt>
+                                                <dd class="mb-0" th:with="bytes=${memory.get(metric)}"
+                                                    th:text="${bytes >= 0 ? #messages.msg('monitoring.mib', #numbers.formatDecimal(bytes / 1048576.0, 1, 1)) : #messages.msg('adminConfig.none')}"></dd>
+                                            </div>
+                                        </th:block>
+                                    </dl>
+                                </section>
+                                <section class="flex-fill" aria-labelledby="es-monitoring-threads-title">
+                                    <h3 id="es-monitoring-threads-title" class="h6" th:text="#{monitoring.threads}"></h3>
+                                    <dl class="d-flex flex-wrap gap-3 mb-2">
+                                        <div th:each="metric : ${ {'threadCount', 'threadPeak', 'daemonCount'} }" th:id="|es-monitoring-${metric}|">
+                                            <dt th:text="#{${'monitoring.' + metric}}"></dt>
+                                            <dd class="mb-0" th:text="${threads.get(metric)}"></dd>
+                                        </div>
+                                    </dl>
+                                    <ul class="list-unstyled d-flex flex-wrap gap-2 mb-0">
+                                        <li th:each="state : ${threadStates}" class="badge text-bg-light border">
+                                            <span th:text="#{${'monitoring.thread.' + state.key.name()}}"></span>
+                                            <span th:text="${state.value}"></span>
+                                        </li>
+                                    </ul>
+                                </section>
+                            </div>
+                        </section>
+                        <section id="es-monitoring-database" class="es-section p-3 mb-0"
+                                 aria-labelledby="es-monitoring-database-title">
+                            <h2 id="es-monitoring-database-title" class="h5 mb-3 d-flex flex-wrap align-items-center gap-2">
+                                <span th:text="#{monitoring.postgresql}"></span>
+                                <th:block th:if="${databaseStatus != null}">
+                                    <span th:replace="~{admin/monitoring :: monitoringStatus(${databaseStatus})}"></span>
+                                </th:block>
+                            </h2>
+                            <p th:if="${databaseStatus == null}" class="small text-body-secondary mb-3" th:text="#{monitoring.databaseHelp}"></p>
+                            <div id="es-monitoring-database-metrics" class="d-flex flex-wrap gap-4">
+                                <section class="flex-fill" aria-labelledby="es-monitoring-pool-title">
+                                    <h3 id="es-monitoring-pool-title" class="h6" th:text="#{monitoring.pool}"></h3>
+                                    <p th:if="${pool == null}" class="small mb-0 text-body-secondary" th:text="#{monitoring.poolHelp}"></p>
+                                    <dl th:unless="${pool == null}" class="d-flex flex-wrap gap-3 mb-0">
+                                        <div th:each="metric : ${ {'active', 'idle', 'waiting', 'total', 'max'} }" th:id="|es-monitoring-pool-${metric}|">
+                                            <dt th:text="#{${'monitoring.pool.' + metric}}"></dt>
+                                            <dd class="mb-0" th:text="${pool.get(metric)}"></dd>
+                                        </div>
+                                    </dl>
+                                </section>
+                            </div>
+                        </section>
+                        <section id="es-monitoring-integrations" class="es-section p-3 mb-0"
+                                 aria-labelledby="es-monitoring-integrations-title">
+                            <h2 id="es-monitoring-integrations-title" class="h5 mb-3" th:text="#{monitoring.integrations}"></h2>
+                            <dl class="d-flex flex-wrap gap-2 mb-0">
+                                <div th:each="integration : ${integrations}" th:id="|es-monitoring-integration-${integration.key}|"
+                                     class="d-flex flex-wrap align-items-center gap-2 border rounded-2 px-3 py-2">
+                                    <dt th:text="#{${'monitoring.integration.' + integration.key}}"></dt>
+                                    <dd class="mb-0"><span th:replace="~{admin/monitoring :: monitoringStatus(${integration.value})}"></span></dd>
+                                </div>
+                            </dl>
+                            <p th:unless="${healthEndpointAvailable}" class="small text-body-secondary mt-2 mb-0" th:text="#{monitoring.healthHelp}"></p>
+                        </section>
+                        <section id="es-id-instance-flyway" class="es-section p-3 mb-0" aria-labelledby="es-id-instance-flyway-title">
+                            <h2 id="es-id-instance-flyway-title" class="h5 mb-2" th:text="#{adminConfig.flywayStatus}"></h2>
+                            <p th:if="${flywayStatus != null and !flywayStatus.available}" class="mb-0 text-body-secondary" th:text="#{adminConfig.flywayDisabled}"></p>
+                            <p th:if="${flywayStatus != null and !flywayStatus.available}" class="small mt-2 mb-0 text-body-secondary" th:text="#{monitoring.flywayHelp}"></p>
+                            <p th:if="${flywayStatus == null or (flywayStatus.available and flywayStatus.error != null)}" class="alert alert-danger mb-0" role="alert" th:text="#{adminConfig.flywayUnavailable}"></p>
+                            <p th:if="${flywayStatus == null or (flywayStatus.available and flywayStatus.error != null)}" class="small mt-2 mb-0 text-body-secondary" th:text="#{monitoring.flywayErrorHelp}"></p>
+                            <dl th:if="${flywayStatus != null and flywayStatus.available and flywayStatus.error == null}" class="d-flex flex-wrap gap-3 mb-0">
+                                <div id="es-id-instance-flyway-state">
+                                    <dt th:text="#{common.label.status}"></dt>
+                                    <dd class="mb-0">
+                                        <span th:if="${flywayStatus.healthy}" class="badge text-bg-success" th:text="#{adminConfig.upToDate}"></span>
+                                        <span th:unless="${flywayStatus.healthy}" class="badge text-bg-warning" th:text="#{requestModal.warning}"></span>
+                                    </dd>
+                                </div>
+                                <div id="es-id-instance-flyway-version">
+                                    <dt th:text="#{adminConfig.currentVersion}"></dt>
+                                    <dd class="mb-0" th:text="${flywayStatus.currentVersion ?: #messages.msg('adminConfig.none')}"></dd>
+                                </div>
+                                <div id="es-id-instance-flyway-pending">
+                                    <dt th:text="#{adminConfig.pendingMigrations}"></dt>
+                                    <dd class="mb-0" th:text="${flywayStatus.pendingCount}"></dd>
+                                </div>
+                            </dl>
+                            <p th:if="${flywayStatus != null and flywayStatus.available and flywayStatus.error == null and flywayStatus.migrations.isEmpty()}" class="mb-0 mt-2 text-body-secondary" th:text="#{adminConfig.noMigration}"></p>
+                            <details th:if="${flywayStatus != null and !flywayStatus.migrations.isEmpty()}" class="mt-3">
+                                <summary class="fw-semibold" th:text="#{adminConfig.migrationHistory}"></summary>
+                                <div id="es-id-instance-migrations" class="es-admin-table-container table-responsive rounded-3 scrollbar-style mt-2">
+                                    <table class="table table-hover align-middle mb-0">
+                                        <caption class="visually-hidden" th:text="#{adminConfig.migrationHistory}"></caption>
+                                        <thead>
+                                        <tr>
+                                            <th scope="col" th:text="#{footer.version}"></th>
+                                            <th scope="col" th:text="#{common.label.description}"></th>
+                                            <th scope="col" th:text="#{common.label.type}"></th>
+                                            <th scope="col" th:text="#{common.label.status}"></th>
+                                            <th scope="col" th:text="#{adminConfig.appliedAt}"></th>
+                                            <th scope="col" th:text="#{adminConfig.duration}"></th>
+                                        </tr>
+                                        </thead>
+                                        <tbody>
+                                        <tr th:each="migration : ${flywayStatus.migrations}">
+                                            <td th:text="${migration.version}"></td>
+                                            <td th:text="${migration.description}"></td>
+                                            <td th:text="${migration.type}"></td>
+                                            <td th:text="${migration.state}"></td>
+                                            <td class="text-nowrap" th:text="${migration.installedOn}"></td>
+                                            <td class="text-nowrap"><span th:if="${migration.executionTime != null}" th:text="|${migration.executionTime} ms|"></span><span th:unless="${migration.executionTime != null}">—</span></td>
+                                        </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </details>
+                        </section>
+                    </div>
+                </div>
+            </div>
+        </th:block>
+    </div>
+    <th:block th:remove="all">
+        <span th:fragment="monitoringStatus(status)" class="badge"
+              th:classappend="${status == 'up' ? 'text-bg-success' : (status == 'down' ? 'text-bg-danger' : (status == 'outOfService' ? 'text-bg-warning' : 'text-bg-light border'))}"
+              th:text="#{${'monitoring.status.' + status}}"></span>
+    </th:block>
+</main>
+<th:block layout:fragment="page-scripts">
+    <script th:src="@{/vendor/sortablejs/Sortable.min.js(version=${versionApp})}"></script>
+    <script type="module" th:src="@{/js/modules/bootstrap/AdminCardOrder.js(version=${versionApp})}"></script>
+</th:block>
+</body>
+</html>

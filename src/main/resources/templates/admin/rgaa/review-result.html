@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"><body>
+<section th:replace="~{admin/rgaa/criterion :: editor}"></section>
+<div th:with="rgaaCompact=true" id="es-rgaa-assessment-container" hx-swap-oob="innerHTML" th:if="${audit != null}">
+    <section th:replace="~{fragments/rgaa/assessment :: assessment(${audit.summary})}"></section>
+</div>
+<th:block th:if="${audit != null && item.id == audit.criterion.id}" th:each="item : ${audit.summary.criteria}">
+    <span th:id="${'es-rgaa-row-status-' + #strings.replace(item.id, '.', '-')}" hx-swap-oob="outerHTML" class="fw-semibold" th:text="${#messages.msg('rgaa.admin.status.' + item.status)}"></span>
+</th:block>
+</body></html>

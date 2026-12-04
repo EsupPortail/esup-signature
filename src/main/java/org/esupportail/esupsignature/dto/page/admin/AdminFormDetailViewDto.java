@@ -141,6 +141,8 @@ public class AdminFormDetailViewDto {
         private Boolean hideButton;
         private String preFillType;
         private Boolean pdfDisplay;
+
+        private Boolean requireDocumentUpload = false;
         private String action;
         private String message;
         private WorkflowSummaryDto workflow;
@@ -235,6 +237,14 @@ public class AdminFormDetailViewDto {
 
         public void setPreFillType(String preFillType) {
             this.preFillType = preFillType;
+        }
+
+        public Boolean getRequireDocumentUpload() {
+            return requireDocumentUpload;
+        }
+
+        public void setRequireDocumentUpload(Boolean requireDocumentUpload) {
+            this.requireDocumentUpload = requireDocumentUpload;
         }
 
         public Boolean getPdfDisplay() {

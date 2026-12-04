@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta id="es-id-select-user-messages"
+          data-placeholder-multiple="#{selectUser.placeholderMultiple}"
+          data-placeholder-single="#{selectUser.placeholderSingle}"
+          data-add-external="#{selectUser.addExternal}"
+          data-no-results="#{selectUser.noResults}"
+          data-searching="#{selectUser.searching}"
+          data-search-placeholder="#{selectUser.searchPlaceholder}"
+          data-minimum-search="#{selectUser.minimumSearch}"
+          data-email-not-found="#{selectUser.emailNotFound}"
+          data-external-help="#{selectUser.externalHelp}"
+          data-remove-user="#{common.action.delete}">
+    <link rel="stylesheet" href="/vendor/slim-select/dist/slimselect.css">
+    <link rel="stylesheet" href="/vendor/bootstrap/dist/css/bootstrap.min.css">
+    <script src="/vendor/slim-select/dist/slimselect.js"></script>
+    <script src="/vendor/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/messages.js"></script>
+</head>
+<body>
+    <main id="es-test-main">
+        <form id="es-test-form">
+            <label id="es-test-users-label" for="es-test-users">#{selectUser.placeholderMultiple}</label>
+            <select id="es-test-users" multiple required data-es-check-list="false"></select>
+            <label for="es-test-tags">#{home.search.addTag}</label>
+            <select id="es-test-tags" multiple data-remove-label="#{common.action.delete}">
+                <option value="urgent" data-color="#ff0000" selected>Urgent</option>
+                <option value="internal" data-color="#0000ff">Internal</option>
+            </select>
+            <button id="es-test-submit" type="submit">#{common.action.confirm}</button>
+        </form>
+    </main>
+    <!-- templates -->
+    <script type="module">
+        import SelectUser from '/js/modules/utils/SelectUser.js?version=@version@';
+        import {initSelectTags} from '/js/modules/utils/SelectTags.js?version=@version@';
+        globalThis.testUsers = new SelectUser('es-test-users', 3, null, {});
+        globalThis.testTags = initSelectTags(document.getElementById('es-test-tags'));
+        document.getElementById('es-test-form').addEventListener('submit', event => event.preventDefault());
+        globalThis.testReady = true;
+    </script>
+</body>
+</html>

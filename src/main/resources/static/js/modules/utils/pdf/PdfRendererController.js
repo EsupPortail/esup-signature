@@ -2,6 +2,7 @@ export class PdfRendererController {
 
     constructor(viewer) {
         this.viewer = viewer;
+        this.textLayerRenderPromises = new Map();
     }
 
     async startRender(pdf) {
@@ -27,9 +28,9 @@ export class PdfRendererController {
         this.clearInitialRenderTransform();
         const currentRenderCycleId = ++this.viewer.renderCycleId;
         this.viewer.fireEvent("renderStarted", ['ok']);
-        this.viewer.pdfDiv.css('opacity', 0);
+        this.viewer.pdfDiv.style.opacity = '0';
         this.viewer.numPages = this.viewer.pdfDoc.numPages;
-        document.getElementById('page_count').textContent = this.viewer.pdfDoc.numPages;
+        document.getElementById('es-id-page-count').textContent = this.viewer.pdfDoc.numPages;
         this.viewer.renderedPages = 0;
         this.viewer.pages = [];
         this.viewer.renderQueue = [];
@@ -37,14 +38,13 @@ export class PdfRendererController {
         this.viewer.renderingPageNums.clear();
         this.viewer.queuedPageNums.clear();
         this.viewer.textLayerPageNums.clear();
-        this.viewer.textLayerRenderingPageNums.clear();
+        this.textLayerRenderPromises.clear();
         this.viewer.textLayerRenderPromise = null;
         this.viewer.pageViewports.clear();
         this.viewer.activeRenders = 0;
         this.viewer.disableScrollBtn();
-        this.viewer.resetProgress();
-        $("#pdf-progress-bar").addClass("es-progress-visible");
-        this.viewer.startProgress();
+        this.viewer.progressController.resetProgress();
+        this.viewer.progressController.startProgress();
 
         try {
             const config = await this.viewer.pdfDoc.getOptionalContentConfig().catch(e => {
@@ -100,7 +100,7 @@ export class PdfRendererController {
                     return;
                 }
                 this.viewer.renderedPages++;
-                this.viewer.updateRenderProgress();
+                this.viewer.progressController.updateRenderProgress();
                 this.viewer.renderedPageNums.add(pageNum);
                 this.releaseDistantPages();
 
@@ -115,7 +115,7 @@ export class PdfRendererController {
                     }
                     if (this.viewer._isRefreshingOCG) {
                         this.viewer._isRefreshingOCG = false;
-                        this.viewer.applyLinkAnnotationsVisibility().catch(err => console.error('Erreur masquage liens OCG:', err));
+                        this.viewer.layerController.applyLinkAnnotationsVisibility().catch(err => console.error('Erreur masquage liens OCG:', err));
                     } else {
                         await this.finishInitialRender();
                     }
@@ -145,10 +145,17 @@ export class PdfRendererController {
     }
 
     async preparePagePlaceholders() {
-        this.viewer.pdfDiv[0].querySelectorAll('.pdf-page').forEach(pageElement => pageElement.remove());
+        this.viewer.layerController.disposeLocalAnnotationInteractions(this.viewer.pdfDiv);
+        this.viewer.pdfDiv.querySelectorAll('.es-pdf-page').forEach(pageElement => pageElement.remove());
         for (let i = 1; i <= this.viewer.numPages; i++) {
             const page = await this.viewer.pdfDoc.getPage(i);
-            this.viewer.pages[i - 1] = page;
+            this.viewer.pages.push(page);
+        }
+        if (this.viewer.layoutZoomMode === 'auto') {
+            this.viewer.scale = this.viewer.getMobileFitScale() ?? this.viewer.scale;
+        }
+        for (let i = 1; i <= this.viewer.numPages; i++) {
+            const page = this.viewer.pages[i - 1];
             const pageRotation = this.viewer.getPageRotation(page);
             const viewport = page.getViewport({
                 scale: this.viewer.renderScale,
@@ -161,9 +168,9 @@ export class PdfRendererController {
             const displayWidth = Math.floor(renderedWidth * scaleRatio);
             const displayHeight = Math.floor(renderedHeight * scaleRatio);
             const container = document.createElement("div");
-            container.id = `page_${i}`;
+            container.id = `es-id-page_${i}`;
             container.setAttribute("page-num", i);
-            container.className = "drop-shadows pdf-page";
+            container.className = "es-drop-shadows es-pdf-page";
             container.style.marginBottom = `${10 * this.viewer.scale}px`;
             container.style.width = `${displayWidth}px`;
             container.style.height = `${displayHeight}px`;
@@ -171,9 +178,9 @@ export class PdfRendererController {
             container.dataset.renderedWidth = `${renderedWidth}`;
             container.dataset.renderedHeight = `${renderedHeight}`;
             container.dataset.pdfRendered = "false";
-            this.viewer.pdfDiv[0].appendChild(container);
-            $(container).droppable({
-                drop: (event, ui) => ui.helper.attr("page", i)
+            this.viewer.pdfDiv.appendChild(container);
+            placementInteractions.drop(container, {
+                drop: (event, ui) => ui.helper.setAttribute("page", i)
             });
         }
         this.updateHorizontalOverflowState();
@@ -200,7 +207,7 @@ export class PdfRendererController {
     }
 
     getPagesAroundViewport(extraPages = this.viewer.renderBufferPages) {
-        const visiblePages = this.viewer.getVisiblePages();
+        const visiblePages = this.viewer.navigationController.getVisiblePages();
         const pages = new Set();
         if (visiblePages.length === 0) {
             const currentPage = Math.min(Math.max(this.viewer.pageNum || 1, 1), this.viewer.numPages);
@@ -229,12 +236,13 @@ export class PdfRendererController {
             if (pagesToKeep.has(pageNum)) {
                 continue;
             }
-            const container = document.getElementById(`page_${pageNum}`);
+            const container = document.getElementById(`es-id-page_${pageNum}`);
             if (!container) {
                 this.viewer.renderedPageNums.delete(pageNum);
                 continue;
             }
-            container.querySelectorAll('.canvasWrapper, .annotationLayer').forEach(element => element.remove());
+            this.viewer.layerController.disposeLocalAnnotationInteractions(container);
+            container.querySelectorAll('.canvasWrapper, .annotationLayer, .es-layer-backdrop').forEach(element => element.remove());
             container.dataset.pdfRendered = "false";
             this.viewer.renderedPageNums.delete(pageNum);
         }
@@ -249,15 +257,14 @@ export class PdfRendererController {
         this.viewer.renderedScale = this.viewer.renderScale;
         this.viewer.applyScaleWithoutRerender();
         this.clearInitialRenderTransform();
-        this.viewer.stopProgress();
-        const progressBar = $("#pdf-progress-bar");
-        progressBar.removeClass("es-progress-visible");
         try {
             await this.postRenderAll();
+            this.viewer.progressController.stopProgress();
             this.viewer.enableScrollBtn();
             this.viewer.fireEvent("renderFinished", ['ok']);
-            $(document).trigger("renderFinished");
-            this.fireRenderCompleteAfterProgressHidden(progressBar);
+            document.dispatchEvent(new Event("renderFinished"));
+            this.viewer.renderComplete = true;
+            this.viewer.fireEvent("renderComplete", ['ok']);
             this.ensureAllTextLayers();
         } catch (error) {
             this.viewer.failRender(error, "Impossible de finaliser l’affichage du document PDF.");
@@ -287,53 +294,70 @@ export class PdfRendererController {
         });
     }
 
-    async ensureTextLayer(pageNum, renderCycleId = this.viewer.renderCycleId) {
-        if (this.viewer.textLayerPageNums.has(pageNum) || this.viewer.textLayerRenderingPageNums.has(pageNum)) {
+    ensureTextLayer(pageNum, renderCycleId = this.viewer.renderCycleId) {
+        const key = renderCycleId + ':' + pageNum;
+        if (!this.textLayerRenderPromises.has(key)) {
+            const promise = this.renderTextLayer(pageNum, renderCycleId).finally(() => {
+                this.textLayerRenderPromises.delete(key);
+            });
+            this.textLayerRenderPromises.set(key, promise);
+        }
+        return this.textLayerRenderPromises.get(key);
+    }
+
+    async renderTextLayer(pageNum, renderCycleId = this.viewer.renderCycleId) {
+        if (this.viewer.textLayerPageNums.has(pageNum)) {
             return;
         }
-        const container = document.getElementById(`page_${pageNum}`);
+        const container = document.getElementById(`es-id-page_${pageNum}`);
         const viewport = this.viewer.pageViewports.get(pageNum);
         if (!container || !viewport || container.querySelector('.textLayer')) {
             if (container?.querySelector('.textLayer')) {
+                this.configureTextLayer(container.querySelector('.textLayer'), pageNum);
                 this.viewer.textLayerPageNums.add(pageNum);
             }
             return;
         }
-        this.viewer.textLayerRenderingPageNums.add(pageNum);
-        try {
-            const page = this.viewer.pages[pageNum - 1] ?? await this.viewer.pdfDoc.getPage(pageNum);
-            if (renderCycleId !== this.viewer.renderCycleId) {
-                return;
-            }
-            this.viewer.pages[pageNum - 1] = page;
-            const renderedWidth = Number.parseFloat(container.dataset.renderedWidth || '0');
-            const renderedHeight = Number.parseFloat(container.dataset.renderedHeight || '0');
-            const scaleRatio = this.getDisplayScaleRatio();
-            const pageDiv = this.ensurePageDiv(container, renderedWidth, renderedHeight, scaleRatio);
-            const textLayerBuilder = new globalThis.pdfjsViewer.TextLayerBuilder({
-                pdfPage: page,
-                onAppend: textLayerDiv => {
-                    if (renderCycleId === this.viewer.renderCycleId) {
-                        pageDiv.appendChild(textLayerDiv);
-                    }
+        const page = this.viewer.pages[pageNum - 1] ?? await this.viewer.pdfDoc.getPage(pageNum);
+        if (renderCycleId !== this.viewer.renderCycleId) {
+            return;
+        }
+        this.viewer.pages[pageNum - 1] = page;
+        const renderedWidth = Number.parseFloat(container.dataset.renderedWidth || '0');
+        const renderedHeight = Number.parseFloat(container.dataset.renderedHeight || '0');
+        const scaleRatio = this.getDisplayScaleRatio();
+        const pageDiv = this.ensurePageDiv(container, renderedWidth, renderedHeight, scaleRatio);
+        const textLayerBuilder = new globalThis.pdfjsViewer.TextLayerBuilder({
+            pdfPage: page,
+            onAppend: textLayerDiv => {
+                if (renderCycleId === this.viewer.renderCycleId) {
+                    this.configureTextLayer(textLayerDiv, pageNum);
+                    pageDiv.appendChild(textLayerDiv);
                 }
-            });
-            await textLayerBuilder.render({viewport});
-            if (renderCycleId !== this.viewer.renderCycleId) {
-                return;
             }
-            const textLayer = pageDiv.querySelector('.textLayer');
-            if (textLayer) {
-                textLayer.style.width = `${renderedWidth}px`;
-                textLayer.style.height = `${renderedHeight}px`;
-                textLayer.style.left = '0';
-                textLayer.style.top = '0';
-                textLayer.style.setProperty('--scale-factor', this.viewer.renderScale);
-                textLayer.style.setProperty('--total-scale-factor', this.viewer.renderScale);
-                this.viewer.textLayerPageNums.add(pageNum);
-            }
-        } finally {
-            this.viewer.textLayerRenderingPageNums.delete(pageNum);
+        });
+        await textLayerBuilder.render({viewport});
+        if (renderCycleId !== this.viewer.renderCycleId) {
+            return;
+        }
+        const textLayer = pageDiv.querySelector('.textLayer');
+        if (textLayer) {
+            textLayer.style.width = `${renderedWidth}px`;
+            textLayer.style.height = `${renderedHeight}px`;
+            textLayer.style.left = '0';
+            textLayer.style.top = '0';
+            textLayer.style.setProperty('--scale-factor', this.viewer.renderScale);
+            textLayer.style.setProperty('--total-scale-factor', this.viewer.renderScale);
+            this.viewer.textLayerPageNums.add(pageNum);
+        }
+    }
+
+    configureTextLayer(textLayer, pageNum) {
+        textLayer.id = 'es-id-page-text_' + pageNum;
+        textLayer.tabIndex = 0;
+        if (pageNum === 1 && document.getElementById('es-id-document-keyboard-help') != null
+                && document.getElementById('es-id-document-signature-link') != null) {
+            textLayer.setAttribute('aria-describedby', 'es-id-document-keyboard-help');
         }
     }
 
@@ -354,36 +378,8 @@ export class PdfRendererController {
         return pageDiv;
     }
 
-    fireRenderCompleteAfterProgressHidden(progressBar) {
-        const progressElement = progressBar?.get?.(0);
-        let completed = false;
-        const complete = () => {
-            if (completed) {
-                return;
-            }
-            completed = true;
-            this.viewer.renderComplete = true;
-            this.viewer.fireEvent("renderComplete", ['ok']);
-        };
-        if (progressElement == null) {
-            complete();
-            return;
-        }
-        const computedOpacity = Number.parseFloat(window.getComputedStyle(progressElement).opacity);
-        if (Number.isFinite(computedOpacity) && computedOpacity === 0) {
-            complete();
-            return;
-        }
-        progressElement.addEventListener("transitionend", event => {
-            if (event.target === progressElement && event.propertyName === "opacity") {
-                complete();
-            }
-        });
-        window.setTimeout(complete, 1000);
-    }
-
     clearInitialRenderTransform() {
-        this.viewer.pdfDiv.css({
+        Object.assign(this.viewer.pdfDiv.style, {
             transform: '',
             transformOrigin: '',
         });
@@ -405,20 +401,21 @@ export class PdfRendererController {
 
     async renderTask(page, i, configPromise, renderCycleId = this.viewer.renderCycleId) {
         return new Promise((resolve, reject) => {
-            let container = document.getElementById(`page_${i}`);
+            let container = document.getElementById(`es-id-page_${i}`);
             if (!container) {
                 container = document.createElement("div");
-                container.id = `page_${i}`;
+                container.id = `es-id-page_${i}`;
                 container.setAttribute("page-num", i);
-                container.className = "drop-shadows pdf-page";
+                container.className = "es-drop-shadows es-pdf-page";
                 container.style.marginBottom = `${10 * this.viewer.scale}px`;
                 this.insertPageAtCorrectPosition(container, i);
             } else {
+                this.viewer.layerController.disposeLocalAnnotationInteractions(container);
                 container.innerHTML = "";
                 container.style.marginBottom = `${10 * this.viewer.scale}px`;
             }
-            $(container).droppable({
-                drop: (event, ui) => ui.helper.attr("page", i)
+            placementInteractions.drop(container, {
+                drop: (event, ui) => ui.helper.setAttribute("page", i)
             });
 
             const pageRotation = this.viewer.getPageRotation(page);
@@ -446,6 +443,8 @@ export class PdfRendererController {
                 useOnlyCssZoom: true,
                 defaultZoomDelay: 0,
                 textLayerMode: 1,
+                // PDF.js 6.1+ otherwise hides the native selection and expects the full viewer to paint it.
+                enableSelectionRendering: false,
                 annotationMode: pdfjsLib.AnnotationMode.ENABLE_FORMS,
                 optionalContentConfigPromise: configPromise
             });
@@ -457,7 +456,7 @@ export class PdfRendererController {
                     resolve("obsolete");
                     return;
                 }
-                const container = document.getElementById(`page_${i}`);
+                const container = document.getElementById(`es-id-page_${i}`);
                 if (!container) {
                     if (renderCycleId !== this.viewer.renderCycleId || this.viewer.pendingRender) {
                         resolve("obsolete");
@@ -474,6 +473,9 @@ export class PdfRendererController {
                     }
                     reject(new Error("Pas de canvas"));
                     return;
+                }
+                if (document.documentElement.hasAttribute('data-es-high-contrast')) {
+                    canvas.setAttribute('aria-hidden', 'true');
                 }
                 canvas.style.width = `${renderedWidth}px`;
                 canvas.style.height = `${renderedHeight}px`;
@@ -511,6 +513,7 @@ export class PdfRendererController {
                 }
                 const textLayer = container.querySelector('.textLayer');
                 if (textLayer) {
+                    this.configureTextLayer(textLayer, i);
                     textLayer.style.width = `${layerWidth}px`;
                     textLayer.style.height = `${layerHeight}px`;
                     textLayer.style.left = '0';
@@ -522,10 +525,11 @@ export class PdfRendererController {
                 this.viewer.pages[i - 1] = page;
                 await this.postRender(page);
                 const annotations = await page.getAnnotations();
-                this.viewer.restoreValues(annotations);
-                this.viewer.annotationLinkTargetBlank();
-                await this.viewer.applyLinkAnnotationsVisibilityForPage(i, null)
+                this.viewer.formManager.restoreValues(annotations);
+                this.viewer.formManager.annotationLinkTargetBlank();
+                await this.viewer.layerController.applyLinkAnnotationsVisibilityForPage(i, null)
                     .catch(err => console.error('Erreur masquage liens OCG page ' + i + ':', err));
+                this.viewer.highlighter.updatePageBackdrop(container);
                 container.dataset.pdfRendered = "true";
                 container.style.visibility = '';
                 this.updateHorizontalOverflowState();
@@ -542,8 +546,8 @@ export class PdfRendererController {
     }
 
     insertPageAtCorrectPosition(container, pageNum) {
-        const pdfDivElement = this.viewer.pdfDiv[0];
-        const allPages = pdfDivElement.querySelectorAll('.pdf-page');
+        const pdfDivElement = this.viewer.pdfDiv;
+        const allPages = pdfDivElement.querySelectorAll('.es-pdf-page');
         let inserted = false;
         for (let page of allPages) {
             const currentPageNum = parseInt(page.getAttribute('page-num'));
@@ -559,20 +563,20 @@ export class PdfRendererController {
     }
 
     async postRenderAll() {
-        this.viewer.annotationLinkTargetBlank();
-        await this.viewer.promiseRestoreValue();
-        this.viewer.restoreScrolling();
+        this.viewer.formManager.annotationLinkTargetBlank();
+        await this.viewer.formManager.promiseRestoreValue();
+        this.viewer.navigationController.restoreScrolling();
         this.updateHorizontalOverflowState();
-        await this.viewer.applyLinkAnnotationsVisibility().catch(err => console.error('Erreur postRenderAll liens OCG:', err));
+        await this.viewer.layerController.applyLinkAnnotationsVisibility().catch(err => console.error('Erreur postRenderAll liens OCG:', err));
     }
 
     updateHorizontalOverflowState() {
-        const workspace = this.viewer.getWorkspaceElement();
+        const workspace = this.viewer.navigationController.getWorkspaceElement();
         if (!workspace) {
             return;
         }
         workspace.style.overflowX = 'auto';
-        const firstPage = document.getElementById('page_1');
+        const firstPage = document.getElementById('es-id-page_1');
         if (!firstPage) {
             return;
         }
@@ -582,14 +586,16 @@ export class PdfRendererController {
         } else {
             workspace.style.removeProperty('justify-content');
         }
-        this.viewer.pdfDiv.css('align-items', hasHorizontalOverflow ? 'flex-start' : 'center');
+        let alignItems = 'center';
+        if (hasHorizontalOverflow) alignItems = 'flex-start';
+        this.viewer.pdfDiv.style.alignItems = alignItems;
         if (!hasHorizontalOverflow) {
             workspace.scrollLeft = 0;
         }
     }
 
     async postRender(page) {
-        await this.viewer.promiseRenderForm(false, page);
+        await this.viewer.formManager.promiseRenderForm(false, page);
         console.groupEnd();
     }
 }

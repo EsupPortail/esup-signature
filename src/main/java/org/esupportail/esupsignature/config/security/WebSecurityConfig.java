@@ -1,55 +1,50 @@
 package org.esupportail.esupsignature.config.security;
 
 import jakarta.servlet.http.Cookie;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.apereo.cas.client.session.SingleSignOutHttpSessionListener;
-import org.apache.commons.lang3.BooleanUtils;
 import org.apereo.cas.client.util.AbstractConfigurationFilter;
+import org.esupportail.esupsignature.config.security.shib.DevShibProperties;
 import org.esupportail.esupsignature.config.GlobalProperties;
 import org.esupportail.esupsignature.config.security.cas.CasJwtDecoder;
 import org.esupportail.esupsignature.config.security.jwt.CustomJwtAuthenticationConverter;
 import org.esupportail.esupsignature.config.security.jwt.MdcUsernameFilter;
-import org.esupportail.esupsignature.config.security.otp.OtpAuthenticationProvider;
-import org.esupportail.esupsignature.config.sms.SmsProperties;
 import org.esupportail.esupsignature.entity.enums.ExternalAuth;
-import org.esupportail.esupsignature.service.security.IndexEntryPoint;
-import org.esupportail.esupsignature.service.security.LogoutHandlerImpl;
-import org.esupportail.esupsignature.service.security.OidcSecurityService;
-import org.esupportail.esupsignature.service.security.OidcOtpSecurityService;
-import org.esupportail.esupsignature.service.security.SecurityService;
-import org.esupportail.esupsignature.service.security.oauth.CustomAuthorizationRequestResolver;
-import org.esupportail.esupsignature.service.security.oauth.OidcUserSecurityServiceResolver;
-import org.esupportail.esupsignature.service.security.oauth.OAuth2FailureHandler;
-import org.esupportail.esupsignature.service.security.oauth.OAuthAuthenticationSuccessHandler;
-import org.esupportail.esupsignature.service.security.oauth.ValidatingOAuth2UserService;
+import org.esupportail.esupsignature.service.security.*;
+import org.esupportail.esupsignature.service.security.oauth.*;
 import org.esupportail.esupsignature.service.security.oauth.franceconnect.FranceConnectSecurityServiceImpl;
 import org.esupportail.esupsignature.service.security.oauth.proconnect.ProConnectSecurityServiceImpl;
 import org.esupportail.esupsignature.service.security.shib.DevShibRequestFilter;
-import org.esupportail.esupsignature.service.security.su.SuAuthenticationSuccessHandler;
 import org.esupportail.esupsignature.service.security.su.SuAuthenticationFailureHandler;
+import org.esupportail.esupsignature.service.security.su.SuAuthenticationSuccessHandler;
 import org.esupportail.esupsignature.service.security.su.SwitchUserDetailsService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.esupportail.esupsignature.service.security.otp.OtpService;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.security.oauth2.client.autoconfigure.ConditionalOnOAuth2ClientRegistrationProperties;
+import org.springframework.boot.security.autoconfigure.web.servlet.PathRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.env.Environment;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.security.config.ObjectPostProcessor;
-import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.session.SessionRegistryImpl;
-import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
 import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
@@ -57,6 +52,11 @@ import org.springframework.security.oauth2.server.resource.web.authentication.Be
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
+import org.springframework.security.web.util.matcher.AndRequestMatcher;
+import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
+import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestHeaderRequestMatcher;
 import org.springframework.security.web.access.AccessDeniedHandlerImpl;
 import org.springframework.security.web.access.expression.WebExpressionAuthorizationManager;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
@@ -67,6 +67,9 @@ import org.springframework.security.web.authentication.switchuser.SwitchUserFilt
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
 import org.springframework.util.StringUtils;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.web.filter.CorsFilter;
 import org.springframework.web.filter.GenericFilterBean;
 
 import java.net.URI;
@@ -82,6 +85,8 @@ import java.util.Set;
 		securedEnabled = true,
 		jsr250Enabled = true)
 public class WebSecurityConfig {
+	private static final String OPEN_API_JSON_PATH = "/api-docs";
+	private static final String OPEN_API_YAML_PATH = "/api-docs.yaml";
 
 	private static final Logger logger = LoggerFactory.getLogger(WebSecurityConfig.class);
 
@@ -121,10 +126,13 @@ public class WebSecurityConfig {
     }
 
 	@Bean
+	@Order(1)
 	@ConditionalOnProperty(name = "spring.security.oauth2.client.provider.cas.issuer-uri")
 	public SecurityFilterChain wsJwtSecurityFilter(HttpSecurity http) throws Exception {
 		http.securityMatcher("/ws-jwt/**");
+		http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
 		if (StringUtils.hasText(issuerUri)) {
+			http.exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(wsJwtAuthenticationEntryPoint()));
 			http.oauth2ResourceServer(oauth2 -> oauth2.bearerTokenResolver(bearerTokenResolver())
 					.authenticationEntryPoint(wsJwtAuthenticationEntryPoint())
 					.withObjectPostProcessor(new ObjectPostProcessor<BearerTokenAuthenticationFilter>() {
@@ -183,8 +191,8 @@ public class WebSecurityConfig {
 	@Bean
 	@Order(4)
 	@ConditionalOnProperty(prefix = "security.shib.dev", name = "enable", havingValue = "true")
-	public DevShibRequestFilter devClientRequestFilter() {
-		devShibRequestFilter = new DevShibRequestFilter();
+	public DevShibRequestFilter devClientRequestFilter(DevShibProperties devShibProperties) {
+		devShibRequestFilter = new DevShibRequestFilter(devShibProperties);
 		return devShibRequestFilter;
 	}
 
@@ -198,10 +206,21 @@ public class WebSecurityConfig {
 		return new SingleSignOutHttpSessionListener();
 	}
 
+	private HttpSessionRequestCache pageRequestCache() {
+		MediaTypeRequestMatcher html = new MediaTypeRequestMatcher(MediaType.TEXT_HTML);
+		html.setIgnoredMediaTypes(Set.of(MediaType.ALL));
+		HttpSessionRequestCache cache = new HttpSessionRequestCache();
+		cache.setRequestMatcher(new AndRequestMatcher(
+				PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/**"), html,
+				new NegatedRequestMatcher(new RequestHeaderRequestMatcher("HX-Request", "true"))));
+		return cache;
+	}
+
 	@Bean
-	public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+	public SecurityFilterChain filterChain(HttpSecurity http, ObjectProvider<CustomAuthorizationRequestResolver> authorizationRequestResolver) throws Exception {
 		List<SecurityService> activeSecurityServices = getActiveSecurityServices();
 		List<OidcSecurityService> activeOidcSecurityServices = getActiveOidcSecurityServices();
+		http.requestCache(cache -> cache.requestCache(pageRequestCache()));
 		http.sessionManagement(sessionManagement -> sessionManagement.sessionAuthenticationStrategy(sessionAuthenticationStrategy).maximumSessions(5).sessionRegistry(sessionRegistry));
 		if(devShibRequestFilter != null) {
 			http.addFilterBefore(devShibRequestFilter, OAuth2AuthorizationRequestRedirectFilter.class);
@@ -215,7 +234,7 @@ public class WebSecurityConfig {
 				.successHandler(oAuthAuthenticationSuccessHandler)
 				.failureHandler(new OAuth2FailureHandler())
 				.userInfoEndpoint(userInfoEndpoint -> userInfoEndpoint.oidcUserService(validatingOAuth2UserService()))
-				.authorizationEndpoint(authorizationEndpoint -> authorizationEndpoint.authorizationRequestResolver(customAuthorizationRequestResolver())));
+				.authorizationEndpoint(authorizationEndpoint -> authorizationEndpoint.authorizationRequestResolver(authorizationRequestResolver.getObject())));
 		}
 		for(SecurityService securityService : activeSecurityServices) {
 			http.authorizeHttpRequests(authorizeHttpRequests -> authorizeHttpRequests.requestMatchers(securityService.getLoginUrl()).authenticated());
@@ -236,7 +255,8 @@ public class WebSecurityConfig {
 						.logoutUrl("/logout").logoutSuccessUrl("/logged-out"));
 		http.csrf(csrf -> csrf.ignoringRequestMatchers(("/resources/**"))
 				.ignoringRequestMatchers("/ws/**")
-				.ignoringRequestMatchers("/nexu-sign/**")
+				.ignoringRequestMatchers("/dss-client/api/**")
+				.ignoringRequestMatchers("/dss-client/ws")
 				.ignoringRequestMatchers("/h2-console/**")
 				.ignoringRequestMatchers("/login/cas")
 				.ignoringRequestMatchers("/cas/slo")
@@ -246,7 +266,10 @@ public class WebSecurityConfig {
 		formAction.add("'self'");
 		addFormActionOrigin(formAction, globalProperties.getRootUrl(), "globalProperties.rootUrl");
 		for(SecurityService securityService : activeSecurityServices) {
-			addFormActionOrigin(formAction, securityService.getLoggedOutUrl(), "security service " + securityService.getCode());
+			String loggedOutUrl = securityService instanceof OidcSecurityService oidcSecurityService
+					? oidcSecurityService.getPostLogoutRedirectUrl(globalProperties.getRootUrl())
+					: securityService.getLoggedOutUrl();
+			addFormActionOrigin(formAction, loggedOutUrl, "security service " + securityService.getCode());
 		}
 		for(OidcSecurityService securityService : getActiveOidcSecurityServices()) {
 			addOidcAuthorizationFormActionOrigin(formAction, securityService);
@@ -257,29 +280,56 @@ public class WebSecurityConfig {
 				Set<String> connectSrc = new LinkedHashSet<>();
 				connectSrc.add("'self'");
 				connectSrc.add("blob:");
-				addHttpSrcOrigin(connectSrc, globalProperties.getNexuUrl(), "globalProperties.nexuUrl", "connect-src");
+				if (globalProperties.isNexuEnabled()) {
+					addHttpSrcOrigin(connectSrc, globalProperties.getNexuUrl(), "globalProperties.nexuUrl", "connect-src");
+				}
 				Set<String> scriptSrc = new LinkedHashSet<>();
 				scriptSrc.add("'self'");
 				scriptSrc.add("blob:");
 				scriptSrc.add("'wasm-unsafe-eval'");
-				addHttpSrcOrigin(scriptSrc, globalProperties.getNexuUrl(), "globalProperties.nexuUrl", "script-src");
+				scriptSrc.add("'report-sample'");
+				if (globalProperties.isNexuEnabled()) {
+					addHttpSrcOrigin(scriptSrc, globalProperties.getNexuUrl(), "globalProperties.nexuUrl", "script-src");
+				}
 				headers.addHeaderWriter((request, response) -> {
 					Set<String> requestFormAction = new LinkedHashSet<>(formAction);
+					Set<String> requestScriptSrc = new LinkedHashSet<>(scriptSrc);
 					addRequestOrigin(requestFormAction, request);
+					String scriptNonce = CspNonce.get(request);
+					if(StringUtils.hasText(scriptNonce)) {
+						requestScriptSrc.add("'nonce-" + scriptNonce + "'");
+					}
 					boolean reportOnly = webSecurityProperties.isContentSecurityPolicyReportOnly();
 					String headerName = reportOnly ? "Content-Security-Policy-Report-Only" : "Content-Security-Policy";
 					String reportingEndpoint = buildSecureCspReportingEndpoint(request);
 					if(reportingEndpoint != null) {
 						response.setHeader("Reporting-Endpoints", "csp-endpoint=\"" + reportingEndpoint + "\"");
 					}
-					response.setHeader(headerName, buildCspPolicy(scriptSrc, connectSrc, requestFormAction, reportingEndpoint != null));
+					response.setHeader(headerName, buildCspPolicy(requestScriptSrc, connectSrc, requestFormAction, reportingEndpoint != null));
 				});
 			} else {
 				logger.warn("Content-Security-Policy headers are disabled by configuration");
 			}
 		});
+		http.addFilterAt(openApiCorsFilter(), CorsFilter.class);
 		setAuthorizeRequests(http);
 		return http.build();
+	}
+
+	private CorsFilter openApiCorsFilter() {
+		CorsConfiguration corsConfiguration = new CorsConfiguration();
+		corsConfiguration.setAllowedOrigins(List.of("*"));
+		corsConfiguration.setAllowedMethods(List.of(HttpMethod.GET.name()));
+		corsConfiguration.setAllowCredentials(false);
+		UrlBasedCorsConfigurationSource corsConfigurationSource = new UrlBasedCorsConfigurationSource();
+		corsConfigurationSource.registerCorsConfiguration(OPEN_API_JSON_PATH, corsConfiguration);
+		corsConfigurationSource.registerCorsConfiguration(OPEN_API_YAML_PATH, corsConfiguration);
+		return new CorsFilter(corsConfigurationSource) {
+			@Override
+			protected boolean shouldNotFilter(HttpServletRequest request) {
+				return corsConfigurationSource.getCorsConfiguration(request) == null;
+			}
+		};
 	}
 
 	@Bean
@@ -289,8 +339,8 @@ public class WebSecurityConfig {
 
 	@Bean
 	@ConditionalOnOAuth2ClientRegistrationProperties
-	public CustomAuthorizationRequestResolver customAuthorizationRequestResolver() {
-		return new CustomAuthorizationRequestResolver(clientRegistrationRepository, getActiveOidcSecurityServices());
+	public CustomAuthorizationRequestResolver customAuthorizationRequestResolver(OtpService otpService) {
+		return new CustomAuthorizationRequestResolver(clientRegistrationRepository, getActiveOidcSecurityServices(), otpService);
 	}
 
 	private List<SecurityService> getActiveSecurityServices() {
@@ -375,8 +425,8 @@ public class WebSecurityConfig {
 	private String buildCspPolicy(Set<String> scriptSrc, Set<String> connectSrc, Set<String> formAction, boolean reportToEnabled) {
 		return "default-src 'self'; "
 				+ "script-src " + String.join(" ", scriptSrc)
-				+ "; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src " + String.join(" ", connectSrc)
-				+ "; worker-src 'self' blob:; object-src blob:; frame-src 'self' blob:; base-uri 'self'; frame-ancestors 'self'; form-action " + String.join(" ", formAction)
+				+ "; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src " + String.join(" ", connectSrc)
+				+ "; worker-src 'self' blob:; object-src blob:; frame-src 'self' blob: https://www.youtube-nocookie.com https://player.vimeo.com; base-uri 'self'; frame-ancestors 'self'; form-action " + String.join(" ", formAction)
 				+ "; report-uri /csp-report"
 				+ (reportToEnabled ? "; report-to csp-endpoint" : "");
 	}
@@ -442,25 +492,51 @@ public class WebSecurityConfig {
 	}
 
 	private void setAuthorizeRequests(HttpSecurity http) throws Exception {
-		http.authorizeHttpRequests(authorizeHttpRequests -> authorizeHttpRequests.requestMatchers(("/")).permitAll());
-		http.authorizeHttpRequests(authorizeHttpRequests -> authorizeHttpRequests.requestMatchers(("/logged-out")).permitAll());
-		http.authorizeHttpRequests(authorizeHttpRequests -> authorizeHttpRequests.requestMatchers(("/csp-report")).permitAll());
+		String errorPath = environment.getProperty("server.error.path",
+				environment.getProperty("error.path", "/error"));
+		http.authorizeHttpRequests(authorizeHttpRequests -> authorizeHttpRequests
+				.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+				.requestMatchers(PathRequest.toStaticResources().atCommonLocations()).permitAll()
+				.requestMatchers("/fonts/**", "/svg/**", "/vendor/**", "/i18n/messages.js").permitAll()
+				.requestMatchers(
+						"/",
+						"/logged-out",
+						"/rgpd",
+                        "/plan-du-site",
+						"/rgaa",
+						"/rgaa/rapport",
+						"/robots.txt",
+						"/robot.txt",
+						"/otp-access/**",
+						"/public/**",
+						"/denied/**",
+						"/login/cas",
+						"/oauth2/authorization/**",
+						"/login/oauth2/code/**",
+						"/csp-report",
+						errorPath,
+						errorPath + "/**"
+				).permitAll());
 		http.authorizeHttpRequests(authorizeHttpRequests -> authorizeHttpRequests.requestMatchers(("/ws/workflows/*/datas/csv"))
 				.access(new WebExpressionAuthorizationManager("hasIpAddress('" + webSecurityProperties.getCsvAccessAuthorizeMask() + "')")));
 		setIpsAutorizations(http, webSecurityProperties.getWsAccessAuthorizeIps(), "/ws/**");
 		setIpsAutorizations(http, webSecurityProperties.getActuatorsAccessAuthorizeIps(), "/actuator/**");
 		http.authorizeHttpRequests(authorizeHttpRequests -> authorizeHttpRequests
+					.requestMatchers(HttpMethod.GET, OPEN_API_JSON_PATH, OPEN_API_YAML_PATH).permitAll()
 				.requestMatchers("/api-docs/**").hasAnyRole("ADMIN")
 				.requestMatchers("/swagger-ui/**").hasAnyRole("ADMIN")
 				.requestMatchers("/swagger-ui.html").hasAnyRole("ADMIN")
 				.requestMatchers("/admin/**").hasAnyRole("ADMIN")
+				.requestMatchers(HttpMethod.POST, "/su-logout").hasAuthority("ROLE_PREVIOUS_ADMINISTRATOR")
 				.requestMatchers("/manager/**").hasAnyRole("MANAGER")
 				.requestMatchers("/user/**").hasAnyRole("USER")
 				.requestMatchers("/nexu-sign/**").hasAnyRole("USER", "OTP")
+				.requestMatchers("/dss-client/api/**").permitAll()
+				.requestMatchers("/dss-client/ws").permitAll()
 				.requestMatchers("/otp/**").hasAnyRole("OTP")
 				.requestMatchers("/ws-secure/**").hasAnyRole("USER", "OTP")
                 .requestMatchers("/log").authenticated()
-				.anyRequest().permitAll())
+				.anyRequest().denyAll())
                 .exceptionHandling(ex -> ex
                         .defaultAuthenticationEntryPointFor(
                                 (request, response, authException) ->
@@ -506,18 +582,12 @@ public class WebSecurityConfig {
 	}
 
 	@Bean
-	public AuthenticationManager authenticationManagerBean() {
-		return new ProviderManager(List.of(new OtpAuthenticationProvider()));
-	}
-
-	@Bean
-	public List<ExternalAuth> getExternalAuths(List<OidcOtpSecurityService> securityServices, SmsProperties smsProperties) {
+	public List<ExternalAuth> getExternalAuths(List<OidcOtpSecurityService> securityServices) {
 		List<OidcOtpSecurityService> activeOidcSecurityServices = securityServices.stream().filter(this::hasClientRegistration).toList();
 		List<ExternalAuth> externalAuths = new ArrayList<>(List.of(ExternalAuth.values()));
-		if(globalProperties.getSmsRequired()) externalAuths.remove(ExternalAuth.open);
+		externalAuths.remove(ExternalAuth.open);
 		if(activeOidcSecurityServices.stream().noneMatch(s -> s instanceof ProConnectSecurityServiceImpl)) externalAuths.remove(ExternalAuth.proconnect);
 		if(activeOidcSecurityServices.stream().noneMatch(s -> s instanceof FranceConnectSecurityServiceImpl)) externalAuths.remove(ExternalAuth.franceconnect);
-		if(BooleanUtils.isFalse(smsProperties.getEnableSms())) externalAuths.remove(ExternalAuth.sms);
 		return externalAuths;
 	}
 

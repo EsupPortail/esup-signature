@@ -2,26 +2,22 @@
     /*for javascript detection : new SelectUser()*/
 }
 
-.slim-select-filter {
+.es-slim-select-filter {
     /*for javascript detection : new SlimSelect()*/
 }
 
-.slim-select, .slim-select-simple {
+.es-slim-select, .es-slim-select-simple {
     /*for javascript detection : new SlimSelect()*/
 }
 
-.summer-note {
-    /*for javascript detection : new summernote()*/
+.es-rich-text {
+    /* Rich text fields enhanced by RichTextEditor. */
 }
 
-.toast-es {
+.es-toast {
     /*legacy selector for javascript detection : new NotificationCenter()*/
 }
 
 .es-notification {
     /*for javascript detection : new NotificationCenter()*/
-}
-
-.notViewed {
-    /*for javascript detection : not viewed signRequest for mass sign*/
 }

@@ -11,6 +11,8 @@ import org.esupportail.esupsignature.exception.EsupSignatureException;
 import org.esupportail.esupsignature.exception.EsupSignatureMailException;
 import org.esupportail.esupsignature.repository.SignBookRepository;
 import org.esupportail.esupsignature.repository.SignRequestRepository;
+import org.esupportail.esupsignature.repository.SignRequestCommentReadStateRepository;
+import org.esupportail.esupsignature.service.SignRequestCommentNotificationService;
 import org.esupportail.esupsignature.service.SignBookService;
 import org.esupportail.esupsignature.service.SignRequestService;
 import org.esupportail.esupsignature.service.UserService;
@@ -19,21 +21,24 @@ import org.esupportail.esupsignature.service.security.otp.OtpService;
 import org.esupportail.esupsignature.service.utils.upgrade.UpgradeService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.context.annotation.Profile;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.EnableScheduling;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
+import java.util.Date;
 import java.util.List;
 
 @EnableScheduling
-@Profile("!dev")
+@ConditionalOnProperty(name = "app.scheduling.enable", havingValue = "true", matchIfMissing = true)
 @Component
 public class ScheduledTaskService {
 
 	private static final Logger logger = LoggerFactory.getLogger(ScheduledTaskService.class);
+    private static final int SIGN_REQUEST_COMMENT_BATCH_SIZE = 100;
 
 	private final GlobalProperties globalProperties;
 	private final SignBookRepository signBookRepository;
@@ -45,8 +50,10 @@ public class ScheduledTaskService {
 	private final OtpService otpService;
     private final UpgradeService upgradeService;
 	private final SignRequestService signRequestService;
+    private final SignRequestCommentReadStateRepository signRequestCommentReadStateRepository;
+    private final SignRequestCommentNotificationService signRequestCommentNotificationService;
 
-	public ScheduledTaskService(GlobalProperties globalProperties, SignBookRepository signBookRepository, SignBookService signBookService, TaskService taskService, WorkflowService workflowService, UserService userService, SignRequestRepository signRequestRepository, OtpService otpService, UpgradeService upgradeService, SignRequestService signRequestService) {
+	public ScheduledTaskService(GlobalProperties globalProperties, SignBookRepository signBookRepository, SignBookService signBookService, TaskService taskService, WorkflowService workflowService, UserService userService, SignRequestRepository signRequestRepository, OtpService otpService, UpgradeService upgradeService, SignRequestService signRequestService, SignRequestCommentReadStateRepository signRequestCommentReadStateRepository, SignRequestCommentNotificationService signRequestCommentNotificationService) {
         this.globalProperties = globalProperties;
         this.signBookRepository = signBookRepository;
         this.signBookService = signBookService;
@@ -57,7 +64,60 @@ public class ScheduledTaskService {
 		this.otpService = otpService;
         this.upgradeService = upgradeService;
 		this.signRequestService = signRequestService;
+        this.signRequestCommentReadStateRepository = signRequestCommentReadStateRepository;
+        this.signRequestCommentNotificationService = signRequestCommentNotificationService;
 	}
+
+    @Scheduled(initialDelay = 12000, fixedDelay = 60000)
+    public void notifySignRequestCommentsAndPurgeReadStates() {
+        Date processingDate = new Date();
+        long lastProcessedId = 0;
+        List<Long> signRequestCommentReadStateIds;
+        do {
+            signRequestCommentReadStateIds = signRequestCommentReadStateRepository.findIdsToNotify(lastProcessedId, processingDate,
+                    PageRequest.of(0, SIGN_REQUEST_COMMENT_BATCH_SIZE));
+            processSignRequestCommentNotificationBatch(signRequestCommentReadStateIds, processingDate);
+            if (!signRequestCommentReadStateIds.isEmpty()) {
+                lastProcessedId = signRequestCommentReadStateIds.getLast();
+            }
+        } while (signRequestCommentReadStateIds.size() == SIGN_REQUEST_COMMENT_BATCH_SIZE);
+
+        lastProcessedId = 0;
+        do {
+            signRequestCommentReadStateIds = signRequestCommentReadStateRepository.findIdsToPurge(lastProcessedId,
+                    SignRequestCommentNotificationService.FINISHED_SIGN_BOOK_STATUSES, PageRequest.of(0, SIGN_REQUEST_COMMENT_BATCH_SIZE));
+            processSignRequestCommentNotificationBatch(signRequestCommentReadStateIds, processingDate);
+            if (!signRequestCommentReadStateIds.isEmpty()) {
+                lastProcessedId = signRequestCommentReadStateIds.getLast();
+            }
+        } while (signRequestCommentReadStateIds.size() == SIGN_REQUEST_COMMENT_BATCH_SIZE);
+    }
+
+    private void processSignRequestCommentNotificationBatch(List<Long> signRequestCommentReadStateIds, Date processingDate) {
+        for (Long signRequestCommentReadStateId : signRequestCommentReadStateIds) {
+            try {
+                signRequestCommentNotificationService.processNotification(signRequestCommentReadStateId, processingDate);
+            } catch (Exception e) {
+                logger.error("Unable to process discussion notification {}", signRequestCommentReadStateId, e);
+            }
+        }
+    }
+
+    @Scheduled(initialDelay = 12000, fixedDelay = 60000)
+    public void expireSignBooks() {
+        List<Long> ids = signBookRepository.findIdsToExpire(new Date());
+        if (ids.isEmpty()) {
+            return;
+        }
+        String userEppn = userService.getSchedulerUser().getEppn();
+        for (Long id : ids) {
+            try {
+                signBookService.expire(id, userEppn);
+            } catch (Exception e) {
+                logger.error("Unable to expire signbook {}", id, e);
+            }
+        }
+    }
 
 	/**
      * Scanne toutes les sources de workflows disponibles et tente
@@ -245,6 +305,7 @@ public class ScheduledTaskService {
     @Scheduled(cron="0 0 * * * *")
 	public void refreshOJKeystore() {
 		taskService.initDssRefresh();
+		taskService.initTrustedDomainsRefresh();
 	}
 
 	/**
@@ -262,6 +323,17 @@ public class ScheduledTaskService {
 				}
 			}
 			logger.info("clean history ended");
+		}
+	}
+
+	/**
+	 * Scanne tous les utilisateurs et anonymise ceux qui ne sont pas intervenus depuis un certain temps.
+	 * @throws EsupSignatureException
+	 */
+	@Scheduled(cron="00 02 02 * * *")
+	public void anonymizeUsers() throws EsupSignatureException {
+		if (globalProperties.getDelayBeforeAnonymization() != null && globalProperties.getDelayBeforeAnonymization() > 0) {
+			taskService.initAnonymizeUsers();
 		}
 	}
 

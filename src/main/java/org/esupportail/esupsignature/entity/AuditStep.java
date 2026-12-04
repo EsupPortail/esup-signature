@@ -6,6 +6,8 @@ import jakarta.persistence.*;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import java.util.Date;
+import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 
 @Entity
@@ -46,6 +48,34 @@ public class AuditStep {
     private Date timeStampDate;
 
     private Boolean allScrolled;
+
+    private String eventId;
+
+    private Integer eventVersion;
+
+    private String eventType;
+
+    private String signLevel;
+
+    private String signatureQualification;
+
+    private String validationIndication;
+
+    private String validationSubIndication;
+
+    private String signatureFormat;
+
+    private String documentDigest;
+
+    private String proofIssuer;
+
+    private String digestAlgorithm;
+
+    private String digestScope;
+
+    private Long revisionLength;
+
+    private Integer proofVersion;
 
     @ElementCollection
     @Column(columnDefinition = "TEXT")
@@ -166,8 +196,129 @@ public class AuditStep {
         this.allScrolled = allScrolled;
     }
 
+    public String getEventId() {
+        return eventId;
+    }
+
+    public void setEventId(String eventId) {
+        this.eventId = eventId;
+    }
+
+    public Integer getEventVersion() {
+        return eventVersion;
+    }
+
+    public void setEventVersion(Integer eventVersion) {
+        this.eventVersion = eventVersion;
+    }
+
+    public String getEventType() {
+        return eventType;
+    }
+
+    public void setEventType(String eventType) {
+        this.eventType = eventType;
+    }
+
+    public String getSignLevel() {
+        return signLevel;
+    }
+
+    public void setSignLevel(String signLevel) {
+        this.signLevel = signLevel;
+    }
+
+    public String getSignatureQualification() {
+        return signatureQualification;
+    }
+
+    public void setSignatureQualification(String signatureQualification) {
+        this.signatureQualification = signatureQualification;
+    }
+
+    public String getValidationIndication() {
+        return validationIndication;
+    }
+
+    public void setValidationIndication(String validationIndication) {
+        this.validationIndication = validationIndication;
+    }
+
+    public String getValidationSubIndication() {
+        return validationSubIndication;
+    }
+
+    public void setValidationSubIndication(String validationSubIndication) {
+        this.validationSubIndication = validationSubIndication;
+    }
+
+    public String getSignatureFormat() {
+        return signatureFormat;
+    }
+
+    public void setSignatureFormat(String signatureFormat) {
+        this.signatureFormat = signatureFormat;
+    }
+
+    public String getDocumentDigest() {
+        return documentDigest;
+    }
+
+    public void setDocumentDigest(String documentDigest) {
+        this.documentDigest = documentDigest;
+    }
+
+    public String getProofIssuer() {
+        return proofIssuer;
+    }
+
+    public void setProofIssuer(String proofIssuer) {
+        this.proofIssuer = proofIssuer;
+    }
+
+    public String getDigestAlgorithm() {
+        return digestAlgorithm;
+    }
+
+    public void setDigestAlgorithm(String digestAlgorithm) {
+        this.digestAlgorithm = digestAlgorithm;
+    }
+
+    public String getDigestScope() {
+        return digestScope;
+    }
+
+    public void setDigestScope(String digestScope) {
+        this.digestScope = digestScope;
+    }
+
+    public Long getRevisionLength() {
+        return revisionLength;
+    }
+
+    public void setRevisionLength(Long revisionLength) {
+        this.revisionLength = revisionLength;
+    }
+
+    public Integer getProofVersion() {
+        return proofVersion;
+    }
+
+    public void setProofVersion(Integer proofVersion) {
+        this.proofVersion = proofVersion;
+    }
+
     public Map<String, String> getAuthenticationDetails() {
-        return authenticationDetails;
+        if (authenticationDetails == null) {
+            return null;
+        }
+        Map<String, String> sanitizedDetails = new LinkedHashMap<>();
+        authenticationDetails.forEach((key, value) -> {
+            if (!isSensitiveAuthenticationDetail(key)) {
+                sanitizedDetails.put(key, value);
+            }
+        });
+        return sanitizedDetails;
     }
 
     public void setAuthenticationDetails(Map<String, String> authenticationDetails) {
@@ -177,10 +328,21 @@ public class AuditStep {
     public String getPettyPrintAuthenticationDetails() {
         try {
             ObjectWriter prettyPrinter = new ObjectMapper().writerWithDefaultPrettyPrinter();
-            return prettyPrinter.writeValueAsString(authenticationDetails);
+            return prettyPrinter.writeValueAsString(getAuthenticationDetails());
         } catch (Exception e) {
             return "{}";
         }
+    }
+
+    private boolean isSensitiveAuthenticationDetail(String key) {
+        if (key == null) {
+            return false;
+        }
+        String normalizedKey = key.toLowerCase(Locale.ROOT);
+        return normalizedKey.contains("credential")
+                || normalizedKey.contains("password")
+                || normalizedKey.contains("secret")
+                || normalizedKey.contains("token");
     }
 
     public SignRequestParams getSignRequestParams() {

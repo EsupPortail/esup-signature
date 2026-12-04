@@ -1,6 +1,5 @@
 package org.esupportail.esupsignature.service.security.shib;
 
-import jakarta.annotation.Resource;
 import org.esupportail.esupsignature.entity.User;
 import org.esupportail.esupsignature.exception.EsupSignatureUserException;
 import org.esupportail.esupsignature.service.UserService;
@@ -23,8 +22,11 @@ public class DatabaseUserDetailsService implements UserDetailsService {
 
     private static final Logger logger = LoggerFactory.getLogger(DatabaseUserDetailsService.class);
 
-    @Resource
-    private UserService userService;
+    private final UserService userService;
+
+    public DatabaseUserDetailsService(UserService userService) {
+        this.userService = userService;
+    }
 
     @Override
     public UserDetails loadUserByUsername(String eppn) throws UsernameNotFoundException {

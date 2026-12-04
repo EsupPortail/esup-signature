@@ -1,0 +1,34 @@
+/* Document styles cannot be expressed by Bootstrap utilities on editable nodes. */
+.es-rich-text-editor .tiptap {
+    min-height: 250px;
+    padding: .75rem;
+    overflow-wrap: anywhere;
+}
+.es-rich-text-editor .tiptap:focus { outline: 2px solid var(--bs-primary); outline-offset: -2px; }
+.es-rich-text-editor .tiptap img { max-width: 100%; height: auto; }
+.es-rich-text-editor .tiptap iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; }
+.es-rich-text-editor .tiptap table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.es-rich-text-editor .tiptap td, .es-rich-text-editor .tiptap th { border: 1px solid var(--bs-border-color); padding: .4rem; position: relative; }
+.es-rich-text-editor .tiptap .selectedCell { background-color: var(--bs-secondary-bg); }
+.es-rich-text-editor .tiptap blockquote { border-left: .25rem solid var(--bs-border-color); padding-left: 1rem; }
+.es-rich-text-toolbar[hidden] { display: none !important; }
+
+/* Tiptap positions resize handles; their appearance is supplied by the editor. */
+.es-rich-text-editor .tiptap [data-resize-wrapper] { max-width: 100%; }
+.es-rich-text-editor .tiptap [data-resize-wrapper] img { display: block; height: auto !important; }
+.es-rich-text-editor .tiptap [data-resize-handle] {
+    width: 12px;
+    height: 12px;
+    border: 2px solid var(--bs-primary);
+    border-radius: 2px;
+    background: var(--bs-body-bg);
+    visibility: hidden;
+    touch-action: none;
+}
+.es-rich-text-editor .tiptap [data-resize-container]:hover [data-resize-handle],
+.es-rich-text-editor .tiptap .ProseMirror-selectednode [data-resize-handle],
+.es-rich-text-editor .tiptap [data-resize-state="true"] [data-resize-handle] { visibility: visible; }
+.es-rich-text-editor .tiptap [data-resize-handle="top-left"],
+.es-rich-text-editor .tiptap [data-resize-handle="bottom-right"] { cursor: nwse-resize; }
+.es-rich-text-editor .tiptap [data-resize-handle="top-right"],
+.es-rich-text-editor .tiptap [data-resize-handle="bottom-left"] { cursor: nesw-resize; }

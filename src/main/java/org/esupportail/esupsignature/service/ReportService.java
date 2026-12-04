@@ -1,43 +1,29 @@
 package org.esupportail.esupsignature.service;
 
-import jakarta.annotation.Resource;
-import org.esupportail.esupsignature.config.GlobalProperties;
 import org.esupportail.esupsignature.dto.page.user.report.ReportListViewDto;
 import org.esupportail.esupsignature.entity.Report;
 import org.esupportail.esupsignature.entity.SignRequest;
-import org.esupportail.esupsignature.entity.WsAccessToken;
 import org.esupportail.esupsignature.entity.enums.ReportStatus;
 import org.esupportail.esupsignature.repository.ReportRepository;
-import org.esupportail.esupsignature.repository.WsAccessTokenRepository;
-import org.jetbrains.annotations.Nullable;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.ResponseEntity;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestTemplate;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.Date;
-import java.util.EnumMap;
-import java.util.List;
-import java.util.Map;
+import java.io.IOException;
+import java.util.*;
 
 @Service
 public class ReportService {
 
-    @Resource
-    private ReportRepository reportRepository;
-
+    private final ReportRepository reportRepository;
     private final UserService userService;
-    private final GlobalProperties globalProperties;
-    private final WsAccessTokenRepository wsAccessTokenRepository;
+    private final SignRequestService signRequestService;
 
-    public ReportService(UserService userService, GlobalProperties globalProperties, WsAccessTokenRepository wsAccessTokenRepository) {
+    public ReportService(ReportRepository reportRepository, UserService userService, @Lazy SignRequestService signRequestService) {
+        this.reportRepository = reportRepository;
         this.userService = userService;
-        this.globalProperties = globalProperties;
-        this.wsAccessTokenRepository = wsAccessTokenRepository;
+        this.signRequestService = signRequestService;
     }
 
     public Report getById(Long id) {
@@ -78,9 +64,24 @@ public class ReportService {
         return report;
     }
 
+    @Transactional(readOnly = true)
+    public void checkReportOwner(Long reportId, String authUserEppn) {
+        if (reportId != null) {
+            getOwnedReport(reportId, authUserEppn);
+        }
+    }
+
     @Transactional
-    public void addSignRequestToReport(Long massSignReportId, Long signRequestId, ReportStatus reportStatus) {
-        reportRepository.findById(massSignReportId).get().getSignRequestReportStatusMap().put(signRequestId, reportStatus);
+    public void addSignRequestToReport(Long massSignReportId, Long signRequestId, ReportStatus reportStatus, String authUserEppn) {
+        getOwnedReport(massSignReportId, authUserEppn).getSignRequestReportStatusMap().put(signRequestId, reportStatus);
+    }
+
+    private Report getOwnedReport(Long reportId, String authUserEppn) {
+        if (reportId != null && authUserEppn != null) {
+            return reportRepository.findByIdAndUserEppn(reportId, authUserEppn)
+                    .orElseThrow(() -> new AccessDeniedException("reportId"));
+        }
+        throw new AccessDeniedException("reportId");
     }
 
     @Transactional
@@ -97,21 +98,14 @@ public class ReportService {
         }
     }
 
-    public byte[] getReportBytes(SignRequest signRequest) {
-        RestTemplate restTemplate = new RestTemplate();
-        org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
-        List<WsAccessToken> wsAccessTokens = wsAccessTokenRepository.findByWorkflowsEmpty();
-        if(!wsAccessTokens.isEmpty()) {
-            headers.set("X-Api-Key", wsAccessTokens.get(0).getToken());
+    public byte[] getReportBytes(SignRequest signRequest) throws IOException {
+        try {
+            return signRequestService.getZipWithDocAndReport(signRequest);
+        } catch (IOException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IOException(e);
         }
-        HttpEntity<String> entity = new HttpEntity<>(headers);
-        ResponseEntity<byte[]> response = restTemplate.exchange(
-                globalProperties.getRootUrl() + "/ws/signrequests/get-last-file-and-report/" + signRequest.getId(),
-                HttpMethod.GET,
-                entity,
-                byte[].class
-        );
-        return response.getBody();
     }
 
     @Transactional

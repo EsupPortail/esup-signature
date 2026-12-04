@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+    <div data-home-search-results="" id="es-id-search-source" th:fragment="results">
+        <article class="d-flex align-items-start justify-content-between gap-2 px-3 py-2 border-top" th:attr="data-search-type=${item.type},data-search-title=${item.title},data-search-date=${item.date != null ? item.date.time : 0}" th:each="item, iter : ${results}" th:id="'es-id-search-result-' + ${iter.index}" th:with="document=${item.type == 'signBook'},workflow=${item.type == 'workflow'},form=${item.type == 'form'},actionKey=${document ? 'home.search.open' : (workflow ? 'home.search.start' : 'home.search.create')}">
+            <div class="flex-grow-1 overflow-hidden" th:id="'es-id-search-result-info-' + ${iter.index}">
+                <div class="d-flex align-items-center gap-2" th:id="'es-id-search-result-title-' + ${iter.index}">
+                    <span class="badge d-inline-flex align-items-center flex-shrink-0 gap-1" th:classappend="${document || form ? 'bg-primary-subtle text-primary-emphasis' : 'bg-danger-subtle text-danger-emphasis'}">
+                        <i aria-hidden="true" th:class="${item.icon}" th:classappend="${document || form ? 'text-primary-emphasis' : 'text-danger-emphasis'}">
+                        </i>
+                    </span>
+                    <h4 class="fs-6 fw-semibold mb-0 text-truncate flex-grow-1">
+                        <a class="text-body text-decoration-none" th:href="${item.url}" th:text="${item.title}" th:title="${item.title}">
+                        </a>
+                    </h4>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2 small text-secondary mt-1" th:id="'es-id-search-result-meta-' + ${iter.index}" th:if="${document}">
+                    <span class="d-inline-flex align-items-center gap-1 text-nowrap" th:if="${item.date != null}" th:title="#{home.search.created(${#dates.format(item.date, 'dd/MM/yyyy')})}">
+                        <i aria-hidden="true" class="fi fi-rr-calendar">
+                        </i>
+                        <span th:text="${#dates.format(item.date, 'dd/MM/yyyy')}">
+                        </span>
+                    </span>
+                    <span class="text-truncate mw-100" th:if="${!#strings.isEmpty(item.createBy)}" th:text="#{home.search.creator(${item.createBy})}" th:title="#{home.search.creator(${item.createBy})}">
+                    </span>
+                    <span th:if="${item.status != null}" th:replace="~{fragments/signbooks/status :: badge(${item.status}, ${null}, 'w-auto flex-shrink-0 gap-1')}">
+                    </span>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2 small text-secondary mt-1" th:id="'es-id-search-result-details-' + ${iter.index}" th:if="${!item.tags.isEmpty() || item.relatedTitle != null}">
+                    <th:block th:replace="~{fragments/widgets/tags :: tags(${item.tags})}">
+                    </th:block>
+                    <span class="text-truncate mw-100" th:if="${item.relatedTitle != null}" th:text="#{home.search.related(${item.relatedTitle})}" th:title="#{home.search.related(${item.relatedTitle})}">
+                    </span>
+                </div>
+            </div>
+            <a class="btn btn-sm es-btn-transparent text-primary flex-shrink-0" th:aria-label="#{${actionKey}}" th:href="${item.url}" th:id="'es-id-search-result-action-' + ${iter.index}" th:title="#{${actionKey}}">
+                <i aria-hidden="true" class="fi" th:classappend="${document ? 'fi-rr-overview' : 'fi-rr-angle-right'}">
+                </i>
+            </a>
+        </article>
+    </div>
+</html>

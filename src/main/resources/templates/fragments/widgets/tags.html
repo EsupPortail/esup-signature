@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+    <th:block th:fragment="tags(tags)">
+        <span class="badge text-wrap text-break" th:each="tag : ${tags}" th:style="'background-color: ' + ${tag.displayColor}" th:text="${#strings.capitalize(tag.name)}">
+        </span>
+    </th:block>
+    <div th:fragment="requestTags(selection, selectId)" th:id="${selectId} + '-group'" class="mb-3"
+         th:if="${selection != null and !#lists.isEmpty(selection.options)}">
+        <label th:for="${selectId}" class="form-label" th:text="#{signbooks.tags.label}"></label>
+        <select th:id="${selectId}" name="tagIds" multiple class="es-slim-select-tags"
+                th:data-placeholder="#{signbooks.tags.choose}" th:data-remove-label="#{common.action.delete}">
+            <option th:each="tag : ${selection.options}" th:value="${tag.id}" th:text="${tag.name}" th:data-color="${tag.color}"
+                    th:selected="${#lists.contains(selection.selectedIds, tag.id)}"></option>
+        </select>
+    </div>
+    <th:block th:fragment="templates">
+        <template id="es-id-select-tag-template">
+            <span class="badge text-wrap text-break text-start"></span>
+        </template>
+    </th:block>
+</html>

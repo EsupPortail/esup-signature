@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<span th:fragment="icon(id, color, icon)" th:id="${id}"
+      class="es-message-icon d-inline-flex align-items-center justify-content-center flex-shrink-0 lh-1 mx-auto mb-4"
+      th:classappend="${'bg-' + color + '-subtle text-' + color + '-emphasis'}" aria-hidden="true">
+    <i class="fi" th:classappend="${'fi-rr-' + icon}"></i>
+</span>
+</html>

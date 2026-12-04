@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import {nativeElement, computedStyle} from './helpers/native-element.mjs';
+import {layoutSize, setStyles} from '../../main/resources/static/js/modules/utils/DomGeometry.js';
+
+const source = readFileSync(new URL('../../main/resources/static/js/prototypes/SignRequestParams.js', import.meta.url), 'utf8');
+const start = source.indexOf('    #refreshToolsPosition() {');
+const end = source.indexOf('\n    #computeBgColor()', start);
+const method = source.slice(start, end).replaceAll('this.#', 'this.').replace('#refreshToolsPosition', 'refreshToolsPosition');
+
+test('opening and closing extra tools preserves active resizing handles', () => {
+    const start = source.indexOf('    #displayMoreTools() {');
+    const end = source.indexOf('\n    #deleteAllPagesSigns()', start);
+    const method = source.slice(start, end).replace('#displayMoreTools', 'displayMoreTools');
+    let resizeCalls = 0;
+    const extraTools = nativeElement();
+    extraTools.classList.add('d-none');
+    const toggle = vm.runInNewContext('({' + method + '}).displayMoreTools', {
+        placementInteractions: {resize() { resizeCalls++; }},
+        document: {querySelector: selector => {
+            assert.equal(selector, '#es-id-extra-tools_0');
+            return extraTools;
+        }}
+    });
+    const placement = {id: 0};
+
+    toggle.call(placement);
+    assert.equal(extraTools.classList.contains('d-none'), false);
+    toggle.call(placement);
+    assert.equal(extraTools.classList.contains('d-none'), true);
+    assert.equal(resizeCalls, 0);
+});
+
+for (const [top, expectedTop, expectedBottom] of [
+    [100, 'auto', 'calc(100% + 16px)'],
+    [40, 'calc(100% + 16px)', 'auto']
+]) {
+    test(`annotation toolbar stays inside the page when annotation top is ${top}px`, t => {
+        const previous = globalThis.getComputedStyle;
+        globalThis.getComputedStyle = computedStyle;
+        t.after(() => {
+            if (previous === undefined) delete globalThis.getComputedStyle;
+            else globalThis.getComputedStyle = previous;
+        });
+        const tools = nativeElement({style: {height: '30px'}});
+        const cross = {getBoundingClientRect: () => ({top})};
+        const refresh = vm.runInNewContext('({' + method + '}).refreshToolsPosition', {
+            SPECIAL_SIGN_IMAGE_NUMBERS: {SPOT: -99},
+            layoutSize, setStyles,
+            document: {querySelector: () => ({getBoundingClientRect: () => ({top: 0})})}
+        });
+        refresh.call({
+            signImages: 0, tools, cross,
+            syncPrefillView: () => {}, refreshPageAttributeFromRect: () => {}
+        });
+        assert.equal(tools.style.top, expectedTop);
+        assert.equal(tools.style.bottom, expectedBottom);
+        assert.equal(tools.style.zIndex, 1031);
+    });
+}

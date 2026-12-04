@@ -1,29 +1,44 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" lang="fr">
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
 <!--/*@thymesVar id="SignRequestStatus" type="org.esupportail.esupsignature.entity.enums.SignRequestStatus"*/-->
-<nav th:fragment="side-user" id="sidebar" class="offcanvas-xl offcanvas-start" tabindex="-1" aria-labelledby="user-settings-sidebar-title">
+<nav id="es-id-sidebar" th:fragment="side-user" class="offcanvas-xl offcanvas-start" tabindex="-1" aria-labelledby="es-id-user-settings-sidebar-title">
     <div class="offcanvas-header d-xl-none border-bottom">
-        <h2 class="offcanvas-title fs-6" id="user-settings-sidebar-title">Paramètres utilisateur</h2>
-        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#sidebar" aria-label="Fermer"></button>
+        <h2 id="es-id-user-settings-sidebar-title" class="offcanvas-title fs-6" th:text="#{sidebar.user.title}"></h2>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#es-id-sidebar" th:aria-label="#{common.action.close}"></button>
     </div>
-    <div th:unless="${user.userType.name() == 'external'}" class="offcanvas-body d-flex flex-column gap-1 ms-1 mt-2">
-        <a class="btn text-left rounded-2 d-flex align-items-center gap-2"
-           th:classappend="${paramMenu == 'settings'} ? 'bg-dark-subtle' : 'text-dark btn-transparent'"
-           href="/user/users?form">
-            <i class="fi fi-rr-user-gear"></i> <span class="sidebar-label">Mes paramètres</span>
-        </a>
-        <a th:if="${globalProperties.shareMode > 0}" class="btn text-left rounded-2 d-flex align-items-center gap-2" href="/user/users/shares"
-           th:classappend="${paramMenu == 'shares'} ? 'bg-dark-subtle' : 'text-dark btn-transparent'">
-            <i class="fi fi-rr-share"></i> <span class="sidebar-label">Délégations</span>
-        </a>
-        <a th:if="${globalProperties.shareMode > 0}" class="btn text-left rounded-2 d-flex align-items-center gap-2" href="/user/users/replace"
-            th:classappend="${paramMenu == 'replace'} ? 'bg-dark-subtle' : 'text-dark btn-transparent'">
-            <i class="fi fi-rr-together-people"></i> <span class="sidebar-label">Remplacement</span>
-        </a>
-        <a class="btn text-left rounded-2 d-flex align-items-center gap-2" href="/user/users/properties"
-            th:classappend="${paramMenu == 'properties'} ? 'bg-dark-subtle' : 'text-dark btn-transparent'">
-            <i class="fi fi-rr-keyboard-down"></i> <span class="sidebar-label">Mes saisies</span>
-        </a>
+    <div th:unless="${user.userType.name() == 'external'}" class="offcanvas-body ms-1 mt-2">
+        <ul id="es-settings-navigation-list" class="list-unstyled d-flex flex-column gap-1 mb-0" role="list">
+            <li>
+                <a id="es-settings-nav-preferences" href="/user/users#preferences" data-settings-section="preferences" class="btn text-body text-start rounded-3 d-flex align-items-center gap-2 py-2">
+                    <span th:replace="~{fragments/users/settings-header :: icon('preferences')}"></span>
+                    <span class="sidebar-label" th:text="#{sidebar.user.settings}"></span>
+                </a>
+            </li>
+            <li th:if="${globalProperties.shareMode > 0}">
+                <a id="es-settings-nav-delegations" href="/user/users#delegations" data-settings-section="delegations" class="btn text-body text-start rounded-3 d-flex align-items-center gap-2 py-2">
+                    <span th:replace="~{fragments/users/settings-header :: icon('delegations')}"></span>
+                    <span class="sidebar-label" th:text="#{sidebar.user.delegations}"></span>
+                </a>
+            </li>
+            <li th:if="${globalProperties.shareMode > 0}">
+                <a id="es-settings-nav-remplacement" href="/user/users#remplacement" data-settings-section="remplacement" class="btn text-body text-start rounded-3 d-flex align-items-center gap-2 py-2">
+                    <span th:replace="~{fragments/users/settings-header :: icon('remplacement')}"></span>
+                    <span class="sidebar-label" th:text="#{sidebar.user.replacement}"></span>
+                </a>
+            </li>
+            <li>
+                <a id="es-settings-nav-saisies" href="/user/users#saisies" data-settings-section="saisies" class="btn text-body text-start rounded-3 d-flex align-items-center gap-2 py-2">
+                    <span th:replace="~{fragments/users/settings-header :: icon('saisies')}"></span>
+                    <span class="sidebar-label" th:text="#{sidebar.user.entries}"></span>
+                </a>
+            </li>
+            <li>
+                <a id="es-settings-nav-appareils" href="/user/users#appareils" data-settings-section="appareils" class="btn text-body text-start rounded-3 d-flex align-items-center gap-2 py-2">
+                    <span th:replace="~{fragments/users/settings-header :: icon('appareils')}"></span>
+                    <span class="sidebar-label" th:text="#{settings.workspace.devices}"></span>
+                </a>
+            </li>
+        </ul>
     </div>
 </nav>
 </html>

@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<div
+     id="es-id-signature-panel-host" th:fragment="sign-modal(signable, currentSignType, signRequest, signRequests, formInProgress, signWiths, signWithLevels, expiredSignWiths, sealCertOK, sealCertificatPropertieses, currentStepMinSignLevel, signatureIds, stepRepeatable, signBook, currentStepRepeatableSignType, signTypes, liveWorkflowStepCount, currentStepNumber, steps, nextSignRequestId, urlProfil, panel)"
+     th:if="${signable}"
+     th:with="signType = ${currentSignType}" data-bs-focus="false"
+     data-es-focus-target="#es-id-signature-mode-choices input:checked:not(:disabled), #es-id-signature-mode-choices input:not(:disabled)"
+     th:class="${panel} ? 'modal fade es-signrequest-sidepanel es-signature-panel-host shadow-sm mb-1' : 'modal fade es-signrequest-sidepanel'"
+     th:role="${panel} ? 'region' : 'dialog'" aria-labelledby="es-id-signature-panel-label" aria-hidden="true"
+     th:attr="data-es-step-repeatable=${stepRepeatable}" th:hidden="${panel}">
+    <button id="es-id-signature-panel-handle" th:if="${panel}" type="button"
+            class="btn btn-light border rounded-pill p-0"
+            th:title="#{signRequestTools.fullWidth}" th:aria-label="#{signRequestTools.fullWidth}"
+            th:data-fullwidth-label="#{signRequestTools.fullWidth}" th:data-fullheight-label="#{signRequestTools.reducedWidth}">
+        <i class="fi fi-rr-angle-small-right" aria-hidden="true"></i>
+    </button>
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content" th:classappend="${panel} ? 'es-validation-surface' : ''">
+            <div class="modal-header">
+                <h4 id="es-id-signature-panel-label" class="modal-title">
+                    <span th:if="${signRequest != null && signType == T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa}"><i class="fi fi-rr-assessment"></i> <span th:text="#{signModal.title.validateDocument}"></span></span>
+                    <span th:if="${signRequest != null && signType != T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa}"><i class="fi fi-rr-signature-lock"></i> <span th:text="#{signModal.title.validateSignature}"></span></span>
+                    <span th:if="${signRequest == null}"><i class="fi fi-rr-signature-lock"></i> <span th:text="#{signModal.title.bulk}"></span></span>
+                </h4>
+                <button th:unless="${panel}" type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal" th:aria-label="#{common.action.close}"></button>
+            </div>
+            <div id="es-id-signature-panel-body" class="modal-body p-2" style="overflow-y: scroll;">
+                <div id="es-id-signature-preferences" class="form-check form-switch d-flex align-items-center gap-4 bg-body-light border-bottom pb-2" th:if="${signType != T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa && !#authorization.expression('hasRole(''ROLE_OTP'')')}">
+                    <input id="es-id-remember-signature-choices" type="checkbox" class="form-check-input" role="switch" checked>
+                    <label for="es-id-remember-signature-choices" class="form-check-label" th:text="#{signModal.rememberChoices}"></label>
+                </div>
+                <details id="es-id-otp-steps" open th:if="${panel && steps != null && #authorization.expression('hasRole(''ROLE_OTP'')')}">
+                    <summary th:text="#{workflow.steps}"></summary>
+                    <ol id="es-id-otp-workflow-steps" class="list-group  mb-3">
+                        <li th:each="step, stepStat : ${steps}" class="list-group-item d-flex align-items-start gap-2 py-2"
+                            th:classappend="${stepStat.count == currentStepNumber} ? 'bg-body-secondary' : ''"
+                            th:attr="aria-current=${stepStat.count == currentStepNumber ? 'step' : null}">
+                            <i class="fi mt-1 flex-shrink-0" aria-hidden="true"
+                               th:classappend="${stepStat.count < currentStepNumber ? 'fi-rr-check-circle text-success' : (stepStat.count == currentStepNumber ? 'fi-rr-clock text-warning' : 'fi-rr-circle text-secondary')}"></i>
+                            <div class="d-flex flex-column text-break">
+                                <span th:classappend="${stepStat.count == currentStepNumber} ? 'fw-bold' : ''">
+                                    <span th:text="#{wizard.step.label(${stepStat.count})}"></span>
+                                    <span th:text="#{'signbook.signtype.' + ${step.signType}}"></span>
+                                </span>
+                                <small class="text-body-secondary" th:if="${!#strings.isEmpty(step.description)}" th:text="${step.description}"></small>
+                                <small class="text-body-secondary" th:each="recipient : ${step.recipients}" th:text="${#strings.isEmpty(recipient.user.firstname) && #strings.isEmpty(recipient.user.name) ? recipient.user.email : #strings.trim((recipient.user.firstname ?: '') + ' ' + (recipient.user.name ?: ''))}"></small>
+                            </div>
+                        </li>
+                    </ol>
+                </details>
+                <div id="es-id-signature-mode-wrapper" class="position-relative">
+                    <details id="es-id-signature-mode-section" class="border-bottom mb-2 overflow-hidden" open>
+                        <summary class="bg-body-light py-1 ps-2 pe-5 small text-body" th:text="#{signModal.mode}"></summary>
+                        <div id="es-id-signature-mode-content" class="p-2">
+                            <div id="es-id-visa-form-confirm" th:if="${signType == T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa}">
+                                <div id="es-id-alert-sign-validation-no-visual-trace" class="alert alert-primary mb-1 small">
+                                    <p th:text="#{signModal.validation.approve}"></p>
+                                    <p th:text="#{signModal.validation.noVisualTrace}"></p>
+                                </div>
+                            </div>
+                            <div id="es-id-sign-form-confirm" th:if="${(signRequest != null || signRequests != null) && signType != T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa}">
+                                <div id="es-id-alert-sign-validation-minimum-level" class="alert p-1 small" style="background-color: var(--bs-primary-bg-subtle) 25%;">
+                                    <span id="es-id-form-in-progress-signature-info" th:if="${formInProgress}" th:text="#{signModal.form.simpleOnly}"></span>
+                                    <span th:if="${!formInProgress && signType == T(org.esupportail.esupsignature.entity.enums.SignType).visa}" th:text="#{signModal.visa.simpleOnly}"></span>
+                                    <span th:if="${!formInProgress && signType != T(org.esupportail.esupsignature.entity.enums.SignType).visa}"
+                                          ><span th:text="#{signModal.minimumLevel}"></span> <span th:replace="~{fragments/signatures/sign-level :: badge(${currentStepMinSignLevel != null ? currentStepMinSignLevel : 'simple'}, false)}"></span></span>
+
+                                </div>
+                            </div>
+                            <div id="es-id-alert-sign-present" class="alert alert-danger mb-1" th:if="${signRequest != null && currentSignType != T(org.esupportail.esupsignature.entity.enums.SignType).signature && signatureIds.size() > 0}">
+                                <span th:text="${#messages.msg('signModal.existingSignatures', signatureIds.size())}"></span>
+                            </div>
+                            <div id="es-id-no-options" class="alert alert-danger small py-2 px-3 mb-1" role="status" th:if="${signRequest == null}" style="display: none;">
+                                <span th:text="#{signModal.noMode}"></span>
+                            </div>
+                            <div id="es-id-select-type-div" class="mt-2 mb-2" th:if="${signType != T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa}"
+                                 th:attr="data-required-level=${currentStepMinSignLevel != null ? currentStepMinSignLevel.value : 2},
+                                          data-required-level-label=${currentStepMinSignLevel != null ? #messages.msg('signlevel.' + currentStepMinSignLevel) : #messages.msg('signlevel.simple')},
+                                          data-no-compatible-mode-message=#{signModal.noMode},
+                                          data-choose-type-message=#{signModal.chooseTypeRequired}">
+                                <div id="es-id-signature-mode-choices" class="es-signature-mode-choices" role="radiogroup" aria-describedby="es-id-signature-mode-help" th:aria-label="#{signModal.mode}">
+                                    <p id="es-id-signature-mode-help" hidden th:text="#{signatureKeyboard.modeHelp}"></p>
+                                    <div class="es-signature-mode-choice"
+                                         th:each="signWith : ${signWiths}"
+                                         th:if="${signWith.name != 'sealCert' || sealCertOK}"
+                                         th:with="modeLevels=${signWithLevels.get(signWith)}"
+                                         th:attr="data-signature-mode=${signWith}">
+                                        <input type="radio" name="certType" class="focus-ring rounded-circle"
+                                               th:id="'certType-' + ${signWith}"
+                                               th:value="${signWith}"
+                                               th:aria-labelledby="'es-id-signature-mode-title-' + ${signWith}"
+                                               th:aria-describedby="'es-id-signature-mode-details-' + ${signWith}"
+                                               th:data-level="${modeLevels.isEmpty() ? signWith.value : modeLevels[modeLevels.size() - 1].value}"
+                                               th:data-mode-available="${signWith.name != 'nexuCert'}"
+                                               th:disabled="${signWith.name == 'nexuCert'}"/>
+                                        <label class="es-signature-mode-choice-label" aria-hidden="true" th:for="'certType-' + ${signWith}">
+                                            <th:block th:switch="${signWith.name}">
+                                                <i th:case="'imageStamp'" class="fi fi-rr-picture es-signature-mode-icon" aria-hidden="true"></i>
+                                                <i th:case="'userCert'" class="fi fi-rr-id-badge es-signature-mode-icon" aria-hidden="true"></i>
+                                                <i th:case="'groupCert'" class="fi fi fi-rr-diploma es-signature-mode-icon" aria-hidden="true"></i>
+                                                <i th:case="'autoCert'" class="fi fi-rr-user-key-check es-signature-mode-icon" aria-hidden="true"></i>
+                                                <i th:case="'openPkiCert'" class="fi fi-rr-shield-check es-signature-mode-icon" aria-hidden="true"></i>
+                                                <i th:case="'sealCert'" class="fi fi-rr-stamp es-signature-mode-icon" aria-hidden="true"></i>
+                                                <i th:case="'nexuCert'" class="fi fi-rr-usb-pendrive es-signature-mode-icon" aria-hidden="true"></i>
+                                                <i th:case="*" class="fi fi-rr-signature es-signature-mode-icon" aria-hidden="true"></i>
+                                            </th:block>
+                                            <span class="es-signature-mode-copy">
+                                                <span th:id="'es-id-signature-mode-title-' + ${signWith}" class="es-signature-mode-title" th:text="#{'signwith.' + ${signWith}}"></span>
+<!--                                                <span th:if="${signWith.name == 'imageStamp'}" class="fw-normal small" th:text="#{signModal.imageDescription}"></span>-->
+                                                <div th:id="'es-id-signature-mode-details-' + ${signWith}" class="d-flex flex-wrap gap-1 align-items-center">
+                                                    <span class="es-signature-mode-level"
+                                                           th:hidden="${signWith.name == 'nexuCert'}">
+                                                        <th:block th:each="level : ${modeLevels}">
+                                                            <span th:replace="~{fragments/signatures/sign-level :: badge(${level}, false)}"></span>
+                                                        </th:block>
+                                                    </span>
+                                                    <span th:if="${expiredSignWiths.contains(signWith)}"
+                                                          class="badge text-bg-danger d-inline-flex align-items-center text-nowrap"
+                                                          th:title="#{signModal.expiredCertificateAvailable}" th:aria-label="#{signModal.expiredCertificateAvailable}">!</span>
+                                                    <span th:if="${signWith.name == 'nexuCert'}"
+                                                           class="es-signature-mode-unavailable text-danger"
+                                                           th:text="#{signModal.dssClientNotDetected}"></span>
+                                                </div>
+                                            </span>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="es-id-seal-choose" class="mb-3 d-none" th:if="${sealCertificatPropertieses != null && !sealCertificatPropertieses.isEmpty()}">
+                                <label for="es-id-seal-certificat" class="form-label" th:text="#{signModal.chooseSeal}"></label>
+                                <select id="es-id-seal-certificat" name="sealCertificat" class="form-select">
+                                    <option th:each="sealCertificatProperties : ${sealCertificatPropertieses}"
+                                            th:value="${sealCertificatProperties.sealCertificatName}"
+                                            th:text="${sealCertificatProperties.sealCertificatTitle != null && !#strings.isEmpty(sealCertificatProperties.sealCertificatTitle) ? sealCertificatProperties.sealCertificatTitle : sealCertificatProperties.sealCertificatName}"></option>
+                                </select>
+                            </div>
+                            <p id="es-id-signature-mode-level" class="small mt-2" th:if="${signRequest != null}"></p>
+                        </div>
+                    </details>
+                    <p id="es-id-signature-mode-message" class="small text-danger px-2 mb-2" role="status" hidden th:if="${signRequest != null}"></p>
+                    <button id="refresh-certType" type="button"
+                            class="btn btn-outline-secondary d-inline-flex align-items-center justify-content-center position-absolute top-0 end-0 mt-1 me-2"
+                            th:title="#{signModal.refreshDssClient}"
+                            th:aria-label="#{signModal.refreshDssClient}"
+                            th:if="${signType != T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa && signWiths != null && signWiths.contains(T(org.esupportail.esupsignature.entity.enums.SignWith).nexuCert)}">
+                        <i class="fi fi-rr-refresh" aria-hidden="true"></i>
+                    </button>
+                </div>
+
+                <details id="es-id-signature-elements-section" class="border-bottom mb-2 overflow-hidden" open
+                         th:if="${signRequest != null}"
+                         th:hidden="${signType == T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa}">
+                    <summary class="bg-body-light p-2 text-body" th:text="#{signModal.elements}"></summary>
+                    <div id="es-id-signature-elements-content" class="es-signature-elements p-2">
+                        <p class="es-signature-elements-empty small text-body-secondary mb-0" th:text="#{signModal.elements.empty}"></p>
+                        <template id="es-id-signature-element-template"
+                                  th:attr="data-check=#{signModal.element.check},data-times=#{signModal.element.times},data-circle=#{signModal.element.circle},data-minus=#{signModal.element.line},data-paraph=#{signModal.element.paraph},data-text=#{signModal.element.text},data-signature=#{signModal.element.signature},data-page=#{signModal.element.page},data-coordinates=#{signModal.element.coordinates}">
+                            <div class="es-signature-element-card mb-1">
+                                <div class="es-signature-element-preview">
+                                    <img alt="" style="width: 15px;" hidden/>
+                                    <i class="fi fi-rr-signature es-signature-element-fallback" aria-hidden="true"></i>
+                                </div>
+                                <div class="es-signature-element-details">
+                                    <strong class="es-signature-element-title"></strong>
+                                    <span class="es-signature-element-text" hidden></span>
+                                    <div class="es-signature-element-metadata">
+                                        <span class="es-signature-element-page"></span>
+                                        <span class="es-signature-element-coordinates"></span>
+                                    </div>
+                                </div>
+                                <div class="es-signature-element-actions">
+                                    <button type="button" class="btn btn-sm btn-link es-signature-element-view"
+                                            th:title="#{common.action.view}" th:aria-label="#{common.action.view}">
+                                        <i class="fi fi-rr-location-crosshairs" aria-hidden="true"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-link text-danger es-signature-element-remove"
+                                            th:title="#{common.action.delete}" th:aria-label="#{common.action.delete}">
+                                        <i class="fi fi-rr-trash" aria-hidden="true"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </details>
+
+                <details id="es-id-signature-extra-options" class="border-bottom mb-2 overflow-hidden" th:if="${signRequest != null}">
+                    <summary class="bg-body-light p-2 text-body" th:text="#{signModal.options}"></summary>
+                    <div id="es-id-signature-extra-options-content" class="p-2">
+                        <div id="es-id-signature-attachment-ack" class="alert alert-warning form-check py-1 mb-1" hidden>
+                            <input id="es-id-signature-attachment-ack-input" type="checkbox" class="form-check-input">
+                            <label for="es-id-signature-attachment-ack-input" class="form-check-label" th:text="#{signModal.attachmentAck}"></label>
+                        </div>
+                        <div id="es-id-signature-sign-all-container" class="form-check my-1" hidden>
+                            <input id="es-id-signature-sign-all" type="checkbox" class="form-check-input">
+                            <label for="es-id-signature-sign-all" class="form-check-label" th:text="#{signModal.signAll}"></label>
+                        </div>
+                        <div id="es-id-sign-comment-div" class="mt-1" th:if="${signRequest != null}">
+                            <label for="es-id-sign-comment" class="form-label" th:text="#{common.label.comment}"></label>
+                            <textarea id="es-id-sign-comment" name="comment" class="form-control" rows="3" th:placeholder="#{signModal.commentPlaceholder}"></textarea>
+                        </div>
+                        <div th:if="${signRequest != null && stepRepeatable != null && stepRepeatable}">
+                            <hr>
+                            <h5 id="es-id-step-repeatable-modal-label" class="" th:if="${stepRepeatable != null && stepRepeatable}" th:text="#{signModal.repeatable.title}"></h5>
+                            <p th:text="#{signModal.repeatable.description}"></p>
+                            <button id="es-id-enable-infinite" class="mb-2 w-100 btn btn-success" th:title="#{common.action.sign}" th:value="${signBook.id}">
+                                <i class="fi fi-rr-angle-small-down"></i> <span th:text="#{workflow.addStep}"></span><i class="fi fi-rr-angle-small-down"></i>
+                            </button>
+                            <form id="es-id-infinite-form" class="d-none">
+                                <input id="es-id-infinite-form-submit" type="submit" class="d-none">
+                                <label for="es-id-recipients-emails" class="form-label" th:text="#{workflow.chooseParticipants}"></label>
+                                <div class="form-group mb-3">
+                                    <div id="es-id-recipients-emails-loading" class="es-user-select-loading position-relative w-100" aria-busy="true">
+                                        <select id="es-id-recipients-emails" class="auto-select-users" data-es-check-cert="true" name="recipientsEmails" multiple="multiple" required="required">
+                                            <option data-placeholder="true"></option>
+                                        </select>
+                                        <div th:replace="~{fragments/widgets/skeleton :: userSelect('es-id-recipients-emails' + '-skeleton')}"></div>
+                                    </div>
+                                    <div id="es-id-recipients-emails-external-users"></div>
+                                </div>
+                                <div class="form-group mb-3">
+                                    <div class="form-check form-switch form-switch-md">
+                                        <label for="allSignToComplete" class="form-check-label" th:text="#{signModal.allMustSign}"></label>
+                                        <input id="allSignToComplete" type="checkbox" class="form-check-input" name="allSignToComplete"/>
+                                    </div>
+                                </div>
+                                <div id="multi-sign" class="form-group mb-3">
+                                    <div class="form-check form-switch form-switch-md">
+                                        <label for="multiSign" class="form-check-label" th:text="#{signModal.multipleSignatures}"></label>
+                                        <input id="multiSign" type="checkbox" class="form-check-input" name="multiSign" checked/>
+                                    </div>
+                                </div>
+                                <div class="form-group mb-3" th:if="${currentStepRepeatableSignType == null}">
+                                    <button data-bs-target="#es-id-collapse-help-sign-type" data-bs-toggle="collapse" th:title="#{signModal.signatureHelp}"
+                                            type="button" class="btn btn-sm es-btn-transparent">
+                                        <span class="fi fi-rr-info text-info"></span>
+                                    </button>
+                                    <div id="es-id-collapse-help-sign-type" class="collapse">
+                                        <div id="es-id-alert-sign-type-help" class="alert alert-info">
+                                            <small>
+                                                <ul>
+                                                    <li class="" data-es-sign-type-description="signature"><b th:text="#{signHelp.signature.label}"></b> <span th:text="#{signHelp.signature.description}"></span></li>
+                                                    <li class="" data-es-sign-type-description="visa"><b th:text="#{signHelp.visa.label}"></b> <span th:text="#{signHelp.visa.description}"></span></li>
+                                                    <li class="" data-es-sign-type-description="hiddenVisa"><b th:text="#{signHelp.validation.label}"></b> <span th:text="#{signHelp.validation.description}"></span></li>
+                                                </ul>
+                                                <ul>
+                                                    <li>
+                                                        <span th:replace="~{fragments/signatures/sign-level :: badge('simple', false)}"></span> <span th:text="#{signHelp.simple.description}"></span>
+                                                    </li>
+                                                    <li>
+                                                        <span th:replace="~{fragments/signatures/sign-level :: badge('advanced', false)}"></span> <span th:text="#{signHelp.advanced.description}"></span>
+                                                    </li>
+                                                    <li>
+                                                        <span th:replace="~{fragments/signatures/sign-level :: badge('qualified', false)}"></span> <span th:text="#{signHelp.qualified.description}"></span>
+                                                    </li>
+                                                </ul>
+                                            </small>
+                                        </div>
+                                    </div>
+                                    <label for="es-id-repeatable-sign-type" th:text="#{signModal.chooseTypeRequired}"></label>
+                                    <select id="es-id-repeatable-sign-type" name="signType" class="form-select">
+                                        <th:block th:each="signType : ${signTypes}">
+                                            <option th:value="${signType}"
+                                                    th:text="#{'signbook.signtype.' + ${signType}}"></option>
+                                        </th:block>
+                                    </select>
+                                </div>
+                                <input id="es-id-sign-type-hidden" th:if="${currentStepRepeatableSignType != null}" type="hidden" name="signType" th:value="${currentStepRepeatableSignType}">
+                                <button id="es-id-launch-infinite-sign-button" type="button" class="mb-1 col-12 btn btn-success" th:title="#{common.action.sign}" th:value="${signBook.id}">
+                                <span th:if="${currentSignType != T(org.esupportail.esupsignature.entity.enums.SignType).visa && currentSignType != T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa}">
+                                    <i class="fi fi-rr-attribution-pencil"></i> <span th:text="#{signModal.confirmSignatureAndStep}"></span>
+                                </span>
+                                    <span th:if="${currentSignType == T(org.esupportail.esupsignature.entity.enums.SignType).visa}">
+                                    <i class="fi fi-rr-check"></i> <span th:text="#{signModal.confirmVisaAndStep}"></span>
+                                </span>
+                                    <span th:if="${currentSignType == T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa}">
+                                    <i class="fi fi-rr-assessment"></i> <span th:text="#{signModal.confirmValidationAndStep}"></span>
+                                </span>
+                                </button>
+                            </form>
+                            <hr>
+                            <p id="es-id-sign-comment-no-infinite">
+                                <span th:text="#{signModal.withoutExtraStep}"></span>
+                                <span th:if="${liveWorkflowStepCount == currentStepNumber}">
+                                    <span th:text="#{signModal.lastRecipient}"></span>
+                                </span>
+                                <span th:unless="${liveWorkflowStepCount == currentStepNumber}">
+                                    <span th:text="#{signModal.nextStep}"></span>
+                                    <span th:if="${steps.size() >= (currentStepNumber + 1) && steps[currentStepNumber].description != null}"
+                                          th:text="${steps[currentStepNumber].description}">
+                                    </span>
+                                    <span th:unless="${steps.size() >= (currentStepNumber + 1) && steps[currentStepNumber].description != null}"
+                                          th:text="${currentStepNumber + 1}">
+                                    </span>
+                                    .
+                                </span>
+                            </p>
+                            <button id="es-id-launch-no-infinite-sign-button" class="mt-1 col-12 btn btn-success" th:title="#{common.action.sign}"
+                                    th:value="${signBook.id}">
+                                <span th:if="${currentSignType != T(org.esupportail.esupsignature.entity.enums.SignType).visa && currentSignType != T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa}">
+                                    <i class="fi fi-rr-attribution-pencil"></i> <span th:text="#{signModal.signWithoutStep}"></span>
+                                </span>
+                                <span th:if="${currentSignType == T(org.esupportail.esupsignature.entity.enums.SignType).visa}">
+                                    <i class="fi fi-rr-check"></i> <span th:text="#{signModal.visaWithoutStep}"></span>
+                                </span>
+                                <span th:if="${currentSignType == T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa}">
+                                    <i class="fi fi-rr-assessment"></i> <span th:text="#{signModal.validateWithoutStep}"></span>
+                                </span>
+                            </button>
+                        </div>
+                        <div th:if="${signRequest != null}" th:unless="${stepRepeatable != null && stepRepeatable}" class="text-center">
+                            <button id="es-id-check-validate-advanced-sign-button"
+                                    class="btn p-3 btn-success" th:value="${signRequest.id}" autofocus>
+                                <span th:unless="${signType == T(org.esupportail.esupsignature.entity.enums.SignType).visa || signType == T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa}"><i class="fi fi-rr-signature-lock"></i> <span th:text="#{signModal.finishStep}"></span></span>
+                                <span th:if="${signType == T(org.esupportail.esupsignature.entity.enums.SignType).visa}"><i class="fi fi-rr-signature-lock"></i> <span th:text="#{signModal.confirmVisa}"></span></span>
+                                <span th:if="${signType == T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa}"><i class="fi fi-rr-assessment"></i> <span th:text="#{signModal.confirmValidation}"></span></span>
+                            </button>
+                        </div>
+                    </div>
+                </details>
+                <div id="es-id-sign-goto-next-container" class="mt-1" th:if="${signRequest != null && nextSignRequestId != null}">
+                    <div class="form-check form-switch d-flex align-items-center gap-4 bg-body-light">
+                        <input id="es-id-sign-goto-next" type="checkbox" class="form-check-input"
+                               th:data-es-next-url="'/' + ${urlProfil} + '/signrequests/' + ${nextSignRequestId}"/>
+                        <label for="es-id-sign-goto-next" class="form-check-label" th:text="#{signModal.openNext}"></label>
+
+                    </div>
+                </div>
+            </div>
+            <div id="es-id-bulk-signature-footer" class="modal-footer" th:if="${signRequest == null && (signType == T(org.esupportail.esupsignature.entity.enums.SignType).visa || signType == T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa || signWiths.size() > 0)}">
+                <button id="es-id-check-validate-sign-button-end"
+                        class="btn btn-success me-1" th:value="${signRequest != null ? signRequest.id : ''}" autofocus>
+                    <span th:unless="${signType == T(org.esupportail.esupsignature.entity.enums.SignType).visa || signType == T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa}" th:text="#{common.action.sign}"></span>
+                    <span th:if="${signType == T(org.esupportail.esupsignature.entity.enums.SignType).visa}" th:text="#{signModal.visa}"></span>
+                    <span th:if="${signType == T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa}" th:text="#{common.action.validate}"></span>
+                </button>
+                <button id="es-id-check-validate-sign-button-next" th:if="${nextSignRequestId != null}"
+                        th:data-es-next-url="'/' + ${urlProfil} + '/signrequests/' + ${nextSignRequestId}"
+                        class="btn btn-success" th:value="${signRequest != null ? signRequest.id : ''}" autofocus>
+                    <span th:unless="${signType == T(org.esupportail.esupsignature.entity.enums.SignType).visa || signType == T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa}" th:text="#{signModal.signAndNext}"></span>
+                    <span th:if="${signType == T(org.esupportail.esupsignature.entity.enums.SignType).visa}" th:text="#{signModal.visaAndNext}"></span>
+                    <span th:if="${signType == T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa}" th:text="#{signModal.validateAndNext}"></span>
+                    <i class="fi fi-ss-arrow-circle-right"></i>
+                </button>
+            </div>
+            <div class="modal-footer es-signature-panel-footer" th:if="${panel}">
+                <button type="button" class="btn btn-outline-secondary py-3" data-bs-dismiss="modal" th:text="#{signModal.backToDocument}"></button>
+            </div>
+            <div id="es-id-signature-panel-bottom-actions" class="p-3 border-bottom-top" th:if="${panel}" hidden>
+                <button id="es-id-signature-panel-submit-bottom" type="button" class="btn btn-success rounded-3 w-100 py-3 fw-semibold">
+                    <i class="fi fi-rr-signature-lock" aria-hidden="true"></i> <span th:text="#{${'signaturePanel.finish.' + signType}}"></span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+</html>

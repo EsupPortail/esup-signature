@@ -1,230 +1,56 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/head-lite :: head}"></head>
-<body>
-<header th:replace="~{fragments/nav-empty :: nav-empty}"></header>
-<main role="main">
-    <div class="es-wrapper">
-        <div id="content" class="es-content-full">
-            <div class="error-container">
-                <div class="alert alert-light">
-                    <div class="error-icon text-danger">
-                        <i class="fi fi-rr-octagon-xmark" style="font-size: 6em;"></i>
-                    </div>
-                    <h4>Erreur d'authentification</h4>
-                    <div class="error-message">
-                        <p th:text="${errorMessage}"></p>
-                    </div>
-                    <div class="error-details" th:if="${oauth2Error}">
-                        <details>
-                            <summary>Détails techniques</summary>
-                            <ul>
-                                <li th:if="${oauth2Error}">
-                                    <strong>Code d'erreur :</strong> <code th:text="${oauth2Error}"></code>
-                                </li>
-                                <li th:if="${oauth2ErrorDescription}">
-                                    <strong>Description :</strong> <code th:text="${oauth2ErrorDescription}"></code>
-                                </li>
-                                <li th:if="${oauth2State}">
-                                    <strong>État :</strong> <code th:text="${oauth2State}"></code>
-                                </li>
-                            </ul>
-                        </details>
-                    </div>
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-public}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head></head>
+<body class="es-signin-page">
+<main layout:fragment="page-main" role="main">
+    <div id="es-id-oauth2-error-wrapper" class="es-wrapper">
+        <th:block layout:replace="~{fragments/layout/content :: authentication}">
+<div layout:fragment="content">
+            <div id="es-id-oauth2-error-page" class="es-auth-page es-auth-feedback-page">
+                <section class="es-auth-portal bg-transparent w-100 p-3" aria-labelledby="es-id-oauth2-error-title">
+                    <div id="es-id-alert-otp-oauth2-error" class="es-auth-card es-auth-feedback text-center">
+                        <th:block th:replace="~{fragments/widgets/message-icon :: icon('es-id-oauth2-error-message-icon', 'danger', 'circle-xmark')}"></th:block>
+                        <h4 id="es-id-oauth2-error-title" th:text="#{otp.oauth2.title}"></h4>
+                        <div id="es-id-oauth2-error-message" class="es-auth-message">
+                            <p th:text="${errorMessage}"></p>
+                        </div>
+                        <div id="es-id-oauth2-error-details" class="es-auth-panel d-block text-start text-break mb-4" th:if="${oauth2Error}">
+                            <details>
+                                <summary th:text="#{otp.oauth2.technicalDetails}"></summary>
+                                <ul class="list-unstyled mb-0">
+                                    <li th:if="${oauth2Error}">
+                                        <strong th:text="#{otp.oauth2.errorCode}"></strong> <code class="text-break" th:text="${oauth2Error}"></code>
+                                    </li>
+                                    <li th:if="${oauth2ErrorDescription}">
+                                        <strong th:text="#{otp.oauth2.description}"></strong> <code class="text-break" th:text="${oauth2ErrorDescription}"></code>
+                                    </li>
+                                    <li th:if="${oauth2State}">
+                                        <strong th:text="#{otp.oauth2.state}"></strong> <code class="text-break" th:text="${oauth2State}"></code>
+                                    </li>
+                                </ul>
+                            </details>
+                        </div>
 
-                    <div class="error-info">
-                        <h5>Que faire ?</h5>
-                        <p>L'authentification a échoué. Pour retenter l'authentification, merci de cliquer de nouveau sur le lien fourni par email. En cas de difficulté persistante, veuillez contacter le créateur de la demande (mentionné dans votre premier email) pour obtenir un nouveau lien de signature.</p>
-                        <div th:if="${oauth2Error == 'access_denied'}" class="error-advice">
-                            <p><strong>Conseil :</strong> Vérifiez vos identifiants et assurez-vous que vos données personnelles sont correctes auprès du fournisseur d'identité.</p>
-                        </div>
-                        <div th:if="${oauth2Error == 'invalid_request' || oauth2Error == 'invalid_scope' || oauth2Error == 'invalid_client' || oauth2Error == 'unauthorized_client' || oauth2Error == 'unsupported_response_type' || oauth2Error == 'unsupported_grant_type'}" class="error-advice">
-                            <p><strong>Conseil :</strong> Ce mode de connexion semble indisponible. Essayez un autre mode de connexion si disponible.</p>
-                        </div>
-                        <div th:if="${oauth2Error == 'server_error' || oauth2Error == 'temporarily_unavailable'}" class="error-advice">
-                            <p><strong>Conseil :</strong> Le service rencontre un problème technique. Patientez quelques instants avant de retenter.</p>
+                        <div id="es-id-oauth2-error-info" class="es-auth-panel d-block text-start text-break">
+                            <h5 th:text="#{otp.oauth2.whatToDo}"></h5>
+                            <p th:text="#{otp.oauth2.failure}"></p>
+                            <div th:if="${oauth2Error == 'access_denied'}" class="mt-3">
+                                <p><strong th:text="#{otp.oauth2.advice}"></strong> <span th:text="#{otp.oauth2.advice.credentials}"></span></p>
+                            </div>
+                            <div th:if="${oauth2Error == 'invalid_request' || oauth2Error == 'invalid_scope' || oauth2Error == 'invalid_client' || oauth2Error == 'unauthorized_client' || oauth2Error == 'unsupported_response_type' || oauth2Error == 'unsupported_grant_type'}" class="mt-3">
+                                <p><strong th:text="#{otp.oauth2.advice}"></strong> <span th:text="#{otp.oauth2.advice.method}"></span></p>
+                            </div>
+                            <div th:if="${oauth2Error == 'server_error' || oauth2Error == 'temporarily_unavailable'}" class="mt-3">
+                                <p><strong th:text="#{otp.oauth2.advice}"></strong> <span th:text="#{otp.oauth2.advice.technical}"></span></p>
+                            </div>
                         </div>
                     </div>
-                </div>
+                </section>
             </div>
         </div>
+        </th:block>
     </div>
 </main>
-<footer th:replace="~{fragments/footer-light :: footer}"></footer>
 
-<style>
-    .error-container {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        min-height: 60vh;
-        padding: 2rem 1rem;
-        margin-top: 30px;
-    }
-
-    .alert {
-        max-width: 600px;
-        width: 100%;
-        border-radius: 8px;
-        padding: 2rem;
-        box-shadow: 0 2px 8px var(--color-rgba-0-0-0-01);
-    }
-
-    .error-icon {
-        display: flex;
-        justify-content: center;
-        margin-bottom: 1.5rem;
-    }
-
-    .error-message {
-        margin: 1.5rem 0;
-        font-size: 1rem;
-        line-height: 1.6;
-        color: var(--bs-dark);
-    }
-
-    .error-details {
-        margin: 1.5rem 0;
-        padding: 1rem;
-        background-color: var(--color-f8f9fa);
-        border-left: 4px solid var(--color-ffc107);
-        border-radius: 4px;
-    }
-
-    .error-details summary {
-        cursor: pointer;
-        font-weight: 500;
-        color: var(--bs-secondary);
-        user-select: none;
-    }
-
-    .error-details summary:hover {
-        color: var(--bs-dark);
-    }
-
-    .error-details ul {
-        list-style: none;
-        padding: 1rem 0 0 0;
-        margin: 0;
-    }
-
-    .error-details li {
-        padding: 0.5rem 0;
-        font-family: 'Courier New', monospace;
-        font-size: 0.85rem;
-        color: var(--bs-secondary);
-    }
-
-    .error-details code {
-        background-color: var(--color-e9ecef);
-        padding: 0.25rem 0.5rem;
-        border-radius: 3px;
-        word-break: break-all;
-    }
-
-    .error-actions {
-        display: flex;
-        gap: 1rem;
-        margin: 2rem 0;
-        flex-wrap: wrap;
-        justify-content: center;
-    }
-
-    .btn {
-        text-decoration: none;
-        padding: 0.75rem 1.5rem;
-        border: none;
-        border-radius: 6px;
-        font-size: 1rem;
-        font-weight: 500;
-        cursor: pointer;
-        transition: all 0.2s ease;
-        display: inline-flex;
-        align-items: center;
-        gap: 0.5rem;
-    }
-
-    .btn-primary {
-        background: var(--bs-primary);
-        color: var(--bs-white);
-    }
-
-    .btn-primary:hover {
-        background: var(--bs-primary);
-        box-shadow: 0 2px 8px var(--color-rgba-13-110-253-03);
-    }
-
-    .btn-primary:active {
-        background: var(--bs-primary);
-        transform: translateY(1px);
-    }
-
-    .btn-secondary {
-        background: var(--bs-secondary);
-        color: var(--bs-white);
-    }
-
-    .btn-secondary:hover {
-        background: var(--bs-secondary);
-        box-shadow: 0 2px 8px var(--color-rgba-108-117-125-03);
-    }
-
-    .btn-secondary:active {
-        background: var(--bs-secondary);
-        transform: translateY(1px);
-    }
-
-    .error-info {
-        background: var(--color-e7f3ff);
-        border-left: 4px solid var(--bs-primary);
-        padding: 1.25rem;
-        border-radius: 6px;
-        margin-top: 2rem;
-    }
-
-    .error-info h5 {
-        margin-top: 0;
-        color: var(--bs-primary);
-        font-weight: 600;
-    }
-
-    .error-advice {
-        margin: 0.5rem 0;
-    }
-
-    .error-advice ul {
-        margin: 0.5rem 0;
-        padding-left: 1.5rem;
-    }
-
-    .error-advice li {
-        margin: 0.5rem 0;
-        color: var(--bs-secondary);
-        line-height: 1.6;
-    }
-
-    @media (max-width: 640px) {
-        .error-container {
-            padding: 1rem;
-        }
-
-        .alert {
-            padding: 1.5rem;
-        }
-
-        .error-actions {
-            flex-direction: column;
-        }
-
-        .btn {
-            width: 100%;
-            justify-content: center;
-        }
-
-        .error-message {
-            font-size: 0.95rem;
-        }
-    }
-</style>
 </body>
 </html>

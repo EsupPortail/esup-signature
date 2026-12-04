@@ -1,40 +1,43 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/head :: head}"></head>
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-authenticated}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head></head>
 <body>
-<header th:replace="~{fragments/nav :: nav}"></header>
-<main role="main">
+<main layout:fragment="page-main" role="main">
     <div class="es-wrapper">
-        <nav id="breadcrumb" aria-label="breadcrumb" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase">
-            <ol id="breadcrumb-ol" class="breadcrumb">
-                <li class="breadcrumb-item"><a href="/admin" class="d-flex align-items-center"><i class="fi fi-rr-chess-queen"></i> Administration</a></li>
-                <li class="breadcrumb-item es-breadcrumb-title active">Switch user</li>
+        <nav id="es-id-breadcrumb" th:aria-label="#{common.navigation.breadcrumb}" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase ps-2">
+            <ol id="es-id-breadcrumb-ol" class="breadcrumb">
+                <li class="breadcrumb-item"><a href="/admin" class="d-flex align-items-center gap-2 lh-1"><i class="fi fi-rr-chess-queen" aria-hidden="true"></i><span th:text="#{common.label.administration}"></span></a></li>
+                <li class="breadcrumb-item active"><span class="es-breadcrumb-title">Switch user</span></li>
             </ol>
         </nav>
-        <div id="content" class="es-content-full">
-            <div class="es-main-content d-flex">
-                <div class="es-sidebar d-flex">
-                    <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
-                </div>
-                <div class="flex-grow-1">
-                    <div class="p-0 m-2">
-                        <div class="alert alert-light">
-                            <div class="alert alert-secondary">
-                                Entrer le login d'un utilisateur pour se connecter à sa place. Utile pour le support ou le debug.
-                            </div>
-                                <form th:action="@{/admin/su-login}" method="POST" class="form-signin mb-4">
-                                    <div class="input-group">
-                                        <input type="text" id="username" name="username" th:placeholder="Identifiant" class="form-control"/>
-                                        <input class="btn btn-lg btn-primary btn-block input-group-append" type="submit" value="Login"/>
-                                    </div>
-                                </form>
-                        </div>
+        <th:block layout:replace="~{fragments/layout/content :: workspace(contentClasses='', panelClasses='overflow-auto', sidebar=true)}">
+            <div layout:fragment="content-sidebar">
+                <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
+            </div>
+            <div layout:fragment="content-panel">
+                <div class="p-0 m-2">
+                    <div id="es-id-alert-switch-user-settings" class="es-section p-3">
+                            <form th:action="@{/admin/su-login}" method="POST" class="form-signin">
+                                <div class="input-group">
+                                    <input id="es-id-username" type="text" name="username" th:placeholder="Identifiant" class="form-control"/>
+                                    <input class="btn btn-lg btn-primary btn-block input-group-append" type="submit" value="Login"/>
+                                </div>
+                            </form>
                     </div>
                 </div>
             </div>
-        </div>
+            <th:block layout:fragment="content-actions">
+                <div id="es-id-sign-buttons-1" class="es-sign-buttons es-fixed-action-btns active">
+                    <ul class="list-unstyled">
+                        <li><button th:replace="~{fragments/widgets/admin-help :: admin-help-button}"></button></li>
+                    </ul>
+                </div>
+            </th:block>
+        </th:block>
     </div>
 </main>
-<footer th:replace="~{fragments/footer :: footer}"></footer>
+<th:block layout:fragment="page-modals">
+    <div th:replace="~{fragments/widgets/admin-help :: panel(#{admin.switchUser.help})}"></div>
+</th:block>
 </body>
 </html>

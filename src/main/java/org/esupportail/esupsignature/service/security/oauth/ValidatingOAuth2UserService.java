@@ -8,16 +8,17 @@ import org.springframework.core.convert.converter.Converter;
 import org.springframework.http.MediaType;
 import org.springframework.http.RequestEntity;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.client.http.OAuth2ErrorResponseErrorHandler;
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
+import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserService;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserRequest;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserRequestEntityConverter;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserService;
-import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserService;
 import org.springframework.security.oauth2.core.OAuth2AccessToken;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2AuthorizationException;
@@ -32,9 +33,8 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.util.Assert;
 import org.springframework.util.StringUtils;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
-import org.springframework.web.client.RestOperations;
-import org.springframework.web.client.RestTemplate;
 
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -52,7 +52,7 @@ public class ValidatingOAuth2UserService implements OAuth2UserService<OidcUserRe
     private static final String INVALID_USER_INFO_RESPONSE_ERROR_CODE = "invalid_user_info_response";
 
     private final Converter<OAuth2UserRequest, RequestEntity<?>> requestEntityConverter = new OAuth2UserRequestEntityConverter();
-    private final RestOperations restOperations;
+    private final RestClient restClient;
     private final OidcUserService oidcUserService = new OidcUserService();
     private final List<OidcSecurityService> securityServices;
     private final ClientRegistrationRepository clientRegistrationRepository;
@@ -65,10 +65,13 @@ public class ValidatingOAuth2UserService implements OAuth2UserService<OidcUserRe
         this.devProfileActive = devProfileActive;
         JwtHttpMessageConverter jwtConverter = new JwtHttpMessageConverter();
         jwtConverter.setSupportedMediaTypes(List.of(MediaType.valueOf("application/jwt")));
-        RestTemplate restTemplate = new RestTemplate(List.of(jwtConverter));
-        restTemplate.setErrorHandler(new OAuth2ErrorResponseErrorHandler());
-        restTemplate.getMessageConverters().add(new JwtHttpMessageConverter());
-        this.restOperations = restTemplate;
+        this.restClient = RestClient.builder()
+                .requestFactory(new SimpleClientHttpRequestFactory())
+                .configureMessageConverters(httpMessageConverters -> httpMessageConverters.disableDefaults()
+                        .addCustomConverter(jwtConverter)
+                        .addCustomConverter(new JwtHttpMessageConverter()))
+                .defaultStatusHandler(new OAuth2ErrorResponseErrorHandler())
+                .build();
     }
 
     public JwtDecoder getJwtDecoder(String registrationId, SignatureAlgorithm signatureAlgorithm) {
@@ -115,7 +118,14 @@ public class ValidatingOAuth2UserService implements OAuth2UserService<OidcUserRe
 
         ResponseEntity<String> response;
         try {
-            response = this.restOperations.exchange(request, String.class);
+            RestClient.RequestBodySpec requestBodySpec = this.restClient.method(request.getMethod())
+                    .uri(request.getUrl())
+                    .accept(MediaType.valueOf("application/jwt"))
+                    .headers(httpHeaders -> httpHeaders.putAll(request.getHeaders()));
+            if (request.getBody() != null) {
+                requestBodySpec.body(request.getBody());
+            }
+            response = requestBodySpec.retrieve().toEntity(String.class);
         } catch (OAuth2AuthorizationException ex) {
             OAuth2Error oauth2Error = ex.getError();
             StringBuilder errorDetails = new StringBuilder();
@@ -151,7 +161,7 @@ public class ValidatingOAuth2UserService implements OAuth2UserService<OidcUserRe
 
     private void logOidcJwt(String registrationId, String tokenName, String jwt) {
         if (devProfileActive && StringUtils.hasText(jwt)) {
-            logger.info("OIDC JWT en clair (dev uniquement) registrationId={} token={} jwt={}", registrationId, tokenName, jwt);
+            logger.debug("OIDC JWT en clair (dev uniquement) registrationId={} token={} jwt={}", registrationId, tokenName, jwt);
         }
     }
 

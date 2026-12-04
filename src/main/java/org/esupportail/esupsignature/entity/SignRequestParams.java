@@ -1,9 +1,12 @@
 package org.esupportail.esupsignature.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 
 @Entity
+@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 @Table(name = "sign_request_params")
 public class SignRequestParams {
 
@@ -72,10 +75,17 @@ public class SignRequestParams {
 
     private Integer fontSize = 16;
 
+    private Float strokeWidth;
+
     private Boolean restoreExtra = false;
 
     @ManyToOne
     private Recipient recipient;
+
+    @JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "sign_request_id")
+    private SignRequest signRequest;
 
     public Long getId() {
         return id;
@@ -169,6 +179,7 @@ public class SignRequestParams {
         return xPos;
     }
 
+    @JsonProperty("xPos")
     public void setxPos(Integer xPos) {
         if(xPos == null) {
             xPos = 0;
@@ -187,6 +198,7 @@ public class SignRequestParams {
         return yPos;
     }
 
+    @JsonProperty("yPos")
     public void setyPos(Integer yPos) {
         if(yPos == null) {
             yPos = 0;
@@ -341,6 +353,17 @@ public class SignRequestParams {
         this.fontSize = fontSize;
     }
 
+    public Float getStrokeWidth() {
+        return strokeWidth;
+    }
+
+    public void setStrokeWidth(Float strokeWidth) {
+        if (strokeWidth != null && (!Float.isFinite(strokeWidth) || strokeWidth <= 0 || strokeWidth > 64)) {
+            strokeWidth = null;
+        }
+        this.strokeWidth = strokeWidth;
+    }
+
     public Recipient getRecipient() {
         return recipient;
     }
@@ -348,6 +371,14 @@ public class SignRequestParams {
     public void setRecipient(Recipient recipient) {
         this.recipient = recipient;
         this.recipientId = recipient != null ? recipient.getId() : null;
+    }
+
+    public SignRequest getSignRequest() {
+        return signRequest;
+    }
+
+    public void setSignRequest(SignRequest signRequest) {
+        this.signRequest = signRequest;
     }
 
     public Long getRecipientId() {

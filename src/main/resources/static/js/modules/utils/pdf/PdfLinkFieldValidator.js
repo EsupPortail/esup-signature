@@ -5,7 +5,7 @@ export class PdfLinkFieldValidator {
     }
 
     ensureLinkFieldStyles() {
-        if (document.getElementById('pdf-link-style')) {
+        if (document.getElementById('es-id-pdf-link-style')) {
             return;
         }
         const css = `
@@ -55,7 +55,7 @@ export class PdfLinkFieldValidator {
             }
         `;
         const style = document.createElement('style');
-        style.id = 'pdf-link-style';
+        style.id = 'es-id-pdf-link-style';
         style.appendChild(document.createTextNode(css));
         document.head.appendChild(style);
     }
@@ -104,6 +104,8 @@ export class PdfLinkFieldValidator {
     }
 
     async checkLinkReachability(url, signal) {
+        // External no-cors responses are opaque: HTTP status and body cannot be inspected.
+        // Preserve the existing network reachability check and the HEAD -> GET fallback.
         try {
             await fetch(url, {
                 method: 'HEAD',

@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout">
+<body>
+<div layout:fragment="workspace(contentClasses, panelClasses, sidebar)"
+     id="es-id-content" class="es-content-full es-page-layout es-layout-viewport es-main-content d-flex"
+     th:attrappend="class=${' ' + contentClasses}" th:classappend="${contentClassAppend}"
+     th:data-es-signbook-id="${contentSignbookId}">
+    <div id="es-id-sidebar-container" class="es-sidebar d-flex" th:if="${sidebar}" layout:fragment="content-sidebar"></div>
+    <div id="es-id-main-panel" class="flex-grow-1" th:attrappend="class=${' ' + panelClasses}" layout:fragment="content-panel"></div>
+    <th:block layout:fragment="content-actions"></th:block>
+</div>
+<th:block layout:fragment="document(contentClasses)">
+    <div id="es-id-content" class="es-content-full es-page-layout es-layout-document es-main-content d-flex"
+         th:attrappend="class=${' ' + contentClasses}" layout:fragment="content"></div>
+</th:block>
+<th:block layout:fragment="authentication">
+    <div id="es-id-content" class="es-layout-auth es-content-full" layout:fragment="content"></div>
+</th:block>
+</body>
+</html>

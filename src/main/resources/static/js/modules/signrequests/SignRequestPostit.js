@@ -44,6 +44,7 @@ window.postitSaveAjax = async function(event, button) {
     const postitId = saveBtn.dataset.postitId || container.dataset.postitId || (container.id || "").replace("postit-", "") || "";
     if (isInvalidPostitId(postitId)) return false;
     saveBtn.disabled = true;
+    let errorMessage = "Erreur lors de la mise à jour du postit";
     try {
         const resp = await fetch(postitUrl("update", postitId), {
             method: "POST",
@@ -51,19 +52,18 @@ window.postitSaveAjax = async function(event, button) {
             headers: csrfHeaders(),
             body: new URLSearchParams({comment: textarea ? textarea.value : ""}).toString()
         });
-        if (!resp.ok) throw resp;
+        if (!resp.ok) {
+            const payload = await resp.json();
+            errorMessage = payload.message || errorMessage;
+            throw new Error(`HTTP ${resp.status}`);
+        }
         const payload = await resp.json();
         saveBtn.classList.add("disabled");
         setTimeout(() => saveBtn.classList.remove("disabled"), 800);
         showPostitSnackbar(payload.message || "Post-it modifié", "success");
-    } catch (err) {
-        try {
-            const payload = await err.json();
-            showPostitSnackbar(payload.message || "Erreur lors de la mise à jour du postit", "error");
-        } catch (e) {
-            console.error(e);
-            showPostitSnackbar("Erreur lors de la mise à jour du postit", "error");
-        }
+    } catch (error) {
+        console.error(error);
+        showPostitSnackbar(errorMessage, "error");
     } finally {
         saveBtn.disabled = false;
     }
@@ -81,6 +81,7 @@ window.postitDeleteAjax = async function(event, button) {
     const postitId = delBtn.dataset.postitId || "";
     if (isInvalidPostitId(postitId)) return false;
     delBtn.disabled = true;
+    let errorMessage = "Erreur lors de la suppression du postit";
     try {
         const resp = await fetch(postitUrl("delete", postitId), {
             method: "POST",
@@ -88,18 +89,17 @@ window.postitDeleteAjax = async function(event, button) {
             headers: csrfHeaders(),
             body: ""
         });
-        if (!resp.ok) throw resp;
-        const payload = await resp.json();
-        delBtn.closest(".postit-global")?.remove();
-        showPostitSnackbar(payload.message || "Post-it supprimé", "dark");
-    } catch (err) {
-        try {
-            const payload = await err.json();
-            showPostitSnackbar(payload.message || "Erreur lors de la suppression du postit", "error");
-        } catch (e) {
-            console.error(e);
-            showPostitSnackbar("Erreur lors de la suppression du postit", "error");
+        if (!resp.ok) {
+            const payload = await resp.json();
+            errorMessage = payload.message || errorMessage;
+            throw new Error(`HTTP ${resp.status}`);
         }
+        const payload = await resp.json();
+        delBtn.closest(".es-postit-global")?.remove();
+        showPostitSnackbar(payload.message || "Post-it supprimé", "dark");
+    } catch (error) {
+        console.error(error);
+        showPostitSnackbar(errorMessage, "error");
     } finally {
         delBtn.disabled = false;
     }

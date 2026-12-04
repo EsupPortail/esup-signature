@@ -6,6 +6,7 @@ import javax.naming.Name;
 
 public final class PersonLightLdap {
 
+	private Long id;
 	private Name dn;
 	private @Attribute(name = "uid") String uid;
 	private @Attribute(name = "cn") String cn;
@@ -20,6 +21,14 @@ public final class PersonLightLdap {
 
 	public PersonLightLdap(String mail) {
 		this.mail = mail;
+	}
+
+	public Long getId() {
+		return id;
+	}
+
+	public void setId(Long id) {
+		this.id = id;
 	}
 
 	public String getUid() {

@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"><body>
+<th:block th:fragment="status(status)">
+    <span th:if="${status == 'inapplicable'}" class="badge text-bg-secondary" th:text="#{rgaa.admin.status.inapplicable}"></span>
+    <span th:if="${status == 'pending'}" class="badge text-bg-warning" th:text="#{rgaa.admin.status.pending}"></span>
+    <span th:if="${status == 'nonconform'}" class="badge text-bg-danger" th:text="#{rgaa.admin.status.nonconform}"></span>
+    <span th:if="${status == 'conform'}" class="badge text-bg-success" th:text="#{rgaa.admin.status.conform}"></span>
+</th:block>
+</body></html>

@@ -3,70 +3,87 @@ package org.esupportail.esupsignature.web.wssecure;
 import eu.europa.esig.dss.enumerations.MimeTypeEnum;
 import eu.europa.esig.dss.utils.Utils;
 import eu.europa.esig.dss.validation.reports.Reports;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import org.esupportail.esupsignature.service.validation.DocumentValidationService;
+import org.esupportail.esupsignature.config.security.CspNonce;
 import org.esupportail.esupsignature.dss.service.FOPService;
 import org.esupportail.esupsignature.dss.service.XSLTService;
 import org.esupportail.esupsignature.exception.EsupSignatureException;
 import org.esupportail.esupsignature.service.SignRequestService;
-import org.esupportail.esupsignature.service.utils.sign.ValidationService;
+import org.esupportail.esupsignature.dto.validation.ValidationSignatureViewDto;
+import org.esupportail.esupsignature.dto.validation.DocumentValidationResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.context.i18n.LocaleContextHolder;
+import org.thymeleaf.TemplateEngine;
+import org.thymeleaf.context.Context;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.List;
+import java.util.Set;
 
-@CrossOrigin(origins = "*")
 @RestController
 @RequestMapping("/ws-secure/validation")
 public class ValidationWsSecureController {
 
     private static final Logger logger = LoggerFactory.getLogger(ValidationWsSecureController.class);
 
-    protected static final String SIMPLE_REPORT_ATTRIBUTE = "simpleReport";
-    protected static final String DETAILED_REPORT_ATTRIBUTE = "detailedReport";
-
     protected static final String XML_SIMPLE_REPORT_ATTRIBUTE = "simpleReportXml";
     protected static final String XML_SIMPLE_CERTIFICATE_REPORT_ATTRIBUTE = "simpleCertificateReportXml";
     protected static final String XML_DETAILED_REPORT_ATTRIBUTE = "detailedReportXml";
     protected static final String XML_DIAGNOSTIC_DATA_ATTRIBUTE = "diagnosticDataXml";
-    protected static final String ETSI_VALIDATION_REPORT_ATTRIBUTE = "etsiValidationReport";
-
-    protected static final String ALL_CERTIFICATES_ATTRIBUTE = "allCertificates";
-    protected static final String ALL_REVOCATION_DATA_ATTRIBUTE = "allRevocationData";
-    protected static final String ALL_TIMESTAMPS_ATTRIBUTE = "allTimestamps";
 
     private final XSLTService xsltService;
     private final FOPService fopService;
-    private final ValidationService validationService;
+    private final DocumentValidationService documentValidationService;
     private final SignRequestService signRequestService;
+    private final TemplateEngine templateEngine;
 
-    public ValidationWsSecureController(XSLTService xsltService, FOPService fopService, ValidationService validationService, SignRequestService signRequestService) {
+    public ValidationWsSecureController(XSLTService xsltService, FOPService fopService, DocumentValidationService documentValidationService, SignRequestService signRequestService, TemplateEngine templateEngine) {
         this.xsltService = xsltService;
         this.fopService = fopService;
-        this.validationService = validationService;
+        this.documentValidationService = documentValidationService;
         this.signRequestService = signRequestService;
+        this.templateEngine = templateEngine;
     }
 
     @GetMapping(value = "/short/{id}")
     @ResponseBody
-    public String shortValidateDocument(@PathVariable(name="id") long id) throws IOException {
-        InputStream inputStream = signRequestService.getToValidateFile(id);
-        if(inputStream != null && inputStream.available() > 0) {
-            Reports reports = validationService.validate(inputStream, null);
-            if (reports != null) {
-                String xmlSimpleReport = reports.getXmlSimpleReport();
-                return xsltService.generateShortReport(xmlSimpleReport);
+    @PreAuthorize("@preAuthorizeService.signRequestView(#id, #userEppn, #authUserEppn)")
+    public String shortValidateDocument(@PathVariable(name="id") long id, @ModelAttribute("userEppn") String userEppn,
+                                        @ModelAttribute("authUserEppn") String authUserEppn) throws IOException {
+        try (InputStream inputStream = signRequestService.getToValidateFile(id)) {
+            if (inputStream == null) {
+                return null;
             }
+            byte[] bytes = inputStream.readAllBytes();
+            DocumentValidationResult validation = documentValidationService.validate(bytes, null, null, false);
+            Reports reports = validation.getReports();
+            List<ValidationSignatureViewDto> signatures = validation.getSignatures();
+            if (signatures.isEmpty()) {
+                return null;
+            }
+            Context context = new Context(LocaleContextHolder.getLocale());
+            context.setVariable("simpleSignatures", signatures.stream()
+                    .filter(signature -> "SIMPLE".equals(signature.getType())).toList());
+            context.setVariable("signatureCount", signatures.size());
+            context.setVariable("signatureIssue", signatures.stream()
+                    .anyMatch(signature -> !"SUCCESS".equals(signature.getStatus())));
+            context.setVariable("digitalReport", reports != null && !reports.getSimpleReport().getSignatureIdList().isEmpty()
+                    ? xsltService.generateShortReport(reports.getXmlSimpleReport()) : null);
+            return templateEngine.process("user/signrequests/includes/short-signature-report", Set.of("report"), context);
         }
-        return null;
     }
 
     @RequestMapping(value = "/download-simple-report")
@@ -128,7 +145,7 @@ public class ValidationWsSecureController {
     }
 
     @RequestMapping(value = "/diag-data.svg")
-    public @ResponseBody ResponseEntity<String> downloadSVG(HttpSession session, HttpServletResponse response) throws EsupSignatureException {
+    public @ResponseBody ResponseEntity<String> downloadSVG(HttpSession session, HttpServletRequest request) throws EsupSignatureException {
         String diagnosticData = (String) session.getAttribute(XML_DIAGNOSTIC_DATA_ATTRIBUTE);
         if (diagnosticData == null) {
             throw new EsupSignatureException("Diagnostic data not found");
@@ -136,7 +153,8 @@ public class ValidationWsSecureController {
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.valueOf(MimeTypeEnum.SVG.getMimeTypeString()));
-        ResponseEntity<String> svgEntity = new ResponseEntity<>(xsltService.generateSVG(diagnosticData), headers,
+        String scriptNonce = CspNonce.create(request);
+        ResponseEntity<String> svgEntity = new ResponseEntity<>(xsltService.generateSVG(diagnosticData, scriptNonce), headers,
                 HttpStatus.OK);
         return svgEntity;
     }

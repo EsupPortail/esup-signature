@@ -1,80 +1,90 @@
 let iti = null;
 
 function initPhoneInput() {
-    const phoneInput = document.getElementById("phone");
+    const phoneInput = document.getElementById("es-id-otp-phone");
     if (phoneInput == null || typeof intlTelInput !== "function") {
         return;
     }
 
     phoneInput.addEventListener("focus", () => {
-        const v = phoneInput.value;
-        const digits = v.replace(/\D/g, "");
-        if (digits.length >= 4) {
-            phoneInput.value = digits.slice(-4);
+        if (phoneInput.value.includes("*")) {
+            phoneInput.value = "";
         }
-        setTimeout(() => phoneInput.setSelectionRange(0, 0), 0);
     });
 
     iti = intlTelInput(phoneInput, {
-        validationNumberTypes: "FIXED_LINE_OR_MOBILE",
+        allowedNumberTypes: ["FIXED_LINE", "MOBILE"],
         strictMode: true,
         separateDialCode: false,
-        initialCountry: "auto",
-        geoIpLookup: callback => {
-            callback(navigator.language.split("-")[0]);
-        },
-        nationalMode: true,
+        initialCountry: "fr",
+        numberDisplayFormat: "NATIONAL",
         countryOrder: ["fr"],
-        customPlaceholder: () => "Saisir un numéro",
-        searchPlaceholder: "Rechercher",
+        customPlaceholder: () => phoneInput.placeholder,
+        uiTranslations: {searchPlaceholder: phoneInput.dataset.searchPlaceholder},
     });
 }
 
 function initPhoneForm() {
-    $("#phoneForm").on("submit", function(e) {
+    document.getElementById("es-id-otp-phone-form")?.addEventListener("submit", async function(e) {
         e.preventDefault();
-        $("#phone").attr("disabled", "disabled");
-        $("#submitPhone").attr("disabled", "disabled");
-        const form = e.target;
+        const form = e.currentTarget;
+        const phoneInput = form.querySelector("#es-id-otp-phone");
+        const sendCode = form.querySelector("#es-id-otp-send-code");
+        if (phoneInput != null) {
+            phoneInput.disabled = true;
+        }
+        sendCode.disabled = true;
         const formData = new FormData();
 
-        if (iti != null) {
+        if (iti != null && phoneInput != null && !phoneInput.value.includes("*")) {
             formData.append("phone", iti.getNumber());
         } else {
             formData.append("phone", "");
         }
         formData.append("urlId", form.querySelector("[name=\"urlId\"]").value);
         formData.append("_csrf", form.querySelector("[name=\"_csrf\"]").value);
-        let smsPassword = $("#smsPassword");
-        fetch("/otp-access/phone", {
-            method: "POST",
-            headers: {
-                "X-CSRF-TOKEN": formData.get("_csrf")
-            },
-            body: formData
-        })
-            .then(async response => {
-                if (!response.ok) throw new Error(await response.text());
-                return response.text();
-            })
-            .then(data => {
-                if (data !== "") {
-                    bootbox.alert(data, function() {
-                        smsPassword.removeAttr("disabled");
-                        $("#smsSubmit").removeAttr("disabled");
-                        setTimeout(() => {
-                            smsPassword.trigger("focus");
-                        }, 50);
-                    });
-                }
-            })
-            .catch(error => {
-                console.error("Erreur :", error);
-                bootbox.alert(error.message, function() {
-                    $("#phone").removeAttr("disabled");
-                    $("#submitPhone").removeAttr("disabled");
-                });
+        const passwordInput = document.getElementById("es-id-otp-password");
+        try {
+            const response = await fetch("/otp-access/phone", {
+                method: "POST",
+                headers: {
+                    "X-CSRF-TOKEN": formData.get("_csrf")
+                },
+                body: formData
             });
+            if (!response.ok) throw new Error(await response.text());
+            const data = await response.json();
+            const prefix = document.getElementById("es-id-otp-prefix");
+            prefix.classList.add("invisible");
+            if (/^[0-9]{3}$/.test(data.prefix)) {
+                prefix.textContent = data.prefix + " -";
+                prefix.classList.remove("invisible");
+            }
+            if (data.message !== "") {
+                esupDialog.alert({
+                    dialogType: 'confirm',
+                    message: data.message,
+                    callback: function () {
+                        passwordInput.disabled = false;
+                        document.getElementById("es-id-otp-confirm").disabled = false;
+                        setTimeout(() => {
+                            passwordInput.focus();
+                        }, 50);
+                    }
+                });
+            }
+        } catch (error) {
+            esupDialog.alert({
+                dialogType: 'error',
+                message: error.message,
+                callback: function () {
+                    if (phoneInput != null) {
+                        phoneInput.disabled = false;
+                    }
+                    sendCode.disabled = false;
+                }
+            });
+        }
     });
 }
 

@@ -20,6 +20,7 @@ public class WebSecurityProperties {
     private List<String> jwtWsAuthorizedAudiences = new ArrayList<>();
     private boolean contentSecurityPolicyEnabled = false;
     private boolean contentSecurityPolicyReportOnly = true;
+    private boolean allowDirectConnections = false;
 
     public String[] getWsAccessAuthorizeIps() {
         return wsAccessAuthorizeIps;
@@ -100,5 +101,13 @@ public class WebSecurityProperties {
 
     public void setContentSecurityPolicyReportOnly(boolean contentSecurityPolicyReportOnly) {
         this.contentSecurityPolicyReportOnly = contentSecurityPolicyReportOnly;
+    }
+
+    public boolean isAllowDirectConnections() {
+        return allowDirectConnections;
+    }
+
+    public void setAllowDirectConnections(boolean allowDirectConnections) {
+        this.allowDirectConnections = allowDirectConnections;
     }
 }

@@ -24,6 +24,7 @@ import eu.europa.esig.dss.token.SignatureTokenConnection;
 import eu.europa.esig.dss.validation.reports.Reports;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.pdfbox.pdmodel.interactive.form.PDSignatureField;
+import org.esupportail.esupsignature.service.validation.DssSignatureValidationService;
 import org.esupportail.esupsignature.config.GlobalProperties;
 import org.esupportail.esupsignature.config.certificat.SealCertificatProperties;
 import org.esupportail.esupsignature.config.sign.SignProperties;
@@ -34,6 +35,7 @@ import org.esupportail.esupsignature.dss.model.DssMultipartFile;
 import org.esupportail.esupsignature.dss.model.SignatureDocumentForm;
 import org.esupportail.esupsignature.dss.model.SignatureMultipleDocumentsForm;
 import org.esupportail.esupsignature.entity.*;
+import org.esupportail.esupsignature.entity.enums.SignLevel;
 import org.esupportail.esupsignature.entity.enums.SignType;
 import org.esupportail.esupsignature.entity.enums.SignWith;
 import org.esupportail.esupsignature.exception.EsupSignatureException;
@@ -92,14 +94,14 @@ public class SignService {
 	private final UserService userService;
 	private final UserKeystoreService userKeystoreService;
 	private final CertificatService certificatService;
-	private final ValidationService validationService;
+	private final DssSignatureValidationService validationService;
 	private final DSSProperties dssProperties;
 	private final GlobalProperties globalProperties;
 	private final OpenXPKICertificatGenerationService openXPKICertificatGenerationService;
 	private final DssUtilsService dssUtilsService;
     private final SignRequestRepository signRequestRepository;
 
-    public SignService(@Autowired(required = false) OpenXPKICertificatGenerationService openXPKICertificatGenerationService, SignProperties signProperties, PAdESService padesService, ASiCWithCAdESService asicWithCAdESService, ASiCWithXAdESService asicWithXAdESService, DocumentService documentService, FileService fileService, PdfService pdfService, UserService userService, UserKeystoreService userKeystoreService, CertificatService certificatService, ValidationService validationService, DSSProperties dssProperties, GlobalProperties globalProperties, DssUtilsService dssUtilsService, SignRequestRepository signRequestRepository) {
+    public SignService(@Autowired(required = false) OpenXPKICertificatGenerationService openXPKICertificatGenerationService, SignProperties signProperties, PAdESService padesService, ASiCWithCAdESService asicWithCAdESService, ASiCWithXAdESService asicWithXAdESService, DocumentService documentService, FileService fileService, PdfService pdfService, UserService userService, UserKeystoreService userKeystoreService, CertificatService certificatService, DssSignatureValidationService validationService, DSSProperties dssProperties, GlobalProperties globalProperties, DssUtilsService dssUtilsService, SignRequestRepository signRequestRepository) {
 		this.openXPKICertificatGenerationService = openXPKICertificatGenerationService;
 		this.signProperties = signProperties;
         this.padesService = padesService;
@@ -132,7 +134,7 @@ public class SignService {
      */
     @Transactional
     public Document sign(List<Document> toSignDocuments, SignRequest signRequest, User signerUser, String password, String signWith, String sealCertificat, SignRequestParams lastSignRequestParams) throws IOException {
-        SignatureDocumentForm signatureDocumentForm = getAbstractSignatureForm(toSignDocuments, signRequest, true);
+        AbstractSignatureForm signatureDocumentForm = getAbstractSignatureForm(toSignDocuments, signRequest);
         return certSign(signatureDocumentForm, signRequest, signerUser.getEppn(), password, SignWith.valueOf(signWith), sealCertificat, lastSignRequestParams);
     }
 
@@ -149,7 +151,7 @@ public class SignService {
     @Transactional
     public void seal(Long signRequestId) throws IOException {
         SignRequest signRequest = signRequestRepository.findById(signRequestId).orElseThrow();
-        SignatureDocumentForm signatureDocumentForm = getAbstractSignatureForm(getToSignDocuments(signRequest), signRequest, true);
+        AbstractSignatureForm signatureDocumentForm = getAbstractSignatureForm(getToSignDocuments(signRequest), signRequest);
         Document document = certSign(signatureDocumentForm, signRequest, "system", "", SignWith.sealCert, "default", null);
         if(signRequest.getSignedDocuments().size() > 1) {
             signRequest.getSignedDocuments().remove(signRequest.getSignedDocuments().size() - 1);
@@ -181,7 +183,12 @@ public class SignService {
     public Document certSign(AbstractSignatureForm signatureDocumentForm, SignRequest signRequest, String userEppn, String password, SignWith signWith, String sealCertificat, SignRequestParams signRequestParams) throws EsupSignatureRuntimeException {
 		User user = userService.getByEppn(userEppn);
         boolean isAlreadyCertSign = signWith.equals(SignWith.sealCert) && hasExistingElectronicSignature(signRequest);
-        String resolvedSealCertificat = signWith.equals(SignWith.sealCert) ? resolveSealCertificat(userEppn, sealCertificat, isAlreadyCertSign) : sealCertificat;
+        String resolvedSealCertificat;
+        if (signWith.equals(SignWith.sealCert)) {
+            resolvedSealCertificat = resolveSealCertificat(userEppn, sealCertificat, isAlreadyCertSign);
+        } else {
+            resolvedSealCertificat = sealCertificat;
+        }
 		logger.info("start certSign for signRequest : " + signRequest.getId());
 		SignatureForm signatureForm;
 		SignatureTokenConnection abstractKeyStoreTokenConnection = null;
@@ -193,7 +200,9 @@ public class SignService {
 				Certificat certificat = signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getWorkflowStep().getCertificat();
 				abstractKeyStoreTokenConnection = userKeystoreService.getPkcs12Token(certificat.getKeystore().getInputStream(), certificatService.decryptPassword(certificat));
 			} else if(signWith.equals(SignWith.groupCert)){
-				Certificat certificat = certificatService.getCertificatByUser(userEppn).get(0);
+				Certificat certificat = certificatService.getSigningGroupCertificate(userEppn,
+                        signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep() != null
+                                ? signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getMinSignLevel() : SignLevel.advanced);
 				abstractKeyStoreTokenConnection = userKeystoreService.getPkcs12Token(certificat.getKeystore().getInputStream(), certificatService.decryptPassword(certificat));
 			} else if (signWith.equals(SignWith.sealCert)
 					&& isSealSigningAllowed(userEppn, resolvedSealCertificat, isAlreadyCertSign)
@@ -225,6 +234,9 @@ public class SignService {
 			}
 			certificateToken = userKeystoreService.getCertificateToken(abstractKeyStoreTokenConnection);
 			CertificateToken[] certificateTokenChain = userKeystoreService.getCertificateTokenChain(abstractKeyStoreTokenConnection);
+			if(!userEppn.equals("system")) {
+				checkRequiredCertificateLevel(signRequest, certificateToken, signWith.equals(SignWith.sealCert));
+			}
 			signatureForm = signatureDocumentForm.getSignatureForm();
 			signatureDocumentForm.setEncryptionAlgorithm(certificateToken.getSignatureAlgorithm().getEncryptionAlgorithm());
 			signatureDocumentForm.setCertificate(certificateToken.getEncoded());
@@ -487,18 +499,20 @@ public class SignService {
      */
     @SuppressWarnings({ "rawtypes", "unchecked" })
     @Transactional
-    public DSSDocument signDocument(Long signRequestId, String userEppn, SignatureDocumentForm signatureDocumentForm) throws IOException, EsupSignatureException {
+    public DSSDocument signDocument(Long signRequestId, String userEppn, AbstractSignatureForm signatureDocumentForm) throws IOException, EsupSignatureException {
         SignRequest signRequest = signRequestRepository.findById(signRequestId).orElseThrow();
-        logger.info("Start signDocument with one document");
         DocumentSignatureService service = getDocumentSignatureService(signatureDocumentForm.getSignatureForm());
-        DSSDocument toSignDssDocument = dssUtilsService.toDSSDocument(signatureDocumentForm.getDocumentToSign());
         SignatureAlgorithm sigAlgorithm = SignatureAlgorithm.getAlgorithm(signatureDocumentForm.getEncryptionAlgorithm(), signatureDocumentForm.getDigestAlgorithm());
         SignatureValue signatureValue = new SignatureValue(sigAlgorithm, signatureDocumentForm.getSignatureValue());
         AbstractSignatureParameters parameters = getSignatureParameters(signRequest, userEppn, signatureDocumentForm);
         validationService.checkRevocation(signatureDocumentForm, DSSUtils.loadCertificate(signatureDocumentForm.getCertificate()), parameters);
         try {
-            logger.info("End signDocument with one document");
-            return service.signDocument(toSignDssDocument, parameters, signatureValue);
+            if (signatureDocumentForm instanceof SignatureMultipleDocumentsForm multipleDocumentsForm) {
+                MultipleDocumentsSignatureService multipleDocumentsService = (MultipleDocumentsSignatureService) service;
+                return multipleDocumentsService.signDocument(dssUtilsService.toDSSDocuments(multipleDocumentsForm.getDocumentsToSign()), parameters, signatureValue);
+            }
+            SignatureDocumentForm documentForm = (SignatureDocumentForm) signatureDocumentForm;
+            return service.signDocument(dssUtilsService.toDSSDocument(documentForm.getDocumentToSign()), parameters, signatureValue);
         } catch (Exception e) {
             logger.warn(e.getMessage());
             throw new EsupSignatureException(e.getMessage());
@@ -517,6 +531,7 @@ public class SignService {
     @Transactional
     public AbstractSignatureParameters<?> getSignatureParameters(SignRequest signRequest, String userEppn, AbstractSignatureForm abstractSignatureForm) throws IOException {
         User user = userService.getByEppn(userEppn);
+        checkRequiredCertificateLevel(signRequest, DSSUtils.loadCertificate(abstractSignatureForm.getCertificate()), false);
         AbstractSignatureParameters<?> parameters = null;
         if(abstractSignatureForm instanceof SignatureMultipleDocumentsForm signatureMultipleDocumentsForm) {
             List<DSSDocument> toSignDocuments = dssUtilsService.toDSSDocuments(signatureMultipleDocumentsForm.getDocumentsToSign());
@@ -535,6 +550,23 @@ public class SignService {
             }
         }
         return parameters;
+    }
+
+    void checkRequiredCertificateLevel(SignRequest signRequest, CertificateToken certificateToken, boolean seal) {
+        LiveWorkflow liveWorkflow = signRequest.getParentSignBook().getLiveWorkflow();
+        LiveWorkflowStep currentStep;
+        if (liveWorkflow != null) {
+            currentStep = liveWorkflow.getCurrentStep();
+        } else {
+            currentStep = null;
+        }
+        if(currentStep != null
+                && currentStep.getMinSignLevel().equals(SignLevel.qualified)
+                && !certificatService.isQualifiedCertificate(certificateToken, seal)) {
+            throw new EsupSignatureRuntimeException(seal
+                    ? "Le certificat cachet sélectionné ne permet pas de créer un cachet électronique qualifié"
+                    : "Le certificat sélectionné ne permet pas de créer une signature électronique qualifiée car il ne fait pas partie de la liste de confiance de l'UE <a href=\"https://eidas.ec.europa.eu/efda/trust-services/browse/eidas/tls\" target=\"_blank\">https://eidas.ec.europa.eu/efda/trust-services/browse/eidas/tls</a>");
+        }
     }
 
     /**
@@ -559,7 +591,7 @@ public class SignService {
 
     private AbstractSignatureParameters<?> getParameters(SignatureMultipleDocumentsForm signatureMultipleDocumentsForm, List<DSSDocument> documentsToSign) {
         AbstractSignatureParameters<?> parameters = getSignatureParameters(signatureMultipleDocumentsForm.getSignatureForm());
-        parameters.getDetachedContents().addAll(documentsToSign);
+        parameters.setDetachedContents(documentsToSign);
         fillCommonsParameters(parameters, signatureMultipleDocumentsForm);
         return parameters;
     }
@@ -606,20 +638,19 @@ public class SignService {
      * @throws EsupSignatureRuntimeException si une erreur spécifique à EsupSignature survient.
      */
     @Transactional
-    public SignatureDocumentForm getAbstractSignatureForm(List<Document> documents, SignRequest signRequest, boolean includeDocuments) throws IOException, EsupSignatureRuntimeException {
+    public AbstractSignatureForm getAbstractSignatureForm(List<Document> documents, SignRequest signRequest) throws IOException, EsupSignatureRuntimeException {
         SignatureForm signatureForm;
         AbstractSignatureForm abstractSignatureForm;
         if(documents.size() > 1) {
             signatureForm = signProperties.getDefaultSignatureForm();
-            abstractSignatureForm = new SignatureMultipleDocumentsForm();
-            if(includeDocuments) {
-                List<DssMultipartFile> multipartFiles = new ArrayList<>();
-                for (Document toSignFile : documents) {
-                    multipartFiles.add(toSignFile.getMultipartFile());
-                }
-                ((SignatureMultipleDocumentsForm) abstractSignatureForm).setDocumentsToSign(multipartFiles);
+            SignatureMultipleDocumentsForm multipleDocumentsForm = new SignatureMultipleDocumentsForm();
+            List<DssMultipartFile> multipartFiles = new ArrayList<>();
+            for (Document toSignFile : documents) {
+                multipartFiles.add(toSignFile.getMultipartFile());
             }
-            abstractSignatureForm.setContainerType(signProperties.getContainerType());
+            multipleDocumentsForm.setDocumentsToSign(multipartFiles);
+            multipleDocumentsForm.setContainerType(signProperties.getContainerType());
+            abstractSignatureForm = multipleDocumentsForm;
         } else {
             InputStream inputStream;
             byte[] bytes;
@@ -628,18 +659,25 @@ public class SignService {
                 signatureForm = SignatureForm.PAdES;
                 inputStream = toSignFile.getTransientInputStream();
                 bytes = inputStream.readAllBytes();
-                if(!isSigned(signRequest, null) && !pdfService.isPdfAComplient(bytes)) {
+                boolean hasSimpleSignatureProof = !pdfService.readSimpleSignatureProofs(bytes).isEmpty();
+                if (hasSimpleSignatureProof) {
+                    logger.info("Preuve de signature simple détectée avant signature PAdES ; conversion PDF/A ignorée pour préserver l'historique incrémental");
+                }
+                boolean hasAssociatedForm = signRequest.getData() != null && signRequest.getData().getForm() != null;
+                if(!hasAssociatedForm && !hasSimpleSignatureProof && !isSigned(signRequest, null) && !pdfService.isPdfAComplient(bytes)) {
                     bytes = pdfService.convertToPDFA(pdfService.writeMetadatas(bytes, toSignFile.getFileName(), signRequest, new ArrayList<>()));
                 }
             } else {
                 signatureForm = signProperties.getDefaultSignatureForm();
                 bytes = toSignFile.getTransientInputStream().readAllBytes();
             }
-            abstractSignatureForm = new SignatureDocumentForm();
-            ((SignatureDocumentForm) abstractSignatureForm).setDocumentToSign(new DssMultipartFile(toSignFile.getFileName(), toSignFile.getFileName(), toSignFile.getContentType(), bytes));
+            SignatureDocumentForm documentForm = new SignatureDocumentForm();
+            documentForm.setSignaturePackaging(signProperties.getSignaturePackaging());
+            documentForm.setDocumentToSign(new DssMultipartFile(toSignFile.getFileName(), toSignFile.getFileName(), toSignFile.getContentType(), bytes));
             if(!signatureForm.equals(SignatureForm.PAdES)) {
-                abstractSignatureForm.setContainerType(signProperties.getContainerType());
+                documentForm.setContainerType(signProperties.getContainerType());
             }
+            abstractSignatureForm = documentForm;
         }
         abstractSignatureForm.setSignatureForm(signatureForm);
         if(signatureForm.equals(SignatureForm.PAdES)) {
@@ -653,9 +691,7 @@ public class SignService {
             abstractSignatureForm.setDigestAlgorithm(signProperties.getXadesDigestAlgorithm());
         }
         abstractSignatureForm.setSigningDate(new Date());
-        assert abstractSignatureForm instanceof SignatureDocumentForm;
-        ((SignatureDocumentForm) abstractSignatureForm).setSignaturePackaging(signProperties.getSignaturePackaging());
-        return (SignatureDocumentForm) abstractSignatureForm;
+        return abstractSignatureForm;
     }
 
     @Transactional

@@ -1,3 +1,5 @@
+import {setVisible} from "../../utils/DomGeometry.js?version=@version@";
+import {SignKeyboardNavigation} from "./SignKeyboardNavigation.js?version=@version@";
 import {PdfViewer} from "../../utils/PdfViewer.js?version=@version@";
 import {SignPlacementController} from "./SignPlacementController.js?version=@version@";
 import {WheelDetector} from "../../utils/WheelDetector.js?version=@version@";
@@ -11,6 +13,8 @@ import {SignatureImageResolver, SPECIAL_SIGN_IMAGE_NUMBERS} from "./SignatureIma
 
 export class SignWorkspaceController {
 
+    static eventControllers = new Map();
+
     constructor(workspaceStateInput, csrf, signatureUiConfig = null) {
         const workspaceState = workspaceStateInput instanceof WorkspaceState
             ? workspaceStateInput
@@ -19,7 +23,7 @@ export class SignWorkspaceController {
         const domSignRequestId = document.body?.dataset?.esupSignrequestId ?? null;
         const id = signUiDto.signRequestId ?? (domSignRequestId && domSignRequestId !== "0" ? domSignRequestId : null);
         const hasResolvedSignRequestId = id != null && id !== "";
-        const hasPdfWorkspace = document.getElementById("workspace") != null && document.getElementById("pdf") != null;
+        const hasPdfWorkspace = document.getElementById("es-id-workspace-pdf") != null && document.getElementById("es-id-pdf") != null;
         const isPdf = (Boolean(signUiDto.pdf) || hasPdfWorkspace) && hasResolvedSignRequestId;
         if (domSignRequestId != null && domSignRequestId !== "0" && signUiDto.signRequestId == null) {
             console.warn("Le DTO front ne fournit pas signRequestId. L'id de la page est utilisé pour initialiser le workspace.", domSignRequestId);
@@ -30,7 +34,7 @@ export class SignWorkspaceController {
         if ((Boolean(signUiDto.pdf) || hasPdfWorkspace) && !hasResolvedSignRequestId) {
             console.error("Impossible d'initialiser le viewer PDF : aucun signRequestId disponible dans le DTO ni dans le DOM.");
         }
-        const hasSignableActions = document.getElementById("signLaunchButton") != null;
+        const hasSignableActions = document.getElementById("es-id-signature-panel-submit") != null;
         const signable = Boolean(signUiDto.signable) || hasSignableActions;
         if (hasSignableActions && !signUiDto.signable) {
             console.warn("Le DTO front indique signable=false alors que le DOM contient les actions de signature. Le mode signable est forcé côté client.");
@@ -64,7 +68,7 @@ export class SignWorkspaceController {
         this.formInitialized = false;
         this.isPdf = isPdf;
         this.pdfRenderComplete = !isPdf;
-        this.pdfRenderScope = $();
+        this.pdfRenderScope = [];
         this.isOtp = isOtp;
         this.phone = phone;
         this.changeModeSelector = null;
@@ -81,6 +85,7 @@ export class SignWorkspaceController {
         this.signable = signable;
         this.editable = editable;
         this.isManager = isManager;
+        this.spotAddAllowed = currentSignType === 'form' ? isManager : signUiDto.spotAddAllowed === true;
         this.signRequestId = id;
         this.currentSignType = currentSignType;
         this.currentStepNumber = currentStepNumber;
@@ -92,23 +97,29 @@ export class SignWorkspaceController {
         this.forcePageNum = null;
         this.first = true;
         this.actionInitialyzed = false;
-        this.saveAlert = false;
-        this.missingCertTypeAlertShown = false;
         this.scrollTop = 0;
         this.refreshWorkspaceTimer = null;
         this.nextCommand = "none";
+        this.dataDraftSavePromise = Promise.resolve();
         this.toolsLoadingStateReleased = false;
+        this.draftRestorationStarted = false;
+        this.draftRestorationComplete = !isPdf || !signable;
+        this.draftRestorationPromise = null;
         this.state = workspaceState;
         this.showDataFlow = showDataFlow;
         this.eventNamespace = ".workspacePdf";
-        this.postitNamespace = ".workspacePdfPostit";
+        SignWorkspaceController.eventControllers.get(this.eventNamespace)?.abort();
+        this.eventController = new AbortController();
+        this.eventController.signal.addEventListener('abort', () => {
+            this.listenersController?.abort();
+            this.contentController?.abort();
+            clearTimeout(this.resizeTimer);
+            clearTimeout(this.refreshWorkspaceTimer);
+        }, {once: true});
+        SignWorkspaceController.eventControllers.set(this.eventNamespace, this.eventController);
         this.commentDialogNamespace = ".workspacePdfCommentAdd";
         this.spotAddNamespace = ".workspacePdfSpotAdd";
-        this.layoutNamespace = ".workspacePdfLayout";
-        this.signSpaceNamespace = ".workspacePdfSignSpace";
         this.postitManager = new PostitManager(this.state, {
-            eventNamespace: this.eventNamespace,
-            postitNamespace: this.postitNamespace,
             getComments: () => this.comments
         });
         this.displayComments = this.shouldDisplayCommentsOnLoad(comments);
@@ -125,7 +136,7 @@ export class SignWorkspaceController {
             if(currentSignType === "form") {
                 this.pdfViewer = new PdfViewer('/' + userName + '/forms/get-file/' + id, signable, editable, currentStepNumber, this.forcePageNum, fields, true, {autoStart: false});
             } else {
-                this.pdfViewer = new PdfViewer('/ws-secure/global/get-last-file-pdf/' + id, signable, editable, currentStepNumber, this.forcePageNum, fields, false, {autoStart: false});
+                this.pdfViewer = new PdfViewer('/ws-secure/global/get-last-file-pdf/' + id, signable, editable, currentStepNumber, this.forcePageNum, fields, !editable, {autoStart: false});
             }
         }
         this.signPlacementController = new SignPlacementController(
@@ -139,19 +150,19 @@ export class SignWorkspaceController {
         this.signPlacementController.addEventListener("spotSaved", spotData => this.onSpotSaved(spotData));
         this.signPlacementController.addEventListener("spotDeleted", spotId => this.onSpotDeleted(spotId));
         this.signPlacementController.addEventListener("signPlacementChanged", () => this.updateAnnotationActionButtonsAvailability());
+        this.placementPastePromise = Promise.resolve();
+        this.signPlacementController.addEventListener("pastePlacement", params => this.queuePasteSignPlacement(params));
         this.currentSignRequestParamses = currentSignRequestParamses;
-        // Mode system deprecated: UI is now driven by rights (signable/editable).
         this.wheelDetector = new WheelDetector();
         this.addSpotEnabled = false;
         this.addCommentEnabled = false;
         this.nextCommand = "none";
         this.toolbar = new SignToolbar({
             eventNamespace: ".workspacePdfToolbar",
-            priorityContainers: ["#tools", ".es-nav-tools"],
             onAddComment: () => this.enableCommentAdd(),
             onAddSpot: () => this.enableSpotAdd(),
             onRequestSignatureStep: () => this.signPlacementController.requestSignatureStep(),
-            onAddSign: () => this.addSign(),
+            onAddSign: event => this.addSign(undefined, event),
             onAddParaph: () => this.addParaph(),
             onAddCheck: () => this.signPlacementController.addCheckImage(this.pdfViewer.pageNum),
             onAddTimes: () => this.signPlacementController.addTimesImage(this.pdfViewer.pageNum),
@@ -161,7 +172,6 @@ export class SignWorkspaceController {
         });
         this.commentManager = new CommentManager(this.state, {
             eventNamespace: this.eventNamespace,
-            postitNamespace: this.postitNamespace,
             commentDialogNamespace: this.commentDialogNamespace,
             getPdfViewer: () => this.pdfViewer,
             getComments: () => this.comments,
@@ -193,8 +203,8 @@ export class SignWorkspaceController {
             status: () => this.status
         });
         this.spotManager = new SpotManager(this.state, {
-            signSpaceNamespace: this.signSpaceNamespace,
             spotAddNamespace: this.spotAddNamespace,
+            canAddSpot: () => this.spotAddAllowed,
             getSpots: () => this.spots,
             setSpots: spots => { this.spots = spots; },
             getCurrentSignRequestParamses: () => this.currentSignRequestParamses,
@@ -204,7 +214,6 @@ export class SignWorkspaceController {
             },
             getCurrentStepNumber: () => this.currentStepNumber,
             isSignable: () => this.signable,
-            isManager: () => this.isManager,
             getCurrentSignType: () => this.currentSignType,
             getUserName: () => this.userName,
             getFormId: () => this.formId,
@@ -216,33 +225,31 @@ export class SignWorkspaceController {
             setSignSpacesDroppableEnabled: enabled => this.setSignSpacesDroppableEnabled(enabled),
             setSpotActionButtonsDisabled: disabled => this.setSpotActionButtonsDisabled(disabled),
             exitCommentAddMode: () => this.exitCommentAddMode(),
-            startSpotPlacement: () => this.signPlacementController.addSign(this.pdfViewer.pageNum, false, 999999, null),
+            startSpotPlacement: () => this.signPlacementController.addSign(this.pdfViewer.pageNum, false, 999999, null, 'spot'),
             refreshSignFields: () => this.initSignFields(),
             refreshSpotActionAvailability: () => this.updateAnnotationActionButtonsAvailability(),
-            removeSignSpaceBySpotId: spotId => $("#signSpace_spot_" + spotId).remove()
+            removeSignSpaceBySpotId: spotId => document.getElementById("es-id-sign-space_spot_" + spotId)?.remove()
         });
         this.signSpaceManager = new SignSpaceManager(this.state, {
-            signSpaceNamespace: this.signSpaceNamespace,
             getPdfViewer: () => this.pdfViewer,
             getSignPlacementController: () => this.signPlacementController,
             getCurrentSignRequestParamses: () => this.currentSignRequestParamses,
             getSpots: () => this.spots,
             getCurrentStepNumber: () => this.currentStepNumber,
+            getStatus: () => this.status,
             isSignable: () => this.signable,
-            isEditable: () => this.editable,
             isManager: () => this.isManager,
             isCreator: () => this.isCurrentUserCreator(),
-            status: () => this.status,
             getBrowserZoom: () => this.getBrowserZoom(),
             requestAddSign: signIndex => this.addSign(signIndex),
             findSpotIdForSignParams: signParams => this.findSpotIdForSignParams(signParams),
             filterSpotsNotCurrentStep: spotsToFilter => this.filterSpotsNotCurrentStep(spotsToFilter),
-            bindSignSpaceDelete: signSpaceDiv => this.bindSignSpaceDelete(signSpaceDiv)
+            bindSignSpaceDelete: (signSpaceDiv, signal) => this.bindSignSpaceDelete(signSpaceDiv, signal)
         });
         this.initChangeModeSelector();
         this.initDataFields(fields);
-        this.wsTabs = $(".es-signrequest-workspace-header");
-        this.addSignButton = $("#addSignButton");
+        this.wsTabs = document.querySelectorAll(".es-signrequest-workspace-header");
+        this.keyboardNavigation = new SignKeyboardNavigation(this);
         this.lastWidth = window.innerWidth;
         this.lastHeight = window.innerHeight;
         if(this.wsTabs.length) {
@@ -250,12 +257,9 @@ export class SignWorkspaceController {
             let self = this;
             const THRESHOLD = 100;
             const DEBOUNCE_DELAY = 100;
-            let resizeTimer = null;
-            $(window)
-                .off("resize" + this.layoutNamespace)
-                .on("resize" + this.layoutNamespace, () => {
-                    clearTimeout(resizeTimer);
-                    resizeTimer = setTimeout(() => {
+            window.addEventListener('resize', () => {
+                    clearTimeout(this.resizeTimer);
+                    this.resizeTimer = setTimeout(() => {
                         const w = window.innerWidth;
                         const h = window.innerHeight;
                         const deltaW = Math.abs(w - self.lastWidth);
@@ -265,7 +269,7 @@ export class SignWorkspaceController {
                         self.lastWidth = w;
                         self.lastHeight = h;
                     }, DEBOUNCE_DELAY);
-                });
+                }, {signal: this.eventController.signal});
         }
         let root = document.querySelector(':root');
         root.setAttribute("style", "scroll-behavior: auto;");
@@ -281,33 +285,38 @@ export class SignWorkspaceController {
 
     initListeners() {
         const eventNamespace = this.eventNamespace;
+        this.listenersController?.abort();
+        this.listenersController = new AbortController();
         if (this.isPdf) {
             [
-                ['#prev', 'click', () => {
+                ['#es-id-prev', 'click', () => {
                     this.pdfViewer.prevPage();
                     this.updateAnnotationActionButtonsAvailability();
                 }],
-                ['#next', 'click', () => {
+                ['#es-id-next', 'click', () => {
                     this.pdfViewer.nextPage();
                     this.updateAnnotationActionButtonsAvailability();
                 }],
-                ['#end-button', 'click', () => {
+                ['#es-id-end-button', 'click', () => {
                     this.pdfViewer.nextPage();
                     this.updateAnnotationActionButtonsAvailability();
                 }],
                 [`[name='spotStepNumber']`, 'change', () => this.changeSpotStep()]
-            ].forEach(([selector, event, handler]) => $(selector).off(event + eventNamespace).on(event + eventNamespace, handler));
+            ].forEach(([selector, event, handler]) => document.querySelectorAll(selector).forEach(element => {
+                element.addEventListener(event, handler, {signal: this.listenersController.signal});
+            }));
             [
                 ['renderStarted', () => this.beginPdfRender()],
-                ['renderFinished', () => {
+                ['renderFinished', async () => {
                     this.initSignWorkspace();
                     this.setPdfRenderComplete(true);
+                    await this.restoreDraftSignRequestParams();
                     this.releaseToolsLoadingState();
                 }],
                 ['renderComplete', () => this.completePdfRender()],
                 ['renderFailed', error => this.handlePdfRenderFailure(error)],
                 ['scaleChange', () => this.refreshWorkspace()],
-                ['change', () => this.saveData(localStorage.getItem('disableFormAlert') === "true")]
+                ['change', () => this.saveData()]
             ].forEach(([event, handler]) => this.pdfViewer.addEventListener(event, handler));
             this.setPdfRenderComplete(Boolean(this.pdfViewer.renderComplete));
             if (this.currentSignType !== "form") {
@@ -319,13 +328,10 @@ export class SignWorkspaceController {
         this.refreshToolbarAccessibility();
         this.updateAnnotationActionButtonsAvailability();
         this.postitManager.bind();
-
-        $("#signImageBtn").off('click' + eventNamespace).on('click' + eventNamespace, () => this.signPlacementController.popUserUi());
-        this.notviewedAnim();
     }
 
     toggleDNone(selectors, hidden) {
-        $(selectors.join(', ')).toggleClass('d-none', hidden);
+        document.querySelectorAll(selectors.join(', ')).forEach(element => element.classList.toggle('d-none', hidden));
     }
 
     ensureWorkspaceReady(onReady = null) {
@@ -357,11 +363,12 @@ export class SignWorkspaceController {
         return !this.notSigned && this.signPlacementController.signsList.length > 0;
     }
 
-    hasValidSelectedCertType(certTypeSelect = $("#certType")) {
-        return !certTypeSelect.length
-            || (typeof this.signPlacementController?.hasValidSelectedCertType === "function"
-                ? this.signPlacementController.hasValidSelectedCertType()
-                : certTypeSelect.val() != null && certTypeSelect.val() !== "");
+    hasValidSelectedCertType(certTypeInputs = document.querySelectorAll("input[name='certType']")) {
+        if (!certTypeInputs.length) return true;
+        if (typeof this.signPlacementController?.hasValidSelectedCertType === "function") {
+            return this.signPlacementController.hasValidSelectedCertType();
+        }
+        return Array.from(certTypeInputs).some(input => input.checked && !input.matches(':disabled'));
     }
 
     resolveTargetSign(forceSignNumber) {
@@ -398,7 +405,9 @@ export class SignWorkspaceController {
         if (typeof signRequestParams.activatePlacement === "function") {
             const activatePlacement = () => signRequestParams.activatePlacement();
             activatePlacement();
-            window.requestAnimationFrame?.(activatePlacement);
+            window.requestAnimationFrame?.(() => {
+                if (!signRequestParams.locked) activatePlacement();
+            });
         }
         this.updateAnnotationActionButtonsAvailability();
     }
@@ -410,37 +419,25 @@ export class SignWorkspaceController {
         if (Array.isArray(comments) && comments.length > 0) {
             return true;
         }
-        return document.querySelector('.postit-global') != null;
+        return document.querySelector('.es-postit-global') != null;
     }
 
-    notviewedAnim() {
-        let div = document.querySelector('.jumping');
-        if(div == null || div.dataset.esNotviewedAnimBound === "true") return;
-        div.dataset.esNotviewedAnimBound = "true";
-        let isPaused = false;
-        function togglePause() {
-            isPaused = !isPaused;
-            if (!isPaused) {
-                div.style.animationPlayState = 'running';
-            } else {
-                div.style.animationPlayState = 'paused';
-                setTimeout(togglePause, 3000);
+    async markAsViewed() {
+        document.getElementById("es-id-end-button")?.classList.remove("es-form-dirty-indicator");
+        try {
+            const response = await fetch("/ws-secure/global/viewed/" + this.signRequestId + "?" + this.csrf.parameterName + "=" + this.csrf.token, {
+                method: 'POST',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                }
+            });
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
             }
+            document.querySelectorAll(".not-viewed").forEach(element => element.remove());
+        } catch (error) {
+            console.debug('Request failed', error);
         }
-
-        div.addEventListener('animationiteration', () => {
-            togglePause();
-        });
-    }
-
-    markAsViewed() {
-        $.ajax({
-            url: "/ws-secure/global/viewed/" + this.signRequestId + "?" + this.csrf.parameterName + "=" + this.csrf.token,
-            type: 'POST',
-            success: function () {
-                $(".not-viewed").remove();
-            }
-        });
     }
 
     initSignFields() {
@@ -488,8 +485,8 @@ export class SignWorkspaceController {
         return this.spotManager.onSpotDeleted(spotId);
     }
 
-    bindSignSpaceDelete(signSpaceDiv) {
-        return this.spotManager.bindSignSpaceDelete(signSpaceDiv);
+    bindSignSpaceDelete(signSpaceDiv, signal) {
+        return this.spotManager.bindSignSpaceDelete(signSpaceDiv, signal);
     }
 
     refreshSignFields() {
@@ -611,26 +608,13 @@ export class SignWorkspaceController {
         return this.loadGeneratedSignImageFallback();
     }
 
-    async addSign(forceSignNumber) {
+    async addSign(forceSignNumber, event) {
+        const keyboardContext = this.keyboardNavigation?.insertionContext(event);
         if (this.hasCertifiedVisualSignature()) {
             this.signPlacementController?.clearRequestedSignatureStep?.();
-            bootbox.alert("Ce document contient déjà une signature électronique certifiée, il n’est donc pas possible d’ajouter d'autre visuel de signature.");
+            esupDialog.alert({dialogType: 'warning', message: globalThis.esupMessage('dialog.message.certifiedDocument')});
             return;
         }
-        // const certTypeSelect = $("#certType");
-        // if (!this.hasValidSelectedCertType(certTypeSelect)) {
-        //     this.signPlacementController?.clearRequestedSignatureStep?.();
-        //     if (!this.missingCertTypeAlertShown) {
-        //         this.missingCertTypeAlertShown = true;
-        //         bootbox.alert("<div class='alert alert-info mb-0'>Merci de choisir un type de signature dans la liste déroulante avant de cliquer sur un emplacement de signature.</div>", () => {
-        //             setTimeout(() => $("#certType").focus(), 50);
-        //         });
-        //     }
-        //     if (typeof this.signPlacementController?.refreshSteps !== "function") {
-        //         certTypeSelect.trigger("focus");
-        //     }
-        //     return;
-        // }
         this.pdfViewer.annotationLinkRemove();
         const {signNum, targetPageNumber} = this.resolveTargetSign(forceSignNumber);
         const persistedSignImageNumber = await this.signPlacementController?.persistMobileSignaturePreviews?.();
@@ -638,7 +622,7 @@ export class SignWorkspaceController {
             ? persistedSignImageNumber
             : await this.resolveSignImageNumberForInsertion();
         if (!Number.isFinite(resolvedSignImageNumber)) {
-            bootbox.alert("Impossible de charger une image de signature. Veuillez réessayer ou vérifier votre profil de signature.");
+            esupDialog.alert({dialogType: 'error', message: globalThis.esupMessage('dialog.message.signatureImageFailed')});
             this.signPlacementController?.clearRequestedSignatureStep?.();
             return;
         }
@@ -651,15 +635,17 @@ export class SignWorkspaceController {
             'signature'
         );
         this.activateSignPlacement(signRequestParams, signNum);
+        if (keyboardContext != null) {
+            this.keyboardNavigation.completeInsertion(signRequestParams, keyboardContext);
+        }
     }
-
 
     async addParaph() {
         if (this.hasCertifiedVisualSignature()) {
-            bootbox.alert("Ce document contient déjà une signature électronique certifiée, il n’est donc pas possible d’ajouter d'autre visuel de signature.");
+            esupDialog.alert({dialogType: 'warning', message: globalThis.esupMessage('dialog.message.certifiedDocument')});
             return;
         }
-        const srp = await this.signPlacementController.addSign(this.pdfViewer.pageNum, false, 999997);
+        const srp = await this.signPlacementController.addSign(this.pdfViewer.pageNum, false, 999997, null, 'paraph');
         if (srp != null && typeof srp.initParaph === 'function') {
             srp.initParaph();
         }
@@ -676,32 +662,137 @@ export class SignWorkspaceController {
         this.ensureWorkspaceReady(() => this.bindWheelEvents());
         this.refreshAfterPageChange();
         this.initForm();
-        $("#content")
-            .off('mousedown' + this.eventNamespace)
-            .on('mousedown' + this.eventNamespace, () => this.signPlacementController.lockSigns());
+        this.contentController?.abort();
+        this.contentController = new AbortController();
+        document.getElementById('es-id-content')?.addEventListener('mousedown',
+            () => this.signPlacementController.lockSigns(), {signal: this.contentController.signal});
         this.signPlacementController.updateScales(this.pdfViewer.scale);
     }
 
+    async restoreDraftSignRequestParams() {
+        if (this.draftRestorationComplete) {
+            return;
+        }
+        if (this.draftRestorationStarted) {
+            return this.draftRestorationPromise;
+        }
+        this.draftRestorationStarted = true;
+        this.signPlacementController.setDraftRestoreInProgress(true);
+        this.draftRestorationPromise = this.fetchDraftSignRequestParams()
+            .then(async draftSignRequestParams => {
+                for (const draftSignRequestParam of draftSignRequestParams) {
+                    const signRequestParams = await this.restoreDraftSignRequestParam(draftSignRequestParam);
+                    if (signRequestParams == null) {
+                        continue;
+                    }
+                    const placedOnSignSpace = this.signSpaceManager.placeSignOnOverlappingSignSpace(signRequestParams, {
+                        scrollToSlot: false
+                    });
+                    if (!placedOnSignSpace) {
+                        signRequestParams.simulateDrop();
+                    }
+                    signRequestParams.lock();
+                }
+                this.signPlacementController.refreshSteps();
+                this.updateAnnotationActionButtonsAvailability();
+            })
+            .catch(error => console.error("Unable to restore signature draft", error))
+            .finally(() => {
+                this.signPlacementController.setDraftRestoreInProgress(false);
+                this.draftRestorationComplete = true;
+            });
+        return this.draftRestorationPromise;
+    }
+
+    async fetchDraftSignRequestParams() {
+        const profilePath = document.body.dataset.esupSignrequestProfilePath || "user";
+        const response = await fetch(`/${profilePath}/signrequests/${this.signRequestId}/draft`, {
+            method: "GET",
+            credentials: "same-origin",
+            cache: "no-store",
+            headers: {
+                "Accept": "application/json"
+            }
+        });
+        if (!response.ok) {
+            throw new Error(`Unable to load signature draft: HTTP ${response.status}`);
+        }
+        const draftSignRequestParams = await response.json();
+        return Array.isArray(draftSignRequestParams) ? draftSignRequestParams : [];
+    }
+
+    queuePasteSignPlacement(params) {
+        const pastedParams = {...params, signPageNumber: this.pdfViewer.pageNum};
+        this.placementPastePromise = this.placementPastePromise
+            .then(() => this.pasteSignPlacement(pastedParams))
+            .catch(error => console.error("Unable to paste signature placement", error));
+    }
+
+    async pasteSignPlacement(params) {
+        if (!this.isPdf || !this.pdfRenderComplete || this.addSpotEnabled || this.addCommentEnabled) {
+            return;
+        }
+        const placement = await this.restoreDraftSignRequestParam(params);
+        if (placement == null) {
+            return;
+        }
+        placement.placeNearCopySource(params.xPos, params.yPos);
+        placement.simulateDrop();
+        placement.activatePlacement();
+        placement.cross.focus({preventScroll: true});
+        this.signPlacementController.scheduleDraftSave();
+        this.updateAnnotationActionButtonsAvailability();
+    }
+
+    async restoreDraftSignRequestParam(draftSignRequestParam) {
+        const page = Number.parseInt(draftSignRequestParam?.signPageNumber, 10) || 1;
+        const signImageNumber = draftSignRequestParam?.signImageNumber == null
+            ? null
+            : Number.parseInt(draftSignRequestParam.signImageNumber, 10);
+        let signRequestParams;
+        if (draftSignRequestParam?.textPart != null) {
+            signRequestParams = await this.signPlacementController.addText(page, draftSignRequestParam);
+        } else {
+            const isParaph = signImageNumber === SPECIAL_SIGN_IMAGE_NUMBERS.PARAPHE;
+            signRequestParams = await this.signPlacementController.addSign(
+                page,
+                true,
+                signImageNumber,
+                null,
+                isParaph ? 'paraph' : signImageNumber != null && signImageNumber >= 0 ? 'signature' : 'annotation',
+                draftSignRequestParam
+            );
+            if (isParaph) {
+                signRequestParams?.initParaph(true);
+            }
+        }
+        signRequestParams?.restorePlacementAppearance?.(draftSignRequestParam);
+        return signRequestParams;
+    }
+
     releaseToolsLoadingState() {
-        if (this.isPdf && this.pdfViewer?.renderFailed) {
+        if (this.isPdf && (this.pdfViewer?.renderFailed || !this.pdfViewer?.renderComplete)) {
             return;
         }
         if (this.toolsLoadingStateReleased) {
             return;
         }
+        if (!this.draftRestorationComplete) {
+            return;
+        }
         this.toolsLoadingStateReleased = true;
-        this.setPdfRenderMode(false);
         this.setToolsBarDisabled(false);
         this.updateAnnotationActionButtonsAvailability();
         this.refreshToolbarAccessibility();
-        this.focusPrimaryToolbarAction();
-    }
-
-    getPrimaryToolbarFocusSelectors() {
-        if (this.currentSignType === 'hiddenVisa') {
-            return ['#signLaunchButton', '#refuseLaunchButton', '#insert-btn'];
-        }
-        return ['#addSignButton2', '#signLaunchButton', '#addParaphButton2', '#refuseLaunchButton'];
+        this.setPdfRenderMode(false);
+        document.dispatchEvent(new CustomEvent('es-signrequest-workspace-ready'));
+        window.requestAnimationFrame(() => {
+            const addButton = document.getElementById('es-id-add-sign-button');
+            if (addButton != null && !addButton.disabled && document.activeElement === document.body) {
+                if (this.keyboardNavigation != null) this.keyboardNavigation.initialSkipPending = true;
+                addButton.focus({preventScroll: true});
+            }
+        });
     }
 
     refreshToolbarAccessibility() {
@@ -716,7 +807,7 @@ export class SignWorkspaceController {
     }
 
     beginPdfRender() {
-        $("#pdf-render-error").remove();
+        document.getElementById("es-id-pdf-render-error")?.remove();
         this.toolsLoadingStateReleased = false;
         this.setPdfRenderMode(true);
         this.setToolsBarDisabled(true);
@@ -725,19 +816,22 @@ export class SignWorkspaceController {
 
     setPdfRenderMode(enabled) {
         const active = Boolean(enabled);
-        $("body").toggleClass("es-pdf-render-mode", active);
+        document.body.classList.toggle("es-pdf-render-mode", active);
+        document.querySelectorAll('#es-id-workspace, #es-id-nav-tools, #es-id-document-tools-overlay, #es-id-signature-panel-host').forEach(element => {
+            element.inert = active;
+        });
         if (active) {
-            const workspace = $("#workspace");
-            const mainContent = workspace.closest(".es-main-content");
-            const workspaceElement = workspace.get(0);
-            this.pdfRenderScope = mainContent.length && workspaceElement != null
-                ? mainContent.children().has(workspaceElement)
-                : $();
-            this.pdfRenderScope.addClass("es-pdf-render-scope");
+            const workspace = document.getElementById("es-id-workspace-pdf");
+            const mainContent = workspace?.closest("#es-id-content");
+            this.pdfRenderScope = [];
+            if (mainContent != null && workspace != null) {
+                this.pdfRenderScope = [...mainContent.children].filter(element => element !== workspace && element.contains(workspace));
+            }
+            for (const element of this.pdfRenderScope) element.classList.add("es-pdf-render-scope");
             return;
         }
-        this.pdfRenderScope.removeClass("es-pdf-render-scope");
-        this.pdfRenderScope = $();
+        for (const element of this.pdfRenderScope ?? []) element.classList.remove("es-pdf-render-scope");
+        this.pdfRenderScope = [];
     }
 
     completePdfRender() {
@@ -757,6 +851,7 @@ export class SignWorkspaceController {
         this.setToolsBarDisabled(true);
         this.refreshToolbarAccessibility();
         this.showPdfRenderError(error, diagnostic);
+        document.getElementById('es-id-workspace')?.removeAttribute('inert');
         this.updateAnnotationActionButtonsAvailability();
     }
 
@@ -764,7 +859,6 @@ export class SignWorkspaceController {
         const userAgent = navigator.userAgent || "indisponible";
         const firefoxMatch = userAgent.match(/Firefox\/(\d+(?:\.\d+)?)/i);
         const firefoxVersion = firefoxMatch?.[1] ?? null;
-        const firefoxMajorVersion = firefoxVersion == null ? null : parseInt(firefoxVersion, 10);
         const errorName = typeof error?.name === "string" && error.name.trim() !== ""
             ? error.name.trim()
             : "Erreur inconnue";
@@ -782,10 +876,8 @@ export class SignWorkspaceController {
             probableCause = "Le document PDF est protégé par un mot de passe que l’application ne peut pas fournir.";
         } else if (errorName === "UnexpectedResponseException") {
             probableCause = "Le serveur a renvoyé une réponse inattendue à la place du document PDF.";
-        } else if (firefoxMajorVersion != null && firefoxMajorVersion < 140) {
-            probableCause = `Firefox ${firefoxVersion} est probablement trop ancien pour PDF.js 6 (version ESR prise en charge : Firefox 140 ou ultérieure).`;
-        } else if (!globalThis.pdfjsLib || typeof Promise.withResolvers !== "function") {
-            probableCause = "Le navigateur ne fournit pas les fonctions nécessaires au moteur d’affichage PDF.";
+        } else if (window.esupPdfCompatibility?.incompatible) {
+            probableCause = document.getElementById('es-id-pdf-compatibility-messages').getAttribute('data-browser-error');
         }
 
         return {
@@ -797,15 +889,15 @@ export class SignWorkspaceController {
     }
 
     showPdfRenderError(error, diagnostic = this.getPdfRenderDiagnostic(error)) {
-        if (document.getElementById("pdf-render-error") != null) {
+        if (document.getElementById("es-id-pdf-render-error") != null) {
             return;
         }
-        const pdfElement = document.getElementById("pdf");
+        const pdfElement = document.getElementById("es-id-pdf");
         if (pdfElement == null) {
             return;
         }
         const alert = document.createElement("div");
-        alert.id = "pdf-render-error";
+        alert.id = "es-id-pdf-render-error";
         alert.className = "alert alert-danger m-3";
         alert.setAttribute("role", "alert");
         alert.style.whiteSpace = "pre-line";
@@ -818,14 +910,14 @@ export class SignWorkspaceController {
             `PDF.js : ${diagnostic.pdfJsVersion}`
         ].join("\n");
         pdfElement.prepend(alert);
-        this.pdfViewer?.pdfDiv?.css('opacity', 1);
+        if (this.pdfViewer?.pdfDiv != null) this.pdfViewer.pdfDiv.style.opacity = '1';
     }
 
     canUseDocumentPlacementActions() {
         return (!this.isPdf || this.pdfRenderComplete)
             && !this.addCommentEnabled
             && !this.addSpotEnabled
-            && !$("body").hasClass("es-spot-add-mode")
+            && !document.body.classList.contains("es-spot-add-mode")
             && !this.hasActiveSignRequestParams();
     }
 
@@ -834,8 +926,7 @@ export class SignWorkspaceController {
     }
 
     canUseSpotAction() {
-        return this.isManager
-            && this.signSpaceManager.canDisplaySignSpaces()
+        return this.spotAddAllowed
             && this.canUseDocumentPlacementActions()
             && (this.spotManager == null || this.spotManager.hasAvailableSpotTarget());
     }
@@ -859,17 +950,14 @@ export class SignWorkspaceController {
             this.toolbar.setCommentAddActive(true);
             return;
         }
+        if (this.spotManager?.spotAddEnabled) {
+            this.toolbar.setSpotAddActive(true);
+            return;
+        }
         this.toolbar.setAnnotationActionButtonsDisabled(
             !this.canUseSpotAction(),
             !this.canUseCommentAction()
         );
-    }
-
-    focusPrimaryToolbarAction() {
-        if (this.toolbar == null || typeof this.toolbar.focusPrimaryAction !== 'function') {
-            return;
-        }
-        this.toolbar.focusPrimaryAction(this.getPrimaryToolbarFocusSelectors());
     }
 
     initForm() {
@@ -882,7 +970,7 @@ export class SignWorkspaceController {
         }
     }
 
-    async saveData(disableAlert) {
+    async saveData() {
         try {
             let promises = [];
             for(let i = 1; i < this.pdfViewer.pdfDoc.numPages + 1; i++) {
@@ -892,55 +980,63 @@ export class SignWorkspaceController {
                 promises.push(promise);
             }
             await Promise.all(promises);
-            this.pushData(false, disableAlert);
+            await this.pushData(false);
         } catch(error) {
             console.error('Erreur lors de la sauvegarde:', error);
         }
     }
 
-    pushData(redirect, disableAlert) {
+    async pushData(redirect) {
         console.debug("debug - " + "push data");
         let formData = {};
         this.pdfViewer.dataFields.forEach(dataField => {
             formData[dataField.name] = this.pdfViewer.savedFields.get(dataField.name);
         });
 
-        if (redirect || this.dataId != null) {
+        if (redirect || this.formId != null) {
             let json = JSON.stringify(formData);
-            let dataId = $('#dataId');
-            $.ajax({
-                data: {'formData': json},
-                type: 'POST',
-                url: '/user/datas/form/' + this.formId + '?' + this.csrf.parameterName + '=' + this.csrf.token + '&dataId=' + this.dataId,
-                success: function (response) {
-                    dataId.val(response);
-                    if (redirect) {
-                        location.href = "/user/datas/" + response + "/update";
-                    }
+            const dataId = document.getElementById('dataId');
+            try {
+                const response = await fetch('/user/datas/form/' + this.formId + '?' + this.csrf.parameterName + '=' + this.csrf.token + '&dataId=' + this.dataId, {
+                    method: 'POST',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        Accept: "application/json",
+                        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'
+                    },
+                    body: new URLSearchParams({
+                        'formData': json
+                    })
+                });
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                const payload = await response.json();
+                if (dataId) dataId.value = payload;
+                if (redirect) {
+                    location.href = "/user/datas/" + payload + "/update";
+                }
+            } catch (error) {
+                console.debug('Request failed', error);
+            }
+        } else if (this.signable) {
+            const profilePath = document.body.dataset.esupSignrequestProfilePath || "user";
+            const body = JSON.stringify(formData);
+            this.dataDraftSavePromise = this.dataDraftSavePromise.catch(() => {}).then(async () => {
+                const response = await fetch(`/${profilePath}/signrequests/${this.signRequestId}/draft-datas`, {
+                    method: "PUT",
+                    credentials: "same-origin",
+                    headers: {
+                        [this.csrf?.headerName || "X-CSRF-TOKEN"]: this.csrf?.token ?? "",
+                        "Content-Type": "application/json"
+                    },
+                    body
+                });
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
                 }
             });
-        } else {
-            if(!this.saveAlert && !disableAlert) {
-                this.saveAlert = true;
-                bootbox.confirm({
-                    message : "Attention, <p>Vous modifier les champs d’un PDF en dehors d’une procédure de formulaire esup-signature.<br>Dans ce cas, vos modifications seront prises en compte seulement si vous allez jusqu’à la signature du document. <br>Dans le cas contraire, si vous abandonnez, votre saisie sera perdue.</p>",
-                    buttons: {
-                        cancel: {
-                            label: 'Ok',
-                            className: 'btn-primary'
-                        },
-                        confirm: {
-                            label: 'Ne plus me montrer ce message',
-                            className: 'btn-secondary'
-                        }
-                    },
-                    callback: function (result) {
-                        if (result) {
-                            localStorage.setItem('disableFormAlert', true)
-                        }
-                    }
-                });
-            }
+            await this.dataDraftSavePromise;
         }
         this.executeNextCommand();
     }
@@ -961,25 +1057,22 @@ export class SignWorkspaceController {
     }
 
     checkSignsPositions() {
-        let testSign = Array.from(this.signPlacementController.signRequestParamses.values());
-        if(testSign.filter(s => s.signImageNumber >= 0 && s.signImageNumber !== 999999 && s.isSign).length > 0) {
-            for (let i = 0; i < this.currentSignRequestParamses.length; i++) {
-                if ((this.currentSignRequestParamses[i].ready == null || !this.currentSignRequestParamses[i].ready)) {
-                    return i;
-                }
-            }
-            return null;
-        } else {
+        if (this.signPlacementController.getActiveSigns().length === 0) {
             return 0;
         }
+        const unfilledSlot = this.signPlacementController.findUnfilledSignatureSlot();
+        if (unfilledSlot >= 0) {
+            return unfilledSlot;
+        }
+        return null;
     }
 
     disableForm() {
-        $("#signForm :input").not(':input[type=button], :input[type=submit], :input[type=reset]').each(function (i, e) {
-            console.debug("debug - " + "disable ");
-            console.debug("debug - " + e);
-            e.disabled = true;
-        });
+        document.querySelectorAll('#es-id-sign-form input, #es-id-sign-form select, #es-id-sign-form textarea, #es-id-sign-form button')
+            .forEach(element => {
+                if (['button', 'submit', 'reset'].includes(element.type)) return;
+                element.disabled = true;
+            });
     }
 
     refreshWorkspace() {
@@ -1003,15 +1096,12 @@ export class SignWorkspaceController {
         if(this.status === "pending") {
             this.initFormAction();
         }
-        if(this.currentSignType !== "hiddenVisa") {
-            if(this.first) {
-                this.initSignFields();
-            } else {
-                this.refreshSignFields();
-            }
+        if(this.first) {
+            this.initSignFields();
+        } else {
+            this.refreshSignFields();
         }
-        // $("div[id^='cross_']").each((index, e) => this.toggleSign(e));
-        this.pdfViewer.pdfDiv.css('opacity', 1);
+        this.pdfViewer.pdfDiv.style.opacity = '1';
         this.first = false;
     }
 
@@ -1023,43 +1113,46 @@ export class SignWorkspaceController {
         this.setSignSpacesDroppableEnabled(true);
         this.signPlacementController.pointItEnable = false;
         if (this.status === 'deleted') {
-            $('#workspace').addClass('alert-danger');
+            document.getElementById('es-id-workspace-pdf')?.classList.add('alert-danger');
         }
 
         if (this.signable) {
-            this.toggleDNone(['#sign-tools', '#signTools', '#signLaunchButton', '#addSignButton2', '#addParaphButton', '#visaLaunchButton', '#signButtons', '#forward-btn', '#refuseLaunchButton', '#trashLaunchButton'], false);
+            this.toggleDNone(['#sign-tools', '#signTools', '#es-id-signature-panel-submit', '#es-id-add-sign-button', '#addParaphButton', '#visaLaunchButton', '#es-id-sign-buttons', '#es-id-forward-button-wrapper', '#es-id-refuse-launch-button', '#es-id-trash-launch-button'], false);
         }
 
         if (this.editable || this.isManager) {
-            $('#commentsTools').show();
+            setVisible(document.getElementById('es-id-comments-tools'), true);
         }
 
         if (this.editable) {
-            $('#insert-btn-div, #insert-btn').show();
+            document.querySelectorAll('#es-id-insert-btn-div, #insert-btn').forEach(element => setVisible(element, true));
             this.toggleDNone(['#addCommentButton2', '#postit', '#commentHelp'], false);
         }
 
-        if (this.isManager && this.signSpaceManager.canDisplaySignSpaces()) {
-            this.toggleDNone(['#addSpotButton2'], false);
+        if (this.spotAddAllowed) {
+            this.toggleDNone(['#es-id-add-spot-button2'], false);
         }
 
         if (this.displayComments) {
-            $(".circle").show().css('width', '0px');
+            document.querySelectorAll('.es-circle').forEach(element => {
+                setVisible(element, true);
+                element.style.width = '0px';
+            });
             this.showAllPostits();
         } else {
-            $(".circle").hide();
+            document.querySelectorAll(".es-circle").forEach(element => setVisible(element, false));
             this.hideAllPostits();
         }
 
-        $(".sign-space").toggle(this.signSpaceManager.canDisplaySignSpaces());
+        document.querySelectorAll(".es-sign-space").forEach(element => setVisible(element, true));
 
-        $('#infos, #insert-btn-div, #insert-btn').show();
-        $('#insert-btn').removeClass("btn-warning");
+        document.querySelectorAll('#infos, #es-id-insert-btn-div, #insert-btn').forEach(element => setVisible(element, true));
+        document.getElementById('insert-btn')?.classList.remove("btn-warning");
         this.refreshToolbarAccessibility();
         if (this.isPdf) {
             this.pdfViewer.scrollToPage(this.forcePageNum && this.currentSignRequestParamses?.[0] != null ? this.forcePageNum : 1);
         }
-        $("#cross_999999").remove();
+        document.getElementById("es-id-cross_999999")?.remove();
         this.updateAnnotationActionButtonsAvailability();
         if (this.isPdf) {
             this.refreshAfterPageChange();
@@ -1067,14 +1160,14 @@ export class SignWorkspaceController {
     }
 
     disableAllModes() {
-        $('#commentModeButton').removeClass('btn-outline-warning');
-        $('#signModeButton').removeClass('btn-outline-success');
-        $('#readModeButton').removeClass('btn-outline-secondary');
-        this.toggleDNone(['#addCommentButton2', '#addSpotButton2', '#signLaunchButton', '#forward-btn', '#addSignButton2', '#addParaphButton', '#visaLaunchButton', '#refuseLaunchButton', '#commentHelp', '#sign-tools', '#signTools'], true);
-        $('#commentsTools, #infos, #postit, #refusetools, #insert-btn-div').hide();
-        $('#pdf').css('cursor', 'default');
-        $('#hideCommentButton').off('click' + this.commentDialogNamespace);
-        $(".spot, .circle").hide();
+        document.getElementById('commentModeButton')?.classList.remove('btn-outline-warning');
+        document.getElementById('signModeButton')?.classList.remove('btn-outline-success');
+        document.getElementById('readModeButton')?.classList.remove('btn-outline-secondary');
+        this.toggleDNone(['#addCommentButton2', '#es-id-add-spot-button2', '#es-id-signature-panel-submit', '#es-id-forward-button-wrapper', '#es-id-add-sign-button', '#addParaphButton', '#visaLaunchButton', '#es-id-refuse-launch-button', '#commentHelp', '#sign-tools', '#signTools'], true);
+        document.querySelectorAll('#es-id-comments-tools, #infos, #postit, #refusetools, #es-id-insert-btn-div').forEach(element => setVisible(element, false));
+        const pdf = document.getElementById('es-id-pdf');
+        if (pdf) pdf.style.cursor = 'default';
+        document.querySelectorAll(".es-spot, .es-circle").forEach(element => setVisible(element, false));
         this.hideAllPostits();
     }
 
@@ -1087,6 +1180,9 @@ export class SignWorkspaceController {
     }
 
     enableCommentAdd(e) {
+        if (this.addCommentEnabled) {
+            return this.exitCommentAddMode();
+        }
         if (!this.canUseCommentAction()) {
             return;
         }
@@ -1105,6 +1201,9 @@ export class SignWorkspaceController {
     }
 
     enableSpotAdd() {
+        if (this.spotManager?.spotAddEnabled) {
+            return this.spotManager.cancelSpotAddMode();
+        }
         if (!this.canUseSpotAction()) {
             return;
         }
@@ -1113,20 +1212,20 @@ export class SignWorkspaceController {
 
     setSpotActionButtonsDisabled(disabled) {
         if (disabled) {
-            this.toolbar.setAnnotationActionButtonsDisabled(true, true);
+            this.toolbar.setSpotAddActive(true);
             return;
         }
+        this.toolbar.setSpotAddActive(false);
         this.updateAnnotationActionButtonsAvailability();
     }
 
     shouldKeepToolsEnabledDuringPdfRender() {
-        return ['completed', 'exported', 'refused'].includes(this.status);
+        return ['completed', 'exported', 'refused', 'expired'].includes(this.status);
     }
 
     setToolsBarDisabled(disabled) {
         this.toolbar.setToolsDisabled(disabled && !this.shouldKeepToolsEnabledDuringPdfRender());
     }
-
 
     setSignSpacesDroppableEnabled(enabled) {
         return this.signSpaceManager.setSignSpacesDroppableEnabled(enabled);
@@ -1137,11 +1236,11 @@ export class SignWorkspaceController {
     }
 
     initChangeModeSelector() {
-        $("#changeMode1").off("click" + this.eventNamespace).on("click" + this.eventNamespace, () => {
+        document.getElementById("changeMode1")?.addEventListener("click", () => {
             this.displayComments = !this.displayComments;
             this.enableSignMode();
-        });
-        $("#changeMode2").off("click" + this.eventNamespace).on("click" + this.eventNamespace, () => this.enableSignMode());
+        }, {signal: this.eventController.signal});
+        document.getElementById("changeMode2")?.addEventListener("click", () => this.enableSignMode(), {signal: this.eventController.signal});
     }
 
     initFormAction() {
@@ -1186,7 +1285,14 @@ export class SignWorkspaceController {
             return;
         }
 
+        let signingTip = null;
+        if (tabs.id === 'ws-tabs' && document.getElementById('es-id-signing-tip-pdf')) {
+            signingTip = document.getElementById('es-id-signing-tip');
+            signingTip?.classList.add('d-none', 'text-nowrap');
+        }
+
         tabs.classList.add('es-tabs-calculating');
+        tabs.setAttribute('aria-busy', 'true');
         try {
         const fileTabs = Array.from(tabs.querySelectorAll(':scope > li.file-tab'));
         if (fileTabs.length === 0) {
@@ -1231,7 +1337,7 @@ export class SignWorkspaceController {
 
         const fileTabWidths = fileTabs.map(outerWidth);
         const fixedWidth = Array.from(tabs.children)
-            .filter(li => !li.classList.contains('file-tab'))
+            .filter(li => !li.classList.contains('file-tab') && !li.classList.contains('es-skeleton-tabs'))
             .reduce((total, li) => total + outerWidth(li), 0);
         const availableWidth = maxWidth - fixedWidth;
         const currentCandidateIndex = Math.max(0, fileTabs.findIndex(tab => {
@@ -1305,6 +1411,24 @@ export class SignWorkspaceController {
         }
         } finally {
             tabs.classList.remove('es-tabs-loading', 'es-tabs-calculating');
+            tabs.setAttribute('aria-busy', 'false');
+            if (signingTip) {
+                // Keep the tabs selected with the full available width; the tip only uses spare space.
+                const tabsWidth = tabs.getBoundingClientRect().width;
+                const usedWidth = Array.from(tabs.children).reduce((total, tab) => {
+                    const style = window.getComputedStyle(tab);
+                    if (style.display === 'none') {
+                        return total;
+                    }
+                    return total + tab.getBoundingClientRect().width
+                        + parseFloat(style.marginLeft || 0) + parseFloat(style.marginRight || 0);
+                }, 0);
+                signingTip.classList.remove('d-none');
+                const tipStyle = window.getComputedStyle(signingTip);
+                const tipWidth = signingTip.getBoundingClientRect().width
+                    + parseFloat(tipStyle.marginLeft || 0) + parseFloat(tipStyle.marginRight || 0);
+                signingTip.classList.toggle('d-none', usedWidth + tipWidth > tabsWidth);
+            }
         }
     }
 
@@ -1313,50 +1437,17 @@ export class SignWorkspaceController {
     }
 
     destroy() {
-        $(window).off(this.layoutNamespace);
-        $(document).off('keydown' + this.commentDialogNamespace);
-        $(document).off('click' + this.spotAddNamespace);
-        $('#pdf').off(this.commentDialogNamespace).css('cursor', 'default');
-        $('#content').off('mousedown' + this.eventNamespace);
-        $('#saveCommentButton').off('click' + this.commentDialogNamespace);
-        $('#hideCommentButton').off('click' + this.commentDialogNamespace);
-
-        [
-            '#prev',
-            '#next',
-            '#end-button',
-            '#addCommentButton',
-            '#addSpotButton',
-            '#addCommentButton2',
-            '#addSpotButton2',
-            '#spotStepNumber',
-            '#addSignButton2',
-            '#addSignButton3',
-            '#addParaphButton',
-            '#addParaphButton2',
-            '#addCheck',
-            '#addTimes',
-            '#addCircle',
-            '#addMinus',
-            '#addText',
-            '#signImageBtn',
-            '#changeMode1',
-            '#changeMode2'
-        ].forEach(selector => $(selector).off(this.eventNamespace));
-        this.addSignButton && this.addSignButton.off('click' + this.eventNamespace);
-        $('.toggleComments').off(this.eventNamespace);
-        $('.sign-space').each((_, element) => {
-            const signSpace = $(element);
-            signSpace.off(this.signSpaceNamespace);
-            signSpace.find('.slot-delete-btn').off(this.signSpaceNamespace);
-            try {
-                if (signSpace.hasClass('ui-droppable')) {
-                    signSpace.droppable('destroy');
-                }
-            } catch (error) {
-                // Ignore partially initialized droppable widgets.
-            }
-        });
+        this.keyboardNavigation?.destroy();
+        this.eventController?.abort();
+        this.listenersController?.abort();
+        this.contentController?.abort();
+        clearTimeout(this.resizeTimer);
+        clearTimeout(this.refreshWorkspaceTimer);
+        if (SignWorkspaceController.eventControllers.get(this.eventNamespace) === this.eventController) {
+            SignWorkspaceController.eventControllers.delete(this.eventNamespace);
+        }
+        const pdf = document.getElementById('es-id-pdf');
+        if (pdf) pdf.style.cursor = 'default';
         if (this.signPlacementController != null && typeof this.signPlacementController.destroy === 'function') {
             this.signPlacementController.destroy();
         }

@@ -1,6 +1,7 @@
 package org.esupportail.esupsignature.service;
 
 import org.esupportail.esupsignature.config.GlobalProperties;
+import org.esupportail.esupsignature.entity.enums.SignLevel;
 import org.esupportail.esupsignature.entity.enums.SignWith;
 import org.springframework.stereotype.Service;
 
@@ -33,7 +34,10 @@ public class SignTypeService {
 
     public SignWith getLessSignType(int minLevel) {
         List<SignWith> signWith = globalProperties.getAuthorizedSignTypes();
-        return signWith.stream().filter(s -> s.getValue() >= minLevel).min(Comparator.comparing(SignWith::getValue)).orElse(null);
+        return signWith.stream()
+                .filter(s -> (s.isCertificate() && minLevel == SignLevel.qualified.getValue()) || s.getValue() >= minLevel)
+                .min(Comparator.comparing(SignWith::getValue))
+                .orElse(null);
     }
 
 }

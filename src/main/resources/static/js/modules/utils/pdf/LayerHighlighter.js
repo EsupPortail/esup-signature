@@ -1,21 +1,22 @@
 /**
- * LayerHighlighter - Filtre et highlight les annotations par calque OCG
- * Utilise annotationName pour matcher avec le calque
+ * LayerHighlighter - Met en évidence les annotations par calque OCG avec un voile ajouré
+ * Utilise les métadonnées d'annotation pour matcher avec le calque
  */
 
 class LayerHighlighter {
     constructor(viewer) {
         this.viewer = viewer;
+        this.highlightGeneration = 0;
         this.highlightedLayers = new Set();
-        this.highlightColor = getComputedStyle(document.documentElement).getPropertyValue('--color-9cdf7f').trim();
-        this.highlightOpacity = 0.3;
+        this.highlightedAnnotationIds = new Map();
+        this.backdropOpacity = 0.5;
     }
 
     /**
      * Récupérer les annotation IDs d'un calque spécifique
-     * Utilise annotationName pour matcher
+     * Utilise la référence OCG exposée par PDF.js, puis les métadonnées historiques
      */
-    async getAnnotationIdsForLayer(pageNum, targetLayerId) {
+    async getAnnotationIdsForLayer(pageNum, targetGroupId, targetLayerName) {
         if (!this.viewer.pdfDoc) {
             console.error('PDF non chargé');
             return [];
@@ -29,19 +30,13 @@ class LayerHighlighter {
 
             for (const annotation of annotations) {
                 const annotationId = annotation.id;
-                const contents =
-                    annotation.contentsObj?.str ||
-                    annotation.contents ||
-                    annotation.contentsObj ||
-                    '';
-                let layerIdFromContent = null;
-                try {
-                    const parsed = JSON.parse(contents);
-                    layerIdFromContent = parsed.layer_id;
-                } catch (e) {
-                    // pas du JSON → ignorer
-                }
-                if (layerIdFromContent === targetLayerId) {
+                const annotationLayerIds = this.viewer.layerController.extractAnnotationLayerIds(annotation);
+                const optionalContentIds = [
+                    annotation.oc?.id,
+                    ...(Array.isArray(annotation.oc?.ids) ? annotation.oc.ids : [])
+                ].filter(Boolean).map(String);
+                if (optionalContentIds.includes(String(targetGroupId))
+                        || annotationLayerIds.includes(targetLayerName)) {
                     matchingAnnotationIds.push(annotationId);
                 }
             }
@@ -57,9 +52,8 @@ class LayerHighlighter {
     /**
      * Highlight un calque
      */
-    async highlightLayer(groupId, color = null) {
-        if (color) this.highlightColor = color;
-
+    async highlightLayer(groupId) {
+        const generation = this.highlightGeneration;
         const config = await this.viewer.optionalContentConfigPromise;
         if (!config) {
             console.error('Aucun calque disponible');
@@ -85,11 +79,11 @@ class LayerHighlighter {
         // Récupérer les annotations de ce calque pour chaque page
         const allAnnotationIds = [];
         for (let pageNum = 1; pageNum <= this.viewer.numPages; pageNum++) {
-            const pageAnnotationIds = await this.getAnnotationIdsForLayer(pageNum, groupName);
+            const pageAnnotationIds = await this.getAnnotationIdsForLayer(pageNum, groupId, groupName);
             allAnnotationIds.push(...pageAnnotationIds);
         }
 
-        if (allAnnotationIds.length === 0) {
+        if (generation !== this.highlightGeneration || allAnnotationIds.length === 0 || !this.highlightedLayers.has(groupId)) {
             return;
         }
 
@@ -98,115 +92,119 @@ class LayerHighlighter {
     }
 
     /**
-    * Highlight les annotations spécifiques dans le DOM
+     * Assombrir les pages sauf les zones des annotations sélectionnées.
+     * Les ouvertures préservent aussi les apparences dessinées dans le canvas PDF.
      */
     _highlightAnnotationsInDOM(groupId, annotationIds) {
-        const pages = document.querySelectorAll('.pdf-page');
-
-        pages.forEach((page) => {
-            const annotationLayer = page.querySelector('.annotationLayer');
-            if (!annotationLayer) {
-                return;
-            }
-
-            annotationIds.forEach(annotationId => {
-                const section = annotationLayer.querySelector(`section[data-annotation-id="${annotationId}"]`);
-
-                if (section) {
-                    section.classList.add(`highlight-layer-${groupId}`);
-                    section.style.outline = `2px solid ${this.highlightColor}`;
-                    section.style.borderRadius = `3px`;
-                    section.style.backgroundColor = this._hexToRgba(this.highlightColor, this.highlightOpacity);
-                }
-            });
+        this.highlightedAnnotationIds.set(groupId, annotationIds);
+        this.viewer.pdfDiv.querySelectorAll('.es-pdf-page').forEach(page => {
+            this.updatePageBackdrop(page);
         });
     }
 
-    /**
-     * Highlight par nom
-     */
-    async highlightLayerByName(layerName, color = null) {
-        const config = await this.viewer.optionalContentConfigPromise;
-        if (!config) return;
-
-        for (const [id, group] of config) {
-            if (group.name === layerName) {
-                await this.highlightLayer(id, color);
-                return;
+    updatePageBackdrop(page) {
+        const previousBackdrops = Array.from(page.querySelectorAll('.es-layer-backdrop'));
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        let initialOpacity = 0;
+        for (const backdrop of previousBackdrops) {
+            initialOpacity = Math.max(initialOpacity, Number(getComputedStyle(backdrop).opacity));
+            if (this.highlightedAnnotationIds.size === 0 && !reducedMotion) {
+                if (backdrop.dataset.fading !== 'true') {
+                    backdrop.dataset.fading = 'true';
+                    const animation = backdrop.animate([{opacity: initialOpacity}, {opacity: 0}],
+                        {duration: 160, easing: 'ease-out', fill: 'forwards'});
+                    animation.onfinish = () => backdrop.remove();
+                }
+            } else {
+                backdrop.remove();
             }
         }
+        if (this.highlightedAnnotationIds.size === 0) {
+            return;
+        }
+        const pageDiv = page.querySelector('.page');
+        const annotationLayer = page.querySelector('.annotationLayer');
+        if (!pageDiv || !annotationLayer) {
+            return;
+        }
+        const pageRect = pageDiv.getBoundingClientRect();
+        if (!pageRect.width || !pageRect.height) {
+            return;
+        }
 
-        console.error(`Calque "${layerName}" non trouvé`);
-    }
+        const namespace = 'http://www.w3.org/2000/svg';
+        const backdrop = document.createElementNS(namespace, 'svg');
+        backdrop.id = `es-id-layer-backdrop-${page.id}`;
+        backdrop.classList.add('es-layer-backdrop');
+        backdrop.setAttribute('viewBox', '0 0 1 1');
+        backdrop.setAttribute('preserveAspectRatio', 'none');
+        backdrop.setAttribute('aria-hidden', 'true');
+        Object.assign(backdrop.style, {
+            position: 'absolute', inset: '0', width: '100%', height: '100%',
+            pointerEvents: 'none', zIndex: '5'
+        });
 
-    /**
-     * Supprimer highlight
-     */
-    removeHighlight(groupId = null) {
-        if (groupId) {
-            this.highlightedLayers.delete(groupId);
-            document.querySelectorAll(`.highlight-layer-${groupId}`).forEach(el => {
-                el.classList.remove(`highlight-layer-${groupId}`);
-                el.style.outline = '';
-                el.style.outlineOffset = '';
-                el.style.boxShadow = '';
-                el.style.backgroundColor = '';
-            });
-        } else {
-            this.highlightedLayers.forEach(id => {
-                this.removeHighlight(id);
-            });
-            this.highlightedLayers.clear();
+        const mask = document.createElementNS(namespace, 'mask');
+        mask.id = `${backdrop.id}-mask`;
+        mask.setAttribute('maskUnits', 'userSpaceOnUse');
+        mask.setAttribute('x', '0');
+        mask.setAttribute('y', '0');
+        mask.setAttribute('width', '1');
+        mask.setAttribute('height', '1');
+        const createRect = (x, y, width, height, fill) => {
+            const rect = document.createElementNS(namespace, 'rect');
+            for (const [name, value] of Object.entries({x, y, width, height, fill})) {
+                rect.setAttribute(name, value);
+            }
+            return rect;
+        };
+        mask.appendChild(createRect(0, 0, 1, 1, 'white'));
+        const annotationIds = new Set([...this.highlightedAnnotationIds.values()].flat());
+        annotationLayer.querySelectorAll('section[data-annotation-id]').forEach(section => {
+            if (!annotationIds.has(section.dataset.annotationId) || section.hidden) {
+                return;
+            }
+            const rect = section.getBoundingClientRect();
+            mask.appendChild(createRect(
+                (rect.left - pageRect.left) / pageRect.width,
+                (rect.top - pageRect.top) / pageRect.height,
+                rect.width / pageRect.width, rect.height / pageRect.height, 'black'
+            ));
+        });
+        const defs = document.createElementNS(namespace, 'defs');
+        defs.appendChild(mask);
+        backdrop.appendChild(defs);
+        const shade = createRect(0, 0, 1, 1, 'black');
+        shade.setAttribute('fill-opacity', this.backdropOpacity);
+        shade.setAttribute('mask', `url(#${mask.id})`);
+        backdrop.appendChild(shade);
+        pageDiv.appendChild(backdrop);
+        if (!reducedMotion) {
+            backdrop.animate([{opacity: initialOpacity}, {opacity: 1}], {duration: 160, easing: 'ease-out'});
         }
     }
 
     /**
-     * Supprimer tous les highlights
+     * Supprimer le voile ou rétablir les ouvertures des calques encore sélectionnés.
      */
+    removeHighlight(groupId = null) {
+        if (groupId !== null) {
+            this.highlightedLayers.delete(groupId);
+            this.highlightedAnnotationIds.delete(groupId);
+        } else {
+            this.highlightedLayers.clear();
+            this.highlightedAnnotationIds.clear();
+        }
+        this.viewer.pdfDiv.querySelectorAll('.es-pdf-page').forEach(page => {
+            this.updatePageBackdrop(page);
+        });
+    }
+
     clearHighlights() {
+        this.highlightGeneration++;
         this.removeHighlight();
     }
 
-    /**
-     * Lister les calques
-     */
-    async listLayers() {
-        const config = await this.viewer.optionalContentConfigPromise;
-        if (!config) {
-            console.log('Aucun calque disponible');
-            return [];
-        }
-
-        const layers = [];
-        for (const [id, group] of config) {
-            layers.push({
-                id: id,
-                name: group.name,
-                visible: group.visible
-            });
-        }
-
-        console.table(layers);
-        return layers;
-    }
-
-    /**
-     * Convertir hex à rgba
-     */
-    _hexToRgba(hex, alpha) {
-        const r = parseInt(hex.slice(1, 3), 16);
-        const g = parseInt(hex.slice(3, 5), 16);
-        const b = parseInt(hex.slice(5, 7), 16);
-        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-    }
-
-    /**
-     * Changer couleur
-     */
-    setHighlightColor(color, opacity = 0.3) {
-        this.highlightColor = color;
-        this.highlightOpacity = opacity;
-    }
 }
 
 export { LayerHighlighter };

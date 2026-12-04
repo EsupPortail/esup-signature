@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-authenticated}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head><title th:text="#{rgaa.admin.title}"></title></head>
+<body class="overflow-hidden">
+<main id="es-rgaa-admin-main" class="es-main-selectable" layout:fragment="page-main" role="main">
+    <div id="es-rgaa-admin-wrapper" class="es-wrapper">
+        <nav id="es-id-breadcrumb" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase ps-2" th:aria-label="#{common.navigation.breadcrumb}">
+            <ol id="es-id-breadcrumb-ol" class="breadcrumb"><li class="breadcrumb-item"><a th:href="@{/admin}" class="d-flex align-items-center gap-2 lh-1"><i class="fi fi-rr-chess-queen" aria-hidden="true"></i><span th:text="#{common.label.administration}"></span></a></li><li class="breadcrumb-item active" aria-current="page"><span class="es-breadcrumb-title" th:text="#{rgaa.admin.title}"></span></li></ol>
+        </nav>
+        <th:block layout:replace="~{fragments/layout/content :: workspace(contentClasses='', panelClasses='es-table-list-layout', sidebar=true)}">
+            <div id="es-rgaa-admin-sidebar" layout:fragment="content-sidebar"><nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav></div>
+            <div id="es-rgaa-admin-panel" layout:fragment="content-panel" class="flex-grow-1 es-table-list-layout">
+                <div id="es-rgaa-admin-content" class="es-table-list-content m-2">
+                    <div id="es-rgaa-admin-header" class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-2 flex-shrink-0">
+                        <h1 class="h3 fw-semibold d-flex align-items-center gap-3 mb-0">
+                            <span aria-hidden="true" class="d-inline-flex align-items-center justify-content-center rounded-4 p-2 flex-shrink-0 fs-5 lh-1 bg-primary-subtle text-primary-emphasis" style="width: 2.5rem; height: 2.5rem;"><i class="fi fi-rr-check"></i></span>
+                            <span th:text="#{rgaa.admin.title}"></span>
+                        </h1>
+                        <div id="es-rgaa-admin-links" class="d-flex flex-wrap align-items-center gap-3 small">
+                            <a id="es-rgaa-admin-reference" th:href="@{/admin/rgaa/referentiel}" th:text="#{rgaa.rules.title}"></a>
+                            <th:block th:if="${audit != null}">
+                                <a id="es-rgaa-admin-export-correction" th:href="@{/admin/rgaa/export-correction}" th:text="#{rgaa.correction.export}"></a>
+                                <a id="es-rgaa-admin-export-complete" th:href="@{/admin/rgaa/export-correction-complete}" th:text="#{rgaa.correction.export.complete}"></a>
+                                <a id="es-rgaa-admin-export" th:href="@{/admin/rgaa/export}" th:text="#{rgaa.admin.export}"></a>
+                                <a id="es-rgaa-admin-report" th:href="@{/rgaa/rapport}" th:text="#{rgaa.admin.report}"></a>
+                            </th:block>
+                        </div>
+                    </div>
+                    <p id="es-rgaa-admin-error" class="alert alert-danger" role="alert" th:if="${rgaaError != null}" th:text="${#messages.msg(rgaaError)}"></p>
+                    <p id="es-rgaa-admin-saved" class="alert alert-success" role="status" th:if="${rgaaSaved == true}" th:text="#{rgaa.admin.saved}"></p>
+                    <th:block th:if="${audit != null}">
+                        <div id="es-rgaa-assessment-container" class="small mb-2 flex-shrink-0" th:if="${audit.summary != null}">
+                            <p id="es-rgaa-assessment-counts" class="fw-semibold mb-1" th:text="#{rgaa.admin.progress(${audit.summary.conform}, ${audit.summary.nonconform}, ${audit.summary.inapplicable}, ${audit.summary.pending})}"></p>
+                            <details id="es-rgaa-admin-details">
+                                <summary th:text="#{rgaa.assessment.title(${audit.summary.total})}"></summary>
+                                <div id="es-rgaa-admin-details-body" class="pt-2">
+                                    <th:block th:replace="~{fragments/rgaa/assessment :: dates(${audit.summary})}"></th:block>
+                                    <p id="es-rgaa-assessment-pending" th:unless="${audit.summary.available}" th:text="#{rgaa.admin.incomplete}"></p>
+                                    <th:block th:replace="~{fragments/rgaa/assessment :: rate(${audit.summary})}"></th:block>
+                                    <p class="mb-0" th:text="#{rgaa.matrix.help}"></p>
+                                </div>
+                            </details>
+                        </div>
+                        <form id="es-rgaa-theme-form" method="get" th:action="@{/admin/rgaa}" class="border rounded bg-body d-flex flex-wrap align-items-center gap-2 p-2 mb-2 flex-shrink-0">
+                            <div id="es-rgaa-audit-only-control" class="form-check form-switch mb-0 me-3">
+                                <input id="es-rgaa-audit-only" class="form-check-input" type="checkbox" role="switch" name="auditOnly" value="true" th:checked="${auditOnly == true}">
+                                <label for="es-rgaa-audit-only" class="form-check-label" th:text="#{rgaa.admin.auditOnly}"></label>
+                            </div>
+                            <label for="es-rgaa-theme" class="form-label mb-0" th:text="#{rgaa.matrix.theme}"></label>
+                            <select id="es-rgaa-theme" name="theme" th:attr="data-nonconform=#{rgaa.matrix.marker.nonconform},data-pending=#{rgaa.matrix.marker.pending},data-conform=#{rgaa.matrix.marker.conform}" class="w-auto mw-100">
+                                <optgroup th:attr="data-label=${number + ' — ' + #messages.msg('rgaa.matrix.theme.' + number)}" th:each="number : ${#numbers.sequence(1, 13)}" th:label="${number + ' — ' + #messages.msg('rgaa.matrix.theme.' + number)}">
+                                    <option data-whole-theme="true" th:attr="data-label=${#messages.msg('rgaa.matrix.allTheme') + ' — ' + #messages.msg('rgaa.matrix.theme.' + number)}" th:value="${number}" th:selected="${theme == #strings.toString(number)}" th:text="${#messages.msg('rgaa.matrix.allTheme') + ' — ' + #messages.msg('rgaa.matrix.theme.' + number)}"></option>
+                                    <option th:attr="data-criterion=${criterion.id},data-status=${criterion.status},data-label=${criterion.id + ' — ' + #messages.msg('rgaa.simple.criterion.' + criterion.id)}" th:each="criterion : ${audit.allCriteria}" th:if="${#strings.startsWith(criterion.id, #strings.toString(number) + '.')}" th:value="${criterion.id}" th:selected="${theme == criterion.id}" th:text="${criterion.id + ' — ' + #messages.msg('rgaa.simple.criterion.' + criterion.id)}"></option>
+                                </optgroup>
+                            </select>
+                        </form>
+                        <div id="es-rgaa-matrix-container" class="es-table-fix-head d-flex flex-column overflow-hidden"><section th:replace="~{admin/rgaa/matrix :: grid}"></section></div>
+                        <div id="es-rgaa-cell-modal" class="modal fade es-modal-consultation" tabindex="-1" aria-labelledby="es-rgaa-cell-title">
+                            <div id="es-rgaa-cell-dialog" class="modal-dialog modal-xl modal-dialog-scrollable">
+                                <div id="es-rgaa-cell-shell" class="modal-content">
+                                    <div id="es-rgaa-cell-header" class="modal-header">
+                                        <h2 id="es-rgaa-cell-title" class="modal-title h4" th:text="#{rgaa.matrix.details}"></h2>
+                                        <button id="es-rgaa-cell-close" class="btn-close" type="button" data-bs-dismiss="modal" th:aria-label="#{common.action.close}"></button>
+                                    </div>
+                                    <div id="es-rgaa-cell-content" class="modal-body" aria-live="polite"></div>
+                                    <template id="es-rgaa-cell-loading"><p class="p-3" role="status" th:text="#{common.state.loading}"></p></template>
+                                </div>
+                            </div>
+                        </div>
+                    </th:block>
+                </div>
+            </div>
+        </th:block>
+    </div>
+</main>
+</body>
+</html>

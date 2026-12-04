@@ -1,6 +1,10 @@
 import {ListSignBooksUi} from "../ui/signbooks/ListSignBooksUi.js?version=@version@";
 
-const preferenceStorageKey = "esup-user-signbooks-display-mode";
+const mode = document.body.dataset.signbooksMode ?? "user";
+const signbooksPath = document.body.dataset.signbooksPath ?? `/${mode}/signbooks`;
+const preferenceStorageKey = `esup-${mode}-signbooks-display-mode`;
+
+const mobileViewport = mode === "user" ? window.matchMedia("(max-width: 575.98px)") : null;
 
 function readStoragePreference() {
     try {
@@ -12,39 +16,82 @@ function readStoragePreference() {
 }
 
 function applyDisplayModePreference() {
-    if (window.location.pathname !== "/user/signbooks") {
-        return;
+    if (window.location.pathname !== signbooksPath) {
+        return false;
     }
 
-    const storedMode = readStoragePreference();
-    const hasStoredPreference = storedMode === "infinite" || storedMode === "pagination";
-    if (!hasStoredPreference) {
-        return;
-    }
-    const resolvedInfiniteScrolling = storedMode === "infinite";
     const params = new URLSearchParams(window.location.search);
-    const currentInfiniteScrolling = params.get("infiniteScrolling");
-    if (currentInfiniteScrolling === String(resolvedInfiniteScrolling)) {
-        return;
+    let changed = false;
+    if (mobileViewport?.matches) {
+        if (params.get("mobileInfiniteScrolling") !== "true") {
+            params.set("mobileInfiniteScrolling", "true");
+            changed = true;
+        }
+    } else {
+        if (mobileViewport && params.has("mobileInfiniteScrolling")) {
+            params.delete("mobileInfiniteScrolling");
+            changed = true;
+        }
+
+        const storedMode = readStoragePreference();
+        if (storedMode === "infinite" || storedMode === "pagination") {
+            const resolvedInfiniteScrolling = String(storedMode === "infinite");
+            if (params.get("infiniteScrolling") !== resolvedInfiniteScrolling) {
+                params.set("infiniteScrolling", resolvedInfiniteScrolling);
+                changed = true;
+            }
+        }
     }
-    params.set("infiniteScrolling", String(resolvedInfiniteScrolling));
-    params.delete("page");
-    const queryString = params.toString();
-    window.location.replace(window.location.pathname + (queryString !== "" ? "?" + queryString : ""));
+
+    if (changed) {
+        params.delete("page");
+        const queryString = params.toString();
+        window.location.replace(window.location.pathname + (queryString ? "?" + queryString : ""));
+    }
+    return changed;
 }
 
 function metaContent(name) {
     return document.querySelector(`meta[name="${name}"]`)?.getAttribute("content") ?? "";
 }
 
-function nullableDataset(dataset, key) {
-    const value = dataset[key];
-    return value == null || value === "" ? null : value;
+function mountDeleteModals() {
+    const tableBody = document.getElementById("es-id-sign-request-table");
+    const modalHost = document.getElementById("es-id-signbook-delete-modals");
+    if (!tableBody || !modalHost) {
+        return;
+    }
+
+    tableBody.querySelectorAll(".es-signbook-delete-modal-template").forEach(template => {
+        const modal = template.content.firstElementChild;
+        let trigger;
+        modal.addEventListener("show.bs.modal", event => {
+            trigger = event.relatedTarget;
+        });
+        modal.addEventListener("hidden.bs.modal", () => {
+            if (!trigger?.isConnected) {
+                return;
+            }
+            const menu = trigger.closest(".dropdown-menu");
+            if (menu && !menu.classList.contains("show")) {
+                bootstrap.Dropdown.getOrCreateInstance(menu.previousElementSibling).show();
+            }
+            trigger.focus({preventScroll: true});
+        });
+        modalHost.append(modal);
+        template.remove();
+    });
 }
 
 function initSignBooksList() {
+    mountDeleteModals();
+    document.addEventListener("htmx:after:swap", event => {
+        if (event.detail.ctx.listSignBooksUi) {
+            mountDeleteModals();
+        }
+    });
+
     const dataset = document.body.dataset;
-    const mode = nullableDataset(dataset, "signbooksMode") ?? "user";
     const csrf = {
         headerName: metaContent("_csrf_header"),
         parameterName: metaContent("_csrf_parameter"),
@@ -52,36 +99,62 @@ function initSignBooksList() {
     };
 
     new ListSignBooksUi(
-        nullableDataset(dataset, "statusFilter"),
-        nullableDataset(dataset, "recipientsFilter"),
-        nullableDataset(dataset, "workflowFilter"),
-        nullableDataset(dataset, "creatorFilter"),
-        nullableDataset(dataset, "docTitleFilter"),
-        nullableDataset(dataset, "dateFilter"),
+        dataset.statusFilter,
         dataset.infiniteScrolling === "true",
         csrf,
         mode,
-        mode === "user" ? {
-            preferenceStorageKey,
-            toggleSelector: "#signbooksDisplayModeSwitch"
-        } : {}
+        {
+            preferenceStorageKey: mobileViewport?.matches ? null : preferenceStorageKey,
+            signbooksPath,
+            toggleSelector: "#es-id-signbooks-display-mode-switch"
+        }
     );
 }
 
-applyDisplayModePreference();
+mobileViewport?.addEventListener("change", applyDisplayModePreference);
 
-if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initSignBooksList, {once: true});
-} else {
-    initSignBooksList();
+if (!applyDisplayModePreference()) {
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initSignBooksList, {once: true});
+    } else {
+        initSignBooksList();
+    }
 }
 
-document.addEventListener("click", event => {
-    if (event.target.closest(".js-signbooks-reload")) {
-        window.location.reload();
+document.getElementById("es-id-signbooks-reload")?.addEventListener("click", () => {
+    window.location.reload();
+});
+
+document.getElementById("es-id-signbooks-reports")?.addEventListener("click", () => {
+    window.location.href = "/user/reports";
+});
+
+const confirmedEmptyTrashForms = new WeakSet();
+
+document.addEventListener("submit", event => {
+    const form = event.target.closest("form.es-empty-trash-form");
+    if (form == null || confirmedEmptyTrashForms.delete(form)) {
         return;
     }
-    if (event.target.closest(".js-signbooks-reports")) {
-        window.location.href = "/user/reports";
-    }
+
+    event.preventDefault();
+    const submitter = event.submitter;
+    const title = form.dataset.confirmTitle;
+    esupDialog.confirm({
+        dialogType: "delete",
+        title,
+        message: form.dataset.confirmMessage,
+        relatedTarget: submitter || document.activeElement,
+        buttons: {confirm: {label: title}},
+        callback: confirmed => {
+            if (confirmed && form.isConnected) {
+                confirmedEmptyTrashForms.add(form);
+                try {
+                    form.requestSubmit(submitter);
+                } finally {
+                    confirmedEmptyTrashForms.delete(form);
+                }
+            }
+        }
+    });
 });

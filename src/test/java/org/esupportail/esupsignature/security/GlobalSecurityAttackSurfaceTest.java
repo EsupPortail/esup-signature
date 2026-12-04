@@ -1,24 +1,26 @@
 package org.esupportail.esupsignature.security;
 
+import org.esupportail.esupsignature.ExpectedErrorLogsExtension;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpSession;
+import org.esupportail.esupsignature.service.validation.DssSignatureValidationService;
 import org.esupportail.esupsignature.config.security.WebSecurityConfig;
 import org.esupportail.esupsignature.config.security.WebSecurityProperties;
 import org.esupportail.esupsignature.config.GlobalProperties;
 import org.esupportail.esupsignature.config.security.cas.CasJwtDecoder;
 import org.esupportail.esupsignature.config.sms.SmsProperties;
+import org.springframework.context.support.ResourceBundleMessageSource;
+import org.esupportail.esupsignature.dss.service.XSLTService;
 import org.esupportail.esupsignature.entity.AuditTrail;
 import org.esupportail.esupsignature.entity.Log;
 import org.esupportail.esupsignature.entity.Otp;
 import org.esupportail.esupsignature.entity.SignBook;
 import org.esupportail.esupsignature.entity.SignRequest;
 import org.esupportail.esupsignature.entity.User;
-import org.esupportail.esupsignature.entity.WsAccessToken;
 import org.esupportail.esupsignature.entity.enums.SignRequestStatus;
 import org.esupportail.esupsignature.repository.WsAccessTokenRepository;
 import org.esupportail.esupsignature.service.*;
-import org.esupportail.esupsignature.service.mail.MailService;
-import org.springframework.context.support.ResourceBundleMessageSource;
-import org.esupportail.esupsignature.service.interfaces.sms.SmsService;
 import org.esupportail.esupsignature.service.security.LogoutHandlerImpl;
 import org.esupportail.esupsignature.service.security.OidcOtpSecurityService;
 import org.esupportail.esupsignature.service.security.PreAuthorizeService;
@@ -28,7 +30,6 @@ import org.esupportail.esupsignature.service.security.otp.OtpService;
 import org.esupportail.esupsignature.service.security.oauth.OAuthAuthenticationSuccessHandler;
 import org.esupportail.esupsignature.service.utils.file.FileService;
 import org.esupportail.esupsignature.service.utils.sign.SignService;
-import org.esupportail.esupsignature.service.utils.sign.ValidationService;
 import org.esupportail.esupsignature.web.PublicController;
 import org.esupportail.esupsignature.web.controller.otp.OtpAccessController;
 import org.esupportail.esupsignature.web.ws.WsControllerAdvice;
@@ -59,6 +60,7 @@ import org.springframework.security.web.authentication.session.RegisterSessionAu
 import org.springframework.ui.ConcurrentModel;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -74,6 +76,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.web.context.HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY;
 
@@ -88,119 +91,78 @@ class GlobalSecurityAttackSurfaceTest {
     class WsAccessTokenServiceTests {
 
         @Test
+        void workflowCsvRequiresANonBlankToken() {
+            WsAccessTokenService service = wsAccessTokenService(mock(WsAccessTokenRepository.class));
+
+            assertFalse(service.workflowCsv("42", null));
+            assertFalse(service.workflowCsv("42", " "));
+        }
+
+        @Test
         void wsApiAuthorizerShouldFailOpenWhenNoWsTokenExists() {
             WsAccessTokenRepository repository = mock(WsAccessTokenRepository.class);
-            WsAccessTokenService wsAccessTokenService = wsAccessTokenService(repository);
-
-            when(repository.findAll()).thenReturn(List.of());
-
-            assertTrue(wsAccessTokenService.isAllAccess("does-not-matter"));
+            assertTrue(wsAccessTokenService(repository).isAllAccess("does-not-matter"));
         }
 
         @Test
-        void wsApiAuthorizerShouldFailOpenWhenNoGlobalTokenExistsAndProvidedTokenIsUnknown() {
+        void wsApiAuthorizerRequiresKnownTokenWhenAnyTokenIsConfigured() {
             WsAccessTokenRepository repository = mock(WsAccessTokenRepository.class);
-            WsAccessTokenService wsAccessTokenService = wsAccessTokenService(repository);
+            when(repository.existsByTokenIsNotNull()).thenReturn(true);
+            WsAccessTokenService service = wsAccessTokenService(repository);
 
-            WsAccessToken scopedToken = new WsAccessToken();
-            scopedToken.setAppName("scoped-client");
-
-            when(repository.findAll()).thenReturn(List.of(scopedToken));
-            when(repository.findByTokenIsNullAndWorkflowsEmpty()).thenReturn(List.of());
-            when(repository.findByWorkflowsEmpty()).thenReturn(List.of());
-            when(repository.findByToken("unknown-token")).thenReturn(null);
-            when(repository.findByTokenAndWorkflowsEmpty("unknown-token")).thenReturn(List.of());
-
-            assertTrue(wsAccessTokenService.isAllAccess("unknown-token"));
+            assertFalse(service.isAllAccess(null));
+            assertFalse(service.isAllAccess("unknown-token"));
+            assertFalse(service.isTokenExist(null));
         }
 
         @Test
-        void wsApiAuthorizerShouldGrantAllAccessWhenGlobalPublicTokenExists() {
+        void wsApiAuthorizerAcceptsKnownGlobalToken() {
             WsAccessTokenRepository repository = mock(WsAccessTokenRepository.class);
-            WsAccessTokenService wsAccessTokenService = wsAccessTokenService(repository);
+            when(repository.existsByTokenIsNotNull()).thenReturn(true);
+            when(repository.existsGlobalReadAccessByToken("global-token")).thenReturn(true);
 
-            WsAccessToken globalToken = new WsAccessToken();
-            globalToken.setPublicAccess(true);
-
-            when(repository.findAll()).thenReturn(List.of(globalToken));
-            when(repository.findByTokenIsNullAndWorkflowsEmpty()).thenReturn(List.of());
-            when(repository.findByWorkflowsEmpty()).thenReturn(List.of(globalToken));
-            when(repository.findByTokenAndWorkflowsEmpty("unknown-token")).thenReturn(List.of());
-
-            assertTrue(wsAccessTokenService.isAllAccess("unknown-token"));
-        }
-
-        @Test
-        void wsApiAuthorizerShouldDenyAllAccessWhenOnlyNonPublicGlobalTokenExists() {
-            WsAccessTokenRepository repository = mock(WsAccessTokenRepository.class);
-            WsAccessTokenService wsAccessTokenService = wsAccessTokenService(repository);
-
-            WsAccessToken globalToken = new WsAccessToken();
-            globalToken.setToken("known-global-token");
-            globalToken.setPublicAccess(false);
-            globalToken.setReadSignrequest(false);
-
-            when(repository.findAll()).thenReturn(List.of(globalToken));
-            when(repository.findByTokenIsNullAndWorkflowsEmpty()).thenReturn(List.of());
-            when(repository.findByWorkflowsEmpty()).thenReturn(List.of(globalToken));
-            when(repository.findByToken("unknown-token")).thenReturn(null);
-            when(repository.findByTokenAndWorkflowsEmpty("unknown-token")).thenReturn(List.of());
-
-            assertFalse(wsAccessTokenService.isAllAccess("unknown-token"));
+            assertTrue(wsAccessTokenService(repository).isAllAccess("global-token"));
         }
 
         @Test
         void wsApiAuthorizerShouldConsiderKnownSpecificTokenAsExisting() {
             WsAccessTokenRepository repository = mock(WsAccessTokenRepository.class);
-            WsAccessTokenService wsAccessTokenService = wsAccessTokenService(repository);
+            when(repository.existsByTokenIsNotNull()).thenReturn(true);
+            when(repository.existsByToken("scoped-token")).thenReturn(true);
 
-            WsAccessToken globalToken = new WsAccessToken();
-            globalToken.setToken("global-token");
-
-            WsAccessToken scopedToken = new WsAccessToken();
-            scopedToken.setToken("scoped-token");
-
-            when(repository.findAll()).thenReturn(List.of(globalToken, scopedToken));
-            when(repository.findByTokenIsNullAndWorkflowsEmpty()).thenReturn(List.of());
-            when(repository.findByWorkflowsEmpty()).thenReturn(List.of(globalToken));
-            when(repository.findByToken("scoped-token")).thenReturn(scopedToken);
-            when(repository.findByTokenAndWorkflowsEmpty("scoped-token")).thenReturn(List.of());
-
-            assertTrue(wsAccessTokenService.isTokenExist("scoped-token"));
+            assertTrue(wsAccessTokenService(repository).isTokenExist("scoped-token"));
         }
 
         @Test
         void wsApiAuthorizerShouldRejectUnknownTokenWhenNoFailOpenConditionApplies() {
             WsAccessTokenRepository repository = mock(WsAccessTokenRepository.class);
-            WsAccessTokenService wsAccessTokenService = wsAccessTokenService(repository);
+            when(repository.existsByTokenIsNotNull()).thenReturn(true);
 
-            WsAccessToken globalToken = new WsAccessToken();
-            globalToken.setToken("global-token");
-            globalToken.setPublicAccess(false);
-            globalToken.setReadSignrequest(false);
-
-            when(repository.findAll()).thenReturn(List.of(globalToken));
-            when(repository.findByTokenIsNullAndWorkflowsEmpty()).thenReturn(List.of());
-            when(repository.findByWorkflowsEmpty()).thenReturn(List.of(globalToken));
-            when(repository.findByToken("unknown-token")).thenReturn(null);
-            when(repository.findByTokenAndWorkflowsEmpty("unknown-token")).thenReturn(List.of());
-
-            assertFalse(wsAccessTokenService.isTokenExist("unknown-token"));
+            assertFalse(wsAccessTokenService(repository).isTokenExist("unknown-token"));
         }
+    }
+
+    private ResourceBundleMessageSource otpMessages() {
+        ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
+        messages.setBasename("i18n/messages");
+        messages.setDefaultEncoding("UTF-8");
+        return messages;
     }
 
     @Nested
     class OtpAccessControllerTests {
 
+        @RegisterExtension
+        final ExpectedErrorLogsExtension expectedLogs = new ExpectedErrorLogsExtension(OtpAccessController.class);
+
         @Test
-        void otpEntryPointShouldRequireEmailPinWhenSmsIsNotRequired() throws Exception {
+        void otpEntryPointShouldRequirePinEvenWhenSmsIsNotRequired() throws Exception {
             GlobalProperties globalProperties = new GlobalProperties();
             globalProperties.setSmsRequired(false);
             globalProperties.setNbSignOtpTries(3);
             OtpService otpService = mock(OtpService.class);
             SignBookService signBookService = mock(SignBookService.class);
             UserService userService = mock(UserService.class);
-            SmsProperties smsProperties = new SmsProperties();
 
             OtpAccessController controller = new OtpAccessController(
                     globalProperties,
@@ -209,9 +171,6 @@ class GlobalSecurityAttackSurfaceTest {
                     userService,
                     List.of(),
                     null,
-                    null,
-                    smsProperties,
-                    mock(MailService.class),
                     otpMessages()
             );
 
@@ -224,7 +183,6 @@ class GlobalSecurityAttackSurfaceTest {
             String view = controller.signin("public-bearer-link", model, request, new RedirectAttributesModelMap());
 
             assertEquals("otp/signin", view);
-            assertEquals("EMAIL", model.getAttribute("enableSms"));
             assertNull(request.getSession().getAttribute(SPRING_SECURITY_CONTEXT_KEY));
         }
 
@@ -236,7 +194,6 @@ class GlobalSecurityAttackSurfaceTest {
             OtpService otpService = mock(OtpService.class);
             SignBookService signBookService = mock(SignBookService.class);
             UserService userService = mock(UserService.class);
-            SmsProperties smsProperties = new SmsProperties();
 
             OtpAccessController controller = new OtpAccessController(
                     globalProperties,
@@ -245,9 +202,6 @@ class GlobalSecurityAttackSurfaceTest {
                     userService,
                     List.of(),
                     null,
-                    null,
-                    smsProperties,
-                    mock(MailService.class),
                     otpMessages()
             );
 
@@ -261,10 +215,10 @@ class GlobalSecurityAttackSurfaceTest {
             String view = controller.signin("sms-required-link", model, request, new RedirectAttributesModelMap());
 
             assertEquals("otp/signin", view);
-            assertEquals(Boolean.TRUE, model.getAttribute("smsRequired"));
-            var session = request.getSession(false);
+            verify(otpService).isSmsRequired(otp);
+            HttpSession session = request.getSession(false);
             assertNotNull(session);
-            assertEquals("/otp/signrequests/signbook-redirect/52", session.getAttribute("after_oauth_redirect"));
+            assertEquals("/otp-access/first/sms-required-link", session.getAttribute("after_oauth_redirect"));
             assertEquals("/otp-access/first/sms-required-link", session.getAttribute(OAuth2FailureHandler.AFTER_OAUTH_FAILURE_REDIRECT));
             assertNull(session.getAttribute(SPRING_SECURITY_CONTEXT_KEY));
         }
@@ -285,9 +239,6 @@ class GlobalSecurityAttackSurfaceTest {
                     userService,
                     List.of(),
                     null,
-                    null,
-                    new SmsProperties(),
-                    mock(MailService.class),
                     otpMessages()
             );
 
@@ -301,7 +252,7 @@ class GlobalSecurityAttackSurfaceTest {
             String view = controller.signin("force-sms-link", model, request, new RedirectAttributesModelMap());
 
             assertEquals("otp/signin", view);
-            assertEquals(Boolean.TRUE, model.getAttribute("smsRequired"));
+            verify(otpService).isSmsRequired(otp);
         }
 
         @Test
@@ -320,9 +271,6 @@ class GlobalSecurityAttackSurfaceTest {
                     userService,
                     List.of(),
                     null,
-                    null,
-                    new SmsProperties(),
-                    mock(MailService.class),
                     otpMessages()
             );
 
@@ -349,9 +297,6 @@ class GlobalSecurityAttackSurfaceTest {
                     userService,
                     List.of(),
                     null,
-                    null,
-                    new SmsProperties(),
-                    mock(MailService.class),
                     otpMessages()
             );
 
@@ -379,10 +324,7 @@ class GlobalSecurityAttackSurfaceTest {
                     signBookService,
                     userService,
                     List.of(),
-                    mock(SmsService.class),
                     null,
-                    new SmsProperties(),
-                    mock(MailService.class),
                     otpMessages()
             );
 
@@ -392,23 +334,33 @@ class GlobalSecurityAttackSurfaceTest {
             when(otpService.checkOtp("sms-auth-link", "123456")).thenReturn(true);
 
             MockHttpServletRequest request = new MockHttpServletRequest("POST", "/otp-access");
+            HttpSession previousSession = request.getSession();
+            previousSession.setAttribute("userEppn", "previous-user");
+            previousSession.setAttribute("authUserEppn", "previous-user");
+            previousSession.setAttribute("suEppn", "delegated-user");
+            previousSession.setAttribute("userShareId", 42L);
+            previousSession.setAttribute("simpleReportXml", "previous-report");
             String view = controller.auth("sms-auth-link", "123456", new ConcurrentModel(), new RedirectAttributesModelMap(), request);
 
             assertEquals("redirect:/otp/signrequests/signbook-redirect/77", view);
             assertOtpAuthenticationStoredInSession(request);
+            HttpSession otpSession = request.getSession(false);
+            assertNotEquals(previousSession.getId(), otpSession.getId());
+            assertEquals("sms", otpSession.getAttribute("securityServiceName"));
+            assertNull(otpSession.getAttribute("userEppn"));
+            assertNull(otpSession.getAttribute("authUserEppn"));
+            assertNull(otpSession.getAttribute("suEppn"));
+            assertNull(otpSession.getAttribute("userShareId"));
+            assertNull(otpSession.getAttribute("simpleReportXml"));
         }
 
         @Test
-        void otpAuthenticationShouldReissueCodeAndRedirectWhenSmsCodeIsWrong() {
+        void otpAuthenticationShouldRejectWrongCodeWithoutReissuingIt() {
             GlobalProperties globalProperties = new GlobalProperties();
             globalProperties.setSmsRequired(true);
             OtpService otpService = mock(OtpService.class);
             SignBookService signBookService = mock(SignBookService.class);
             UserService userService = mock(UserService.class);
-            SmsService smsService = mock(SmsService.class);
-            SmsProperties smsProperties = new SmsProperties();
-            smsProperties.setEnableSms(true);
-            smsProperties.setServiceName("SMSU");
 
             OtpAccessController controller = new OtpAccessController(
                     globalProperties,
@@ -416,10 +368,7 @@ class GlobalSecurityAttackSurfaceTest {
                     signBookService,
                     userService,
                     List.of(),
-                    smsService,
                     null,
-                    smsProperties,
-                    mock(MailService.class),
                     otpMessages()
             );
 
@@ -428,14 +377,12 @@ class GlobalSecurityAttackSurfaceTest {
             otp.setPhoneNumber("0600000000");
             when(otpService.getAndCheckOtpFromDatabase("wrong-sms-link")).thenReturn(otp);
             when(otpService.checkOtp("wrong-sms-link", "000000")).thenReturn(false);
-            when(otpService.generateOtpPassword("wrong-sms-link", "0600000000")).thenReturn("654321");
 
             RedirectAttributesModelMap redirectAttributes = new RedirectAttributesModelMap();
             String view = controller.auth("wrong-sms-link", "000000", new ConcurrentModel(), redirectAttributes, new MockHttpServletRequest());
 
             assertEquals("redirect:/otp-access/first/wrong-sms-link", view);
-            verify(smsService).sendSms(eq("otp-user@example.org"), eq("0600000000"), eq("654321"));
-            verify(otpService).setSmsSended("wrong-sms-link");
+            verify(otpService, never()).sendOtpCode(any(), any());
             assertNotNull(redirectAttributes.getFlashAttributes().get("message"));
         }
 
@@ -471,16 +418,14 @@ class GlobalSecurityAttackSurfaceTest {
                     signBookService,
                     userService,
                     List.of(oidcService),
-                    null,
                     clientRegistrationRepository,
-                    new SmsProperties(),
-                    mock(MailService.class),
                     otpMessages()
             );
 
             Otp otp = otp("oidc-link", false, 0, 54L);
             when(otpService.getAndCheckOtpFromDatabase("oidc-link")).thenReturn(otp);
-            when(signBookService.getExternalAuths(eq(otp), anyList())).thenReturn(List.of());
+            when(oidcService.getExternalAuth()).thenReturn(org.esupportail.esupsignature.entity.enums.ExternalAuth.franceconnect);
+            when(signBookService.getExternalAuths(eq(otp), anyList())).thenReturn(List.of(org.esupportail.esupsignature.entity.enums.ExternalAuth.franceconnect));
 
             ConcurrentModel model = new ConcurrentModel();
             MockHttpServletRequest request = new MockHttpServletRequest("GET", "/otp-access/first/oidc-link");
@@ -490,7 +435,7 @@ class GlobalSecurityAttackSurfaceTest {
             assertEquals("otp/signin", view);
             assertEquals(Boolean.FALSE, model.getAttribute("smsRequired"));
             assertEquals(List.of(oidcService), model.getAttribute("securityServices"));
-            var session = request.getSession(false);
+            HttpSession session = request.getSession(false);
             assertNotNull(session);
             assertNull(session.getAttribute(SPRING_SECURITY_CONTEXT_KEY));
         }
@@ -511,9 +456,6 @@ class GlobalSecurityAttackSurfaceTest {
                     userService,
                     List.of(),
                     null,
-                    null,
-                    new SmsProperties(),
-                    mock(MailService.class),
                     otpMessages()
             );
 
@@ -546,9 +488,6 @@ class GlobalSecurityAttackSurfaceTest {
                     userService,
                     List.of(),
                     null,
-                    null,
-                    new SmsProperties(),
-                    mock(MailService.class),
                     otpMessages()
             );
 
@@ -556,35 +495,11 @@ class GlobalSecurityAttackSurfaceTest {
             when(otpService.getAndCheckOtpFromDatabase("bypass-link")).thenReturn(otp);
 
             MockHttpServletRequest request = new MockHttpServletRequest("POST", "/otp-access");
-            String view = controller.auth("bypass-link", "", new ConcurrentModel(), new RedirectAttributesModelMap(), request);
+            String view = controller.auth("bypass-link", "ignored", new ConcurrentModel(), new RedirectAttributesModelMap(), request);
 
             assertEquals("redirect:/otp-access/first/bypass-link", view);
             assertNull(request.getSession(false));
-            verify(otpService).checkOtp("bypass-link", "");
-        }
-
-        @Test
-        void otpEmailFallbackShouldSendPinWithoutPhoneAndAcceptValidPin() throws Exception {
-            GlobalProperties properties = new GlobalProperties();
-            properties.setSmsRequired(false);
-            OtpService otpService = mock(OtpService.class);
-            MailService mailService = mock(MailService.class);
-            OtpAccessController controller = new OtpAccessController(properties, otpService,
-                    mock(SignBookService.class), mock(UserService.class), List.of(), null, null,
-                    new SmsProperties(), mailService, otpMessages());
-            Otp otp = otp("email-link", false, 0, 81L);
-            otp.getUser().setEmail("recipient@example.org");
-            when(otpService.getAndCheckOtpFromDatabase("email-link")).thenReturn(otp);
-            when(otpService.generateOtpPassword("email-link", null)).thenReturn("123456");
-
-            assertEquals(200, controller.phone("email-link", "").getStatusCode().value());
-            verify(mailService).sendMailCode("recipient@example.org", "123456");
-            verify(otpService).setSmsSended("email-link");
-            when(otpService.checkOtp("email-link", "123456")).thenReturn(true);
-            MockHttpServletRequest request = new MockHttpServletRequest();
-            assertEquals("redirect:/otp/signrequests/signbook-redirect/81",
-                    controller.auth("email-link", "123456", new ConcurrentModel(), new RedirectAttributesModelMap(), request));
-            assertOtpAuthenticationStoredInSession(request);
+            verify(otpService).checkOtp("bypass-link", "ignored");
         }
 
         @Test
@@ -596,14 +511,11 @@ class GlobalSecurityAttackSurfaceTest {
                     mock(UserService.class),
                     List.of(),
                     null,
-                    null,
-                    new SmsProperties(),
-                    mock(MailService.class),
                     otpMessages()
             );
 
             MockHttpServletRequest request = new MockHttpServletRequest();
-            var session = request.getSession(true);
+            HttpSession session = request.getSession(true);
             assertNotNull(session);
             session.setAttribute("errorMsg", "otp-session-error");
             ConcurrentModel model = new ConcurrentModel();
@@ -624,9 +536,6 @@ class GlobalSecurityAttackSurfaceTest {
                     mock(UserService.class),
                     List.of(),
                     null,
-                    null,
-                    new SmsProperties(),
-                    mock(MailService.class),
                     otpMessages()
             );
 
@@ -649,9 +558,6 @@ class GlobalSecurityAttackSurfaceTest {
                     mock(UserService.class),
                     List.of(),
                     null,
-                    null,
-                    new SmsProperties(),
-                    mock(MailService.class),
                     otpMessages()
             );
 
@@ -671,10 +577,6 @@ class GlobalSecurityAttackSurfaceTest {
         @Test
         void otpPhoneShouldRejectAlreadyAssignedNumber() throws Exception {
             GlobalProperties globalProperties = new GlobalProperties();
-            SmsProperties smsProperties = new SmsProperties();
-            smsProperties.setServiceName("SMSU");
-            smsProperties.setEnableSms(true);
-            globalProperties.setSmsRequired(true);
             OtpService otpService = mock(OtpService.class);
             SignBookService signBookService = mock(SignBookService.class);
             UserService userService = mock(UserService.class);
@@ -685,10 +587,7 @@ class GlobalSecurityAttackSurfaceTest {
                     signBookService,
                     userService,
                     List.of(),
-                    mock(SmsService.class),
                     null,
-                    smsProperties,
-                    mock(MailService.class),
                     otpMessages()
             );
 
@@ -696,29 +595,33 @@ class GlobalSecurityAttackSurfaceTest {
             User anotherUser = new User();
             anotherUser.setEppn("other@example.org");
             when(otpService.getAndCheckOtpFromDatabase("phone-link")).thenReturn(otp);
-            when(userService.getUserByPhone("0601010101")).thenReturn(anotherUser);
+            when(otpService.isSmsRequired(otp)).thenReturn(true);
+            when(userService.getUserByPhone("+33601010101")).thenReturn(anotherUser);
 
-            ResponseEntity<?> response = controller.phone("phone-link", "0601010101");
+            ResponseEntity<?> response = controller.phone("phone-link", "+33601010101");
 
-            assertEquals(500, response.getStatusCode().value());
+            assertEquals(400, response.getStatusCode().value());
             assertNotNull(response.getBody());
-            assertTrue(response.getBody().toString().contains("Numéro de mobile déjà attribué"));
+            assertEquals(otpMessages().getMessage("otp.pin.phoneAssigned", null, org.springframework.context.i18n.LocaleContextHolder.getLocale()), response.getBody());
         }
     }
 
     @Nested
     class PublicControllerTests {
 
+        @RegisterExtension
+        final ExpectedErrorLogsExtension expectedLogs = new ExpectedErrorLogsExtension(PublicController.class);
+
         @Test
-        void publicControlEndpointShouldRevealAuditTrailAndLogsWithoutAuthenticationWhenTokenIsKnown() throws Exception {
+        void publicControlEndpointShouldHideDetailsUntilUploadedHashMatches() throws Exception {
             LogService logService = mock(LogService.class);
             SignRequestService signRequestService = mock(SignRequestService.class);
             AuditTrailService auditTrailService = mock(AuditTrailService.class);
             FileService fileService = mock(FileService.class);
             UserService userService = mock(UserService.class);
-            var xsltService = mock(org.esupportail.esupsignature.dss.service.XSLTService.class);
+            XSLTService xsltService = mock(org.esupportail.esupsignature.dss.service.XSLTService.class);
             PreAuthorizeService preAuthorizeService = mock(PreAuthorizeService.class);
-            ValidationService validationService = mock(ValidationService.class);
+            DssSignatureValidationService validationService = mock(DssSignatureValidationService.class);
             SignService signService = mock(SignService.class);
             MobileSignTokenService mobileSignTokenService = mock(MobileSignTokenService.class);
             GlobalProperties globalProperties = mock(GlobalProperties.class);
@@ -738,8 +641,11 @@ class GlobalSecurityAttackSurfaceTest {
             String view = controller.controlToken("known-public-token", model);
 
             assertEquals("public/control", view);
-            assertSame(auditTrail, model.getAttribute("auditTrail"));
-            assertSame(logs, model.getAttribute("logs"));
+            assertNull(model.getAttribute("auditTrail"));
+            assertNull(model.getAttribute("logs"));
+            assertNull(model.getAttribute("size"));
+            assertNull(model.getAttribute("validationSignatures"));
+            verifyNoInteractions(logService, signRequestService, validationService);
             assertEquals(Boolean.FALSE, model.getAttribute("auditTrailChecked"));
         }
 
@@ -750,9 +656,9 @@ class GlobalSecurityAttackSurfaceTest {
             AuditTrailService auditTrailService = mock(AuditTrailService.class);
             FileService fileService = mock(FileService.class);
             UserService userService = mock(UserService.class);
-            var xsltService = mock(org.esupportail.esupsignature.dss.service.XSLTService.class);
+            XSLTService xsltService = mock(org.esupportail.esupsignature.dss.service.XSLTService.class);
             PreAuthorizeService preAuthorizeService = mock(PreAuthorizeService.class);
-            ValidationService validationService = mock(ValidationService.class);
+            DssSignatureValidationService validationService = mock(DssSignatureValidationService.class);
             SignService signService = mock(SignService.class);
             MobileSignTokenService mobileSignTokenService = mock(MobileSignTokenService.class);
             GlobalProperties globalProperties = mock(GlobalProperties.class);
@@ -768,15 +674,15 @@ class GlobalSecurityAttackSurfaceTest {
         }
 
         @Test
-        void publicControlEndpointShouldExposeViewAccessForAuthenticatedKnownUser() throws Exception {
+        void publicControlEndpointShouldNotBypassHashVerificationForAuthenticatedKnownUser() throws Exception {
             LogService logService = mock(LogService.class);
             SignRequestService signRequestService = mock(SignRequestService.class);
             AuditTrailService auditTrailService = mock(AuditTrailService.class);
             FileService fileService = mock(FileService.class);
             UserService userService = mock(UserService.class);
-            var xsltService = mock(org.esupportail.esupsignature.dss.service.XSLTService.class);
+            XSLTService xsltService = mock(org.esupportail.esupsignature.dss.service.XSLTService.class);
             PreAuthorizeService preAuthorizeService = mock(PreAuthorizeService.class);
-            ValidationService validationService = mock(ValidationService.class);
+            DssSignatureValidationService validationService = mock(DssSignatureValidationService.class);
             SignService signService = mock(SignService.class);
 
             MobileSignTokenService mobileSignTokenService = mock(MobileSignTokenService.class);
@@ -806,8 +712,12 @@ class GlobalSecurityAttackSurfaceTest {
             String view = controller.controlToken("known-token", model);
 
             assertEquals("public/control", view);
-            assertEquals(Boolean.TRUE, model.getAttribute("auditTrailChecked"));
-            assertEquals(Boolean.TRUE, model.getAttribute("viewAccess"));
+            assertEquals(Boolean.FALSE, model.getAttribute("auditTrailChecked"));
+            assertNull(model.getAttribute("viewAccess"));
+            assertNull(model.getAttribute("signRequest"));
+            assertNull(model.getAttribute("auditTrail"));
+            assertNull(model.getAttribute("logs"));
+            verifyNoInteractions(logService, signRequestService, userService, preAuthorizeService, validationService);
         }
 
         @Test
@@ -817,9 +727,9 @@ class GlobalSecurityAttackSurfaceTest {
             AuditTrailService auditTrailService = mock(AuditTrailService.class);
             FileService fileService = mock(FileService.class);
             UserService userService = mock(UserService.class);
-            var xsltService = mock(org.esupportail.esupsignature.dss.service.XSLTService.class);
+            XSLTService xsltService = mock(org.esupportail.esupsignature.dss.service.XSLTService.class);
             PreAuthorizeService preAuthorizeService = mock(PreAuthorizeService.class);
-            ValidationService validationService = mock(ValidationService.class);
+            DssSignatureValidationService validationService = mock(DssSignatureValidationService.class);
             SignService signService = mock(SignService.class);
 
             MobileSignTokenService mobileSignTokenService = mock(MobileSignTokenService.class);
@@ -836,19 +746,19 @@ class GlobalSecurityAttackSurfaceTest {
 
             assertEquals("public/control", view);
             assertEquals(Boolean.TRUE, model.getAttribute("error"));
-            verify(validationService, never()).validate(any(), eq(null));
+            verifyNoInteractions(validationService, logService, signRequestService);
         }
 
         @Test
-        void publicCheckFileShouldValidateAnonymousUploadWhenTokenIsNullString() throws Exception {
+        void publicCheckFileShouldHideDetailsForUnrecognizedAnonymousUpload() throws Exception {
             LogService logService = mock(LogService.class);
             SignRequestService signRequestService = mock(SignRequestService.class);
             AuditTrailService auditTrailService = mock(AuditTrailService.class);
             FileService fileService = mock(FileService.class);
             UserService userService = mock(UserService.class);
-            var xsltService = mock(org.esupportail.esupsignature.dss.service.XSLTService.class);
+            XSLTService xsltService = mock(org.esupportail.esupsignature.dss.service.XSLTService.class);
             PreAuthorizeService preAuthorizeService = mock(PreAuthorizeService.class);
-            ValidationService validationService = mock(ValidationService.class);
+            DssSignatureValidationService validationService = mock(DssSignatureValidationService.class);
             SignService signService = mock(SignService.class);
 
             MobileSignTokenService mobileSignTokenService = mock(MobileSignTokenService.class);
@@ -865,7 +775,7 @@ class GlobalSecurityAttackSurfaceTest {
 
             assertEquals("public/control", view);
             assertEquals(Boolean.TRUE, model.getAttribute("error"));
-            verify(validationService).validate(any(), eq(null));
+            verifyNoInteractions(validationService, logService, signRequestService);
         }
 
         @Test
@@ -875,9 +785,9 @@ class GlobalSecurityAttackSurfaceTest {
             AuditTrailService auditTrailService = mock(AuditTrailService.class);
             FileService fileService = mock(FileService.class);
             UserService userService = mock(UserService.class);
-            var xsltService = mock(org.esupportail.esupsignature.dss.service.XSLTService.class);
+            XSLTService xsltService = mock(org.esupportail.esupsignature.dss.service.XSLTService.class);
             PreAuthorizeService preAuthorizeService = mock(PreAuthorizeService.class);
-            ValidationService validationService = mock(ValidationService.class);
+            DssSignatureValidationService validationService = mock(DssSignatureValidationService.class);
             SignService signService = mock(SignService.class);
             MobileSignTokenService mobileSignTokenService = mock(MobileSignTokenService.class);
             GlobalProperties globalProperties = mock(GlobalProperties.class);
@@ -909,9 +819,9 @@ class GlobalSecurityAttackSurfaceTest {
             AuditTrailService auditTrailService = mock(AuditTrailService.class);
             FileService fileService = mock(FileService.class);
             UserService userService = mock(UserService.class);
-            var xsltService = mock(org.esupportail.esupsignature.dss.service.XSLTService.class);
+            XSLTService xsltService = mock(org.esupportail.esupsignature.dss.service.XSLTService.class);
             PreAuthorizeService preAuthorizeService = mock(PreAuthorizeService.class);
-            ValidationService validationService = mock(ValidationService.class);
+            DssSignatureValidationService validationService = mock(DssSignatureValidationService.class);
             SignService signService = mock(SignService.class);
             MobileSignTokenService mobileSignTokenService = mock(MobileSignTokenService.class);
             GlobalProperties globalProperties = mock(GlobalProperties.class);
@@ -929,6 +839,7 @@ class GlobalSecurityAttackSurfaceTest {
             assertEquals(200, response.getStatusCode().value());
             assertNotNull(response.getBody());
             assertEquals(Boolean.TRUE, response.getBody().get("previewAvailable"));
+            assertTrue(response.getHeaders().getCacheControl().contains("no-store"));
         }
 
         @Test
@@ -938,9 +849,9 @@ class GlobalSecurityAttackSurfaceTest {
             AuditTrailService auditTrailService = mock(AuditTrailService.class);
             FileService fileService = mock(FileService.class);
             UserService userService = mock(UserService.class);
-            var xsltService = mock(org.esupportail.esupsignature.dss.service.XSLTService.class);
+            XSLTService xsltService = mock(org.esupportail.esupsignature.dss.service.XSLTService.class);
             PreAuthorizeService preAuthorizeService = mock(PreAuthorizeService.class);
-            ValidationService validationService = mock(ValidationService.class);
+            DssSignatureValidationService validationService = mock(DssSignatureValidationService.class);
             SignService signService = mock(SignService.class);
             MobileSignTokenService mobileSignTokenService = mock(MobileSignTokenService.class);
             GlobalProperties globalProperties = mock(GlobalProperties.class);
@@ -948,6 +859,8 @@ class GlobalSecurityAttackSurfaceTest {
             PublicController controller = publicController(logService, globalProperties, signRequestService, auditTrailService, fileService, userService, xsltService, preAuthorizeService, validationService, signService, mobileSignTokenService);
 
             when(mobileSignTokenService.getPendingSignaturePreview("mobile-token")).thenReturn("data:image/png;base64,abc123");
+            when(mobileSignTokenService.getPendingSignaturePreviewSource("mobile-token"))
+                    .thenReturn(MobileSignTokenService.SIGNATURE_SOURCE_PHOTO);
 
             ResponseEntity<Map<String, Object>> response = controller.getSignaturePreview("mobile-token");
 
@@ -955,6 +868,8 @@ class GlobalSecurityAttackSurfaceTest {
             assertNotNull(response.getBody());
             assertEquals(Boolean.TRUE, response.getBody().get("success"));
             assertEquals("data:image/png;base64,abc123", response.getBody().get("signImageBase64"));
+            assertEquals(MobileSignTokenService.SIGNATURE_SOURCE_PHOTO, response.getBody().get("signatureSource"));
+            assertTrue(response.getHeaders().getCacheControl().contains("no-store"));
         }
 
         @Test
@@ -975,9 +890,9 @@ class GlobalSecurityAttackSurfaceTest {
             AuditTrailService auditTrailService = mock(AuditTrailService.class);
             FileService fileService = mock(FileService.class);
             UserService userService = mock(UserService.class);
-            var xsltService = mock(org.esupportail.esupsignature.dss.service.XSLTService.class);
+            XSLTService xsltService = mock(org.esupportail.esupsignature.dss.service.XSLTService.class);
             PreAuthorizeService preAuthorizeService = mock(PreAuthorizeService.class);
-            ValidationService validationService = mock(ValidationService.class);
+            DssSignatureValidationService validationService = mock(DssSignatureValidationService.class);
             SignService signService = mock(SignService.class);
             MobileSignTokenService mobileSignTokenService = mock(MobileSignTokenService.class);
             GlobalProperties globalProperties = mock(GlobalProperties.class);
@@ -1017,13 +932,14 @@ class GlobalSecurityAttackSurfaceTest {
             scriptSrc.add("'self'");
             scriptSrc.add("blob:");
             scriptSrc.add("'wasm-unsafe-eval'");
+            scriptSrc.add("'report-sample'");
             Set<String> connectSrc = new LinkedHashSet<>();
             connectSrc.add("'self'");
             connectSrc.add("blob:");
             Set<String> formAction = new LinkedHashSet<>();
             formAction.add("'self'");
 
-            var addHttpSrcOrigin = WebSecurityConfig.class.getDeclaredMethod(
+            Method addHttpSrcOrigin = WebSecurityConfig.class.getDeclaredMethod(
                     "addHttpSrcOrigin",
                     Set.class,
                     String.class,
@@ -1034,7 +950,7 @@ class GlobalSecurityAttackSurfaceTest {
             addHttpSrcOrigin.invoke(config, scriptSrc, "http://localhost:9795", "test", "script-src");
             addHttpSrcOrigin.invoke(config, connectSrc, "http://localhost:9795", "test", "connect-src");
 
-            var buildCspPolicy = WebSecurityConfig.class.getDeclaredMethod(
+            Method buildCspPolicy = WebSecurityConfig.class.getDeclaredMethod(
                     "buildCspPolicy",
                     Set.class,
                     Set.class,
@@ -1044,9 +960,11 @@ class GlobalSecurityAttackSurfaceTest {
             buildCspPolicy.setAccessible(true);
             String policy = (String) buildCspPolicy.invoke(config, scriptSrc, connectSrc, formAction, false);
 
-            assertTrue(policy.contains("script-src 'self' blob: 'wasm-unsafe-eval' http://localhost:9795 http://127.0.0.1:9795"));
+            assertTrue(policy.contains("script-src 'self' blob: 'wasm-unsafe-eval' 'report-sample' http://localhost:9795 http://127.0.0.1:9795"));
             assertTrue(policy.contains("connect-src 'self' blob: http://localhost:9795 http://127.0.0.1:9795"));
             assertFalse(policy.contains("script-src 'self' 'unsafe-inline'"));
+            assertTrue(policy.contains("frame-src 'self' blob: https://www.youtube-nocookie.com https://player.vimeo.com"));
+            assertTrue(policy.contains("img-src 'self' data: blob: https:"));
         }
 
         @Test
@@ -1078,6 +996,9 @@ class GlobalSecurityAttackSurfaceTest {
 
     @Nested
     class BearerTokenResolverTests {
+
+        @RegisterExtension
+        final ExpectedErrorLogsExtension expectedLogs = new ExpectedErrorLogsExtension(WebSecurityConfig.class);
 
         @Test
         void bearerTokenResolverShouldReadAuthorizationHeaderFirst() {
@@ -1170,18 +1091,18 @@ class GlobalSecurityAttackSurfaceTest {
         void wsControllerAdviceShouldExtractApiKeyFromCustomHeader() {
             WsControllerAdvice advice = new WsControllerAdvice(null);
             MockHttpServletRequest request = new MockHttpServletRequest();
-            request.addHeader("x-apikey", "api-token");
+            request.addHeader("X-Api-Key", "api-token");
 
             assertEquals("api-token", advice.getXApiKey(request));
         }
 
         @Test
-        void wsControllerAdviceShouldFallbackToRequestParameter() {
+        void wsControllerAdviceShouldIgnoreRequestParameters() {
             WsControllerAdvice advice = new WsControllerAdvice(null);
             MockHttpServletRequest request = new MockHttpServletRequest();
             request.setParameter("XApiKey", "query-token");
 
-            assertEquals("query-token", advice.getXApiKey(request));
+            assertNull(advice.getXApiKey(request));
         }
 
         @Test
@@ -1237,7 +1158,7 @@ class GlobalSecurityAttackSurfaceTest {
                 System.out.println("[test] Using config resource: " + configResource);
             }
             yaml.setResources(configResource);
-            var properties = yaml.getObject();
+            Properties properties = yaml.getObject();
 
             assertNotNull(properties, "Impossible de charger les propriétés : le fichier 'application.yml' est introuvable ou mal formé.");
             assertEquals("*", properties.getProperty("management.endpoints.web.exposure.include"),
@@ -1256,7 +1177,7 @@ class GlobalSecurityAttackSurfaceTest {
         void testConfigurationShouldRestrictWsEndpointsToSpecificIpAllowlist() {
             YamlPropertiesFactoryBean yaml = new YamlPropertiesFactoryBean();
             yaml.setResources(new ClassPathResource("application-test.yml"));
-            var properties = yaml.getObject();
+            Properties properties = yaml.getObject();
             assertNotNull(properties);
             assertRestrictedIpAllowlist(properties, "security.web.ws-access-authorize-ips");
             assertNull(properties.getProperty("security.web.actuators-access-authorize-ips"));
@@ -1293,7 +1214,7 @@ class GlobalSecurityAttackSurfaceTest {
 
     private WsAccessTokenService wsAccessTokenService(WsAccessTokenRepository repository) {
         SignRequestService signRequestService = mock(SignRequestService.class);
-        var workflowService = mock(org.esupportail.esupsignature.service.WorkflowService.class);
+        WorkflowService workflowService = mock(org.esupportail.esupsignature.service.WorkflowService.class);
         UserService userService = mock(UserService.class);
         return new WsAccessTokenService(repository, signRequestService, workflowService, userService);
     }
@@ -1301,7 +1222,7 @@ class GlobalSecurityAttackSurfaceTest {
     private PublicController publicController(LogService logService, GlobalProperties globalProperties, SignRequestService signRequestService, AuditTrailService auditTrailService,
                                               FileService fileService, UserService userService,
                                               org.esupportail.esupsignature.dss.service.XSLTService xsltService,
-                                              PreAuthorizeService preAuthorizeService, ValidationService validationService,
+                                              PreAuthorizeService preAuthorizeService, DssSignatureValidationService validationService,
                                               SignService signService, MobileSignTokenService mobileSignTokenService) {
         return new PublicController(
                 null,
@@ -1311,16 +1232,19 @@ class GlobalSecurityAttackSurfaceTest {
                 auditTrailService,
                 fileService,
                 userService,
-                xsltService,
                 preAuthorizeService,
-                validationService,
-                signService,
+                new org.esupportail.esupsignature.service.validation.DocumentValidationService(validationService,
+                        mock(org.esupportail.esupsignature.service.validation.SimpleSignatureValidationService.class),
+                        mock(org.esupportail.esupsignature.service.utils.pdf.PdfService.class)),
                 mobileSignTokenService
         );
     }
 
     @Nested
     class OAuth2FailureHandlerTests {
+
+        @RegisterExtension
+        final ExpectedErrorLogsExtension expectedLogs = new ExpectedErrorLogsExtension(OAuth2FailureHandler.class);
 
         @Test
         void accessDeniedShouldRedirectToOtpEntryPointWhenFailureRedirectIsStored() throws Exception {
@@ -1348,20 +1272,16 @@ class GlobalSecurityAttackSurfaceTest {
             request.setParameter("state", "state-123");
             MockHttpServletResponse response = new MockHttpServletResponse();
 
-            handler.onAuthenticationFailure(request, response, new AuthenticationServiceException("provider failure"));
+            AuthenticationServiceException expectedException = new AuthenticationServiceException(
+                    "[EXPECTED TEST ERROR - no action required] Simulated OAuth2 provider failure");
+            expectedException.setStackTrace(new StackTraceElement[0]);
+            handler.onAuthenticationFailure(request, response, expectedException);
 
             assertNotNull(response.getRedirectedUrl());
             assertTrue(response.getRedirectedUrl().startsWith("/otp-access/oauth2?"));
             assertTrue(response.getRedirectedUrl().contains("error=server_error"));
             assertTrue(response.getRedirectedUrl().contains("state=state-123"));
         }
-    }
-
-    private ResourceBundleMessageSource otpMessages() {
-        ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
-        messages.setBasename("i18n/messages");
-        messages.setDefaultEncoding("UTF-8");
-        return messages;
     }
 
     private Otp otp(String urlId, boolean forceSms, int tries, long signBookId) {
@@ -1385,7 +1305,7 @@ class GlobalSecurityAttackSurfaceTest {
     }
 
     private void assertOtpAuthenticationStoredInSession(MockHttpServletRequest request) {
-        var session = request.getSession(false);
+        HttpSession session = request.getSession(false);
         assertNotNull(session);
         SecurityContext sessionContext = (SecurityContext) session.getAttribute(SPRING_SECURITY_CONTEXT_KEY);
         assertNotNull(sessionContext);

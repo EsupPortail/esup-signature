@@ -1,149 +1,182 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" lang="fr">
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
 <!--/*@thymesVar id="showSignRequest" type="org.esupportail.esupsignature.dto.page.user.signrequest.ShowSignRequestDto"*/-->
 <!--/*@thymesVar id="signRequestFull" type="org.esupportail.esupsignature.dto.page.user.signrequest.SignRequestFullDto"*/-->
 <!--/*@thymesVar id="signRequestLight" type="org.esupportail.esupsignature.dto.page.user.signrequest.ShowSignRequestDto.SignRequestLightDto"*/-->
-<div id="workspace" tabindex="1" th:fragment="workspace" th:if="${showSignRequest.toSignDocumentContentType == 'application/pdf'}" class="alert rounded-bottom-0 light border-0 justify-content-center" th:classappend="(${signRequestFull.nbSignRequests > 1} ? 'es-workspace-sign' : 'es-workspace-pdf workspace-margin-top') + ' ' + (${signRequestFull.signable && signRequestLight.status != T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).signed}? '' : '')">
-    <div id="pdf-progress-bar" class="es-pdf-progress-overlay" aria-live="polite" aria-atomic="true">
+<div id="es-id-workspace-pdf" th:fragment="workspace" th:if="${showSignRequest.toSignDocumentContentType == 'application/pdf'}" class="alert rounded-bottom-0 light border-0 flex-column align-items-center" th:classappend="(${signRequestFull.nbSignRequests > 1} ? 'es-workspace-sign' : 'es-workspace-pdf workspace-margin-top') + ' ' + (${signRequestFull.signable && signRequestLight.status != T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).signed}? '' : '')">
+    <span id="es-id-add-sign-keyboard-help" class="visually-hidden" th:text="#{signatureKeyboard.addHelp}"></span>
+    <span id="es-id-document-keyboard-help" class="visually-hidden" th:text="#{signatureKeyboard.documentHelp}"></span>
+    <span id="es-id-placement-keyboard-label" class="visually-hidden" th:text="#{signatureKeyboard.placementLabel}"></span>
+    <span id="es-id-placement-keyboard-help" class="visually-hidden" th:text="#{signatureKeyboard.placementHelp}"></span>
+    <span id="es-id-sign-keyboard-status" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true" th:attr="data-slot=#{signatureKeyboard.slotPlaced},data-last-page=#{signatureKeyboard.lastPagePlaced}"></span>
+    <div id="es-id-pdf-progress-bar" class="es-pdf-progress-overlay" th:classappend="${showSignRequest.signBookLight.archiveStatus != T(org.esupportail.esupsignature.entity.enums.ArchiveStatus).cleaned} ? ' es-progress-visible'" aria-hidden="true">
         <div class="es-pdf-progress-card">
             <div class="progress">
-                <div class="progress-bar bg-dark" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
-                <span class="progress-label">Chargement du document…</span>
+                <div class="progress-bar bg-dark" role="progressbar" aria-labelledby="es-id-pdf-progress-label" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+                <span id="es-id-pdf-progress-label" class="es-progress-label" th:text="#{filepond.preview.loading}"></span>
             </div>
         </div>
     </div>
-    <form id="signForm" th:action="''">
-        <input id="checkDataSubmit" type="submit" style="display: none;"/>
-        <div tabindex="0" id="pdf">
-            <th:block th:each="comment : ${signRequestFull.comments}">
-                <div class="circle"
-                     th:id="'inDocComment_' + ${comment.id}"
-                     th:onmouseover="'$(\'#annotation_' + ${comment.id} + '\').addClass(\'circle-border\');'"
-                     th:onmouseout="'$(\'#annotation_' + ${comment.id} + '\').removeClass(\'circle-border\');'"
-                     th:title="${comment.text}"
-                     th:es-comment-text="${comment.text}"
-                     th:es-comment-title="${comment.createBy.firstname + ' ' + comment.createBy.name + ' ' + #dates.format(comment.createDate, 'dd/MM/yyyy HH:mm')}"
-                     th:es-comment-delete="${signRequestFull.commentDeleteAllowed || (authUserEppn != null && comment.createBy != null && comment.createBy.eppn == authUserEppn && (#strings.equals(signRequestFull.status, 'draft') || #strings.equals(signRequestFull.status, 'pending')))}">
-                    <i class="fi fi-sr-comment" style="font-size: 30px; color: var(--bs-warning)"></i>
+    <span id="es-id-pdf-loading-status" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true" th:attr="data-loading=#{filepond.preview.loading},data-complete=#{pdf.loading.complete},data-page=#{pdf.loading.page},data-error=#{pdf.loading.error}"></span>
+    <form id="es-id-sign-form" th:action="''">
+        <input id="es-id-check-data-submit" type="submit" style="display: none;"/>
+        <div id="es-id-pdf">
+            <div id="es-id-comment-div" th:fragment="annotation-editor" class="es-postit bg-body border rounded-4 shadow-lg overflow-hidden" role="region" aria-labelledby="es-id-comment-title">
+                <input id="es-id-submit-postit" name="submitPostit" type="submit" class="d-none"/>
+                <input id="es-id-comment-pos-x" name="commentPosX" type="hidden"/>
+                <input id="es-id-comment-pos-y" name="commentPosY" type="hidden"/>
+                <input id="es-id-comment-page-number" name="commentPageNumber" type="hidden"/>
+                <div id="es-id-comment-header" class="d-flex align-items-center gap-2 px-3 py-2 text-white">
+                    <i class="fi fi-rr-comments d-flex flex-shrink-0" aria-hidden="true"></i>
+                    <label id="es-id-comment-title" for="es-id-postit-comment" class="small fw-semibold flex-grow-1 mb-0" th:text="#{documentMessages.type.annotation}"></label>
+                    <button id="es-id-hide-comment-button" type="button" class="btn-close btn-close-white flex-shrink-0" th:title="#{common.action.cancel}" th:aria-label="#{common.action.cancel}"></button>
                 </div>
-            </th:block>
-            <!-- inDocSpot_ removed: signSpace_ is now the single front representation for slots -->
+                <div id="es-id-comment-compose" class="d-flex align-items-end gap-2 p-2">
+                    <textarea id="es-id-postit-comment" name="comment" class="form-control form-control-sm rounded-4 px-3 py-2" rows="3" th:placeholder="#{documentMessages.placeholder}" required></textarea>
+                    <button id="es-id-save-comment-button" type="button" class="btn btn-success rounded-circle flex-shrink-0 d-flex align-items-center justify-content-center p-0" th:title="#{documentMessages.send}" th:aria-label="#{documentMessages.send}">
+                        <i class="fi fi-rr-paper-plane d-flex lh-1" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </div>
+            <!-- inDocSpot_ removed: es-id-sign-space_ is now the single front representation for slots -->
         </div>
     </form>
-    <div id="crossTools_x" class="badge bg-light position-absolute cross-tools d-none">
-        <div id="defaultTools_x" class="">
-            <button type="button" id="signDrop_x"
+    <a id="es-id-document-signature-link" href="#es-id-add-sign-button"
+       th:href="${currentUri + '#es-id-add-sign-button'}"
+       th:if="${signRequestFull.signable && signRequestFull.currentSignType != T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa && !(signRequestLight.status != null && signRequestLight.status.isRefusedOrExpired()) && !(showSignRequest.signBookLight.status != null && showSignRequest.signBookLight.status.isRefusedOrExpired())}"
+       class="visually-hidden" th:text="#{signatureKeyboard.continueToSignature}"></a>
+    <th:block th:replace="~{user/signrequests/cards/messages :: annotation-form}" />
+    <div id="es-id-cross-tools_x" class="badge bg-light position-absolute es-cross-tools d-none">
+        <div id="es-id-default-tools_x" class="">
+            <button id="es-id-sign-drop_x" type="button"
                     title="Supprimer la signature"
                     class="btn btn-sm btn-light"
                     style="z-index: 3;">
                 <i class="fi fi-rr-trash"></i>
             </button>
-            <button id="canvasBtn_x" type='button' class="btn btn-sm btn-light" title='Dessiner ma signature'>
-                <i class="fi fi-rr-drawer-alt"></i>
+            <button id="es-id-sign-duplicate_x" type="button" class="btn btn-sm btn-light"
+                    th:title="#{signrequest.placement.duplicate}" th:aria-label="#{signrequest.placement.duplicate}">
+                <i class="fi fi-rr-clone"></i>
             </button>
-            <button type="button" id="textReduce_x"
+            <button id="es-id-canvas-btn_x" type='button' class="btn btn-sm btn-light" title='Dessiner ma signature'>
+                <i class="fi fi-rr-pen-swirl"></i>
+            </button>
+            <button id="es-id-text-reduce_x" type="button"
                     title="Agrandir le text"
                     class="btn btn-sm btn-light"
                     style="z-index: 3; display: none">
                 <b style="font-size: 11px;">A</b>
             </button>
-            <button type="button" id="textGrow_x"
+            <button id="es-id-text-grow_x" type="button"
                     title="Reduire le text"
                     class="btn btn-sm btn-light"
                     style="z-index: 3; display: none">
                 <b style="font-size: 15px;">A</b>
             </button>
-            <button type="button" id="signUndo_x"
+            <span id="es-id-vector-thickness-controls_x" class="d-none align-items-center gap-1">
+                <span id="es-id-vector-thickness-buttons_x" class="btn-group btn-group-sm flex-shrink-0"
+                      role="group" th:aria-label="#{signrequest.annotation.thickness}">
+                    <button id="es-id-vector-thinner_x" type="button" class="btn btn-light"
+                            th:title="#{signrequest.annotation.thinner}" th:aria-label="#{signrequest.annotation.thinner}">
+                        <i class="fi fi-rr-minus" aria-hidden="true"></i>
+                    </button>
+                    <button id="es-id-vector-thicker_x" type="button" class="btn btn-light"
+                            th:title="#{signrequest.annotation.thicker}" th:aria-label="#{signrequest.annotation.thicker}">
+                        <i class="fi fi-rr-plus" aria-hidden="true"></i>
+                    </button>
+                </span>
+            </span>
+            <button id="es-id-sign-undo_x" type="button"
                     class="btn btn-sm btn-light d-none"
                     style="z-index: 3;">
                 <i class="fi fi-rr-refresh"></i>
             </button>
-            <button type="button" id="signPrevImage_x"
-                    title="Signature précédente"
+            <button id="es-id-sign-prev-image_x" type="button"
+                    th:title="#{userSettings.previousSignature}"
                     class="btn btn-sm btn-light"
                     style="z-index: 3;">
                 <i class="fi fi-rr-left"></i>
             </button>
-            <button type="button" id="signNextImage_x"
-                    title="Signature suivante"
+            <button id="es-id-sign-next-image_x" type="button"
+                    th:title="#{userSettings.nextSignature}"
                     class="btn btn-sm btn-light"
                     style="z-index: 3;">
                 <i class="fi fi-rr-right"></i>
             </button>
-            <button type="button" id="mobileCanvasBtn_x" class="btn btn-sm btn-light" title="Dessiner ma signature">
+            <button id="es-id-mobile-canvas-btn_x" type="button" class="btn btn-sm btn-light" th:title="#{signRequestTools.editAppearance}" th:aria-label="#{signRequestTools.editAppearance}">
                 <i class="fi fi-rr-pen-swirl"></i>
             </button>
-            <button type="button" id="eraseCanvasBtn_x" class="btn btn-sm btn-light d-none" title="Effacer la signature dessinée">
+            <button id="es-id-erase-canvas-btn_x" type="button" class="btn btn-sm btn-light d-none" title="Effacer la signature dessinée">
                 <i class="fi fi-rr-eraser"></i>
             </button>
-            <button type="button" id="displayMoreTools_x"
+            <button id="es-id-display-more-tools_x" type="button"
                     title="Plus d'outils"
                     class="btn btn-sm btn-light"
                     style="z-index: 3;">
                 <i class="fi fi-rr-menu-dots-vertical"></i>
             </button>
         </div>
-        <div id="extraTools_x" class="alert p-2 opacity-100 bg-light border-secondary-subtle extra-tools d-flex flex-column d-none text-start gap-1 js-stop-propagation">
-            <input id="signColorPicker_x" value='#000000' class="d-none"/>
-            <button th:if="${#authorization.expression('!hasRole(''ROLE_OTP'')')}" type="button" id="watermark_x"
-                    title="Filigrane"
+        <div id="es-id-extra-tools_x" class="alert p-2 opacity-100 bg-light border-secondary-subtle es-extra-tools d-flex flex-column d-none text-start gap-1 js-stop-propagation">
+            <input id="es-id-sign-color-picker_x" value='#000000' class="d-none"/>
+            <button id="es-id-watermark_x" th:if="${#authorization.expression('!hasRole(''ROLE_OTP'')')}" type="button"
+                    th:title="#{userSettings.watermark}"
                     class="btn btn-sm btn-light text-start"
                     style="z-index: 3;">
                 <i class="fi fi-rr-background"></i> Filigrane
             </button>
             <hr th:if="${#authorization.expression('!hasRole(''ROLE_OTP'')')}" style="margin: 1px;">
-            <button th:if="${#authorization.expression('!hasRole(''ROLE_OTP'')')}" type="button" id="signExtra_x"
+            <button id="es-id-sign-extra_x" th:if="${#authorization.expression('!hasRole(''ROLE_OTP'')')}" type="button"
                     title="Ajouter les informations complémentaires (nom, date et heure...)"
                     class="btn btn-sm btn-light text-start d-none"
                     style="z-index: 3;">
                 <i class="fi fi-rr-receipt"></i> Textes complémentaires
             </button>
-            <button type="button" id="extraType_x"
+            <button id="es-id-extra-type_x" type="button"
                     title="Afficher/Masquer le type de signature"
                     class="btn btn-sm btn-light text-start"
                     style="z-index: 3;">
                 <i class="fi fi-rr-shield-plus"></i> Type de signature
             </button>
-            <button type="button" id="extraName_x"
+            <button id="es-id-extra-name_x" type="button"
                     title="Afficher/Masquer le nom"
                     class="btn btn-sm btn-light text-start"
                     style="z-index: 3;">
                 <i class="fi fi-rr-user"></i> Prénom et nom
             </button>
-            <button type="button" id="extraDate_x"
+            <button id="es-id-extra-date_x" type="button"
                     title="Afficher/Masquer la date"
                     class="btn btn-sm btn-light text-start"
                     style="z-index: 3;">
                 <i class="fi fi-rr-clock"></i> Date de signature
             </button>
-            <button type="button" id="extraText_x"
+            <button id="es-id-extra-text_x" type="button"
                     title="Ajouter/Masquer un texte libre"
                     class="btn btn-sm btn-light text-start"
                     style="z-index: 3;">
                 <i class="fi fi-rr-text"></i> Texte libre
             </button>
             <hr style="margin: 1px;">
-            <button type="button" id="signExtraOnTop_x"
-                    title="Placer le texte en haut"
+            <button id="es-id-sign-extra-on-top_x" type="button"
+                    th:title="#{userSettings.placeTextTop}"
                     class="btn btn-sm btn-light text-start"
                     disabled
                     style="z-index: 3;">
-                <i class="fi fi-rr-arrow-to-top"></i> <span>Texte en haut</span>
+                <i class="fi fi-rr-arrow-to-top"></i> <span th:text="#{userSettings.textTop}"></span>
             </button>
-            <button type="button" id="signExtraRight_x"
-                    title="Placer le texte à droite"
+            <button id="es-id-sign-extra-right_x" type="button"
+                    th:title="#{userSettings.placeTextRight}"
                     class="btn btn-sm btn-light text-start"
                     disabled
                     style="z-index: 3;">
-                <i class="fi fi-rr-arrow-to-right"></i> <span>Texte à droite</span>
+                <i class="fi fi-rr-arrow-to-right"></i> <span th:text="#{userSettings.textRight}"></span>
             </button>
-            <button th:if="${#authorization.expression('!hasRole(''ROLE_OTP'')') && signRequestFull.notSigned && signRequestFull.currentStepMultiSign}" type="button" id="allPages_x"
+            <button id="es-id-all-pages_x" th:if="${#authorization.expression('!hasRole(''ROLE_OTP'')') && signRequestFull.notSigned && signRequestFull.currentStepMultiSign}" type="button"
                     title="Répéter sur toutes les pages"
                     class="btn btn-sm btn-light text-start"
                     style="z-index: 3;">
-                <i class="fi fi-rr-bring-forward"></i> Répéter
+                <i class="fi fi-rr-arrows-retweet"></i> Répéter
             </button>
-            <button th:if="${#authorization.expression('!hasRole(''ROLE_OTP'')')}" type="button" id="signImage_x"
+            <button id="es-id-sign-image_x" th:if="${#authorization.expression('!hasRole(''ROLE_OTP'')')}" type="button"
                     title="Masquer l'image de votre signature"
                     class="btn btn-sm btn-light text-start"
                     style="z-index: 3;">
@@ -151,22 +184,22 @@
             </button>
         </div>
     </div>
-    <div id="spot-modal" data-bs-focus="false" class="modal text-black">
-        <div class="modal-dialog">
+    <div id="es-id-spot-modal" class="modal text-black es-modal-form">
+        <div class="modal-dialog modal-xl">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h4>Valider l'ajout de l'emplacement</h4>
+                    <h4 class="modal-title h4">Valider l'ajout de l'emplacement</h4>
                 </div>
                 <div class="modal-body">
-                    <form id="spot-form">
-                        <input id="submit-spot" name="submitPostit" type="submit" class="d-none"/>
-                        <input id="spotPosX" name="commentPosX" type="hidden"/>
-                        <input id="spotPosY" name="commentPosY" type="hidden"/>
-                        <input id="spotPageNumber" name="commentPageNumber" type="hidden"/>
-                        <div id="divSpotStepNumber" class="form-group mb-3" th:if="${showSignRequest.steps != null and #lists.size(showSignRequest.steps) > 1}">
-                            <label for="spotStepNumber">Choisir l’étape concernée</label>
+                    <form id="es-id-spot-form">
+                        <input id="es-id-submit-spot" name="submitPostit" type="submit" class="d-none"/>
+                        <input id="es-id-spot-pos-x" name="commentPosX" type="hidden"/>
+                        <input id="es-id-spot-pos-y" name="commentPosY" type="hidden"/>
+                        <input id="es-id-spot-page-number" name="commentPageNumber" type="hidden"/>
+                        <div id="es-id-div-spot-step-number" class="form-group mb-3" th:if="${showSignRequest.steps != null and #lists.size(showSignRequest.steps) > 1}">
+                            <label for="es-id-spot-step-number">Choisir l’étape concernée</label>
                             <br/>
-                            <select id="spotStepNumber" name="spotStepNumber" class="slim-select-simple">
+                            <select id="es-id-spot-step-number" name="spotStepNumber" class="es-slim-select-simple">
                                 <option data-placeholder="true" readonly="" value="">Choisir une étape</option>
                                 <th:block th:each="step, iterator : ${showSignRequest.steps}">
                                     <option th:if="${step.signType != T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa && step.autoSign == false}" th:text="'Etape ' + ${iterator.index + 1}" th:value="${iterator.index + 1}" th:selected="${showSignRequest.liveWorkflowStepCount == 1}" th:attr="data-es-all-sign-to-complete=${step.allSignToComplete},data-es-multi-sign=${step.multiSign},data-es-recipient-count=${#lists.size(step.recipients)}"></option>
@@ -174,19 +207,17 @@
                             </select>
                         </div>
                         <th:block th:if="${showSignRequest.steps != null and #lists.size(showSignRequest.steps) == 1}" th:with="singleStep=${showSignRequest.steps[0]}">
-                            <input type="hidden" id="spotStepNumberHidden" name="spotStepNumber" value="1" th:attr="data-es-all-sign-to-complete=${singleStep.allSignToComplete},data-es-multi-sign=${singleStep.multiSign},data-es-recipient-count=${#lists.size(singleStep.recipients)}">
+                            <input id="es-id-spot-step-number-hidden" type="hidden" name="spotStepNumber" value="1" th:attr="data-es-all-sign-to-complete=${singleStep.allSignToComplete},data-es-multi-sign=${singleStep.multiSign},data-es-recipient-count=${#lists.size(singleStep.recipients)}">
                         </th:block>
-                        <div id="divSpotRecipientId" class="form-group mb-3 d-none">
-                            <label for="spotRecipientId">Choisir le destinataire concerné</label>
+                        <div id="es-id-div-spot-recipient-id" class="form-group mb-3 d-none">
+                            <label for="es-id-spot-recipient-id">Choisir le destinataire concerné</label>
                             <br/>
-                            <select id="spotRecipientId" name="recipientId" class="slim-select-simple">
+                            <select id="es-id-spot-recipient-id" name="recipientId" class="es-slim-select-simple">
                                 <option data-placeholder="true" readonly="" value="">Choisir un destinataire</option>
                             </select>
                         </div>
-                        <button id="hideSpotButton" type="button" class="btn btn-sm btn-secondary float-start" data-bs-dismiss="modal">
-                            Annuler
-                        </button>
-                        <button id="save-spot-button" th:data-es-signrequest-id="${signRequestLight.id}" type="button" class="btn btn-sm btn-success float-end">
+                        <button id="es-id-hide-spot-button" type="button" class="btn btn-sm btn-secondary float-start" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
+                        <button id="es-id-save-spot-button" th:data-es-signrequest-id="${signRequestLight.id}" type="button" class="btn btn-sm btn-success float-end">
                             <i class="fi fi-rr-disk"></i> Enregistrer
                         </button>
                     </form>
@@ -194,8 +225,46 @@
             </div>
         </div>
     </div>
-    <button id="end-button" th:unless="${showSignRequest.viewedByCurrentUser}" class="btn not-viewed jumping not-viewed-position" title="Pour valider la lecture du document, il faut le faire défiler jusqu'à la dernière page">
-        <i class="fi fi-rr-arrow-down-to-dotted-line fa-2x d-none d-sm-block"></i>
-    </button>
+</div>
 
+<div id="es-id-document-tools-overlay" th:fragment="document-tools" class="position-relative flex-shrink-0 w-100"
+     th:if="${showSignRequest.toSignDocumentContentType == 'application/pdf'}">
+    <th:block th:if="${documentMessages != null}">
+        <th:block th:replace="~{user/signrequests/cards/messages :: panel}" />
+    </th:block>
+    <div id="es-id-tools" class="es-tools d-flex flex-nowrap justify-content-center align-items-center gap-1 gap-md-2 overflow-x-auto overflow-y-hidden m-0 p-1 bg-white border rounded-5 shadow-sm" role="toolbar" th:aria-label="#{signRequestTools.documentToolbarLabel}">
+        <button id="es-id-prev" type="button" th:title="#{signRequestTools.previousPage}" class="d-flex justify-content-center btn es-btn-transparent text-dark" th:aria-label="#{common.navigation.previous}">
+            <i class="fi fi-rr-angle-small-up"></i>
+        </button>
+        <div id="es-id-page-indicator" class="d-flex gap-1 align-items-center">
+            <input id="es-id-page-num" type="text" inputmode="numeric" th:aria-label="#{common.label.page}" class="form-control es-form-control-xs border-1 border-dark text-center">/<span id="es-id-page-count"></span>
+        </div>
+        <button id="es-id-next" type="button" th:if="${signRequestLight.status != T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).pending}" th:title="#{signRequestTools.nextPage}" class="justify-content-center btn es-btn-transparent text-dark" th:aria-label="#{common.navigation.next}">
+            <i class="fi fi-rr-angle-small-down"></i>
+        </button>
+        <button id="es-id-end-button" type="button" th:if="${signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).pending}" th:classappend="${!showSignRequest.viewedByCurrentUser ? 'es-form-dirty-indicator' : ''}" class="d-flex justify-content-center btn es-btn-transparent text-dark not-viewed-position" th:title="#{signRequestTools.validateReading}">
+            <i th:if="${!showSignRequest.viewedByCurrentUser}" class="fi fi-rr-angle-double-small-down"></i>
+            <i th:unless="${!showSignRequest.viewedByCurrentUser}" class="fi fi-rr-angle-small-down"></i>
+        </button>
+        <div id="es-id-navigation-separator" class="es-document-tools-separator border border-secondary-subtle" style="height: 25px;"></div>
+
+        <button id="es-id-zoomout" type="button" th:title="#{signRequestTools.zoomOut}" class="d-flex justify-content-center btn es-btn-transparent text-dark"><i
+                class="fi fi-rr-minus"></i></button>
+        <div id="es-id-document-zoom" class="text-nowrap"><span id="es-id-zoom"></span> %</div>
+        <button id="es-id-zoomin" type="button" th:title="#{signRequestTools.zoomIn}" class="d-flex justify-content-center btn es-btn-transparent text-dark"><i
+                class="fi fi-rr-plus"></i></button>
+        <div id="es-id-navigation-separator2" class="d-none d-lg-block es-document-tools-separator border border-secondary-subtle" style="height: 25px;"></div>
+
+        <button id="es-id-fullheight" type="button" th:title="#{signRequestTools.reducedWidth}" class="d-none d-lg-flex align-items-center btn es-btn-transparent text-dark"><i
+                class="fi fi-rr-arrow-up-right-and-arrow-down-left-from-center"></i></button>
+        <button id="es-id-fullwidth" type="button" th:title="#{signRequestTools.fullWidth}" class="d-none d-md-flex align-items-center btn es-btn-transparent text-dark"><i
+                class="fi fi-rr-expand-arrows-alt"></i></button>
+        <th:block th:if="${signRequestFull.signable}">
+        <div id="es-id-navigation-separator3" class="d-none d-lg-block es-document-tools-separator border border-secondary-subtle" style="height: 25px;"></div>
+
+        <button id="es-id-auto-rotate" type="button" class="d-flex justify-content-center align-items-center btn es-btn-transparent text-dark" th:title="#{signRequestTools.autoRotate}">
+            <i class="fi fi-rr-navigation"></i>
+        </button>
+        </th:block>
+    </div>
 </div>

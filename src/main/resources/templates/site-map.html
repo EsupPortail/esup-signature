@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" xmlns:th="http://www.thymeleaf.org" layout:decorate="~{fragments/layout/page-public}" th:lang="${#locale.language}">
+<head></head>
+<body>
+<main id="es-site-map-main" layout:fragment="page-main" role="main">
+    <div id="es-site-map-card" class="card mt-5">
+        <div id="es-site-map-body" class="card-body d-flex flex-column gap-3">
+            <h1 th:text="#{siteMap.title}"></h1>
+            <nav id="es-site-map-navigation" th:aria-label="#{siteMap.title}">
+                <h2 class="h5" th:text="#{siteMap.public}"></h2>
+                <ul>
+                    <li><a th:href="@{/}" th:text="#{page.title.login}"></a></li>
+                    <li><a th:href="@{/rgpd}" th:text="#{footer.personalData}"></a></li>
+                    <li><a th:href="@{/rgaa}" th:text="#{rgaa.declaration.title}"></a>
+                        <ul><li><a th:href="@{/rgaa/rapport}" th:text="#{rgaa.report.title}"></a></li></ul>
+                    </li>
+                </ul>
+                <h2 class="h5" th:text="#{siteMap.authenticated}"></h2>
+                <ul>
+                    <li><a th:href="@{/user}" th:text="#{nav.home}"></a></li>
+                    <li><a th:href="@{/user/signbooks}" th:text="#{page.title.signbooks}"></a></li>
+                    <li><a th:href="@{/user/users}" th:text="#{nav.userSettings}"></a></li>
+                </ul>
+            </nav>
+        </div>
+    </div>
+</main>
+</body>
+</html>

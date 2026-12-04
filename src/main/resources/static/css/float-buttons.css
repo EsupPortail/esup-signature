@@ -1,9 +1,9 @@
-.btn-floating {
+.es-btn-floating {
     -webkit-transition: all 0.2s ease-in-out;
     transition: all 0.2s ease-in-out;
 }
 
-.btn-floating i {
+.es-btn-floating i {
     display: inline-block;
     width: inherit;
     color: var(--bs-white);
@@ -11,61 +11,10 @@
     margin-top: 22px;
 }
 
-.btn-floating.btn-lg i {
+.es-btn-floating.btn-lg i {
     font-size: 20px !important;
 }
 
-.fixed-action-btn {
-    position: fixed;
-    right: 25px;
-    bottom: 80px;
-    z-index: 8;
-    overflow: hidden;
-    display: -webkit-box;
-    display: -ms-flexbox;
-    display: flex;
-    -webkit-box-align: end;
-    -ms-flex-align: end;
-    align-items: flex-end;
-    padding: 20px;
-}
-
-.fixed-action-btn ul {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    z-index: 9;
-    left: 0;
-    display: -webkit-box;
-    display: -ms-flexbox;
-    display: flex;
-    -webkit-box-orient: vertical;
-    -webkit-box-direction: normal;
-    -ms-flex-direction: column;
-    flex-direction: column;
-    height: 0;
-    padding: 0;
-    margin: 0 0 15px;
-    text-align: center;
-    -webkit-transition: 400ms all;
-    transition: 400ms all;
-    opacity: 0;
-    margin-bottom: 0;
-}
-
-.fixed-action-btn.active ul {
-    height: auto;
-    margin-bottom: 80px;
-    opacity: 1;
-}
-
-.fixed-action-btn ul li {
-    z-index: 10;
-    display: -webkit-box;
-    margin-bottom: 15px;
-}
-
-.fixed-action-btns ul,
 .es-fixed-action-btns ul {
     pointer-events: initial;
     opacity: 1;
@@ -80,7 +29,6 @@
     transition: 400ms all;
 }
 
-.fixed-action-btns li,
 .es-fixed-action-btns li {
     display: -webkit-box;
     width: 100%;
@@ -89,35 +37,28 @@
     margin-left: auto;
 }
 
-.fixed-action-btns li button,
 .es-fixed-action-btns li button {
     margin-top: 7px;
     margin-bottom: 7px;
 }
 
-.fixed-action-btns li a,
 .es-fixed-action-btns li a {
     margin-top: 7px;
     margin-bottom: 7px;
 }
 
 /* Unify floating action button style across all pages. */
-.fixed-action-btns .btn,
 .es-fixed-action-btns .btn,
-.fixed-action-btns .btn-floating,
-.es-fixed-action-btns .btn-floating {
+.es-fixed-action-btns .es-btn-floating {
     border: 0 !important;
     box-shadow: none !important;
 }
 
-.fixed-action-btns .btn i,
 .es-fixed-action-btns .btn i,
-.fixed-action-btns .btn-floating i,
-.es-fixed-action-btns .btn-floating i {
+.es-fixed-action-btns .es-btn-floating i {
     margin-top: 0 !important;
 }
 
-.fixed-action-btns,
 .es-fixed-action-btns {
     width: 68px;
     min-width: 68px;

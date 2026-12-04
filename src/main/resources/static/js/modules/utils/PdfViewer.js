@@ -38,8 +38,8 @@ export class PdfViewer extends EventFactory {
         }
         this.disableAllFields = disableAllFields;
         this.scale = 1.2;
-        this.zoomStep = 0.1;
-        this.pdfDiv = $("#pdf");
+        this.layoutZoomMode = 'auto';
+        this.pdfDiv = document.getElementById("es-id-pdf");
         this.pdfDoc = null;
         this.numPages = 1;
         this.dataFields = jsFields;
@@ -73,7 +73,6 @@ export class PdfViewer extends EventFactory {
         this.renderingPageNums = new Set();
         this.queuedPageNums = new Set();
         this.textLayerPageNums = new Set();
-        this.textLayerRenderingPageNums = new Set();
         this.textLayerRenderPromise = null;
         this.pageViewports = new Map();
         this.handPanState = null;
@@ -96,7 +95,7 @@ export class PdfViewer extends EventFactory {
 
     whenDocumentReady() {
         if (document.readyState === "loading") {
-            return new Promise(resolve => $(document).ready(resolve));
+            return new Promise(resolve => document.addEventListener("DOMContentLoaded", resolve, {once: true}));
         }
         return Promise.resolve();
     }
@@ -112,31 +111,27 @@ export class PdfViewer extends EventFactory {
 
     async loadDocument() {
         try {
-            if (!globalThis.pdfjsLib || !Promise.withResolvers) {
-                const message = "Votre navigateur ne supporte pas pdfJs pour l'affichage des PDF.";
-                const error = new Error(message);
-                this.failRender(error, message);
-                bootbox.alert(message + "<br>Versions prises en charge par PDF.js 6 : Firefox 140 ESR, Chrome 125, Safari 18", function () {
-                    document.location = "https://www.mozilla.org/fr/firefox/new/";
-                });
+            if (window.esupPdfCompatibility && !await window.esupPdfCompatibility.ready) {
+                const message = document.getElementById('es-id-pdf-compatibility-messages')
+                    .getAttribute(window.esupPdfCompatibility.incompatible ? 'data-browser-error' : 'data-load-error');
+                this.failRender(new Error(message), message);
                 return null;
             }
             if (!this.url) {
                 throw new Error("PdfViewer: url est vide");
             }
             if (globalThis.pdfjsLib.GlobalWorkerOptions) {
-                globalThis.pdfjsLib.GlobalWorkerOptions.workerSrc = '/webjars/pdfjs-dist/legacy/build/pdf.worker.min.mjs';
+                globalThis.pdfjsLib.GlobalWorkerOptions.workerSrc = `/vendor/pdfjs-dist/legacy/build/pdf.worker.min.mjs?version=@version@`;
             }
-            $("#pdf-progress-bar").addClass("es-progress-visible");
-            this.startProgress();
+            this.progressController.startProgress();
             const loadingTask = globalThis.pdfjsLib.getDocument({
                 verbosity: 0,
                 url: this.url,
                 useWasm: true,
-                wasmUrl: `/webjars/pdfjs-dist/wasm/`
+                wasmUrl: `/vendor/pdfjs-dist/wasm/`
             });
             const pdf = await loadingTask.promise;
-            await this.startRender(pdf);
+            await this.rendererController.startRender(pdf);
             return pdf;
         } catch (error) {
             this.failRender(error, "Impossible de charger le document PDF.");
@@ -149,6 +144,9 @@ export class PdfViewer extends EventFactory {
             return;
         }
         this.renderFailed = true;
+        if (window.esupPdfCompatibility?.isCompatibilityError(error, false)) {
+            window.esupPdfCompatibility.fail(error, false);
+        }
         this.isRendering = false;
         this.pendingRender = false;
         this.pendingRenderPdf = null;
@@ -156,64 +154,130 @@ export class PdfViewer extends EventFactory {
         this.activeRenders = 0;
         this.renderCycleId++;
         this.renderComplete = false;
-        this.pdfDiv.css('opacity', 1);
+        this.pdfDiv.style.opacity = '1';
         console.error(message, error);
         this.progressController.failProgress(message);
         this.fireEvent("renderFailed", [error]);
-        $(document).trigger("renderFailed", [error]);
+        document.dispatchEvent(new CustomEvent("renderFailed", {detail: error}));
     }
 
     initListeners() {
-        let self = this;
+        const self = this;
+        const delegatedListeners = new Map();
+        const delegate = (type, selector, listener) => {
+            let eventType = type;
+            if (type === 'mouseenter') eventType = 'mouseover';
+            if (type === 'mouseleave') eventType = 'mouseout';
+            if (!delegatedListeners.has(eventType)) {
+                const listeners = [];
+                delegatedListeners.set(eventType, listeners);
+                document.addEventListener(eventType, event => {
+                    // Run recipient handlers before their enclosing step, as with delegated jQuery events.
+                    for (let element = event.target; element instanceof Element; element = element.parentElement) {
+                        for (const entry of listeners) {
+                            if (!element.matches(entry.selector)) continue;
+                            if ((entry.type === 'mouseenter' || entry.type === 'mouseleave') && element.contains(event.relatedTarget)) continue;
+                            entry.listener(event, element);
+                        }
+                    }
+                });
+            }
+            delegatedListeners.get(eventType).push({type, selector, listener});
+        };
 
-        $('#zoomin').on('click', e => this.zoomIn());
-        $('#zoomout').on('click', e => this.zoomOut());
-        $('#fullwidth').on('click', e => this.fullWidth());
-        $('#fullheight').on('click', e => this.fullHeight());
-        $('#autoRotate').on('click', e => this.autoRotate());
-        $(document).on('click', '.display-layer-btn', (e) => {
-            const stepNumber = parseInt($(e.currentTarget).data('step'));
-            const layerId = $(e.currentTarget).data('layer-id');
-            self.toggleLayerByStep(stepNumber, false, layerId);
+        document.getElementById('es-id-zoomin')?.addEventListener('click', () => this.zoomIn());
+        document.getElementById('es-id-zoomout')?.addEventListener('click', () => this.zoomOut());
+        document.getElementById('es-id-fullwidth')?.addEventListener('click', () => this.fullWidth());
+        document.getElementById('es-id-fullheight')?.addEventListener('click', () => this.fullHeight());
+        document.getElementById('es-id-auto-rotate')?.addEventListener('click', () => this.autoRotate());
+        delegate('click', '.display-layer-btn', (e, element) => {
+            const stepNumber = parseInt(element.dataset.step);
+            const layerId = element.dataset.layerId;
+            self.layerController.toggleLayerByStep(stepNumber, false, layerId);
         });
 
-        $(document).on('click', '.toggle-layer-btn', (e) => {
-            const stepNumber = parseInt($(e.currentTarget).data('step'));
-            const layerId = $(e.currentTarget).data('layer-id');
-            self.toggleLayerByStep(stepNumber, true, layerId);
+        delegate('click', '.toggle-layer-btn', (e, element) => {
+            const stepNumber = parseInt(element.dataset.step);
+            const layerId = element.dataset.layerId;
+            self.layerController.toggleLayerByStep(stepNumber, true, layerId);
         });
 
-        $(document).on('mouseenter', '.toggle-layer-btn', (e) => {
-            const stepNumber = parseInt($(e.currentTarget).data('step'));
-            const layerId = $(e.currentTarget).data('layer-id');
-            self.highlightStep(stepNumber, layerId);
+        delegate('mouseenter', '.toggle-layer-btn', (e, element) => {
+            const stepNumber = parseInt(element.dataset.step);
+            const layerId = element.dataset.layerId;
+            self.layerController.highlightStep(stepNumber, layerId);
         });
 
-        $(document).on('mouseleave', '.toggle-layer-btn', (e) => {
-            self.clearHighlight();
+        delegate('mouseleave', '.toggle-layer-btn', (e, element) => {
+            self.layerController.clearHighlight();
         });
 
-        $(document).on('mouseenter', '.toggle-layer-div', (e) => {
-            const stepNumber = parseInt($(e.currentTarget).data('step'));
-            const layerId = $(e.currentTarget).find('[data-layer-id]').first().data('layer-id');
+        delegate('mouseenter', '.toggle-layer-div', (e, element) => {
+            element.querySelector('.es-step-vertical-content')?.classList.add('bg-primary-subtle');
+            if (e.target.closest('.es-recipient-layer')) {
+                return;
+            }
+            const stepNumber = parseInt(element.dataset.step);
+            const layerId = element.dataset.layerId;
             if (layerId == null) {
                 return;
             }
-            self.highlightStep(stepNumber, layerId);
+            self.layerController.highlightStep(stepNumber, layerId);
         });
 
-        $(document).on('mouseleave', '.toggle-layer-div', (e) => {
-            const layerId = $(e.currentTarget).find('[data-layer-id]').first().data('layer-id');
+        delegate('mouseleave', '.toggle-layer-div', (e, element) => {
+            element.querySelector('.es-step-vertical-content')?.classList.remove('bg-primary-subtle');
+            const layerId = element.dataset.layerId;
             if (layerId == null) {
                 return;
             }
-            self.clearHighlight();
+            self.layerController.clearHighlight();
+        });
+
+        delegate('mouseenter', '.es-recipient-layer', (e, element) => {
+            const recipient = element;
+            recipient.classList.replace('bg-body-tertiary', 'bg-primary');
+            recipient.classList.add('bg-opacity-25');
+            self.layerController.highlightStep(Number(recipient.dataset.step), recipient.dataset.layerId,
+                recipient.dataset.recipientId);
+        });
+        delegate('mouseleave', '.es-recipient-layer', (e, element) => {
+            element.classList.replace('bg-primary', 'bg-body-tertiary');
+            element.classList.remove('bg-opacity-25');
+            const step = element.closest('.toggle-layer-div');
+            if (step) {
+                self.layerController.highlightStep(Number(step.dataset.step), step.dataset.layerId);
+            } else {
+                self.layerController.clearHighlight();
+            }
+        });
+
+        let originalSignatureHover = null;
+        delegate('mouseenter', '#es-id-original-signatures tr[data-signature-id]', async (e, element) => {
+            const row = element;
+            originalSignatureHover = row;
+            try {
+                const layerId = await self.layerController.findSignatureLayer(row.dataset.signatureId);
+                if (originalSignatureHover !== row || !layerId) {
+                    return;
+                }
+                await self.layerController.highlightStep(null, layerId);
+                if (originalSignatureHover === null) {
+                    self.layerController.clearHighlight();
+                }
+            } catch (error) {
+                console.debug(error);
+            }
+        });
+        delegate('mouseleave', '#es-id-original-signatures tr[data-signature-id]', () => {
+            originalSignatureHover = null;
+            self.layerController.clearHighlight();
         });
 
         const THRESHOLD = 100;
         const DEBOUNCE_DELAY = 100;
         let resizeTimer = null;
-        $(window).on("resize", () => {
+        window.addEventListener("resize", () => {
             clearTimeout(resizeTimer);
             resizeTimer = setTimeout(() => {
                 const w = window.innerWidth;
@@ -221,13 +285,13 @@ export class PdfViewer extends EventFactory {
                 const deltaW = Math.abs(w - self.lastWidth);
                 const deltaH = Math.abs(h - self.lastHeight);
                 if (w === self.lastWidth || (deltaW < THRESHOLD && deltaH < THRESHOLD)) return;
-                self.adjustZoom();
+                self.refreshZoomForWorkspace();
                 self.lastWidth = w;
                 self.lastHeight = h;
             }, DEBOUNCE_DELAY);
         });
-        const scrollTarget = this.getWorkspaceElement() || window;
-        $(scrollTarget).on('scroll.pdfViewerLazyRender', () => {
+        const scrollTarget = this.navigationController.getWorkspaceElement() || window;
+        scrollTarget.addEventListener('scroll', () => {
             if (!this.pdfDoc || this.renderFailed) {
                 return;
             }
@@ -237,47 +301,45 @@ export class PdfViewer extends EventFactory {
                 this.rendererController.releaseDistantPages();
             }, 80);
         });
-        $('#page_num').on('change', e => this.scrollToPage(e.target.value));
-        if(localStorage.getItem("scale")) {
-            this.scale = parseFloat(localStorage.getItem("scale"));
+        document.getElementById('es-id-page-num')?.addEventListener('change', e => this.navigationController.scrollToPage(e.target.value));
+        const storedScale = parseFloat(localStorage.getItem("scale"));
+        if (Number.isFinite(storedScale) && storedScale >= 0.1) {
+            this.scale = Math.floor(Math.min(storedScale, this.getMaxZoomLimit()) * 10) / 10;
+            localStorage.setItem("scale", this.scale);
         } else {
             this.adjustZoom();
         }
-        this.initHandPan();
+        this.observeWorkspaceWidth();
+        this.handPanController.initHandPan();
     }
 
-    getWorkspaceElement() {
-        return this.navigationController.getWorkspaceElement();
-    }
-
-    getScrollTop() {
-        return this.navigationController.getScrollTop();
-    }
-
-    getViewportHeight() {
-        return this.navigationController.getViewportHeight();
-    }
-
-    getScrollLeft() {
-        return this.navigationController.getScrollLeft();
-    }
-
-    scrollToPosition(top, behavior = 'auto') {
-        return this.navigationController.scrollToPosition(top, behavior);
+    observeWorkspaceWidth() {
+        const workspace = document.querySelector('.es-signrequest-main-content > .es-workspace')
+            ?? this.navigationController.getWorkspaceElement();
+        if (workspace == null || typeof ResizeObserver === 'undefined') {
+            return;
+        }
+        this.workspaceObservedWidth = workspace.getBoundingClientRect().width;
+        this.workspaceResizeObserver = new ResizeObserver(entries => {
+            const width = entries[0]?.contentRect.width ?? workspace.getBoundingClientRect().width;
+            if (Math.abs(width - this.workspaceObservedWidth) < 1) {
+                return;
+            }
+            this.workspaceObservedWidth = width;
+            clearTimeout(this.workspaceResizeTimer);
+            this.workspaceResizeTimer = setTimeout(() => this.refreshZoomForWorkspace(), 120);
+        });
+        this.workspaceResizeObserver.observe(workspace);
     }
 
     animateScrollToPosition(top) {
         return this.navigationController.animateScrollToPosition(top);
     }
 
-    initHandPan() {
-        return this.handPanController.initHandPan();
-    }
-
     setHandPanEnabled(enabled) {
         this.handPanEnabled = enabled === true;
         if (this.handPanEnabled) {
-            this.initHandPan();
+            this.handPanController.initHandPan();
         } else {
             this.handPanController.stopHandPan?.();
         }
@@ -309,17 +371,20 @@ export class PdfViewer extends EventFactory {
             return;
         }
         this._isRefreshingOCG = true;
-        const visiblePages = this.getVisiblePages();
+        const visiblePages = this.navigationController.getVisiblePages();
         visiblePages.forEach(pageNum => {
             if (!this.renderingPageNums.has(pageNum)) {
                 this.renderedPageNums.delete(pageNum);
                 this.rendererController.queuePageRender(pageNum);
             }
         });
-        this.processRenderQueue();
+        this.rendererController.processRenderQueue();
     }
 
     applyScaleWithoutRerender() {
+        if (this.pdfDoc == null) {
+            return false;
+        }
         if (!Number.isFinite(this.renderedScale) || this.renderedScale <= 0) {
             return false;
         }
@@ -329,7 +394,7 @@ export class PdfViewer extends EventFactory {
         }
 
         for (let i = 1; i <= this.numPages; i++) {
-            const container = document.getElementById(`page_${i}`);
+            const container = document.getElementById(`es-id-page_${i}`);
             if (!container) {
                 continue;
             }
@@ -351,70 +416,110 @@ export class PdfViewer extends EventFactory {
         }
 
         this.refreshTools();
-        this.restoreScrolling();
-        this.updateHorizontalOverflowState();
+        this.navigationController.restoreScrolling();
+        this.rendererController.updateHorizontalOverflowState();
         return true;
-    }
-
-    getVisiblePages() {
-        return this.navigationController.getVisiblePages();
-    }
-
-    restoreScrolling() {
-        return this.navigationController.restoreScrolling();
-    }
-
-    listenToSearchCompletion() {
-        return this.formManager.listenToSearchCompletion();
-    }
-
-    annotationLinkTargetBlank() {
-        return this.formManager.annotationLinkTargetBlank();
     }
 
     annotationLinkRemove() {
         return this.formManager.annotationLinkRemove();
     }
 
-    async applyLinkAnnotationsVisibility() {
-        return this.layerController.applyLinkAnnotationsVisibility();
-    }
-
-    async applyLinkAnnotationsVisibilityForPage(pageNum, visibleLayerNames) {
-        return this.layerController.applyLinkAnnotationsVisibilityForPage(pageNum, visibleLayerNames);
-    }
-
     checkCurrentPage(e) {
         return this.navigationController.checkCurrentPage(e);
     }
 
+    getMobileFitScale() {
+        const workspace = document.getElementById('es-id-workspace-pdf');
+        if (!workspace || !document.getElementById('es-id-document-tools-overlay')
+            || !window.matchMedia('(max-width: 991.98px)').matches || !this.pages.length) {
+            return null;
+        }
+        const style = getComputedStyle(workspace);
+        const availableWidth = workspace.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        const widestPage = Math.max(...this.pages.map(page =>
+            page.getViewport({scale: 1, rotation: this.getPageRotation(page)}).width));
+        return Math.max(0.01, Math.min(this.getMaxZoomLimit(), (availableWidth - 1) / widestPage));
+    }
+
     adjustZoom() {
-        const workspaceDiv = document.getElementById('workspace');
-        const workspaceWidth = workspaceDiv ? workspaceDiv.offsetWidth : window.innerWidth;
-        let newScale = Math.round(workspaceWidth / 1000 * 10) / 10;
+        this.layoutZoomMode = 'auto';
+        const workspaceWidth = this.getAvailableWorkspaceWidth();
+        const newScale = this.getMobileFitScale()
+            ?? Math.floor(Math.min(this.getMaxZoomLimit(), workspaceWidth / 1000) * 10) / 10;
         console.info("adjust zoom to workspace width " + workspaceWidth);
+        if (newScale === this.scale) {
+            return;
+        }
         this.scale = newScale;
         console.info('zoom in, scale = ' + this.scale);
         this.fireEvent("scaleChange", ['in']);
     }
 
+    refreshZoomForWorkspace() {
+        if (this.layoutZoomMode === 'fullHeight') {
+            this.fullHeight();
+            return;
+        }
+        if (this.layoutZoomMode === 'fullWidth') {
+            this.fullWidth();
+            return;
+        }
+        if (this.layoutZoomMode === 'manual') {
+            this.constrainZoomToWorkspace();
+            return;
+        }
+        this.adjustZoom();
+    }
+
+    getWorkspaceWidthMetrics() {
+        const workspace = document.getElementById('es-id-workspace-pdf');
+        const workspaceWidth = workspace ? workspace.clientWidth : window.innerWidth;
+        const signaturePanel = document.getElementById('es-id-signature-panel-host');
+        const panelVisible = signaturePanel != null
+            && !signaturePanel.hidden
+            && window.getComputedStyle(signaturePanel).display !== 'none';
+        const panelWidth = panelVisible ? signaturePanel.getBoundingClientRect().width : 0;
+        return {
+            workspaceWidth,
+            panelWidth,
+            availableWidth: Math.max(1, workspaceWidth - panelWidth)
+        };
+    }
+
+    getAvailableWorkspaceWidth() {
+        return this.getWorkspaceWidthMetrics().availableWidth;
+    }
+
     getMaxZoomLimit() {
-        const workspaceDiv = document.getElementById('workspace');
-        const workspaceWidth = workspaceDiv ? workspaceDiv.offsetWidth : window.innerWidth;
-        const baseLimit = Math.round(workspaceWidth / 600 * 10) / 10 - 0.1;
+        const {workspaceWidth, panelWidth} = this.getWorkspaceWidthMetrics();
+        const baseLimit = (Math.round(workspaceWidth / 600 * 10) - 1) / 10;
+        if (panelWidth > 0) {
+            return Math.floor(Math.min(3.2, Math.max(baseLimit, 0.8)) * 10) / 10;
+        }
         // On small screens, allow controlled overflow so text stays readable.
-        const overflowBonus = workspaceWidth < 1200
-            ? ((1200 - workspaceWidth) / 1200) * 1.2
-            : 0;
-        return Math.min(3.2, Math.max(baseLimit + overflowBonus, 1.8));
+        let overflowBonus = 0;
+        if (workspaceWidth < 1200) {
+            overflowBonus = ((1200 - workspaceWidth) / 1200) * 1.2;
+        }
+        return Math.floor(Math.min(3.2, Math.max(baseLimit + overflowBonus, 1.8)) * 10) / 10;
+    }
+
+    constrainZoomToWorkspace() {
+        const maxZoomLimit = this.getMaxZoomLimit();
+        if (this.scale <= maxZoomLimit) {
+            return false;
+        }
+        this.saveScrolling = Math.round(this.navigationController.getScrollTop() / this.scale);
+        this.scale = maxZoomLimit;
+        if (this.pdfDoc) {
+            this.fireEvent("scaleChange", ['out']);
+        }
+        return true;
     }
 
     async startRender(pdf) {
         return this.rendererController.startRender(pdf);
-    }
-
-    processRenderQueue(renderCycleId = this.renderCycleId) {
-        return this.rendererController.processRenderQueue(renderCycleId);
     }
 
     scrollToPage(num) {
@@ -422,20 +527,22 @@ export class PdfViewer extends EventFactory {
     }
 
     enableScrollBtn() {
-        $('#prev').prop('readonly', false);
-        $('#next').prop('readonly', false);
-        $('#page_num').prop('readonly', false);
+        for (const id of ['es-id-prev', 'es-id-next', 'es-id-page-num']) {
+            const element = document.getElementById(id);
+            if (element != null) element.readOnly = false;
+        }
     }
 
     disableScrollBtn() {
-        $('#prev').prop('readonly', true);
-        $('#next').prop('readonly', true);
-        $('#page_num').prop('readonly', true);
+        for (const id of ['es-id-prev', 'es-id-next', 'es-id-page-num']) {
+            const element = document.getElementById(id);
+            if (element != null) element.readOnly = true;
+        }
     }
 
     refreshTools() {
-        document.getElementById('page_num').value = this.pageNum;
-        document.getElementById('zoom').textContent = Math.round(100 * this.scale);
+        document.getElementById('es-id-page-num').value = this.pageNum;
+        document.getElementById('es-id-zoom').textContent = Math.round(100 * this.scale);
         if(this.pdfDoc.numPages === 1) {
             if((this.pageNum === this.numPages || this.numPages === 1) && !this.viewed) {
                 this.viewed = true;
@@ -452,72 +559,12 @@ export class PdfViewer extends EventFactory {
         return this.rotationOverride;
     }
 
-    updateHorizontalOverflowState() {
-        return this.rendererController.updateHorizontalOverflowState();
-    }
-
-    promiseRenderForm(isField, page) {
-        return this.formManager.promiseRenderForm(isField, page);
-    }
-
     async promiseSaveValues() {
         return this.formManager.promiseSaveValues();
     }
 
     saveValues(items) {
         return this.formManager.saveValues(items);
-    }
-
-    saveValue(item) {
-        return this.formManager.saveValue(item);
-    }
-
-    async promiseRestoreValue() {
-        return this.formManager.promiseRestoreValue();
-    }
-
-    restoreValues(items) {
-        return this.formManager.restoreValues(items);
-    }
-
-    renderPdfFormWithFields(items) {
-        return this.formManager.renderPdfFormWithFields(items);
-    }
-
-    ensureLinkFieldStyles() {
-        return this.linkFieldValidator.ensureLinkFieldStyles();
-    }
-
-    normalizeLinkValue(value) {
-        return this.linkFieldValidator.normalizeLinkValue(value);
-    }
-
-    isValidLinkValue(value) {
-        return this.linkFieldValidator.isValidLinkValue(value);
-    }
-
-    clearLinkReachabilityCheck(fieldName) {
-        return this.linkFieldValidator.clearLinkReachabilityCheck(fieldName);
-    }
-
-    async checkLinkReachability(url, signal) {
-        return this.linkFieldValidator.checkLinkReachability(url, signal);
-    }
-
-    scheduleLinkReachabilityCheck(fieldName, value, onStateChange) {
-        return this.linkFieldValidator.scheduleLinkReachabilityCheck(fieldName, value, onStateChange);
-    }
-
-    isFieldEnable(dataField) {
-        return this.formManager.isFieldEnable(dataField);
-    }
-
-    enableInputField(inputField, dataField) {
-        return this.formManager.enableInputField(inputField, dataField);
-    }
-
-    disableInput(inputField, dataField, readOnly) {
-        return this.formManager.disableInput(inputField, dataField, readOnly);
     }
 
     prevPage() {
@@ -529,58 +576,70 @@ export class PdfViewer extends EventFactory {
     }
 
     zoomInit(e) {
-        this.saveScrolling = Math.round(this.getScrollTop() / this.scale);
-        this.scale = 1.2;
+        this.layoutZoomMode = 'manual';
+        this.saveScrolling = Math.round(this.navigationController.getScrollTop() / this.scale);
+        this.scale = Math.min(1.2, this.getMaxZoomLimit());
         console.info('zoom in, scale = ' + this.scale);
         this.fireEvent("scaleChange", ['in']);
     }
 
     zoomIn(e) {
+        this.layoutZoomMode = 'manual';
         const maxZoomLimit = this.getMaxZoomLimit();
         if (this.scale >= maxZoomLimit) {
             return;
         }
-        this.saveScrolling = Math.round(this.getScrollTop() / this.scale);
-        this.scale = Math.min(maxZoomLimit, Math.round((this.scale + this.zoomStep) * 1000) / 1000);
+        this.saveScrolling = Math.round(this.navigationController.getScrollTop() / this.scale);
+        this.scale = Math.min(maxZoomLimit, (Math.floor(Math.round(this.scale * 1000) / 100) + 1) / 10);
         console.info('zoom in, scale = ' + this.scale);
         this.fireEvent("scaleChange", ['in']);
     }
 
     zoomOut(e) {
-        const workspaceDiv = document.getElementById('workspace');
-        const workspaceWidth = workspaceDiv ? workspaceDiv.offsetWidth : window.innerWidth;
+        this.layoutZoomMode = 'manual';
+        const workspaceWidth = this.getAvailableWorkspaceWidth();
         // On small screens, keep a higher minimum zoom to preserve readability.
         const smallScreenPenalty = workspaceWidth < 1200
             ? ((1200 - workspaceWidth) / 1200) * 0.5
             : 0;
-        const minZoomLimit = Math.min(0.9, Math.max(0.2 + smallScreenPenalty, 0.2));
+        const minZoomLimit = Math.floor(Math.min(0.9, Math.max(0.2 + smallScreenPenalty, 0.2)) * 10) / 10;
         if (this.scale <= minZoomLimit) {
             return;
         }
-        this.saveScrolling = Math.round(this.getScrollTop() / this.scale);
-        this.scale = Math.max(minZoomLimit, Math.round((this.scale - this.zoomStep) * 1000) / 1000);
+        this.saveScrolling = Math.round(this.navigationController.getScrollTop() / this.scale);
+        this.scale = Math.max(minZoomLimit, (Math.ceil(Math.round(this.scale * 1000) / 100) - 1) / 10);
         console.info('zoom out, scale = ' + this.scale);
         this.fireEvent("scaleChange", ['out']);
     }
 
     fullWidth() {
-        const workspaceDiv = document.getElementById('workspace');
-        const workspaceWidth = workspaceDiv ? workspaceDiv.offsetWidth : window.innerWidth;
-        let newScale = Math.round(workspaceWidth / 600 * 10) / 10 - .1;
+        this.layoutZoomMode = 'fullWidth';
+        this.setSignaturePanelHidden(true);
+        const workspaceWidth = this.getAvailableWorkspaceWidth();
+        const newScale = Math.min(this.getMaxZoomLimit(), (Math.floor(workspaceWidth / 600 * 10) - 1) / 10);
         console.info("full width " + newScale);
         if (newScale !== this.scale) {
-            this.saveScrolling = Math.round(this.getScrollTop() / this.scale);
+            this.saveScrolling = Math.round(this.navigationController.getScrollTop() / this.scale);
             this.scale = newScale;
             console.info('zoom in, scale = ' + this.scale);
             this.fireEvent("scaleChange", ['in']);
         }
     }
 
+    setSignaturePanelHidden(hidden) {
+        document.getElementById('es-id-signature-panel-host')?.dispatchEvent(new CustomEvent(
+            'signaturePanelVisibilityRequested',
+            {detail: {hidden}}
+        ));
+    }
+
     fullHeight() {
-        console.info("full height " + window.innerHeight);
-        let newScale = (Math.round((window.innerHeight - 200) / 100) / 10) - 0.1;
+        this.layoutZoomMode = 'fullHeight';
+        this.setSignaturePanelHidden(false);
+        const newScale = this.getMaxZoomLimit();
+        console.info("full height " + newScale);
         if (newScale !== this.scale) {
-            this.saveScrolling = Math.round(this.getScrollTop() / this.scale);
+            this.saveScrolling = Math.round(this.navigationController.getScrollTop() / this.scale);
             this.scale = newScale;
             console.info('zoom in, scale = ' + this.scale);
             this.fireEvent("scaleChange", ['in']);
@@ -590,51 +649,18 @@ export class PdfViewer extends EventFactory {
     autoRotate() {
         console.info('rotate left');
         this.rotationOverride = this.rotationOverride === 0 ? null : 0;
-        let autorotatebtn = $("#autoRotate");
-        autorotatebtn.toggleClass("btn-light btn-dark");
-        autorotatebtn.toggleClass("btn-outline-dark border-dark");
-        autorotatebtn.children().toggleClass("fi-rr-navigation fi-rr-compass-north")
-        this.startRender(this.pdfDoc)
+        const autorotatebtn = document.getElementById("es-id-auto-rotate");
+        for (const name of ["btn-light", "btn-dark"]) autorotatebtn?.classList.toggle(name);
+        for (const name of ["btn-outline-dark", "border-dark"]) autorotatebtn?.classList.toggle(name);
+        for (const child of autorotatebtn?.children ?? []) {
+            child.classList.toggle("fi-rr-navigation");
+            child.classList.toggle("fi-rr-compass-north");
+        }
+        this.rendererController.startRender(this.pdfDoc)
         this.fireEvent("rotate", ['left']);
-    }
-
-    autocomplete(response, inputField) {
-        return this.formManager.autocomplete(response, inputField);
     }
 
     checkForm() {
         return this.formManager.checkForm();
-    }
-
-    focusField(field) {
-        return this.navigationController.focusField(field);
-    }
-
-    startProgress() {
-        return this.progressController.startProgress();
-    }
-
-    stopProgress(){
-        return this.progressController.stopProgress();
-    }
-
-    resetProgress() {
-        return this.progressController.resetProgress();
-    }
-
-    updateRenderProgress() {
-        return this.progressController.updateRenderProgress();
-    }
-
-    async toggleLayerByStep(stepNumber, solo, layerId = null) {
-        return this.layerController.toggleLayerByStep(stepNumber, solo, layerId);
-    }
-
-    async highlightStep(stepNumber, layerId = null) {
-        return this.layerController.highlightStep(stepNumber, layerId);
-    }
-
-    clearHighlight() {
-        return this.layerController.clearHighlight();
     }
 }

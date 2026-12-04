@@ -1,0 +1,12 @@
+{
+  "runOnly": {
+    "type": "tag",
+    "values": ["wcag2a", "wcag21a"]
+  },
+  "rules": {
+    "color-contrast": {"enabled": true},
+    "bypass": {"enabled": false}
+  },
+  "exclude": [],
+  "blockingImpacts": ["serious", "critical"]
+}

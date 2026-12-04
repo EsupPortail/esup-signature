@@ -12,6 +12,8 @@ public class UserShareViewDto {
     private Long id;
     private String userEppn;
     private Boolean signWithOwnSign;
+    private boolean includePreviousSignBooks = false;
+
     private Boolean forceTransmitEmails;
     private FormRefDto form;
     private WorkflowRefDto workflow;
@@ -44,6 +46,14 @@ public class UserShareViewDto {
 
     public void setSignWithOwnSign(Boolean signWithOwnSign) {
         this.signWithOwnSign = signWithOwnSign;
+    }
+
+    public boolean getIncludePreviousSignBooks() {
+        return includePreviousSignBooks;
+    }
+
+    public void setIncludePreviousSignBooks(boolean includePreviousSignBooks) {
+        this.includePreviousSignBooks = includePreviousSignBooks;
     }
 
     public Boolean getForceTransmitEmails() {

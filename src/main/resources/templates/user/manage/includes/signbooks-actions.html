@@ -1,0 +1,43 @@
+<td th:fragment="actions" data-es-column="actions" class="es-signbooks-actions-column">
+    <div class="dropdown position-relative">
+        <button type="button" th:id="'menu-toggle_' + ${signBook.id}" class="btn text-dark" th:aria-label="#{common.label.actions}" th:data-bs-target="'#menu-' + ${signBook.id}" th:aria-controls="'menu-' + ${signBook.id}" data-bs-toggle="dropdown">
+            <i class="fi fi-rr-menu-dots-vertical"></i>
+        </button>
+        <ul class="dropdown-menu position-absolute ps-2 pe-2" th:id="'menu-' + ${signBook.id}">
+            <li>
+                <a th:unless="${signBook.status == 'pending' && statusFilter == 'toSign'}" class="btn es-btn-transparent text-dark text-left col-12" role="button" th:href="'/user/signbooks/' + ${signBook.id}">
+                    <i class="fi fi-rr-eye pr-2"></i> <span th:text="#{signbooks.actions.consult}"></span>
+                </a>
+            </li>
+            <li>
+                <th:block th:replace="~{user/signbooks/includes/replay-notif :: action(${signBook})}"></th:block>
+            </li>
+            <li>
+                <a target="_blank" th:if="${signBook.signRequestCount == 1 && signBook.primarySignRequest != null}" class="btn es-btn-transparent text-dark text-left col-12" role="button"
+                    th:href="'/user/manage/workflow/' + ${workflow.id} + '/get-last-file/' + ${signBook.primarySignRequest.id}">
+                    <i class="fi fi-rr-download pr-2"></i> <span th:text="#{common.action.download}"></span>
+                </a>
+            </li>
+            <li>
+                <form method="post" th:action="'/user/signbooks/restore/' + ${signBook.id}" class="d-inline" th:if="${signBook.deleted}"><button type="submit" class="btn es-btn-transparent text-dark text-left col-12" >
+                    <i class="fi fi-rr-trash-restore-alt pr-2"></i> <span th:text="#{signButtons.restore}"></span>
+                </button></form>
+            </li>
+            <li>
+                <form method="post" th:action="'/user/signbooks/toggle/' + ${signBook.id} + '?statusFilter=' + ${statusFilter}" class="d-inline" th:if="${!signBook.hiddenByCurrentUser}"><button type="submit" class="btn es-btn-transparent text-dark text-left col-12" >
+                    <i class="fi fi-rr-eye-crossed pr-2"></i> <span th:text="#{signbooks.actions.hide}"></span>
+                </button></form>
+            </li>
+            <li>
+                <a th:if="${!signBook.deleted}" class="btn es-btn-transparent text-dark text-left col-12" th:href="'#modal-warning-' + ${signBook.id}" role="button" data-bs-toggle="modal" th:data-bs-target="'#modal-warning-' + ${signBook.id}">
+                    <i class="fi fi-rr-trash pr-2"></i> <span th:text="#{common.action.delete}"></span>
+                </a>
+            </li>
+        </ul>
+    </div>
+
+    <th:block th:replace="~{user/signbooks/includes/replay-notif :: selector(${signBook})}"></th:block>
+    <th:block th:unless="${signBook.deleted}">
+        <template th:replace="~{user/signbooks/includes/delete-modal :: deleteModal(action='/user/signbooks/' + ${signBook.id}, alertId='es-id-alert-manage-delete-signbook-confirm-' + ${signBook.id})}"></template>
+    </th:block>
+</td>

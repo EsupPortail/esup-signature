@@ -1,6 +1,5 @@
 package org.esupportail.esupsignature.service;
 
-import jakarta.annotation.Resource;
 import org.esupportail.esupsignature.entity.Field;
 import org.esupportail.esupsignature.entity.FieldPropertie;
 import org.esupportail.esupsignature.entity.User;
@@ -16,8 +15,11 @@ import java.util.Map;
 @Service
 public class FieldPropertieService {
 
-    @Resource
-    private FieldPropertieRepository fieldPropertieRepository;
+    private final FieldPropertieRepository fieldPropertieRepository;
+
+    public FieldPropertieService(FieldPropertieRepository fieldPropertieRepository) {
+        this.fieldPropertieRepository = fieldPropertieRepository;
+    }
 
     public FieldPropertie getById(Long id) {
         return fieldPropertieRepository.findById(id).get();

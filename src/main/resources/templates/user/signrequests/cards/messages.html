@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<button id="es-id-message-toggle" th:fragment="message-panel-toggle" type="button" th:if="${documentMessages != null && documentMessages.readable}"
+        class="btn es-btn-transparent d-flex justify-content-center" aria-controls="es-id-message-body" aria-expanded="false"
+        th:title="#{documentMessages.title}" th:aria-label="#{documentMessages.title}">
+    <i class="fi fi-rr-comments"></i>
+</button>
+<aside id="es-id-message-panel" th:fragment="panel" th:if="${documentMessages.readable}"
+       class="d-flex flex-column" data-expanded="false" th:aria-label="#{documentMessages.title}"
+       th:attr="data-anchor-label=#{documentMessages.openAnnotation},data-new-message-label=#{documentMessages.new}">
+    <h2 id="es-id-message-title" class="h6 mb-0">
+        <button id="es-id-message-header-toggle" type="button" class="btn bg-white border rounded-pill shadow-sm w-100 d-flex align-items-center justify-content-between gap-2 px-3 text-start"
+                aria-controls="es-id-message-body" aria-expanded="false" aria-labelledby="es-id-message-header-label es-id-message-count">
+            <span id="es-id-message-icon" class="position-relative d-inline-flex flex-shrink-0 text-success">
+                <i class="fi fi-rr-comments" aria-hidden="true"></i>
+                <span id="es-id-message-arrival-dot" class="d-none position-absolute rounded-circle" aria-hidden="true"></span>
+            </span>
+            <span id="es-id-message-header-label" class="text-truncate flex-grow-1 fw-semibold" th:text="#{documentMessages.shortTitle}"></span>
+            <th:block th:replace="~{user/signrequests/cards/messages :: count(null)}" />
+            <i id="es-id-message-collapse-icon" class="fi fi-rr-angle-small-down text-secondary" aria-hidden="true"></i>
+        </button>
+    </h2>
+    <span id="es-id-message-arrival-status" class="visually-hidden" role="status" aria-live="polite"></span>
+    <form id="es-id-message-acknowledgement" hidden
+          th:attr="hx-post=@{'/' + ${messageProfile} + '/signrequests/' + ${documentMessages.signRequestId} + '/messages/acknowledge'}"
+          hx-trigger="es-messages-acknowledge" hx-swap="none" hx-sync="this:queue last">
+        <input id="es-id-message-acknowledged-comment" type="hidden" name="commentId" />
+    </form>
+    <div id="es-id-message-body" class="collapse rounded-4 shadow-lg border overflow-hidden" role="region" aria-labelledby="es-id-message-window-title">
+        <div id="es-id-message-window-header" class="d-flex align-items-center gap-2 px-3 py-2 text-white flex-shrink-0">
+            <span id="es-id-message-window-icon" class="d-inline-flex rounded-circle border border-white border-opacity-25 p-2" aria-hidden="true"><i class="fi fi-rr-comments"></i></span>
+            <div id="es-id-message-window-heading" class="flex-grow-1 overflow-hidden">
+                <h3 id="es-id-message-window-title" class="fs-6 fw-semibold mb-0 text-truncate" th:text="#{documentMessages.title}"></h3>
+                <small id="es-id-message-summary" class="opacity-75" th:text="#{documentMessages.count(${documentMessages.messages.size()})}"></small>
+            </div>
+            <button id="es-id-message-window-close" type="button" class="btn-close btn-close-white flex-shrink-0" th:aria-label="#{documentMessages.close}"></button>
+        </div>
+        <button id="es-id-message-unread" type="button" class="d-none btn btn-sm btn-info rounded-0" th:text="#{documentMessages.new}"></button>
+        <div id="es-id-message-scroll" class="flex-grow-1 overflow-y-auto p-3" role="log" aria-live="polite" aria-relevant="additions text">
+            <div id="es-id-message-thread" th:attr="hx-get=@{'/' + ${showSignRequest.urlProfil} + '/signrequests/' + ${signRequestLight.id} + '/messages'}"
+                 hx-trigger="es-messages-refresh" hx-swap="innerHTML" hx-sync="#es-id-message-panel:queue last">
+                <th:block th:replace="~{user/signrequests/cards/messages :: thread}" />
+            </div>
+        </div>
+        <p id="es-id-message-error" class="d-none text-danger small px-2 mb-1" role="alert" th:text="#{documentMessages.error}"></p>
+        <form id="es-id-message-compose" th:if="${documentMessages.writable}" class="p-2 border-top"
+              th:attr="hx-post=@{'/' + ${showSignRequest.urlProfil} + '/signrequests/' + ${signRequestLight.id} + '/messages'}"
+              hx-target="#es-id-message-thread" hx-swap="innerHTML" hx-sync="#es-id-message-panel:queue last" hx-disabled-elt="find button[type='submit']">
+            <div id="es-id-message-compose-input" class="d-flex align-items-center gap-2">
+                <div id="es-id-message-compose-options" class="dropup flex-shrink-0">
+                    <button id="es-id-message-options-toggle" type="button" class="btn btn-sm text-secondary" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" th:title="#{documentMessages.sendOptions}" th:aria-label="#{documentMessages.sendOptions}">
+                        <i class="fi fi-rr-menu-dots-vertical" aria-hidden="true"></i>
+                    </button>
+                    <div id="es-id-message-options-menu" class="dropdown-menu p-3 shadow">
+                        <div id="es-id-message-email" class="form-check small mb-0">
+                            <input id="es-id-message-force-email" type="checkbox" name="forceSend" value="true" class="form-check-input" />
+                            <label for="es-id-message-force-email" class="form-check-label" th:text="#{requestModal.postit.forceEmail}"></label>
+                        </div>
+                    </div>
+                </div>
+                <label for="es-id-message-text" class="visually-hidden" th:text="#{documentMessages.placeholder}"></label>
+                <textarea id="es-id-message-text" name="comment" class="form-control form-control-sm rounded-4 px-3 py-2" rows="1" required th:placeholder="#{documentMessages.placeholder}"></textarea>
+                <button id="es-id-message-send" type="submit" class="btn btn-success rounded-circle flex-shrink-0 d-flex align-items-center justify-content-center p-0" th:title="#{documentMessages.send}" th:aria-label="#{documentMessages.send}">
+                    <i class="fi fi-rr-paper-plane d-flex lh-1" aria-hidden="true"></i>
+                </button>
+            </div>
+        </form>
+    </div>
+</aside>
+<span id="es-id-message-count" th:fragment="count(outOfBand)" class="badge rounded-pill bg-success-subtle text-success-emphasis flex-shrink-0"
+      th:attr="hx-get=@{'/' + ${messageProfile} + '/signrequests/' + ${documentMessages.signRequestId} + '/messages/count'},hx-swap-oob=${outOfBand},data-incoming-ids=${#strings.listJoin(documentMessages.messages.?[commentId != null and !own].![commentId], ',')},data-count-label=#{documentMessages.count(${documentMessages.messages.size()})}"
+      hx-trigger="es-messages-count-refresh" hx-swap="outerHTML" hx-sync="#es-id-message-panel:queue last"
+      th:aria-label="#{documentMessages.count(${documentMessages.messages.size()})}" th:text="${documentMessages.messages.size()}"></span>
+<th:block th:fragment="update">
+    <th:block th:replace="~{user/signrequests/cards/messages :: thread}" />
+    <th:block th:replace="~{user/signrequests/cards/messages :: count(true)}" />
+</th:block>
+<th:block th:fragment="thread" th:with="profile=${messageProfile}">
+    <div id="es-id-message-list" class="d-flex flex-column gap-2" th:attr="data-writable=${documentMessages.writable}">
+        <p th:if="${documentMessages.messages.isEmpty()}" class="text-secondary small mb-0" th:text="#{documentMessages.empty}"></p>
+        <th:block th:each="message, iteration : ${documentMessages.messages}">
+        <div th:if="${message.createdAt != null && (iteration.first || documentMessages.messages[iteration.index - 1].createdAt == null || #dates.format(message.createdAt, 'yyyyMMdd') != #dates.format(documentMessages.messages[iteration.index - 1].createdAt, 'yyyyMMdd'))}"
+             th:id="'es-message-date-' + ${message.viewId}" class="d-flex justify-content-center my-1">
+            <span th:if="${#dates.format(message.createdAt, 'yyyyMMdd') == #dates.format(#dates.createNow(), 'yyyyMMdd')}" class="badge rounded-pill bg-white text-secondary fw-normal px-3 py-2" th:text="#{documentMessages.today}"></span>
+            <span th:unless="${#dates.format(message.createdAt, 'yyyyMMdd') == #dates.format(#dates.createNow(), 'yyyyMMdd')}" class="badge rounded-pill bg-white text-secondary fw-normal px-3 py-2" th:text="${#dates.format(message.createdAt, 'dd MMM yyyy')}"></span>
+        </div>
+        <article th:id="'es-message-' + ${message.viewId}"
+                 class="es-message d-flex flex-column rounded-4 px-3 py-2 text-break focus-ring"
+                 th:attr="data-message-type=${message.type},data-own=${message.own},data-comment-id=${message.commentId},data-page-number=${message.pageNumber},data-pos-x=${message.posX},data-pos-y=${message.posY}">
+            <div th:id="'es-message-header-' + ${message.viewId}" class="d-flex w-100 gap-1 align-items-center mb-1">
+                <strong class="small text-success flex-grow-1" th:if="${message.authorName != null}" th:text="${message.authorName}"></strong>
+                <button th:if="${message.editable || message.deletable || message.pageNumber != null}" th:id="'es-message-menu-' + ${message.commentId}"
+                        type="button" class="es-message-menu btn btn-sm p-0 px-1 text-secondary ms-auto flex-shrink-0" th:title="#{documentMessages.actions}" th:aria-label="#{documentMessages.actions}">
+                    <i class="fi fi-rr-menu-dots-vertical" aria-hidden="true"></i>
+                </button>
+            </div>
+            <p class="mb-0 small text-break es-message-text" th:text="${message.text}"></p>
+            <div th:id="'es-message-footer-' + ${message.viewId}" class="d-flex w-100 align-items-end gap-2 mt-1">
+                <div th:id="'es-message-context-' + ${message.viewId}" class="d-flex flex-wrap align-items-center gap-1">
+                    <span class="badge text-bg-light" th:text="#{'documentMessages.type.' + ${message.type}}"></span>
+                    <small th:if="${message.context != 'request'}" class="text-secondary" th:text="#{'documentMessages.context.' + ${message.context}}"></small>
+                </div>
+                <time th:if="${message.createdAt != null}" class="small text-secondary text-nowrap ms-auto flex-shrink-0" th:title="${#dates.format(message.createdAt, 'dd/MM/yyyy HH:mm')}" th:text="${#dates.format(message.createdAt, 'HH:mm')}"></time>
+            </div>
+            <template th:if="${message.editable || message.deletable || message.pageNumber != null}" th:id="'es-message-actions-template-' + ${message.commentId}">
+                <button th:if="${message.pageNumber != null}" type="button" class="es-message-locate btn btn-sm btn-outline-secondary mb-3" th:text="#{documentMessages.page(${message.pageNumber})}"></button>
+                <form th:if="${message.editable}" th:id="'es-message-edit-' + ${message.commentId}" class="d-flex flex-column gap-2"
+                      th:attr="hx-post=@{'/' + ${profile} + '/signrequests/' + ${documentMessages.signRequestId} + '/messages/' + ${message.commentId} + '/update'}"
+                      hx-target="#es-id-message-thread" hx-swap="innerHTML" hx-sync="#es-id-message-panel:queue last" hx-disabled-elt="find button">
+                    <label th:for="'es-message-editor-' + ${message.commentId}" class="form-label mb-0" th:text="#{documentMessages.edit}"></label>
+                    <textarea th:id="'es-message-editor-' + ${message.commentId}" name="comment" rows="3" class="form-control form-control-sm" required th:text="${message.text}"></textarea>
+                    <button type="submit" class="btn btn-sm btn-success align-self-end" th:text="#{documentMessages.edit}"></button>
+                </form>
+                <form th:if="${message.deletable}" th:id="'es-message-delete-' + ${message.commentId}" class="d-flex mt-3 justify-content-end"
+                      th:attr="hx-post=@{'/' + ${profile} + '/signrequests/' + ${documentMessages.signRequestId} + '/messages/' + ${message.commentId} + '/delete'}"
+                      hx-target="#es-id-message-thread" hx-swap="innerHTML" hx-sync="#es-id-message-panel:queue last" hx-disabled-elt="find button">
+                    <button type="submit" class="btn btn-sm btn-outline-danger" th:text="#{documentMessages.delete}"></button>
+                </form>
+            </template>
+        </article>
+        </th:block>
+    </div>
+</th:block>
+<div id="es-id-message-actions-modal" th:fragment="actions-modal" th:if="${documentMessages != null && documentMessages.readable}"
+     class="modal fade es-modal-specialized" tabindex="-1" aria-labelledby="es-id-message-actions-title" aria-hidden="true">
+    <div id="es-id-message-actions-dialog" class="modal-dialog modal-dialog-centered modal-sm">
+        <div id="es-id-message-actions-content" class="modal-content">
+            <div id="es-id-message-actions-header" class="modal-header py-2">
+                <h2 id="es-id-message-actions-title" class="modal-title fs-6" th:text="#{documentMessages.actions}"></h2>
+                <button id="es-id-message-actions-close" type="button" class="btn-close" data-bs-dismiss="modal" th:aria-label="#{common.action.close}"></button>
+            </div>
+            <div id="es-id-message-actions-body" class="modal-body"></div>
+            <p id="es-id-message-actions-error" class="d-none text-danger small px-3" role="alert" th:text="#{documentMessages.error}"></p>
+        </div>
+    </div>
+</div>
+<form id="es-id-message-annotation" th:fragment="annotation-form" class="d-none" th:if="${documentMessages != null && documentMessages.readable}"
+      th:attr="hx-post=@{'/' + ${showSignRequest.urlProfil} + '/signrequests/' + ${signRequestLight.id} + '/messages'}"
+      hx-target="#es-id-message-thread" hx-swap="innerHTML" hx-sync="#es-id-message-panel:queue last">
+    <input id="es-id-message-annotation-text" type="hidden" name="comment" />
+    <input id="es-id-message-annotation-page" type="hidden" name="pageNumber" />
+    <input id="es-id-message-annotation-x" type="hidden" name="posX" />
+    <input id="es-id-message-annotation-y" type="hidden" name="posY" />
+</form>
+</html>

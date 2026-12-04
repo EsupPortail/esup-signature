@@ -8,10 +8,13 @@ export class WorkflowManualAdd {
     }
 
     initListeners() {
-        $("#description").on('input', e => this.computeName());
+        document.getElementById("es-id-description")?.addEventListener('input', () => this.computeName());
     }
 
     computeName() {
-        $("#title").val($("#description").val().toLowerCase().replace(/[\W_]/g, "_"));
+        const title = document.getElementById("es-id-title");
+        if (title != null) {
+            title.value = document.getElementById("es-id-description").value.toLowerCase().replace(/[\W_]/g, "_");
+        }
     }
 }

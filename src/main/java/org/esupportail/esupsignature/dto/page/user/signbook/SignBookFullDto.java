@@ -3,10 +3,13 @@ package org.esupportail.esupsignature.dto.page.user.signbook;
 import org.esupportail.esupsignature.dto.page.user.signrequest.ShowSignRequestDto;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.StringJoiner;
 
 public class SignBookFullDto {
+
+    private Map<Long, List<SignBookTagColumnDto.TagDto>> tagColumns = Map.of();
 
     private Long id;
     private String subject;
@@ -22,6 +25,8 @@ public class SignBookFullDto {
     private boolean hiddenByCurrentUser;
     private String currentSignType;
     private List<ParticipantStepDto> participantSteps;
+    private String createDateLabel;
+    private String updateDateLabel;
     private String endDateLabel;
     private String deletedDateLabel;
     private String lastSignedDocumentDateLabel;
@@ -80,6 +85,9 @@ public class SignBookFullDto {
         this.liveWorkflowTargets = liveWorkflowTargets;
     }
 
+    public Map<Long, List<SignBookTagColumnDto.TagDto>> getTagColumns() { return tagColumns; }
+    public void setTagColumns(Map<Long, List<SignBookTagColumnDto.TagDto>> tagColumns) { this.tagColumns = tagColumns; }
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public String getSubject() { return subject; }
@@ -108,6 +116,10 @@ public class SignBookFullDto {
     public void setCurrentSignType(String currentSignType) { this.currentSignType = currentSignType; }
     public List<ParticipantStepDto> getParticipantSteps() { return participantSteps; }
     public void setParticipantSteps(List<ParticipantStepDto> participantSteps) { this.participantSteps = participantSteps; }
+    public String getCreateDateLabel() { return createDateLabel; }
+    public void setCreateDateLabel(String createDateLabel) { this.createDateLabel = createDateLabel; }
+    public String getUpdateDateLabel() { return updateDateLabel; }
+    public void setUpdateDateLabel(String updateDateLabel) { this.updateDateLabel = updateDateLabel; }
     public String getEndDateLabel() { return endDateLabel; }
     public void setEndDateLabel(String endDateLabel) { this.endDateLabel = endDateLabel; }
     public String getDeletedDateLabel() { return deletedDateLabel; }
@@ -118,6 +130,10 @@ public class SignBookFullDto {
     public void setRefusedCommentTitle(String refusedCommentTitle) { this.refusedCommentTitle = refusedCommentTitle; }
     public PrimarySignRequestDto getPrimarySignRequest() { return primarySignRequest; }
     public void setPrimarySignRequest(PrimarySignRequestDto primarySignRequest) { this.primarySignRequest = primarySignRequest; }
+    public List<SignRequestDocumentDto> getReplayableSignRequests() {
+        return signRequests == null ? List.of() : signRequests.stream().filter(SignRequestDocumentDto::isDisplayNotif).toList();
+    }
+
     public List<SignRequestDocumentDto> getSignRequests() { return signRequests; }
     public void setSignRequests(List<SignRequestDocumentDto> signRequests) { this.signRequests = signRequests; }
     public void setSignRequestCount(Integer signRequestCount) { this.signRequestCount = signRequestCount; }
@@ -255,6 +271,11 @@ public class SignBookFullDto {
     }
 
     public static class SignRequestDocumentDto {
+        private boolean displayNotif;
+
+        public boolean isDisplayNotif() { return displayNotif; }
+        public void setDisplayNotif(boolean displayNotif) { this.displayNotif = displayNotif; }
+
         private Long id;
         private String title;
         private String status;
@@ -324,6 +345,11 @@ public class SignBookFullDto {
     }
 
     public static class ParticipantStepDto {
+        private List<String> signLevels = List.of();
+
+        public List<String> getSignLevels() { return signLevels; }
+        public void setSignLevels(List<String> signLevels) { this.signLevels = signLevels; }
+
         private Integer stepNumber;
         private List<ParticipantDto> recipients;
 

@@ -10,6 +10,7 @@ import java.util.List;
 public class AdminSignRequestShowViewDto {
 
     private SignBookLightDto signBookLight;
+    private List<ShowSignRequestDto.SignRequestTabDto> signRequestTabs = List.of();
     private ShowSignRequestDto.SignRequestLightDto signRequestLight;
     private SignRequestFullDto signRequestFull;
     private ShowSignRequestDto.WorkflowMetaDto workflow;
@@ -23,6 +24,8 @@ public class AdminSignRequestShowViewDto {
     private boolean manager;
 
     public SignBookLightDto getSignBookLight() { return signBookLight; }
+    public List<ShowSignRequestDto.SignRequestTabDto> getSignRequestTabs() { return signRequestTabs; }
+    public void setSignRequestTabs(List<ShowSignRequestDto.SignRequestTabDto> signRequestTabs) { this.signRequestTabs = signRequestTabs; }
     public void setSignBookLight(SignBookLightDto signBookLight) { this.signBookLight = signBookLight; }
     public ShowSignRequestDto.SignRequestLightDto getSignRequestLight() { return signRequestLight; }
     public void setSignRequestLight(ShowSignRequestDto.SignRequestLightDto signRequestLight) { this.signRequestLight = signRequestLight; }
@@ -80,6 +83,7 @@ public class AdminSignRequestShowViewDto {
         private Date logDate;
         private String eppn;
         private String action;
+        private String eventTypeMessageKey;
         private String initialStatus;
         private String finalStatus;
         private String comment;
@@ -90,6 +94,8 @@ public class AdminSignRequestShowViewDto {
         public void setEppn(String eppn) { this.eppn = eppn; }
         public String getAction() { return action; }
         public void setAction(String action) { this.action = action; }
+        public String getEventTypeMessageKey() { return eventTypeMessageKey; }
+        public void setEventTypeMessageKey(String eventTypeMessageKey) { this.eventTypeMessageKey = eventTypeMessageKey; }
         public String getInitialStatus() { return initialStatus; }
         public void setInitialStatus(String initialStatus) { this.initialStatus = initialStatus; }
         public String getFinalStatus() { return finalStatus; }

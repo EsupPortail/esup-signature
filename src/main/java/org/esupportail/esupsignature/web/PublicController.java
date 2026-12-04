@@ -1,27 +1,28 @@
 package org.esupportail.esupsignature.web;
 
-import com.google.zxing.BarcodeFormat;
-import com.google.zxing.MultiFormatWriter;
-import com.google.zxing.client.j2se.MatrixToImageWriter;
-import com.google.zxing.common.BitMatrix;
-import eu.europa.esig.dss.validation.reports.Reports;
+import com.google.zxing.WriterException;
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
+import com.google.zxing.qrcode.encoder.ByteMatrix;
+import com.google.zxing.qrcode.encoder.Encoder;
+import javax.imageio.ImageIO;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
 import jakarta.servlet.http.HttpSession;
 import org.apache.commons.io.FileUtils;
+import org.esupportail.esupsignature.service.validation.DocumentValidationService;
 import org.esupportail.esupsignature.config.GlobalProperties;
-import org.esupportail.esupsignature.dss.service.XSLTService;
+import org.esupportail.esupsignature.dto.validation.DocumentValidationResult;
 import org.esupportail.esupsignature.entity.AuditTrail;
 import org.esupportail.esupsignature.entity.Log;
 import org.esupportail.esupsignature.entity.SignRequest;
 import org.esupportail.esupsignature.exception.EsupSignatureFsException;
-import org.esupportail.esupsignature.service.AuditTrailService;
-import org.esupportail.esupsignature.service.LogService;
-import org.esupportail.esupsignature.service.MobileSignTokenService;
-import org.esupportail.esupsignature.service.SignRequestService;
-import org.esupportail.esupsignature.service.UserService;
+import org.esupportail.esupsignature.service.*;
 import org.esupportail.esupsignature.service.security.PreAuthorizeService;
 import org.esupportail.esupsignature.service.utils.file.FileService;
-import org.esupportail.esupsignature.service.utils.sign.SignService;
-import org.esupportail.esupsignature.service.utils.sign.ValidationService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.http.HttpHeaders;
@@ -33,19 +34,20 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.util.UriUtils;
 
 import java.io.ByteArrayOutputStream;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.util.Date;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
 
 @Controller
 
 @RequestMapping("/public")
 public class PublicController {
+
+    private static final Logger logger = LoggerFactory.getLogger(PublicController.class);
 
     private final BuildProperties buildProperties;
     private final GlobalProperties globalProperties;
@@ -54,13 +56,11 @@ public class PublicController {
     private final AuditTrailService auditTrailService;
     private final FileService fileService;
     private final UserService userService;
-    private final XSLTService xsltService;
     private final PreAuthorizeService preAuthorizeService;
-    private final ValidationService validationService;
-    private final SignService signService;
+    private final DocumentValidationService documentValidationService;
     private final MobileSignTokenService mobileSignTokenService;
 
-    public PublicController(@Autowired(required = false) BuildProperties buildProperties, GlobalProperties globalProperties, LogService logService, SignRequestService signRequestService, AuditTrailService auditTrailService, FileService fileService, UserService userService, XSLTService xsltService, PreAuthorizeService preAuthorizeService, ValidationService validationService, SignService signService, MobileSignTokenService mobileSignTokenService) {
+    public PublicController(@Autowired(required = false) BuildProperties buildProperties, GlobalProperties globalProperties, LogService logService, SignRequestService signRequestService, AuditTrailService auditTrailService, FileService fileService, UserService userService, PreAuthorizeService preAuthorizeService, DocumentValidationService documentValidationService, MobileSignTokenService mobileSignTokenService) {
         this.buildProperties = buildProperties;
         this.globalProperties = globalProperties;
         this.logService = logService;
@@ -68,16 +68,24 @@ public class PublicController {
         this.auditTrailService = auditTrailService;
         this.fileService = fileService;
         this.userService = userService;
-        this.xsltService = xsltService;
         this.preAuthorizeService = preAuthorizeService;
-        this.validationService = validationService;
-        this.signService = signService;
+        this.documentValidationService = documentValidationService;
         this.mobileSignTokenService = mobileSignTokenService;
     }
 
-    @GetMapping(value = "/control")
+    @GetMapping(value = {"/control", "/control/"})
     public String control() {
         return "public/control";
+    }
+
+    @GetMapping("/control/{token}/login")
+    public String loginForControl(@PathVariable String token, HttpSession session) {
+        if (auditTrailService.getAuditTrailByToken(token) == null) {
+            return "error";
+        }
+        String resumeUrl = "/user/signrequests/control/" + UriUtils.encodePathSegment(token, StandardCharsets.UTF_8);
+        session.setAttribute("after_oauth_redirect", resumeUrl);
+        return "redirect:" + resumeUrl + "?redirect=" + resumeUrl;
     }
 
     @GetMapping(value = "/control/{token}")
@@ -86,92 +94,120 @@ public class PublicController {
         if(auditTrail == null) {
             return "error";
         }
-        if(auditTrail.getDocumentSize() != null) {
-            model.addAttribute("size", FileUtils.byteCountToDisplaySize(auditTrail.getDocumentSize()));
-        }
-        model.addAttribute("auditTrail", auditTrail);
-        Optional<SignRequest> signRequest = signRequestService.getSignRequestByToken(token);
-        if(signRequest.isPresent()) {
-            if (auditTrail.getAuditSteps().stream().anyMatch(as -> as.getSignCertificat() != null && !as.getSignCertificat().isEmpty())) {
-                Reports reports = signService.validate(signRequest.get().getId());
-                if (reports != null) {
-                    model.addAttribute("simpleReport", xsltService.generateShortReport(reports.getXmlSimpleReport()));
-                }
-            }
-        } else {
-            model.addAttribute("auditTrailChecked", false);
-        }
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth != null && !auth.getName().equals("anonymousUser")) {
-            model.addAttribute("auditTrailChecked", true);
-            String eppn = userService.tryGetEppnFromLdap(auth);
-            if(eppn != null && userService.getByEppn(eppn) != null) {
-                setControlValues(model, signRequest, auditTrail, eppn);
-            }
-        }
+        model.addAttribute("auditTrailChecked", false);
+        addReferenceInformation(model, token);
         if (buildProperties != null) {
             model.addAttribute("version", buildProperties.getVersion());
         }
         model.addAttribute("token", token);
-        List<Log> logs = logService.getFullByToken(token);
-        model.addAttribute("logs", logs);
         return "public/control";
     }
 
     @PostMapping(value = "/control/{token}")
     public String checkFile(@PathVariable String token, @RequestParam(value = "multipartFile") MultipartFile multipartFile,
                             Model model, HttpSession httpSession) throws IOException {
-        model.addAttribute("token", token);
-        String checksum = fileService.getFileChecksum(multipartFile.getInputStream());
+        byte[] bytes = multipartFile.getBytes();
+        String checksum = fileService.getFileChecksum(new ByteArrayInputStream(bytes));
         AuditTrail auditTrail = auditTrailService.getAuditTrailFromCheksum(checksum);
-        if(auditTrail != null) {
-            if(auditTrail.getDocumentSize() != null) {
+        boolean matchingAudit = auditTrail != null && (token == null || "null".equals(token) || token.equals(auditTrail.getToken()));
+        model.addAttribute("token", matchingAudit ? auditTrail.getToken() : token);
+        model.addAttribute("auditTrailChecked", matchingAudit);
+        model.addAttribute("error", !matchingAudit);
+        if (!matchingAudit) {
+            addErrorReason(model, token, auditTrail, checksum, multipartFile);
+            addReferenceInformation(model, token);
+        } else if (hasUserRole()) {
+            model.addAttribute("showTechnicalDetails", true);
+        }
+        if (matchingAudit) {
+            addValidation(model, documentValidationService.validate(bytes, null, auditTrail, true));
+            model.addAttribute("auditTrail", auditTrail);
+            if (auditTrail.getDocumentSize() != null) {
                 model.addAttribute("size", FileUtils.byteCountToDisplaySize(auditTrail.getDocumentSize()));
             }
-            if("null".equals(token)) {
-                token = auditTrail.getToken();
-            }
-            model.addAttribute("auditTrailChecked", true);
-            List<Log> logs = logService.getFullByToken(token);
+            List<Log> logs = logService.getFullByToken(auditTrail.getToken());
             model.addAttribute("logs", logs);
-            Optional<SignRequest> signRequest = signRequestService.getSignRequestByToken(token);
+            Optional<SignRequest> signRequest = signRequestService.getSignRequestByToken(auditTrail.getToken());
             Authentication auth = SecurityContextHolder.getContext().getAuthentication();
             String eppn = null;
-            if (auth != null && !auth.getName().equals("anonymousUser")) {
+            if (auth != null && !"anonymousUser".equals(auth.getName())) {
                 eppn = userService.tryGetEppnFromLdap(auth);
-                if(httpSession.getAttribute("suEppn") != null) {
+                if (httpSession.getAttribute("suEppn") != null) {
                     eppn = httpSession.getAttribute("suEppn").toString();
                 }
             }
-            if (buildProperties != null) {
-                model.addAttribute("version", buildProperties.getVersion());
-            }
-            model.addAttribute("auditTrail", auditTrail);
             setControlValues(model, signRequest, auditTrail, eppn);
-        } else if (token == null || token.equals("null")) {
-            Reports reports = validationService.validate(multipartFile.getInputStream(), null);
-            if(reports != null) {
-                model.addAttribute("simpleReport", xsltService.generateShortReport(reports.getXmlSimpleReport()));
-            }
-            model.addAttribute("error", true);
-        } else {
-            model.addAttribute("error", true);
+        }
+        if (buildProperties != null) {
+            model.addAttribute("version", buildProperties.getVersion());
         }
         return "public/control";
     }
 
-    private void setControlValues(Model model, Optional<SignRequest> signRequest, AuditTrail auditTrail, String eppn) throws IOException {
+    private void addReferenceInformation(Model model, String token) {
+        model.addAttribute("controlLoginRequired", !hasUserRole());
+        if (hasUserRole() && token != null && !"null".equals(token)) {
+            AuditTrail reference = auditTrailService.getAuditTrailByToken(token);
+            if (reference != null) {
+                model.addAttribute("referenceDocumentName", reference.getDocumentName());
+                model.addAttribute("referenceDocumentType", reference.getDocumentType());
+                model.addAttribute("referenceDocumentSize", reference.getDocumentSize());
+                model.addAttribute("referenceDocumentChecksum", reference.getDocumentCheckSum());
+                model.addAttribute("referenceSignatures", auditTrailService.getReferenceSignatures(token));
+                model.addAttribute("referenceAvailable", true);
+            }
+        }
+    }
+
+    private boolean hasUserRole() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.isAuthenticated() && auth.getAuthorities().stream().anyMatch(a -> "ROLE_USER".equals(a.getAuthority()));
+    }
+
+    private void addErrorReason(Model model, String token, AuditTrail foundAuditTrail, String checksum, MultipartFile multipartFile) {
+        boolean showReason = hasUserRole();
+        if (foundAuditTrail != null) {
+            if (showReason) {
+                model.addAttribute("errorReason", "publicControl.error.otherWorkflow");
+            }
+            logger.warn("control: document of another workflow (token={}, foundToken={}, file={}, checksum={})", token, foundAuditTrail.getToken(), multipartFile.getOriginalFilename(), checksum);
+        } else if (token == null || "null".equals(token)) {
+            if (showReason) {
+                model.addAttribute("errorReason", "publicControl.error.unknownChecksum");
+            }
+            logger.warn("control: unknown checksum {} (file={}, size={})", checksum, multipartFile.getOriginalFilename(), multipartFile.getSize());
+        } else {
+            AuditTrail expectedAuditTrail = auditTrailService.getAuditTrailByToken(token);
+            if (expectedAuditTrail != null) {
+                if (showReason) {
+                model.addAttribute("errorReason", "publicControl.error.checksumMismatch");
+            }
+                logger.warn("control: checksum mismatch for token {} (file={}, providedChecksum={}, providedSize={}, expectedChecksum={}, expectedSize={}, expectedName={})", token, multipartFile.getOriginalFilename(), checksum, multipartFile.getSize(), expectedAuditTrail.getDocumentCheckSum(), expectedAuditTrail.getDocumentSize(), expectedAuditTrail.getDocumentName());
+            } else {
+                if (showReason) {
+                model.addAttribute("errorReason", "publicControl.error.noAuditTrail");
+            }
+                logger.warn("control: no audit trail for token {} (file={}, providedChecksum={})", token, multipartFile.getOriginalFilename(), checksum);
+            }
+        }
+    }
+
+    private void addValidation(Model model, DocumentValidationResult validation) {
+        model.addAttribute("validationAvailable", validation.isValidationAvailable());
+        model.addAttribute("validationSignatures", validation.getSignatures());
+        model.addAttribute("pdfaReport", validation.getPdfaReport());
+    }
+
+    private void setControlValues(Model model, Optional<SignRequest> signRequest, AuditTrail auditTrail, String eppn) {
         if(signRequest.isPresent()) {
             model.addAttribute("signRequest", signRequest.get());
-            model.addAttribute("usersHasSigned", auditTrailService.checkUserResponseSigned(signRequest.get()));
-            model.addAttribute("usersHasRefused", auditTrailService.checkUserResponseRefused(signRequest.get()));
+            if (auditTrail.getDocumentCheckSum() == null) {
+                model.addAttribute("usersHasRefused", auditTrailService.checkUserResponseRefused(signRequest.get()));
+            }
             if (eppn != null) {
                 model.addAttribute("viewAccess", preAuthorizeService.checkUserViewRights(signRequest.get().getId(), eppn, eppn));
             }
-            if(auditTrail.getAuditSteps().stream().anyMatch(as -> as.getSignCertificat() != null && !as.getSignCertificat().isEmpty())) {
-                Reports reports = signService.validate(signRequest.get().getId());
-                model.addAttribute("simpleReport", xsltService.generateShortReport(reports.getXmlSimpleReport()));
-            }
+
         }
     }
 
@@ -199,9 +235,9 @@ public class PublicController {
         }
 
         String mobileSignUrl = buildMobileSignUrl(token);
-        BitMatrix qrCode = new MultiFormatWriter().encode(mobileSignUrl, BarcodeFormat.QR_CODE, 200, 200);
+        BufferedImage qrCode = renderMobileSignQrCode(mobileSignUrl);
         ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-        MatrixToImageWriter.writeToStream(qrCode, "PNG", outputStream);
+        ImageIO.write(qrCode, "PNG", outputStream);
 
         return ResponseEntity.ok()
                 .contentType(MediaType.IMAGE_PNG)
@@ -209,16 +245,59 @@ public class PublicController {
                 .body(outputStream.toByteArray());
     }
 
+    private BufferedImage renderMobileSignQrCode(String url) throws WriterException {
+        ByteMatrix matrix = Encoder.encode(url, ErrorCorrectionLevel.H).getMatrix();
+        int size = 300;
+        int moduleSize = size / (matrix.getWidth() + 8);
+        int offset = (size - matrix.getWidth() * moduleSize) / 2;
+        BufferedImage image = new BufferedImage(size, size, BufferedImage.TYPE_INT_RGB);
+        Graphics2D graphics = image.createGraphics();
+        try {
+            graphics.setColor(Color.WHITE);
+            graphics.fillRect(0, 0, size, size);
+            graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            Color foreground = new Color(20, 39, 72);
+            graphics.setColor(foreground);
+            for (int y = 0; y < matrix.getHeight(); y++) {
+                for (int x = 0; x < matrix.getWidth(); x++) {
+                    boolean finder = (x < 7 && y < 7)
+                            || (x >= matrix.getWidth() - 7 && y < 7)
+                            || (x < 7 && y >= matrix.getHeight() - 7);
+                    if (matrix.get(x, y) == 1 && !finder) {
+                        graphics.fillRoundRect(offset + x * moduleSize, offset + y * moduleSize,
+                                moduleSize, moduleSize, moduleSize, moduleSize);
+                    }
+                }
+            }
+            drawQrCodeFinder(graphics, offset, offset, moduleSize, foreground);
+            drawQrCodeFinder(graphics, offset + (matrix.getWidth() - 7) * moduleSize, offset, moduleSize, foreground);
+            drawQrCodeFinder(graphics, offset, offset + (matrix.getHeight() - 7) * moduleSize, moduleSize, foreground);
+        } finally {
+            graphics.dispose();
+        }
+        return image;
+    }
+
+    private void drawQrCodeFinder(Graphics2D graphics, int x, int y, int moduleSize, Color foreground) {
+        graphics.setColor(foreground);
+        graphics.fillRoundRect(x, y, 7 * moduleSize, 7 * moduleSize, 2 * moduleSize, 2 * moduleSize);
+        graphics.setColor(Color.WHITE);
+        graphics.fillRoundRect(x + moduleSize, y + moduleSize, 5 * moduleSize, 5 * moduleSize, moduleSize, moduleSize);
+        graphics.setColor(foreground);
+        graphics.fillRoundRect(x + 2 * moduleSize, y + 2 * moduleSize, 3 * moduleSize, 3 * moduleSize, moduleSize, moduleSize);
+    }
+
     @PostMapping("/mobile-sign/{token}/preview")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> saveSignaturePreview(
             @PathVariable String token,
-            @RequestParam(value = "signImageBase64", required = false) String signImageBase64) {
+            @RequestParam(value = "signImageBase64", required = false) String signImageBase64,
+            @RequestParam(value = "signatureSource", required = false, defaultValue = MobileSignTokenService.SIGNATURE_SOURCE_DRAW) String signatureSource) {
 
         Map<String, Object> response = new HashMap<>();
 
         if (mobileSignTokenService.validateToken(token)) {
-            boolean success = mobileSignTokenService.saveSignaturePreview(token, signImageBase64);
+            boolean success = mobileSignTokenService.saveSignaturePreview(token, signImageBase64, signatureSource);
             if (success) {
                 response.put("success", true);
                 response.put("message", "Signature transmise. Revenez sur votre ordinateur pour la vérifier, puis utilisez le bouton d'enregistrement si elle vous convient.");
@@ -260,12 +339,13 @@ public class PublicController {
         if (signImageBase64 == null) {
             response.put("success", false);
             response.put("message", "Aucune signature temporaire n'est disponible pour ce lien.");
-            return ResponseEntity.badRequest().body(response);
+            return noStore(ResponseEntity.badRequest()).body(response);
         }
 
         response.put("success", true);
         response.put("signImageBase64", signImageBase64);
-        return ResponseEntity.ok(response);
+        response.put("signatureSource", mobileSignTokenService.getPendingSignaturePreviewSource(token));
+        return noStore(ResponseEntity.ok()).body(response);
     }
 
     @GetMapping("/mobile-sign/{token}/status")
@@ -289,16 +369,23 @@ public class PublicController {
         }
 
         if (valid) {
-            response.put("message", "Token valide");
+            response.put("message", "Lien mobile valide");
         } else if (used) {
             response.put("message", "Signature enregistrée");
         } else if (expired) {
-            response.put("message", "Token expiré");
+            response.put("message", "Lien mobile expiré");
         } else {
-            response.put("message", "Token invalide");
+            response.put("message", "Lien mobile invalide");
         }
 
-        return ResponseEntity.ok(response);
+        return noStore(ResponseEntity.ok()).body(response);
+    }
+
+    private ResponseEntity.BodyBuilder noStore(ResponseEntity.BodyBuilder response) {
+        return response
+                .header(HttpHeaders.CACHE_CONTROL, "no-store, no-cache, max-age=0, must-revalidate")
+                .header(HttpHeaders.PRAGMA, "no-cache")
+                .header(HttpHeaders.EXPIRES, "0");
     }
 
     private String buildMobileSignUrl(String token) {

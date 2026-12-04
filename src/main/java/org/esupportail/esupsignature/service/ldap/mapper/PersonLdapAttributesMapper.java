@@ -1,7 +1,10 @@
 package org.esupportail.esupsignature.service.ldap.mapper;
 
 import org.esupportail.esupsignature.service.ldap.entry.PersonLdap;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.ldap.core.AttributesMapper;
+import org.springframework.util.StringUtils;
 
 import javax.naming.NamingEnumeration;
 import javax.naming.NamingException;
@@ -11,6 +14,22 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class PersonLdapAttributesMapper implements AttributesMapper<PersonLdap> {
+
+    private static final Logger logger = LoggerFactory.getLogger(PersonLdapAttributesMapper.class);
+
+    private final List<String> customAttributes;
+
+    public PersonLdapAttributesMapper() {
+        this(List.of());
+    }
+
+    public PersonLdapAttributesMapper(List<String> customAttributes) {
+        if (customAttributes == null) {
+            this.customAttributes = List.of();
+        } else {
+            this.customAttributes = new ArrayList<>(customAttributes);
+        }
+    }
 
     @Override
     public PersonLdap mapFromAttributes(Attributes attributes) throws NamingException {
@@ -68,6 +87,18 @@ public class PersonLdapAttributesMapper implements AttributesMapper<PersonLdap> 
         person.setSupannAutreMail(getStringAttribute(attributes, "supannAutreMail"));
         person.setMailuserquota(getLongAttribute(attributes, "mailuserquota"));
         person.setTitle(getStringAttribute(attributes, "title"));
+        for (String attributeName : customAttributes) {
+            if (StringUtils.hasText(attributeName)) {
+                String name = attributeName.trim();
+                List<String> values = new ArrayList<>();
+                try {
+                    values = getStringListAttribute(attributes, name);
+                } catch (NamingException | RuntimeException e) {
+                    logger.warn("Unable to read custom LDAP attribute {}", name, e);
+                }
+                person.getCustomAttributes().put(name, values);
+            }
+        }
         return person;
     }
 
@@ -85,9 +116,13 @@ public class PersonLdapAttributesMapper implements AttributesMapper<PersonLdap> 
         Attribute attribute = attributes.get(attributeName);
         if (attribute != null) {
             NamingEnumeration<?> attributeValues = attribute.getAll();
-            while (attributeValues.hasMore()) {
-                String value = (String) attributeValues.next();
-                values.add(value);
+            try {
+                while (attributeValues.hasMore()) {
+                    String value = (String) attributeValues.next();
+                    values.add(value);
+                }
+            } finally {
+                attributeValues.close();
             }
         }
         return values;

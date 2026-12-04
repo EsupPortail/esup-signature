@@ -1,6 +1,5 @@
 package org.esupportail.esupsignature.service.interfaces.listsearch.impl;
 
-import jakarta.annotation.Resource;
 import org.apache.commons.validator.routines.EmailValidator;
 import org.esupportail.esupsignature.config.GlobalProperties;
 import org.esupportail.esupsignature.exception.EsupSignatureRuntimeException;
@@ -23,14 +22,15 @@ import java.util.Map;
 @ConditionalOnProperty({"spring.ldap.base"})
 public class LdapUserList implements UserList {
 
-    @Resource
-    private LdapGroupService ldapGroupService;
+    private final LdapGroupService ldapGroupService;
+    private final LdapAliasService ldapAliasService;
+    private final GlobalProperties globalProperties;
 
-    @Resource
-    private LdapAliasService ldapAliasService;
-
-    @Resource
-    private GlobalProperties globalProperties;
+    public LdapUserList(LdapGroupService ldapGroupService, LdapAliasService ldapAliasService, GlobalProperties globalProperties) {
+        this.ldapGroupService = ldapGroupService;
+        this.ldapAliasService = ldapAliasService;
+        this.globalProperties = globalProperties;
+    }
 
     @Override
     public String getName() {

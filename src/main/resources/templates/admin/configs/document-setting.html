@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="editor(setting, parameter, override, activeValue, type, step, canPreview, help)"
+          th:with="prefix=${'es-id-config-' + setting}">
+    <p class="small mb-2"><code class="text-body-secondary text-break" th:text="${parameter}"></code></p>
+    <p th:if="${invalidDocumentSetting == setting}" class="alert alert-danger py-2 mb-2" role="alert"
+       th:text="#{adminConfig.documentSettingInvalid}"></p>
+    <form th:action="@{/admin/configs/update-document-setting/{setting}(setting=${setting})}"
+          th:method="'post'" class="d-flex flex-wrap align-items-center gap-2">
+        <input th:unless="${type == 'boolean'}" th:id="${prefix + '-value'}" name="value" th:type="${type}" th:value="${activeValue}"
+               th:required="${type == 'number' || type == 'email' || setting == 'namingTemplate'}"
+               th:attr="step=${step},aria-labelledby=${prefix + '-title'},aria-describedby=${prefix + '-active'}"
+               class="form-control w-auto mw-100 flex-grow-1">
+        <select th:if="${type == 'boolean'}" th:id="${prefix + '-value'}" name="value" class="form-select w-auto"
+                th:attr="aria-labelledby=${prefix + '-title'},aria-describedby=${prefix + '-active'}">
+            <option th:if="${activeValue == null}" value="" th:text="#{adminConfig.unset}" selected disabled></option>
+            <option value="true" th:selected="${activeValue == true}" th:text="#{common.value.yes}"></option>
+            <option value="false" th:selected="${activeValue == false}" th:text="#{common.value.no}"></option>
+        </select>
+        <button type="submit" name="inherit" value="false" class="btn btn-success" th:text="#{common.action.save}"></button>
+        <button th:if="${override != null}" type="submit" name="inherit" value="true" formnovalidate
+                class="btn btn-outline-secondary" th:text="#{adminConfig.restoreConfiguration}"></button>
+        <button th:if="${canPreview}" type="button" class="btn btn-outline-primary"
+                th:attr="hx-post=@{/admin/configs/preview-document-name/{setting}(setting=${setting})},
+                         hx-include=${'#' + prefix + '-value'},hx-target=${'#' + prefix + '-preview'}"
+                th:text="#{adminConfig.namingPreview}"></button>
+    </form>
+    <p th:id="${prefix + '-active'}" class="small text-body-secondary mt-2 mb-0">
+        <span th:text="#{adminConfig.activeValue}"></span>
+        <span th:if="${type == 'boolean' && activeValue == true}" th:text="#{common.value.yes}"></span>
+        <span th:if="${type == 'boolean' && activeValue == false}" th:text="#{common.value.no}"></span>
+        <code th:if="${type != 'boolean' && activeValue != null && !''.equals(activeValue)}" class="text-body-secondary text-break"
+              style="white-space: pre-wrap" th:text="${activeValue}"></code>
+        <span th:if="${''.equals(activeValue)}" th:text="#{adminConfig.emptyValue}"></span>
+        <span th:if="${activeValue == null}" th:text="#{adminConfig.unset}"></span>
+        <span th:if="${override == null}" th:text="#{adminConfig.inheritedValue}"></span>
+    </p>
+    <p th:unless="${#strings.isEmpty(help)}" class="small text-body-secondary mt-1 mb-0" th:text="${help}"></p>
+    <div th:if="${canPreview}" th:id="${prefix + '-preview'}" role="status" class="small"></div>
+</th:block>
+<p th:fragment="preview" class="mt-2 mb-0">
+    <span th:text="#{adminConfig.namingPreviewResult}"></span>
+    <code class="text-body-secondary text-break" th:text="${preview}"></code>
+</p>
+</body>
+</html>

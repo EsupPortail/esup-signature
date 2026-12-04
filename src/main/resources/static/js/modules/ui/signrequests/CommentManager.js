@@ -1,7 +1,11 @@
+import {cloneTemplate} from "../../utils/DomTemplates.js?version=@version@";
+import {bringDocumentOverlayToFront} from "./DocumentOverlayStack.js?version=@version@";
+import {layoutSize, layoutPosition, setStyles} from "../../utils/DomGeometry.js?version=@version@";
 export class CommentManager {
 
-    static COMMENT_DIALOG_MARGIN_X = 16;
-    static COMMENT_DIALOG_MARGIN_Y = 16;
+    static bindings = new Map();
+    static dialogControllers = new Map();
+
     static COMMENT_COORDINATE_MARGIN_X = 0;
     static COMMENT_COORDINATE_MARGIN_Y = 32;
     static COMMENT_TARGET_WIDTH = 200;
@@ -10,10 +14,13 @@ export class CommentManager {
     constructor(state, options = {}) {
         this.state = state;
         this.positionLocked = false;
+        this.commentSaving = false;
         this.dialogAnchor = null;
+        this.activeWorkspaceScope = [];
+        this.preservedWorkspaceVisualScope = [];
+        this.preservedSidebarScope = [];
         this.options = {
             eventNamespace: options.eventNamespace ?? ".commentManager",
-            postitNamespace: options.postitNamespace ?? ".commentManagerPostit",
             commentDialogNamespace: options.commentDialogNamespace ?? ".commentManagerDialog",
             getPdfViewer: options.getPdfViewer ?? (() => null),
             getComments: options.getComments ?? (() => []),
@@ -42,52 +49,53 @@ export class CommentManager {
         };
     }
 
-    bind(eventNamespace) {
-        $(".toggleComments").each((_, el) => {
-            $(el).off("click" + eventNamespace).on("click" + eventNamespace, () => {
-                if (this.options.isDisplayComments()) {
-                    this.hideComments();
-                } else {
-                    this.showComments();
-                }
-            });
-        });
-
-        const comments = this.options.getComments();
-        if (!Array.isArray(comments)) {
-            return;
+    bind(eventNamespace = this.options.eventNamespace) {
+        CommentManager.bindings.get(eventNamespace)?.abort();
+        this.bindingController?.abort();
+        this.bindingController = new AbortController();
+        CommentManager.bindings.set(eventNamespace, this.bindingController);
+        const signal = this.bindingController.signal;
+        for (const button of document.querySelectorAll(".toggleComments")) {
+            button.addEventListener("click", () => {
+                if (this.options.isDisplayComments()) this.hideComments();
+                else this.showComments();
+            }, {signal});
         }
-        comments.forEach(postit => {
-            let postitButton = $('#annotation_' + postit.id);
-            postitButton.off('click' + eventNamespace).on('click' + eventNamespace, () => this.focusComment(postit));
-            postitButton.off('mouseover' + eventNamespace).on('mouseover' + eventNamespace, function () {
-                $('#inDocComment_' + postit.id).addClass('circle-background');
-                postitButton.addClass('circle-border');
-            });
-            postitButton.off('mouseout' + eventNamespace).on('mouseout' + eventNamespace, function () {
-                $('#inDocComment_' + postit.id).removeClass('circle-background');
-                postitButton.removeClass('circle-border');
-            });
-        });
+        document.addEventListener('es-messages-updated', () => this.refresh(), {signal});
+        document.addEventListener('es-message-focus', event => this.focusComment(event.detail), {signal});
+        document.addEventListener('es-message-annotation-saved', event => {
+            this.commentSaving = false;
+            const saveButton = document.getElementById('es-id-save-comment-button');
+            if (saveButton != null) {
+                saveButton.disabled = false;
+                saveButton.removeAttribute('aria-busy');
+            }
+            if (event.detail.success) {
+                const text = document.getElementById('es-id-postit-comment');
+                if (text != null) text.value = '';
+                this.exitCommentAddMode();
+                this.refresh();
+            }
+        }, {signal});
     }
 
     pointIt2(e) {
         const pdfViewer = this.options.getPdfViewer();
         let target = e.target;
-        let page = $(target).closest('.pdf-page');
-        if (!page.length && this.options.isAddSpotEnabled()) {
+        let page = target.closest('.es-pdf-page');
+        if (page == null && this.options.isAddSpotEnabled()) {
             return;
         }
-        if (!page.length) {
-            page = $("#page_" + pdfViewer.pageNum);
+        if (page == null) {
+            page = document.getElementById("es-id-page_" + pdfViewer.pageNum);
         }
-        if (!page.length) {
+        if (page == null) {
             return;
         }
 
-        let pageNumber = page.attr("page-num") || page.attr("id")?.split("_")[1] || pdfViewer.pageNum;
-        const pageRect = page.get(0).getBoundingClientRect();
-        $('#commentPageNumber').val(pageNumber);
+        let pageNumber = page.getAttribute("page-num") || page.getAttribute("id")?.split("_")[1] || pdfViewer.pageNum;
+        const pageRect = page.getBoundingClientRect();
+        if (document.getElementById("es-id-comment-page-number") != null) document.getElementById("es-id-comment-page-number").value = pageNumber;
         let xPos = Math.round(e.clientX - pageRect.left);
         let yPos = Math.round(e.clientY - pageRect.top);
         if (this.options.isAddSpotEnabled()) {
@@ -95,72 +103,115 @@ export class CommentManager {
             xPos = correctedCoordinates.x * (pdfViewer.scale || 1);
             yPos = correctedCoordinates.y * (pdfViewer.scale || 1);
         }
-        $("#commentPosX").val(xPos);
-        $('#commentPosY').val(yPos);
+        if (document.getElementById("es-id-comment-pos-x") != null) document.getElementById("es-id-comment-pos-x").value = xPos;
+        if (document.getElementById("es-id-comment-pos-y") != null) document.getElementById("es-id-comment-pos-y").value = yPos;
         console.debug("debug - mouse pos : " + xPos + ", " + yPos);
     }
 
-    saveComment() {
+    async saveComment() {
+        if (this.commentSaving) {
+            return;
+        }
         this.positionLocked = true;
         const addSpotEnabled = this.options.isAddSpotEnabled();
-        let spotStepNumberVal = $("[name='spotStepNumber']").first();
-        if (addSpotEnabled && spotStepNumberVal.val() === "") {
-            spotStepNumberVal.attr("required", true);
-            $("#submitPostit").click();
+        const spotStepNumberVal = document.querySelector("[name='spotStepNumber']");
+        if (addSpotEnabled && spotStepNumberVal?.value === "") {
+            spotStepNumberVal.required = true;
+            document.getElementById("es-id-submit-postit")?.click();
             return;
         }
-        let postitComment = $("#postitComment");
-        if (!addSpotEnabled && postitComment.val() === '') {
-            $("#submitPostit").click();
+        const postitComment = document.getElementById("es-id-postit-comment");
+        if (!addSpotEnabled && postitComment?.value === '') {
+            document.getElementById("es-id-submit-postit")?.click();
             return;
         }
-        let xPos = parseInt($("#commentPosX").val());
-        let yPos = parseInt($("#commentPosY").val());
+        let xPos = parseInt(document.getElementById("es-id-comment-pos-x")?.value);
+        let yPos = parseInt(document.getElementById("es-id-comment-pos-y")?.value);
         let spotStepNumber = "";
         if(addSpotEnabled) {
-            spotStepNumber = spotStepNumberVal.val();
+            spotStepNumber = spotStepNumberVal?.value;
             const scale = this.options.getPdfViewer()?.scale || 1;
-            const correctedCoordinates = this.getCorrectedCommentCoordinates($("#commentPageNumber").val(), xPos * scale, yPos * scale);
+            const correctedCoordinates = this.getCorrectedCommentCoordinates(document.getElementById("es-id-comment-page-number")?.value, xPos * scale, yPos * scale);
             xPos = correctedCoordinates.x;
             yPos = correctedCoordinates.y;
-            $("#commentPosX").val(xPos);
-            $("#commentPosY").val(yPos);
+            if (document.getElementById("es-id-comment-pos-x") != null) document.getElementById("es-id-comment-pos-x").value = xPos;
+            if (document.getElementById("es-id-comment-pos-y") != null) document.getElementById("es-id-comment-pos-y").value = yPos;
+        }
+        if (!addSpotEnabled && document.getElementById('es-id-message-annotation')) {
+            document.getElementById('es-id-message-annotation-text').value = postitComment?.value;
+            document.getElementById('es-id-message-annotation-page').value = document.getElementById("es-id-comment-page-number")?.value;
+            document.getElementById('es-id-message-annotation-x').value = Math.round(xPos);
+            document.getElementById('es-id-message-annotation-y').value = Math.round(yPos);
+            this.commentSaving = true;
+            const saveButton = document.getElementById('es-id-save-comment-button');
+            if (saveButton != null) {
+                saveButton.disabled = true;
+                saveButton.setAttribute('aria-busy', 'true');
+            }
+            document.getElementById('es-id-message-annotation').requestSubmit();
+            return;
         }
         const csrf = this.options.csrf();
         let commentUrlParams =
-            "comment=" + encodeURIComponent(postitComment.val()) +
+            "comment=" + encodeURIComponent(postitComment?.value) +
             "&commentPosX=" + Math.round(xPos) +
             "&commentPosY=" + Math.round(yPos) +
-            "&commentPageNumber=" + $("#commentPageNumber").val() +
+            "&commentPageNumber=" + document.getElementById("es-id-comment-page-number")?.value +
             "&spotStepNumber=" + spotStepNumber +
             "&" + csrf.parameterName + "=" + csrf.token;
-        let postitDiv = $("#postit");
-        if(postitDiv.length) {
-            postitDiv.html("<div class=\"spinner-border\" role=\"status\">\n" +
-                "  <span class=\"visually-hidden\">Enregistrement</span>\n" +
-                "</div>");
+        const postitDiv = document.getElementById("postit");
+        if (postitDiv != null) {
+            postitDiv.replaceChildren(cloneTemplate('es-id-spinner-template'));
         }
         let mode = this.options.isOtp() ? "otp" : "user";
-        $.ajax({
-            method: 'POST',
-            url: "/" + mode + "/signrequests/comment/" + this.options.signRequestId() + "?" + commentUrlParams,
-            success: () => this.options.reloadPage()
-        });
+        this.commentSaving = true;
+        const saveButton = document.getElementById('es-id-save-comment-button');
+        if (saveButton != null) {
+            saveButton.disabled = true;
+            saveButton.setAttribute('aria-busy', 'true');
+        }
+        try {
+            const response = await fetch("/" + mode + "/signrequests/comment/" + this.options.signRequestId() + "?" + commentUrlParams, {
+                method: 'POST',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                }
+            });
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+            this.options.reloadPage();
+        } catch (error) {
+            console.debug('Request failed', error);
+        } finally {
+            this.commentSaving = false;
+            const saveButton = document.getElementById('es-id-save-comment-button');
+            if (saveButton != null) {
+                saveButton.disabled = false;
+                saveButton.removeAttribute('aria-busy');
+            }
+        }
     }
 
-    focusComment(postit) {
+    focusComment(message) {
+        const pdfViewer = this.options.getPdfViewer();
+        if (!pdfViewer) return;
+        this.options.setDisplayComments(true);
         this.refresh();
-        this.options.getPdfViewer().animateScrollToPosition(parseInt($('#inDocComment_' + postit.id).css('top').replace('px', ''), 10));
+        const offsets = this.getPageOffsets(message.pageNumber);
+        pdfViewer.animateScrollToPosition(Math.max(0, offsets.top + message.posY * pdfViewer.scale - 80));
+        for (const element of document.querySelectorAll('.es-circle')) element.classList.remove('es-circle-background');
+        document.getElementById('es-message-point-' + message.id)?.classList.add('es-circle-background');
     }
 
     getPageOffsets(pageNum) {
         const pdfViewer = this.options.getPdfViewer();
         const normalizedPage = Number.parseInt(pageNum, 10) || 1;
-        const page = $("#page_" + normalizedPage);
-        if (page.length) {
+        const page = document.getElementById("es-id-page_" + normalizedPage);
+        if (page != null) {
             return {
-                top: Math.round(page.position()?.top ?? 0),
-                left: Math.round(page.position()?.left ?? 0)
+                top: Math.round(layoutPosition(page).top ?? 0),
+                left: Math.round(layoutPosition(page).left ?? 0)
             };
         }
         return {
@@ -171,69 +222,17 @@ export class CommentManager {
 
     getCommentDialogCssPosition(pageNum, renderedX, renderedY) {
         const normalizedPage = Number.parseInt(pageNum, 10) || 1;
-        const page = $("#page_" + normalizedPage);
-        const commentDiv = $("#comment-div");
-        if (!page.length || !commentDiv.length) {
+        const page = document.getElementById("es-id-page_" + normalizedPage);
+        if (page == null) {
             return {
                 left: Math.round(renderedX || 0),
                 top: Math.round(renderedY || 0)
             };
         }
-        const pageOffset = page.offset() || {left: 0, top: 0};
-        const parentOffset = commentDiv.offsetParent().offset() || {left: 0, top: 0};
-        const dialogSize = this.getCommentDialogSize(commentDiv);
-        const pageWidth = page.outerWidth() || 0;
-        const pageHeight = page.outerHeight() || 0;
-        const pageLeft = pageOffset.left - parentOffset.left;
-        const pageTop = pageOffset.top - parentOffset.top;
-        const desiredLeft = pageLeft + (renderedX || 0);
-        const desiredTop = pageTop + (renderedY || 0);
-        const leftBounds = this.getDialogAxisBounds(
-            pageLeft,
-            pageWidth,
-            dialogSize.width,
-            CommentManager.COMMENT_DIALOG_MARGIN_X,
-            CommentManager.COMMENT_DIALOG_MARGIN_X
-        );
-        const topBounds = this.getDialogAxisBounds(
-            pageTop,
-            pageHeight,
-            dialogSize.height,
-            CommentManager.COMMENT_DIALOG_MARGIN_Y,
-            CommentManager.COMMENT_DIALOG_MARGIN_Y
-        );
         return {
-            left: this.clampDialogCoordinate(desiredLeft, leftBounds),
-            top: this.clampDialogCoordinate(desiredTop, topBounds)
+            left: Math.round(page.offsetLeft + (renderedX || 0)),
+            top: Math.round(page.offsetTop + (renderedY || 0))
         };
-    }
-
-    getCommentDialogSize(commentDiv = $("#comment-div")) {
-        if (!commentDiv.length) {
-            return {width: 0, height: 0};
-        }
-        if (commentDiv.is(':visible')) {
-            return {
-                width: commentDiv.outerWidth() || 0,
-                height: commentDiv.outerHeight() || 0
-            };
-        }
-
-        const previousStyle = commentDiv.attr('style');
-        commentDiv.css({
-            display: 'block',
-            visibility: 'hidden'
-        });
-        const size = {
-            width: commentDiv.outerWidth() || 0,
-            height: commentDiv.outerHeight() || 0
-        };
-        if (previousStyle == null) {
-            commentDiv.removeAttr('style');
-        } else {
-            commentDiv.attr('style', previousStyle);
-        }
-        return size;
     }
 
     getDialogAxisBounds(pageStart, pageSize, dialogSize, startMargin, endMargin = startMargin) {
@@ -258,8 +257,8 @@ export class CommentManager {
     getCorrectedCommentCoordinates(pageNum, renderedX, renderedY) {
         const pdfViewer = this.options.getPdfViewer();
         const normalizedPage = Number.parseInt(pageNum, 10) || 1;
-        const page = $("#page_" + normalizedPage);
-        if (!page.length || pdfViewer?.scale == null || pdfViewer.scale === 0) {
+        const page = document.getElementById("es-id-page_" + normalizedPage);
+        if (page == null || pdfViewer?.scale == null || pdfViewer.scale === 0) {
             return {
                 x: Math.round((renderedX || 0) / (pdfViewer?.scale || 1)),
                 y: Math.round((renderedY || 0) / (pdfViewer?.scale || 1))
@@ -269,15 +268,15 @@ export class CommentManager {
             const scale = pdfViewer.scale;
             const correctedRenderedX = (renderedX || 0) + (CommentManager.COMMENT_COORDINATE_MARGIN_X * scale);
             const correctedRenderedY = (renderedY || 0) + (CommentManager.COMMENT_COORDINATE_MARGIN_Y * scale);
-            const pageWidth = page.outerWidth() || 0;
-            const pageHeight = page.outerHeight() || 0;
+            const pageWidth = layoutSize(page, "width", true) || 0;
+            const pageHeight = layoutSize(page, "height", true) || 0;
             return {
                 x: Math.round(this.clampDialogCoordinate(correctedRenderedX, {min: 0, max: pageWidth}) / scale),
                 y: Math.round(this.clampDialogCoordinate(correctedRenderedY, {min: 0, max: pageHeight}) / scale)
             };
         }
-        const pageWidth = page.outerWidth() || 0;
-        const pageHeight = page.outerHeight() || 0;
+        const pageWidth = layoutSize(page, "width", true) || 0;
+        const pageHeight = layoutSize(page, "height", true) || 0;
         const targetWidth = CommentManager.COMMENT_TARGET_WIDTH * pdfViewer.scale;
         const targetHeight = CommentManager.COMMENT_TARGET_HEIGHT * pdfViewer.scale;
         const xBounds = this.getDialogAxisBounds(
@@ -304,8 +303,8 @@ export class CommentManager {
 
     applyCorrectedCommentCoordinates(pageNum, renderedX, renderedY) {
         const correctedCoordinates = this.getCorrectedCommentCoordinates(pageNum, renderedX, renderedY);
-        $("#commentPosX").val(correctedCoordinates.x);
-        $("#commentPosY").val(correctedCoordinates.y);
+        if (document.getElementById("es-id-comment-pos-x") != null) document.getElementById("es-id-comment-pos-x").value = correctedCoordinates.x;
+        if (document.getElementById("es-id-comment-pos-y") != null) document.getElementById("es-id-comment-pos-y").value = correctedCoordinates.y;
         return correctedCoordinates;
     }
 
@@ -330,8 +329,8 @@ export class CommentManager {
             };
         }
         return {
-            x: (parseInt($("#commentPosX").val(), 10) || 0) * scale,
-            y: (parseInt($("#commentPosY").val(), 10) || 0) * scale
+            x: (parseInt(document.getElementById("es-id-comment-pos-x")?.value, 10) || 0) * scale,
+            y: (parseInt(document.getElementById("es-id-comment-pos-y")?.value, 10) || 0) * scale
         };
     }
 
@@ -341,131 +340,84 @@ export class CommentManager {
 
     refresh() {
         const pdfViewer = this.options.getPdfViewer();
-        const comments = this.options.getComments();
-        const editable = this.options.isEditable();
-        const displayComments = this.options.isDisplayComments();
-        const postitNamespace = this.options.postitNamespace;
-        const status = this.options.status();
-        const csrf = this.options.csrf();
-        const signRequestId = this.options.signRequestId();
-
-        if (Array.isArray(comments)) {
-            comments.forEach(comment => {
-                if(comment.stepNumber == null) {
-                    let postitDiv = $('#inDocComment_' + comment.id);
-                    let postitButton = $('#annotation_' + comment.id);
-                    if (editable || displayComments) {
-                        postitDiv.show();
-                        const pageOffsets = this.getPageOffsets(comment.pageNumber);
-                        postitDiv.css('left', ((parseInt(comment.posX) * pdfViewer.scale) + pageOffsets.left) + "px");
-                        postitDiv.css('top', ((parseInt(comment.posY) * pdfViewer.scale) - 48 + pageOffsets.top) + "px");
-                        postitDiv.width(postitDiv.width() * pdfViewer.scale);
-                        postitButton.css("background-color", "var(--bs-warning-bg-subtle)");
-                        postitDiv.off('mouseup' + postitNamespace);
-                        if(status === "draft" || status === "pending") {
-                            let deletable = comment.deleteAllowed === true || postitDiv.attr('es-comment-delete') === "true";
-                            let buttons = {
-                                cancel: {
-                                    label: 'Fermer',
-                                    className: 'btn-secondary',
-                                    callback: function () {
-                                    }
-                                }
-                            };
-                            if(deletable) {
-                                buttons = {
-                                    confirm: {
-                                        label: 'Supprimer',
-                                        className: 'btn-danger',
-                                        callback: () => {
-                                            bootbox.confirm('Confirmer la suppression', result2 => {
-                                                if(result2) {
-                                                    $.ajax({
-                                                        method: 'DELETE',
-                                                        url: "/ws-secure/global/delete-comment/" + signRequestId + "/" + comment.id + "?" + csrf.parameterName + "=" + csrf.token,
-                                                        success: () => {
-                                                            this.options.reloadPage();
-                                                            this.options.restoreAddSpotButton();
-                                                        }
-                                                    });
-                                                }
-                                            });
-                                        }
-                                    },
-                                    cancel: {
-                                        label: 'Fermer',
-                                        className: 'btn-secondary',
-                                        callback: function () {
-                                        }
-                                    }
-                                };
-                            }
-                            postitDiv.on('mouseup' + postitNamespace, e => {
-                                e.stopPropagation();
-                                const message = document.createElement('p');
-                                message.textContent = postitDiv.attr("es-comment-text") ?? "";
-                                bootbox.dialog({
-                                    title: postitDiv.attr("es-comment-title"),
-                                    message: message,
-                                    buttons: buttons
-                                }).find('.modal-content').css({'background-color': 'var(--bs-warning-bg-subtle)'});
-                            });
-                        }
-
-                    } else {
-                        postitDiv.hide();
-                        postitButton.css("background-color", "var(--color-e9ecef)");
-                        postitDiv.off('mouseup' + postitNamespace);
-                    }
+        const panel = document.getElementById('es-id-message-panel');
+        const pdf = document.getElementById('es-id-pdf');
+        if (panel && pdf && pdfViewer) {
+            const currentIds = new Set();
+            panel.querySelectorAll('.es-message[data-page-number]').forEach(message => {
+                const id = message.dataset.commentId;
+                currentIds.add('es-message-point-' + id);
+                let point = document.getElementById('es-message-point-' + id);
+                if (!point) {
+                    point = document.createElement('button');
+                    point.id = 'es-message-point-' + id;
+                    point.type = 'button';
+                    point.className = 'es-circle btn p-1 border-0';
+                    const icon = document.createElement('i');
+                    icon.className = 'fi fi-sr-comment text-warning fs-3';
+                    point.append(icon);
+                    point.addEventListener('click', event => {
+                        event.stopPropagation();
+                        document.dispatchEvent(new CustomEvent('es-message-open', {detail: {id}}));
+                    });
+                    bringDocumentOverlayToFront(point);
+                    pdf.append(point);
                 }
+                point.title = message.querySelector('.es-message-text').textContent;
+                point.setAttribute('aria-label', point.title);
+                const offsets = this.getPageOffsets(message.dataset.pageNumber);
+                point.style.left = (Number(message.dataset.posX) * pdfViewer.scale + offsets.left) + 'px';
+                point.style.top = (Number(message.dataset.posY) * pdfViewer.scale - 48 + offsets.top) + 'px';
+                if (this.options.isEditable() || this.options.isDisplayComments()) {
+                    point.style.display = 'block';
+                } else {
+                    point.style.display = 'none';
+                }
+            });
+            pdf.querySelectorAll('.es-circle').forEach(point => {
+                if (!currentIds.has(point.id)) point.remove();
             });
         }
 
-        let postitForm = $("#comment-div");
-        if (postitForm.is(':visible')) {
-            const commentPageNumber = $("#commentPageNumber").val();
+        const postitForm = document.getElementById("es-id-comment-div");
+        if (postitForm != null && postitForm.getClientRects().length > 0) {
+            const commentPageNumber = document.getElementById("es-id-comment-page-number")?.value;
             const anchor = this.getDialogAnchorRendered(commentPageNumber);
-            const renderedX = anchor.x;
-            const renderedY = anchor.y;
-            const cssPos = this.getCommentDialogCssPosition(commentPageNumber, renderedX, renderedY);
-            postitForm.css('left', cssPos.left + "px");
-            postitForm.css('top', cssPos.top + "px");
-            $("#comment-div :input").each(function () {
-                $(this).removeAttr('disabled');
-            });
-            postitForm.children('select[name="spotStepNumber"]').each(function () {
-                $(this).removeAttr('disabled');
-            });
+            const cssPos = this.getCommentDialogCssPosition(commentPageNumber, anchor.x, anchor.y);
+            setStyles(postitForm, cssPos);
+            for (const field of postitForm.querySelectorAll('input, textarea, select, button')) field.disabled = false;
         }
     }
 
     displayDialogBox() {
         const pdfViewer = this.options.getPdfViewer();
         this.positionLocked = true;
-        $('#pdf').off('mousemove' + this.options.commentDialogNamespace);
-        let comment = $("#comment-div");
-        if (comment.is(':visible')) {
+        this.pdfMoveController?.abort();
+        const comment = document.getElementById("es-id-comment-div");
+        if (comment != null && comment.getClientRects().length > 0) {
             return;
         }
         this.options.setPointItEnabled(false);
-        $('#pdf').css('cursor', 'default');
-        let commentPosX = $("#commentPosX");
-        let commentPosY = $('#commentPosY');
-        let commentPageNumber = $("#commentPageNumber").val();
-        const clickedRenderedX = parseInt(commentPosX.val(), 10) || 0;
-        const clickedRenderedY = parseInt(commentPosY.val(), 10) || 0;
+        setStyles(document.getElementById('es-id-pdf'), {cursor: 'default'});
+        const commentPosX = document.getElementById("es-id-comment-pos-x");
+        const commentPosY = document.getElementById("es-id-comment-pos-y");
+        let commentPageNumber = document.getElementById("es-id-comment-page-number")?.value;
+        const clickedRenderedX = parseInt(commentPosX?.value, 10) || 0;
+        const clickedRenderedY = parseInt(commentPosY?.value, 10) || 0;
         this.setDialogAnchor(commentPageNumber, clickedRenderedX, clickedRenderedY);
         let xPos = clickedRenderedX / pdfViewer.scale;
         let yPos = clickedRenderedY / pdfViewer.scale;
-        commentPosX.val(Math.round(xPos));
-        commentPosY.val(Math.round(yPos));
+        if (commentPosX != null) commentPosX.value = Math.round(xPos);
+        if (commentPosY != null) commentPosY.value = Math.round(yPos);
         this.applyCorrectedCommentCoordinates(commentPageNumber, clickedRenderedX, clickedRenderedY);
         const cssPos = this.getCommentDialogCssPosition(commentPageNumber, clickedRenderedX, clickedRenderedY);
-        comment.css('left', cssPos.left + "px");
-        comment.css('top', cssPos.top + "px");
-        $("#postitComment").removeAttr("disabled");
-        $("[name='spotStepNumber']").first().removeAttr("disabled");
-        comment.show();
+        setStyles(comment, cssPos);
+        const text = document.getElementById("es-id-postit-comment");
+        if (text != null) text.disabled = false;
+        const step = document.querySelector("[name='spotStepNumber']");
+        if (step != null) step.disabled = false;
+        bringDocumentOverlayToFront(comment);
+        setStyles(comment, {display: 'block'});
         this.options.lockSigns();
     }
 
@@ -475,64 +427,88 @@ export class CommentManager {
     }
 
     showComments() {
-        $("#postit").removeClass("d-none");
-        $("#commentHelp").removeClass("d-none");
+        document.getElementById("postit")?.classList.remove("d-none");
+        document.getElementById("commentHelp")?.classList.remove("d-none");
         this.options.setDisplayComments(true);
         this.options.setPointItEnabled(true);
         this.options.selectChangeMode("comment");
-        $('#commentsBar').show();
+        document.dispatchEvent(new CustomEvent('es-messages-toggle', {detail: {open: true}}));
         this.refresh();
-        $(".circle").each(function () {
-            $(this).show();
-            $(this).css('width', '0px');
-        });
+        for (const point of document.querySelectorAll(".es-circle")) setStyles(point, {display: 'block', width: '0px'});
         this.options.showAllPostits();
     }
 
     hideComments() {
-        $("#postit").addClass("d-none");
-        $("#commentHelp").addClass("d-none");
+        document.getElementById("postit")?.classList.add("d-none");
+        document.getElementById("commentHelp")?.classList.add("d-none");
         this.options.setDisplayComments(false);
         this.options.setPointItEnabled(false);
         this.options.selectChangeMode(null);
-        $('#commentsBar').hide();
-        $(".circle").each(function () {
-            $(this).hide();
-            $(this).css('width', '');
-        });
+        document.dispatchEvent(new CustomEvent('es-messages-toggle', {detail: {open: false}}));
+        for (const point of document.querySelectorAll(".es-circle")) setStyles(point, {display: 'none', width: ''});
         this.options.hideAllPostits();
     }
 
     activateAddCommentMode() {
-        let postit = $("#postit");
-        postit.removeClass("alert-success");
-        postit.addClass("alert-warning");
+        const postit = document.getElementById("postit");
+        postit?.classList.remove("alert-success");
+        postit?.classList.add("alert-warning");
         this.options.setAddCommentEnabled(true);
         const png = '/images/icons/rr-comment-32.png';
-        const navigationToolsSelector = "#fullheight, #fullheight *, #fullwidth, #fullwidth *, #zoomout, #zoomout *, #zoomin, #zoomin *, #prev, #prev *, #next, #next *, #end-button, #end-button *, #page_num";
-        $('.es-signrequest-main-content *').css('pointer-events', 'none');
-        $(navigationToolsSelector).css('pointer-events', 'auto');
-        this.options.getPdfViewer().pdfDiv.css({
-            'pointer-events': 'auto',
-            'cursor': `url("${png}"), auto`
+        const workspace = document.getElementById("es-id-workspace-pdf");
+        const sidebarRoots = document.querySelectorAll(".es-signrequest-main-content #es-id-sidebar, .es-signrequest-main-content > .es-sidebar");
+        this.preservedSidebarScope = [];
+        for (const root of sidebarRoots) {
+            for (let element = root; element != null && !element.matches(".es-signrequest-main-content"); element = element.parentElement) {
+                if (!this.preservedSidebarScope.includes(element)) this.preservedSidebarScope.push(element);
+            }
+        }
+        const mainContent = workspace?.closest("#es-id-content");
+        this.activeWorkspaceScope = [];
+        if (mainContent != null && workspace != null) {
+            this.activeWorkspaceScope = [...mainContent.children].filter(element => element !== workspace && element.contains(workspace));
+        }
+        this.preservedWorkspaceVisualScope = [];
+        for (let element = workspace; element != null && element.id !== "es-id-content"; element = element.parentElement) {
+            this.preservedWorkspaceVisualScope.push(element);
+        }
+        for (const element of this.activeWorkspaceScope) element.classList.add("es-spot-add-scope");
+        document.body.classList.add("es-spot-add-mode");
+        for (const element of document.querySelectorAll('.es-signrequest-main-content *')) element.style.pointerEvents = 'none';
+        for (const element of document.querySelectorAll('#es-id-tools, #es-id-tools *')) element.style.pointerEvents = 'auto';
+        for (const element of this.preservedSidebarScope) {
+            setStyles(element, {opacity: 1, filter: 'none', pointerEvents: 'auto'});
+            for (const child of element.querySelectorAll('*')) child.style.pointerEvents = 'auto';
+        }
+        for (const element of this.preservedWorkspaceVisualScope) setStyles(element, {opacity: 1, filter: 'none'});
+        Object.assign(this.options.getPdfViewer().pdfDiv.style, {
+            pointerEvents: 'auto',
+            cursor: `url("${png}"), auto`
         });
-        $("#addCommentButton").css('pointer-events', 'auto');
-        $("#comment-div, #comment-div *").css('pointer-events', 'auto');
-        $("#divSpotStepNumber").hide();
-        $("#postitComment").attr("required", true);
-        $(".textLayer").each(function () {
-            $(this).addClass("text-disable-selection");
-        });
+        for (const element of document.querySelectorAll("#es-id-add-comment-button, #addCommentButton2")) element.style.pointerEvents = "auto";
+        for (const element of document.querySelectorAll("#es-id-comment-div, #es-id-comment-div *")) element.style.pointerEvents = "auto";
+        setStyles(document.getElementById("es-id-div-spot-step-number"), {display: "none"});
+        const text = document.getElementById("es-id-postit-comment");
+        if (text != null) text.required = true;
+        for (const element of document.querySelectorAll(".textLayer")) element.classList.add("es-text-disable-selection");
     }
 
     deactivateAddCommentMode() {
         this.options.setAddCommentEnabled(false);
-        this.options.getPdfViewer().pdfDiv.css('cursor', 'default');
-        $('.es-signrequest-main-content *').css('pointer-events', '');
-        $("#divSpotStepNumber").show();
-        $(".textLayer").each(function () {
-            $(this).removeClass("text-disable-selection");
-        });
+        document.body.classList.remove("es-spot-add-mode");
+        for (const element of this.activeWorkspaceScope) element.classList.remove("es-spot-add-scope");
+        this.activeWorkspaceScope = [];
+        for (const element of this.preservedWorkspaceVisualScope) setStyles(element, {opacity: '', filter: ''});
+        this.preservedWorkspaceVisualScope = [];
+        for (const element of this.preservedSidebarScope) {
+            setStyles(element, {opacity: '', filter: '', pointerEvents: ''});
+            for (const child of element.querySelectorAll('*')) child.style.pointerEvents = '';
+        }
+        this.preservedSidebarScope = [];
+        this.options.getPdfViewer().pdfDiv.style.cursor = 'default';
+        for (const element of document.querySelectorAll('.es-signrequest-main-content *')) element.style.pointerEvents = '';
+        setStyles(document.getElementById("es-id-div-spot-step-number"), {display: ""});
+        for (const element of document.querySelectorAll(".textLayer")) element.classList.remove("es-text-disable-selection");
     }
 
     enableCommentAdd() {
@@ -548,44 +524,38 @@ export class CommentManager {
         this.activateAddCommentMode();
         this.options.setAddSpotEnabled(false);
 
+        CommentManager.dialogControllers.get(this.options.commentDialogNamespace)?.abort();
+        this.dialogController = new AbortController();
+        CommentManager.dialogControllers.set(this.options.commentDialogNamespace, this.dialogController);
+        this.pdfMoveController = new AbortController();
+        const signal = this.dialogController.signal;
         let last = 0;
-        $('#pdf')
-            .off(this.options.commentDialogNamespace)
-            .on('click' + this.options.commentDialogNamespace, e => this.handlePdfClick(e))
-            .on('mousemove' + this.options.commentDialogNamespace, e => {
-                const now = performance.now();
-                if (now - last < 50) return;
-                last = now;
-                this.handlePdfMove(e);
-            });
-
-        $(document)
-            .off('keydown' + this.options.commentDialogNamespace)
-            .on('keydown' + this.options.commentDialogNamespace, e => {
-                if (e.key === 'Escape') {
-                    e.preventDefault();
-                    this.exitCommentAddMode();
-                }
-            });
-
+        const pdf = document.getElementById('es-id-pdf');
+        pdf?.addEventListener('click', event => this.handlePdfClick(event), {signal});
+        pdf?.addEventListener('mousemove', event => {
+            const now = performance.now();
+            if (now - last < 50) return;
+            last = now;
+            this.handlePdfMove(event);
+        }, {signal: this.pdfMoveController.signal});
+        signal.addEventListener('abort', () => this.pdfMoveController.abort(), {once: true});
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                this.exitCommentAddMode();
+            }
+        }, {signal});
         this.options.setCommentAddButtonsState(true);
-
-        $('#saveCommentButton')
-            .off('click' + this.options.commentDialogNamespace)
-            .on('click' + this.options.commentDialogNamespace, () => this.saveComment());
-        $('#hideCommentButton')
-            .off('click' + this.options.commentDialogNamespace)
-            .on('click' + this.options.commentDialogNamespace, e => this.hideComment(e));
+        document.getElementById('es-id-save-comment-button')?.addEventListener('click', () => this.saveComment(), {signal});
+        document.getElementById('es-id-hide-comment-button')?.addEventListener('click', event => this.hideComment(event), {signal});
     }
 
     exitCommentAddMode() {
         this.positionLocked = false;
         this.clearDialogAnchor();
-        $('#pdf').off(this.options.commentDialogNamespace);
-        $(document).off('keydown' + this.options.commentDialogNamespace);
-        $('#saveCommentButton').off('click' + this.options.commentDialogNamespace);
-        $('#hideCommentButton').off('click' + this.options.commentDialogNamespace);
-        $("#comment-div").hide();
+        this.dialogController?.abort();
+        this.pdfMoveController?.abort();
+        setStyles(document.getElementById("es-id-comment-div"), {display: 'none'});
         this.options.setToolsDisabled(false);
         this.options.setInsertActionsDisabled(false);
         this.options.setSignSpacesDroppableEnabled(true);
@@ -600,6 +570,7 @@ export class CommentManager {
         }
         this.options.lockSigns();
         if (this.options.isAddSpotEnabled() || this.options.isAddCommentEnabled()) {
+            this.pointIt2(e);
             this.displayDialogBox();
         }
     }
@@ -614,11 +585,9 @@ export class CommentManager {
     }
 
     destroy() {
-        $('#pdf').off(this.options.commentDialogNamespace);
-        $(document).off('keydown' + this.options.commentDialogNamespace);
-        $('#saveCommentButton').off('click' + this.options.commentDialogNamespace);
-        $('#hideCommentButton').off('click' + this.options.commentDialogNamespace);
-        $(".toggleComments").off("click" + this.options.eventNamespace);
+        this.bindingController?.abort();
+        this.dialogController?.abort();
+        this.pdfMoveController?.abort();
     }
 
 }

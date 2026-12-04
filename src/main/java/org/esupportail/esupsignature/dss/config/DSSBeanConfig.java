@@ -50,18 +50,9 @@ import eu.europa.esig.dss.tsl.alerts.handlers.log.LogOJUrlChangeAlertHandler;
 import eu.europa.esig.dss.tsl.alerts.handlers.log.LogTLExpirationAlertHandler;
 import eu.europa.esig.dss.tsl.alerts.handlers.log.LogTLSignatureErrorAlertHandler;
 import eu.europa.esig.dss.tsl.cache.CacheCleaner;
-import eu.europa.esig.dss.tsl.function.GrantedOrRecognizedAtNationalLevelTrustAnchorPeriodPredicate;
-import eu.europa.esig.dss.tsl.function.OfficialJournalSchemeInformationURI;
-import eu.europa.esig.dss.tsl.function.TrustAnchorPeriodPredicate;
-import eu.europa.esig.dss.tsl.function.TypeOtherTSLPointer;
-import eu.europa.esig.dss.tsl.function.XMLOtherTSLPointer;
+import eu.europa.esig.dss.tsl.function.*;
 import eu.europa.esig.dss.tsl.job.TLValidationJob;
 import eu.europa.esig.dss.tsl.source.LOTLSource;
-import eu.europa.esig.dss.xml.common.DocumentBuilderFactoryBuilder;
-import eu.europa.esig.dss.xml.common.SchemaFactoryBuilder;
-import eu.europa.esig.dss.xml.common.ValidatorConfigurator;
-import eu.europa.esig.dss.xml.common.XmlDefinerUtils;
-import jakarta.annotation.PostConstruct;
 import org.apache.hc.client5.http.ssl.TrustAllStrategy;
 import org.esupportail.esupsignature.config.sign.SignProperties;
 import org.slf4j.Logger;
@@ -74,7 +65,6 @@ import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.ResourceLoader;
 
-import javax.xml.XMLConstants;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -82,11 +72,7 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.sql.SQLException;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.Executors;
 
 @Configuration
@@ -102,23 +88,6 @@ public class DSSBeanConfig {
 		this.dssProperties = dssProperties;
 		this.proxyConfig = proxyConfig;
 		this.resourceLoader = resourceLoader;
-	}
-
-	@PostConstruct
-	public void setXmlSecurity() {
-		XmlDefinerUtils xmlDefinerUtils = XmlDefinerUtils.getInstance();
-		DocumentBuilderFactoryBuilder documentBuilderFactoryBuilder = DocumentBuilderFactoryBuilder.getSecureDocumentBuilderFactoryBuilder();
-		documentBuilderFactoryBuilder.removeAttribute(XMLConstants.ACCESS_EXTERNAL_DTD);
-		documentBuilderFactoryBuilder.removeAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA);
-		xmlDefinerUtils.setDocumentBuilderFactoryBuilder(documentBuilderFactoryBuilder);
-		SchemaFactoryBuilder schemaFactoryBuilder = SchemaFactoryBuilder.getSecureSchemaBuilder();
-		schemaFactoryBuilder.removeAttribute(XMLConstants.ACCESS_EXTERNAL_DTD);
-		schemaFactoryBuilder.removeAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA);
-		xmlDefinerUtils.setSchemaFactoryBuilder(schemaFactoryBuilder);
-		ValidatorConfigurator validatorConfigurator = ValidatorConfigurator.getSecureValidatorConfigurator();
-		validatorConfigurator.removeAttribute(XMLConstants.ACCESS_EXTERNAL_DTD);
-		validatorConfigurator.removeAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA);
-		xmlDefinerUtils.setValidatorConfigurator(validatorConfigurator);
 	}
 
 	@Bean
@@ -399,10 +368,8 @@ public class DSSBeanConfig {
 	}
 
 	@Bean
-	public SignaturePolicyProvider signaturePolicyProvider(CommonsDataLoader trustAllDataLoader) {
-		SignaturePolicyProvider signaturePolicyProvider = new SignaturePolicyProvider();
-		signaturePolicyProvider.setDataLoader(trustAllDataLoader);
-		return signaturePolicyProvider;
+	public SignaturePolicyProvider signaturePolicyProvider() {
+		return new SignaturePolicyProvider();
 	}
 
 	@Bean

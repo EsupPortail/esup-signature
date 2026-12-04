@@ -42,6 +42,7 @@ public class SignUiFrontDto {
     private String phone;
     private Boolean returnToHomeAfterSign;
     private Boolean manager;
+    private Boolean spotAddAllowed;
 
     public Long getSignRequestId() { return signRequestId; }
     public void setSignRequestId(Long signRequestId) { this.signRequestId = signRequestId; }
@@ -111,6 +112,8 @@ public class SignUiFrontDto {
     public void setReturnToHomeAfterSign(Boolean returnToHomeAfterSign) { this.returnToHomeAfterSign = returnToHomeAfterSign; }
     public Boolean getManager() { return manager; }
     public void setManager(Boolean manager) { this.manager = manager; }
+    public Boolean getSpotAddAllowed() { return spotAddAllowed; }
+    public void setSpotAddAllowed(Boolean spotAddAllowed) { this.spotAddAllowed = spotAddAllowed; }
 
     public Long signRequestId() { return signRequestId; }
     public Long dataId() { return dataId; }

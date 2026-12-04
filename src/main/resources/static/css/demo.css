@@ -1,5 +1,6 @@
 .lotl-card {
     padding: 0;
+    background-color: #ffffff;
 }
 
 .lotl-card .card-header {
@@ -8,20 +9,12 @@
 
 /* Certificate validation */
 
-.certificate-form {
-    position: relative;
-}
-
 #certificate-switcher {
     position: absolute;
     right: 0;
     z-index: 1;
 }
 
-.certificate-form-switcher {
-    position: absolute;
-    width: 100%;
-}
 /* End Certificate validation */
 
 /* TL-Loading */
@@ -38,15 +31,15 @@
 }
 .tl-info-preview::after {
     display: inline-block;
-    font: normal normal normal 14px/1 FontAwesome;
-    content: "\f077";
+    font: normal normal normal 14px/1 uicons-regular-rounded;
+    content: "\f156";
     opacity: 0.3;
     right: -25px;
     margin-top: 4px;
     height: 100%;
 }
 .tl-info-preview.collapsed::after {
-    content: "\f078";
+    content: "\f153";
 }
 .tl-info-preview:hover::after {
     opacity: 0.6;

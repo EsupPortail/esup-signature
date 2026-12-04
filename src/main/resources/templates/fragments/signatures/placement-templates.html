@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+    <th:block th:fragment="templates">
+        <template id="es-id-sign-space-template">
+            <div class="es-sign-space" th:title="#{client.placement.slot}">
+                <button class="es-slot-delete-btn btn btn-sm text-danger border-0" th:title="#{client.placement.delete}" type="button">
+                    <i class="fi fi-rr-trash">
+                    </i>
+                </button>
+            </div>
+        </template>
+        <template id="es-id-sign-space-content-template">
+            <div class="es-sign-content">
+                <span class="es-sign-text" th:data-step-label="#{client.placement.step}">
+                    <span th:text="#{client.placement.slot}">
+                    </span>
+                    <span data-sign-step="">
+                    </span>
+                </span>
+            </div>
+        </template>
+        <template id="es-id-sign-space-own-template">
+            <div class="es-sign-content">
+                <span class="es-sign-icon fi fi-tr-attribution-pencil">
+                </span>
+                <span class="es-sign-text" th:text="#{client.placement.here}">
+                </span>
+            </div>
+        </template>
+        <template id="es-id-sign-position-help-template">
+            <div class="text-black overflow-hidden" style="width: 100%; height: 100%;" th:text="#{client.placement.position}">
+            </div>
+        </template>
+        <template id="es-id-spot-tools-template">
+            <div class="badge bg-light border border-1 border-secondary-subtle position-absolute d-flex justify-content-start gap-2" style="padding: 4px; z-index: 4; bottom: calc(100% + 5px); left: 0;">
+                <button class="btn btn-sm es-btn-transparent text-danger" id="es-id-delete-add-spot" th:title="#{common.action.cancel}" type="button">
+                    <i class="fi fi-rr-trash">
+                    </i>
+                </button>
+                <button class="btn btn-sm es-btn-transparent text-success" id="es-id-submit-add-spot" th:title="#{common.action.save}" type="button">
+                    <i class="fi fi-rr-floppy-disk-pen">
+                    </i>
+                </button>
+            </div>
+        </template>
+        <template id="es-id-spot-saved-template">
+            <i class="fi fi-rr-check">
+            </i>
+            <span th:text="#{client.placement.saved}">
+            </span>
+        </template>
+        <template id="es-id-sign-cross-template">
+            <div class="es-cross">
+                <canvas style="z-index:9 !important; position: absolute; background-color: var(--color-rgba-248-249-250-05); display: none;">
+                </canvas>
+            </div>
+        </template>
+        <template id="es-id-sign-cross-empty-template">
+            <div class="es-cross">
+            </div>
+            <input type="hidden"/>
+        </template>
+        <template id="es-id-sign-extra-template">
+            <div class="es-div-extra es-div-extra-top" style="position: absolute; z-index: 5;">
+            </div>
+        </template>
+        <template id="es-id-sign-extra-line-template">
+            <span style="display: none;" th:data-date-prefix="#{client.signature.datePrefix}">
+                <span data-sign-line-text="">
+                </span>
+                <br/>
+            </span>
+        </template>
+        <template id="es-id-sign-extra-text-template">
+            <textarea class="es-sign-textarea align-top" cols="30" rows="1" style="display: none;" tabindex="0"></textarea>
+        </template>
+        <template id="es-sign-textpart-prefill-template" th:if="${signTextpartPrefills != null && !signTextpartPrefills.isEmpty()}">
+            <div class="d-flex flex-column gap-1">
+                <label class="visually-hidden" th:text="#{signature.textpart.prefill.select}"></label>
+                <select class="form-select form-select-sm es-sign-textpart-prefill"
+                        th:disabled="${signTextpartPrefills.?[value.available && value.value != null && value.value != ''].isEmpty()}">
+                    <option value="" th:text="#{signature.textpart.prefill.select}"></option>
+                    <option th:each="prefill : ${signTextpartPrefills}"
+                            th:if="${prefill.value.available && !#strings.isEmpty(prefill.value.value)}"
+                            th:value="${prefill.key}" th:data-prefill-value="${prefill.value.value}"
+                            th:text="#{signature.textpart.prefill.option(${prefill.value.label}, ${prefill.value.value})}"></option>
+                </select>
+            </div>
+        </template>
+        <template id="es-id-sign-text-part-template">
+            <textarea class="es-sign-textarea align-top" rows="1" style="overflow: hidden"></textarea>
+        </template>
+        <template id="es-id-sign-otp-template">
+            <span>
+                <span th:text="#{client.signature.otp}">
+                </span>
+                <span data-sign-phone="">
+                </span>
+                <br/>
+            </span>
+        </template>
+        <template id="es-id-spot-recipient-template">
+            <option data-placeholder="true" readonly="" th:text="#{client.placement.recipient}" value="">
+            </option>
+        </template>
+        <template id="es-id-spot-recipient-option-template">
+            <option>
+            </option>
+        </template>
+    </th:block>
+</html>

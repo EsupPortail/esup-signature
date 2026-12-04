@@ -1,136 +1,137 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/head :: head}"></head>
-<link rel="stylesheet" th:href="@{/webjars/github-com-seballot-spectrum/spectrum.min.css}" />
-<script th:src="@{/webjars/github-com-seballot-spectrum/spectrum.min.js}"></script>
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-authenticated}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+<link rel="stylesheet" th:href="@{/vendor/@melloware/coloris/dist/coloris.min.css(version=${versionApp})}" />
+</head>
 <body>
-<header th:replace="~{fragments/nav :: nav}"></header>
-<main role="main">
+<main layout:fragment="page-main" role="main">
     <div class="es-wrapper">
-        <nav id="breadcrumb" aria-label="breadcrumb" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase">
-            <ol id="breadcrumb-ol" class="breadcrumb">
-                <li class="breadcrumb-item"><a href="/admin" class="d-flex align-items-center"><i class="fi fi-rr-chess-queen"></i> Administration</a></li>
-                <li class="breadcrumb-item es-breadcrumb-title active">Tags</li>
+        <nav id="es-id-breadcrumb" th:aria-label="#{common.navigation.breadcrumb}" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase ps-2">
+            <ol id="es-id-breadcrumb-ol" class="breadcrumb">
+                <li class="breadcrumb-item"><a href="/admin" class="d-flex align-items-center gap-2 lh-1"><i class="fi fi-rr-chess-queen" aria-hidden="true"></i><span th:text="#{common.label.administration}"></span></a></li>
+                <li class="breadcrumb-item active"><span class="es-breadcrumb-title" th:text="#{sidebar.admin.tags}"></span></li>
             </ol>
         </nav>
-        <div id="content" class="es-content-full">
-            <div class="es-main-content d-flex">
-                <div class="es-sidebar d-flex">
-                    <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
-                </div>
-                <div class="flex-grow-1">
-                    <div class="p-0 m-2">
-                        <div class="alert alert-light">
-                            <div class="alert alert-secondary mb-2">
-                                Ici, vous pouvez créer des tags (mot + couleur) afin de catégoriser vos circuits et vos formulaires.
-                            </div>
-                            <table class="table table-sm table-hover">
-                                <thead class="table-secondary">
+        <th:block layout:replace="~{fragments/layout/content :: workspace(contentClasses='', panelClasses='overflow-auto', sidebar=true)}">
+            <div layout:fragment="content-sidebar">
+                <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
+            </div>
+            <div layout:fragment="content-panel">
+                <div class="p-0 m-2">
+                    <div id="es-admin-tags-table-container" class="es-admin-table-container rounded-3">
+                        <table class="table table-sm table-hover align-middle">
+                            <thead >
+                            <tr>
+                                <th th:text="#{common.label.name}"></th>
+                                <th th:text="#{admin.tags.color}"></th>
+                                <th scope="col" class="text-end text-nowrap ps-3" th:text="#{common.label.actions}"></th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <th:block th:each="tag : ${tags}">
                                 <tr>
-                                    <th>Nom</th>
-                                    <th>Couleur</th>
-                                    <th></th>
-                                </tr>
-                                </thead>
-                                <tbody>
-                                <th:block th:each="tag : ${tags}">
-                                    <tr>
-                                        <td th:text="${tag.name}"></td>
-                                        <td>
-                                            <h4><span class="badge" th:style="'background-color:' + ${tag.color}">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span></h4>
-                                        </td>
-                                        <td>
-                                            <div class="dropdown position-relative" th:if="${tag.id != null}">
-                                                <button type="button" th:id="'menu-toggle_' + ${tag.id}" class="btn text-dark" th:title="'Actions ' + ${tag.id}"
-                                                        th:data-bs-target="'#menu-' + ${tag.id}" th:aria-controls="'menu-' + ${tag.id}" data-bs-toggle="dropdown">
-                                                    <i class="fi fi-rr-menu-dots-vertical"></i>
-                                                </button>
-                                                <ul class="dropdown-menu position-absolute ps-2 pe-2" th:id="'menu-' + ${tag.id}">
-                                                    <li>
-                                                        <a class="btn btn-transparent text-dark text-left col-12" title="Consulter" role="button"
-                                                           data-bs-toggle="modal" th:data-bs-target="'#modal-update-' + ${tag.id}">
-                                                            <i class="fi fi-rr-pencil"></i> Modifier
-                                                        </a>
-                                                    </li>
-                                                    <li>
-                                                        <a class="btn btn-transparent text-dark text-left col-12" role="button" title="Supprimer"
-                                                           data-bs-toggle="modal" th:data-bs-target="'#modal-warning-' + ${tag.id}">
-                                                            <i class="fi fi-rr-trash pr-2"></i> Supprimer
-                                                        </a>
-                                                    </li>
-                                                </ul>
-                                            </div>
-                                            <div data-bs-focus="false" class="modal modal-warning fade in" th:id="'modal-warning-' + ${tag.id}">
-                                                <div class="modal-dialog">
-                                                    <div class="modal-content">
-                                                        <form id="command" th:action="'/admin/tags/' + ${tag.id}" th:method="'delete'">
-                                                            <div class="modal-header">
-                                                                <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close"></button>
+                                    <td th:text="${tagLabels.get(tag.id)}"></td>
+                                    <td>
+                                        <h4><span class="badge" th:style="'background-color:' + ${tag.displayColor}">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span></h4>
+                                    </td>
+                                    <td class="text-end text-nowrap ps-3">
+                                        <div class="d-flex justify-content-end gap-1" th:id="'es-admin-tags-actions-' + ${tag.id}" th:if="${tag.id != null}">
+<a class="btn btn-sm es-btn-transparent text-dark" th:aria-label="#{admin.tags.modify}" th:title="#{admin.tags.modify}" role="button"
+                                                       data-bs-toggle="modal" th:data-bs-target="'#modal-update-' + ${tag.id}">
+                                                        <i aria-hidden="true" class="fi fi-rr-pencil"></i></a>
+<a class="btn btn-sm es-btn-transparent text-danger" role="button" th:aria-label="#{common.action.delete}" th:title="#{common.action.delete}"
+                                                       data-bs-toggle="modal" th:data-bs-target="'#modal-warning-' + ${tag.id}">
+                                                        <i aria-hidden="true" class="fi fi-rr-trash"></i></a>
+                                        </div>
+                                        <div class="modal modal-warning fade text-start text-wrap es-modal-confirmation" th:id="'modal-warning-' + ${tag.id}" tabindex="-1" aria-hidden="true"
+                                             th:aria-labelledby="${'es-id-delete-tag-title-' + tag.id}">
+                                            <div class="modal-dialog modal-lg">
+                                                <div class="modal-content">
+                                                    <form id="command" th:action="'/admin/tags/' + ${tag.id}" th:method="'delete'">
+                                                        <div class="modal-body">
+                                                            <th:block th:replace="~{fragments/widgets/delete-dialog :: heading(${'es-id-delete-tag-title-' + tag.id})}"></th:block>
+                                                            <div th:id="'es-id-alert-delete-tag-confirm-' + ${tag.id}" class="text-body-secondary text-break">
+                                                                <span th:text="#{admin.tags.deleteConfirm}"></span>
                                                             </div>
-                                                            <div class="modal-body">
-                                                                <div class="alert alert-danger text-center">
-                                                                    Le tag sera enlevé des tous les éléments auxquels il est associé.
-                                                                    Confirmez-vous la suppression du tag ?
-                                                                </div>
-                                                            </div>
-                                                            <div class="modal-footer">
-                                                                <button type="button" class="btn btn-outline pull-left" data-bs-dismiss="modal">Non</button>
-                                                                <button type="submit" class="btn btn-outline pull-left btn-danger">Oui</button>
-                                                            </div>
-                                                        </form>
-                                                    </div>
+                                                        </div>
+                                                        <div class="modal-footer flex-nowrap gap-2 border-0">
+                                                            <button type="button" class="btn btn-outline-secondary m-0 text-break" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
+                                                            <button type="submit" class="btn btn-danger m-0 text-break" th:text="#{common.action.delete}"></button>
+                                                        </div>
+                                                    </form>
                                                 </div>
                                             </div>
-                                        </td>
-                                    </tr>
-                                </th:block>
-                                </tbody>
-                                <tfoot>
-                                <tr>
-                                    <td colspan="100%" th:replace="~{fragments/pagination :: pagination}">
+                                        </div>
                                     </td>
                                 </tr>
-                                </tfoot>
-                            </table>
-                        </div>
+                            </th:block>
+                            </tbody>
+                        </table>
                     </div>
-                </div>
-                <div class="es-sign-buttons es-fixed-action-btns active">
-                    <ul class="list-unstyled">
-                        <li id="addButton" onmouseover="$('#addButton').toggleClass('active');" onmouseout="$('#addButton').toggleClass('active');">
-                            <a title="Ajouter un tag" data-bs-toggle="modal" data-bs-target="#newTag" class="btn btn-transparent text-dark">
-                                <i class="fi fi-rr-plus"></i>
-                            </a>
-                        </li>
-                    </ul>
+                    <div id="es-tags-pagination" class="mt-2">
+                        <div th:replace="~{fragments/widgets/pagination :: controls(${tags})}"></div>
+                        </div>
                 </div>
             </div>
-        </div>
+        <th:block layout:fragment="content-actions">
+            <div id="es-id-sign-buttons-1" class="es-sign-buttons es-fixed-action-btns active">
+                <ul class="list-unstyled">
+                    <li id="es-id-add-button">
+                        <a th:title="#{signButtons.addTag}" data-bs-toggle="modal" data-bs-target="#es-id-new-tag" class="btn es-btn-transparent text-dark">
+                            <i class="fi fi-rr-plus"></i>
+                        </a>
+                    </li>
+                    <li><button th:replace="~{fragments/widgets/admin-help :: admin-help-button}"></button></li>
+                </ul>
+            </div>
+                </th:block>
+</th:block>
     </div>
 
     <th:block th:each="tag : ${tags}">
-        <div data-bs-focus="false" class="modal fade position-absolute" th:id="'modal-update-' + ${tag.id}" role="dialog" aria-hidden="true">
-            <div class="modal-dialog" role="document">
+        <div class="modal fade position-absolute es-modal-form" th:id="'modal-update-' + ${tag.id}" role="dialog" aria-hidden="true">
+            <div class="modal-dialog modal-xl" role="document">
                 <div class="modal-content">
                     <div class="modal-header">
-                        <h5 class="modal-title">Modifier le tag <span th:text="${tag.name}"></span></h5>
-                        <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close">
+                        <h5 class="modal-title h4" th:text="#{admin.tags.edit(${#strings.capitalize(tag.name)})}"></h5>
+                        <button type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal" th:aria-label="#{common.action.close}">
                         </button>
                     </div>
                     <form th:action="'/admin/tags/' + ${tag.id} + '?' + ${_csrf.parameterName} + '=' + ${_csrf.token}" th:method="'put'" enctype="multipart/form-data">
                         <div class="modal-body">
+                            <div th:id="'es-tag-parent-group-' + ${tag.id}" class="mb-3">
+                                <label th:for="'es-tag-parent-' + ${tag.id}" class="form-label" th:text="#{admin.tags.parent}"></label>
+                                <select th:id="'es-tag-parent-' + ${tag.id}" name="parentId" class="form-select">
+                                    <option value="" th:text="#{admin.tags.root}"></option>
+                                    <option th:each="parent : ${parentTags}" th:if="${parent.id != tag.id}" th:value="${parent.id}"
+                                            th:selected="${tag.parentTag != null and tag.parentTag.id == parent.id}" th:data-color="${parent.color}"
+                                            th:text="${tagLabels.get(parent.id)}"></option>
+                                </select>
+                            </div>
+                            <div th:id="'es-tag-request-usage-' + ${tag.id}" class="form-check mb-3" th:if="${tag.parentTag == null and #sets.contains(parentTagIds, tag.id)}">
+                                <input type="checkbox" class="form-check-input" name="availableForRequests" value="true"
+                                       th:id="'es-tag-request-allowed-' + ${tag.id}" th:checked="${tag.availableForRequests}">
+                                <label class="form-check-label" th:for="'es-tag-request-allowed-' + ${tag.id}" th:text="#{admin.tags.requestUsage}"></label>
+                                <p class="form-text" th:text="#{admin.tags.requestUsage.help}"></p>
+                            </div>
                             <div class="form-group mb-3">
-                                <label class="form-label">Nom du tag</label>
+                                <label class="form-label" th:text="#{admin.tags.name}"></label>
                                 <input class="form-control" type="text" name="name" th:value="${tag.name}">
                             </div>
                             <div class="form-group mb-3">
-                                <label for="tagColor" class="form-label">Couleur du tag</label>
-                                <br>
-                                <input id="" class="form-control tag-color" type="text" name="color" th:value="${tag.color}">
+                                <label th:for="'es-tag-color-' + ${tag.id}" class="form-label" th:text="#{admin.tags.color}"></label>
+                                <input th:id="'es-tag-color-' + ${tag.id}" class="form-control tag-color" type="text" name="color"
+                                       th:value="${tag.displayColor}" th:disabled="${tag.parentTag != null}"
+                                       th:data-es-inherited-color-id="'es-tag-inherited-color-' + ${tag.id}">
+                                <p th:id="'es-tag-inherited-color-' + ${tag.id}" class="form-text mb-0" th:hidden="${tag.parentTag == null}">
+                                    <span class="d-inline-block align-middle border rounded p-2 me-1" aria-hidden="true"
+                                          th:style="'background-color:' + ${tag.displayColor}"></span>
+                                    <span th:text="#{admin.tags.color.inherited}"></span>
+                                </p>
                             </div>
                         </div>
-                        <div class="modal-footer">
-                            <input type="submit" class="btn btn-success" value="Valider">
+                        <div class="modal-footer gap-2">
+                            <input type="submit" class="btn btn-success" th:value="#{common.action.validate}">
                         </div>
                     </form>
                 </div>
@@ -139,36 +140,53 @@
     </th:block>
 
 
-    <div data-bs-focus="false" class="modal fade" id="newTag"  role="dialog" aria-hidden="true">
+    <div id="es-id-new-tag" class="modal fade es-modal-form"  role="dialog" aria-hidden="true">
         <div class="modal-dialog modal-xl" role="document">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="exampleModalLabel">Ajouter un tag</h5>
-                    <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close">
+                    <h5 id="es-id-example-modal-label" class="modal-title h4"><i class="fi fi-rr-plus" aria-hidden="true"></i>&nbsp;<span th:text="#{admin.tags.add}"></span></h5>
+                    <button type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal" th:aria-label="#{common.action.close}">
 
                     </button>
                 </div>
-                <form id="addCertificat" th:action="'/admin/tags?' + ${_csrf.parameterName} + '=' + ${_csrf.token}" method="post" enctype="multipart/form-data">
+                <form id="es-id-add-certificat" th:action="'/admin/tags?' + ${_csrf.parameterName} + '=' + ${_csrf.token}" method="post" enctype="multipart/form-data">
                     <div class="modal-body">
-                        <div class="form-group mb-3">
-                            <label for="tagName" class="form-label">Nom du tag</label>
-                            <input id="tagName" class="form-control" type="text" name="name">
+                        <div id="es-tag-new-parent-group" class="mb-3">
+                            <label for="es-tag-new-parent" class="form-label" th:text="#{admin.tags.parent}"></label>
+                            <select id="es-tag-new-parent" name="parentId" class="form-select">
+                                <option value="" th:text="#{admin.tags.root}"></option>
+                                <option th:each="parent : ${parentTags}" th:value="${parent.id}" th:data-color="${parent.color}"
+                                        th:text="${tagLabels.get(parent.id)}"></option>
+                            </select>
                         </div>
                         <div class="form-group mb-3">
-                            <label for="tagColor" class="form-label">Couleur du tag</label>
-                            <br>
-                            <input id="tagColor" class="form-control tag-color" type="text" name="color">
+                            <label for="es-id-tag-name" class="form-label" th:text="#{admin.tags.name}"></label>
+                            <input id="es-id-tag-name" class="form-control" type="text" name="name">
+                        </div>
+                        <div class="form-group mb-3">
+                            <label for="es-id-tag-color" class="form-label" th:text="#{admin.tags.color}"></label>
+                            <input id="es-id-tag-color" class="form-control tag-color" type="text" name="color"
+                                   data-es-inherited-color-id="es-tag-new-inherited-color">
+                            <p id="es-tag-new-inherited-color" class="form-text mb-0" hidden>
+                                <span class="d-inline-block align-middle border rounded p-2 me-1" aria-hidden="true"></span>
+                                <span th:text="#{admin.tags.color.inherited}"></span>
+                            </p>
                         </div>
                     </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
-                        <input type="submit" class="btn btn-success" value="Valider">
+                    <div class="modal-footer gap-2">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
+                        <input type="submit" class="btn btn-success" th:value="#{common.action.validate}">
                     </div>
                 </form>
             </div>
         </div>
     </div>
 </main>
-<footer th:replace="~{fragments/footer :: footer}"></footer>
+<th:block layout:fragment="page-modals">
+    <div th:replace="~{fragments/widgets/admin-help :: panel(#{admin.tags.help})}"></div>
+</th:block>
+<th:block layout:fragment="page-scripts">
+<script th:src="@{/vendor/@melloware/coloris/dist/umd/coloris.min.js(version=${versionApp})}"></script>
+</th:block>
 </body>
 </html>

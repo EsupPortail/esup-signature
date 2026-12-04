@@ -1,6 +1,5 @@
 package org.esupportail.esupsignature.service;
 
-import jakarta.annotation.Resource;
 import org.esupportail.esupsignature.dto.page.admin.FormFieldUpdateDto;
 import org.esupportail.esupsignature.entity.Field;
 import org.esupportail.esupsignature.entity.Form;
@@ -10,27 +9,27 @@ import org.esupportail.esupsignature.entity.enums.FieldType;
 import org.esupportail.esupsignature.repository.FieldRepository;
 import org.esupportail.esupsignature.repository.FormRepository;
 import org.esupportail.esupsignature.repository.WorkflowStepRepository;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
 public class FieldService {
 
-	@Resource
-	private FieldRepository fieldRepository;
+	private final FieldRepository fieldRepository;
+	private final WorkflowStepRepository workflowStepRepository;
+	private final FormRepository formRepository;
 
-	@Resource
-	private WorkflowStepRepository workflowStepRepository;
-
-	@Resource
-	private FormRepository formRepository;
+	public FieldService(FieldRepository fieldRepository,
+	                    WorkflowStepRepository workflowStepRepository,
+	                    FormRepository formRepository) {
+		this.fieldRepository = fieldRepository;
+		this.workflowStepRepository = workflowStepRepository;
+		this.formRepository = formRepository;
+	}
 
 	public Field getById(long fieldId) {
 		Field obj = fieldRepository.findById(fieldId).get();
@@ -72,6 +71,44 @@ public class FieldService {
 	}
 
 	@Transactional
+	public void updateField(Long formId, Long id, String description, FieldType fieldType, Boolean favorisable, Boolean required, Boolean readOnly, String extValueServiceName, String extValueType,
+							String extValueReturn, String searchServiceName, String searchType, String searchReturn, Boolean stepZero, List<Long> workflowStepsIds) {
+		Form form = formRepository.findById(formId).orElseThrow();
+		Field field = getFormField(form, id);
+		setFieldValues(description, fieldType, favorisable, required, readOnly, extValueServiceName, extValueType, extValueReturn, searchServiceName, searchType, searchReturn,
+				stepZero, resolveFormSteps(getFormSteps(form), workflowStepsIds), field);
+	}
+
+	private Field getFormField(Form form, Long fieldId) {
+		return form.getFields().stream()
+				.filter(field -> Objects.equals(field.getId(), fieldId))
+				.findFirst()
+				.orElseThrow(() -> new AccessDeniedException("fieldId"));
+	}
+
+	private Map<Long, WorkflowStep> getFormSteps(Form form) {
+		if (form.getWorkflow() == null) {
+			return Map.of();
+		}
+		return form.getWorkflow().getWorkflowSteps().stream()
+				.collect(Collectors.toMap(WorkflowStep::getId, step -> step));
+	}
+
+	private List<WorkflowStep> resolveFormSteps(Map<Long, WorkflowStep> workflowStepsById, List<Long> workflowStepIds) {
+		if (workflowStepIds == null) {
+			return List.of();
+		}
+		List<WorkflowStep> workflowSteps = new ArrayList<>();
+		for (Long workflowStepId : new LinkedHashSet<>(workflowStepIds)) {
+			if (workflowStepId == null || !workflowStepsById.containsKey(workflowStepId)) {
+				throw new AccessDeniedException("workflowStepId");
+			}
+			workflowSteps.add(workflowStepsById.get(workflowStepId));
+		}
+		return workflowSteps;
+	}
+
+	@Transactional
 	public void updateFields(Long formId, List<FormFieldUpdateDto> fieldUpdates) {
 		Form form = formRepository.findById(formId)
 				.orElseThrow(() -> new IllegalArgumentException("form not found"));
@@ -81,16 +118,7 @@ public class FieldService {
 				.filter(field -> field.getId() != null)
 				.collect(Collectors.toMap(Field::getId, field -> field, (left, right) -> left, LinkedHashMap::new));
 
-		List<Long> workflowStepIds = safeFieldUpdates.stream()
-				.filter(fieldUpdate -> fieldUpdate.workflowStepsIds() != null)
-				.flatMap(fieldUpdate -> fieldUpdate.workflowStepsIds().stream())
-				.filter(id -> id != null)
-				.distinct()
-				.toList();
-
-		Map<Long, WorkflowStep> workflowStepsById = new LinkedHashMap<>();
-		workflowStepRepository.findAllById(workflowStepIds)
-				.forEach(workflowStep -> workflowStepsById.put(workflowStep.getId(), workflowStep));
+		Map<Long, WorkflowStep> workflowStepsById = getFormSteps(form);
 
 		for (FormFieldUpdateDto fieldUpdate : safeFieldUpdates) {
 			if (fieldUpdate == null || fieldUpdate.id() == null) {
@@ -102,14 +130,7 @@ public class FieldService {
 				throw new IllegalArgumentException("field does not belong to form");
 			}
 
-			List<WorkflowStep> workflowSteps = new ArrayList<>();
-			for (Long workflowStepId : new LinkedHashSet<>(fieldUpdate.workflowStepsIds() == null ? List.<Long>of() : fieldUpdate.workflowStepsIds())) {
-				WorkflowStep workflowStep = workflowStepsById.get(workflowStepId);
-				if (workflowStep == null) {
-					throw new IllegalArgumentException("workflow step not found");
-				}
-				workflowSteps.add(workflowStep);
-			}
+			List<WorkflowStep> workflowSteps = resolveFormSteps(workflowStepsById, fieldUpdate.workflowStepsIds());
 
 			String extValueServiceName = "";
 			String extValueType = "";
@@ -172,8 +193,12 @@ public class FieldService {
 	@Transactional
 	public void deleteField(Long fieldId, Long formId) {
 		Form form = formRepository.findById(formId).get();
-		Field field = getById(fieldId);
+		Field field = getFormField(form, fieldId);
 		form.getFields().remove(field);
+		deleteField(field);
+	}
+
+	void deleteField(Field field) {
 		field.getWorkflowSteps().clear();
 		fieldRepository.delete(field);
 	}

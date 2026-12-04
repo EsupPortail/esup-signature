@@ -2,15 +2,16 @@ import NotificationCenter from "../NotificationCenter.js?version=@version@";
 
 export class PostitManager {
 
+	static bindings = new WeakMap();
+	static expandedPositions = new WeakMap();
+
 	constructor(state, options = {}) {
 		this.state = state;
 		this.options = {
-			eventNamespace: options.eventNamespace ?? ".postitManager",
-			postitNamespace: options.postitNamespace ?? ".postitManagerPostit",
-			postitSelector: options.postitSelector ?? ".postit-global",
-			getComments: options.getComments ?? (() => []),
-			snackbarSelector: options.snackbarSelector ?? "#snackbar"
+			postitSelector: options.postitSelector ?? ".es-postit-global",
+			getComments: options.getComments ?? (() => [])
 		};
+		this.controllers = new Set();
 	}
 
 	shouldDisplayOnLoad(comments = this.options.getComments()) {
@@ -21,21 +22,26 @@ export class PostitManager {
 	}
 
 	bind() {
-		$(window)
-			.off("resize" + this.options.eventNamespace)
-			.on("resize" + this.options.eventNamespace, () => this.keepInViewport(true));
-		$(document.getElementById("sidebar"))
-			.off(this.options.eventNamespace)
-			.on("shown.bs.offcanvas" + this.options.eventNamespace + " hidden.bs.offcanvas" + this.options.eventNamespace,
-				() => this.keepInViewport(true));
+		for (const button of document.querySelectorAll(".postit-global-close, .postit-copy")) {
+			const signal = this.bindElement(button);
+			button.addEventListener("click", event => {
+				if (button.matches(".postit-global-close")) {
+					this.toggleCompactMode(button);
+				} else {
+					this.copyPostitText(event);
+				}
+			}, {signal});
+		}
+	}
 
-		$(".postit-global-close")
-			.off("click" + this.options.eventNamespace)
-			.on("click" + this.options.eventNamespace, e => this.toggleCompactMode(e.currentTarget));
-
-		$(".postit-copy")
-			.off("click" + this.options.eventNamespace)
-			.on("click" + this.options.eventNamespace, async e => this.copyPostitText(e));
+	bindElement(element) {
+		const previous = PostitManager.bindings.get(element);
+		previous?.abort();
+		this.controllers.delete(previous);
+		const controller = new AbortController();
+		PostitManager.bindings.set(element, controller);
+		this.controllers.add(controller);
+		return controller.signal;
 	}
 
 	applyVisibility(visible) {
@@ -47,91 +53,80 @@ export class PostitManager {
 	}
 
 	showAll() {
-		const postitSelector = this.options.postitSelector;
-		const postitNamespace = this.options.postitNamespace;
 		this.setVisibility(true);
-		$(this.options.postitSelector).each((_, element) => {
-			const postit = $(element);
-			postit.off("mousedown" + postitNamespace);
-			try {
-				if (this.hasJqueryUiMethod(postit, "draggable") && postit.hasClass("ui-draggable")) {
-					postit.draggable("destroy");
-				}
-			} catch (error) {
-				// Ignore partially initialized draggable widgets.
-			}
-			if (this.hasJqueryUiMethod(postit, "draggable")) {
-				postit.draggable({
-					containment: "window",
-					stop: () => this.keepInViewport()
-				});
-			}
-			postit.on("mousedown" + postitNamespace, function () {
-				let currentPostitId = $(this).attr("id");
-				$(postitSelector).each(function () {
-					$(this).css("z-index", $(this).attr("id") === currentPostitId ? 1001 : 1000);
-				});
+		for (const postit of document.querySelectorAll(this.options.postitSelector)) {
+			const signal = this.bindElement(postit);
+			globalThis.placementInteractions?.drag(postit, {
+				handle: ".es-postit-header",
+				disabled: postit.classList.contains("es-postit-small")
 			});
-
-			const postitArea = postit.find(".postitarea").first();
-			postitArea.off("scroll" + postitNamespace).on("scroll" + postitNamespace, function () {
-				$(this).addClass("postitarea-basic");
-			});
-
-			try {
-				if (this.hasJqueryUiMethod(postit, "resizable") && postit.hasClass("ui-resizable")) {
-					postit.resizable("destroy");
-				}
-			} catch (error) {
-				// Ignore partially initialized resizable widgets.
-			}
-			if (this.hasJqueryUiMethod(postit, "resizable")) {
-				postit.resizable({
-					aspectRatio: false,
-					minWidth: 215,
-					minHeight: 215,
-					stop: () => this.keepInViewport(),
-					resize: function () {
-						const currentPostit = $(this);
-						const currentPostitArea = currentPostit.find(".postitarea").first().get(0);
-						const parent = currentPostitArea?.closest(".postit-global");
-
-						if (currentPostitArea && parent) {
-							const lineHeight = parseFloat(window.getComputedStyle(currentPostitArea).lineHeight);
-							if (!Number.isFinite(lineHeight) || lineHeight <= 0) {
-								return;
-							}
-							const availableHeight = parent.clientHeight;
-							currentPostitArea.style.webkitLineClamp = Math.floor(availableHeight / lineHeight);
-						}
+			postit.addEventListener("mousedown", () => {
+				for (const element of document.querySelectorAll(this.options.postitSelector)) {
+					element.style.zIndex = "1000";
+					element.style.opacity = "0.9";
+					if (element.id === postit.id) {
+						element.style.zIndex = "1001";
+						element.style.opacity = "1";
 					}
-				});
-			}
-		});
+				}
+			}, {signal});
+			globalThis.placementInteractions?.resize(postit, {
+				aspectRatio: false,
+				minWidth: 215,
+				minHeight: 215,
+				disabled: postit.classList.contains("es-postit-small")
+			});
+		}
 	}
 
 	toggleCompactMode(button) {
-		const postit = $(button).parent();
-		if (this.hasJqueryUiMethod(postit, "resizable")) {
-			if (postit.hasClass("postit-small")) {
-				postit.resizable("enable");
-			} else {
-				postit.resizable("disable");
-			}
+		PostitManager.toggleCompactMode(button, this.options.postitSelector);
+	}
+
+	static toggleCompactMode(button, postitSelector = ".es-postit-global") {
+		const postit = button.closest(postitSelector);
+		if (postit == null) return;
+		const compact = !postit.classList.contains("es-postit-small");
+		if (compact) {
+			PostitManager.expandedPositions.set(postit, {left: postit.style.left, top: postit.style.top});
+			const postits = Array.from(postit.parentElement.querySelectorAll(postitSelector));
+			postits.sort((first, second) => {
+				if (first.id === "postit-comment") return -1;
+				if (second.id === "postit-comment") return 1;
+				return first.id.localeCompare(second.id, undefined, {numeric: true});
+			});
+			const index = postits.indexOf(postit);
+			postit.style.left = index * 10 + "px";
+			postit.style.top = index * 40 + "px";
+		} else {
+			Object.assign(postit.style, PostitManager.expandedPositions.get(postit) ?? {});
+			PostitManager.expandedPositions.delete(postit);
 		}
-		postit.toggleClass("postit-small");
-		postit.find("button").each(function () {
-			if (!$(this).hasClass("postit-global-close")) {
-				$(this).toggle();
-			}
-		});
-		this.keepInViewport();
+		let command = "enable";
+		let cursor = "";
+		let label = button.dataset.collapseLabel;
+		if (compact) {
+			command = "disable";
+			cursor = "default";
+			label = button.dataset.expandLabel;
+		}
+		globalThis.placementInteractions?.drag(postit, command);
+		globalThis.placementInteractions?.resize(postit, command);
+		postit.classList.toggle("es-postit-small", compact);
+		for (const header of postit.querySelectorAll(".es-postit-header")) header.style.cursor = cursor;
+		button.setAttribute("aria-expanded", String(!compact));
+		button.setAttribute("aria-label", label);
+		button.title = label;
+		for (const icon of button.querySelectorAll("i")) {
+			icon.classList.toggle("fi-rr-minus", !compact);
+			icon.classList.toggle("fi-rr-plus", compact);
+		}
 	}
 
 	async copyPostitText(e) {
-		const postitId = $(e.currentTarget).attr("es-postit-id") ?? $(e.target).attr("es-postit-id");
-		const postitTextNode = $("#postit-text-" + postitId);
-		const text = postitTextNode.val() ?? postitTextNode.text();
+		const postitTextNode = e.currentTarget.closest(this.options.postitSelector)?.querySelector(".es-postitarea");
+		let text = postitTextNode?.textContent ?? "";
+		if (postitTextNode?.matches("textarea")) text = postitTextNode.value;
 		try {
 			if (navigator.clipboard && navigator.clipboard.writeText) {
 				await navigator.clipboard.writeText(text);
@@ -150,50 +145,9 @@ export class PostitManager {
 	}
 
 	setVisibility(visible) {
-		$(this.options.postitSelector).each((_, element) => {
-			$(element).toggleClass("d-none", !visible);
-		});
-		if (visible) {
-			this.keepInViewport(true);
+		for (const element of document.querySelectorAll(this.options.postitSelector)) {
+			element.classList.toggle("d-none", !visible);
 		}
-	}
-
-	keepInViewport(reposition = false) {
-		const margin = 8;
-		const sidebar = document.getElementById("sidebar");
-		const sidebarStyle = sidebar ? window.getComputedStyle(sidebar) : null;
-		const sidebarVisible = sidebarStyle && sidebarStyle.visibility !== "hidden" && sidebarStyle.display !== "none";
-		const sidebarRight = sidebarVisible
-			? (sidebarStyle.position === "fixed" ? sidebar.offsetLeft + sidebar.offsetWidth : sidebar.getBoundingClientRect().right)
-			: 0;
-		const initialLeft = Math.max(margin, sidebarRight + margin);
-		const workspace = document.getElementById("es-id-signrequest-workspace");
-		const initialTop = Math.max(margin, (workspace?.getBoundingClientRect().top ?? 0) + margin + 114);
-		const availableWidth = Math.max(0, window.innerWidth - margin * 2);
-		const availableHeight = Math.max(0, window.innerHeight - margin * 2);
-		$(this.options.postitSelector).filter(":visible").each((index, element) => {
-			if (window.getComputedStyle(element).position !== "fixed") {
-				return;
-			}
-			const postit = $(element);
-			if (postit.outerWidth() > availableWidth) {
-				postit.outerWidth(availableWidth);
-			}
-			if (postit.outerHeight() > availableHeight) {
-				postit.outerHeight(availableHeight);
-			}
-			const bounds = element.getBoundingClientRect();
-			postit.css({
-				left: Math.max(margin, Math.min(reposition ? initialLeft + index * 15 : bounds.left,
-					window.innerWidth - bounds.width - margin)),
-				top: Math.max(margin, Math.min(reposition ? initialTop + index * 70 : bounds.top,
-					window.innerHeight - bounds.height - margin))
-			});
-		});
-	}
-
-	hasJqueryUiMethod(element, methodName) {
-		return element != null && typeof element[methodName] === "function";
 	}
 
 	copyWithFallback(text) {
@@ -217,30 +171,12 @@ export class PostitManager {
 	}
 
 	destroy() {
-		$(window).off("resize" + this.options.eventNamespace);
-		$(document.getElementById("sidebar")).off(this.options.eventNamespace);
-		$(".postit-global-close").off(this.options.eventNamespace);
-		$(".postit-copy").off(this.options.eventNamespace);
-		$(this.options.postitSelector).each((_, element) => {
-			const postit = $(element);
-			postit.off(this.options.postitNamespace);
-			postit.find(".postitarea").first().off(this.options.postitNamespace);
-			try {
-				if (postit.hasClass("ui-draggable")) {
-					postit.draggable("destroy");
-				}
-			} catch (error) {
-				// Ignore partially initialized draggable widgets.
-			}
-			try {
-				if (postit.hasClass("ui-resizable")) {
-					postit.resizable("destroy");
-				}
-			} catch (error) {
-				// Ignore partially initialized resizable widgets.
-			}
-		});
+		for (const controller of this.controllers) controller.abort();
+		this.controllers.clear();
+		for (const postit of document.querySelectorAll(this.options.postitSelector)) {
+			globalThis.placementInteractions?.drag(postit, "destroy");
+			globalThis.placementInteractions?.resize(postit, "destroy");
+		}
 	}
 
 }
-

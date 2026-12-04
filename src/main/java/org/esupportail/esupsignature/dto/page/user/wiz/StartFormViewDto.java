@@ -5,7 +5,17 @@ public class StartFormViewDto {
     private Long id;
     private String title;
     private String messageToDisplay;
+
+    private Boolean requireDocumentUpload = false;
     private WorkflowViewDto workflow;
+
+    public Boolean getRequireDocumentUpload() {
+        return requireDocumentUpload;
+    }
+
+    public void setRequireDocumentUpload(Boolean requireDocumentUpload) {
+        this.requireDocumentUpload = requireDocumentUpload;
+    }
 
     public Long getId() {
         return id;

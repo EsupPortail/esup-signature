@@ -23,7 +23,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/ws/export/")
@@ -43,7 +42,6 @@ public class ExportWsController {
         this.workflowExportService = workflowExportService;
     }
 
-    @CrossOrigin
     @GetMapping(value = "/form/{name}/datas/csv", produces="text/csv")
     @PreAuthorize("@wsAccessTokenService.isAllAccess(#xApiKey)")
     public ResponseEntity<Void> getFormDatasCsv(@PathVariable String name, @ModelAttribute("xApiKey") @Parameter(hidden = true) String xApiKey, HttpServletResponse response) throws IOException {
@@ -51,7 +49,7 @@ public class ExportWsController {
         if (!forms.isEmpty()) {
             response.setContentType("text/csv; charset=utf-8");
             response.setHeader("Content-Disposition", "inline; filename=" + URLEncoder.encode(forms.get(0).getName(), StandardCharsets.UTF_8) + ".csv");
-            InputStream csvInputStream = dataExportService.getCsvDatasFromForms(forms.stream().map(Form::getWorkflow).collect(Collectors.toList()));
+            InputStream csvInputStream = dataExportService.getCsvDatasFromFormVersions(forms);
             IOUtils.copy(csvInputStream, response.getOutputStream());
             return ResponseEntity.ok().build();
         }
@@ -59,7 +57,6 @@ public class ExportWsController {
         return ResponseEntity.notFound().build();
     }
 
-    @CrossOrigin
     @PreAuthorize("@wsAccessTokenService.isAllAccess(#xApiKey)")
     @GetMapping(value = "/form/{name}/datas/json", produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(security = @SecurityRequirement(name = "x-api-key"), description = "Récupération des données d'un formulaire")
@@ -67,7 +64,6 @@ public class ExportWsController {
         return dataExportService.getDatasToExportByFormName(name);
     }
 
-    @CrossOrigin
     @PreAuthorize("@wsAccessTokenService.createWorkflowAccess(#id, #xApiKey)")
     @GetMapping(value = "/workflow/{id}/datas/json", produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(security = @SecurityRequirement(name = "x-api-key"), description = "Récupération des demandes d'un circuit")

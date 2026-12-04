@@ -1,11 +1,11 @@
 package org.esupportail.esupsignature.config.security.jwt;
 
+import org.springframework.core.convert.converter.Converter;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.oauth2.server.resource.authentication.AbstractOAuth2TokenAuthenticationToken;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.AbstractOAuth2TokenAuthenticationToken;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
-import org.springframework.core.convert.converter.Converter;
 import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
@@ -22,10 +22,10 @@ public class CustomJwtAuthenticationConverter implements Converter<Jwt, Abstract
 
 	@Override
 	public AbstractOAuth2TokenAuthenticationToken<Jwt> convert(Jwt jwt) {
-		return new JwtAuthenticationToken(jwt, extractAuthorities(jwt), resolvePrincipal(jwt));
+		return new JwtAuthenticationToken(jwt, extractAuthorities(), resolvePrincipal(jwt));
 	}
 
-	private Collection<GrantedAuthority> extractAuthorities(Jwt jwt) {
+	private Collection<GrantedAuthority> extractAuthorities() {
 		Collection<GrantedAuthority> authorities = new ArrayList<>();
 		authorities.add(new SimpleGrantedAuthority("ROLE_USER"));
 		return authorities;

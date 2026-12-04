@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" lang="fr">
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
 <!--/*@thymesVar id="showSignRequest" type="org.esupportail.esupsignature.dto.page.user.signrequest.ShowSignRequestDto"*/-->
 <!--/*@thymesVar id="signRequestFull" type="org.esupportail.esupsignature.dto.page.user.signrequest.SignRequestFullDto"*/-->
 <!--/*@thymesVar id="signRequestLight" type="org.esupportail.esupsignature.dto.page.user.signrequest.ShowSignRequestDto.SignRequestLightDto"*/-->
@@ -9,8 +9,8 @@
             <div class="steps-vertical">
                 <!-- Message si circuit non démarré -->
                 <th:block th:if="${showSignRequest.steps.size() == 0}">
-                    <div class="step-vertical">
-                        <div class="step-vertical-content bg-light p-1 rounded">
+                    <div class="es-step-vertical">
+                        <div class="es-step-vertical-content bg-light p-1 rounded">
                             <p class="text-muted">Le circuit n'est pas démarré</p>
                         </div>
                     </div>
@@ -19,11 +19,13 @@
                 <!-- Étapes du workflow -->
                 <th:block th:each="liveWorkflowStep, iterator : ${showSignRequest.steps}">
                     <th:block th:with="stepNumber=${iterator.index + 1},
-                                    isCompleted=${stepNumber < signRequestFull.currentStepNumber},
+                                    isExpired=${signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).expired || showSignRequest.signBookLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).expired},
+                                    isRefused=${(signRequestLight.status != null && signRequestLight.status.isRefusedOrExpired()) || (showSignRequest.signBookLight.status != null && showSignRequest.signBookLight.status.isRefusedOrExpired())},
+                                    hasRefusedAction=${showSignRequest.recipientActions != null && liveWorkflowStep.recipients != null && !liveWorkflowStep.recipients.?[#vars.showSignRequest.recipientActions.get(#this.id)?.actionType == T(org.esupportail.esupsignature.entity.enums.ActionType).refused].isEmpty()},
+                                    isCompleted=${isRefused ? liveWorkflowStep.isCompletedForSignRequest(showSignRequest.recipientActions) : stepNumber < signRequestFull.currentStepNumber},
                                     isCurrent=${stepNumber == signRequestFull.currentStepNumber},
-                                    isPending=${signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).pending},
-                                    isRefused=${signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).refused},
-                                    isDraft=${signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).draft},
+                                    isPending=${!isRefused && signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).pending},
+                                    isDraft=${!isRefused && signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).draft},
                                     isWorkflowFinished=${showSignRequest.signBookLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).completed
                                          || showSignRequest.signBookLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).exported
                                          || showSignRequest.signBookLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).cleaned
@@ -31,42 +33,41 @@
                                     isAutoSign=${liveWorkflowStep.autoSign}">
 
                         <div th:id="'liveStep-' + ${stepNumber}"
-                            th:class="'step-vertical'
+                            th:class="'es-step-vertical'
                                 + ${(isCompleted  || (isCurrent  && !isPending  && !isRefused  && !isDraft)) ? ' complete' : ''}
-                                + ${(isCompleted  && isRefused) ? ' refused' : ''}
                                 + ${(isCurrent  && isPending  && !isRefused  && !isDraft) ? ' active' : ''}
-                                + ${(isCurrent  && isRefused) ? ' refused' : ''}">
+                                + ${((isCurrent || hasRefusedAction) && isRefused && !isCompleted) ? ' refused' : ''}">
 
                             <!-- Icône -->
-                            <div class="step-vertical-icon">
+                            <div class="es-step-vertical-icon">
                                 <!-- Étape à venir -->
-                                <th:block th:if="${stepNumber > signRequestFull.currentStepNumber  || isDraft}">
+                                <th:block th:if="${(stepNumber > signRequestFull.currentStepNumber && !isCompleted && !hasRefusedAction) || isDraft}">
                                     <i th:class="${isAutoSign ? 'fi fi-rr-cloud-gear-automation' : 'fi fi-rr-pending'}"></i>
                                 </th:block>
 
                                 <!-- Étape en cours -->
-                                <th:block th:if="${isCurrent}">
+                                <th:block th:if="${(isCurrent || hasRefusedAction) && !isCompleted}">
                                     <i th:if="${isPending}" class="fi fi-rr-duration-alt"></i>
-                                    <i th:if="${isRefused}" class="fi fi-rr-cross-small"></i>
+                                    <i th:if="${isRefused && !isCompleted}" class="fi fi-rr-cross-small"></i>
                                     <i th:if="${!isPending  && !isRefused  && !isDraft  && !isWorkflowFinished  && !isAutoSign}" class="fi fi-rr-attribution-pencil"></i>
                                     <i th:if="${!isPending  && !isRefused  && !isDraft  && !isWorkflowFinished  && isAutoSign}" class="fi fi-rr-cloud-gear-automation"></i>
                                 </th:block>
 
                                 <!-- Étape complétée -->
                                 <th:block th:if="${isCompleted  || (isCurrent  && isWorkflowFinished)}">
-                                    <i th:if="${!isRefused  && !isAutoSign}" class="fi fi-rr-check"></i>
-                                    <i th:if="${!isRefused  && isAutoSign}" class="fi fi-rr-cloud-gear-automation"></i>
-                                    <i th:if="${isRefused}" class="fi fi-rr-cross-small"></i>
+                                    <i th:if="${(!isRefused || isCompleted) && !isAutoSign}" class="fi fi-rr-check"></i>
+                                    <i th:if="${(!isRefused || isCompleted) && isAutoSign}" class="fi fi-rr-cloud-gear-automation"></i>
+                                    <i th:if="${isRefused && !isCompleted}" class="fi fi-rr-cross-small"></i>
                                 </th:block>
                             </div>
 
                             <!-- Contenu simplifié -->
-                            <div class="step-vertical-content bg-light p-1 rounded">
+                            <div class="es-step-vertical-content bg-light p-1 rounded">
                                 <div class="d-flex flex-column">
                                     <div class="d-flex justify-content-between align-items-start gap-2">
                                         <div class="d-flex flex-wrap align-items-center gap-2">
                                             <b th:text="#{'signbook.signtype.' + ${liveWorkflowStep.signType}}"></b>
-                                            <span th:replace="~{user/signrequests/cards/levelcard :: levelcard(liveWorkflowStep=${liveWorkflowStep})}"></span>
+                                            <span th:replace="~{user/signrequests/cards/levelcard :: levelcard(liveWorkflowStep=${liveWorkflowStep}, compactSignLevel=true)}"></span>
                                         </div>
 
                                         <!-- Indicateurs -->
@@ -111,13 +112,13 @@
                                                             th:title="|A signé le ${#dates.format(recipientAction.date, 'dd/MM/YYYY HH:mm')}|"></i>
                                                         <i th:if="${recipientAction != null && recipientAction.actionType.name() == 'none' && isPending}"
                                                             class="fi fi-rr-clock text-warning"
-                                                            title="En attente de signature"></i>
+                                                            th:title="#{signbook.participant.status.title.pending}"></i>
                                                         <i th:if="${recipientAction != null && recipientAction.actionType.name() == 'none' && !isPending}"
                                                             class="fi fi-rr-minus text-secondary"
                                                             title="Aucune action"></i>
                                                         <i th:if="${recipientAction != null && recipientAction.actionType.name() == 'refused'}"
                                                             class="fi fi-rr-cross-circle text-danger"
-                                                            title="A refusé le document"></i>
+                                                            th:title="#{signbook.participant.status.title.refused}"></i>
                                                     </td>
                                                 </tr>
                                             </th:block>
@@ -134,11 +135,11 @@
                                  || showSignRequest.signBookLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).exported
                                  || showSignRequest.signBookLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).cleaned
                                  || showSignRequest.signBookLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).archived}">
-                    <div class="step-vertical complete signed">
-                        <div class="step-vertical-icon">
+                    <div class="es-step-vertical complete signed">
+                        <div class="es-step-vertical-icon">
                             <i class="fi fi-rr-flag"></i>
                         </div>
-                        <div class="step-vertical-content bg-light">
+                        <div class="es-step-vertical-content bg-light">
                             <b>Procédure terminée</b>
                             <p th:if="${showSignRequest.workflow.sendAlertToAllRecipients}">
                                 Les intervenants ont été informés par mail
@@ -148,13 +149,13 @@
                 </th:block>
 
                 <!-- Fin de procédure (refusée) -->
-                <th:block th:if="${showSignRequest.signBookLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).refused}">
-                    <div class="step-vertical complete refused">
-                        <div class="step-vertical-icon">
+                <th:block th:if="${(showSignRequest.signBookLight.status != null && showSignRequest.signBookLight.status.isRefusedOrExpired())}">
+                    <div class="es-step-vertical complete refused">
+                        <div class="es-step-vertical-icon">
                             <i class="fi fi-rr-triangle-warning"></i>
                         </div>
-                        <div class="step-vertical-content bg-light">
-                            <b>Procédure refusée</b>
+                        <div class="es-step-vertical-content bg-light">
+                            <b th:text="${showSignRequest.signBookLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).expired ? #messages.msg('stepsCard.expired') : #messages.msg('stepsCard.refused')}"></b>
                             <p th:if="${showSignRequest.workflow.sendAlertToAllRecipients}">
                                 Les intervenants ont été informés par mail
                             </p>
@@ -166,7 +167,7 @@
 
         <!-- Message si pas de workflow -->
         <th:block th:unless="${showSignRequest.steps != null}">
-            <div class="alert alert-info" role="alert">
+            <div id="es-id-alert-signrequest-light-no-workflow" class="alert alert-info" role="alert">
                 Aucun circuit défini pour cette demande
             </div>
         </th:block>

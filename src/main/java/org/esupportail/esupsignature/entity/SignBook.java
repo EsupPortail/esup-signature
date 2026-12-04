@@ -3,6 +3,7 @@ package org.esupportail.esupsignature.entity;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
+import org.esupportail.esupsignature.entity.enums.ActionType;
 import org.esupportail.esupsignature.entity.enums.ArchiveStatus;
 import org.esupportail.esupsignature.entity.enums.SignRequestStatus;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -35,6 +36,22 @@ public class SignBook {
 
     private String workflowName;
 
+    @ManyToMany
+    @JoinTable(name = "sign_book_tags",
+            joinColumns = @JoinColumn(name = "sign_book_id"),
+            inverseJoinColumns = @JoinColumn(name = "tags_id"),
+            uniqueConstraints = @UniqueConstraint(name = "uk_sign_book_tags", columnNames = {"sign_book_id", "tags_id"}),
+            indexes = @Index(name = "idx_sign_book_tags_tag", columnList = "tags_id"))
+    private List<Tag> tags = new ArrayList<>();
+
+    public List<Tag> getTags() {
+        return tags;
+    }
+
+    public void setTags(List<Tag> tags) {
+        this.tags = tags;
+    }
+
     @OneToMany(mappedBy = "signBook", cascade = CascadeType.DETACH, orphanRemoval = true)
     private Set<Otp> otps = new HashSet<>();
 
@@ -53,6 +70,9 @@ public class SignBook {
     @ManyToOne
     private User createBy;
 
+    @DateTimeFormat(pattern = "dd/MM/yyyy HH:mm")
+    private Date expireDate;
+
     private Boolean deleted;
 
     @Enumerated(EnumType.STRING)
@@ -60,6 +80,8 @@ public class SignBook {
 
     @DateTimeFormat(pattern = "dd/MM/yyyy HH:mm")
     private Date updateDate;
+
+    private Date deleteDate;
 
     private String updateBy;
 
@@ -171,6 +193,20 @@ public class SignBook {
         this.createBy = createBy;
     }
 
+    public Date getExpireDate() {
+        return expireDate;
+    }
+
+    public boolean hasExpired() {
+        return status == SignRequestStatus.expired
+                || (expireDate != null && !expireDate.after(new Date())
+                && (status == SignRequestStatus.uploading || status == SignRequestStatus.draft || status == SignRequestStatus.pending));
+    }
+
+    public void setExpireDate(Date expireDate) {
+        this.expireDate = expireDate;
+    }
+
     public Boolean getDeleted() {
         if(deleted == null) {
             return this.status.equals(SignRequestStatus.deleted);
@@ -199,6 +235,20 @@ public class SignBook {
         this.updateDate = updateDate;
     }
 
+    public void markUpdated(Date date) {
+        if (updateDate == null || date.after(updateDate)) {
+            updateDate = date;
+        }
+    }
+
+    public Date getDeleteDate() {
+        return deleteDate;
+    }
+
+    public void setDeleteDate(Date deleteDate) {
+        this.deleteDate = deleteDate;
+    }
+
     public String getUpdateBy() {
         return updateBy;
     }
@@ -225,6 +275,37 @@ public class SignBook {
 
     public void setLiveWorkflow(LiveWorkflow liveWorkflow) {
         this.liveWorkflow = liveWorkflow;
+    }
+
+    public boolean hasSignedRecipient(Long userId) {
+        if (liveWorkflow == null) {
+            return false;
+        }
+        Set<Long> signedIds = signedRecipientIds();
+        List<Recipient> recipients = liveWorkflow.getLiveWorkflowSteps().stream()
+                .flatMap(step -> step.getRecipients().stream())
+                .filter(recipient -> userId.equals(recipient.getUser().getId()))
+                .toList();
+        if (liveWorkflow.getCurrentStep() != null) {
+            List<Recipient> currentRecipients = liveWorkflow.getCurrentStep().getRecipients().stream()
+                    .filter(recipient -> userId.equals(recipient.getUser().getId()))
+                    .toList();
+            if (!currentRecipients.isEmpty()) {
+                recipients = currentRecipients;
+            }
+        }
+        return recipients.stream().anyMatch(recipient -> Boolean.TRUE.equals(recipient.getSigned())
+                || signedIds.contains(recipient.getId()));
+    }
+
+    public Set<Long> signedRecipientIds() {
+        return getSignRequests().stream()
+                .flatMap(request -> request.getRecipientHasSigned().entrySet().stream())
+                .filter(entry -> entry.getKey() != null && entry.getValue() != null
+                        && ActionType.signed.equals(entry.getValue().getActionType()))
+                .map(entry -> entry.getKey().getId())
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
     }
 
     public List<SignRequest> getSignRequests() {

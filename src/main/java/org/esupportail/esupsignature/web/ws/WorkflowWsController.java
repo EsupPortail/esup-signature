@@ -10,8 +10,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.servlet.http.HttpServletResponse;
 import org.apache.commons.io.IOUtils;
-import org.esupportail.esupsignature.dto.ws.SignRequestParamsWsDto;
 import org.esupportail.esupsignature.dto.projection.jpa.WorkflowDto;
+import org.esupportail.esupsignature.dto.ws.SignRequestParamsWsDto;
 import org.esupportail.esupsignature.dto.ws.WorkflowStepDto;
 import org.esupportail.esupsignature.entity.SignRequestParams;
 import org.esupportail.esupsignature.entity.Workflow;
@@ -64,7 +64,6 @@ public class WorkflowWsController {
         this.signRequestParamsService = signRequestParamsService;
     }
 
-    @CrossOrigin
     @PostMapping(value ="/{id}/scan", consumes = {MediaType.MULTIPART_FORM_DATA_VALUE, MediaType.APPLICATION_JSON_VALUE})
     @Operation(security = @SecurityRequirement(name = "x-api-key"), description = "Recupération des paramètres de signature du documents")
     @PreAuthorize("@wsAccessTokenService.createWorkflowAccess(#id, #xApiKey)")
@@ -81,7 +80,6 @@ public class WorkflowWsController {
         return ResponseEntity.ok().body(signRequestParamsService.scanSignatureFields(multipartFiles[0].getInputStream(), null,1, signRequestParamsDetectionPattern,false, orderSignsByName));
     }
 
-    @CrossOrigin
     @PostMapping(value = "/{id}/new", consumes = {MediaType.MULTIPART_FORM_DATA_VALUE, MediaType.APPLICATION_JSON_VALUE})
     @Operation(security = @SecurityRequirement(name = "x-api-key"), description = "Dépôt d'un document dans une nouvelle instance d'un circuit")
     @PreAuthorize("@wsAccessTokenService.createWorkflowAccess(#id, #xApiKey)")
@@ -193,7 +191,7 @@ public class WorkflowWsController {
             if(json) {
                 return ResponseEntity.ok(signRequestIds);
             } else {
-                return ResponseEntity.ok(org.apache.commons.lang.StringUtils.join(signRequestIds, ","));
+                return ResponseEntity.ok(org.apache.commons.lang3.StringUtils.join(signRequestIds, ","));
             }
         } catch (EsupSignatureException e) {
             logger.warn(e.getMessage() + " for : " + id);
@@ -201,7 +199,6 @@ public class WorkflowWsController {
         }
     }
 
-    @CrossOrigin
     @GetMapping(value = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(security = @SecurityRequirement(name = "x-api-key"), description = "Récupération d'un circuit",
             responses = @ApiResponse(description = "JsonDtoWorkflow", content = @Content(schema = @Schema(implementation = WorkflowDto.class))))
@@ -215,7 +212,6 @@ public class WorkflowWsController {
         return ResponseEntity.ok(workflowService.getByIdJson(id));
     }
 
-    @CrossOrigin
     @GetMapping(value = "/{id}/signrequests", produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(security = @SecurityRequirement(name = "x-api-key"), description = "Récupération des demandes d'un circuit",
             responses = @ApiResponse(description = "JsonDtoWorkflow", content = @Content(schema = @Schema(implementation = WorkflowDto.class))))
@@ -224,7 +220,6 @@ public class WorkflowWsController {
         return workflowService.getSignRequestById(id);
     }
 
-    @CrossOrigin
     @GetMapping(value = "/all", produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(security = @SecurityRequirement(name = "x-api-key"), description = "Récupération de la liste des circuits disponibles", responses = @ApiResponse(description = "List<JsonDtoWorkflow>", content = @Content(schema = @Schema(implementation = List.class))))
     @PreAuthorize("@wsAccessTokenService.isAllAccess(#xApiKey)")
@@ -232,7 +227,6 @@ public class WorkflowWsController {
         return workflowService.getAllWorkflowsJson();
     }
 
-    @CrossOrigin
     @GetMapping(value = "/get-datas/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(security = @SecurityRequirement(name = "x-api-key"), description = "Récupération des données d'un formulaire")
     @PreAuthorize("@wsAccessTokenService.createWorkflowAccess(#id, #xApiKey)")
@@ -240,7 +234,6 @@ public class WorkflowWsController {
         return workflowExportService.getJsonDatasFromWorkflow(id);
     }
 
-    @CrossOrigin
     @GetMapping(value = "/{id}/datas/csv", produces = {"text/csv", "*/*"})
     @PreAuthorize("@wsAccessTokenService.workflowCsv(#id, #xApiKey)")
     public ResponseEntity<Void> getWorkflowDatasCsv(@PathVariable String id, @ModelAttribute("xApiKey") @Parameter(hidden = true) String xApiKey, HttpServletResponse response) {

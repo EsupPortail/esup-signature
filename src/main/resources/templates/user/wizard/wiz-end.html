@@ -1,30 +1,32 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
-<div class="steps-horizontal-v2 d-flex justify-content-center" style="width: 100%;">
-    <div id="wiz-step-1" class="step-horizontal-v2 d-flex gap-2 align-items-center complete">
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<div class="px-3 pt-3 pb-2 flex-shrink-0">
+<div class="es-steps-horizontal-v2 es-steps-horizontal-v2--progress es-wizard-progress w-100 d-flex justify-content-center" th:aria-label="#{wizard.progressLabel}">
+    <div id="es-id-wiz-step-1" class="es-step-horizontal-v2 d-flex gap-1 align-items-center complete">
         <div class="d-flex align-items-center gap-2">
-            <div class="step-horizontal-v2-icon"><i class="fi fi-rr-cloud-upload-alt"></i></div>
+            <div class="es-step-horizontal-v2-icon"><i class="fi fi-rr-cloud-upload-alt"></i></div>
         </div>
-        <div class="step-horizontal-v2-content"><span class="text-xs font-bold">Dépôt des fichiers</span></div>
+        <div class="es-step-horizontal-v2-content"><span class="text-xs font-bold" th:text="#{wizard.files}"></span></div>
     </div>
-    <div id="wiz-step-2" class="step-horizontal-v2 d-flex gap-2 align-items-center complete">
+    <div id="es-id-wiz-step-2" class="es-step-horizontal-v2 d-flex gap-1 align-items-center complete">
         <div class="d-flex align-items-center gap-2">
-            <div class="step-horizontal-v2-icon"><i class="fi fi-rr-diagram-project"></i></div>
+            <div class="es-step-horizontal-v2-icon"><i class="fi fi-rr-diagram-project"></i></div>
         </div>
-        <div class="step-horizontal-v2-content"><span class="text-xs font-bold">Création du circuit</span></div>
+        <div class="es-step-horizontal-v2-content"><span class="text-xs font-bold" th:text="#{wizard.workflow}"></span></div>
     </div>
-    <div id="wiz-step-3" class="step-horizontal-v2 d-flex gap-2 align-items-center complete"
+    <div id="es-id-wiz-step-3" class="es-step-horizontal-v2 d-flex gap-1 align-items-center complete"
          th:unless="${globalProperties.hideWizardWorkflow}">
         <div class="d-flex align-items-center gap-2">
-            <div class="step-horizontal-v2-icon"><i class="fi fi-rr-disk"></i></div>
+            <div class="es-step-horizontal-v2-icon"><i class="fi fi-rr-disk"></i></div>
         </div>
-        <div class="step-horizontal-v2-content"><span class="text-xs font-bold">Sauvegarde</span></div>
+        <div class="es-step-horizontal-v2-content"><span class="text-xs font-bold" th:text="#{wizard.save}"></span></div>
     </div>
-    <div id="wiz-step-4" class="step-horizontal-v2 d-flex gap-2 align-items-center active">
+    <div id="es-id-wiz-step-4" class="es-step-horizontal-v2 d-flex gap-1 align-items-center active">
         <div class="d-flex align-items-center gap-2">
-            <div class="step-horizontal-v2-icon"><i class="fi fi-rr-flag"></i></div>
+            <div class="es-step-horizontal-v2-icon"><i class="fi fi-rr-flag"></i></div>
         </div>
-        <div class="step-horizontal-v2-content"><span class="text-xs font-bold">Fin</span></div>
+        <div class="es-step-horizontal-v2-content"><span class="text-xs font-bold" th:text="#{label.validity_end}"></span></div>
     </div>
+</div>
 </div>
 </html>

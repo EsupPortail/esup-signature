@@ -1,97 +1,90 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
-<!--/*@thymesVar id="userProperties" type="java.util.List<org.esupportail.esupsignature.entity.UserPropertie>"*/-->
-<!--/*@thymesVar id="fieldProperties" type="java.util.List<org.esupportail.esupsignature.entity.fieldPropertie>"*/-->
-<head th:replace="~{fragments/head :: head}"></head>
-<body class="user-settings-page">
-<header th:replace="~{fragments/nav :: nav}"></header>
-<main role="main">
-    <div class="es-wrapper">
-        <nav id="breadcrumb" aria-label="breadcrumb" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase">
-            <button type="button" th:unless="${user.userType.name() == 'external'}" class="user-settings-sidebar-toggle btn btn-sm btn-light d-xl-none ms-2" data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-controls="sidebar" aria-label="Ouvrir le menu des paramètres">
-                <i class="fi fi-rr-sidebar"></i>
-            </button>
-            <ol id="breadcrumb-ol" class="breadcrumb">
-                <li class="breadcrumb-item"><i class="fi fi-rr-user"></i> <span th:text="${authUser.firstname} + ' ' + ${authUser.name}"></span></li>
-                <li class="breadcrumb-item es-breadcrumb-title active">Mes saisies enregistrées</li>
-            </ol>
-        </nav>
-        <div id="content" class="es-content-full">
-            <div class="es-main-content d-flex">
-                <nav th:replace="~{fragments/sides/side-user :: side-user}"></nav>
-                <div class="flex-grow-1">
-            <div class="row">
-                <div class="card col-lg-5 mx-auto">
-                    <div class="card-body text-center">
-                        <h5 class="text-center"><b>Champs utilisateur</b></h5>
-                        <table class="table table-hover table-borderless table-striped">
-                            <thead class="table-secondary">
-                            <tr>
-                                <th class="text-left">Destinataire</th>
-                                <th class="text-left">Dernière date d'utilisation</th>
-                                <th class="text-left">Suppression</th>
-                            </tr>
-                            </thead>
-                            <tbody>
-                            <th:block th:if="${userProperties != null}" th:each="userPropertie : ${userProperties}">
-                                <tr>
-                                    <td class="text-left">
-                                        <span th:text="${userPropertie.key.firstname + ' ' + userPropertie.key.name}"></span>
-                                    </td>
-                                    <td class="text-left">
-                                        <span th:text="${#dates.format(userPropertie.value, 'dd/MM/yyyy HH:mm')}"></span>
-                                    </td>
-                                    <td>
-                                        <form th:action="'/user/users/delete-user-propertie/' + ${userPropertie.key.id}" th:method="'delete'">
-                                            <button type="submit" class="btn btn-danger"><i class="fi fi-rr-trash"></i></button>
-                                        </form>
-                                    </td>
-                                </tr>
-                            </th:block>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-                <div class="card col-lg-5 mx-auto">
-                    <div class="card-body text-center">
-                        <h5 class="text-center"><b>Champs de formulaires</b></h5>
-                        <table class="table table-hover table-borderless table-striped">
-                            <thead class="table-secondary">
-                            <tr>
-                                <th class="text-left">Valeur</th>
-                                <th class="text-left">Dernière date d'utilisation</th>
-                                <th class="text-left">Suppression</th>
-                            </tr>
-                            </thead>
-                            <tbody>
-                            <th:block th:if="${fieldProperties != null}" th:each="fieldPropertie : ${fieldProperties}">
-                                <th:block th:each="favorite : ${fieldPropertie.favorites}">
-                                    <tr>
-                                        <td class="text-left">
-                                            <span th:text="${fieldPropertie.field.name + ' : ' + favorite.key}"></span>
-                                        </td>
-                                        <td class="text-left">
-                                            <span th:text="${#dates.format(favorite.value, 'dd/MM/yyyy HH:mm')}"></span>
-                                        </td>
-                                        <td>
-                                            <form th:action="'/user/users/delete-field-propertie/' + ${fieldPropertie.id}" th:method="'delete'">
-                                                <input type="hidden" name="key" th:value="${favorite.key}">
-                                                <button type="submit" class="btn btn-danger"><i class="fi fi-rr-trash"></i></button>
-                                            </form>
-                                        </td>
-                                    </tr>
-                                </th:block>
-                            </th:block>
-                            </tbody>
-                        </table>
-                    </div>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<section th:fragment="panel" id="es-settings-panel-saisies" data-settings-panel="saisies" class="h-100 overflow-x-auto overflow-y-scroll p-2">
+<header th:replace="~{fragments/users/settings-header :: header('saisies', 'sidebar.user.entries', 'settings.workspace.properties.description')}"></header>
+
+
+        <th:block th:if="${signTextpartPrefills != null}">
+            <div id="es-settings-personal-properties" class="mb-2">
+                <th:block th:replace="~{user/users/includes/personal-properties :: section}"></th:block>
+            </div>
+        </th:block>
+        <div id="es-settings-memorized-sections" class="d-flex flex-column gap-2">
+            <div id="es-settings-users-properties-container-1" class="es-section">
+                <div id="es-settings-users-properties-container-2" class="p-3 table-responsive">
+                    <h2 class="h5 mb-1"><b><span th:text="#{settings.workspace.properties.recipients}"></span></b></h2>
+                    <p class="text-body-secondary small mb-3" th:text="#{settings.help.recipients}"></p>
+                    <table class="table table-sm table-hover mb-0 es-home-documents-table">
+<thead class="table-light">
+<tr>
+<th class="text-left" th:text="#{common.label.recipient}"></th>
+<th class="text-left"><span th:text="#{settings.workspace.properties.lastUsed}"></span></th>
+<th class="text-end text-nowrap ps-3" th:text="#{common.label.actions}"></th>
+</tr>
+</thead>
+<tbody>
+<tr th:if="${userProperties == null || userProperties.isEmpty()}"><td class="text-body-secondary py-4" colspan="3" th:text="#{settings.workspace.empty}"></td></tr>
+<th:block th:each="userPropertie : ${userProperties}" th:if="${userProperties != null}">
+<tr>
+<td class="text-left">
+<span th:text="${userPropertie.key.firstname + ' ' + userPropertie.key.name}"></span>
+</td>
+<td class="text-left">
+<span th:text="${#dates.format(userPropertie.value, 'dd/MM/yyyy HH:mm')}"></span>
+</td>
+<td class="text-end text-nowrap ps-3">
+<form th:action="'/user/users/delete-user-propertie/' + ${userPropertie.key.id}" th:method="'delete'">
+<button class="btn btn-sm es-btn-transparent text-danger" th:aria-label="#{settings.workspace.properties.delete}" type="submit"><i class="fi fi-rr-trash"></i></button>
+</form>
+</td>
+</tr>
+</th:block>
+</tbody>
+</table>
                 </div>
             </div>
+            <div id="es-settings-users-properties-container-3" class="es-section">
+                <div id="es-settings-users-properties-container-4" class="p-3 table-responsive">
+                    <h2 class="h5 mb-1"><b><span th:text="#{settings.workspace.properties.fields}"></span></b></h2>
+                    <p class="text-body-secondary small mb-3" th:text="#{settings.help.values}"></p>
+                    <table class="table table-sm table-hover mb-0 es-home-documents-table">
+<thead class="table-light">
+<tr>
+<th class="text-left" th:text="#{label.value}"></th>
+<th class="text-left"><span th:text="#{settings.workspace.properties.lastUsed}"></span></th>
+<th class="text-end text-nowrap ps-3" th:text="#{common.label.actions}"></th>
+</tr>
+</thead>
+<tbody>
+<tr th:if="${fieldProperties == null || fieldProperties.isEmpty()}"><td class="text-body-secondary py-4" colspan="3" th:text="#{settings.workspace.empty}"></td></tr>
+<th:block th:each="fieldPropertie : ${fieldProperties}" th:if="${fieldProperties != null}">
+<th:block th:each="favorite : ${fieldPropertie.favorites}">
+<tr>
+<td class="text-left">
+<span th:text="${fieldPropertie.field.name + ' : ' + favorite.key}"></span>
+</td>
+<td class="text-left">
+<span th:text="${#dates.format(favorite.value, 'dd/MM/yyyy HH:mm')}"></span>
+</td>
+<td class="text-end text-nowrap ps-3">
+<form th:action="'/user/users/delete-field-propertie/' + ${fieldPropertie.id}" th:method="'delete'">
+<input name="key" th:value="${favorite.key}" type="hidden"/>
+<button class="btn btn-sm es-btn-transparent text-danger" th:aria-label="#{settings.workspace.properties.delete}" type="submit"><i class="fi fi-rr-trash"></i></button>
+</form>
+</td>
+</tr>
+</th:block>
+</th:block>
+</tbody>
+</table>
                 </div>
             </div>
         </div>
-    </div>
-</main>
-<footer th:replace="~{fragments/footer :: footer}"></footer>
+
+
+
+
+</section>
 </body>
 </html>

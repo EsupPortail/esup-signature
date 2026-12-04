@@ -1,5 +1,8 @@
 package org.esupportail.esupsignature.security;
 
+import org.esupportail.esupsignature.ExpectedErrorLogsExtension;
+import org.junit.jupiter.api.extension.RegisterExtension;
+
 import org.esupportail.esupsignature.entity.enums.UserType;
 import org.esupportail.esupsignature.exception.EsupSignatureUserException;
 import org.esupportail.esupsignature.service.UserService;
@@ -17,6 +20,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 class CasAuthenticationSuccessHandlerTest {
+
+    @RegisterExtension
+    final ExpectedErrorLogsExtension expectedLogs = new ExpectedErrorLogsExtension(CasAuthenticationSuccessHandler.class);
 
     @AfterEach
     void clearSecurityContext() {

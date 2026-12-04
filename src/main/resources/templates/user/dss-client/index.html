@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<section th:fragment="panel" id="es-settings-panel-appareils" data-settings-panel="appareils" class="h-100 overflow-x-auto overflow-y-scroll p-2">
+<header th:replace="~{fragments/users/settings-header :: header('appareils', 'settings.workspace.devices', 'settings.workspace.devices.description')}"></header>
+
+<div id="es-settings-add-device-row" class="d-flex justify-content-end mb-3">
+    <button id="es-settings-add-device" type="button" data-settings-action="appareils" class="btn btn-primary">
+        <i class="fi fi-rr-usb-pendrive me-2" aria-hidden="true"></i><span th:text="#{dssClientSettings.pairClient}"></span>
+    </button>
+</div>
+
+                <div id="es-settings-dss-client-index-container-1" class="d-flex flex-column gap-3">
+
+
+                    <div id="es-settings-device-list" th:fragment="devices">
+                        <section id="es-id-no-dss-client-devices" class="es-section p-4 text-center" th:if="${devices == null || devices.isEmpty()}">
+                            <i class="fi fi-rr-usb-pendrive fs-2 text-body-secondary" aria-hidden="true"></i>
+                            <h2 class="h5 mt-3" th:text="#{dssClientSettings.noClient}"></h2>
+                        </section>
+                        <section class="es-section p-3 p-lg-4" th:unless="${devices == null || devices.isEmpty()}">
+<h2 class="h5 mb-1" th:text="#{dssClientSettings.pairedClients}"></h2>
+<p class="text-body-secondary small mb-3" th:text="#{settings.help.devices}"></p>
+<div class="table-responsive" id="es-settings-dss-client-index-container-2">
+<table class="table table-sm table-hover mb-0 es-home-documents-table">
+<thead class="table-light">
+<tr>
+<th th:text="#{common.label.name}">
+</th>
+<th th:text="#{common.label.status}">
+</th>
+<th th:text="#{dssClientSettings.lastConnection}">
+</th>
+<th class="text-end text-nowrap ps-3" th:text="#{common.label.actions}">
+</th>
+</tr>
+</thead>
+<tbody id="es-id-dss-client-devices-body">
+<tr th:each="device : ${devices}">
+<td>
+<strong th:text="${device.displayName}">
+</strong>
+<span class="d-block small text-body-secondary">
+<code th:text="${#strings.substring(device.deviceId, 0, 8)}" th:title="${device.deviceId}">
+</code>
+</span>
+<span class="d-block small text-body-secondary" th:text="${device.hostname}">
+</span>
+<span class="d-block small text-body-secondary" th:text="${device.os}">
+</span>
+<span class="d-block small text-body-secondary" th:text="${device.clientVersion}">
+</span>
+</td>
+<td>
+<span class="badge bg-warning text-dark" th:if="${device.status.name() == 'PENDING'}" th:text="#{dssClientSettings.status.pending}">
+</span>
+<span class="badge bg-success" th:if="${device.status.name() == 'ACTIVE' &amp;&amp; device.connected}" th:text="#{nav.status.connected}">
+</span>
+<span class="badge bg-secondary" th:if="${device.status.name() == 'ACTIVE' &amp;&amp; !device.connected}" th:text="#{dssClientSettings.status.disconnected}">
+</span>
+<span class="badge bg-danger" th:if="${device.status.name() == 'REVOKED'}" th:text="#{dssClientSettings.status.revoked}" th:title="${device.revokedReason}">
+</span>
+</td>
+<td>
+<span th:if="${device.lastSeenDate != null}" th:text="${#dates.format(device.lastSeenDate, 'dd/MM/yyyy HH:mm')}">
+</span>
+<span th:text="#{settings.workspace.devices.neverSeen}" th:unless="${device.lastSeenDate != null}">
+</span>
+</td>
+<td class="text-end text-nowrap ps-3">
+<button class="btn btn-sm es-btn-transparent text-primary" data-bs-target="#es-id-dss-client-pairing-modal" data-bs-toggle="modal" th:aria-label="#{dssClientSettings.action.complete}" th:attr="data-device-id=${device.deviceId}" th:if="${device.status.name() == 'PENDING'}" th:title="#{dssClientSettings.action.complete}" type="button">
+<i class="fi fi-rr-check">
+</i>
+<span class="visually-hidden" th:text="#{dssClientSettings.action.complete}">
+</span>
+</button>
+<form class="d-inline" method="post" th:action="'/user/users/devices/' + ${device.deviceId} + '/revoke'" th:id="'es-device-revoke-' + ${device.deviceId}" th:if="${device.status.name() != 'REVOKED'}"><button class="btn btn-sm es-btn-transparent text-danger js-dss-client-revoke" th:aria-label="#{dssClientSettings.action.revoke}" th:attr="data-device-id=${device.deviceId}" th:title="#{dssClientSettings.action.revoke}" type="submit">
+<i class="fi fi-rr-trash">
+</i>
+<span class="visually-hidden" th:text="#{dssClientSettings.action.revoke}">
+</span>
+</button></form>
+<form class="d-inline" method="post" th:action="'/user/users/devices/' + ${device.deviceId} + '/cleanup'" th:data-confirm-message="#{dssClientSettings.cleanupConfirm}" th:id="'es-device-cleanup-' + ${device.deviceId}" th:if="${device.status.name() == 'REVOKED'}"><button class="btn btn-sm es-btn-transparent text-danger js-dss-client-cleanup" th:aria-label="#{dssClientSettings.action.clean}" th:attr="data-device-id=${device.deviceId}" th:title="#{dssClientSettings.action.clean}" type="submit">
+<i class="fi fi-rr-broom">
+</i>
+<span class="visually-hidden" th:text="#{dssClientSettings.action.clean}">
+</span>
+</button></form>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+                        </section>
+                    </div>
+                </div>
+
+
+
+
+<div id="es-id-dss-client-pairing-modal" class="modal fade es-modal-specialized" tabindex="-1" aria-labelledby="es-id-dss-client-pairing-modal-label" aria-hidden="true"
+     data-bs-backdrop="static" data-bs-keyboard="false">
+    <div id="es-settings-dss-client-index-container-3" class="modal-dialog modal-lg">
+        <div id="es-settings-dss-client-index-container-4" class="modal-content">
+            <div id="es-settings-dss-client-index-container-5" class="modal-header">
+                <h2 id="es-id-dss-client-pairing-modal-label" class="modal-title h5" th:text="#{dssClientSettings.modal.title}"></h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" th:aria-label="#{common.action.close}"></button>
+            </div>
+            <div id="es-settings-dss-client-index-container-6" class="modal-body">
+<p class="text-body-secondary small" th:text="#{settings.help.pairDevice}"></p>
+                <div id="es-settings-dss-client-index-container-7" class="es-steps-horizontal-v2 es-steps-horizontal-v2--progress w-100 d-flex justify-content-center mb-4" th:aria-label="#{dssClientSettings.progressLabel}">
+                    <div id="es-settings-dss-client-index-container-8" class="es-step-horizontal-v2 d-flex gap-1 align-items-center active" data-pairing-step="1" aria-current="step">
+                        <div id="es-settings-dss-client-index-container-9" class="d-flex align-items-center gap-2">
+                            <div id="es-settings-dss-client-index-container-10" class="es-step-horizontal-v2-icon">1</div>
+                        </div>
+                        <div id="es-settings-dss-client-index-container-11" class="es-step-horizontal-v2-content"><span class="text-xs font-bold" th:text="#{dssClientSettings.step.copyLink}"></span></div>
+                    </div>
+                    <div id="es-settings-dss-client-index-container-12" class="es-step-horizontal-v2 d-flex gap-1 align-items-center disabled" data-pairing-step="2">
+                        <div id="es-settings-dss-client-index-container-13" class="d-flex align-items-center gap-2">
+                            <div id="es-settings-dss-client-index-container-14" class="es-step-horizontal-v2-icon">2</div>
+                        </div>
+                        <div id="es-settings-dss-client-index-container-15" class="es-step-horizontal-v2-content"><span class="text-xs font-bold" th:text="#{dssClientSettings.step.detectClient}"></span></div>
+                    </div>
+                    <div id="es-settings-dss-client-index-container-16" class="es-step-horizontal-v2 d-flex gap-1 align-items-center disabled" data-pairing-step="3">
+                        <div id="es-settings-dss-client-index-container-17" class="d-flex align-items-center gap-2">
+                            <div id="es-settings-dss-client-index-container-18" class="es-step-horizontal-v2-icon">3</div>
+                        </div>
+                        <div id="es-settings-dss-client-index-container-19" class="es-step-horizontal-v2-content"><span class="text-xs font-bold" th:text="#{dssClientSettings.step.verifyCode}"></span></div>
+                    </div>
+                </div>
+                <div id="es-id-dss-client-pairing-error" class="alert alert-danger d-none" role="alert"></div>
+
+                <section id="dss-client-pairing-step-1">
+                    <h3 class="h6" th:text="#{dssClientSettings.openClient}"></h3>
+                    <p th:text="#{dssClientSettings.openClientInstructions}"></p>
+                    <button id="es-id-generate-dss-client-pairing-code" type="button" class="btn btn-primary">
+                        <i class="fi fi-rr-refresh"></i>&nbsp;<span th:text="#{dssClientSettings.generateLink}"></span>
+                    </button>
+                    <div id="es-id-dss-client-pairing-result" class="mt-3 d-none">
+                        <label for="es-id-dss-client-pairing-url" class="form-label" th:text="#{dssClientSettings.linkLabel}"></label>
+                        <div id="es-settings-dss-client-index-container-20" class="input-group">
+                            <input id="es-id-dss-client-pairing-url" class="form-control bg-white text-dark" readonly>
+                            <button id="es-id-copy-dss-client-pairing-url" type="button" class="btn btn-secondary">
+                                <i class="fi fi-rr-copy"></i>&nbsp;<span th:text="#{dssClientSettings.copy}"></span>
+                            </button>
+                        </div>
+                        <p class="text-muted mt-2" th:text="#{dssClientSettings.linkExpiry}"></p>
+                        <button id="es-id-dss-client-pairing-link-pasted" type="button" class="btn btn-primary" th:text="#{dssClientSettings.linkPasted}"></button>
+                    </div>
+                </section>
+
+                <section id="dss-client-pairing-step-2" class="d-none text-center py-5" aria-live="polite">
+                    <div id="es-settings-dss-client-index-container-21" class="es-spinner text-primary mb-3" role="status"><span class="visually-hidden" th:text="#{common.state.loading}"></span></div>
+                    <h3 class="h6" th:text="#{dssClientSettings.waitingClient}"></h3>
+                    <p class="text-muted mb-0" th:text="#{dssClientSettings.waitingClientHelp}"></p>
+                </section>
+
+                <section id="dss-client-pairing-step-3" class="d-none">
+                    <h3 class="h6" th:text="#{dssClientSettings.verifyClient}"></h3>
+                    <div id="es-id-dss-client-pending-description" class="alert alert-light border"></div>
+                    <label for="es-id-dss-client-approval-code" class="form-label" th:text="#{dssClientSettings.codeLabel}"></label>
+                    <input id="es-id-dss-client-approval-code" class="form-control form-control-lg bg-white text-dark text-center font-monospace"
+                           inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="000000">
+                    <button id="es-id-approve-dss-client" type="button" class="btn btn-success mt-3">
+                        <i class="fi fi-rr-check"></i>&nbsp;<span th:text="#{dssClientSettings.authorizeClient}"></span>
+                    </button>
+                    <div id="es-id-dss-client-connection-wait" class="mt-3 d-none" aria-live="polite">
+                        <span class="es-spinner es-spinner-sm text-primary" aria-hidden="true"></span>
+                        <span th:text="#{dssClientSettings.authorizationSaved}"></span>
+                    </div>
+                </section>
+
+                <section id="dss-client-pairing-step-4" class="d-none text-center py-4" aria-live="polite">
+                    <div id="es-settings-dss-client-index-container-22" class="text-success fs-1"><i class="fi fi-rr-check-circle"></i></div>
+                    <h3 class="h5" th:text="#{dssClientSettings.connected}"></h3>
+                    <p th:text="#{dssClientSettings.ready}"></p>
+                </section>
+            </div>
+            <div id="es-settings-dss-client-index-container-23" class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" th:text="#{common.action.close}"></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+</section>
+</body>
+</html>

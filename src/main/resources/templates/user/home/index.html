@@ -1,359 +1,580 @@
-    <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<!DOCTYPE html>
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-authenticated}"
+      th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org" xmlns:hx="http://htmx.org">
 <!--/*@thymesVar id="signBookLight" type="org.springframework.data.domain.Page<esupportail.esupsignature.entity.SignBook>"*/-->
 <!--/*@thymesVar id="signRequest" type="org.esupportail.esupsignature.entity.SignRequest"*/-->
 <!--/*@thymesVar id="authUser" type="org.esupportail.esupsignature.entity.User"*/-->
-<head th:replace="~{fragments/head :: head}"></head>
-<script type="module" th:src="'/js/modules/bootstrap/HomeBootstrap.js?version=' + ${versionApp}"></script>
-<body class="home-page home-loading" th:attr="data-esup-home-help-enabled=${globalProperties.enableHelp}">
-<header th:replace="~{fragments/nav :: nav}"></header>
-<main role="main">
-    <div class="es-wrapper">
-        <nav id="breadcrumb" aria-label="breadcrumb" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full home-breadcrumb-loading-shell">
-            <div class="col-12 col-xxl-10 mx-auto position-relative" data-es-stop-propagation="true">
-                <div class="input-group">
-                    <label for="mega-search" title="Rechercher" class="btn btn-light border-secondary-subtle d-flex" style="pointer-events: none;"><i class="fi fi-rr-search"></i></label>
-                    <select id="mega-search" class="form-control rounded-end-2"  name="megaSearch" es-search-addable="true" es-search-text="Rechercher documents, circuits ou formulaires..." multiple style="z-index: 2;">
-                        <option title="Filter sur mes documents" data-html='<i class="fi fi-rr-filter text-secondary"></i> <i class="fi fi-rr-file"></i> Document' value="type:signBook" th:selected="${typeDocument}">type:Document</option>
-                        <option title="Filter sur mes circuits" data-html='<i class="fi fi-rr-filter text-secondary"></i> <i class="fi fi-rr-diagram-project project-diagram-color"></i> Circuit' value="type:workflow" th:selected="${typeWorkflow}">type:Circuit</option>
-                        <option title="Filter sur mes formulaires" data-html='<i class="fi fi-rr-filter text-secondary"></i> <i class="fi fi-rr-poll-h file-alt-color"></i> Formulaire' value="type:form" th:selected="${typeForm}">type:Formulaire</option>
-                        <th:block th:each="tag : ${allTags}">
-                            <option th:title="'Filter sur le tag ' + tag" th:style="'color:' + ${tag.color}" th:data-html="'<i class=\'fi fi-rr-filter text-secondary\'> </i><span class=\'badge\' style=\'background-color:' + ${tag.color} + '\'>' + ${tag.name} + '</span>'" th:value="'tag:' + ${tag.id}" th:text="'tag:' + ${tag.name}" th:selected="${selectedTags.contains(tag)}"></option>
-                        </th:block>
-                    </select>
+<head></head>
+<body class="es-home-page home-loading" th:attr="data-esup-home-help-enabled=${globalProperties.enableHelp}">
+<main layout:fragment="page-main" role="main">
+    <div id="es-id-home-wrapper" class="es-wrapper d-flex flex-column">
+        <nav id="es-id-breadcrumb" th:aria-label="#{common.navigation.breadcrumb}"
+             class="p-2 d-flex es-breadcrumb-nav home-breadcrumb-loading-shell">
+            <div id="es-id-home-search-root" th:fragment="home-search" aria-busy="true"
+                 class="col-12 col-xxl-11 mx-auto position-relative">
+                <div id="es-home-search-loader" class="position-absolute top-0 start-0 w-100 h-100">
+                    <div th:replace="~{fragments/widgets/skeleton :: bar('es-home-search-skeleton')}"></div>
                 </div>
-            </div>
-        </nav>
-        <div id="content" class="es-content-full-fixed d-flex flex-column align-content-center gap-2 gap-xxl-3 p-2 p-xxl-0" style="height: 100%">
-            <div class="col-12 col-xxl-10 mx-auto position-relative" data-es-stop-propagation="true">
-                <div class="modal fade" id="mega-result" tabindex="-1" aria-hidden="true" style="display: none;" data-bs-focus="false" data-bs-backdrop="static">
-                    <div class="modal-dialog modal-dialog-scrollable">
-                        <div class="modal-content" style="height: 100%;">
-                            <div class="modal-body">
-                                <h6 class="modal-title">Résultats de la recherche</h6>
-                                <div id="mega-result-body">
-                                    <div class="alert alert-secondary">
-                                        Sélectionnez des éléments dans la barre de recherche pour obtenir des résultats.
-                                    </div>
-                                </div>
-                            </div>
+                <div id="es-id-search-results-cache" hidden></div>
+                <form id="es-id-search-form" role="search" hx:post="'/user/search'" hx-trigger="es-home-search"
+                      hx-target="#es-id-search-results-cache" hx-swap="innerHTML" hx-sync="this:replace">
+                    <label for="es-id-mega-search" class="visually-hidden" th:text="#{home.search.placeholder}"></label>
+                    <div id="es-id-mega-search-input-group" class="input-group rounded-1">
+                        <span class="input-group-text bg-white text-primary border-secondary-subtle"
+                              style="border-right: 0 !important;"><i class="fi fi-rr-search"
+                                                                     aria-hidden="true"></i></span>
+                        <input id="es-id-mega-search" class="form-control border-secondary-subtle"
+                               style="border-left: 0;" name="megaSearch" type="search" autocomplete="off"
+                               th:placeholder="#{home.search.placeholder}" aria-describedby="es-id-search-help"
+                               aria-controls="es-id-mega-search-container">
+                    </div>
+                </form>
+                <section id="es-id-mega-search-container"
+                         class="d-none d-flex flex-column position-absolute top-100 start-0 w-100 bg-white border rounded-4 shadow overflow-visible mt-1"
+                         hidden aria-labelledby="es-id-search-title">
+                    <div id="es-id-search-panel-scroll" class="overflow-y-auto rounded-3">
+                        <div id="es-id-search-panel-header"
+                             class="d-flex align-items-center justify-content-between px-3 pt-2">
+                            <h2 id="es-id-search-title" class="h6 mb-0" th:text="#{home.search.title}"></h2>
+                            <button id="es-id-search-close" type="button" class="btn-close"
+                                    th:aria-label="#{common.action.close}" th:title="#{common.action.close}"></button>
                         </div>
-                    </div>
-                </div>
-
-            </div>
-            <div class="col-12 col-xxl-10 mx-auto" id="new-div" >
-                <div th:replace="~{fragments/new-tools :: new-tools}"></div>
-            </div>
-            <div id="shortcuts" th:if="${userEppn == authUserEppn}" class="mb-0 col-12 col-xxl-10 shadow-sm alert bg-white rounded-3 border-0 mx-auto d-flex flex-wrap justify-content-center gap-2 gap-md-3 gap-xl-4 p-2">
-                <a tabindex="5" id="followed-btn" role="button"
-                   class="btn btn-light border-secondary-subtle text-left rounded-5 d-flex align-items-center gap-2 flex-shrink-1" href="/user/signbooks?statusFilter=followByMe" title="Afficher les demandes que je suis"
-                   th:classappend="${nbSignRequests > 0} ? '' : 'disabled'"
-                   style="font-size: clamp(13px, 1.5vw, 16px); padding: 0.5rem 0.75rem; min-width: fit-content;">
-                    <i class="fi fi-rr-binoculars text-secondary-emphasis" style="font-size: clamp(16px, 2vw, 20px);"></i>
-                    <span class="d-none d-lg-block text-nowrap" style="font-size: clamp(0.8rem, 1vw, 0.95rem);">Demandes suivies</span>
-                    <span class="d-none d-lg-none d-sm-block" style="font-size: clamp(0.8rem, 1vw, 0.95rem);">Suivies</span>
-                    <span title="Demandes suivie" th:if="${nbFollowByMe > 0  && userEppn == authUserEppn}" class="badge rounded-pill bg-primary d-none d-md-inline" th:text="${nbFollowByMe}"></span>
-                </a>
-                <a tabindex="6" id="signeds-btn" role="button"
-                   class="btn btn-light border-secondary-subtle text-left rounded-5 d-flex align-items-center gap-2 flex-shrink-1" href="/user/signbooks?statusFilter=signedByMe" title="Afficher les demandes que j'ai envoyées"
-                   style="font-size: clamp(13px, 1.5vw, 16px); padding: 0.5rem 0.75rem; min-width: fit-content;">
-                    <i class="fi fi-rr-folder-times text-secondary-emphasis" style="font-size: clamp(16px, 2vw, 20px);"></i>
-                    <span class="d-none d-xxxxl-block text-nowrap" style="font-size: clamp(0.8rem, 1vw, 0.95rem);">Historique de mes signatures</span>
-                    <span class="d-none d-xxxxl-none d-sm-block" style="font-size: clamp(0.8rem, 1vw, 0.95rem);">Historique</span>
-                </a>
-                <a tabindex="7" title="Valider la signature d'un document" role="button" class="btn btn-light border-secondary-subtle text-left rounded-5 d-flex align-items-center gap-2 flex-shrink-1" data-bs-toggle="modal" data-bs-target="#controlModal"
-                   style="font-size: clamp(13px, 1.5vw, 16px); padding: 0.5rem 0.75rem; min-width: fit-content;">
-                    <i class="fi fi-rr-registration-paper text-secondary-emphasis" style="font-size: clamp(16px, 2vw, 20px);"></i>
-                    <span class="d-none d-lg-block text-nowrap" style="font-size: clamp(0.8rem, 1vw, 0.95rem);">Contrôler un document</span>
-                    <span class="d-none d-lg-none d-lg-block" style="font-size: clamp(0.8rem, 1vw, 0.95rem);">Contrôler</span>
-                </a>
-                <a tabindex="8" th:unless="${globalProperties.hideWizardWorkflow}" role="button"
-                   class="start-wizard-buttons btn btn-light border-secondary-subtle text-left rounded-5 d-flex align-items-center gap-2 flex-shrink-1" data-bs-toggle="modal" data-bs-target="#wiz-modal" title="Créez un nouveau circuit à l'aide de l'assistant"
-                   style="font-size: clamp(13px, 1.5vw, 16px); padding: 0.5rem 0.75rem; min-width: fit-content;">
-                    <i class="fi fi-rr-customization text-secondary-emphasis" style="font-size: clamp(16px, 2vw, 20px);"></i>
-                    <span class="d-none d-xxxxl-block text-nowrap" style="font-size: clamp(0.8rem, 1vw, 0.95rem);">Assistant de création de circuit</span>
-                    <span class="d-none d-xxxxl-none d-lg-block" style="font-size: clamp(0.8rem, 1vw, 0.95rem);">Assistant</span>
-                </a>
-                <a th:if="${userEppn == authUserEppn && reportNumber > 0  && #authorization.expression('hasRole(''ROLE_USER'')')}" th:classappend="${activeMenu == 'reports'} ? 'bg-secondary bg-opacity-75'" id="link-report"
-                   href="/user/reports" class="btn btn-light border-secondary-subtle text-left rounded-5 d-flex align-items-center gap-2 flex-shrink-1" style="font-size: clamp(13px, 1.5vw, 16px); padding: 0.5rem 0.75rem; min-width: fit-content;">
-                    <i class="fi fi-rr-file-medical-alt text-secondary-emphasis" style="font-size: clamp(16px, 2vw, 20px);"></i>
-                    <span class="d-none d-xxxxl-block text-nowrap" style="font-size: clamp(0.8rem, 1vw, 0.95rem);">Rapports de signature en masse</span>
-                    <span class="d-none d-xxxxl-none d-lg-block" style="font-size: clamp(0.8rem, 1vw, 0.95rem);">Rapports de signature</span>
-                </a>
-            </div>
-            <div class="col-12 col-xxl-10 mx-auto">
-                <div class="row g-2 g-xxl-3">
-                    <div id="documentsColumn"
-                         class="col-12 mt-0 p-0 pb-3"
-                         th:classappend="${userEppn == authUserEppn && (workflows.size() > 0 || forms.size() > 0 || featuredWorkflows.size() > 0 || featuredForms.size() > 0)} ? ' col-lg-8 col-xl-9' : ''">
-                <div id="toSignDiv" class="alert bg-white rounded-3 shadow-sm border-0 d-flex flex-column gap-2 border-secondary-subtle pe-xxl-3 position-relative home-signbooks-loading-shell mb-0 w-100 h-100">
-                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-                        <h5 class="mb-0">Documents</h5>
-                        <div class="d-flex align-items-center gap-2">
-                            <button id="favoritesSidebarToggle"
-                                    type="button"
-                                    class="btn btn-sm btn-light border-secondary-subtle text-dark d-flex align-items-center gap-2"
-                                    th:if="${userEppn == authUserEppn && (workflows.size() > 0 || forms.size() > 0 || featuredWorkflows.size() > 0 || featuredForms.size() > 0)}"
-                                    th:attr="data-hide-label=#{home.favorites.hide},data-show-label=#{home.favorites.show}"
-                                    aria-controls="favoritesColumn"
-                                    aria-expanded="true">
-                                <i class="fi fi-rr-star text-warning" aria-hidden="true"></i>
-                                <span id="favoritesSidebarToggleLabel"
-                                      th:text="#{home.favorites.hide}"></span>
-                                <i id="favoritesSidebarToggleIcon" class="fi fi-rr-angle-small-right" aria-hidden="true"></i>
-                            </button>
-                            <button id="toggleSizeBtn"
-                                    type="button"
-                                    class="btn btn-sm btn-transparent text-dark border-0"
-                                    th:title="#{home.columns.equal}"
-                                    th:aria-label="#{home.columns.toggle}"
-                                    th:attr="data-compact-label=#{home.columns.compact},data-expanded-label=#{home.columns.expanded},data-unavailable-label=#{home.favorites.unavailable}"
-                                    aria-controls="favoritesColumn"
-                                    aria-pressed="false">
-                                <i class="fi fi-rr-expand" id="toggleIcon" aria-hidden="true"></i>
-                            </button>
-                        </div>
-                    </div>
-                    <h5 class="ms-2 d-flex justify-content-start align-items-center gap-3">
-                        <i id="home-to-sign-icon" class="fi fi-rr-inbox-full text-secondary-emphasis"></i>
-                        <span>À signer</span>
-                        <span id="home-badge-to-sign" aria-hidden="true" title="Demandes à signer" class="badge rounded-pill bg-danger d-none d-md-inline" th:text="${nbToSign}" style="font-size: clamp(0.65rem, 1vw, 0.75rem);"></span>
-                    </h5>
-                    <div>
-                        <div id="to-sign-list" class="home-signbook-list-loading-shell">
-                            <div class="alert alert-secondary text-center w-100 mb-0 d-block align-items-center justify-content-center home-list-loading-placeholder">Chargement…</div>
-                        </div>
-                    </div>
-                    <div class="w-100">
-                        <button id="toggle-pending-list"
-                                class="btn btn-sm border-secondary-subtle btn-transparent w-100 text-dark d-flex justify-content-between align-items-center"
-                                title="Agrandir/Réduire"
-                                aria-label="Agrandir/Réduire la section">
-                            <h5 class="d-flex justify-content-start align-items-center gap-3">
-                                <i class="fi fi-rr-paper-plane-top text-secondary-emphasis"></i>
-                                <span>Envoyés</span>
-                                <span aria-hidden="true" title="Demandes envoyées" class="badge rounded-pill bg-warning text-dark d-none d-md-inline" th:text="${nbSignRequests}" style="font-size: clamp(0.65rem, 1vw, 0.75rem);"></span>
-                            </h5>
-                            <i class="fi fi-rr-caret-down" id="pending-toggle-icon"></i>
-                        </button>
-                    </div>
-                    <div>
-                        <div id="pending-list" class="home-signbook-list-loading-shell">
-                            <div class="alert alert-secondary text-center w-100 mb-0 d-flex align-items-center justify-content-center home-list-loading-placeholder">Chargement…</div>
-                        </div>
-                    </div>
-                </div>
-                    </div>
-                <div id="favoritesColumn"
-                     th:if="${userEppn == authUserEppn && (workflows.size() > 0 || forms.size() > 0 || featuredWorkflows.size() > 0 || featuredForms.size() > 0)}"
-                     data-has-favorites="true"
-                     class="col-12 col-lg-4 col-xl-3 mt-0 p-0 pb-3 ps-lg-3">
-                <div id="myFavorites" class="alert bg-white rounded-3 shadow-sm border-0 d-flex flex-column gap-2 pe-xxl-3 mb-0 w-100 h-100">
-                    <div th:insert="~{fragments/new-featured :: new-featured}" th:if="${featuredWorkflows.size() > 0  || featuredForms.size() > 0}"></div>
-                    <div class="w-100"  th:if="${workflows.size() > 0}">
-                        <div class="d-flex justify-content-between align-items-center w-100 gap-2">
-                            <h5 class="d-flex align-items-center m-1"><i class="fi fi-rr-diagram-project project-diagram-color"></i> Mes circuits favoris</h5>
-                            <a tabindex="0" role="button"
-                                class="btn btn-sm btn-secondary"
-                                data-bs-toggle="modal"
-                                data-bs-target="#workflowsModal"
-                                title="Ajouter un circuit à vos favoris">
-                                <i class="d-flex align-items-center fi fi-rr-plus"></i>
-                            </a>
-                        </div>
-                    </div>
-                    <div id="myFavoritesWorkflows" class="d-flex flex-row flex-wrap" th:if="${workflows.size() > 0}">
-                        <th:block th:each="workflow : ${workflows}">
-                            <div th:id="'btn-workflow-' + ${workflow.id}" class="workflow-button" style="height: 184px;" th:classappend="${!favoriteWorkflowIds.contains(workflow.id)} ? 'd-none' : ''">
-                                <a tabindex="0" role="button"
-                                    class="workflow-btn start-wizard-workflow-button btn btn-material border border-secondary-subtle border-opacity-10 btn-light text-center overflow-hidden p-0 workflow-button"
-                                    data-bs-toggle="modal"
-                                    data-bs-target="#wiz-workflow-sign-modal"
-                                    th:href="'/user/start-workflow/' + ${workflow.id}"
-                                    style="width: 120px; display: inline-flex; flex-direction: column;"
-                                    th:data-es-workflow-id="${workflow.id}"
-                                    th:alt="'Circuit : ' + ${workflow.description}">
-                                    <div class="d-flex flex-column align-items-center justify-content-center h-100 w-100 gap-3">
-                                        <i class="fi fi-tr-diagram-project project-diagram-color" style="font-size: 50px;"></i>
-                                        <h6 style="height: 50px;font-size: clamp(0.8rem, 1vw, 0.95rem);" th:text="${workflow.description}"></h6>
-                                    </div>
-                                </a>
-                                <div style="margin-top: -39px; margin-right: 8px; text-align: end;">
-                                    <button title="Éditer le circuit" class="btn btn-transparent btn-sm text-dark toggle-mini-menu rounded-0"
-                                            th:if="${workflow.createBy.eppn == userEppn}" type="button" th:id="'menu-toggle_' + ${workflow.id}"
-                                            th:data-bs-target="'#menu-' + ${workflow.id}" data-bs-toggle="collapse">
-                                        <i class="fi fi-rr-menu-dots"></i>
+                        <div id="es-id-search-controls" class="px-3 py-2">
+                            <div id="es-id-search-filters"
+                                 class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                <div id="es-id-search-categories" class="d-flex flex-wrap gap-2" role="group"
+                                     th:aria-label="#{home.search.categories}">
+                                    <button id="es-id-search-type-all"
+                                            class="btn btn-sm border-2 rounded-3 bg-success-subtle text-success-emphasis d-flex align-items-center gap-2"
+                                            type="button" data-search-type="all" aria-pressed="true">
+                                        <span th:text="#{common.value.all}"></span><span id="es-id-search-count-all"
+                                                                                         class="badge rounded-pill bg-white text-dark d-none"></span>
+                                    </button>
+                                    <button id="es-id-search-type-signBook"
+                                            class="btn btn-sm border-2 rounded-3 bg-primary-subtle text-primary-emphasis d-flex align-items-center gap-2"
+                                            type="button" data-search-type="signBook" aria-pressed="false">
+                                        <i class="fi fi-rr-file" aria-hidden="true"></i><span
+                                            th:text="#{common.label.documents}"></span><span
+                                            id="es-id-search-count-signBook"
+                                            class="badge rounded-pill bg-white text-dark d-none"></span>
+                                    </button>
+                                    <button id="es-id-search-type-workflow"
+                                            class="btn btn-sm border-2 rounded-3 bg-danger-subtle text-danger-emphasis d-flex align-items-center gap-2"
+                                            type="button" data-search-type="workflow" aria-pressed="false">
+                                        <i class="fi fi-rr-diagram-project"
+                                           aria-hidden="true"></i><span th:text="#{common.label.workflows}"></span><span
+                                            id="es-id-search-count-workflow"
+                                            class="badge rounded-pill bg-white text-dark d-none"></span>
+                                    </button>
+                                    <button id="es-id-search-type-form"
+                                            class="btn btn-sm border-2 rounded-3 bg-info-subtle text-info-emphasis d-flex align-items-center gap-2"
+                                            type="button" data-search-type="form" aria-pressed="false">
+                                        <i class="fi fi-rr-poll-h" aria-hidden="true"></i><span
+                                            th:text="#{common.label.forms}"></span><span id="es-id-search-count-form"
+                                                                                         class="badge rounded-pill bg-white text-dark d-none"></span>
                                     </button>
                                 </div>
-                                <div style="margin-top: -30px;" class="collapse rounded-0 border-0 text-start" th:if="${workflow.createBy.eppn == userEppn}" th:id="'menu-' + ${workflow.id}">
-                                    <div class="d-flex align-items-center justify-content-start">
-                                        <form th:id="${'deleteWorkflow_' + workflow.id}" th:action="'/user/wizard/delete-workflow/' + ${workflow.id}" th:method="'delete'">
-                                        </form>
-                                        <button role="button" class="btn btn-sm workflow-button workflow-delete-button ms-1" title="Supprimer" type="button" th:data-id="${workflow.id}">
-                                            <i class="fi fi-rr-trash"></i>
-                                        </button>
-                                        <button class="btn btn-sm workflow-button workflow-update-button ms-2" title="Modifier" th:data-id="${workflow.id}" type="button">
-                                            <i class="fi fi-rr-settings-sliders"></i>
-                                        </button>
-                                    </div>
+                            </div>
+                            <div id="es-id-search-tags" class="mt-2" th:if="${!allTags.isEmpty()}">
+                                <label for="es-id-search-tag-select" class="visually-hidden"
+                                       th:text="#{home.search.addTag}"></label>
+                                <select id="es-id-search-tag-select" multiple="multiple">
+                                    <option th:each="tag : ${allTags}" th:value="${tag.id}" th:text="${tagLabels.get(tag.id)}"
+                                            th:selected="${selectedTags.contains(tag)}"
+                                            th:attr="data-color=${tag.displayColor}"></option>
+                                </select>
+                            </div>
+                            <p id="es-id-search-help"
+                               class="small text-secondary bg-light border rounded-2 p-2 mt-2 mb-0"
+                               th:text="#{home.search.instructions}"></p>
+                        </div>
+                        <div id="es-id-mega-result" role="region" aria-labelledby="es-id-search-results-title"
+                             aria-busy="false">
+                            <h3 id="es-id-search-results-title" class="visually-hidden"
+                                th:text="#{home.search.results}"></h3>
+                            <div id="es-id-search-toolbar"
+                                 class="d-none d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2 bg-light border-top border-bottom">
+                                <p id="es-id-search-summary" class="small mb-0" role="status" aria-live="polite"
+                                   aria-atomic="true"></p>
+                                <div id="es-id-search-sort-group" class="d-flex align-items-center gap-2">
+                                    <label for="es-id-search-sort" class="small text-secondary text-nowrap"
+                                           th:text="#{home.search.sort}"></label>
+                                    <select id="es-id-search-sort" class="form-select form-select-sm w-auto">
+                                        <option value="relevance" th:text="#{home.search.sort.relevance}"></option>
+                                        <option value="date" th:text="#{home.search.sort.date}"></option>
+                                        <option value="title" th:text="#{home.search.sort.title}"></option>
+                                    </select>
                                 </div>
                             </div>
-                        </th:block>
-                        <th:block th:if="${favoriteWorkflowIds.size() == 0}">
-                            <div id="noFavoritesWorkflows" class="alert bg-white d-flex flex-column text-center align-items-center w-100" style="height: 170px;">
-                                <p>Aucun circuit en favori pour le moment</p>
-                                <a tabindex="0" role="button"
-                                    class="btn btn-secondary"
-                                    data-bs-toggle="modal"
-                                    data-bs-target="#workflowsModal">
-                                    <i class="fi fi-rr-plus m-3" style="font-size: 30px;"></i><br>
-                                    Ajouter un circuit dans mes favoris
-                                </a>
+                            <p id="es-id-search-state" class="d-none text-secondary px-3 pb-2 mb-0" role="status"
+                               aria-live="polite"></p>
+                            <div id="es-id-mega-result-body" class="d-grid"></div>
+                            <div id="es-id-search-pagination"
+                                 class="d-none d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2 bg-light border-top">
+                                <p id="es-id-search-range" class="small text-secondary mb-0"></p>
+                                <nav th:aria-label="#{home.search.pagination}">
+                                    <ul id="es-id-search-pages" class="pagination pagination-sm flex-wrap mb-0"></ul>
+                                </nav>
                             </div>
-                        </th:block>
+                        </div>
                     </div>
-                    <div class="w-100" th:if="${forms.size() > 0}">
-                        <div class="d-flex justify-content-between align-items-center w-100 gap-2">
-                            <h5 class="d-flex align-items-center m-1"><i class="fi fi-rr-poll-h file-alt-color"></i> Mes formulaires favoris</h5>
-                            <a tabindex="0" role="button"
-                                class="btn btn-sm btn-secondary"
-                                data-bs-toggle="modal"
-                                data-bs-target="#formsModal"
-                                title="Ajouter un formulaire à vos favoris">
-                                <i class="d-flex align-items-center fi fi-rr-plus"></i>
+                </section>
+                <th:block th:replace="~{user/home/includes/search-templates :: templates}"></th:block>
+            </div>
+        </nav>
+        <th:block
+                layout:replace="~{fragments/layout/content :: document(contentClasses='flex-column flex-grow-1 align-content-center gap-2 p-2')}">
+            <div layout:fragment="content">
+                <div id="es-id-new-div" class="col-12 col-xxl-11 mx-auto">
+                    <div th:replace="~{user/home/includes/new-tools :: new-tools}"></div>
+                </div>
+                <div class="">
+                    <div id="es-id-shortcuts" th:if="${userEppn == authUserEppn}"
+                         class="mb-0 col-12 col-xxl-11 mx-auto d-flex flex-wrap justify-content-between gap-2 gap-md-3 gap-xl-4 py-2">
+                        <div class="d-flex gap-2">
+                            <a id="es-id-followed-btn" tabindex="0" role="button"
+                               class="btn btn-light border-secondary-subtle text-left rounded-5 d-flex align-items-center gap-2 flex-shrink-1"
+                               href="/user/signbooks?statusFilter=followByMe" th:title="#{home.followed.title}"
+                               th:classappend="${nbSignRequests > 0} ? '' : 'disabled'"
+                               style="font-size: clamp(13px, 1.5vw, 16px); padding: 0.5rem 0.75rem; min-width: fit-content;">
+                                <i class="fi fi-rr-binoculars text-secondary-emphasis"
+                                   style="font-size: clamp(16px, 2vw, 20px);"></i>
+                                <span class="d-none d-lg-block text-nowrap"
+                                      style="font-size: clamp(0.8rem, 1vw, 0.95rem);"
+                                      th:text="#{sidebar.dashboard.followed}"></span>
+                                <span class="d-none d-lg-none d-sm-block"
+                                      style="font-size: clamp(0.8rem, 1vw, 0.95rem);"
+                                      th:text="#{home.followed.short}"></span>
+                                <span th:title="#{home.followed.badge}"
+                                      th:if="${nbFollowByMe > 0  && userEppn == authUserEppn}"
+                                      class="badge rounded-pill bg-primary d-none d-md-inline"
+                                      th:text="${nbFollowByMe}"></span>
+                            </a>
+                            <a id="es-id-signeds-btn" tabindex="0" role="button"
+                               class="btn btn-light border-secondary-subtle text-left rounded-5 d-flex align-items-center gap-2 flex-shrink-1"
+                               href="/user/signbooks?statusFilter=signedByMe" th:title="#{home.signatureHistory.title}"
+                               style="font-size: clamp(13px, 1.5vw, 16px); padding: 0.5rem 0.75rem; min-width: fit-content;">
+                                <i class="fi fi-rr-folder-times text-secondary-emphasis"
+                                   style="font-size: clamp(16px, 2vw, 20px);"></i>
+                                <span class="d-none es-d-xxxxl-block text-nowrap"
+                                      style="font-size: clamp(0.8rem, 1vw, 0.95rem);"
+                                      th:text="#{home.signatureHistory.full}"></span>
+                                <span class="d-none es-d-xxxxl-none d-sm-block"
+                                      style="font-size: clamp(0.8rem, 1vw, 0.95rem);"
+                                      th:text="#{home.signatureHistory.short}"></span>
+                            </a>
+                            <button id="es-id-home-control-document" type="button" th:aria-label="#{home.control.full}"
+                               class="btn btn-light border-secondary-subtle text-left rounded-5 d-flex align-items-center gap-2 flex-shrink-1"
+                               data-bs-toggle="modal" data-bs-target="#es-id-control-modal"
+                               style="font-size: clamp(13px, 1.5vw, 16px); padding: 0.5rem 0.75rem; min-width: fit-content;">
+                                <span class="d-flex align-items-center gap-2" aria-hidden="true" th:title="#{home.control.title}">
+                                    <i class="fi fi-rr-registration-paper text-secondary-emphasis" aria-hidden="true"
+                                       style="font-size: clamp(16px, 2vw, 20px);"></i>
+                                    <span class="d-none d-lg-block text-nowrap"
+                                          style="font-size: clamp(0.8rem, 1vw, 0.95rem);"
+                                          th:text="#{home.control.full}"></span>
+                                    <span class="d-lg-none"
+                                          style="font-size: clamp(0.8rem, 1vw, 0.95rem);"
+                                          th:text="#{home.control.short}"></span>
+
+                                </span>
+</button>
+
+                        </div>
+                        <div>
+                            <a tabindex="0" th:unless="${globalProperties.hideWizardWorkflow}" role="button"
+                               class="start-wizard-buttons btn btn-sm text-left rounded-5 bg-primary-subtle text-primary-emphasis border border-primary-subtle d-flex align-items-center gap-2 flex-shrink-1"
+                               data-bs-toggle="modal" data-bs-target="#es-id-wiz-modal" th:title="#{home.wizard.title}"
+                               style="font-size: clamp(12px, 1.5vw, 16px); padding: 0.5rem 0.75rem; min-width: fit-content;"
+                               hx:get="'/user/wizard/wiz-start-workflow'" hx-target="#es-id-wiz-div" hx-swap="innerHTML"
+                               data-es-wizard-start="new-workflow">
+                                <i class="fi fi-rr-customization" style="font-size: clamp(13px, 1.5vw, 16px);"></i>
+                                <span class="d-none d-lg-block text-nowrap"
+                                      style="font-size: clamp(0.8rem, 1vw, 0.95rem);" th:text="#{wizard.title}"></span>
+                                <span class="d-none d-lg-none d-sm-block"
+                                      style="font-size: clamp(0.8rem, 1vw, 0.95rem);"
+                                      th:text="#{home.wizard.short}"></span>
                             </a>
                         </div>
                     </div>
-                    <div id="myFavoritesForms" class="d-flex flex-row flex-wrap" th:if="${forms.size() > 0}">
-                        <th:block th:each="form : ${forms}">
-                            <a tabindex="0" role="button"
-                                class="btn btn-material border border-secondary-subtle border-opacity-10 btn-light text-center overflow-hidden form-button start-form-button"
-                                style="width: 120px; height: 170px;"
-                                th:classappend="${form.hideButton || !favoriteFormIds.contains(form.id)} ? 'd-none' : ''"
-                                th:data-es-form-id="${form.id}"
-                                th:href="'/user/start-form/' + ${form.id}"
-                                data-bs-toggle="modal" data-bs-target="#wiz-start-form-modal" >
-                                <div class="d-flex flex-column align-items-center justify-content-center h-100 w-100 gap-3">
-                                    <i class="fi fi-tr-poll-h file-alt-color" style="font-size: 50px;"></i>
-                                    <!--                                <img th:src="'/user/datas/forms/' + ${form.id} + '/get-image/'" height="150px"/>-->
-                                    <h6 style="height: 50px;font-size: clamp(0.8rem, 1vw, 0.95rem);" th:text="${form.title}"></h6>
+                </div>
+                <div id="es-id-home-columns-container" class="col-12 col-xxl-11 mx-auto d-flex flex-column flex-grow-1">
+                    <div id="es-id-home-columns" class="row g-2 g-xxl-3 flex-grow-1">
+                        <div id="es-id-documents-column"
+                             class="col-12 mt-0 p-0 pb-3"
+                             th:classappend="${userEppn == authUserEppn && (workflows.size() > 0 || forms.size() > 0) && (hasAvailableFavoriteWorkflows || favoriteFormIds.size() > 0)} ? ' col-lg-8 col-xl-9' : ''">
+                            <div id="es-id-to-sign-div"
+                                 class="alert es-section p-2 p-md-3 d-flex flex-column gap-2 gap-md-3 border-secondary-subtle position-relative es-home-signbooks-loading-shell mb-0 w-100 h-100">
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                    <h5 class="mb-0"><i id="es-id-home-to-sign-icon"
+                                                        class="fi fi-rr-inbox-full text-secondary-emphasis"></i> <span
+                                            th:text="#{common.label.documents}"></span></h5>
+                                    <div id="es-id-home-column-controls" class="d-none d-lg-flex align-items-center gap-2">
+                                        <button id="es-id-favorites-sidebar-toggle"
+                                                type="button"
+                                                class="btn btn-sm btn-light border-secondary-subtle text-dark d-flex align-items-center gap-2"
+                                                th:if="${userEppn == authUserEppn && (workflows.size() > 0 || forms.size() > 0 || featuredWorkflows.size() > 0 || featuredForms.size() > 0)}"
+                                                aria-controls="es-id-favorites-column"
+                                                th:attr="aria-expanded=${hasAvailableFavoriteWorkflows || favoriteFormIds.size() > 0}">
+                                            <i class="fi fi-rr-star text-warning" aria-hidden="true"></i>
+                                            <span id="es-id-favorites-sidebar-toggle-label"
+                                                  th:text="${hasAvailableFavoriteWorkflows || favoriteFormIds.size() > 0} ? #{home.favorites.hide} : #{home.favorites.show}"></span>
+                                            <i id="es-id-favorites-sidebar-toggle-icon"
+                                               th:class="${hasAvailableFavoriteWorkflows || favoriteFormIds.size() > 0} ? 'fi fi-rr-angle-small-right' : 'fi fi-rr-angle-small-left'"
+                                               aria-hidden="true"></i>
+                                        </button>
+                                        <button id="es-id-toggle-size-btn"
+                                                type="button"
+                                                class="btn btn-sm es-btn-transparent text-dark border-0"
+                                                th:title="#{home.columns.equal}"
+                                                th:aria-label="#{home.columns.toggle}"
+                                                aria-controls="es-id-favorites-column"
+                                                aria-pressed="false">
+                                            <i id="es-id-toggle-icon" class="fi fi-rr-expand-arrows-alt"
+                                               aria-hidden="true"></i>
+                                        </button>
+                                    </div>
                                 </div>
-                            </a>
-                        </th:block>
-                        <th:block th:if="${favoriteFormIds.size() == 0}">
-                            <div id="noFavoritesForms" class="alert alert-light d-flex flex-column text-center align-items-center w-100" style="height: 170px;">
-                                <p>Aucun formulaire en favori pour le moment</p>
-                                <a tabindex="0" role="button"
-                                    class="btn btn-secondary"
-                                    data-bs-toggle="modal"
-                                    data-bs-target="#formsModal">
-                                    <i class="fi fi-rr-plus m-3" style="font-size: 30px;"></i><br>
-                                    Ajouter un formulaire dans mes favoris
-                                </a>
+                                <div id="es-id-documents-toolbar" class="row gy-2 align-items-center">
+                                    <div id="es-id-documents-filters-wrapper" class="col-12 col-xl-7">
+                                        <div id="es-id-home-document-filters" class="nav nav-pills flex-wrap gap-1 bg-light p-1 rounded-2"
+                                             role="tablist" th:aria-label="#{home.documents.filter}">
+                                            <button type="button" class="btn active text-nowrap btn-light"
+                                                    data-document-filter="to-sign" role="tab" aria-selected="true">
+                                                <span th:text="#{home.documents.toSign}"></span>
+                                                <span id="es-id-home-badge-to-sign"
+                                                      th:title="#{home.documents.toSignRequests}"
+                                                      class="badge rounded-pill bg-danger ms-1"
+                                                      th:text="${nbToSign}"></span>
+                                            </button>
+                                            <button type="button" class="btn text-nowrap btn-light"
+                                                    data-document-filter="sent" role="tab" aria-selected="false">
+                                                <span th:text="#{home.documents.sent}"></span>
+                                                <span id="es-id-home-badge-sent" th:title="#{sidebar.dashboard.sent}"
+                                                      class="badge rounded-pill bg-warning text-dark ms-1"
+                                                      th:text="${nbSignRequests}"></span>
+                                            </button>
+                                            <button type="button" class="btn text-nowrap btn-light"
+                                                    data-document-filter="all" role="tab" aria-selected="false">
+                                                <span th:text="#{common.value.all}"></span>
+                                                <span id="es-id-home-badge-all" th:title="#{home.documents.all}"
+                                                      class="badge rounded-pill bg-secondary ms-1"></span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div id="es-id-documents-search-wrapper" class="col-12 col-xl-5 d-flex align-items-center gap-2">
+                                        <div id="es-id-search-filter-group" class="input-group input-group-sm">
+                                            <label for="es-id-search-filter" class="input-group-text"
+                                                   th:title="#{home.documents.search}"><i class="fi fi-rr-search"
+                                                                                          aria-hidden="true"></i></label>
+                                            <input id="es-id-search-filter" type="search" class="form-control"
+                                                   th:placeholder="#{home.documents.searchByName}" autocomplete="off"
+                                                   th:aria-label="#{home.documents.searchByName}">
+                                        </div>
+                                        <div id="es-id-documents-pagination" class="d-none d-flex align-items-center flex-shrink-0 gap-2">
+                                            <button id="es-id-documents-previous" type="button" class="btn btn-sm btn-light"
+                                                    aria-controls="es-id-to-sign-list" th:aria-label="#{signRequestTools.previousPage}">
+                                                <i class="fi fi-rr-angle-left" aria-hidden="true"></i>
+                                            </button>
+                                            <span id="es-id-documents-page" class="small text-nowrap" aria-live="polite" aria-atomic="true"></span>
+                                            <button id="es-id-documents-next" type="button" class="btn btn-sm btn-light"
+                                                    aria-controls="es-id-to-sign-list" th:aria-label="#{signRequestTools.nextPage}">
+                                                <i class="fi fi-rr-angle-right" aria-hidden="true"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div id="es-id-to-sign-list" aria-busy="true" class="es-home-signbook-list-loading-shell"
+                                     hx:get="'/user/home/documents'" hx-trigger="es-home-refresh" hx-target="this"
+                                     hx-swap="innerHTML" hx-sync="this:drop">
+                                    <div th:replace="~{fragments/widgets/skeleton :: list('es-id-alert-home-signrequests-loading')}"></div>
+                                </div>
                             </div>
-                        </th:block>
+                        </div>
+                        <div id="es-id-favorites-column"
+                             th:if="${userEppn == authUserEppn && (workflows.size() > 0 || forms.size() > 0 || featuredWorkflows.size() > 0 || featuredForms.size() > 0)}"
+                             th:attr="data-has-favorites=${hasAvailableFavoriteWorkflows || favoriteFormIds.size() > 0}"
+                             class="col-12 col-lg-4 col-xl-3 mt-0 p-0 pb-3 ps-lg-2"
+                             th:classappend="${hasAvailableFavoriteWorkflows || favoriteFormIds.size() > 0} ? '' : ' d-none'">
+                            <div id="es-id-my-favorites"
+                                 class="alert es-section p-3 d-flex flex-column gap-2 mb-0 w-100 h-100">
+                                <div th:insert="~{user/home/includes/new-featured :: new-featured}"
+                                     th:if="${featuredWorkflows.size() > 0  || featuredForms.size() > 0}"></div>
+                                <div class="w-100" th:if="${workflows.size() > 0}">
+                                    <div class="d-flex justify-content-between align-items-center w-100 gap-2">
+                                        <h5 class="d-flex align-items-center m-1"><i
+                                                class="fi fi-rr-diagram-project es-project-diagram-color"></i> <span
+                                                th:text="#{home.favorites.workflows}"></span></h5>
+                                        <a tabindex="0" role="button"
+                                           class="btn btn-sm btn-light bg-secondary-subtle text-secondary-emphasis rounded-2"
+                                           data-bs-toggle="modal"
+                                           data-bs-target="#es-id-workflows-modal"
+                                           th:title="#{home.favorites.addWorkflow}">
+                                            <i class="d-flex align-items-center fi fi-rr-plus my-1"></i>
+                                        </a>
+                                    </div>
+                                </div>
+                                <div id="es-id-my-favorites-workflows" class="d-flex flex-row flex-wrap"
+                                     th:if="${workflows.size() > 0}">
+                                    <th:block th:each="workflow : ${workflows}">
+                                        <div th:id="'btn-workflow-' + ${workflow.id}" class="es-workflow-button"
+                                             style="height: 184px;"
+                                             th:classappend="${!favoriteWorkflowIds.contains(workflow.id)} ? 'd-none' : ''">
+                                            <a tabindex="0" role="button"
+                                               class="es-workflow-btn start-wizard-workflow-button btn es-btn-material border border-secondary-subtle border-opacity-10 text-center overflow-hidden p-0 es-workflow-button"
+                                               data-bs-toggle="modal"
+                                               data-bs-target="#es-id-wiz-workflow-sign-modal"
+                                               th:href="'/user/start-workflow/' + ${workflow.id}"
+                                               style="width: 120px; display: inline-flex; flex-direction: column;"
+                                               th:data-es-workflow-id="${workflow.id}"
+                                               th:alt="#{home.workflow.alt(${workflow.description})}"
+                                               hx:get="${'/user/wizard/wiz-start-sign/workflow' + '?workflowId=' + (workflow.id)}"
+                                               hx-target="#es-id-wiz-workflow-sign-div" hx-swap="innerHTML"
+                                               data-es-wizard-start="workflow">
+                                                <div class="d-flex flex-column align-items-center justify-content-center h-100 w-100 gap-3">
+                                                    <h6>
+                                                        <i class="fi fi-tr-diagram-project es-project-diagram-color"
+                                                           style="font-size: 50px;"></i>
+                                                        <span th:text="${workflow.description}"></span>
+                                                    </h6>
+                                                </div>
+                                                <i class="fi fi-rr-arrow-up-right small es-btn-material-arrow"
+                                                   aria-hidden="true"></i>
+                                            </a>
+                                            <div style="margin-top: -39px; margin-right: 8px; text-align: end;">
+                                                <button th:title="#{home.workflow.edit}"
+                                                        class="btn es-btn-transparent btn-sm text-dark toggle-mini-menu rounded-0"
+                                                        th:if="${workflow.createBy.eppn == userEppn}" type="button"
+                                                        th:id="'menu-toggle_' + ${workflow.id}"
+                                                        th:data-bs-target="'#menu-' + ${workflow.id}"
+                                                        data-bs-toggle="collapse">
+                                                    <i class="fi fi-rr-menu-dots"></i>
+                                                </button>
+                                            </div>
+                                            <div style="margin-top: -30px;"
+                                                 class="collapse rounded-0 border-0 text-start"
+                                                 th:if="${workflow.createBy.eppn == userEppn}"
+                                                 th:id="'menu-' + ${workflow.id}">
+                                                <div class="d-flex align-items-center justify-content-start">
+                                                    <form th:id="${'deleteWorkflow_' + workflow.id}"
+                                                          th:action="'/user/wizard/delete-workflow/' + ${workflow.id}"
+                                                          th:method="'delete'">
+                                                    </form>
+                                                    <button role="button"
+                                                            class="btn btn-sm es-workflow-button workflow-delete-button ms-1"
+                                                            th:title="#{common.action.delete}" type="button"
+                                                            th:data-id="${workflow.id}">
+                                                        <i class="fi fi-rr-trash"></i>
+                                                    </button>
+                                                    <button class="btn btn-sm es-workflow-button workflow-update-button ms-2"
+                                                            th:title="#{common.action.edit}" th:data-id="${workflow.id}"
+                                                            type="button">
+                                                        <i class="fi fi-rr-settings-sliders"></i>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </th:block>
+                                    <div id="es-id-no-favorites-workflows"
+                                         class="alert alert-light d-flex flex-column text-center justify-content-center align-items-center w-100 border-2"
+                                         th:classappend="${hasAvailableFavoriteWorkflows} ? 'd-none' : ''"
+                                         style="height: 170px; border-style: dashed;">
+                                        <p th:text="#{home.favorites.noWorkflow}"></p>
+                                        <a tabindex="0" role="button"
+                                           class="btn btn-light bg-secondary-subtle text-secondary-emphasis d-flex align-items-center"
+                                           data-bs-toggle="modal"
+                                           data-bs-target="#es-id-workflows-modal">
+                                            <i class="fi fi-rr-plus"></i>
+                                            <span th:text="' ' + #{home.favorites.addWorkflow}"></span>
+                                        </a>
+                                    </div>
+                                </div>
+                                <div class="w-100" th:if="${forms.size() > 0}">
+                                    <div class="d-flex justify-content-between align-items-center w-100 gap-2">
+                                        <h5 class="d-flex align-items-center m-1"><i
+                                                class="fi fi-rr-poll-h es-file-alt-color"></i> <span
+                                                th:text="#{home.favorites.forms}"></span></h5>
+                                        <a tabindex="0" role="button"
+                                           class="btn btn-sm btn-light bg-secondary-subtle text-secondary-emphasis rounded-2"
+                                           data-bs-toggle="modal"
+                                           data-bs-target="#es-id-forms-modal"
+                                           th:title="#{home.favorites.addForm}">
+                                            <i class="d-flex align-items-center fi fi-rr-plus my-1"></i>
+                                        </a>
+                                    </div>
+                                </div>
+                                <div id="es-id-my-favorites-forms" class="d-flex flex-row flex-wrap"
+                                     th:if="${forms.size() > 0}">
+                                    <th:block th:each="form : ${forms}">
+                                        <div th:id="'btn-form-' + ${form.id}" class="es-form-button"
+                                             style="height: 184px;"
+                                             th:classappend="${form.hideButton || !favoriteFormIds.contains(form.id)} ? 'd-none' : ''">
+                                            <a tabindex="0" role="button"
+                                               class="es-form-btn start-form-button btn es-btn-material border border-secondary-subtle border-opacity-10 text-center overflow-hidden p-0"
+                                               style="width: 120px; height: 170px; display: inline-flex; flex-direction: column;"
+                                               th:data-es-form-id="${form.id}"
+                                               th:href="'/user/start-form/' + ${form.id}"
+                                               data-bs-toggle="modal" data-bs-target="#es-id-wiz-start-form-modal"
+                                               hx:get="${'/user/wizard/wiz-start-form/' + (form.id)}"
+                                               hx-target="#es-id-wiz-start-form-div" hx-swap="innerHTML"
+                                               data-es-wizard-start="form">
+                                                <div class="d-flex flex-column align-items-center justify-content-center h-100 w-100 gap-3">
+                                                    <h6>
+                                                        <i class="fi fi-tr-poll-h es-file-alt-color"
+                                                           style="font-size: 50px;"></i>
+                                                        <span th:text="${form.title}"></span>
+                                                    </h6>
+                                                </div>
+                                                <i class="fi fi-rr-arrow-up-right small es-btn-material-arrow"
+                                                   aria-hidden="true"></i>
+                                            </a>
+                                        </div>
+                                    </th:block>
+                                    <div id="es-id-no-favorites-forms"
+                                         class="alert alert-light d-flex flex-column text-center justify-content-center align-items-center w-100 border-2"
+                                         th:classappend="${favoriteFormIds.size() > 0} ? 'd-none' : ''"
+                                         style="height: 170px; border-style: dashed;">
+                                        <p th:text="#{home.favorites.noForm}"></p>
+                                        <a tabindex="0" role="button"
+                                           class="btn btn-light bg-secondary-subtle text-secondary-emphasis d-flex align-items-center"
+                                           data-bs-toggle="modal"
+                                           data-bs-target="#es-id-forms-modal">
+                                            <i class="fi fi-rr-plus"></i>
+                                            <span th:text="' ' + #{home.favorites.addForm}"></span>
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
-                </div>
-                </div>
             </div>
-        </div>
+        </th:block>
     </div>
 </main>
-<div id="controlModal" data-bs-focus="false" data-es-focus-target="#multipartSignedDoc, #Upload, .btn-close" class="modal modal-xl fade" role="dialog">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h4 class="d-flex align-items-center"><i class="fi fi-rr-registration-paper"></i> Vérification de la conformité du document</h4>
-                <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <div th:insert="~{user/validation/form :: validationForm}"></div>
-            </div>
-        </div>
-    </div>
-</div>
-<div id="workflowsModal" data-bs-focus="false" data-es-focus-target=".toggle-workflow-start, .workflow-favorite-trigger, .btn-close" class="modal modal-xl fade" role="dialog">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <div>
-                    <h4>Liste des circuits disponibles</h4>
-                    <small>Vous pouvez créer des favoris en cliquant sur l’étoile <i class="fi fi-rr-star text-secondary"></i></small>
+<th:block layout:fragment="page-modals">
+    <div id="es-id-control-modal"
+         data-es-focus-target="#es-id-multipart-signed-doc, #es-id-upload, .btn-close" class="modal fade es-modal-form"
+         role="dialog">
+        <div class="modal-dialog modal-xl">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h4 class="modal-title d-flex align-items-center h3"><i class="fi fi-rr-registration-paper"></i> <span
+                            th:text="#{publicControl.title}"></span></h4>
+                    <button type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal"
+                            th:aria-label="#{common.action.close}"></button>
                 </div>
-                <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <div th:insert="~{fragments/new-workflow :: new-workflow}"></div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
-            </div>
-        </div>
-    </div>
-</div>
-<div id="allModal" data-bs-focus="false" data-es-focus-target=".start-wizard-buttons, .start-wizard-workflow-button, .start-form-button, .btn-close" class="modal modal-xl fade" role="dialog">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header">
-                <div>
-                <h4><i class="fi fi-rr-category"></i> Démarrer une procédure</h4>
+                <div class="modal-body">
+                    <div th:insert="~{user/validation/form :: validationForm}"></div>
                 </div>
-                <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <div th:insert="~{fragments/new-all :: new-all}"></div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
             </div>
         </div>
     </div>
-</div>
-<div id="formsModal" data-bs-focus="false" data-es-focus-target=".toggle-form-start, .form-favorite-trigger, .btn-close" class="modal modal-xl fade" role="dialog">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <div>
-                    <h4>Liste des formulaires disponibles</h4>
-                    <small>Vous pouvez créer des favoris en cliquant sur l’étoile <i class="fi fi-rr-star text-secondary"></i></small>
+    <div id="es-id-workflows-modal"
+         data-es-focus-target=".toggle-workflow-start, .btn-close"
+         class="modal fade es-modal-form" role="dialog">
+        <div class="modal-dialog modal-xl">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div>
+                        <h4 class="modal-title h4"><i class="fi fi-rr-plus" aria-hidden="true"></i>&nbsp;<span th:text="#{home.availableWorkflows}"></span></h4>
+                        <small><span th:text="#{home.favorites.starHelp}"></span> <i
+                                class="fi fi-rr-star text-secondary"></i></small>
+                    </div>
+                    <button type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal"
+                            th:aria-label="#{common.action.close}"></button>
                 </div>
-                <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <div th:insert="~{fragments/new-form :: new-form}"></div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
-            </div>
-        </div>
-    </div>
-</div>
-<div id="oldSignRequests" data-bs-focus="false" class="modal fade" role="dialog" th:if="${oldSignRequests.size() > 0}">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h4>Demandes en retard</h4>
-            </div>
-            <div class="modal-body">
-                <p>Les demandes suivantes sont en attente depuis plus de <span th:text="${globalProperties.nbDaysBeforeWarning}"></span> jours.</p>
-                <p>Ces demandes seront <b>mises à la corbeille</b> automatiquement dans <span th:text="${globalProperties.nbDaysBeforeDeleting}"></span> jours</p>
-                <ul>
-                    <th:block th:each="signRequest : ${oldSignRequests}">
-                        <li>
-                        <a th:href="'/user/signrequests/' + ${signRequest.id}" th:text="${signRequest.title}"></a>
-                        </li>
-                    </th:block>
-                </ul>
-            </div>
-            <div class="modal-footer">
-                <button id="warningReaded" type="button" class="btn btn-secondary" data-bs-dismiss="modal"><i class="fi fi-rr-eye-crossed"></i> Marquer comme lu</button>
+                <div class="modal-body">
+                    <div th:insert="~{user/home/includes/new-workflow :: new-workflow}"></div>
+                </div>
+                <div class="modal-footer gap-2">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"
+                            th:text="#{common.action.close}"></button>
+                </div>
             </div>
         </div>
     </div>
-</div>
-<div th:replace="~{fragments/new-modals :: new-modals}"></div>
-<footer th:replace="~{fragments/footer :: footer}"></footer>
+    <div id="es-id-all-modal" data-bs-backdrop="static"
+         data-es-focus-target=".start-wizard-buttons, .start-wizard-workflow-button, .start-form-button, .btn-close"
+         class="modal modal-xl fade es-modal-specialized" role="dialog" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div>
+                        <h4 class="modal-title h4"><i class="fi fi-rr-category" aria-hidden="true"></i>&nbsp;<span th:text="#{home.startProcedure}"></span></h4>
+                    </div>
+                    <button type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal"
+                            th:aria-label="#{common.action.close}"></button>
+                </div>
+                <div class="modal-body">
+                    <div th:insert="~{user/home/includes/new-all :: new-all}"></div>
+                </div>
+                <div class="modal-footer gap-2">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"
+                            th:text="#{common.action.close}"></button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div id="es-id-forms-modal"
+         data-es-focus-target=".toggle-form-start, .btn-close" class="modal fade es-modal-form"
+         role="dialog">
+        <div class="modal-dialog modal-xl">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div>
+                        <h4 class="modal-title h4"><i class="fi fi-rr-plus" aria-hidden="true"></i>&nbsp;<span th:text="#{home.availableForms}"></span></h4>
+                        <small><span th:text="#{home.favorites.starHelp}"></span> <i
+                                class="fi fi-rr-star text-secondary"></i></small>
+                    </div>
+                    <button type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal"
+                            th:aria-label="#{common.action.close}"></button>
+                </div>
+                <div class="modal-body">
+                    <div th:insert="~{user/home/includes/new-form :: new-form}"></div>
+                </div>
+                <div class="modal-footer gap-2">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"
+                            th:text="#{common.action.close}"></button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div id="es-id-old-sign-requests" class="modal fade es-modal-consultation" role="dialog"
+         tabindex="-1" aria-hidden="true" aria-labelledby="es-id-old-sign-requests-title"
+         th:if="${oldSignRequests.size() > 0}">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-body text-body-secondary text-break">
+                    <th:block th:replace="~{fragments/widgets/dialog-heading :: heading('es-id-old-sign-requests-title', 'home.overdue.title', 'warning', 'exclamation')}"></th:block>
+                    <p><span th:text="#{home.overdue.pendingPrefix}"></span> <span
+                            th:text="${globalProperties.nbDaysBeforeWarning}"></span> <span
+                            th:text="#{home.overdue.daysSuffix}"></span></p>
+                    <p><span th:text="#{home.overdue.deletePrefix}"></span> <b th:text="#{home.overdue.trashed}"></b>
+                        <span th:text="#{home.overdue.automaticallyIn}"></span> <span
+                                th:text="${globalProperties.nbDaysBeforeDeleting}"></span> <span
+                                th:text="#{home.overdue.days}"></span></p>
+                    <ul class="mb-0">
+                        <th:block th:each="signRequest : ${oldSignRequests}">
+                            <li>
+                                <a th:href="'/user/signrequests/' + ${signRequest.id}"
+                                   th:text="${signRequest.title}"></a>
+                            </li>
+                        </th:block>
+                    </ul>
+                </div>
+                <div class="modal-footer gap-2">
+                    <button id="es-id-warning-readed" type="button" class="btn btn-primary m-0 text-break" data-bs-dismiss="modal"><i
+                            class="fi fi-rr-eye-crossed" aria-hidden="true"></i> <span th:text="#{message.markAsRead}"></span></button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div th:replace="~{fragments/signrequests/new-modals :: new-modals}"></div>
+</th:block>
+<th:block layout:fragment="page-scripts">
+    <script id="es-home-initial-columns" th:src="@{/js/HomeInitialColumns.js(version=${versionApp})}"></script>
+    <script type="module" th:src="'/js/modules/bootstrap/HomeBootstrap.js?version=' + ${versionApp}"></script>
+</th:block>
 </body>
 </html>

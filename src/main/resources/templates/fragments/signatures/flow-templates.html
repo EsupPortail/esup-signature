@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+    <th:block th:fragment="templates">
+        <template id="es-id-sign-without-image-template" th:data-title="#{client.flow.noImage}">
+            <p class="mb-0" th:text="#{client.flow.certificateRequired}"></p>
+        </template>
+        <template id="es-id-sign-add-label-template">
+            <i class="fi fi-rr-undo-alt">
+            </i>
+            <span th:text="#{client.flow.add}">
+            </span>
+        </template>
+        <template id="es-id-sign-without-image-label-template">
+            <i class="fi fi-rr-turn-right">
+            </i>
+            <span th:text="#{client.flow.withoutImage}">
+            </span>
+        </template>
+        <template id="es-id-sign-back-label-template">
+            <i class="fi fi-rr-undo-alt">
+            </i>
+            <span th:text="#{common.action.back}">
+            </span>
+        </template>
+        <template id="es-id-sign-without-attachment-label-template">
+            <i class="fi fi-rr-turn-right">
+            </i>
+            <span th:text="#{client.flow.withoutAttachment}">
+            </span>
+        </template>
+        <template id="es-id-sign-progress-template">
+            <span aria-hidden="true" class="es-spinner es-spinner-sm me-2">
+            </span>
+            <span th:text="#{client.flow.progress}">
+            </span>
+        </template>
+        <template id="es-id-sign-context-template">
+            <div th:data-option-title="#{client.flow.optionTitle}" th:data-password-title="#{client.flow.passwordTitle}"
+                 th:data-cancel-label="#{common.action.cancel}" th:data-continue-label="#{common.action.continue}">
+                <div data-sign-password="">
+                    <p id="es-id-sign-password-help" th:text="#{client.flow.passwordHelp}">
+                    </p>
+                    <label class="visually-hidden" for="es-id-bootbox-user-cert-password" th:text="#{userSettings.password}"></label>
+                    <input aria-describedby="es-id-sign-password-help es-id-bootbox-user-cert-password-error" autocomplete="current-password" class="form-control" id="es-id-bootbox-user-cert-password" th:placeholder="#{client.flow.passwordPlaceholder}" type="password"/>
+                    <div role="alert" class="text-danger mt-2 d-none" id="es-id-bootbox-user-cert-password-error" th:text="#{client.flow.passwordError}">
+                    </div>
+                </div>
+                <fieldset id="es-id-sign-context-scope">
+                    <div id="es-id-sign-context-current-option" class="form-check">
+                        <input class="form-check-input" id="es-id-sign-context-current" name="es-sign-context-scope" type="radio" checked="checked"/>
+                        <label class="form-check-label" for="es-id-sign-context-current" th:text="#{client.flow.currentDocument}"></label>
+                    </div>
+                    <div id="es-id-sign-context-all-option" class="form-check">
+                        <input class="form-check-input" id="es-id-sign-context-all" name="es-sign-context-scope" type="radio"/>
+                        <label class="form-check-label" id="es-id-sign-context-all-label" for="es-id-sign-context-all"
+                               th:data-client-label="#{client.flow.allClient}" th:text="#{client.flow.allPlacement}"></label>
+                    </div>
+                </fieldset>
+            </div>
+        </template>
+        <template id="es-id-sign-error-template">
+            <div>
+                <h5 th:text="#{client.flow.error}">
+                </h5>
+                <p>
+                    <span th:text="#{client.flow.errorDetail}">
+                    </span>
+                    <br/>
+                    <small>
+                    </small>
+                </p>
+            </div>
+        </template>
+        <template id="es-id-dss-unavailable-template">
+            <div class="small">
+                <p class="mb-1" th:text="#{client.dss.disconnected}">
+                </p>
+                <p class="mb-0" th:text="#{client.dss.restart}">
+                </p>
+            </div>
+        </template>
+        <template id="es-id-dss-missing-template">
+            <div id="es-id-nexu-missing-alert" class="small">
+                <p class="mb-1" th:text="#{client.dss.missing}">
+                </p>
+                <p class="mb-0">
+                    <span th:text="#{client.dss.restart}">
+                    </span>
+                    <br/>
+                    <a href="https://www.esup-portail.org/wiki/display/SIGN/Esup-DSS-Client" rel="noopener" target="_blank" th:text="#{client.dss.documentation}">
+                    </a>
+                </p>
+            </div>
+        </template>
+        <template id="es-id-sign-use-image-template">
+            <i class="fi fi-rr-check">
+            </i>
+            <span th:text="#{client.signature.useImage}">
+            </span>
+        </template>
+    </th:block>
+    <th:block th:fragment="progress-heading">
+        <th:block th:replace="~{fragments/widgets/dialog-heading :: headingWithoutClose('es-id-sign-progress-title', 'requestModal.signing', 'info', 'hourglass-end')}"></th:block>
+    </th:block>
+</html>

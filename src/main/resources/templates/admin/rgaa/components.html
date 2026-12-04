@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"><body>
+<section th:fragment="components" th:if="${audit.get('components') != null && !#lists.isEmpty(audit.components)}" th:id="${prefix + '-components'}" class="my-3">
+    <h3 class="h6" th:text="#{rgaa.component.title}"></h3>
+    <details th:each="component, position : ${audit.components}" th:id="${prefix + '-component-' + component.id}" class="border rounded p-2 mb-2">
+        <summary><span th:text="${#messages.msg('rgaa.component.kind.' + component.kind) + ' ' + position.count}"></span> · <span th:text="${#messages.msg('rgaa.report.category.' + component.category)}"></span> · <span th:text="#{rgaa.component.occurrences(${#lists.size(component.occurrences)})}"></span></summary>
+        <p class="mt-2"><span th:text="#{rgaa.component.check}"></span> <code th:text="${component.rule}"></code></p>
+        <p><span th:text="#{rgaa.component.selector}"></span> <code class="text-break user-select-all" th:text="${component.target}"></code></p>
+        <p th:if="${#messages.msgOrNull('rgaa.fix.' + component.rule) != null}" th:text="${#messages.msg('rgaa.fix.' + component.rule)}"></p>
+        <p th:if="${!#lists.isEmpty(component.tests)}"><span th:text="#{rgaa.actions.tests}"></span> <code class="me-2" th:each="test : ${component.tests}" th:text="${test}"></code></p>
+        <ul><li th:each="occurrence : ${component.occurrences}"><span th:text="${occurrence.state}"></span></li></ul>
+    </details>
+</section>
+</body></html>

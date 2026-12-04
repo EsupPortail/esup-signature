@@ -1,23 +1,23 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/head-lite :: head}"></head>
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-otp}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head></head>
 <body>
-<header th:replace="~{fragments/nav-otp :: nav-otp}"></header>
-<main role="main">
-    <div class="es-wrapper">
-        <div id="content" class="content">
-            <h1>Signature OTP</h1>
-            <div class="alert alert-secondary w-75">
-                <p>
-                    La demande a été transférée, vous ne pouvez plus y acceder.
-                </p>
-                <p>
-                    Si vous avez des questions, merci de contacter l’émetteur de la demande.
-                </p>
+<main layout:fragment="page-main" role="main">
+    <div id="es-id-transferred-wrapper" class="es-wrapper">
+        <th:block layout:replace="~{fragments/layout/content :: document(contentClasses='es-layout-header-only flex-column p-2')}">
+            <div layout:fragment="content">
+                <div id="es-id-transferred-page" class="es-auth-page es-auth-feedback-page">
+                    <div class="es-auth-portal bg-transparent w-100 p-3">
+                        <div id="es-id-alert-otp-request-transferred" class="es-auth-card es-auth-feedback text-center">
+                            <th:block th:replace="~{fragments/widgets/message-icon :: icon('es-id-transferred-message-icon', 'info', 'exchange')}"></th:block>
+                            <p th:text="#{otp.transferred.description}"></p>
+                            <p th:text="#{otp.transferred.help}"></p>
+                        </div>
+                    </div>
+                </div>
             </div>
-        </div>
+        </th:block>
     </div>
 </main>
-<footer th:replace="~{fragments/footer-light :: footer}"></footer>
 </body>
 </html>

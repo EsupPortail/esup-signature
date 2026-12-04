@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org" xmlns:hx="http://htmx.org">
+<!--/*@thymesVar id="form" type="org.esupportail.esupsignature.entity.Form"*/-->
+<!--/*@thymesVar id="forms" type="java.util.List<org.esupportail.esupsignature.entity.Form>"*/-->
+<!--/*@thymesVar id="workflow" type="org.esupportail.esupsignature.entity.Workflow"*/-->
+<!--/*@thymesVar id="workflows" type="java.util.List<org.esupportail.esupsignature.entity.Workflow>"*/-->
+<div id="es-id-new-all" th:fragment="new-all" class="d-flex flex-column">
+    <div class="d-inline-flex flex-wrap">
+        <div class="" style="height: 184px;" th:unless="${globalProperties.hideWizardWorkflow}">
+            <button tabindex="0" role="button"
+                class="start-wizard-buttons es-workflow-btn btn es-btn-material border border-secondary-subtle border-opacity-10 text-center me-2 mb-2 overflow-hidden p-0"
+                data-bs-toggle="modal" data-bs-target="#es-id-wiz-modal"
+                style="width: 120px; display: inline-flex; flex-direction: column;" hx:get="'/user/wizard/wiz-start-workflow'" hx-target="#es-id-wiz-div" hx-swap="innerHTML" data-es-wizard-start="new-workflow">
+                <div class="d-flex flex-column align-items-center justify-content-center h-100 w-100 gap-3">
+                    <h6>
+                        <i class="fi fi-tr-customization" style="font-size: 50px;"></i>
+                        <span th:text="#{home.wizard.title}">Créez un nouveau circuit à l’aide de l’assistant</span>
+                    </h6>
+                </div>
+                <i class="fi fi-rr-arrow-up-right small es-btn-material-arrow" aria-hidden="true"></i>
+            </button>
+        </div>
+        <th:block th:each="workflow : ${workflows}">
+            <div th:id="'btn-workflow-' + ${workflow.id}" class="es-workflow-button" style="height: 184px;">
+                <a tabindex="0" role="button" class="es-workflow-btn start-wizard-workflow-button btn es-btn-material border border-secondary-subtle border-opacity-10 text-center me-2 mb-2 overflow-hidden p-0 es-workflow-button"
+                    data-bs-toggle="modal"
+                    data-bs-target="#es-id-wiz-workflow-sign-modal"
+                    th:id="'workflow-button-' + ${workflow.id}"
+                    th:href="'/user/start-workflow/' + ${workflow.id}"
+                    style="width: 120px; height: 170px;"
+                    th:data-es-workflow-id="${workflow.id}"
+                    th:alt="#{home.workflow.alt(${workflow.description})}" hx:get="${'/user/wizard/wiz-start-sign/workflow' + '?workflowId=' + (workflow.id)}" hx-target="#es-id-wiz-workflow-sign-div" hx-swap="innerHTML" data-es-wizard-start="workflow">
+                    <div class="d-flex flex-column align-items-center justify-content-center h-100 w-100 gap-3">
+                        <h6>
+                            <i class="fi fi-tr-diagram-project es-project-diagram-color" style="font-size: 50px;"></i>
+                            <span th:text="${workflow.description}"></span>
+                        </h6>
+                    </div>
+                    <i class="fi fi-rr-arrow-up-right small es-btn-material-arrow" aria-hidden="true"></i>
+                </a>
+                <div style="margin-top: -39px; margin-right: 8px; text-align: end;">
+                    <button th:title="#{home.workflow.edit}" class="btn es-btn-transparent btn-sm text-dark toggle-mini-menu rounded-0"
+                            th:if="${workflow.createBy.eppn == userEppn}" type="button" th:id="'menu-toggle_' + ${workflow.id}"
+                            th:data-bs-target="'#menu-' + ${workflow.id}" data-bs-toggle="collapse">
+                        <i class="fi fi-rr-menu-dots"></i>
+                    </button>
+                </div>
+                <div style="margin-top: -30px;" class="collapse rounded-0 border-0 text-start" th:if="${workflow.createBy.eppn == userEppn}" th:id="'menu-' + ${workflow.id}">
+                    <div class="d-flex align-items-center justify-content-start">
+                        <form th:id="${'deleteWorkflow_' + workflow.id}" th:action="'/user/wizard/delete-workflow/' + ${workflow.id}" th:method="'delete'">
+                        </form>
+                        <button role="button" class="btn btn-sm es-workflow-button workflow-delete-button ms-1" th:title="#{common.action.delete}" type="button" th:data-id="${workflow.id}">
+                            <i class="fi fi-rr-trash"></i>
+                        </button>
+                        <button class="btn btn-sm es-workflow-button workflow-update-button ms-2" th:title="#{common.action.edit}" th:data-id="${workflow.id}" type="button">
+                            <i class="fi fi-rr-settings-sliders"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </th:block>
+        <th:block th:if="${workflows != null && workflows.size() == 0}">
+            <div id="es-id-alert-new-all-no-workflow" class="alert alert-secondary">
+                <h6 th:text="#{home.noWorkflow}">Aucun circuit</h6>
+            </div>
+        </th:block>
+    </div>
+    <div class="d-inline-flex flex-wrap">
+        <th:block th:each="form : ${forms}">
+            <div th:id="'btn-form-' + ${form.id}" class="es-form-button" style="height: 184px;">
+                <a tabindex="0" role="button" class="es-form-btn start-form-button btn es-btn-material border border-secondary-subtle border-opacity-10 text-center me-2 mb-2 overflow-hidden p-0"
+                    style="width: 120px; height: 170px;"
+                    th:classappend="${form.hideButton} ? 'd-none' : ''"
+                    th:id="'form-button-' + ${form.id}"
+                    th:data-es-form-id="${form.id}"
+                    th:href="'/user/start-form/' + ${form.id}"
+                    data-bs-toggle="modal" data-bs-target="#es-id-wiz-start-form-modal"  hx:get="${'/user/wizard/wiz-start-form/' + (form.id)}" hx-target="#es-id-wiz-start-form-div" hx-swap="innerHTML" data-es-wizard-start="form">
+                    <div class="d-flex flex-column align-items-center justify-content-center h-100 w-100 gap-3">
+                        <h6>
+                            <i class="fi fi-tr-poll-h es-file-alt-color" style="font-size: 50px;"></i>
+                            <span th:text="${form.title}"></span>
+                        </h6>
+                    </div>
+                    <i class="fi fi-rr-arrow-up-right small es-btn-material-arrow" aria-hidden="true"></i>
+                </a>
+            </div>
+        </th:block>
+        <th:block th:if="${forms != null && forms.size() == 0}">
+            <div id="es-id-alert-new-all-no-form" class="alert alert-secondary">
+                <h6 th:text="#{home.noForm}">Aucun formulaire</h6>
+            </div>
+        </th:block>
+    </div>
+</div>
+</html>

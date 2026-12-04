@@ -10,9 +10,9 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import org.esupportail.esupsignature.dto.projection.jpa.WorkflowDto;
 import org.esupportail.esupsignature.dto.ws.RecipientWsDto;
 import org.esupportail.esupsignature.dto.ws.SignRequestParamsWsDto;
-import org.esupportail.esupsignature.dto.projection.jpa.WorkflowDto;
 import org.esupportail.esupsignature.dto.ws.WorkflowStepDto;
 import org.esupportail.esupsignature.entity.Data;
 import org.esupportail.esupsignature.entity.SignBook;
@@ -66,7 +66,6 @@ public class FormWsController {
         this.signRequestParamsRepository = signRequestParamsRepository;
     }
 
-    @CrossOrigin
     @PostMapping(value = "/{id}/new")
     @Operation(security = @SecurityRequirement(name = "x-api-key"), description = "Création d'une nouvelle instance d'un formulaire")
     @PreAuthorize("@wsAccessTokenService.isAllAccess(#xApiKey)")
@@ -188,7 +187,6 @@ public class FormWsController {
         }
     }
 
-    @CrossOrigin
     @GetMapping(value = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(security = @SecurityRequirement(name = "x-api-key"), description = "Récupération d'un circuit", responses = @ApiResponse(description = "JsonDtoWorkflow", content = @Content(schema = @Schema(implementation = WorkflowDto.class))))
     @PreAuthorize("@wsAccessTokenService.isAllAccess(#xApiKey)")
@@ -196,7 +194,6 @@ public class FormWsController {
         return formService.getByIdJson(id);
     }
 
-    @CrossOrigin
     @PostMapping(value = "/{id}/new-doc", consumes = {MediaType.MULTIPART_FORM_DATA_VALUE, MediaType.APPLICATION_JSON_VALUE})
     @Operation(security = @SecurityRequirement(name = "x-api-key"), description = "Création d'une nouvelle instance d'un formulaire")
     @PreAuthorize("@wsAccessTokenService.isAllAccess(#xApiKey)")
@@ -250,7 +247,6 @@ public class FormWsController {
         }
     }
 
-    @CrossOrigin
     @Deprecated
     @PostMapping(value = "/get-datas/{id}")
     @Operation(security = @SecurityRequirement(name = "x-api-key"), description = "Récupération des données d'un formulaire (POST)", deprecated = true)
@@ -259,7 +255,6 @@ public class FormWsController {
         return dataExportService.getJsonDatasFromSignRequest(id);
     }
 
-    @CrossOrigin
     @GetMapping(value = "/get-datas/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(security = @SecurityRequirement(name = "x-api-key"), description = "Récupération des données d'un formulaire")
     @PreAuthorize("@wsAccessTokenService.isAllAccess(#xApiKey)")
@@ -267,7 +262,6 @@ public class FormWsController {
         return dataExportService.getJsonDatasFromSignRequest(id);
     }
 
-    @CrossOrigin
     @GetMapping(value = "/all", produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(security = @SecurityRequirement(name = "x-api-key"), description = "Récupération de la liste des formulaires disponibles", responses = @ApiResponse(description = "List<JsonDtoWorkflow>", content = @Content(schema = @Schema(implementation = List.class))))
     @PreAuthorize("@wsAccessTokenService.isAllAccess(#xApiKey)")

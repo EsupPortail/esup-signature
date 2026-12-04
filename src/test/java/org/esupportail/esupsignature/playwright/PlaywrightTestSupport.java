@@ -22,8 +22,13 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 public class PlaywrightTestSupport {
+
+    public static String vendorResource(String path) {
+        return "static" + path;
+    }
 
     private static final Logger logger = LoggerFactory.getLogger(PlaywrightTestSupport.class);
     private static final DateTimeFormatter TIMESTAMP_FORMAT = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS");
@@ -33,8 +38,13 @@ public class PlaywrightTestSupport {
     private final Path testArtifactsDirectory;
     private final Duration timeout;
     private final List<UiSession> sessions = new ArrayList<>();
+    private final List<String> pageErrors = new ArrayList<>();
 
     public PlaywrightTestSupport(String testDisplayName, int viewportWidth, int viewportHeight, Duration timeout) {
+        this(testDisplayName, viewportWidth, viewportHeight, timeout, null);
+    }
+
+    public PlaywrightTestSupport(String testDisplayName, int viewportWidth, int viewportHeight, Duration timeout, Browser sharedBrowser) {
         this.timeout = timeout;
         this.testArtifactsDirectory = buildArtifactsDirectory(testDisplayName);
         try {
@@ -43,8 +53,17 @@ public class PlaywrightTestSupport {
             throw new UncheckedIOException("Impossible de créer le répertoire des artefacts Playwright.", e);
         }
 
-        playwright = Playwright.create();
-        browser = playwright.chromium().launch(new BrowserType.LaunchOptions()
+        if (sharedBrowser == null) {
+            playwright = Playwright.create();
+            browser = launchBrowser(playwright, viewportWidth, viewportHeight);
+        } else {
+            playwright = null;
+            browser = sharedBrowser;
+        }
+    }
+
+    public static Browser launchBrowser(Playwright playwright, int viewportWidth, int viewportHeight) {
+        return playwright.chromium().launch(new BrowserType.LaunchOptions()
                 .setHeadless(resolveHeadlessMode())
                 .setArgs(List.of(
                         "--window-size=" + viewportWidth + "," + viewportHeight,
@@ -57,34 +76,37 @@ public class PlaywrightTestSupport {
     public UiSession newSession(String sessionName) {
         Path sessionDirectory = testArtifactsDirectory.resolve(slugify(sessionName));
         Path videoDirectory = sessionDirectory.resolve("videos");
+        boolean recording = !Boolean.getBoolean("rgaa.audit") || Boolean.getBoolean("rgaa.audit.artifacts");
         try {
-            Files.createDirectories(videoDirectory);
+            Files.createDirectories(sessionDirectory);
+            if (recording) Files.createDirectories(videoDirectory);
         } catch (IOException e) {
             throw new UncheckedIOException("Impossible de créer le répertoire vidéo Playwright.", e);
         }
 
-        BrowserContext context = browser.newContext(new Browser.NewContextOptions()
+        Browser.NewContextOptions options = new Browser.NewContextOptions()
                 .setViewportSize(1920, 1080)
-                .setIgnoreHTTPSErrors(true)
-                .setRecordVideoDir(videoDirectory));
+                .setIgnoreHTTPSErrors(true);
+        if (recording) options.setRecordVideoDir(videoDirectory);
+        BrowserContext context = browser.newContext(options);
         context.setDefaultTimeout(timeout.toMillis());
         context.setDefaultNavigationTimeout(timeout.toMillis());
-        context.tracing().start(new Tracing.StartOptions()
-                .setScreenshots(true)
-                .setSnapshots(true)
-                .setSources(true));
+        if (recording) {
+            context.tracing().start(new Tracing.StartOptions().setScreenshots(true).setSnapshots(true).setSources(true));
+        }
 
         Page page = context.newPage();
+        page.onPageError(error -> pageErrors.add(sessionName + ": " + error));
         page.setDefaultTimeout(timeout.toMillis());
         page.setDefaultNavigationTimeout(timeout.toMillis());
 
-        UiSession session = new UiSession(slugify(sessionName), sessionDirectory, context, page);
+        UiSession session = new UiSession(slugify(sessionName), sessionDirectory, context, page, recording);
         sessions.add(session);
         return session;
     }
 
     public void close(Throwable failure) {
-        boolean keepArtifacts = failure != null;
+        boolean keepArtifacts = failure != null || !pageErrors.isEmpty();
         RuntimeException closeFailure = null;
 
         for (int i = sessions.size() - 1; i >= 0; i--) {
@@ -99,23 +121,25 @@ public class PlaywrightTestSupport {
             }
         }
 
-        try {
-            browser.close();
-        } catch (PlaywrightException e) {
-            if (closeFailure == null) {
-                closeFailure = e;
-            } else {
-                closeFailure.addSuppressed(e);
+        if (playwright != null) {
+            try {
+                browser.close();
+            } catch (PlaywrightException e) {
+                if (closeFailure == null) {
+                    closeFailure = e;
+                } else {
+                    closeFailure.addSuppressed(e);
+                }
             }
-        }
 
-        try {
-            playwright.close();
-        } catch (PlaywrightException e) {
-            if (closeFailure == null) {
-                closeFailure = e;
-            } else {
-                closeFailure.addSuppressed(e);
+            try {
+                playwright.close();
+            } catch (PlaywrightException e) {
+                if (closeFailure == null) {
+                    closeFailure = e;
+                } else {
+                    closeFailure.addSuppressed(e);
+                }
             }
         }
 
@@ -133,6 +157,9 @@ public class PlaywrightTestSupport {
         if (closeFailure != null) {
             throw closeFailure;
         }
+        if (!pageErrors.isEmpty()) {
+            throw new AssertionError("Erreurs JavaScript non interceptées : " + String.join("\n", pageErrors));
+        }
     }
 
     public static final class UiSession {
@@ -140,12 +167,14 @@ public class PlaywrightTestSupport {
         private final Path artifactsDirectory;
         private final BrowserContext context;
         private final Page page;
+        private final boolean recording;
 
-        private UiSession(String name, Path artifactsDirectory, BrowserContext context, Page page) {
+        private UiSession(String name, Path artifactsDirectory, BrowserContext context, Page page, boolean recording) {
             this.name = name;
             this.artifactsDirectory = artifactsDirectory;
             this.context = context;
             this.page = page;
+            this.recording = recording;
         }
 
         public String name() {
@@ -172,10 +201,10 @@ public class PlaywrightTestSupport {
             }
 
             try {
-                if (keepArtifacts) {
+                if (recording && keepArtifacts) {
                     context.tracing().stop(new Tracing.StopOptions()
                             .setPath(artifactsDirectory.resolve("trace.zip")));
-                } else {
+                } else if (recording) {
                     context.tracing().stop();
                 }
             } catch (PlaywrightException e) {
@@ -210,6 +239,7 @@ public class PlaywrightTestSupport {
         if (configuredValue != null) {
             return Boolean.parseBoolean(configuredValue);
         }
+        if (Boolean.getBoolean("rgaa.audit")) return true;
         String display = System.getenv("DISPLAY");
         boolean headless = display == null || display.isBlank();
         if (headless) {
@@ -238,7 +268,7 @@ public class PlaywrightTestSupport {
         try {
             Files.createDirectories(artifactsRoot);
             List<Path> testDirectories;
-            try (var stream = Files.list(artifactsRoot)) {
+            try (Stream<Path> stream = Files.list(artifactsRoot)) {
                 testDirectories = stream
                         .filter(Files::isDirectory)
                         .sorted()
@@ -277,7 +307,7 @@ public class PlaywrightTestSupport {
         try {
             Files.createDirectories(testArtifactsDirectory);
             List<Path> files;
-            try (var stream = Files.walk(testArtifactsDirectory)) {
+            try (Stream<Path> stream = Files.walk(testArtifactsDirectory)) {
                 files = stream
                         .filter(Files::isRegularFile)
                         .filter(path -> !path.getFileName().toString().equals("index.html"))
@@ -329,7 +359,7 @@ public class PlaywrightTestSupport {
         if (path == null || Files.notExists(path)) {
             return;
         }
-        try (var stream = Files.walk(path)) {
+        try (Stream<Path> stream = Files.walk(path)) {
             stream.sorted(Comparator.reverseOrder()).forEach(currentPath -> {
                 try {
                     Files.deleteIfExists(currentPath);
@@ -342,6 +372,5 @@ public class PlaywrightTestSupport {
         }
     }
 }
-
 
 

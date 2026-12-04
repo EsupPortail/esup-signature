@@ -1,0 +1,196 @@
+package org.esupportail.esupsignature.web.template;
+
+import org.esupportail.esupsignature.dto.page.user.signbook.SignBookLightDto;
+import org.esupportail.esupsignature.dto.page.user.signbook.ResumeStepDto;
+import org.esupportail.esupsignature.dto.page.user.signrequest.ShowSignRequestDto;
+import org.esupportail.esupsignature.dto.page.user.signrequest.SignRequestFullDto;
+import org.esupportail.esupsignature.entity.User;
+import org.esupportail.esupsignature.entity.enums.SignRequestStatus;
+import org.esupportail.esupsignature.entity.enums.UserType;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.context.support.ResourceBundleMessageSource;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockServletContext;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.context.WebApplicationContext;
+import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
+import org.thymeleaf.context.WebContext;
+import org.thymeleaf.extras.springsecurity6.dialect.SpringSecurityDialect;
+import org.thymeleaf.spring6.SpringTemplateEngine;
+import org.thymeleaf.spring6.expression.ThymeleafEvaluationContext;
+import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
+import org.thymeleaf.web.servlet.JakartaServletWebApplication;
+
+import java.util.Set;
+import java.util.Locale;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class SignRequestToolsTemplateTest {
+
+    @TestConfiguration
+    @EnableWebSecurity
+    static class SecurityConfiguration {
+    }
+
+    private AnnotationConfigWebApplicationContext applicationContext;
+    private MockServletContext servletContext;
+
+    @BeforeEach
+    void setup() {
+        servletContext = new MockServletContext();
+        applicationContext = new AnnotationConfigWebApplicationContext();
+        applicationContext.setServletContext(servletContext);
+        applicationContext.register(SecurityConfiguration.class);
+        applicationContext.refresh();
+        servletContext.setAttribute(WebApplicationContext.ROOT_WEB_APPLICATION_CONTEXT_ATTRIBUTE, applicationContext);
+    }
+
+    @AfterEach
+    void cleanup() {
+        SecurityContextHolder.clearContext();
+        if (applicationContext != null) {
+            applicationContext.close();
+        }
+    }
+
+    @Test
+    void completedRequestIdentifiesAUserWhoSigned() {
+        assertThat(render(true))
+                .contains("Vous avez signé ce document")
+                .doesNotContain("Ce document a été entièrement signé");
+    }
+
+    @Test
+    void completedRequestUsesNeutralLabelForAUserWhoDidNotSign() {
+        assertThat(render(false))
+                .contains("Ce document a été entièrement signé")
+                .doesNotContain("Vous avez signé ce document");
+    }
+
+    @Test
+    void expiredRequestUsesExpirationLabelAndRefusalTools() {
+        assertThat(render(false, SignRequestStatus.expired))
+                .contains("Signature expirée")
+                .doesNotContain("Ce document a été entièrement signé", "downloadSignedDocument");
+    }
+
+    @Test
+    void expiredRequestHidesSpotAdditionEvenForManager() {
+        assertThat(render(false, SignRequestStatus.expired)).doesNotContain("id=\"es-id-add-spot-button\"");
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = SignRequestStatus.class, names = {"pending", "signed", "completed", "exported", "archived", "cleaned"})
+    void expiredParentUsesRefusalAppearanceRegardlessOfDocumentStatus(SignRequestStatus status) {
+        String expired = render(true, status, SignRequestStatus.expired);
+        String refused = render(true, status, SignRequestStatus.refused);
+        assertThat(expired).contains("Signature expirée", "text-danger-emphasis")
+                .doesNotContain("es-tools-completed-status", "text-success-emphasis", "es-tools-download", "pendingSignature", "es-id-signing-toolbar");
+        assertThat(expired.replace("Signature expirée", "Signature refusée")).isEqualTo(refused);
+    }
+
+    @Test
+    void expiredRequestOffersResumeAsAPrimaryToolbarAction() {
+        String html = render(false, SignRequestStatus.expired, SignRequestStatus.expired, true);
+        assertThat(html).contains("id=\"es-id-nav-tools-actions\"", "id=\"es-id-resume-signbook-button\"",
+                "btn btn-primary px-4 fw-bold", "Reprendre à une étape", "data-bs-target=\"#es-id-resume-signbook-modal\"");
+        assertThat(html).containsPattern("(?s)id=\"es-id-nav-tools-actions\"[^>]*>\\s*<button[^>]*id=\"es-id-resume-signbook-button\"");
+    }
+
+    @Test
+    void emailActionRespectsTheGlobalEnableFlag() {
+        assertThat(render(false)).contains("id=\"es-transmit-email-button\"");
+        assertThat(render(false, SignRequestStatus.completed, SignRequestStatus.completed, false, false))
+                .doesNotContain("id=\"es-transmit-email-button\"");
+    }
+
+    private String render(boolean currentUserAsSigned) {
+        return render(currentUserAsSigned, SignRequestStatus.completed);
+    }
+
+    private String render(boolean currentUserAsSigned, SignRequestStatus status) {
+        return render(currentUserAsSigned, status, status);
+    }
+
+    private String render(boolean currentUserAsSigned, SignRequestStatus status, SignRequestStatus parentStatus) {
+        return render(currentUserAsSigned, status, parentStatus, false);
+    }
+
+    private String render(boolean currentUserAsSigned, SignRequestStatus status, SignRequestStatus parentStatus, boolean resumeAllowed) {
+        return render(currentUserAsSigned, status, parentStatus, resumeAllowed, true);
+    }
+
+    private String render(boolean currentUserAsSigned, SignRequestStatus status, SignRequestStatus parentStatus, boolean resumeAllowed, boolean enableSendByEmail) {
+        ShowSignRequestDto.SignRequestLightDto signRequest = new ShowSignRequestDto.SignRequestLightDto();
+        signRequest.setId(42L);
+        signRequest.setStatus(status);
+
+        SignBookLightDto signBook = new SignBookLightDto();
+        signBook.setId(7L);
+        signBook.setStatus(parentStatus);
+        signBook.setEditable(false);
+
+        SignRequestFullDto signRequestFull = new SignRequestFullDto();
+        signRequestFull.setSignable(false);
+        signRequestFull.setEditable(false);
+        signRequestFull.setManager(status == SignRequestStatus.expired);
+        signRequestFull.setSpotAddAllowed(false);
+        signRequestFull.setNbSignRequests(1);
+        if (resumeAllowed) {
+            signRequestFull.setResumeSteps(List.of(new ResumeStepDto(1, "Visa", null)));
+        }
+
+        ShowSignRequestDto showSignRequest = new ShowSignRequestDto();
+        showSignRequest.setSignRequestLight(signRequest);
+        showSignRequest.setSignBookLight(signBook);
+        showSignRequest.setSignRequestFull(signRequestFull);
+        showSignRequest.setCurrentUserAsSigned(currentUserAsSigned);
+        showSignRequest.setToSignDocumentContentType("application/pdf");
+        showSignRequest.setUrlProfil("user");
+        showSignRequest.setWorkflow(new ShowSignRequestDto.WorkflowMetaDto());
+        showSignRequest.setSignRequestTabs(List.of());
+
+        ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
+        resolver.setPrefix("templates/");
+        resolver.setSuffix(".html");
+        SpringTemplateEngine engine = new SpringTemplateEngine();
+        engine.setTemplateResolver(resolver);
+        engine.addDialect(new SpringSecurityDialect());
+        ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
+        messages.setBasename("i18n/messages");
+        messages.setDefaultEncoding("UTF-8");
+        messages.setFallbackToSystemLocale(false);
+        engine.setTemplateEngineMessageSource(messages);
+
+        UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
+                "template-test", null, List.of(new SimpleGrantedAuthority("ROLE_USER")));
+        SecurityContextHolder.getContext().setAuthentication(authentication);
+        MockHttpServletRequest servletRequest = new MockHttpServletRequest(servletContext);
+        servletRequest.setUserPrincipal(authentication);
+        WebContext context = new WebContext(JakartaServletWebApplication.buildApplication(servletContext)
+                .buildExchange(servletRequest, new MockHttpServletResponse()), Locale.FRENCH);
+        context.setVariable(ThymeleafEvaluationContext.THYMELEAF_EVALUATION_CONTEXT_CONTEXT_VARIABLE_NAME,
+                new ThymeleafEvaluationContext(applicationContext, null));
+        User user = new User();
+        user.setUserType(UserType.ldap);
+        context.setVariable("user", user);
+        context.setVariable("showSignRequest", showSignRequest);
+        context.setVariable("signRequestLight", signRequest);
+        context.setVariable("signRequestFull", signRequestFull);
+        org.esupportail.esupsignature.config.GlobalProperties globalProperties = new org.esupportail.esupsignature.config.GlobalProperties();
+        globalProperties.setEnableSendByEmail(enableSendByEmail);
+        context.setVariable("globalProperties", org.esupportail.esupsignature.dto.ui.global.UiGlobalPropertiesDto.fromGlobalProperties(globalProperties));
+        return engine.process("user/signrequests/includes/tools", Set.of("tools"), context);
+    }
+}

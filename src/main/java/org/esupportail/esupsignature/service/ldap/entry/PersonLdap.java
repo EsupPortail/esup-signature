@@ -1,11 +1,22 @@
 package org.esupportail.esupsignature.service.ldap.entry;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import org.springframework.ldap.odm.annotations.Attribute;
 
 import javax.naming.Name;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public final class PersonLdap {
+
+    private final Map<String, List<String>> customAttributes = new HashMap<>();
+
+    @JsonIgnore
+    public Map<String, List<String>> getCustomAttributes() {
+        return customAttributes;
+    }
+
 
 	private Name dn;
 	private @Attribute(name = "uid") String uid;
@@ -48,7 +59,7 @@ public final class PersonLdap {
 	private @Attribute(name = "supannCodeINE") String supannCodeINE;
 	private @Attribute(name = "supannEtuId") String supannEtuId;
 	private @Attribute(name = "supannEtuEtape") String supannEtuEtape;
-	private @Attribute(name = "supannEtuAnnee") String supannEtuAnneeInscription;
+	private @Attribute(name = "supannEtuAnneeInscription") String supannEtuAnneeInscription;
 	private @Attribute(name = "supannEtuSecteurDisciplinaire") String supannEtuSecteurDisciplinaire;
 	private @Attribute(name = "supannEtuDiplome") String supannEtuDiplome;
 	private @Attribute(name = "supannEtuTypeDiplome") String supannEtuTypeDiplome;
@@ -61,6 +72,77 @@ public final class PersonLdap {
 	private @Attribute(name = "supannAutreMail") String supannAutreMail;
 	private @Attribute(name = "mailuserquota") Long mailuserquota;
 	private @Attribute(name = "title") String title;
+
+	@JsonIgnore
+	public Map<String, Object> getAttributes() {
+		Map<String, Object> attributes = new HashMap<>();
+		attributes.put("uid", uid);
+		attributes.put("cn", cn);
+		attributes.put("sn", sn);
+		attributes.put("givenName", givenName);
+		attributes.put("displayName", displayName);
+		attributes.put("schacDateOfBirth", schacDateOfBirth);
+		attributes.put("schacPlaceOfBirth", schacPlaceOfBirth);
+		attributes.put("mail", mail);
+		attributes.put("md5UserPassword", md5UserPassword);
+		attributes.put("cryptUserPassword", cryptUserPassword);
+		attributes.put("shaUserPassword", shaUserPassword);
+		attributes.put("eduPersonAffiliation", eduPersonAffiliation);
+		attributes.put("eduPersonPrimaryAffiliation", eduPersonPrimaryAffiliation);
+		attributes.put("eduPersonPrincipalName", eduPersonPrincipalName);
+		attributes.put("mailDrop", mailDrop);
+		attributes.put("mailHost", mailHost);
+		attributes.put("sambaSID", sambaSID);
+		attributes.put("sambaPrimaryGroupSID", sambaPrimaryGroupSID);
+		attributes.put("sambaPwdLastSet", sambaPwdLastSet);
+		attributes.put("sambaLMPassword", sambaLMPassword);
+		attributes.put("sambaNTPassword", sambaNTPassword);
+		attributes.put("sambaAcctFlags", sambaAcctFlags);
+		attributes.put("homeDirectory", homeDirectory);
+		attributes.put("uidNumber", uidNumber);
+		attributes.put("gidNumber", gidNumber);
+		attributes.put("postalAddress", postalAddress);
+		attributes.put("facsimileTelephoneNumber", facsimileTelephoneNumber);
+		attributes.put("telephoneNumber", telephoneNumber);
+		attributes.put("supannCivilite", supannCivilite);
+		attributes.put("supannListeRouge", supannListeRouge);
+		attributes.put("supannEtablissement", supannEtablissement);
+		attributes.put("supannEntiteAffectation", supannEntiteAffectation);
+		attributes.put("supannEntiteAffectationPrincipale", supannEntiteAffectationPrincipale);
+		attributes.put("supannEmpId", supannEmpId);
+		attributes.put("supannEmpCorps", supannEmpCorps);
+		attributes.put("supannActivite", supannActivite);
+		attributes.put("supannAutreTelephone", supannAutreTelephone);
+		attributes.put("supannCodeINE", supannCodeINE);
+		attributes.put("supannEtuId", supannEtuId);
+		attributes.put("supannEtuEtape", supannEtuEtape);
+		attributes.put("supannEtuAnneeInscription", supannEtuAnneeInscription);
+		attributes.put("supannEtuSecteurDisciplinaire", supannEtuSecteurDisciplinaire);
+		attributes.put("supannEtuDiplome", supannEtuDiplome);
+		attributes.put("supannEtuTypeDiplome", supannEtuTypeDiplome);
+		attributes.put("supannEtuCursusAnnee", supannEtuCursusAnnee);
+		attributes.put("supannParrainDN", supannParrainDN);
+		attributes.put("supannMailPerso", supannMailPerso);
+		attributes.put("supannAliasLogin", supannAliasLogin);
+		attributes.put("supannRefId", supannRefId);
+		attributes.put("supannRoleGenerique", supannRoleGenerique);
+		attributes.put("supannAutreMail", supannAutreMail);
+		attributes.put("mailuserquota", mailuserquota);
+		attributes.put("title", title);
+        for (Map.Entry<String, List<String>> entry : customAttributes.entrySet()) {
+            if (!attributes.containsKey(entry.getKey())) {
+                List<String> values = entry.getValue();
+                if (values == null || values.isEmpty()) {
+                    attributes.put(entry.getKey(), "");
+                } else if (values.size() == 1) {
+                    attributes.put(entry.getKey(), values.get(0));
+                } else {
+                    attributes.put(entry.getKey(), values);
+                }
+            }
+        }
+		return attributes;
+	}
 
 	public String getUid() {
 		return uid;

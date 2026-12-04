@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+    <th:block th:fragment="rows(signBook, documentStatus, containerId)" th:if="${signBook.signRequests != null &amp;&amp; !signBook.signRequests.isEmpty()}" th:with="signRequest=${signBook.signRequests[0]},multiple=${signBook.signRequestCount &gt; 1 || signBook.signRequests.size() &gt; 1},nested=${signBook.signRequests.size() &gt; 1},rowId=${containerId + '-row_' + signBook.id},dropdownId=${'es-id-home-comment-' + signBook.id},documentName=${signBook.listTitle + ' ' + signBook.subject + ' ' + signBook.workflowName + ' ' + #strings.listJoin(signBook.signRequests.![title], ' ')}">
+        <tr style="font-size: clamp(0.875rem, 1.2vw, 1rem);" th:attr="data-es-sign-book-id=${signBook.id},data-document-row='primary',data-status=${documentStatus},data-document-name=${documentName},data-href=${'/user/signrequests/' + signBook.primarySignRequestId},data-bs-toggle=${nested ? 'collapse' : null},data-bs-target=${nested ? '#' + rowId : null}" th:class="${nested ? '' : 'es-clickable-row'}" th:title="${signBook.description}">
+            <td th:style="${signRequest.viewedByCurrentUser} ? '' : 'border-left: 2px solid currentColor !important;'">
+                <div class="d-flex flex-row align-items-center justify-content-between gap-1" th:id="'es-id-home-document-tools-' + ${signBook.id}">
+                    <i class="fi fi-rr-clip" th:classappend="${signBook.hasAttachments} ? '' : 'text-transparent'" th:title="#{home.documents.hasAttachments}">
+                    </i>
+                    <button tabindex="-1" class="badge es-bg-postit rounded-pill bg-success-subtle text-success-emphasis d-inline-flex align-items-center gap-1 border-0 opacity-0" th:if="${signBook.postits.isEmpty()}" type="button">
+                        <i class="fi fi-rr-comments small d-inline-flex lh-1" aria-hidden="true"></i>
+                        <span>0</span>
+                    </button>
+                    <button tabindex="-1" class="badge es-bg-postit rounded-pill bg-success-subtle text-success-emphasis d-inline-flex align-items-center gap-1 border-0 home-postit-toggle" data-bs-toggle="dropdown" data-es-stop-propagation="true" th:id="${dropdownId}" th:title="#{home.documents.showPostits}" th:unless="${signBook.postits.isEmpty()}" type="button">
+                        <i class="fi fi-rr-comments small d-inline-flex lh-1" aria-hidden="true"></i>
+                        <span th:text="${signBook.postits.size()}"></span>
+                    </button>
+                    <ul class="dropdown-menu es-comment-preview shadow border-0 rounded-3 p-2" data-es-stop-propagation="true" th:aria-labelledby="${dropdownId}">
+                        <li class="dropdown-item-text px-2 py-2" data-es-stop-propagation="true" th:if="${!#strings.isEmpty(signBook.description)}">
+                            <p class="es-comment-preview-text small text-secondary mb-0" th:text="${signBook.description}"></p>
+                        </li>
+                        <li class="dropdown-item-text px-2 py-2" data-es-stop-propagation="true" th:each="postit : ${signBook.postits}">
+                            <strong class="d-block small text-success mb-1" th:if="${!#strings.isEmpty(postit.author)}" th:text="${postit.author}"></strong>
+                            <p class="es-comment-preview-text small text-body mb-0" th:text="${postit.text}"></p>
+                        </li>
+                    </ul>
+                </div>
+            </td>
+            <td class="text-break d-none d-md-table-cell">
+                <i class="fi" th:classappend="${multiple ? 'fi-rr-folder-open' : 'fi-rr-file'}">
+                </i>
+            </td>
+            <td class="text-break es-home-document-name-column" th:classappend="${signRequest.viewedByCurrentUser} ? '' : 'fw-bold'">
+                <span th:text="${multiple ? signBook.listTitle : signBook.subject}">
+                </span>
+                <i class="fi fi-rr-angle-small-down" th:if="${multiple &amp;&amp; nested}">
+                </i>
+            </td>
+            <td class="text-break d-none es-home-document-circuit-column" data-home-circuit-column="" th:classappend="${signRequest.viewedByCurrentUser} ? '' : 'fw-bold'" th:text="${signBook.workflowName}">
+            </td>
+            <td class="text-break es-home-document-sign-type-column">
+                <span class="d-inline-flex align-items-center gap-2" th:if="${signBook.signType != null}" th:switch="${signBook.signType}">
+                    <i th:case="'signature'" class="fi fi-rr-signature" aria-hidden="true"></i>
+                    <i th:case="'visa'" class="fi fi-rr-stamp" aria-hidden="true"></i>
+                    <i th:case="'hiddenVisa'" class="fi fi-rr-assessment" aria-hidden="true"></i>
+                    <span th:text="#{'signbook.signtype.' + ${signBook.signType}}"></span>
+                </span>
+            </td>
+            <td class="text-break es-home-document-creator-column d-none d-md-table-cell" th:classappend="${signRequest.viewedByCurrentUser} ? '' : 'fw-bold'" th:text="${signBook.createBy}">
+            </td>
+            <td class="text-break text-nowrap d-none d-md-table-cell" th:classappend="${signRequest.viewedByCurrentUser} ? '' : 'fw-bold'" th:text="${signBook.createDateLabel}">
+            </td>
+            <td class="text-end ps-1 ps-md-3">
+                <a class="btn btn-sm es-btn-transparent text-primary" th:href="${'/user/signbooks/' + signBook.id}" th:title="#{home.documents.open(${signBook.listTitle})}" th:aria-label="#{home.documents.open(${signBook.listTitle})}">
+                    <i class="fi fi-rr-overview" aria-hidden="true">
+                    </i>
+                </a>
+            </td>
+        </tr>
+        <tr th:attr="data-document-row='secondary',data-status=${documentStatus},data-document-name=${documentName}" th:if="${nested}" th:title="${signBook.description}">
+            <td class="p-0 border-0" colspan="6" data-home-secondary-cell="">
+                <div class="collapse" th:id="${rowId}">
+                    <table class="table table-sm table-hover mb-0">
+                        <tr class="es-clickable-row" style="font-size: clamp(0.875rem, 1.2vw, 1rem);" th:attr="data-es-sign-request-id=${child.id},data-href=${'/user/signrequests/' + child.id}" th:each="child : ${signBook.signRequests}">
+                            <td style="width: 40px;">
+                                <i class="fi fi-rr-file">
+                                </i>
+                            </td>
+                            <td class="es-home-document-child-title" th:text="${child.title}">
+                            </td>
+                            <td style="width: 100px;">
+                                <span th:replace="~{fragments/signbooks/status :: badge(${child.status == 'pending' || child.status == 'refused' || child.status == 'expired' ? child.status : 'completed'}, ${null}, '')}">
+                                </span>
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+            </td>
+        </tr>
+    </th:block>
+</html>

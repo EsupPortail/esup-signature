@@ -7,14 +7,6 @@
   margin-right: 5px;
   background-size: cover!important;
 }
-.small_flag_sig {
-   display: inline-block;
-   width: 24px;
-   height : 18px;
-   border: 1px solid #ececec;
-   background-size: cover!important;
-}
-
 .flag {
   display: block;
   width: 64px;

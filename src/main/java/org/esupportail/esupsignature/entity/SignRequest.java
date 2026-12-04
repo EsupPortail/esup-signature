@@ -23,6 +23,8 @@ import java.util.stream.Collectors;
 
 })
 public class SignRequest {
+
+    public static final int CURRENT_BUSINESS_LOG_VERSION = 2;
 	
 	@Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "hibernate_sequence")
@@ -32,7 +34,13 @@ public class SignRequest {
 	@Column(unique=true)
 	private String token;
 
-	private String title;
+    private String title;
+
+    /**
+     * Null for requests created before structured business logging was introduced.
+     * Those requests deliberately keep using the legacy logging path.
+     */
+    private Integer businessLogVersion;
 	
     @DateTimeFormat(pattern = "dd/MM/yyyy HH:mm")
     private Date createDate;
@@ -141,6 +149,19 @@ public class SignRequest {
         this.title = title;
     }
 
+    public Integer getBusinessLogVersion() {
+        return businessLogVersion;
+    }
+
+    public void setBusinessLogVersion(Integer businessLogVersion) {
+        this.businessLogVersion = businessLogVersion;
+    }
+
+    @Transient
+    public boolean usesStructuredBusinessLog() {
+        return businessLogVersion != null && businessLogVersion >= CURRENT_BUSINESS_LOG_VERSION;
+    }
+
     public Date getCreateDate() {
         return createDate;
     }
@@ -227,6 +248,10 @@ public class SignRequest {
 
     public SignRequestStatus getStatus() {
         return status;
+    }
+
+    public boolean hasExpired() {
+        return status == SignRequestStatus.expired || (parentSignBook != null && parentSignBook.hasExpired());
     }
 
     public void setStatus(SignRequestStatus status) {

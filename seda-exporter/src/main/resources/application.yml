@@ -1,0 +1,11 @@
+server:
+    port: 8081
+
+spring:
+    servlet:
+        multipart:
+            max-file-size: ${SEDA_EXPORTER_MAX_FILE_SIZE:1GB}
+            max-request-size: ${SEDA_EXPORTER_MAX_REQUEST_SIZE:1GB}
+
+seda-exporter:
+    api-key: ${SEDA_EXPORTER_API_KEY:secret}

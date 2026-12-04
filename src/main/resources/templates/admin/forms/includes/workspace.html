@@ -1,117 +1,117 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" lang="fr">
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
 <!--/*@thymesVar id="signRequestParams" type="org.esupportail.esupsignature.entity.SignRequestParams"*/-->
 <!--/*@thymesVar id="spots" type="java.util.List<org.esupportail.esupsignature.entity.SignRequestParams>"*/-->
 <!--/*@thymesVar id="form" type="java.util.List<org.esupportail.esupsignature.entity.Form>"*/-->
-<div th:fragment="workspace" id="workspace" tabindex="1" class="alert rounded-bottom-0 light pt-2 border-0 justify-content-center es-workspace-pdf h-100" style="overflow-y: auto;">
-    <form id="signForm" th:action="''" th:if="${workflow != null}">
-        <input id="checkDataSubmit" type="submit" style="display: none;"/>
-        <div tabindex="0" id="pdf" class="mx-auto" style="position: relative !important;"></div>
+<div id="es-id-workspace-pdf" th:fragment="workspace" tabindex="1" class="border rounded-3 bg-body p-2 justify-content-center es-workspace-pdf h-100 overflow-auto">
+    <form id="es-id-sign-form" th:action="''" th:if="${workflow != null}">
+        <input id="es-id-check-data-submit" type="submit" style="display: none;"/>
+        <div id="es-id-pdf" tabindex="0" class="mx-auto" style="position: relative !important;"></div>
     </form>
 
-    <div id="crossTools_x" class="badge bg-light position-absolute cross-tools d-none">
-        <div id="defaultTools_x" class="">
-            <button type="button" id="signDrop_x"
+    <div id="es-id-cross-tools_x" class="badge bg-light position-absolute es-cross-tools d-none">
+        <div id="es-id-default-tools_x" class="">
+            <button id="es-id-sign-drop_x" type="button"
                     title="Supprimer la signature"
                     class="btn btn-sm btn-light"
                     style="z-index: 3;">
                 <i class="fi fi-rr-trash"></i>
             </button>
-            <button type="button" id="textReduce_x"
+            <button id="es-id-text-reduce_x" type="button"
                     title="Agrandir le text"
                     class="btn btn-sm btn-light"
                     style="z-index: 3; display: none">
                 <b style="font-size: 11px;">A</b>
             </button>
-            <button type="button" id="textGrow_x"
+            <button id="es-id-text-grow_x" type="button"
                     title="Reduire le text"
                     class="btn btn-sm btn-light"
                     style="z-index: 3; display: none">
                 <b style="font-size: 15px;">A</b>
             </button>
-            <button type="button" id="signUndo_x"
+            <button id="es-id-sign-undo_x" type="button"
                     class="btn btn-sm btn-light d-none"
                     style="z-index: 3;">
                 <i class="fi fi-rr-refresh"></i>
             </button>
-            <button type="button" id="signPrevImage_x"
-                    title="Signature précédente"
+            <button id="es-id-sign-prev-image_x" type="button"
+                    th:title="#{userSettings.previousSignature}"
                     class="btn btn-sm btn-light"
                     style="z-index: 3;">
                 <i class="fi fi-rr-left"></i>
             </button>
-            <button type="button" id="signNextImage_x"
-                    title="Signature suivante"
+            <button id="es-id-sign-next-image_x" type="button"
+                    th:title="#{userSettings.nextSignature}"
                     class="btn btn-sm btn-light"
                     style="z-index: 3;">
                 <i class="fi fi-rr-right"></i>
             </button>
-            <button type="button" id="displayMoreTools_x"
+            <button id="es-id-display-more-tools_x" type="button"
                     title="Plus d'outils"
                     class="btn btn-sm btn-light"
                     style="z-index: 3;">
                 <i class="fi fi-rr-menu-dots-vertical"></i>
             </button>
         </div>
-        <div id="extraTools_x" class="alert p-2 opacity-100 bg-light border-secondary-subtle extra-tools d-flex flex-column d-none text-start gap-1" onclick="event.stopPropagation();">
-            <input id="signColorPicker_x" value="#000000" class="d-none"/>
-            <button type="button" id="extraType_x"
+        <div id="es-id-extra-tools_x" class="alert p-2 opacity-100 bg-light border-secondary-subtle es-extra-tools d-flex flex-column d-none text-start gap-1" onclick="event.stopPropagation();">
+            <input id="es-id-sign-color-picker_x" value="#000000" class="d-none"/>
+            <button id="es-id-extra-type_x" type="button"
                     title="Afficher/Masquer le type de signature"
                     class="btn btn-sm btn-light text-start"
                     style="z-index: 3;">
                 <i class="fi fi-rr-shield-plus"></i> Type de signature
             </button>
-            <button type="button" id="extraName_x"
+            <button id="es-id-extra-name_x" type="button"
                     title="Afficher/Masquer le nom"
                     class="btn btn-sm btn-light text-start"
                     style="z-index: 3;">
                 <i class="fi fi-rr-user"></i> Prenom et nom
             </button>
-            <button type="button" id="extraDate_x"
+            <button id="es-id-extra-date_x" type="button"
                     title="Afficher/Masquer la date"
                     class="btn btn-sm btn-light text-start"
                     style="z-index: 3;">
                 <i class="fi fi-rr-clock"></i> Date de signature
             </button>
-            <button type="button" id="extraText_x"
+            <button id="es-id-extra-text_x" type="button"
                     title="Ajouter/Masquer un texte libre"
                     class="btn btn-sm btn-light text-start"
                     style="z-index: 3;">
                 <i class="fi fi-rr-text"></i> Texte libre
             </button>
             <hr style="margin: 1px;">
-            <button type="button" id="signExtraOnTop_x"
-                    title="Placer le texte en haut"
+            <button id="es-id-sign-extra-on-top_x" type="button"
+                    th:title="#{userSettings.placeTextTop}"
                     class="btn btn-sm btn-light text-start"
                     disabled
                     style="z-index: 3;">
-                <i class="fi fi-rr-arrow-to-top"></i> <span>Texte en haut</span>
+                <i class="fi fi-rr-arrow-to-top"></i> <span th:text="#{userSettings.textTop}"></span>
             </button>
-            <button type="button" id="signExtraRight_x"
-                    title="Placer le texte à droite"
+            <button id="es-id-sign-extra-right_x" type="button"
+                    th:title="#{userSettings.placeTextRight}"
                     class="btn btn-sm btn-light text-start"
                     disabled
                     style="z-index: 3;">
-                <i class="fi fi-rr-arrow-to-right"></i> <span>Texte à droite</span>
+                <i class="fi fi-rr-arrow-to-right"></i> <span th:text="#{userSettings.textRight}"></span>
             </button>
         </div>
     </div>
-    <div id="spot-modal" data-bs-focus="false" class="modal text-black">
-        <div class="modal-dialog">
+    <div id="es-id-spot-modal" class="modal text-black es-modal-form">
+        <div class="modal-dialog modal-xl">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h4>Valider l'ajout de l'emplacement</h4>
+                    <h4 class="modal-title h4">Valider l'ajout de l'emplacement</h4>
                 </div>
                 <div class="modal-body">
-                    <form id="spot-form">
-                        <input id="submit-spot" name="submitPostit" type="submit" class="d-none"/>
-                        <input id="spotPosX" name="commentPosX" type="hidden"/>
-                        <input id="spotPosY" name="commentPosY" type="hidden"/>
-                        <input id="spotPageNumber" name="commentPageNumber" type="hidden"/>
-                        <div id="divSpotStepNumber" class="form-group mb-3" th:if="${workflow.workflowSteps.size() > 1}">
-                            <label for="spotStepNumber">Choisir l’étape concernée</label>
+                    <form id="es-id-spot-form">
+                        <input id="es-id-submit-spot" name="submitPostit" type="submit" class="d-none"/>
+                        <input id="es-id-spot-pos-x" name="commentPosX" type="hidden"/>
+                        <input id="es-id-spot-pos-y" name="commentPosY" type="hidden"/>
+                        <input id="es-id-spot-page-number" name="commentPageNumber" type="hidden"/>
+                        <div id="es-id-div-spot-step-number" class="form-group mb-3" th:if="${workflow.workflowSteps.size() > 1}">
+                            <label for="es-id-spot-step-number">Choisir l’étape concernée</label>
                             <br/>
-                            <select id="spotStepNumber" name="spotStepNumber" class="slim-select-simple">
+                            <select id="es-id-spot-step-number" name="spotStepNumber" class="es-slim-select-simple">
                                 <option data-placeholder="true" value="">Choisir une étape</option>
                                 <th:block th:each="step, iterator : ${workflow.workflowSteps}">
                                     <option th:if="${step.signType != T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa}"
@@ -122,12 +122,10 @@
                                 </th:block>
                             </select>
                         </div>
-                        <input type="hidden" id="spotStepNumberHidden" name="spotStepNumber" value="1" th:unless="${workflow.workflowSteps.size() > 1}" th:attr="data-es-multi-sign=${workflow.workflowSteps[0].multiSign}">
-                        <input id="spotComment" name="comment" type="hidden">
-                        <button id="hideSpotButton" type="button" class="btn btn-sm btn-secondary float-start" data-bs-dismiss="modal">
-                            Annuler
-                        </button>
-                        <button id="save-spot-button" th:data-es-signrequest-id="${form.id}" type="button" class="btn btn-sm btn-success float-end">
+                        <input id="es-id-spot-step-number-hidden" type="hidden" name="spotStepNumber" value="1" th:unless="${workflow.workflowSteps.size() > 1}" th:attr="data-es-multi-sign=${workflow.workflowSteps[0].multiSign}">
+                        <input id="es-id-spot-comment" name="comment" type="hidden">
+                        <button id="es-id-hide-spot-button" type="button" class="btn btn-sm btn-secondary float-start" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
+                        <button id="es-id-save-spot-button" th:data-es-signrequest-id="${form.id}" type="button" class="btn btn-sm btn-success float-end">
                             <i class="fi fi-rr-disk"></i> Enregistrer
                         </button>
                     </form>

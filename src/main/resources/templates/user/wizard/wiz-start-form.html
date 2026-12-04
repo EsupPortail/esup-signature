@@ -1,43 +1,60 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <!--/*@thymesVar id="form" type="org.esupportail.esupsignature.dto.page.user.wiz.StartFormViewDto"*/-->
 <!--/*@thymesVar id="workflow" type="org.esupportail.esupsignature.dto.page.user.wiz.WorkflowViewDto"*/-->
 <div th:if="${form.messageToDisplay != null}" class="toast toast-xl bg-white show" role="alert" aria-live="assertive" aria-atomic="true" data-bs-delay="999999999" style="z-index: 3;">
     <div class="toast-body toast-body-news">
-        <button type="button" class="btn-close" title="Fermer float-end" data-bs-dismiss="toast" aria-label="Close"></button>
-        <h4 class="me-auto text-dark">Aide</h4>
+        <button type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="toast" th:aria-label="#{common.action.close}"></button>
+        <h4 class="me-auto text-dark" th:text="#{common.label.help}"></h4>
         <h5 th:utext="${form.messageToDisplay}"></h5>
     </div>
     <div class="toast-footer">
-        <button th:if="${form}" th:id="'markHelpAsReadButton_' + ${form.id}" class="btn btn-success me-2 mb-2 float-end" data-bs-dismiss="toast" aria-label="Close">
+        <button th:if="${form}" th:id="'markHelpAsReadButton_' + ${form.id}" class="btn btn-success me-2 mb-2 float-end" data-bs-dismiss="toast" th:aria-label="#{common.action.close}">
             <i class="fi fi-rr-eye-crossed"></i>
-            Marquer comme lu
+            <span th:text="#{message.markAsRead}"></span>
         </button>
     </div>
 </div>
 <div class="modal-header">
-    <h3 class="modal-title" th:text="'Formulaire : ' + ${form.title}"></h3>
-    <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal"
-            aria-label="Close">
+    <h3 class="modal-title" th:text="#{wizard.formTitle(${form.title})}"></h3>
+    <button type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal"
+            th:aria-label="#{common.action.close}">
     </button>
 </div>
+<div class="px-3 pt-3 pb-2 flex-shrink-0">
+    <div id="es-id-wiz-start-form-progress" class="es-steps-horizontal-v2 es-steps-horizontal-v2--progress es-wizard-progress w-100 d-flex justify-content-center" th:aria-label="#{wizard.progressLabel}">
+        <div id="es-id-wiz-start-form-step-1" class="es-step-horizontal-v2 d-flex gap-1 align-items-center active" aria-current="step">
+            <div class="es-step-horizontal-v2-icon"><i class="fi fi-rr-document" aria-hidden="true"></i></div>
+            <div class="es-step-horizontal-v2-content"><span class="text-xs font-bold" th:text="#{wizard.form.configuration}"></span></div>
+        </div>
+        <div id="es-id-wiz-start-form-step-2" class="es-step-horizontal-v2 d-flex gap-1 align-items-center disabled">
+            <div class="es-step-horizontal-v2-icon"><i class="fi fi-rr-check" aria-hidden="true"></i></div>
+            <div class="es-step-horizontal-v2-content"><span class="text-xs font-bold" th:text="#{wizard.step.validation}"></span></div>
+        </div>
+    </div>
+</div>
 <div class="modal-body">
-    <form id="send-form">
+    <form id="es-id-send-form">
         <div th:if="${!form.workflow.namingTemplateDefined}">
-            <label for="title" class="form-label fw-semibold">Titre (facultatif)</label>
-            <input type="text" id="title" name="title" class="form-control" placeholder="Saisir le titre du formulaire">
+            <label for="es-id-title" class="form-label fw-semibold" th:text="#{fastSign.optionalTitle}"></label>
+            <input id="es-id-title" type="text" name="title" class="form-control" th:placeholder="#{wizard.formTitlePlaceholder}">
             <br>
         </div>
-        <input type="submit" id="send-form-submit" class="d-none">
-        <th:block th:replace="~{user/wizard/includes/workflow-steps :: workflow-steps(${form.workflow}, 'step-form')}"></th:block>
+        <div id="es-id-form-document-upload" class="mb-3" th:if="${form.requireDocumentUpload == true}">
+            <label for="es-id-form-document" class="form-label fw-semibold" th:text="#{wizard.form.document}"></label>
+            <input id="es-id-form-document" name="multipartFile" type="file" class="form-control" accept="application/pdf,.pdf" required>
+            <p class="form-text" th:text="#{wizard.form.document.help}"></p>
+        </div>
+        <input id="es-id-send-form-submit" type="submit" class="d-none">
+        <th:block th:replace="~{user/wizard/includes/workflow-steps :: workflow-steps(${form.workflow}, 'es-id-wiz-form-step')}"></th:block>
     </form>
 </div>
 <div class="modal-footer">
-    <button id="fast-form-close" type="button" class="btn btn-secondary float-start" data-bs-dismiss="modal">Annuler</button>
-    <button id="send-form-button" th:data-es-form-id="${form.id}" type="button" class="btn btn-success send-form-button" autofocus>
-        <div class="send-form-spinner spinner-border d-none" style="width: 1rem; height: 1rem;">
+    <button id="es-id-fast-form-close" type="button" class="btn btn-secondary float-start" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
+    <button id="es-id-send-form-button" th:data-es-form-id="${form.id}" type="button" class="btn btn-success send-form-button" autofocus>
+        <div class="send-form-spinner es-spinner es-spinner-sm d-none" aria-hidden="true">
         </div>
-        Valider
+        <span th:text="#{common.action.validate}"></span>
     </button>
 </div>
 </html>

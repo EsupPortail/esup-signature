@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="toolbar(editorId)" th:id="${editorId + '-toolbar'}" class="es-rich-text-toolbar d-flex flex-wrap align-items-center gap-1 border rounded-top bg-body p-2" role="toolbar" th:aria-label="#{richText.toolbar}" hidden
+    th:data-editor="#{richText.editor}"
+    th:data-link-prompt="#{richText.linkPrompt}"
+    th:data-image-prompt="#{richText.imagePrompt}"
+    th:data-video-prompt="#{richText.videoPrompt}"
+    th:data-invalid-url="#{richText.invalidUrl}"
+    th:data-rows-prompt="#{richText.rowsPrompt}"
+    th:data-cols-prompt="#{richText.colsPrompt}"
+    th:data-required="#{richText.required}"
+    th:data-load-error="#{richText.loadError}">
+    <div th:id="${editorId + '-history-group'}" class="d-flex align-items-center gap-1 border-end pe-2 me-1">
+        <button type="button" class="btn btn-light btn-sm d-inline-flex align-items-center justify-content-center p-2 lh-1" data-command="undo" th:aria-label="#{richText.undo}">
+            <i class="fi fi-rr-undo-alt" aria-hidden="true"></i>
+        </button>
+        <th:block th:replace="~{fragments/widgets/rich-text-editor :: iconButton('redo', 'redo-alt')}"></th:block>
+    </div>
+    <div th:id="${editorId + '-structure-group'}" class="d-flex align-items-center gap-1 border-end pe-2 me-1">
+        <div th:id="${editorId + '-style-menu'}" class="dropdown">
+            <button th:id="${editorId + '-style-toggle'}" type="button" class="btn btn-light btn-sm dropdown-toggle d-inline-flex align-items-center gap-1 p-2 lh-1" data-bs-toggle="dropdown" aria-expanded="false" th:title="#{richText.style}" th:aria-label="#{richText.style}"><i class="fi fi-rr-heading" aria-hidden="true"></i></button>
+            <ul class="dropdown-menu shadow-sm" th:aria-labelledby="${editorId + '-style-toggle'}">
+                <li><button type="button" class="dropdown-item" data-command="style" data-value="paragraph" th:text="#{richText.paragraph}"></button></li>
+                <li><button type="button" class="dropdown-item" data-command="style" data-value="heading1" th:text="#{richText.heading1}"></button></li>
+                <li><button type="button" class="dropdown-item" data-command="style" data-value="heading2" th:text="#{richText.heading2}"></button></li>
+                <li><button type="button" class="dropdown-item" data-command="style" data-value="heading3" th:text="#{richText.heading3}"></button></li>
+                <li><button type="button" class="dropdown-item" data-command="style" data-value="heading4" th:text="#{richText.heading4}"></button></li>
+                <li><button type="button" class="dropdown-item" data-command="style" data-value="heading5" th:text="#{richText.heading5}"></button></li>
+                <li><button type="button" class="dropdown-item" data-command="style" data-value="heading6" th:text="#{richText.heading6}"></button></li>
+                <li><button type="button" class="dropdown-item" data-command="style" data-value="blockquote" th:text="#{richText.blockquote}"></button></li>
+                <li><button type="button" class="dropdown-item" data-command="style" data-value="codeBlock" th:text="#{richText.codeBlock}"></button></li>
+            </ul>
+        </div>
+        <div th:id="${editorId + '-lists-menu'}" class="dropdown">
+            <button th:id="${editorId + '-lists-toggle'}" type="button" class="btn btn-light btn-sm dropdown-toggle d-inline-flex align-items-center gap-1 p-2 lh-1" data-bs-toggle="dropdown" aria-expanded="false" th:title="#{richText.lists}" th:aria-label="#{richText.lists}"><i class="fi fi-rr-list" aria-hidden="true"></i></button>
+            <ul class="dropdown-menu shadow-sm" th:aria-labelledby="${editorId + '-lists-toggle'}">
+                <li><button type="button" class="dropdown-item" data-command="bulletList" data-value="" th:text="#{richText.bulletList}"></button></li>
+                <li><button type="button" class="dropdown-item" data-command="orderedList" data-value="" th:text="#{richText.orderedList}"></button></li>
+                <li><button type="button" class="dropdown-item" data-command="indent" data-value="" th:text="#{richText.indent}"></button></li>
+                <li><button type="button" class="dropdown-item" data-command="outdent" data-value="" th:text="#{richText.outdent}"></button></li>
+            </ul>
+        </div>
+    </div>
+    <div th:id="${editorId + '-format-group'}" class="d-flex align-items-center gap-1 border-end pe-2 me-1">
+        <th:block th:replace="~{fragments/widgets/rich-text-editor :: iconButton('bold', 'bold')}"></th:block>
+        <th:block th:replace="~{fragments/widgets/rich-text-editor :: iconButton('italic', 'italic')}"></th:block>
+        <th:block th:replace="~{fragments/widgets/rich-text-editor :: iconButton('underline', 'underline')}"></th:block>
+        <th:block th:replace="~{fragments/widgets/rich-text-editor :: iconButton('clear', 'eraser')}"></th:block>
+    </div>
+    <div th:id="${editorId + '-appearance-group'}" class="d-flex align-items-center gap-1 border-end pe-2 me-1">
+        <div th:id="${editorId + '-alignment-menu'}" class="dropdown">
+            <button th:id="${editorId + '-alignment-toggle'}" type="button" class="btn btn-light btn-sm dropdown-toggle d-inline-flex align-items-center gap-1 p-2 lh-1" data-bs-toggle="dropdown" aria-expanded="false" th:title="#{richText.alignment}" th:aria-label="#{richText.alignment}"><i class="fi fi-rr-align-left" aria-hidden="true"></i></button>
+            <ul class="dropdown-menu shadow-sm" th:aria-labelledby="${editorId + '-alignment-toggle'}">
+                <li><button type="button" class="dropdown-item" data-command="left" data-value="" th:text="#{richText.left}"></button></li>
+                <li><button type="button" class="dropdown-item" data-command="center" data-value="" th:text="#{richText.center}"></button></li>
+                <li><button type="button" class="dropdown-item" data-command="right" data-value="" th:text="#{richText.right}"></button></li>
+                <li><button type="button" class="dropdown-item" data-command="justify" data-value="" th:text="#{richText.justify}"></button></li>
+            </ul>
+        </div>
+        <div th:id="${editorId + '-colors-menu'}" class="dropdown">
+            <button th:id="${editorId + '-colors-toggle'}" type="button" class="btn btn-light btn-sm dropdown-toggle d-inline-flex align-items-center gap-1 p-2 lh-1" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" th:title="#{richText.colors}" th:aria-label="#{richText.colors}"><i class="fi fi-rr-palette" aria-hidden="true"></i></button>
+            <ul class="dropdown-menu shadow-sm" th:aria-labelledby="${editorId + '-colors-toggle'}">
+            <li class="px-3 py-1"><label class="d-flex align-items-center justify-content-between gap-3 text-nowrap"><span th:text="#{richText.color}"></span><input type="color" class="form-control form-control-color" value="#000000" data-command="color" th:aria-label="#{richText.color}"></label></li>
+            <li class="px-3 py-1"><label class="d-flex align-items-center justify-content-between gap-3 text-nowrap"><span th:text="#{richText.backgroundColor}"></span><input type="color" class="form-control form-control-color" value="#ffffff" data-command="backgroundColor" th:aria-label="#{richText.backgroundColor}"></label></li>
+            </ul>
+        </div>
+    </div>
+    <div th:id="${editorId + '-insert-group'}" class="d-flex align-items-center gap-1 border-end pe-2 me-1">
+        <div th:id="${editorId + '-links-menu'}" class="dropdown">
+            <button th:id="${editorId + '-links-toggle'}" type="button" class="btn btn-light btn-sm dropdown-toggle d-inline-flex align-items-center gap-1 p-2 lh-1" data-bs-toggle="dropdown" aria-expanded="false" th:title="#{richText.link}" th:aria-label="#{richText.link}"><i class="fi fi-rr-link" aria-hidden="true"></i></button>
+            <ul class="dropdown-menu shadow-sm" th:aria-labelledby="${editorId + '-links-toggle'}">
+                <li><button type="button" class="dropdown-item" data-command="link" data-value="" th:text="#{richText.link}"></button></li>
+                <li><button type="button" class="dropdown-item" data-command="unlink" data-value="" th:text="#{richText.unlink}"></button></li>
+            </ul>
+        </div>
+        <div th:id="${editorId + '-insert-menu'}" class="dropdown">
+            <button th:id="${editorId + '-insert-toggle'}" type="button" class="btn btn-light btn-sm dropdown-toggle d-inline-flex align-items-center gap-1 p-2 lh-1" data-bs-toggle="dropdown" aria-expanded="false" th:title="#{richText.insert}" th:aria-label="#{richText.insert}"><i class="fi fi-rr-picture" aria-hidden="true"></i></button>
+            <ul class="dropdown-menu shadow-sm" th:aria-labelledby="${editorId + '-insert-toggle'}">
+                <li><button type="button" class="dropdown-item" data-command="image" data-value="" th:text="#{richText.image}"></button></li>
+                <li><button type="button" class="dropdown-item" data-command="imageFile" data-value="" th:text="#{richText.imageFile}"></button></li>
+                <li><button type="button" class="dropdown-item" data-command="video" data-value="" th:text="#{richText.video}"></button></li>
+            </ul>
+        </div>
+    </div>
+    <div th:id="${editorId + '-table-menu'}" class="dropdown">
+        <button th:id="${editorId + '-table-toggle'}" type="button" class="btn btn-light btn-sm dropdown-toggle d-inline-flex align-items-center gap-1 p-2 lh-1" data-bs-toggle="dropdown" aria-expanded="false" th:title="#{richText.table}" th:aria-label="#{richText.table}"><i class="fi fi-rr-table" aria-hidden="true"></i></button>
+        <ul class="dropdown-menu shadow-sm" th:aria-labelledby="${editorId + '-table-toggle'}">
+            <li><button type="button" class="dropdown-item" data-command="table" data-value="insertTable" th:text="#{richText.insertTable}"></button></li>
+            <li><button type="button" class="dropdown-item" data-command="table" data-value="addRowAfter" th:text="#{richText.addRowAfter}"></button></li>
+            <li><button type="button" class="dropdown-item" data-command="table" data-value="addColumnAfter" th:text="#{richText.addColumnAfter}"></button></li>
+            <li><button type="button" class="dropdown-item" data-command="table" data-value="deleteRow" th:text="#{richText.deleteRow}"></button></li>
+            <li><button type="button" class="dropdown-item" data-command="table" data-value="deleteColumn" th:text="#{richText.deleteColumn}"></button></li>
+            <li><button type="button" class="dropdown-item" data-command="table" data-value="mergeCells" th:text="#{richText.mergeCells}"></button></li>
+            <li><button type="button" class="dropdown-item" data-command="table" data-value="splitCell" th:text="#{richText.splitCell}"></button></li>
+            <li><button type="button" class="dropdown-item" data-command="table" data-value="deleteTable" th:text="#{richText.deleteTable}"></button></li>
+        </ul>
+    </div>
+    <input th:id="${editorId + '-image-file'}" type="file" accept="image/*" data-image-file hidden th:aria-label="#{richText.imageFile}">
+</div>
+
+<button th:fragment="iconButton(command, icon)" type="button" class="btn btn-light btn-sm d-inline-flex align-items-center justify-content-center p-2 lh-1"
+        th:data-command="${command}" th:title="${#messages.msg('richText.' + command)}" th:aria-label="${#messages.msg('richText.' + command)}">
+    <i th:class="'fi fi-rr-' + ${icon}" aria-hidden="true"></i>
+</button>
+</body>
+</html>

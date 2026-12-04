@@ -1,51 +1,67 @@
+import {setVisible, layoutSize} from "../../utils/DomGeometry.js?version=@version@";
+import {createSlimSelect} from "../../utils/SlimSelect.js?version=@version@";
+import {htmx} from "../../utils/Htmx.js?version=@version@";
+import {cloneTemplate} from "../../utils/DomTemplates.js?version=@version@";
 import {CsrfToken} from "../../../prototypes/CsrfToken.js?version=@version@";
 import {Nexu} from "../signrequests/Nexu.js?version=@version@";
 
-export class ListSignBooksUi {
+// The first column in each list is the date to show at every screen width.
+const filteredUserColumns = {
+    toSign: ['updated', 'created', 'creator', 'workflow', 'participants'],
+    signedByMe: ['ended', 'archive', 'creator', 'workflow'],
+    refusedByMe: ['ended', 'creator', 'workflow'],
+    pending: ['updated', 'participants', 'workflow', 'created'],
+    completed: ['ended', 'archive', 'participants', 'workflow'],
+    refused: ['ended', 'participants', 'workflow'],
+    expired: ['ended', 'participants', 'workflow'],
+    followByMe: ['updated', 'participants', 'creator', 'workflow'],
+    sharedSign: ['updated', 'creator', 'participants', 'workflow'],
+    hided: ['updated', 'creator', 'workflow'],
+    empty: ['updated', 'created'],
+    draft: ['updated', 'created', 'workflow', 'participants'],
+    deleted: ['deleted', 'workflow']
+};
 
-    constructor(statusFilter, recipientsFilter, workflowFilter, creatorFilter, docTitleFilter, dateFilter, infiniteScrolling, csrf, mode, options = {}) {
+const filteredColumnBreakpoints = {
+    workflow: ['d-xxl-table-cell', 'd-lg-table-cell'],
+    creator: ['es-d-xxxxl-table-cell', 'd-xl-table-cell'],
+    archive: ['d-xxl-table-cell', 'd-lg-table-cell']
+};
+
+export class ListSignBooksUi {
+    unviewedWarning(count) {
+        const node = cloneTemplate('es-id-signbook-unviewed-template').firstElementChild;
+        node.querySelector('[data-unviewed-count]').textContent = count;
+        return node;
+    }
+
+    constructor(statusFilter, infiniteScrolling, csrf, mode, options = {}) {
         console.info("Starting list sign UI");
         this.mode = mode;
+        this.signbooksPath = options.signbooksPath ?? `/${mode}/signbooks`;
+        this.reportsDirtyStorageKey = `esup-signature.reports.unreadError.${document.body.dataset.esupUserId}`;
+        try {
+            if (window.sessionStorage.getItem(this.reportsDirtyStorageKey) === 'true') {
+                this.markReportsDirty();
+            }
+        } catch { /* Storage is optional. */ }
         this.preferenceStorageKey = options.preferenceStorageKey ?? null;
         this.toggleSelector = options.toggleSelector ?? null;
         this.infiniteScrolling = Boolean(infiniteScrolling);
         this.infiniteScrolling = this.resolveInfiniteScrollingPreference();
-        this.statusFilter = "";
-        this.recipientsFilter = "";
-        this.workflowFilter = "";
-        this.docTitleFilter = "";
-        this.creatorFilter = "";
-        this.dateFilter = "";
-        if(statusFilter != null) {
-            this.statusFilter = statusFilter;
-        }
-        if(recipientsFilter != null) {
-            this.recipientsFilter = recipientsFilter;
-        }
-        if(workflowFilter != null) {
-            this.workflowFilter = workflowFilter;
-        }
-        if(docTitleFilter != null) {
-            this.docTitleFilter = docTitleFilter;
-        }
-        if(creatorFilter != null) {
-            this.creatorFilter = creatorFilter;
-        }
-        if(dateFilter != null) {
-            this.dateFilter = dateFilter;
-        }
+        this.statusFilter = statusFilter ?? "";
         this.csrf = new CsrfToken(csrf);
-        this.signRequestTable = $("#signRequestTable");
-        this.listSignRequestTable = $('#listSignRequestTable');
+        this.signRequestTable = document.querySelector("#es-id-sign-request-table");
+        this.listSignRequestTable = document.querySelector('#es-id-list-sign-request-table');
         this.page = 0;
         this.launchMassSignButtonHide = true;
         this.rowHeight = null;
-        this.certTypeSelect = $("#certType");
+        this.certTypeInputs = Array.from(document.querySelectorAll("input[name='certType']"));
         this.isLoadingPage = false;
         this.initialLoadPending = true;
-        $("#password").hide();
-        new Nexu(null, null, null, null, null);
-        $(document).ready(() => {
+        setVisible(document.querySelector("#es-id-password"), false);
+        this.createNexuClient();
+        const initialize = () => {
             this.initListeners();
             this.ensureSealCertificateSelection();
             if(this.infiniteScrolling) {
@@ -53,8 +69,10 @@ export class ListSignBooksUi {
             } else {
                 this.waitForHeaderStabilization().then(() => this.finishInitialLoading());
             }
-        });
-        $("#sealChoose").addClass('d-none');
+        };
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initialize, {once: true});
+        else initialize();
+        document.querySelector("#es-id-seal-choose")?.classList.add('d-none');
     }
 
     waitForHeaderStabilization() {
@@ -119,8 +137,8 @@ export class ListSignBooksUi {
     areFilterWidgetsReady() {
         return this.isFilterWidgetReady('#docTitleFilter')
             && this.isFilterWidgetReady('#workflowFilter')
-            && this.isFilterWidgetReady('#creatorFilter')
-            && this.isFilterWidgetReady('#recipientsFilter');
+            && this.isFilterWidgetReady('#es-id-creator-filter')
+            && this.isFilterWidgetReady('#es-id-recipients-filter');
     }
 
     isFilterWidgetReady(selector) {
@@ -133,7 +151,7 @@ export class ListSignBooksUi {
             return element.slim != null;
         }
 
-        if (element.classList.contains('slim-select-filter') || element.classList.contains('slim-select-filter-search') || element.classList.contains('slim-select')) {
+        if (element.classList.contains('es-slim-select-filter') || element.classList.contains('slim-select-filter-search') || element.classList.contains('es-slim-select')) {
             return element.slim != null || document.querySelector(selector + ' + .ss-main') != null;
         }
 
@@ -146,44 +164,185 @@ export class ListSignBooksUi {
         }
         this.initialLoadPending = false;
         document.body?.classList.remove('signbooks-list-loading');
+        this.listSignRequestTable?.setAttribute('aria-busy', 'false');
     }
 
     initListeners() {
+        this.listenersController?.abort();
+        this.listenersController = new AbortController();
+        const options = {signal: this.listenersController.signal};
         this.initDisplayModeToggle();
-        $("#refresh-certType").on('click', e => this.checkSignOptions());
-        $("#certType").on("change", e => this.checkAfterChangeSignType());
-        $('#checkValidateSignButtonEnd').on('click', e => this.launchMassSign());
-        $('#workflowFilter').on('change', e => this.buildUrlFilter());
-        this.initFilterSelect('#creatorFilter');
-        this.initFilterSelect('#recipientsFilter', true);
-        $('#docTitleFilter').on('change', e => this.buildUrlFilter());
-        $('#statusFilter').on('change', e => this.buildUrlFilter());
-        $('#dateFilter').on('change', e => this.buildUrlFilter());
-        $('#deleteMultipleButton').on("click", e => this.deleteMultiple());
-        $('#restoreMultipleButton').on("click", e => this.restoreMultiple());
-        $('#menuDeleteMultipleButton').on("click", e => this.deleteMultiple());
-        $('#menuRestoreMultipleButton').on("click", e => this.restoreMultiple());
-        $('#downloadMultipleButton').on("click", e => this.downloadMultiple());
-        $('#downloadMultipleButtonWithReport').on("click", e => this.downloadMultipleWithReport());
-        $('#menuDownloadMultipleButton').on("click", e => this.downloadMultiple());
-        $('#menuDownloadMultipleButtonWithReport').on("click", e => this.downloadMultipleWithReport());
+        this.initTagColumns();
+        document.querySelector("#refresh-certType")?.addEventListener('click', e => this.checkSignOptions(), options);
+        this.certTypeInputs.forEach(input => input.addEventListener("change", e => this.checkAfterChangeSignType(), options));
+        document.querySelector('#es-id-check-validate-sign-button-end')?.addEventListener('click', e => this.launchMassSign(), options);
+        document.querySelector('#workflowFilter')?.addEventListener('change', e => this.buildUrlFilter(), options);
+        this.initFilterSelect('#es-id-creator-filter');
+        this.initFilterSelect('#es-id-recipients-filter', true);
+        document.querySelector('#docTitleFilter')?.addEventListener('change', e => this.buildUrlFilter(), options);
+        document.querySelector('#es-signbooks-status-filter')?.addEventListener('change', e => this.buildUrlFilter(), options);
+        document.querySelector('#es-id-list-sign-request-table')?.addEventListener('change', event => {
+            if (!event.target.matches('input[type="date"].es-sign-request-filter, [data-es-date-operator]')) return;
+            if (event.target.hasAttribute('data-es-date-operator') && !event.target.closest('.input-group').querySelector('input[type="date"]').value) {
+                return;
+            }
+            this.buildUrlFilter();
+        }, options);
+        document.querySelector('#es-id-delete-multiple-button')?.addEventListener("click", e => this.deleteMultiple(), options);
+        document.querySelector('#es-id-restore-multiple-button')?.addEventListener("click", e => this.restoreMultiple(), options);
+        document.querySelector('#es-id-menu-delete-multiple-button')?.addEventListener("click", e => this.deleteMultiple(), options);
+        document.querySelector('#es-id-menu-restore-multiple-button')?.addEventListener("click", e => this.restoreMultiple(), options);
+        document.querySelector('#es-id-download-multiple-button')?.addEventListener("click", e => this.downloadMultiple(), options);
+        document.querySelector('#es-id-download-multiple-button-with-report')?.addEventListener("click", e => this.downloadMultipleWithReport(), options);
+        document.querySelector('#es-id-menu-download-multiple-button')?.addEventListener("click", e => this.downloadMultiple(), options);
+        document.querySelector('#es-id-menu-download-multiple-button-with-report')?.addEventListener("click", e => this.downloadMultipleWithReport(), options);
         this.bindInfiniteScrollListener();
-        $('#selectAllButton').on("click", e => this.selectAllCheckboxes());
-        $('#unSelectAllButton').on("click", e => this.unSelectAllCheckboxes());
+        document.querySelector('#es-id-select-all-button')?.addEventListener("click", e => this.selectAllCheckboxes(), options);
+        document.querySelector('#es-id-un-select-all-button')?.addEventListener("click", e => this.unSelectAllCheckboxes(), options);
         this.refreshListeners();
-        document.addEventListener("massSign", e => this.updateWaitModal(e));
-        document.addEventListener("sign", e => this.updateErrorWaitModal(e));
-        $("#more-sign-request").on("click", e => this.addToPage());
+        document.addEventListener("massSign", e => this.updateWaitModal(e), options);
+        document.addEventListener("sign", e => this.updateErrorWaitModal(e), options);
+        const moreButton = document.getElementById("es-id-more-sign-request");
+        if (moreButton) moreButton.esListSignBooksUi = this;
     }
 
     bindInfiniteScrollListener() {
-        this.listSignRequestTable
-            .off('scroll.listSignBooksUi')
-            .on('scroll.listSignBooksUi', e => this.detectEndDiv(e));
+        this.unbindInfiniteScrollListener();
+        this.scrollController = new AbortController();
+        this.listSignRequestTable?.addEventListener('scroll', e => this.detectEndDiv(e), {signal: this.scrollController.signal});
     }
 
     unbindInfiniteScrollListener() {
-        this.listSignRequestTable.off('scroll.listSignBooksUi');
+        this.scrollController?.abort();
+    }
+
+    initTagColumns() {
+        const settings = document.getElementById('es-tag-columns-settings');
+        if (settings == null) return;
+        const userId = document.body.dataset.esupUserId;
+        this.filteredUserView = this.mode === 'user' && Boolean(this.statusFilter) && this.statusFilter !== 'all';
+        this.filteredColumns = null;
+        this.tagColumnsStorageKey = `esup-signature.signbooks.tagColumns.${this.mode}.${userId}`;
+        if (this.mode === 'user') {
+            this.tagColumnsStorageKey = `esup-signature.signbooks.tagColumns.${userId}`;
+            if (this.filteredUserView) {
+                this.tagColumnsStorageKey += `.${this.statusFilter}`;
+                if (Object.hasOwn(filteredUserColumns, this.statusFilter)) {
+                    this.filteredColumns = filteredUserColumns[this.statusFilter];
+                }
+            }
+        }
+        this.columnVisibility = {};
+        try {
+            const stored = JSON.parse(window.localStorage.getItem(this.tagColumnsStorageKey));
+            if (Array.isArray(stored)) {
+                stored.forEach(id => this.columnVisibility[String(id)] = false);
+            } else if (stored != null && typeof stored === 'object') {
+                Object.entries(stored).forEach(([id, visible]) => {
+                    if (typeof visible === 'boolean') this.columnVisibility[id] = visible;
+                });
+            }
+        } catch { /* Storage is optional. */ }
+        const columns = Array.from(settings.querySelectorAll('.es-column-visibility'), checkbox => {
+            const id = checkbox.dataset.esColumnId;
+            const header = document.getElementById(`es-column-header-${id}`);
+            const filter = header?.querySelector('.es-sign-request-filter:enabled:not([data-es-date-operator])');
+            return {checkbox, id, header, filter};
+        });
+        const syncCheckboxes = (reset = false) => {
+            for (const {checkbox, id, header, filter} of columns) {
+                if (this.filteredColumns && (id === 'title' || id === 'actions')) {
+                    delete this.columnVisibility[id];
+                    checkbox.checked = true;
+                    checkbox.disabled = true;
+                    continue;
+                }
+                header?.style.removeProperty('display');
+                const defaultVisibility = this.getColumnDefaultVisibility(id, header)
+                    ?? (header != null && window.getComputedStyle(header).display !== 'none');
+                const showActiveFilter = !reset || !header?.hasAttribute('data-es-tag-column');
+                checkbox.checked = (showActiveFilter && Boolean(filter?.value && filter.value !== 'all'))
+                    || (this.columnVisibility[id] ?? defaultVisibility);
+            }
+        };
+        syncCheckboxes();
+
+        for (const {checkbox, id, filter} of columns) {
+            if (checkbox.disabled) continue;
+            checkbox.addEventListener('change', () => {
+                this.columnVisibility[id] = checkbox.checked;
+                try {
+                    window.localStorage.setItem(this.tagColumnsStorageKey, JSON.stringify(this.columnVisibility));
+                } catch { /* Storage is optional. */ }
+                this.applyTagColumnVisibility();
+                if (!checkbox.checked && filter?.value && filter.value !== 'all') {
+                    if (filter.options != null) {
+                        Array.from(filter.options).forEach(option => option.selected = false);
+                    }
+                    if (filter.name === 'statusFilter') {
+                        filter.value = 'all';
+                    } else {
+                        filter.value = '';
+                    }
+                    this.buildUrlFilter();
+                }
+            });
+        }
+        document.getElementById('es-tag-columns-reset')?.addEventListener('click', () => {
+            this.columnVisibility = {};
+            try {
+                window.localStorage.removeItem(this.tagColumnsStorageKey);
+            } catch { /* Storage is optional. */ }
+            syncCheckboxes(true);
+            this.applyTagColumnVisibility();
+        });
+        document.querySelectorAll('select.es-tag-column-filter').forEach(select => {
+            createSlimSelect({
+                select: select,
+                settings: {
+                    placeholderText: select.dataset.placeholder,
+                    allowDeselect: true,
+                    closeOnSelect: true
+                }
+            });
+            select.addEventListener('change', () => this.buildUrlFilter());
+        });
+        this.applyTagColumnVisibility();
+    }
+
+    getColumnDefaultVisibility(id, header) {
+        if (!header) return null;
+        if (header.hasAttribute('data-es-tag-column')) return false;
+        if (!this.filteredColumns) return null;
+        return ['selection', 'title', 'status', 'actions'].includes(id) || this.filteredColumns.includes(id);
+    }
+
+    applyTagColumnVisibility() {
+        document.querySelectorAll('#es-tag-columns-settings .es-column-visibility').forEach(checkbox => {
+            const id = checkbox.dataset.esColumnId;
+            const header = document.getElementById(`es-column-header-${id}`);
+            const defaultVisibility = this.getColumnDefaultVisibility(id, header);
+            const hasPreference = Object.hasOwn(this.columnVisibility, id);
+            const filter = header?.querySelector('.es-sign-request-filter:enabled:not([data-es-date-operator])');
+            const activeFilter = filter?.value && filter.value !== 'all';
+            document.querySelectorAll(`[data-es-column="${id}"]`).forEach(cell => {
+                if (defaultVisibility && (id === this.filteredColumns[0] || id === 'status')) {
+                    cell.classList.remove('d-none', 'd-md-table-cell', 'd-xxxl-table-cell');
+                    cell.classList.add('d-table-cell');
+                    if (cell === header) cell.classList.remove('text-nowrap');
+                }
+                if (defaultVisibility && Object.hasOwn(filteredColumnBreakpoints, id)) {
+                    cell.classList.replace(...filteredColumnBreakpoints[id]);
+                }
+                if (!checkbox.checked && (hasPreference || defaultVisibility === false)) {
+                    cell.style.setProperty('display', 'none', 'important');
+                } else if (checkbox.checked && (activeFilter || (hasPreference && !defaultVisibility))) {
+                    cell.style.setProperty('display', 'table-cell', 'important');
+                } else {
+                    cell.style.removeProperty('display');
+                }
+            });
+        });
     }
 
     resolveInfiniteScrollingPreference() {
@@ -219,15 +378,17 @@ export class ListSignBooksUi {
             return;
         }
 
-        const toggle = $(this.toggleSelector);
-        if (toggle.length === 0) {
+        const toggle = document.querySelector(this.toggleSelector);
+        if (toggle == null) {
             return;
         }
 
-        toggle.prop('checked', this.infiniteScrolling);
-        toggle.off('change.listSignBooksUi').on('change.listSignBooksUi', e => {
-            this.changeDisplayMode($(e.currentTarget).is(':checked'));
-        });
+        toggle.checked = this.infiniteScrolling;
+        this.toggleController?.abort();
+        this.toggleController = new AbortController();
+        toggle.addEventListener('change', e => {
+            this.changeDisplayMode(e.currentTarget.checked);
+        }, {signal: this.toggleController.signal});
     }
 
     changeDisplayMode(infiniteScrolling) {
@@ -251,14 +412,21 @@ export class ListSignBooksUi {
         const currentParams = new URLSearchParams(window.location.search);
         currentParams.set('infiniteScrolling', String(infiniteScrolling));
         currentParams.delete('page');
-
         const queryString = currentParams.toString();
-        const targetUrl = window.location.pathname + (queryString !== '' ? '?' + queryString : '');
+        const targetUrl = (this.signbooksPath ?? `/${this.mode}/signbooks`) + (queryString !== '' ? '?' + queryString : '');
         const currentUrl = window.location.pathname + window.location.search;
 
         if (targetUrl !== currentUrl) {
             window.location.href = targetUrl;
         }
+    }
+
+    bindFilterChange(select) {
+        this.filterControllers ??= new Map();
+        this.filterControllers.get(select)?.abort();
+        const controller = new AbortController();
+        this.filterControllers.set(select, controller);
+        select.addEventListener('change', () => this.buildUrlFilter(), {signal: controller.signal});
     }
 
     initFilterSelect(selector, updatePlaceholder = false, remainingAttempts = 20) {
@@ -271,18 +439,14 @@ export class ListSignBooksUi {
             if (remainingAttempts > 0) {
                 window.setTimeout(() => this.initFilterSelect(selector, updatePlaceholder, remainingAttempts - 1), 100);
             } else {
-                $(select)
-                    .off('change.listSignBooksUi')
-                    .on('change.listSignBooksUi', () => this.buildUrlFilter());
+                this.bindFilterChange(select);
             }
             return;
         }
 
-        $(select)
-            .off('change.listSignBooksUi')
-            .on('change.listSignBooksUi', () => this.buildUrlFilter());
+        this.bindFilterChange(select);
 
-        const placeholder = $(select).attr("data-placeholder");
+        const placeholder = select.getAttribute("data-placeholder");
         if (placeholder != null && select.slim.settings != null) {
             select.slim.settings.placeholderText = placeholder;
         }
@@ -308,72 +472,94 @@ export class ListSignBooksUi {
     checkSignOptions() {
         console.info("check sign options");
         this.ensureSealCertificateSelection();
-        new Nexu(null, null, null, null, null);
-        $("#certType").focus();
+        this.createNexuClient();
+        this.certTypeInputs.find(input => input.checked || !input.matches(':disabled'))?.focus();
+    }
+
+    createNexuClient() {
+        return new Nexu(null, null, null, null, null, null, null, available => {
+            this.certTypeInputs.filter(input => input.value === 'nexuCert').forEach(input => {
+                input.dataset.modeAvailable = String(available);
+                input.disabled = !available;
+                const modeChoice = input.closest('.es-signature-mode-choice');
+                modeChoice?.querySelectorAll('.es-signature-mode-level').forEach(level => level.hidden = !available);
+                modeChoice?.querySelectorAll('.es-signature-mode-unavailable').forEach(label => label.hidden = available);
+            });
+        });
     }
 
     ensureSealCertificateSelection() {
-        const sealCertificatSelect = $("#sealCertificat");
-        if (!sealCertificatSelect.length) {
+        const sealCertificatSelect = document.querySelector("#es-id-seal-certificat");
+        if (sealCertificatSelect == null) {
             return;
         }
 
-        const currentValue = sealCertificatSelect.val();
+        const currentValue = sealCertificatSelect.value;
         if (currentValue != null && currentValue !== "") {
             return;
         }
 
-        const firstOptionValue = sealCertificatSelect.find("option:first").val();
+        const firstOptionValue = sealCertificatSelect.options[0]?.value;
         if (firstOptionValue != null && firstOptionValue !== "") {
-            sealCertificatSelect.val(firstOptionValue);
+            sealCertificatSelect.value = firstOptionValue;
         }
     }
 
     checkAfterChangeSignType() {
-        let value = this.certTypeSelect.val();
-        $("#alert-sign-present").hide();
+        let value = this.certTypeInputs.find(input => input.checked)?.value;
+        setVisible(document.querySelector("#es-id-alert-sign-present"), false);
         if(value === "userCert") {
-            $("#password").show();
+            setVisible(document.querySelector("#es-id-password"), true);
         } else {
-            $("#password").hide();
+            setVisible(document.querySelector("#es-id-password"), false);
         }
         if(value === "nexuCert") {
-            $("#nexuCheck").removeClass('d-none');
+            document.querySelector("#nexuCheck")?.classList.remove('d-none');
         } else {
-            $("#nexuCheck").addClass('d-none');
+            document.querySelector("#nexuCheck")?.classList.add('d-none');
         }
         if(value === "imageStamp") {
-            $("#alert-sign-present").show();
+            setVisible(document.querySelector("#es-id-alert-sign-present"), true);
         }
         if(value === "sealCert") {
             this.ensureSealCertificateSelection();
-            $("#sealChoose").removeClass('d-none');
+            document.querySelector("#es-id-seal-choose")?.classList.remove('d-none');
         } else {
-            $("#sealChoose").addClass('d-none');
+            document.querySelector("#es-id-seal-choose")?.classList.add('d-none');
         }
     }
 
     refreshListeners() {
-        $('.sign-requests-ids').on("change", e => this.checkNbCheckboxes());
-        this.initParticipantStepSelects();
-        $("button[id^='menu-toggle']").each(function() {
-           $(this).on("click", function (){
-               $("div[id^='menu-']").each(function() {
-                   $(this).collapse('hide');
-               });
-           }) ;
+        this.rowsController?.abort();
+        this.rowsController = new AbortController();
+        const options = {signal: this.rowsController.signal};
+        document.querySelectorAll('.sign-requests-ids').forEach(input =>
+            input.addEventListener('change', () => this.checkNbCheckboxes(), options));
+        this.listSignRequestTable?.querySelectorAll('.es-clickable-row').forEach(row => {
+            row.addEventListener('click', e => {
+                if (e.target.closest('.no-row-navigation, .es-participant-step-select, .es-participant-step-select-ui, .ss-main, .ss-content')) return;
+                const url = row.closest('tr').getAttribute('data-href');
+                if (e.ctrlKey || e.metaKey) window.open(url, '_blank');
+                else window.location.href = url;
+            }, options);
         });
-        $("div[id^='menu-']").each(function() {
-            $(this).on('shown.bs.collapse', function (e) {
-                let id = $(this).attr('id').split("-")[1];
-                let menu = $("#menu-toggle_" + id);
-                let div = $("#listSignRequestTable");
-                let divHeight = div.height();
-                let menuTop = menu.offset().top;
-                if(divHeight < menuTop) {
-                    div.scrollTop(div.scrollTop() + 150);
+        this.initParticipantStepSelects();
+        document.querySelectorAll("button[id^='menu-toggle']").forEach(button => {
+            button.addEventListener('click', () => {
+                document.querySelectorAll("div[id^='menu-']").forEach(menu => {
+                    bootstrap.Collapse.getOrCreateInstance(menu, {toggle: false}).hide();
+                });
+            }, options);
+        });
+        document.querySelectorAll("div[id^='menu-']").forEach(menu => {
+            menu.addEventListener('shown.bs.collapse', () => {
+                const id = menu.id.split('-')[1];
+                const button = document.getElementById('menu-toggle_' + id);
+                const container = this.listSignRequestTable;
+                if (button && container && layoutSize(container, 'height') < button.getBoundingClientRect().top + window.scrollY) {
+                    container.scrollTop += 150;
                 }
-            });
+            }, options);
         });
     }
 
@@ -382,7 +568,7 @@ export class ListSignBooksUi {
             return;
         }
 
-        document.querySelectorAll('select.participant-step-select').forEach(select => {
+        document.querySelectorAll('select.es-participant-step-select').forEach(select => {
             if (select.dataset.participantStepInit === 'true' || select.id == null || select.id === '') {
                 return;
             }
@@ -400,13 +586,12 @@ export class ListSignBooksUi {
                 placeholder: option.dataset.placeholder === 'true'
             }));
 
-            const slim = new SlimSelect({
+            const slim = createSlimSelect({
                 select: '#' + select.id,
                 data: slimData,
                 settings: {
                     showSearch: false,
                     searchHighlight: false,
-                    hideSelectedOption: false,
                     closeOnSelect: true,
                     allowDeselect: false,
                 },
@@ -422,50 +607,57 @@ export class ListSignBooksUi {
                         }
                     }
                 },
-                ajax: function (search, callback) {
-                    callback(false)
-                }
             });
 
             select.dataset.readonlyValue = initialSelectedValue;
             select.dataset.participantStepInit = 'true';
-            const slimContainer = $('#' + select.id).next('.ss-main');
-            slimContainer.addClass('participant-step-select-ui participant-step-select-readonly');
+            const slimContainer = select.nextElementSibling;
+            if (slimContainer?.matches('.ss-main')) {
+                slimContainer.classList.add('es-participant-step-select-ui', 'participant-step-select-readonly');
+            }
         });
     }
 
     renderParticipantStepOption(option) {
-        const stepNumber = this.escapeHtml(option.dataset.stepNumber || option.value || '');
-        const summary = this.escapeHtml(option.dataset.summary || option.text || '');
-        const statusIcon = this.escapeHtml(option.dataset.statusIcon || '');
-        const statusTitle = this.escapeHtml(option.dataset.statusTitle || '');
-        const isCurrentStep = option.dataset.currentStep === 'true';
-        const statusIconHtml = statusIcon !== ''
-            ? '<i class="fi ' + statusIcon + ' participant-step-status-icon" title="' + statusTitle + '"></i>'
-            : '';
-
-        return '<div class="participant-step-option d-flex align-items-center gap-2 ' + (isCurrentStep ? 'participant-step-option-current' : '') + '">' +
-            '<span class="step-vertical-icon participant-step-badge ' + (isCurrentStep ? 'participant-step-badge-current' : '') + '">' + stepNumber + '</span>' +
-            '<div class="participant-step-meta min-w-0">' +
-            '<span class="participant-step-users">' + summary + '</span>' +
-            '</div>' +
-            statusIconHtml +
-            '</div>';
-    }
-
-    escapeHtml(value) {
-        return String(value ?? '')
-            .replaceAll('&', '&amp;')
-            .replaceAll('<', '&lt;')
-            .replaceAll('>', '&gt;')
-            .replaceAll('"', '&quot;')
-            .replaceAll("'", '&#39;');
+        const node = cloneTemplate('es-id-participant-step-template').firstElementChild;
+        const current = option.dataset.currentStep === 'true';
+        node.classList.toggle('es-participant-step-option-current', current);
+        const badge = node.querySelector('.es-participant-step-badge');
+        badge.classList.toggle('es-participant-step-badge-current', current);
+        badge.textContent = option.dataset.stepNumber || option.value || '';
+        node.querySelector('.es-participant-step-users').textContent = option.dataset.summary || option.text || '';
+        const status = node.querySelector('.es-participant-step-status-icon');
+        if (option.dataset.statusIcon) {
+            status.className += ' ' + option.dataset.statusIcon;
+            status.title = option.dataset.statusTitle || '';
+        } else status.remove();
+        const levelIcons = {
+            simple: 'fi-rr-attribution-pencil',
+            advanced: 'fi-rr-seal',
+            digital: 'fi-rr-seal',
+            qualified: 'fi-rr-badge-check'
+        };
+        for (const level of (option.dataset.signLevels || '').split(',')) {
+            if (Object.hasOwn(levelIcons, level)) {
+                const icon = document.createElement('i');
+                icon.className = 'fi es-participant-step-level-icon text-success ' + levelIcons[level];
+                icon.title = option.dataset['level' + level.charAt(0).toUpperCase() + level.slice(1)] || '';
+                icon.setAttribute('role', 'img');
+                icon.setAttribute('aria-label', icon.title);
+                if (status.parentNode === node) {
+                    node.insertBefore(icon, status);
+                } else {
+                    node.append(icon);
+                }
+            }
+        }
+        return node.outerHTML;
     }
 
     hasMassSignableSelection(checkboxes) {
         for (let i = 0; i < checkboxes.length; i++) {
-            let checkbox = checkboxes.eq(i);
-            if (checkbox.attr("data-es-signrequest-status") === 'pending' && checkbox.attr("data-es-signrequest-deleted") !== 'true') {
+            let checkbox = checkboxes[i];
+            if (checkbox.getAttribute("data-es-signrequest-status") === 'pending' && checkbox.getAttribute("data-es-signrequest-deleted") !== 'true') {
                 return true;
             }
         }
@@ -475,7 +667,7 @@ export class ListSignBooksUi {
 
     hasRestorableSelection(checkboxes) {
         for (let i = 0; i < checkboxes.length; i++) {
-            if (checkboxes.eq(i).attr("data-es-signrequest-deleted") === 'true') {
+            if (checkboxes[i].getAttribute("data-es-signrequest-deleted") === 'true') {
                 return true;
             }
         }
@@ -484,176 +676,181 @@ export class ListSignBooksUi {
     }
 
     checkNbCheckboxes() {
-        let idDom = $('.sign-requests-ids:checked');
+        let idDom = document.querySelectorAll('.sign-requests-ids:checked');
+        document.querySelector('#es-id-selection-actions-hint')?.classList.toggle('d-none', idDom.length > 0);
         if (idDom.length > 0) {
-            $('#deleteMultipleButton').removeClass('d-none');
-            $('#downloadMultipleButton').removeClass('d-none');
-            $('#downloadMultipleButtonWithReport').removeClass('d-none');
-            $('#menuDeleteMultipleButton').removeClass('d-none');
-            $('#menuDownloadMultipleButton').removeClass('d-none');
-            $('#menuDownloadMultipleButtonWithReport').removeClass('d-none');
+            document.querySelector('#es-id-delete-multiple-button')?.classList.remove('d-none');
+            document.querySelector('#es-id-download-multiple-button')?.classList.remove('d-none');
+            document.querySelector('#es-id-download-multiple-button-with-report')?.classList.remove('d-none');
+            document.querySelector('#es-id-menu-delete-multiple-button')?.classList.remove('d-none');
+            document.querySelector('#es-id-menu-download-multiple-button')?.classList.remove('d-none');
+            document.querySelector('#es-id-menu-download-multiple-button-with-report')?.classList.remove('d-none');
         } else {
-            $('#deleteMultipleButton').addClass('d-none');
-            $('#downloadMultipleButton').addClass('d-none');
-            $('#downloadMultipleButtonWithReport').addClass('d-none');
-            $('#menuDeleteMultipleButton').addClass('d-none');
-            $('#menuDownloadMultipleButton').addClass('d-none');
-            $('#menuDownloadMultipleButtonWithReport').addClass('d-none');
+            document.querySelector('#es-id-delete-multiple-button')?.classList.add('d-none');
+            document.querySelector('#es-id-download-multiple-button')?.classList.add('d-none');
+            document.querySelector('#es-id-download-multiple-button-with-report')?.classList.add('d-none');
+            document.querySelector('#es-id-menu-delete-multiple-button')?.classList.add('d-none');
+            document.querySelector('#es-id-menu-download-multiple-button')?.classList.add('d-none');
+            document.querySelector('#es-id-menu-download-multiple-button-with-report')?.classList.add('d-none');
         }
 
         if (this.hasRestorableSelection(idDom)) {
-            $('#restoreMultipleButton').removeClass('d-none');
-            $('#menuRestoreMultipleButton').removeClass('d-none');
+            document.querySelector('#es-id-restore-multiple-button')?.classList.remove('d-none');
+            document.querySelector('#es-id-menu-restore-multiple-button')?.classList.remove('d-none');
         } else {
-            $('#restoreMultipleButton').addClass('d-none');
-            $('#menuRestoreMultipleButton').addClass('d-none');
+            document.querySelector('#es-id-restore-multiple-button')?.classList.add('d-none');
+            document.querySelector('#es-id-menu-restore-multiple-button')?.classList.add('d-none');
         }
 
         const shouldShowMassSignButton = idDom.length > 1 && (this.statusFilter !== 'deleted' || this.hasMassSignableSelection(idDom));
         if (shouldShowMassSignButton && this.launchMassSignButtonHide) {
-            $('#massSignModalButton').removeClass('d-none');
+            document.querySelector('#es-id-mass-sign-modal-button')?.classList.remove('d-none');
             this.launchMassSignButtonHide = false;
         } else if (!shouldShowMassSignButton && !this.launchMassSignButtonHide) {
-            $('#massSignModalButton').addClass('d-none');
+            document.querySelector('#es-id-mass-sign-modal-button')?.classList.add('d-none');
             this.launchMassSignButtonHide = true;
         }
     }
 
     selectAllCheckboxes() {
-        $("input[name^='ids']").each(function() {
-            $(this).prop("checked", true).change();
+        document.querySelectorAll("input[name^='ids']").forEach(input => {
+            input.checked = true;
+            input.dispatchEvent(new Event('change', {bubbles: true}));
         });
     }
 
     unSelectAllCheckboxes() {
-        $("input[name^='ids']").each(function() {
-            $(this).prop("checked", false).change();
+        document.querySelectorAll("input[name^='ids']").forEach(input => {
+            input.checked = false;
+            input.dispatchEvent(new Event('change', {bubbles: true}));
         });
     }
 
     detectEndDiv(e) {
-        if ( e== null || ($(e.target).scrollTop() + $(e.target).innerHeight() + 1 >= $(e.target)[0].scrollHeight && (this.infiniteScrolling != null && this.infiniteScrolling))) {
+        if ( e== null || (e.target.scrollTop + e.target.clientHeight + 1 >= e.target.scrollHeight && (this.infiniteScrolling != null && this.infiniteScrolling))) {
             this.addToPage();
         }
     }
 
     deleteMultiple() {
-        let ids = [];
-        let i = 0;
-        $("input[name='ids[]']:checked").each(function (e) {
-            ids[i] = $(this).attr("data-es-signbook-id");
-            i++;
-        });
+        const ids = Array.from(document.querySelectorAll("input[name='ids[]']:checked"), input => input.dataset.esSignbookId);
 
         if(ids.length > 0) {
             let self = this;
-            bootbox.confirm("Attention, les demandes au statut 'Supprimé' seront définitivement perdues. Les autres seront placées dans la corbeille.<br/>Confirmez vous l'opération ?",
-                function(result) {
+            const confirmationTemplate = document.getElementById('es-id-signbook-delete-confirm-template');
+            esupDialog.confirm({
+                title: confirmationTemplate.dataset.title,
+                message: cloneTemplate('es-id-signbook-delete-confirm-template').firstElementChild,
+                relatedTarget: document.activeElement,
+                dialogType: 'delete',
+                titleId: 'es-id-signbook-delete-confirm-title',
+                callback: async function(result) {
                     if(result) {
-                        bootbox.dialog({
-                            closeButton : false,
-                            message : "<h5>Suppression en cours</h5>" +
-                                "<div class=\"text-center\">" +
-                                "<div id=\"signSpinner\" class=\"justify-content-center mx-auto\">\n" +
-                                "   <div class=\"spinner-border mx-auto\" role=\"status\" style=\"width: 3rem; height: 3rem;\">\n" +
-                                "       <span class=\"sr-only\">En cours...</span>\n" +
-                                "   </div>\n" +
-                                "</div> " +
-                                "</div> "
+                        const progressDialog = esupDialog.dialog({
+                            closeButton: false,
+                            dialogType: 'progress',
+                            title: document.getElementById('es-id-signbook-delete-progress-template').dataset.title,
+                            message: cloneTemplate('es-id-signbook-delete-progress-template').firstElementChild
                         });
-                        $.ajax({
-                            url: "/" + self.mode + "/signbooks/delete-multiple?" + self.csrf.parameterName + "=" + self.csrf.token,
-                            type: 'POST',
-                            dataType: 'json',
-                            contentType: "application/json",
-                            data: JSON.stringify(ids),
-                            success: function () {
-                                location.reload();
+                        try {
+                            const response = await fetch("/" + self.mode + "/signbooks/delete-multiple?" + self.csrf.parameterName + "=" + self.csrf.token, {
+                                method: 'POST',
+                                headers: {
+                                    'X-Requested-With': 'XMLHttpRequest',
+                                    Accept: 'application/json',
+                                    'Content-Type': "application/json"
+                                },
+                                body: JSON.stringify(ids)
+                            });
+                            if (!response.ok) {
+                                throw new Error(`HTTP ${response.status}`);
                             }
-                        });
+                            location.reload();
+                        } catch (error) {
+                            console.debug('Request failed', error);
+                            self.showBulkActionError(progressDialog, 'dialog.message.deleteMultipleFailed');
+                        }
                     }
                 }
-            );
+            });
         }
     }
 
     restoreMultiple() {
-        let ids = [];
-        let i = 0;
-        $("input[name='ids[]']:checked").each(function () {
-            if ($(this).attr("data-es-signrequest-deleted") === 'true') {
-                ids[i] = $(this).attr("data-es-signbook-id");
-                i++;
-            }
-        });
+        const ids = Array.from(document.querySelectorAll("input[name='ids[]']:checked"))
+            .filter(input => input.dataset.esSignrequestDeleted === 'true')
+            .map(input => input.dataset.esSignbookId);
 
         if(ids.length > 0) {
             let self = this;
-            bootbox.confirm("Confirmez vous la restauration de la sélection ?",
-                function(result) {
+            esupDialog.confirm({
+                dialogType: 'restore',
+                message: globalThis.esupMessage('dialog.message.restoreSelection'),
+                callback: async function(result) {
                     if(result) {
-                        bootbox.dialog({
-                            closeButton : false,
-                            message : "<h5>Restauration en cours</h5>" +
-                                "<div class=\"text-center\">" +
-                                "<div id=\"signSpinner\" class=\"justify-content-center mx-auto\">\n" +
-                                "   <div class=\"spinner-border mx-auto\" role=\"status\" style=\"width: 3rem; height: 3rem;\">\n" +
-                                "       <span class=\"sr-only\">En cours...</span>\n" +
-                                "   </div>\n" +
-                                "</div> " +
-                                "</div> "
+                        const progressDialog = esupDialog.dialog({
+                            closeButton: false,
+                            dialogType: 'progress',
+                            title: document.getElementById('es-id-signbook-restore-progress-template').dataset.title,
+                            message: cloneTemplate('es-id-signbook-restore-progress-template').firstElementChild
                         });
-                        $.ajax({
-                            url: "/" + self.mode + "/signbooks/restore-multiple?" + self.csrf.parameterName + "=" + self.csrf.token,
-                            type: 'POST',
-                            dataType: 'json',
-                            contentType: "application/json",
-                            data: JSON.stringify(ids),
-                            success: function () {
-                                location.reload();
+                        try {
+                            const response = await fetch("/" + self.mode + "/signbooks/restore-multiple?" + self.csrf.parameterName + "=" + self.csrf.token, {
+                                method: 'POST',
+                                headers: {
+                                    'X-Requested-With': 'XMLHttpRequest',
+                                    Accept: 'application/json',
+                                    'Content-Type': "application/json"
+                                },
+                                body: JSON.stringify(ids)
+                            });
+                            if (!response.ok) {
+                                throw new Error(`HTTP ${response.status}`);
                             }
-                        });
+                            location.reload();
+                        } catch (error) {
+                            console.debug('Request failed', error);
+                            self.showBulkActionError(progressDialog, 'dialog.message.restoreMultipleFailed');
+                        }
                     }
                 }
-            );
+            });
         }
     }
 
-    downloadMultiple() {
+    showBulkActionError(progressDialog, messageKey) {
+        progressDialog.addEventListener('hidden.bs.modal', () => {
+            esupDialog.alert({
+                dialogType: 'error',
+                message: globalThis.esupMessage(messageKey)
+            });
+        }, {once: true});
+        progressDialog.dismiss();
+    }
+
+    async downloadMultiple() {
         console.info("launch download multiple");
-        let ids = [];
-        let i = 0;
-        $("input[name='ids[]']:checked").each(function (e) {
-            ids[i] = $(this).attr("data-es-signbook-id");
-            i++;
-        });
+        const ids = Array.from(document.querySelectorAll("input[name='ids[]']:checked"), input => input.dataset.esSignbookId);
         if (ids.length > 0) {
-            fetch(`/${this.mode}/signbooks/download-multiple?ids=${ids}`)
-                .then(response => {
-                    // Vérifier si la réponse est une erreur HTTP
-                    if (!response.ok) {
-                        return response.json().then(data => {
-                            throw new Error(data.text || 'Erreur lors du téléchargement');
-                        });
-                    }
-                    return response.blob().then(blob => ({
-                        blob: blob,
-                        filename: this.extractFilenameFromHeader(response)
-                    }));
-                })
-                .then(({blob, filename}) => {
-                    const url = window.URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = filename;
-                    document.body.appendChild(a);
-                    a.click();
-                    a.remove();
-                    window.URL.revokeObjectURL(url);
-                })
-                .catch(error => {
-                    bootbox.alert(error.message);
-                });
+            try {
+                const response = await fetch(`/${this.mode}/signbooks/download-multiple?ids=${ids}`);
+                if (!response.ok) {
+                    const data = await response.json();
+                    throw new Error(data.text || `HTTP ${response.status}`);
+                }
+                const blob = await response.blob();
+                const filename = this.extractFilenameFromHeader(response);
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                window.URL.revokeObjectURL(url);
+            } catch (error) {
+                esupDialog.alert({dialogType: 'error', message: error.message});
+            }
         }
     }
 
@@ -670,12 +867,7 @@ export class ListSignBooksUi {
 
     downloadMultipleWithReport() {
         console.info("launch download multiple");
-        let ids = [];
-        let i = 0;
-        $("input[name='ids[]']:checked").each(function (e) {
-            ids[i] = $(this).attr("data-es-signbook-id");
-            i++;
-        });
+        const ids = Array.from(document.querySelectorAll("input[name='ids[]']:checked"), input => input.dataset.esSignbookId);
         if (ids.length > 0) {
             const a = document.createElement("a");
             a.href = `/${this.mode}/signbooks/download-multiple-with-report?ids=${ids}`;
@@ -688,71 +880,79 @@ export class ListSignBooksUi {
 
     addToPage() {
         if (this.isLoadingPage) return;
-        this.isLoadingPage = true;
-        console.info("Add to page");
-        let self = this;
-        const urlParams = new URLSearchParams(window.location.search);
-        let sortParam = "";
-        const sort = urlParams.get("sort");
+        const button = document.getElementById('es-id-more-sign-request');
+        if (!button) return;
+        button.esListSignBooksUi = this;
+        htmx.trigger(button, 'es-next-page');
+    }
 
-        if (sort) {
-            sortParam = `&sort=${sort}`;
+    preparePageRequest(ctx, event) {
+        if (this.isLoadingPage) { event.preventDefault(); return; }
+        ctx.listSignBooksUi = this;
+        ctx.previousRows = this.signRequestTable.children.length;
+        this.isLoadingPage = true;
+        const query = new URLSearchParams(window.location.search);
+        for (const key of new Set(query.keys())) {
+            if (/^(statusFilter|recipientsFilter|workflowFilter|docTitleFilter|creatorFilter|dateFilter|dateOperator|sort|(end|update|delete)Date(Filter|Operator))$/.test(key) ||
+                key.startsWith('tagFilter.') || (this.mode === 'manage' && key === 'hided')) {
+                ctx.request.body.delete(key);
+                for (const value of query.getAll(key)) {
+                    ctx.request.body.append(key, value);
+                }
+            }
         }
-        $("#loader").show();
-        $.get("/" + this.mode + "/signbooks/list-ws?statusFilter=" + this.statusFilter + sortParam + "&recipientsFilter=" + this.recipientsFilter + "&workflowFilter=" + this.workflowFilter + "&docTitleFilter=" + this.docTitleFilter + "&creatorFilter=" + this.creatorFilter + "&dateFilter=" + this.dateFilter + "&" + this.csrf.parameterName + "=" + this.csrf.token + "&page=" + this.page + "&size=15")
-            .done(function (data) {
-                if(typeof data === 'string' && data.trim().length > 0) {
-                    self.unbindInfiniteScrollListener();
-                    self.listSignRequestTable.addClass("wait");
-                    self.page++;
-                    self.signRequestTable.append(data);
-                    let clickableRows = $(".clickable-row");
-                    clickableRows.off('click').on('click', function (e) {
-                        if ($(e.target).closest('.no-row-navigation, .participant-step-select, .participant-step-select-ui, .ss-main, .ss-content').length > 0) {
-                            return;
-                        }
-                        let url = $(this).closest('tr').attr('data-href');
-                        if (e.ctrlKey || e.metaKey) {
-                            window.open(url, '_blank');
-                        } else {
-                            window.location = url;
-                        }
-                    });
-                    $(document).trigger("refreshClickableTd");
-                    self.listSignRequestTable.removeClass("wait");
-                    self.refreshListeners();
-                    self.bindInfiniteScrollListener();
-                } else {
-                    self.unbindInfiniteScrollListener();
-                    self.signRequestTable.parent().children('tfoot').remove();
-                }
-            })
-            .always(function () {
-                $("#loader").hide();
-                self.isLoadingPage = false;
-                if (self.initialLoadPending) {
-                    window.requestAnimationFrame(() => self.finishInitialLoading());
-                }
-            });
+        ctx.request.body.set('page', this.page);
+        ctx.request.body.set('size', 15);
+        setVisible(document.querySelector('#es-id-loader'), true);
+    }
+
+    initializeLoadedPage(ctx) {
+        if (!ctx.response?.raw.ok || ctx.error) return;
+        this.applyTagColumnVisibility();
+        if (this.signRequestTable.children.length > ctx.previousRows) {
+            this.unbindInfiniteScrollListener();
+            this.listSignRequestTable.classList.add("es-wait");
+            this.page++;
+            document.dispatchEvent(new Event('refreshClickableTd'));
+            this.listSignRequestTable.classList.remove("es-wait");
+            this.refreshListeners();
+            this.bindInfiniteScrollListener();
+        } else {
+            this.unbindInfiniteScrollListener();
+            this.signRequestTable.parentElement.querySelectorAll(':scope > tfoot').forEach(footer => footer.remove());
+        }
+    }
+
+    finishPageRequest(ctx) {
+        if (!ctx.response?.raw.ok || ctx.error) console.debug('Unable to load signbooks page', ctx.error);
+        setVisible(document.querySelector('#es-id-loader'), false);
+        this.isLoadingPage = false;
+        if (this.initialLoadPending) window.requestAnimationFrame(() => this.finishInitialLoading());
     }
 
     buildUrlFilter() {
         let currentParams = new URLSearchParams(window.location.search);
-        let filters = $('select.sign-request-filter');
+        let filters = document.querySelectorAll('select.es-sign-request-filter:enabled');
         for (let i = 0 ; i < filters.length ; i++) {
-            currentParams.set(filters.eq(i).attr('id'), filters.eq(i).val());
+            const name = filters[i].getAttribute('name') ?? filters[i].getAttribute('id');
+            const value = filters[i].value;
+            // The placeholder preserves views selected in the sidebar, such as requests to sign.
+            if (name !== 'statusFilter' || value) {
+                currentParams.set(name, value);
+            }
         }
-        filters = $('input.sign-request-filter');
+        filters = document.querySelectorAll('input.es-sign-request-filter:enabled');
         for (let i = 0 ; i < filters.length ; i++) {
-            currentParams.set(filters.eq(i).attr('id'), filters.eq(i).val());
+            currentParams.set(filters[i].getAttribute('name') ?? filters[i].getAttribute('id'), filters[i].value);
         }
 
         if (!this.hasEffectiveFilterChange(currentParams)) {
             return;
         }
 
+        currentParams.delete('page');
         const queryString = currentParams.toString();
-        const targetUrl = "/" + this.mode + "/signbooks" + (queryString !== "" ? "?" + queryString : "");
+        const targetUrl = (this.signbooksPath ?? `/${this.mode}/signbooks`) + (queryString !== "" ? "?" + queryString : "");
         const currentUrl = window.location.pathname + window.location.search;
         if (targetUrl !== currentUrl) {
             document.location.href = targetUrl;
@@ -762,15 +962,13 @@ export class ListSignBooksUi {
     hasEffectiveFilterChange(targetParams) {
         const currentParams = new URLSearchParams(window.location.search);
         const filterNames = new Set();
-        $('select.sign-request-filter, input.sign-request-filter').each(function () {
-            const filterName = $(this).attr('id');
-            if (filterName != null && filterName !== '') {
-                filterNames.add(filterName);
-            }
+        document.querySelectorAll('.es-sign-request-filter:enabled').forEach(input => {
+            const filterName = input.getAttribute('name') ?? input.getAttribute('id');
+            if (filterName != null && filterName !== '') filterNames.add(filterName);
         });
 
         for (const filterName of filterNames) {
-            if (this.normalizeFilterValue(currentParams.get(filterName)) !== this.normalizeFilterValue(targetParams.get(filterName))) {
+            if (this.normalizeFilterValue(currentParams.get(filterName), filterName) !== this.normalizeFilterValue(targetParams.get(filterName), filterName)) {
                 return true;
             }
         }
@@ -778,7 +976,10 @@ export class ListSignBooksUi {
         return false;
     }
 
-    normalizeFilterValue(value) {
+    normalizeFilterValue(value, name) {
+        if (/^(dateOperator|(end|update|delete)DateOperator)$/.test(name) && value === 'equal') {
+            return '';
+        }
         if (value == null || value === '' || value === 'all' || value === '%') {
             return '';
         }
@@ -786,30 +987,36 @@ export class ListSignBooksUi {
     }
 
     launchMassSign() {
-        $('#massSignModal').modal('hide');
-        let signRequestIds = $('.sign-requests-ids:checked');
+        if (this.certTypeInputs.length && !this.certTypeInputs.some(input => input.checked && !input.matches(':disabled'))) {
+            esupDialog.alert({
+                dialogType: 'warning',
+                message: document.getElementById('es-id-select-type-div')?.dataset.chooseTypeMessage || ''
+            });
+            return;
+        }
+        const massSignModal = document.getElementById('massSignModal');
+        if (massSignModal) bootstrap.Modal.getOrCreateInstance(massSignModal).hide();
+        let signRequestIds = document.querySelectorAll('.sign-requests-ids:checked');
         let ids = [];
         let nbNotViewed = 0;
         for (let i = 0; i < signRequestIds.length ; i++) {
-            let checkbox = signRequestIds.eq(i);
-            if(checkbox.attr("data-es-signrequest-status") === 'pending' && checkbox.attr("data-es-signrequest-deleted") !== 'true') {
-                ids.push(signRequestIds.eq(i).val());
+            let checkbox = signRequestIds[i];
+            if(checkbox.getAttribute("data-es-signrequest-status") === 'pending' && checkbox.getAttribute("data-es-signrequest-deleted") !== 'true') {
+                ids.push(signRequestIds[i].value);
             }
-            if(checkbox.attr("data-es-viewed") === 'false') {
+            if(checkbox.getAttribute("data-es-viewed") === 'false') {
                 nbNotViewed++;
             }
         }
         let self = this;
         if(ids.length > 0) {
             if(nbNotViewed > 0) {
-                bootbox.confirm({
-                    message: "Vous êtes sur le point de signer " + nbNotViewed + " documents sans consultation préalable.<br/>Cette action est irrevocable !<br/>Voulez-vous continuer ?",
+                esupDialog.confirm({
+                    dialogType: 'warning',
+                    message: this.unviewedWarning(nbNotViewed),
                     buttons: {
-                        cancel: {
-                            label: 'Annuler',
-                        },
                         confirm: {
-                            label: 'Confirmer la signature',
+                            label: globalThis.esupMessage('dialog.action.sign'),
                             className: 'btn-success'
                         }
                     },
@@ -823,41 +1030,62 @@ export class ListSignBooksUi {
                 self.massSign(ids);
             }
         } else {
-            bootbox.alert("Aucune demande à signer dans la selection", function (){});
+            esupDialog.alert({dialogType: 'warning', message: globalThis.esupMessage('dialog.message.noSignableRequests')});
         }
     }
 
-    massSign(ids) {
-        let waitModal = $("#wait");
-        waitModal.modal('show');
-        waitModal.modal({backdrop: 'static', keyboard: false});
+    async massSign(ids) {
+        let waitModal = document.querySelector("#es-id-wait");
+        const modal = bootstrap.Modal.getOrCreateInstance(waitModal, {backdrop: 'static', keyboard: false});
+        modal.show();
         this.ensureSealCertificateSelection();
         let signRequestUrlParams;
         signRequestUrlParams = {
             "ids" : JSON.stringify(ids),
-            "signWith" : $("#certType").val(),
-            "password" : $("#password").val(),
-            "sealCertificat" : $("#sealCertificat").val()
+            "signWith" : this.certTypeInputs.find(input => input.checked)?.value,
+            "password" : document.querySelector("#es-id-password")?.value,
+            "sealCertificat" : document.querySelector("#es-id-seal-certificat")?.value
         };
         this.reset();
         let self = this;
-        $.ajax({
-            url: "/" + this.mode + "/signbooks/mass-sign?" + self.csrf.parameterName + "=" + self.csrf.token,
-            type: 'POST',
-            data: signRequestUrlParams,
-            success: function(e) {
-                document.location.reload();
-            },
-            error: function(e) {
-                if(e.responseText === "initNexu") {
-                    document.location.href="/nexu-sign/start?ids=" + ids;
-                } else {
-                    bootbox.alert("La signature s'est terminée, d'une façon inattendue. La page va s'actualiser", function () {
-                        location.href = "/" + self.mode + "/reports";
-                    });
+        try {
+            const response = await fetch("/" + this.mode + "/signbooks/mass-sign?" + self.csrf.parameterName + "=" + self.csrf.token, {
+                method: 'POST',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'
+                },
+                body: new URLSearchParams(Object.entries(signRequestUrlParams).map(([key, value]) => [key, value ?? '']))
+            });
+            if (!response.ok) {
+                const responseText = await response.text();
+                const error = new Error(responseText || `HTTP ${response.status}`);
+                error.responseText = responseText;
+                throw error;
+            }
+            document.location.reload();
+        } catch (e) {
+            if (e.responseText === "initNexu") {
+                document.location.href = "/nexu-sign/start?ids=" + ids;
+            } else {
+                modal.hide();
+                this.markReportsDirty();
+                const reportsLink = document.getElementById('es-id-signbooks-reports-link');
+                if (reportsLink) {
+                    esupDialog.alert({dialogType: 'error', message: reportsLink.dataset.errorMessage});
                 }
             }
-        });
+        }
+    }
+
+    markReportsDirty() {
+        const indicator = document.getElementById('es-id-signbooks-reports-dirty');
+        if (indicator) {
+            indicator.hidden = false;
+        }
+        try {
+            window.sessionStorage.setItem(this.reportsDirtyStorageKey, 'true');
+        } catch { /* Storage is optional. */ }
     }
 
     updateWaitModal(e) {
@@ -865,41 +1093,41 @@ export class ListSignBooksUi {
         let message = e.detail
         console.info(message);
         this.percent = this.percent + 1;
-        let bar = $("#bar");
-        let barText = $("#bar-text");
+        let bar = document.querySelector("#bar");
+        let barText = document.querySelector("#es-id-bar-text");
         if(message.type === "end") {
             console.info("mass-sign end");
-            let cloneBarText = barText.clone();
-            cloneBarText.attr("id", "");
+            let cloneBarText = barText.cloneNode(true);
+            cloneBarText.removeAttribute("id");
             barText.after(cloneBarText);
-            cloneBarText.before("<br>");
-            bar.removeClass("progress-bar-animated");
-            barText.html(message.text);
-            bar.css("width", 100 + "%");
-            $("#closeModal").show();
-            $("#validModal").show();
+            cloneBarText.before(cloneTemplate('es-id-break-template'));
+            bar?.classList.remove("progress-bar-animated");
+            barText.innerHTML = message.text;
+            if (bar) bar.style.width = "100%";
+            setVisible(document.querySelector("#es-id-signbooks-reload"), true);
+            setVisible(document.querySelector("#es-id-signbooks-reports"), true);
         } else if(message.type === "nextSuccess") {
-            let cloneBarText = barText.clone();
-            cloneBarText.attr("id", "");
-            cloneBarText.css("color", "var(--bs-green)");
+            let cloneBarText = barText.cloneNode(true);
+            cloneBarText.removeAttribute("id");
+            cloneBarText.style.color = "var(--bs-green)";
             barText.after(cloneBarText);
-            cloneBarText.before("<br>");
-            // barText.html("");
+            cloneBarText.before(cloneTemplate('es-id-break-template'));
         } else if(message.type === "nextError") {
-            let cloneBarText = barText.clone();
-            cloneBarText.attr("id", "");
-            cloneBarText.css("color", "var(--bs-red)");
+            this.markReportsDirty();
+            let cloneBarText = barText.cloneNode(true);
+            cloneBarText.removeAttribute("id");
+            cloneBarText.style.color = "var(--bs-red)";
             barText.after(cloneBarText);
-            barText.css("color", "var(--bs-red)");
-            cloneBarText.before("<br>");
+            barText.style.color = "var(--bs-red)";
+            cloneBarText.before(cloneTemplate('es-id-break-template'));
             if(message.text !== "") {
-                cloneBarText.html(message.text);
+                cloneBarText.innerHTML = message.text;
             }
         } else {
             console.debug("debug - " + "update bar");
-            bar.css("display", "block");
-            bar.css("width", this.percent + "%");
-            barText.html(message.text);
+            if (bar) bar.style.display = "block";
+            if (bar) bar.style.width = this.percent + "%";
+            barText.innerHTML = message.text;
         }
     }
 
@@ -908,27 +1136,40 @@ export class ListSignBooksUi {
         let message = e.detail
         console.info(message);
         this.percent = this.percent + 1;
-        let barText = $("#bar-text");
+        let barText = document.querySelector("#es-id-bar-text");
         if(message.type === "sign_system_error" || message.type === "not_authorized") {
             console.error("sign error : system error");
-            let cloneBarText = barText.clone();
-            cloneBarText.attr("id", "");
-            cloneBarText.css("color", "var(--bs-red)");
+            let cloneBarText = barText.cloneNode(true);
+            cloneBarText.removeAttribute("id");
+            cloneBarText.style.color = "var(--bs-red)";
             barText.after(cloneBarText);
-            cloneBarText.before("<br>");
-            cloneBarText.html(message.text);
+            cloneBarText.before(cloneTemplate('es-id-break-template'));
+            cloneBarText.innerHTML = message.text;
         }
     }
 
     reset() {
         this.percent = 0;
-        $("#passwordError").hide();
-        $("#signError").hide();
-        $("#closeModal").hide();
-        $("#validModal").hide();
-        let bar = $("#bar");
-        bar.hide();
-        bar.addClass("progress-bar-animated");
+        setVisible(document.querySelector("#passwordError"), false);
+        setVisible(document.querySelector("#es-id-sign-error"), false);
+        setVisible(document.querySelector("#es-id-signbooks-reload"), false);
+        setVisible(document.querySelector("#es-id-signbooks-reports"), false);
+        let bar = document.querySelector("#bar");
+        setVisible(bar, false);
+        bar?.classList.add("progress-bar-animated");
     }
 
 }
+
+document.addEventListener('htmx:config:request', event => {
+    const ctx = event.detail.ctx;
+    ctx.sourceElement.esListSignBooksUi?.preparePageRequest(ctx, event);
+});
+document.addEventListener('htmx:after:swap', event => {
+    const ctx = event.detail.ctx;
+    ctx.listSignBooksUi?.initializeLoadedPage(ctx);
+});
+document.addEventListener('htmx:finally:request', event => {
+    const ctx = event.detail.ctx;
+    ctx.listSignBooksUi?.finishPageRequest(ctx);
+});

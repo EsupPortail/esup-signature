@@ -1,177 +1,191 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-authenticated}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <!--/*@thymesVar id="adminSignRequestView" type="org.esupportail.esupsignature.dto.page.admin.AdminSignRequestShowViewDto"*/-->
 <!--/*@thymesVar id="signRequestLight" type="org.esupportail.esupsignature.dto.page.user.signrequest.ShowSignRequestDto.SignRequestLightDto"*/-->
 <!--/*@thymesVar id="signRequestFull" type="org.esupportail.esupsignature.dto.page.user.signrequest.SignRequestFullDto"*/-->
 <!--/*@thymesVar id="signBookLight" type="org.esupportail.esupsignature.dto.page.user.signbook.SignBookLightDto"*/-->
-<head th:replace="~{fragments/head :: head}"></head>
-<script th:inline="javascript" type="module">
-    import {default as FilesInput} from '/js/modules/utils/FilesInput.js?version=@[(${versionApp})]@';
-    new FilesInput($("#multipartFiles"), [[${globalProperties.maxUploadSize}]], [[${_csrf}]], [[${originalDocuments}]], true, null);
-    new FilesInput($("#signedFiles"), [[${globalProperties.maxUploadSize}]], [[${_csrf}]], [[${signedDocuments}]], true, null);
-    new FilesInput($("#documentsHistory"), [[${globalProperties.maxUploadSize}]], [[${_csrf}]], [[${documentsHistory}]], true, null);
-</script>
+<head></head>
 <body>
-<header th:replace="~{fragments/nav :: nav}"></header>
-<main role="main">
+<main layout:fragment="page-main" role="main">
     <div class="es-wrapper">
-        <nav id="breadcrumb" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase">
+        <nav id="es-id-breadcrumb" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase ps-2">
             <ol class="breadcrumb">
-                <li class="breadcrumb-item"><a href="/admin" class="d-flex align-items-center"><i class="fi fi-rr-chess-queen"></i> Administration</a></li>
+                <li class="breadcrumb-item"><a href="/admin" class="d-flex align-items-center gap-2 lh-1"><i class="fi fi-rr-chess-queen" aria-hidden="true"></i><span th:text="#{common.label.administration}"></span></a></li>
                 <li class="breadcrumb-item"><a href="/admin/signrequests">Liste
                     des demandes</a></li>
-                <li class="breadcrumb-item es-breadcrumb-title active" aria-current="page">Demande
+                <li class="breadcrumb-item active" aria-current="page"><span class="es-breadcrumb-title">Demande
                     de signature : <span th:text="${signRequestLight.token}"></span>
-                </li>
+                </span></li>
             </ol>
         </nav>
-        <div id="content" class="es-content-full">
-            <div class="es-main-content d-flex">
-                <div class="es-sidebar d-flex">
-                    <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
-                </div>
-                <div class="flex-grow-1 overflow-auto">
-                    <div class="p-0 m-2">
-            <div class="alert alert-light">
-                <div class="d-flex justify-content-start align-items-center gap-2">
-                    <h5 class="ms-4">Statut</h5><div th:insert="~{user/signbooks/includes/status :: status(signBookLight=${signBookLight})}" class="mb-1"></div>
+        <th:block layout:replace="~{fragments/layout/content :: workspace(contentClasses='', panelClasses='overflow-auto', sidebar=true)}">
+            <div layout:fragment="content-sidebar">
+                <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
+            </div>
+            <div layout:fragment="content-panel">
+                <div class="p-0 m-2">
+        <nav th:if="${#lists.size(adminSignRequestView.signRequestTabs) > 1}"
+             aria-label="Demandes du signbook" class="mb-2">
+                <ul class="nav nav-tabs es-signrequest-workspace-header es-admin-signrequest-tabs">
+                    <li class="nav-item es-ws-tab file-tab" th:each="signRequest : ${adminSignRequestView.signRequestTabs}"
+                        th:classappend="${signRequest.id == signRequestLight.id} ? 'active'"
+                        th:with="status=${signRequest.status != null ? signRequest.status.name() : ''},
+                            completed=${status == 'signed' || status == 'completed' || status == 'archived' || status == 'exported' || status == 'checked' || status == 'cleaned'}">
+                        <a class="nav-link"
+                           th:classappend="${(signRequest.id == signRequestLight.id ? 'current ' : '') + (signRequest.deleted || (status == 'refused' || status == 'expired') ? 'bg-danger-subtle text-danger-emphasis' : (completed ? 'bg-success-subtle text-success-emphasis' : (status == 'pending' ? 'bg-warning-subtle text-warning-emphasis' : 'bg-secondary-subtle text-secondary-emphasis')))}"
+                           th:attr="aria-current=${signRequest.id == signRequestLight.id ? 'page' : null}"
+                           th:href="@{/admin/signrequests/{id}(id=${signRequest.id})}">
+                            <div class="d-flex justify-content-start align-items-center gap-1">
+                                <i class="fi" th:classappend="${signRequest.deleted ? 'fi-rr-trash' : ((status == 'refused' || status == 'expired') ? 'fi-rr-document-circle-wrong' : (completed ? 'fi-rr-memo-circle-check' : (status == 'pending' ? 'fi-rr-memo' : 'fi-rr-document')))}" aria-hidden="true"></i>
+                                <span class="text-uppercase es-truncate" th:text="${signRequest.title}" th:title="${signRequest.title}"></span>
+                                <span th:if="${signRequest.deleted}" class="visually-hidden">(Corbeille)</span>
+                            </div>
+                        </a>
+                    </li>
+                </ul>
+        </nav>
+        <div id="es-id-alert-admin-signrequest-status" class="alert alert-light es-section p-3">
+            <div class="d-flex justify-content-start align-items-center gap-2">
+                <h5 class="mb-0" th:text="#{common.label.status}"></h5><div th:insert="~{fragments/signbooks/status :: status(signBookLight=${signBookLight})}" class="mb-1"></div>
+            </div>
+        </div>
+        <div class="card es-section mb-2">
+            <div class="card-header px-3">
+                <h5 class="mb-0">Liste des documents originaux</h5>
+            </div>
+            <div class="card-body">
+                <p th:if="${#lists.isEmpty(originalDocuments)}" class="text-muted mb-0">Aucun document original à afficher.</p>
+                <div th:unless="${#lists.isEmpty(originalDocuments)}" class="file-loading">
+                    <input id="es-id-multipart-files" name="multipartFiles" type="file" multiple="multiple"/>
                 </div>
             </div>
-            <div class="card border mb-2">
-                <div class="card-header">
-                    <h5 class="ms-4">Liste des documents originaux</h5>
-                </div>
-                <div class="card-body">
-                    <div class="file-loading">
-                        <input id="multipartFiles" name="multipartFiles" type="file" multiple="multiple"/>
-                    </div>
+        </div>
+        <div class="card es-section mb-2">
+            <div class="card-header px-3">
+                <h5 class="mb-0">Historique des modifications</h5>
+            </div>
+            <div class="card-body">
+                <p th:if="${#lists.isEmpty(documentsHistory)}" class="text-muted mb-0">Aucun historique de documents à afficher.</p>
+                <div th:unless="${#lists.isEmpty(documentsHistory)}" class="file-loading">
+                    <input id="es-id-documents-history" name="historyFiles" type="file" multiple="multiple"/>
                 </div>
             </div>
-            <div class="card border mb-2">
-                <div class="card-header">
-                    <h5 class="ms-4">Historique des modifications</h5>
-                </div>
-                <div class="card-body">
-                    <div class="file-loading">
-                        <input id="documentsHistory" name="historyFiles" type="file" multiple="multiple"/>
-                    </div>
+        </div>
+        <div class="card es-section mb-2">
+            <div class="card-header px-3">
+                <h5 class="mb-0">Liste des documents signés</h5>
+            </div>
+            <div class="card-body">
+                <p th:if="${#lists.isEmpty(signedDocuments)}" class="text-muted mb-0">Aucun document signé à afficher.</p>
+                <div th:unless="${#lists.isEmpty(signedDocuments)}" class="file-loading">
+                    <input id="es-id-signed-files" type="file" multiple="multiple"/>
                 </div>
             </div>
-            <div class="card border mb-2">
-                <div class="card-header">
-                    <h5 class="ms-4">Liste des documents signés</h5>
-                </div>
-                <div class="card-body">
-                    <div class="file-loading">
-                        <input id="signedFiles" type="file" multiple="multiple"/>
-                    </div>
-                </div>
+        </div>
+        <textarea id="es-id-signrequest-original-documents-json" class="d-none" th:text="${originalDocumentsJson}" aria-hidden="true"></textarea>
+        <textarea id="es-id-signrequest-signed-documents-json" class="d-none" th:text="${signedDocumentsJson}" aria-hidden="true"></textarea>
+        <textarea id="es-id-signrequest-documents-history-json" class="d-none" th:text="${documentsHistoryJson}" aria-hidden="true"></textarea>
+        <div th:replace="~{admin/signrequests/cards/stepscard}"></div>
+        <div class="card es-section mb-2">
+            <div class="card-header px-3">
+                <h5 class="mb-0">Commentaires <span th:text="'(' + ${#lists.size(comments)} + ')'"></span></h5>
             </div>
-            <div th:replace="~{admin/signrequests/cards/stepscard}"></div>
-            <div class="card border mb-2">
-                <div class="card-header">
-                    <h5 class="ms-4">Commentaires <span th:text="'(' + ${#lists.size(comments)} + ')'"></span></h5>
-                </div>
-                <div class="card-body">
-                    <ul class="list-group">
-                        <th:block th:each="comment : ${comments}">
-                            <li class="list-group-item list-group-item-action">
-                                De : <span class="mb-1" th:text="${comment.createBy != null ? comment.createBy.eppn : ''}"></span> -
-                                <small>
-                                    le : <span
-                                        th:text="${#dates.format(comment.createDate, 'dd/MM/yyyy HH:mm')}"></span>
-                                </small>
-                                <p th:if="${comment.text != null}" th:text="${comment.text}"></p>
-                            </li>
-                        </th:block>
-                    </ul>
-                </div>
+            <div class="card-body">
+                <ul class="list-group">
+                    <th:block th:each="comment : ${comments}">
+                        <li class="list-group-item list-group-item-action">
+                            De : <span class="mb-1" th:text="${comment.createBy != null ? comment.createBy.eppn : ''}"></span> -
+                            <small>
+                                le : <span
+                                    th:text="${#dates.format(comment.createDate, 'dd/MM/yyyy HH:mm')}"></span>
+                            </small>
+                            <p th:if="${comment.text != null}" th:text="${comment.text}"></p>
+                        </li>
+                    </th:block>
+                </ul>
             </div>
+        </div>
 
-            <div class="card border mb-2">
-                <div class="card-header">
-                    <h5 class="ms-4">Logs (<span th:text="(${#lists.size(logs)})"></span>)</h5>
-                </div>
-                <div class="card-body">
-                    <table class="table table-sm table-striped table-hover table-borderless">
-                        <thead class="table-secondary">
+        <div id="es-admin-sign-request-logs" class="mb-2">
+            <h5 class="h3 fw-semibold d-flex align-items-center gap-3 mb-2">
+                <span aria-hidden="true" class="d-inline-flex align-items-center justify-content-center rounded-4 p-2 flex-shrink-0 fs-5 lh-1 bg-primary-subtle text-primary-emphasis" style="width: 2.5rem; height: 2.5rem;"><i class="fi fi-rr-overview"></i></span>
+                <span th:text="#{admin.signrequests.logs.title(${#lists.size(logs)})}"></span>
+            </h5>
+            <div id="es-admin-sign-request-logs-table-container" class="es-admin-table-container rounded-3 table-responsive scrollbar-style">
+                <table class="table table-sm table-hover align-middle">
+                    <thead >
+                    <tr>
+                        <th th:text="#{common.label.date}"></th>
+                        <th>Eppn</th>
+                        <th th:text="#{common.label.action}"></th>
+                        <th>Statut initial</th>
+                        <th>Statut final</th>
+                        <th th:text="#{common.label.comment}"></th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <th:block th:each="log : ${logs}">
                         <tr>
-                            <th>Date</th>
-                            <th>Eppn</th>
-                            <th>Action</th>
-                            <th>Statut initial</th>
-                            <th>Statut final</th>
-                            <th>Commentaire</th>
+                            <td><span th:text="${log.logDate}"></span></td>
+                            <td><span th:text="${log.eppn}"></span></td>
+                            <td><span th:text="${log.eventTypeMessageKey != null ? #messages.msg(log.eventTypeMessageKey) : log.action}"
+                                      th:title="${log.eventTypeMessageKey != null ? log.action : null}"></span></td>
+                            <td><span th:text="${log.initialStatus}"></span></td>
+                            <td><span th:text="${log.finalStatus}"></span></td>
+                            <td><span th:text="${log.comment}"></span></td>
                         </tr>
-                        </thead>
-                        <tbody>
-                        <th:block th:each="log : ${logs}">
-                            <tr>
-                                <td><span th:text="${log.logDate}"></span></td>
-                                <td><span th:text="${log.eppn}"></span></td>
-                                <td><span th:text="${log.action}"></span></td>
-                                <td><span th:text="${log.initialStatus}"></span></td>
-                                <td><span th:text="${log.finalStatus}"></span></td>
-                                <td><span th:text="${log.comment}"></span></td>
-                            </tr>
-                        </th:block>
-                        </tbody>
-                    </table>
-                </div>
-                    </div>
+                    </th:block>
+                    </tbody>
+                </table>
+            </div>
                 </div>
             </div>
-                <div id="signButtons" class="es-sign-buttons es-fixed-action-btns active">
-                    <ul id="buttonList" class="list-unstyled">
-                        <li th:insert="~{fragments/sign-buttons :: toggle}"></li>
-                        <li th:if="${signRequestLight.createBy != null && signRequestLight.createBy.eppn == userEppn && signRequestLight.deleted}">
-                            <a th:href="'/admin/signbooks/restore/' + ${signBookLight.id}" role="button" class="btn btn-transparent text-dark"
-                               th:title="#{signButtons.restore}" th:aria-label="#{signButtons.restore}">
-                                <i class="fi fi-rr-trash-restore"></i>
-                                <span class="es-sign-button-label" th:text="#{signButtons.restore}"></span>
-                            </a>
-                        </li>
-                        <li th:if="${@preAuthorizeService.signRequestManager(signRequestLight.id, authUserEppn)}">
-                            <a id="trashLaunchButton" role="button" class="btn btn-transparent text-dark"
-                               th:title="${!signRequestLight.deleted ? #messages.msg('signButtons.trash') : #messages.msg('signButtons.deletePermanently')}"
-                               th:aria-label="${!signRequestLight.deleted ? #messages.msg('signButtons.trash') : #messages.msg('signButtons.deletePermanently')}"
-                               data-bs-toggle="modal" th:data-bs-target="'#modal-warning-' + ${signRequestLight.id}">
-                                <i th:if="${signRequestLight.deleted}" class="fi fi-rr-dumpster-fire"></i>
-                                <i th:if="${!signRequestLight.deleted}" class="fi fi-rr-trash "></i>
-                                <span class="es-sign-button-label"
-                                      th:text="${!signRequestLight.deleted ? #messages.msg('signButtons.trash') : #messages.msg('signButtons.deletePermanently')}"></span>
-                            </a>
-                        </li>
-                    </ul>
-                </div>
+        </div>
+        <th:block layout:fragment="content-actions">
+            <div id="es-id-sign-buttons" class="es-sign-buttons es-fixed-action-btns active">
+                <ul id="es-id-button-list" class="list-unstyled">
+                    <li th:if="${signRequestLight.createBy != null && signRequestLight.createBy.eppn == userEppn && signRequestLight.deleted}">
+                        <form method="post" th:action="'/admin/signbooks/restore/' + ${signBookLight.id}" class="d-inline"><button type="submit"  class="btn es-btn-transparent text-dark" th:title="#{signButtons.restore}">
+                            <i class="fi fi-rr-trash-restore"></i>
+                        </button></form>
+                    </li>
+                    <li th:if="${@preAuthorizeService.signRequestManager(signRequestLight.id, authUserEppn)}">
+                        <a id="es-id-trash-launch-button" role="button" class="btn es-btn-transparent text-danger"
+                           th:title="${!signRequestLight.deleted ? #messages.msg('signButtons.trash') : #messages.msg('signButtons.deletePermanently')}"
+                           data-bs-toggle="modal" th:data-bs-target="'#modal-warning-' + ${signRequestLight.id}">
+                            <i th:if="${signRequestLight.deleted}" class="fi fi-rr-dumpster-fire"></i>
+                            <i th:if="${!signRequestLight.deleted}" class="fi fi-rr-trash "></i>
+                        </a>
+                    </li>
+                </ul>
+            </div>
 
-            </div>
-</div>
+                </th:block>
+</th:block>
 </main>
+<th:block layout:fragment="page-modals">
 <div th:if="${@preAuthorizeService.signRequestManager(signRequestLight.id, authUserEppn)}"
-     data-bs-focus="false" class="modal modal-warning fade in" th:id="'modal-warning-' + ${signRequestLight.id}">
-    <div class="modal-dialog">
+     class="modal modal-warning fade es-modal-confirmation" th:id="'modal-warning-' + ${signRequestLight.id}" tabindex="-1" aria-hidden="true"
+         th:aria-labelledby="${'es-id-delete-admin-signrequest-title-' + signRequestLight.id}">
+    <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <form id="command" th:action="'/admin/signbooks/'+ ${signBookLight.id}" th:method="delete">
-                <div class="modal-header">
-                    <h2>Attention</h2>
-                    <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close">
-
-                    </button>
-                </div>
                 <div class="modal-body">
-                    <div th:unless="${signRequestLight.deleted}" class="alert alert-danger">Confirmez-vous la suppression de cette demande ?</div>
-                    <div th:if="${signRequestLight.deleted}" class="alert alert-danger">Confirmez-vous la suppression définitivement de cette demande ?</div>
+                    <th:block th:replace="~{fragments/widgets/delete-dialog :: heading(${'es-id-delete-admin-signrequest-title-' + signRequestLight.id})}"></th:block>
+                    <div id="es-id-alert-admin-delete-signrequest-confirm" th:unless="${signRequestLight.deleted}" class="text-body-secondary text-break" th:text="#{requestModal.delete.confirmRequest}"></div>
+                    <div id="es-id-alert-admin-permanently-delete-signrequest-confirm" th:if="${signRequestLight.deleted}" class="text-body-secondary text-break" th:text="#{requestModal.delete.confirmPermanentRequest}"></div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary float-start" data-bs-dismiss="modal">Non</button>
-                    <button type="submit" class="btn btn-danger">Oui</button>
+                <div class="modal-footer flex-nowrap gap-2 border-0">
+                    <button type="button" class="btn btn-outline-secondary m-0 text-break" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
+                    <button type="submit" class="btn btn-danger m-0 text-break" th:text="#{common.action.delete}"></button>
                 </div>
             </form>
         </div>
     </div>
 </div>
-
-<footer th:replace="~{fragments/footer :: footer}"></footer>
+</th:block>
+<th:block layout:fragment="page-scripts">
+<script type="module" th:src="'/js/modules/signrequests/SignRequestFiles.js?version=' + ${versionApp}"></script>
+</th:block>
 </body>
 </html>

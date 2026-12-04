@@ -3,12 +3,12 @@ function updatePdfAlertsIndicator() {
     if (!hasPdfAlerts) {
         return;
     }
-    document.getElementById("display-pdf-alerts-dropdown")?.classList.remove("d-none");
-    document.getElementById("infos-btn")?.classList.add("form-dirty-indicator");
+    document.getElementById("es-id-display-pdf-alerts-dropdown")?.classList.remove("d-none");
+    document.getElementById("es-id-infos-btn")?.classList.add("es-form-dirty-indicator");
 }
 
-document.getElementById("infos-btn")?.addEventListener("click", event => {
-    event.currentTarget.classList.remove("form-dirty-indicator");
+document.getElementById("es-id-infos-btn")?.addEventListener("click", event => {
+    event.currentTarget.classList.remove("es-form-dirty-indicator");
 });
 
 if (document.readyState === "loading") {

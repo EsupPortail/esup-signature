@@ -1,8 +1,11 @@
 package org.esupportail.esupsignature.service;
 
-import jakarta.annotation.Resource;
 import org.esupportail.esupsignature.dto.ws.RecipientWsDto;
 import org.esupportail.esupsignature.dto.ws.WorkflowStepDto;
+import org.esupportail.esupsignature.dto.projection.jpa.FavoriteUserProjectionDto;
+import org.esupportail.esupsignature.dto.ui.global.UiUserLookupDto;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.esupportail.esupsignature.entity.User;
 import org.esupportail.esupsignature.entity.UserPropertie;
 import org.esupportail.esupsignature.repository.UserPropertieRepository;
@@ -10,16 +13,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
-import java.util.stream.Collectors;
 
 @Service
 public class UserPropertieService {
 
-    @Resource
-    private UserPropertieRepository userPropertieRepository;
+    private final UserPropertieRepository userPropertieRepository;
+    private final UserService userService;
 
-    @Resource
-    private UserService userService;
+    public UserPropertieService(UserPropertieRepository userPropertieRepository, UserService userService) {
+        this.userPropertieRepository = userPropertieRepository;
+        this.userService = userService;
+    }
 
     public UserPropertie getById(Long id) {
         return userPropertieRepository.findById(id).get();
@@ -59,30 +63,36 @@ public class UserPropertieService {
         userPropertieRepository.save(userPropertie);
     }
 
-    @Transactional
-    public Set<User> getFavoritesEmails(String userEppn) {
-        return getUserProperties(userEppn).stream()
-                .flatMap(up -> up.getFavorites().entrySet().stream())
-                .sorted(Map.Entry.<User, Date>comparingByValue().reversed())
-                .map(entry -> {
-                    User user = entry.getKey();
-                    return user.getCurrentReplaceByUser() != null
-                            ? user.getCurrentReplaceByUser()
-                            : user;
-                })
-                .limit(5)
-                .collect(Collectors.toCollection(LinkedHashSet::new));
+    @Transactional(readOnly = true)
+    public List<UiUserLookupDto> getFavoriteUsers(String userEppn) {
+        Map<Long, UiUserLookupDto> users = new LinkedHashMap<>();
+        for (FavoriteUserProjectionDto row : userPropertieRepository.findFavoriteViews(userEppn, new Date(), true, PageRequest.of(0, 5))) {
+            users.putIfAbsent(row.getId(), toUserLookupDto(row));
+        }
+        return new ArrayList<>(users.values());
+    }
+
+    @Transactional(readOnly = true)
+    public Map<UiUserLookupDto, Date> getFavoriteUserProperties(String userEppn) {
+        Map<UiUserLookupDto, Date> properties = new LinkedHashMap<>();
+        Set<Long> userIds = new HashSet<>();
+        for (FavoriteUserProjectionDto row : userPropertieRepository.findFavoriteViews(userEppn, new Date(), false, Pageable.unpaged())) {
+            if (userIds.add(row.getId())) {
+                properties.put(toUserLookupDto(row), row.getLastUsed());
+            }
+        }
+        return properties;
+    }
+
+    private UiUserLookupDto toUserLookupDto(FavoriteUserProjectionDto row) {
+        UiUserLookupDto user = new UiUserLookupDto(row.getEmail(), row.getFirstname(), row.getName(), row.getHidedPhone());
+        user.setId(row.getId());
+        return user;
     }
 
     @Transactional
     public List<UserPropertie> getUserProperties(String userEppn) {
         return userPropertieRepository.findByUserEppn(userEppn);
-    }
-
-    @Transactional
-    public void delete(Long id) {
-        UserPropertie userPropertie = getById(id);
-        userPropertieRepository.delete(userPropertie);
     }
 
     @Transactional

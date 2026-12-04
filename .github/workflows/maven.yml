@@ -7,6 +7,32 @@ on:
     branches: [ "master" ]
 
 jobs:
+  seda-exporter:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+          cache-dependency-path: seda-exporter/pom.xml
+
+      - name: Verify SEDA exporter
+        run: mvn -B -f seda-exporter/pom.xml clean verify
+
+      - name: Upload SEDA exporter test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: seda-exporter-surefire-reports
+          path: seda-exporter/target/surefire-reports/
+          if-no-files-found: warn
+          retention-days: 14
+
   build:
     runs-on: ubuntu-latest
 

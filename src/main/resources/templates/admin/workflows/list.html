@@ -1,279 +1,276 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-authenticated}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <!--/*@thymesVar id="workflows" type="java.util.List<org.esupportail.esupsignature.entity.Workflow>"*/-->
-<head th:replace="~{fragments/head :: head}"></head>
+<head></head>
 <body>
-<header th:replace="~{fragments/nav :: nav}"></header>
-<main role="main">
+<main layout:fragment="page-main" role="main">
     <div class="es-wrapper">
-        <nav id="breadcrumb" aria-label="breadcrumb" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase">
-            <ol id="breadcrumb-ol" class="breadcrumb">
-                <li class="breadcrumb-item"><a th:href="'/' + ${workflowRole}">Administration</a></li>
-                <li class="breadcrumb-item es-breadcrumb-title active"><i class="fi fi-rr-diagram-project project-diagram-color"></i> Liste des circuits</li>
+        <nav id="es-id-breadcrumb" th:aria-label="#{common.navigation.breadcrumb}" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase ps-2">
+            <ol id="es-id-breadcrumb-ol" class="breadcrumb">
+                <li class="breadcrumb-item"><a th:href="'/' + ${workflowRole}" class="d-flex align-items-center gap-2 lh-1"><i class="fi fi-rr-chess-queen" aria-hidden="true"></i><span th:text="#{common.label.administration}"></span></a></li>
+                <li class="breadcrumb-item active"><span class="es-breadcrumb-title"><i class="fi fi-rr-diagram-project es-project-diagram-color"></i> <span th:text="#{workflow.list}"></span></span></li>
             </ol>
         </nav>
-        <div id="content" class="es-content-full">
-            <div class="es-main-content d-flex">
-                <div class="es-sidebar d-flex">
-                    <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
-                    <nav th:replace="~{fragments/sides/side-manager :: side-manager}"></nav>
-                </div>
-                <div class="es-table-list-layout flex-grow-1">
-            <div class="es-table-list-content p-0 m-2">
-                <div class="input-group mb-3 admin-list-filters admin-list-filters-loading" th:if="${#authorization.expression('hasRole(''ROLE_ADMIN'')')}">
-                    <span class="input-group-text">Filtrer</span>
-                    <select id="tags" name="tags" class="form-control slim-select-simple js-admin-list-filter js-stop-propagation" data-filter-name="selectedTags" data-placeholder="Choisir un ou plusieurs tags" multiple>
+        <th:block layout:replace="~{fragments/layout/content :: workspace(contentClasses='', panelClasses='es-table-list-layout', sidebar=true)}">
+            <div layout:fragment="content-sidebar">
+                <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
+                <nav th:replace="~{fragments/sides/side-manager :: side-manager}"></nav>
+            </div>
+            <div layout:fragment="content-panel">
+        <div id="es-id-workflows-list-content" aria-busy="true" class="es-table-list-content p-0 m-2 es-admin-list-loading">
+            <div id="es-workflows-filter-card" class="border rounded bg-body flex-shrink-0 position-relative p-2 mb-2" th:if="${#authorization.expression('hasRole(''ROLE_ADMIN'')')}">
+                <div id="es-workflows-filters-loader" class="es-admin-list-skeleton position-absolute top-0 start-0 w-100 h-100 p-2">
+                        <div th:replace="~{fragments/widgets/skeleton :: bar('es-workflows-filters-skeleton')}"></div>
+                    </div>
+                    <div id="es-id-workflows-list-filters" class="input-group admin-list-filters admin-list-filters-loading">
+                    <span class="input-group-text" th:text="#{common.label.filter}"></span>
+                    <select id="es-id-tags" name="tags" th:data-remove-label="#{common.action.delete}" class="form-control es-slim-select-tags js-admin-list-filter js-stop-propagation" data-filter-name="selectedTags" th:data-placeholder="#{adminWorkflow.chooseTags}" multiple>
                         <th:block th:each="tag : ${allTags}">
-                            <option th:style="'color:' + ${tag.color}" th:data-html="'<span class=\'badge\' style=\'background-color:' + ${tag.color} + '\'>' + ${tag.name} + '</span>'" th:value="${tag.id}" th:text="${tag.name}" th:selected="${selectedTagIds.contains(tag.id)}"></option>
+                            <option th:data-color="${tag.color}" th:value="${tag.id}" th:text="${tag.name}" th:selected="${selectedTagIds.contains(tag.id)}"></option>
                         </th:block>
                     </select>
-                    <select id="displayWorkflowType" name="displayWorkflowType" class="form-select js-admin-list-filter js-stop-propagation" data-filter-name="displayWorkflowType">
-                        <option value="all" th:selected="${displayWorkflowType == 'all'}">Tout voir</option>
+                    <select id="es-id-display-workflow-type" name="displayWorkflowType" class="form-select js-admin-list-filter js-stop-propagation" data-filter-name="displayWorkflowType">
+                        <option value="all" th:selected="${displayWorkflowType == 'all'}" th:text="#{sidebar.dashboard.all}"></option>
                         <option value="system" th:selected="${displayWorkflowType == 'system'}">Workflows globaux (définis pas les administrateurs)</option>
                         <option value="classes" th:selected="${displayWorkflowType == 'classes'}">Classes workflow (définies par les développeurs)</option>
                         <option value="users" th:selected="${displayWorkflowType == 'users'}">Workflows utilisateurs (définis pas les utilisateurs)</option>
                     </select>
                 </div>
-                <div class="table-fix-head scrollbar-style rounded-3 admin-list-table-wrap">
-                    <table id="workflowsListTable" class="table table-light table-sm table-borderless table-hover table-striped admin-list-table">
-                        <colgroup>
-                            <col style="width: 72px;">
-                            <col style="width: 24%;">
-                            <col style="width: 13%;">
-                            <col style="width: 86px;">
-                            <col style="width: 76px;">
-                            <col style="width: 14%;">
-                            <col style="width: 14%;">
-                            <col style="width: 20%;">
-                            <col style="width: 88px;">
-                        </colgroup>
-                        <thead class="table-secondary">
-                        <tr>
-                            <th>Id</th>
-                            <th>
-                                <button type="button" class="btn btn-link btn-sm p-0 text-dark text-decoration-none js-sort-name" data-table-id="workflowsListTable" data-col-index="1">
-                                    Nom&nbsp;<i class="fi fi-rr-sort-alt" aria-hidden="true"></i>
+            </div>
+            <div id="es-id-workflows-list-scroll" class="es-table-fix-head scrollbar-style rounded-3 admin-list-table-wrap es-admin-table-container position-relative">
+                    <div id="es-workflows-initial-loader" class="es-admin-list-skeleton position-absolute top-0 start-0 w-100 h-100 overflow-hidden">
+                        <div th:replace="~{fragments/widgets/skeleton :: list('es-workflows-skeleton')}"></div>
+                    </div>
+                <table id="es-id-workflows-list-table" class="table table-sm table-hover es-admin-list-table align-middle">
+                    <thead id="es-id-workflows-list-head" class="table-light">
+                        <tr id="es-id-workflows-list-headers">
+                            <th id="es-id-workflows-header-identifier" class="d-none d-xxl-table-cell" scope="col" aria-sort="none" style="width: 5%;">
+                                <button id="es-id-workflows-sort-identifier" type="button" class="btn btn-link btn-sm p-0 text-dark text-decoration-none fw-semibold d-inline-flex align-items-center gap-2 js-sort-column" data-table-id="es-id-workflows-list-table" data-col-index="0">
+                                    <span th:text="#{common.label.identifier}"></span><i class="fi fi-rr-sort-alt" aria-hidden="true"></i>
                                 </button>
-                                <input type="search" class="form-control form-control-sm mt-1 js-search-name" data-table-id="workflowsListTable" data-col-index="1" placeholder="Rechercher">
                             </th>
-                            <th>Tags</th>
-                            <th>À la une</th>
-                            <th>Public</th>
-                            <th>Roles</th>
-                            <th>Créé par</th>
-                            <th>Destinataires</th>
-                            <th class="text-center">Actions</th>
+                            <th id="es-id-workflows-header-name" scope="col" aria-sort="none">
+                                <div class="d-flex align-items-center gap-1">
+                                <button id="es-id-workflows-sort-name" type="button" class="btn btn-link btn-sm p-0 text-dark text-decoration-none fw-semibold d-inline-flex align-items-center gap-2 js-sort-column" data-table-id="es-id-workflows-list-table" data-col-index="1">
+                                    <span th:text="#{common.label.name}"></span><i class="fi fi-rr-sort-alt" aria-hidden="true"></i>
+                                </button>
+                                <input id="es-id-workflows-search-name" type="search" class="form-control form-control-sm js-search-name" data-table-id="es-id-workflows-list-table" data-col-index="1" th:placeholder="#{common.search.placeholder}" th:aria-label="#{common.label.name}">
+                                </div>
+                            </th>
+                            <th id="es-id-workflows-header-tags" class="d-none d-lg-table-cell" scope="col" aria-sort="none" style="width: 7%;">
+                                <button id="es-id-workflows-sort-tags" type="button" class="btn btn-link btn-sm p-0 text-dark text-decoration-none fw-semibold d-inline-flex align-items-center gap-2 js-sort-column" data-table-id="es-id-workflows-list-table" data-col-index="2">
+                                    <span th:text="#{sidebar.admin.tags}"></span><i class="fi fi-rr-sort-alt" aria-hidden="true"></i>
+                                </button>
+                            </th>
+                            <th id="es-id-workflows-header-featured" class="d-none d-xl-table-cell" scope="col" aria-sort="none" style="width: 6%;">
+                                <button id="es-id-workflows-sort-featured" type="button" class="btn btn-link btn-sm p-0 text-dark text-decoration-none fw-semibold d-inline-flex align-items-center gap-2 js-sort-column" data-table-id="es-id-workflows-list-table" data-col-index="3">
+                                    <span th:text="#{adminForm.featured}"></span><i class="fi fi-rr-sort-alt" aria-hidden="true"></i>
+                                </button>
+                            </th>
+                            <th id="es-id-workflows-header-publicColumn" class="d-none d-xl-table-cell" scope="col" aria-sort="none" style="width: 6%;">
+                                <button id="es-id-workflows-sort-publicColumn" type="button" class="btn btn-link btn-sm p-0 text-dark text-decoration-none fw-semibold d-inline-flex align-items-center gap-2 js-sort-column" data-table-id="es-id-workflows-list-table" data-col-index="4">
+                                    <span th:text="#{adminForm.publicColumn}"></span><i class="fi fi-rr-sort-alt" aria-hidden="true"></i>
+                                </button>
+                            </th>
+                            <th id="es-id-workflows-header-roles" class="d-none d-xxl-table-cell" scope="col" aria-sort="none" style="width: 7%;">
+                                <button id="es-id-workflows-sort-roles" type="button" class="btn btn-link btn-sm p-0 text-dark text-decoration-none fw-semibold d-inline-flex align-items-center gap-2 js-sort-column" data-table-id="es-id-workflows-list-table" data-col-index="5">
+                                    <span th:text="#{common.label.roles}"></span><i class="fi fi-rr-sort-alt" aria-hidden="true"></i>
+                                </button>
+                            </th>
+                            <th id="es-id-workflows-header-createdBy" class="d-none d-lg-table-cell" scope="col" aria-sort="none" style="width: 10%;">
+                                <button id="es-id-workflows-sort-createdBy" type="button" class="btn btn-link btn-sm p-0 text-dark text-decoration-none fw-semibold d-inline-flex align-items-center gap-2 js-sort-column" data-table-id="es-id-workflows-list-table" data-col-index="6">
+                                    <span th:text="#{common.label.createdBy}"></span><i class="fi fi-rr-sort-alt" aria-hidden="true"></i>
+                                </button>
+                            </th>
+                            <th id="es-id-workflows-header-createdAt" class="d-none d-sm-table-cell" scope="col" aria-sort="none" style="width: 11%;">
+                                <button id="es-id-workflows-sort-createdAt" type="button" class="btn btn-link btn-sm p-0 text-dark text-decoration-none fw-semibold d-inline-flex align-items-center gap-2 js-sort-column" data-table-id="es-id-workflows-list-table" data-col-index="7">
+                                    <span th:text="#{common.label.createdAt}"></span><i class="fi fi-rr-sort-alt" aria-hidden="true"></i>
+                                </button>
+                            </th>
+                            <th id="es-id-workflows-header-recipients" class="d-none d-md-table-cell" scope="col" aria-sort="none" style="width: 16%;">
+                                <button id="es-id-workflows-sort-recipients" type="button" class="btn btn-link btn-sm p-0 text-dark text-decoration-none fw-semibold d-inline-flex align-items-center gap-2 js-sort-column" data-table-id="es-id-workflows-list-table" data-col-index="8">
+                                    <span th:text="#{common.label.recipients}"></span><i class="fi fi-rr-sort-alt" aria-hidden="true"></i>
+                                </button>
+                            </th>
+                            <th id="es-id-workflows-header-actions" scope="col" class="text-end text-nowrap ps-3" th:text="#{common.label.actions}" style="width: 64px;"></th>
                         </tr>
-                        </thead>
-                        <tbody>
-                        <th:block th:each="workflow : ${workflows}">
-                            <tr th:data-href="'/' + ${workflowRole} + '/workflows/update/' + ${workflow.id}">
-                                <td th:class="${workflow.id != null}? 'clickable-td' : ''">
-                                    <input type="text" th:value="${workflow.id}" disabled>
-                                </td>
-                                <td th:class="${workflow.id != null}? 'clickable-td' : ''" th:text="${workflow.description}"></td>
-                                <td th:class="${workflow.id != null}? 'clickable-td' : ''">
-                                    <th:block th:each="tag : ${workflow.tags}">
-                                        <span th:text="${tag.name}" th:style="'background-color: ' + ${tag.color}" class="badge"></span>
-                                    </th:block>
-                                </td>
-                                <td class="clickable-td">
-                                    <i th:if="${workflow.featured}" class="fi fi-rr-check text-success"></i>
-                                    <i th:unless="${workflow.featured}" class="fi fi-rr-cross-small text-danger"></i>
-                                </td>
-                                <td class="clickable-td">
-                                    <i th:if="${workflow.publicUsage}" class="fi fi-rr-check text-success"></i>
-                                    <i th:unless="${workflow.publicUsage}" class="fi fi-rr-cross-small text-danger"></i>
-                                </td>
-                                <td class="clickable-td" th:text="${workflow.roles}"></td>
-                                <td th:class="${workflow.id != null} ? 'clickable-td' : ''" >
-                                    <span th:if="${workflow.createByEppn != null}" th:text="${workflow.createByEppn}"></span>
+                    </thead>
+                    <tbody id="es-id-workflows-list-body">
+                    <th:block th:each="workflow, workflowRow : ${workflows}">
+                        <tr th:id="'es-id-workflows-row-' + ${workflowRow.index}" th:data-href="'/' + ${workflowRole} + '/workflows/update/' + ${workflow.id}">
+                            <td th:classappend="${workflow.id != null}? 'es-clickable-td' : ''" class="d-none d-xxl-table-cell">
+                                <input type="text" th:value="${workflow.id}" disabled style="width: 60px;">
+                            </td>
+                            <td th:class="${workflow.id != null}? 'es-clickable-td' : ''" th:title="${workflow.description}" th:data-sort-value="${workflow.description}">
+                                <div th:id="'es-id-workflows-name-' + ${workflowRow.index}" class="d-flex align-items-center gap-2 overflow-hidden">
+                                    <i class="fi fi-rr-diagram-project es-project-diagram-color flex-shrink-0 fs-5 lh-1" aria-hidden="true"></i>
+                                    <span class="text-truncate" th:text="${workflow.description}"></span>
+                                </div>
+                            </td>
+                            <td th:classappend="${workflow.id != null}? 'es-clickable-td' : ''" class="d-none d-lg-table-cell">
+                                <th:block th:each="tag : ${workflow.tags}">
+                                    <span th:text="${tag.name}" th:style="'background-color: ' + ${tag.color}" class="badge"></span>
+                                    <span th:if="${parentTagIds != null and #sets.contains(parentTagIds, tag.id)}" class="text-warning"
+                                          th:title="#{admin.tags.workflowParentWarning}" th:aria-label="#{admin.tags.workflowParentWarning}">
+                                        <i class="fi fi-rr-triangle-warning" aria-hidden="true"></i>
+                                    </span>
+                                </th:block>
+                            </td>
+                            <td class="d-none d-xl-table-cell es-clickable-td" th:data-sort-value="${workflow.featured}">
+                                <i th:if="${workflow.featured}" class="fi fi-rr-check text-success"></i>
+                                <i th:unless="${workflow.featured}" class="fi fi-rr-cross-small text-danger"></i>
+                            </td>
+                            <td class="d-none d-xl-table-cell es-clickable-td" th:data-sort-value="${workflow.publicUsage}">
+                                <i th:if="${workflow.publicUsage}" class="fi fi-rr-check text-success"></i>
+                                <i th:unless="${workflow.publicUsage}" class="fi fi-rr-cross-small text-danger"></i>
+                            </td>
+                            <td class="d-none d-xxl-table-cell es-clickable-td" th:text="${workflow.roles}"></td>
+                            <td th:classappend="${workflow.id != null} ? 'es-clickable-td' : ''"  class="d-none d-lg-table-cell">
+                                <span th:if="${workflow.createByEppn != null}" th:text="${workflow.createByEppn}"></span>
 
-                                </td>
-                                <td th:if="${workflow.workflowSteps.size() > 0}">
-                                    <ul class="list-group">
-                                    <th:block th:each="workflowStep, iterator : ${workflow.workflowSteps}">
-                                        <li class="list-group-item py-1">
-                                            <span th:text="${iterator.index + 1}" class="d-inline"></span>
-                                            <th:block th:each="user : ${workflowStep.users}">
-                                                <i class="fi fi-rr-user"></i>
-                                                <span th:text="${user.firstname + ' ' + user.name}"></span>
-                                                <br/>
-                                            </th:block>
-                                            <span th:if="${workflowStep.users.size() == 0 && workflowStep.changeable}"><i class="fi fi-rr-hand-paper"></i> À saisir à la création</span>
-                                            <span th:if="${workflowStep.users.size() == 0 && !workflowStep.changeable && !workflowStep.autoSign}"><i class="fi fi-rr-triangle-warning"></i> Non configuré</span>
-                                            <span th:if="${workflowStep.autoSign}"><i class="fi fi-rr-cloud-gear-automation"></i> Signature automatique</span>
+                            </td>
+                            <td th:data-sort-value="${#dates.format(workflow.createDate, 'yyyy-MM-dd HH:mm:ss')}" class="d-none d-sm-table-cell es-clickable-td" th:text="${#dates.format(workflow.createDate, 'dd/MM/yyyy HH:mm')}"></td>
+                            <td th:if="${workflow.workflowSteps.size() > 0}" class="d-none d-md-table-cell">
+                                <ul th:id="'es-id-workflows-steps-' + ${workflowRow.index}" class="list-group overflow-auto scrollbar-style es-admin-list-steps" tabindex="0" th:aria-label="#{common.label.recipients}">
+                                <th:block th:each="workflowStep, iterator : ${workflow.workflowSteps}">
+                                    <li class="list-group-item py-1">
+                                        <span th:text="${iterator.index + 1}" class="d-inline"></span>
+                                        <th:block th:each="user : ${workflowStep.users}">
+                                            <i class="fi fi-rr-user"></i>
+                                            <span th:text="${user.firstname + ' ' + user.name}"></span>
+                                            <br/>
+                                        </th:block>
+                                        <span th:if="${workflowStep.users.size() == 0 && workflowStep.changeable}"><i class="fi fi-rr-hand-paper"></i> À saisir à la création</span>
+                                        <span th:if="${workflowStep.users.size() == 0 && !workflowStep.changeable && !workflowStep.autoSign}"><i class="fi fi-rr-triangle-warning"></i> Non configuré</span>
+                                        <span th:if="${workflowStep.autoSign}"><i class="fi fi-rr-cloud-gear-automation"></i> Signature automatique</span>
+                                    </li>
+                                </th:block>
+                                </ul>
+                            </td>
+                            <td th:unless="${#lists.size(workflow.workflowSteps) > 0}" class="d-none d-md-table-cell">
+                                Aucun
+                            </td>
+                            <td class="admin-list-actions-cell text-end text-nowrap ps-3">
+                                <div th:id="'es-id-workflows-actions-' + ${workflowRow.index}" class="dropdown position-relative d-inline-block" th:if="${workflow.id != null}">
+                                    <button type="button" th:id="'menu-toggle_' + ${workflow.id}" class="btn btn-sm es-btn-transparent text-dark" th:title="'Actions ' + ${workflow.description}"
+                                            th:data-bs-target="'#menu-' + ${workflow.id}" th:aria-controls="'menu-' + ${workflow.id}" data-bs-toggle="dropdown" th:aria-label="#{common.label.actions}">
+                                        <i aria-hidden="true" class="fi fi-rr-menu-dots-vertical"></i>
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-end position-absolute ps-2 pe-2 text-start" th:id="'menu-' + ${workflow.id}">
+                                        <li>
+                                            <a class="btn btn-sm es-btn-transparent text-dark text-left col-12" title="Consulter" role="button"
+                                                th:href="'/' + ${workflowRole} + '/workflows/update/' + ${workflow.id}">
+                                                <i aria-hidden="true" class="fi fi-rr-pencil"></i> Modifier les paramètres
+                                            </a>
                                         </li>
-                                    </th:block>
+                                        <li>
+                                            <a class="btn btn-sm es-btn-transparent text-dark text-left col-12" title="Consulter" role="button"
+                                                th:href="'/' + ${workflowRole} + '/workflows/steps/' + ${workflow.id}">
+                                                <i aria-hidden="true" class="fi fi-rr-shoe-prints"></i> Modifier les étapes
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <a class="btn btn-sm es-btn-transparent text-dark text-left col-12" th:aria-label="#{adminWorkflow.export}" th:title="#{adminWorkflow.export}" role="button"
+                                                th:href="'/' + ${workflowRole} + '/workflows/export/' + ${workflow.id}">
+                                                <i aria-hidden="true" class="fi fi-rr-file-export"></i> Exporter le circuit
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <form method="post" th:action="'/' + ${workflowRole} + '/workflows/get-files-from-source/' + ${workflow.id}" class="d-inline" th:if="${workflow.documentsSourceUriPresent}"><button type="submit" class="btn btn-sm es-btn-transparent text-dark text-left col-12" title="Scanner la source" >
+                                                <i aria-hidden="true" class="fi fi-rr-folder-times"></i> Scanner la source
+                                            </button></form>
+                                        </li>
+                                        <li>
+                                            <a th:if="${!workflow.fromCode}" class="btn btn-sm es-btn-transparent text-danger text-left col-12" th:href="'#modal-warning-' + ${workflow.id}" role="button" th:aria-label="#{common.action.delete}" th:title="#{common.action.delete}"
+                                                data-bs-toggle="modal" th:data-bs-target="'#modal-warning-' + ${workflow.id}">
+                                                <i aria-hidden="true" class="fi fi-rr-trash"></i> Supprimer
+                                            </a>
+                                        </li>
                                     </ul>
-                                </td>
-                                <td th:unless="${#lists.size(workflow.workflowSteps) > 0}">
-                                    Aucun
-                                </td>
-                                <td class="text-center admin-list-actions-cell">
-                                    <div class="dropdown position-relative" th:if="${workflow.id != null}">
-                                        <button type="button" th:id="'menu-toggle_' + ${workflow.id}" class="btn text-dark" th:title="'Actions ' + ${workflow.description}"
-                                                th:data-bs-target="'#menu-' + ${workflow.id}" th:aria-controls="'menu-' + ${workflow.id}" data-bs-toggle="dropdown">
-                                            <i class="fi fi-rr-menu-dots-vertical"></i>
-                                        </button>
-                                        <ul class="dropdown-menu position-absolute ps-2 pe-2" th:id="'menu-' + ${workflow.id}">
-                                            <li>
-                                                <a class="btn btn-transparent text-dark text-left col-12" title="Consulter" role="button"
-                                                    th:href="'/' + ${workflowRole} + '/workflows/update/' + ${workflow.id}">
-                                                    <i class="fi fi-rr-pencil"></i> Modifier les paramètres
-                                                </a>
-                                            </li>
-                                            <li>
-                                                <a class="btn btn-transparent text-dark text-left col-12" title="Consulter" role="button"
-                                                    th:href="'/' + ${workflowRole} + '/workflows/steps/' + ${workflow.id}">
-                                                    <i class="fi fi-rr-shoe-prints"></i> Modifier les étapes
-                                                </a>
-                                            </li>
-                                            <li>
-                                                <a class="btn btn-transparent text-dark text-left col-12" title="Exporter le circuit" role="button"
-                                                    th:href="'/' + ${workflowRole} + '/workflows/export/' + ${workflow.id}">
-                                                    <i class="fi fi-rr-file-export"></i> Exporter le circuit
-                                                </a>
-                                            </li>
-                                            <li>
-                                                <a class="btn btn-transparent text-dark text-left col-12" th:if="${workflow.documentsSourceUriPresent}" title="Scanner la source" type="button" th:href="'/' + ${workflowRole} + '/workflows/get-files-from-source/' + ${workflow.id}">
-                                                    <i class="fi fi-rr-folder-times"></i> Scanner la source
-                                                </a>
-                                            </li>
-                                            <li>
-                                                <a th:if="${!workflow.fromCode}" class="btn btn-transparent text-danger text-left col-12" th:href="'#modal-warning-' + ${workflow.id}" role="button" title="Supprimer"
-                                                    data-bs-toggle="modal" th:data-bs-target="'#modal-warning-' + ${workflow.id}">
-                                                    <i class="fi fi-rr-trash"></i> Supprimer
-                                                </a>
-                                            </li>
-                                        </ul>
-                                    </div>
+                                </div>
 
-                                    <div data-bs-focus="false" class="modal modal-warning fade in" th:id="'modal-warning-' + ${workflow.id}">
-                                        <div class="modal-dialog">
-                                            <div class="modal-content">
-                                                <form id="command" th:action="'/' + ${workflowRole} + '/workflows/' + ${workflow.id}" th:method="delete">
-                                                    <div class="modal-header">
-                                                        <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close"></button>
-                                                    </div>
-                                                    <div class="modal-body">
-                                                        <div class="alert alert-danger text-center">Confirmez-vous la suppression du circuit ?
-                                                        </div>
-                                                    </div>
-                                                    <div class="modal-footer">
-                                                        <button type="button" class="btn btn-outline pull-left" data-bs-dismiss="modal">Non</button>
-                                                        <button type="submit" class="btn btn-outline pull-left btn-danger">Oui</button>
-                                                    </div>
-                                                </form>
-                                            </div>
+                                <div class="modal modal-warning fade text-start text-wrap es-modal-confirmation" th:id="'modal-warning-' + ${workflow.id}" tabindex="-1" aria-hidden="true"
+                                     th:aria-labelledby="${'es-id-delete-workflow-title-' + workflow.id}">
+                                    <div th:id="'es-id-workflows-modal-dialog-' + ${workflowRow.index}" class="modal-dialog modal-lg">
+                                        <div th:id="'es-id-workflows-modal-content-' + ${workflowRow.index}" class="modal-content">
+                                            <form th:id="'es-id-workflows-delete-form-' + ${workflowRow.index}" th:action="'/' + ${workflowRole} + '/workflows/' + ${workflow.id}" th:method="delete">
+                                                <div th:id="'es-id-workflows-modal-body-' + ${workflowRow.index}" class="modal-body">
+                                                    <div th:id="'es-id-workflows-modal-header-' + ${workflowRow.index}" th:insert="~{fragments/widgets/delete-dialog :: heading(${'es-id-delete-workflow-title-' + workflow.id})}"></div>
+                                                    <div th:id="'es-id-alert-delete-workflow-confirm-' + ${workflow.id}" class="text-body-secondary text-break" th:text="#{dialog.message.deleteWorkflow}"></div>
+                                                </div>
+                                                <div th:id="'es-id-workflows-modal-footer-' + ${workflowRow.index}" class="modal-footer flex-nowrap gap-2 border-0">
+                                                    <button type="button" class="btn btn-outline-secondary m-0 text-break" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
+                                                    <button type="submit" class="btn btn-danger m-0 text-break" th:text="#{common.action.delete}"></button>
+                                                </div>
+                                            </form>
                                         </div>
                                     </div>
+                                </div>
 
-                                </td>
-                            </tr>
-                        </th:block>
-                        </tbody>
-                    </table>
-                </div>
-                </div>
-                </div>
-                <div class="es-sign-buttons es-fixed-action-btns active">
-                    <ul class="list-unstyled">
-                        <li>
-                            <a title="Créer un nouveau circuit" data-bs-toggle="modal" data-bs-target="#newWorkflow" type="button"
-                               class="btn btn-transparent text-dark">
-                                <i class="fi fi-rr-apps-add"></i>
-                            </a>
-                        </li>
-                    </ul>
-                </div>
+                            </td>
+                        </tr>
+                    </th:block>
+                    </tbody>
+                </table>
             </div>
-        </div>
+            </div>
+            </div>
+        <th:block layout:fragment="content-actions">
+            <div class="es-sign-buttons es-fixed-action-btns active">
+                <ul class="list-unstyled">
+                    <li>
+                        <a th:title="#{signButtons.createWorkflow}" data-bs-toggle="modal" data-bs-target="#newWorkflow" type="button"
+                           class="btn es-btn-transparent text-dark">
+                            <i class="fi fi-rr-apps-add"></i>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+                </th:block>
+</th:block>
     </div>
 </main>
-<script type="module" th:src="'/js/modules/bootstrap/WorkflowListBootstrap.js?version=' + ${versionApp}"></script>
-<style>
-    .admin-list-table-wrap {
-        overflow-x: auto;
-    }
+<th:block layout:fragment="page-modals">
 
-    .admin-list-filters select.slim-select-simple[multiple] {
-        height: 38px;
-        min-height: 38px;
-        overflow: hidden;
-    }
-
-    .admin-list-filters .ss-main {
-        min-height: 38px;
-    }
-
-    .admin-list-filters-loading {
-        visibility: hidden;
-    }
-
-    .admin-list-table {
-        min-width: 1080px;
-        table-layout: fixed;
-    }
-
-    .admin-list-table th,
-    .admin-list-table td {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        vertical-align: middle;
-    }
-
-    .admin-list-table td {
-        white-space: nowrap;
-    }
-
-    .admin-list-table .badge,
-    .admin-list-table .list-group-item {
-        white-space: normal;
-    }
-
-    @media (max-width: 1199.98px) {
-        .admin-list-table {
-            min-width: 960px;
-        }
-    }
-</style>
-<div data-bs-focus="false" class="modal fade" id="newWorkflow"  role="dialog" aria-hidden="true">
-    <div class="modal-dialog modal-lg" role="document">
+<div id="newWorkflow" class="modal fade es-modal-form"  role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-xl" role="document">
         <div class="modal-content">
             <form th:action="'/' + ${workflowRole} + '/workflows'" method="post">
                 <div class="modal-header">
-                    <h3 class="modal-title" id="exampleModalLabel">Ajouter un circuit</h3>
-                    <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close">
+                    <h3 id="es-id-example-modal-label" class="modal-title h4"><i class="fi fi-rr-apps-add" aria-hidden="true"></i>&nbsp;Ajouter un circuit</h3>
+                    <button type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal" th:aria-label="#{common.action.close}">
 
                     </button>
                 </div>
                 <div class="modal-body">
                     <div class="form-group mb-3">
-                        <label for="description"><strong>Titre</strong></label>
-                        <input id="description" name="description" class="form-control" type="text" value="" required="required">
+                        <label for="es-id-description"><strong th:text="#{common.label.title}"></strong></label>
+                        <input id="es-id-description" name="description" class="form-control" type="text" value="" required="required">
                     </div>
                     <div class="form-group mb-3">
-                        <label for="title"><strong>Titre technique</strong> (sans espaces, utilisé lors de l’import/export de documents)</label>
-                        <input id="title" name="title" class="form-control" type="text" value="" required>
+                        <label for="es-id-title"><strong>Titre technique</strong> (sans espaces, utilisé lors de l’import/export de documents)</label>
+                        <input id="es-id-title" name="title" class="form-control" type="text" value="" required>
                     </div>
                     <div class="form-group mb-3" th:unless="${#authorization.expression('hasRole(''ROLE_ADMIN'')')}">
-                        <label for="managerRole"><strong>Pour quel rôle ce circuit pourra être diffusé</strong></label>
-                        <select id="managerRole" name="managerRole" class="form-select" required>
+                        <label for="es-id-manager-role"><strong>Pour quel rôle ce circuit pourra être diffusé</strong></label>
+                        <select id="es-id-manager-role" name="managerRole" class="form-select" required>
                             <th:block th:each="role : ${roles}">
                                 <option th:value="${role}" th:text="${role}"></option>
                             </th:block>
                         </select>
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
-                    <button type="submit" class="btn btn-success">Créer</button>
+                <div class="modal-footer gap-2">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
+                    <button type="submit" class="btn btn-success" th:text="#{common.action.create}"></button>
                 </div>
             </form>
         </div>
     </div>
 </div>
-<footer th:replace="~{fragments/footer :: footer}"></footer>
+</th:block>
+<th:block layout:fragment="page-scripts">
+<script type="module" th:src="'/js/modules/bootstrap/WorkflowListBootstrap.js?version=' + ${versionApp}"></script>
+</th:block>
 </body>
 </html>

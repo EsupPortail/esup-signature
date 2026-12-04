@@ -20,24 +20,22 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 import java.util.stream.Collectors;
 
-@CrossOrigin(origins = "*")
 @RestController
 @RequestMapping("/ws-secure/global")
 @SessionAttributes("signBookId")
@@ -80,22 +78,34 @@ public class GlobalWsSecureController {
         Long userShareId = null;
         if(userShareString != null) userShareId = Long.valueOf(userShareString.toString());
         try {
+            List<Long> nexuSignRequestIds = new ArrayList<>();
             if(signAll == null || !signAll) {
                 StepStatus stepStatus = signBookSigningService.initSign(signRequestId, signRequestParamsJsonString, comment, formData, password, certType, sealCertificat, userShareId, userEppn, authUserEppn, false);
                 if(stepStatus.equals(StepStatus.nexu_redirect)) {
-                    return ResponseEntity.ok().body("initNexu");
+                    nexuSignRequestIds.add(signRequestId);
                 }
             } else {
                 List<SignRequest> signRequests = signRequestService.getSignRequests(signRequestId);
                 for(SignRequest signRequest : signRequests) {
-                    StepStatus stepStatus = signBookSigningService.initSign(signRequest.getId(), signRequestParamsJsonString, comment, formData, password, certType, sealCertificat, userShareId, userEppn, authUserEppn, false);
+                    String documentFormData = "{}";
+                    if (signRequestId.equals(signRequest.getId())) {
+                        documentFormData = formData;
+                    }
+                    StepStatus stepStatus = signBookSigningService.initSign(signRequest.getId(), signRequestParamsJsonString, comment, documentFormData, password, certType, sealCertificat, userShareId, userEppn, authUserEppn, false);
                     if(stepStatus.equals(StepStatus.nexu_redirect)) {
-                        return ResponseEntity.ok().body("initNexu");
+                        nexuSignRequestIds.add(signRequest.getId());
                     }
                 }
             }
+            if (!nexuSignRequestIds.isEmpty()) {
+                if (nexuSignRequestIds.size() == 1) {
+                    return ResponseEntity.ok("initNexu");
+                }
+                String ids = nexuSignRequestIds.stream().map(String::valueOf).collect(Collectors.joining(","));
+                return ResponseEntity.ok("initNexu:" + ids);
+            }
         } catch (Exception e) {
-            logger.warn(e.getMessage(), e);
+            logger.warn(e.getMessage());
             return ResponseEntity.internalServerError().body(e.getMessage());
         }
         return ResponseEntity.ok().build();
@@ -114,6 +124,8 @@ public class GlobalWsSecureController {
         try {
             signRequestService.getToSignFileResponse(id, "attachment", httpServletResponse, false);
             return ResponseEntity.ok().build();
+        } catch (ResponseStatusException e) {
+            throw e;
         } catch (Exception e) {
             logger.error("get file error", e);
         }
@@ -192,6 +204,8 @@ public class GlobalWsSecureController {
         try {
             signRequestService.getToSignFileResponse(id, "inline", httpServletResponse, false);
             return ResponseEntity.ok().build();
+        } catch (ResponseStatusException e) {
+            throw e;
         } catch (Exception e) {
             logger.error("get file error :" + e.getMessage());
         }
@@ -211,11 +225,13 @@ public class GlobalWsSecureController {
     }
 
     @PreAuthorize("@preAuthorizeService.signRequestView(#id, #userEppn, #authUserEppn)")
-    @GetMapping(value = "/get-last-file-report/{id}")
+    @GetMapping(value = "/get-last-file-report/{id}", produces = "application/pdf")
     public ResponseEntity<Void> getLastFileReport(@ModelAttribute("userEppn") String userEppn, @ModelAttribute("authUserEppn") String authUserEppn, @PathVariable("id") Long id, HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse) {
         try {
-            signRequestService.getSignedFileAndReportResponse(id, httpServletRequest, httpServletResponse, false);
+            signRequestService.getProofDossierResponse(id, httpServletResponse, false);
             return ResponseEntity.ok().build();
+        } catch (ResponseStatusException e) {
+            throw e;
         } catch (Exception e) {
             logger.error("get file error :" + e.getMessage());
         }
@@ -253,13 +269,27 @@ public class GlobalWsSecureController {
 
     @PreAuthorize("@preAuthorizeService.signRequestView(#id, #userEppn, #authUserEppn)")
     @GetMapping(value = "/get-seda/{id}")
-    public ResponseEntity<Void> getSeda(@ModelAttribute("userEppn") String userEppn, @ModelAttribute("authUserEppn") String authUserEppn, @PathVariable("id") Long id, HttpServletResponse httpServletResponse) throws IOException {
+    public ModelAndView getSeda(@ModelAttribute("userEppn") String userEppn,
+                                @ModelAttribute("authUserEppn") String authUserEppn,
+                                @PathVariable("id") Long id,
+                                HttpServletRequest httpServletRequest,
+                                HttpServletResponse httpServletResponse,
+                                RedirectAttributes redirectAttributes) throws IOException {
         SignRequest signRequest = signRequestService.getById(id);
-        InputStream inputStream = sedaExportService.generateSip(id);
-        httpServletResponse.setHeader("Content-Disposition", "inline; filename=" + URLEncoder.encode(signRequest.getTitle() + ".zip", StandardCharsets.UTF_8.toString()));
-        httpServletResponse.setContentType("application/zip");
-        IOUtils.copy(inputStream, httpServletResponse.getOutputStream());
-        return ResponseEntity.ok().build();
+        try (InputStream inputStream = sedaExportService.generateSip(id)) {
+            httpServletResponse.setHeader("Content-Disposition", "inline; filename="
+                    + URLEncoder.encode(signRequest.getTitle() + ".zip", StandardCharsets.UTF_8));
+            httpServletResponse.setContentType("application/zip");
+            IOUtils.copy(inputStream, httpServletResponse.getOutputStream());
+            return null;
+        } catch (EsupSignatureRuntimeException e) {
+            logger.warn("Export SEDA impossible pour la demande {} : {}", id, e.getMessage());
+            redirectAttributes.addFlashAttribute("message", new UiMessageDto("error", e.getMessage()));
+            String referer = httpServletRequest.getHeader("Referer");
+            return new ModelAndView("redirect:" + (StringUtils.hasText(referer)
+                    ? referer
+                    : "/user/signrequests/" + id));
+        }
     }
 
     @DeleteMapping("/delete-spot/{id}/{spotId}")
@@ -294,13 +324,13 @@ public class GlobalWsSecureController {
 
     @PreAuthorize("@preAuthorizeService.signBookCreator(#signBookId, #userEppn)")
     @PostMapping(value = "/add-docs/{signBookId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> addDocumentToNewSignRequest(@PathVariable("signBookId") Long signBookId,  @ModelAttribute("userEppn") String userEppn, @ModelAttribute("authUserEppn") String authUserEppn, @RequestParam("multipartFiles") MultipartFile[] multipartFiles, @RequestParam(value = "unzip", defaultValue = "false") boolean unzip) throws EsupSignatureIOException {
+    public ResponseEntity<?> addDocumentToNewSignRequest(@PathVariable("signBookId") Long signBookId,  @ModelAttribute("userEppn") String userEppn, @ModelAttribute("authUserEppn") String authUserEppn, @RequestParam("multipartFiles") MultipartFile[] multipartFiles, @RequestParam(value = "unzip", defaultValue = "false") boolean unzip, @RequestParam(value = "pdfPassword", required = false) String pdfPassword) throws EsupSignatureIOException {
         logger.info("start add documents");
         if(globalProperties.getPdfOnly() && Arrays.stream(multipartFiles).anyMatch(m -> !isAuthorizedPdfOnlyUpload(m, unzip))) {
             return ResponseEntity.badRequest().body("Seul les fichiers PDF sont autorisés");
         }
         try {
-            List<Document> documents = signBookService.addDocumentsToSignBook(signBookId, multipartFiles, authUserEppn, null, false, unzip);
+            List<Document> documents = signBookService.addDocumentsToSignBook(signBookId, multipartFiles, authUserEppn, null, false, unzip, pdfPassword);
             return ResponseEntity.ok().body(documents.stream()
                     .map(document -> {
                         Map<String, Object> uploadedDocument = new LinkedHashMap<>();
@@ -312,8 +342,22 @@ public class GlobalWsSecureController {
                     })
                     .collect(Collectors.toList()));
         } catch(Exception e) {
+            if (NestedExceptionUtils.getMostSpecificCause(e) instanceof org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException) {
+                logger.info("PDF opening password required or incorrect for signbook {}", signBookId);
+                return ResponseEntity.badRequest().body(Map.of("code", "PDF_PASSWORD_REQUIRED", "message", e.getMessage()));
+            }
+            logger.warn("Failed to add documents to signbook {}", signBookId, e);
             return ResponseEntity.badRequest().body(e.getMessage());
         }
+    }
+
+    @PreAuthorize("@preAuthorizeService.signBookCreator(#signBookId, #userEppn)")
+    @PostMapping(value = "/reorder-docs/{signBookId}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Void> reorderDocuments(@PathVariable("signBookId") Long signBookId,
+                                                  @ModelAttribute("userEppn") String userEppn,
+                                                  @RequestBody List<Long> documentIds) {
+        signBookService.reorderSignRequestsByDocumentIds(signBookId, documentIds);
+        return ResponseEntity.ok().build();
     }
 
     private boolean isAuthorizedPdfOnlyUpload(MultipartFile multipartFile, boolean unzip) {
@@ -335,8 +379,8 @@ public class GlobalWsSecureController {
     }
 
     @DeleteMapping(value = "/silent-delete-workflow/{id}", produces = "text/html")
-    @PreAuthorize("@preAuthorizeService.workflowOwner(#id, #userEppn)")
-    public void silentDeleteWorkflow(@ModelAttribute("userEppn") String userEppn, @PathVariable("id") Long id) throws EsupSignatureRuntimeException {
+    @PreAuthorize("@preAuthorizeService.workflowEdit(#id, #authUserEppn)")
+    public void silentDeleteWorkflow(@ModelAttribute("authUserEppn") String authUserEppn, @PathVariable("id") Long id) throws EsupSignatureRuntimeException {
         workflowService.delete(id);
     }
 

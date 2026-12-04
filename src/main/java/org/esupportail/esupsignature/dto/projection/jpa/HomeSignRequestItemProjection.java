@@ -10,6 +10,8 @@ public interface HomeSignRequestItemProjection {
 
     String getStatus();
 
+    String getCreateByEppn();
+
     Boolean getViewedByCurrentUser();
 
     Boolean getHasAttachments();

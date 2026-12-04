@@ -1,45 +1,39 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/head :: head}"></head>
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-authenticated}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head></head>
 <body>
-<header th:replace="~{fragments/nav :: nav}"></header>
-<main role="main">
+<main layout:fragment="page-main" role="main">
     <div class="es-wrapper">
-        <nav id="breadcrumb" aria-label="breadcrumb" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase">
-            <ol id="breadcrumb-ol" class="breadcrumb">
-                <li class="breadcrumb-item"><a href="/admin" class="d-flex align-items-center"><i class="fi fi-rr-chess-queen"></i> Administration</a></li>
-                <li class="breadcrumb-item es-breadcrumb-title active">Gestionnaires de rôles</li>
+        <nav id="es-id-breadcrumb" th:aria-label="#{common.navigation.breadcrumb}" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase ps-2">
+            <ol id="es-id-breadcrumb-ol" class="breadcrumb">
+                <li class="breadcrumb-item"><a th:href="@{${urlPrefix}}" class="d-flex align-items-center gap-2 lh-1"><i class="fi fi-rr-chess-queen" aria-hidden="true"></i><span th:text="#{common.label.administration}"></span></a></li>
+                <li class="breadcrumb-item active"><span class="es-breadcrumb-title" th:text="#{sidebar.admin.roleManagers}"></span></li>
             </ol>
         </nav>
-        <div id="content" class="es-content-full">
-            <div class="es-main-content d-flex">
-                <div class="es-sidebar d-flex">
-                    <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
-                    <nav th:replace="~{fragments/sides/side-manager :: side-manager}"></nav>
-                </div>
-                <div class="flex-grow-1">
-                    <div class="p-0 m-2">
-                        <div class="alert alert-light">
-                                <div class="alert alert-secondary mb-2">
-                                    Ici, vous pouvez déclarer des utilisateurs autorisés à créer des circuits et des formulaires à destinations des certains rôles. Seules les personnes ayant le rôle correspondant, pourront acceder aux circuits et formulaires créés pas le gestionnaire
-                                </div>
-                                <table class="table table-borderless table-hover">
-                                    <thead class="table-secondary">
+        <th:block layout:replace="~{fragments/layout/content :: workspace(contentClasses='', panelClasses='overflow-auto', sidebar=true)}">
+            <div layout:fragment="content-sidebar">
+                <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
+                <nav th:replace="~{fragments/sides/side-manager :: side-manager}"></nav>
+            </div>
+            <div layout:fragment="content-panel">
+                <div class="p-0 m-2">
+                        <div id="es-roles-managers-table-container" class="es-admin-table-container rounded-3 table-responsive scrollbar-style">
+                            <table class="table table-hover align-middle">
+                                <thead >
+                                <tr>
+                                    <th>Roles</th>
+                                    <th>Managers</th>
+                                    <th scope="col" class="text-end text-nowrap ps-3" th:text="#{common.label.actions}"></th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                <th:block th:each="role, status :${roleManagers.keySet}">
                                     <tr>
-                                        <th>Roles</th>
-                                        <th>Managers</th>
-                                        <th></th>
-                                    </tr>
-                                    </thead>
-                                    <tbody>
-                                    <th:block th:each="role, status :${roleManagers.keySet}">
-                                        <tr>
-                                            <form th:action="'/admin/roles-managers/edit-role'" method="post">
-                                                <td th:text="${role}"></td>
-                                                <input name="role" type="hidden" th:value="${role}">
-                                                <td>
-                                                    <select th:id="${'rolesManagersSelect' + status.index}" class="auto-select-users"
-                                                            multiple="multiple" name="rolesManagers">
+                                            <td th:text="${role}"></td>
+                                            <td>
+                                                <div th:id="(${'es-id-roles-managers-select-' + status.index}) + '-loading'" class="es-user-select-loading position-relative w-100" aria-busy="true">
+                                                    <select th:id="${'es-id-roles-managers-select-' + status.index}" class="auto-select-users"
+                                                            multiple="multiple" name="rolesManagers" th:form="${'es-roles-managers-save-' + status.index}">
                                                         <option data-placeholder="true"></option>
                                                         <th:block th:each="user : ${roleManagers.get(role)}">
                                                             <option th:value="${user.email}"
@@ -47,67 +41,85 @@
                                                                     selected></option>
                                                         </th:block>
                                                     </select>
-                                                </td>
-                                                <td>
-                                                    <div class="text-center">
-                                                        <button id="saveButton" title="Enregistrer" type="submit"
-                                                                class="btn btn-sm btn-success">
-                                                            <i class="fi fi-rr-disk"></i>
+                                                    <div th:replace="~{fragments/widgets/skeleton :: userSelect((${'es-id-roles-managers-select-' + status.index}) + '-skeleton')}"></div>
+                                                </div>
+                                            </td>
+                                            <td class="text-end text-nowrap ps-3">
+                                                <div th:id="${'es-roles-managers-actions-' + status.index}" class="d-flex justify-content-end gap-1">
+                                                    <form th:id="${'es-roles-managers-save-' + status.index}" th:action="@{${urlPrefix} + '/roles-managers'}" th:method="'put'">
+                                                        <input name="role" type="hidden" th:value="${role}">
+                                                    <button th:aria-label="#{common.action.save}" th:title="#{common.action.save}" type="submit"
+                                                            class="btn btn-sm es-btn-transparent text-dark">
+                                                        <i aria-hidden="true" class="fi fi-rr-disk"></i>
+                                                    </button>
+                                                    </form>
+                                                    <form th:action="@{${urlPrefix} + '/roles-managers'(role=${role})}" th:method="'delete'" th:if="${#authorization.expression('hasRole(''ROLE_ADMIN'')')}">
+                                                        <input type="hidden" name="_method" value="delete"/>
+                                                        <button th:aria-label="#{common.action.delete}" th:title="#{common.action.delete}" type="submit"
+                                                                class="btn btn-sm es-btn-transparent text-danger">
+                                                            <i aria-hidden="true" class="fi fi-rr-trash"></i>
                                                         </button>
-                                                    </div>
-                                                </td>
-                                            </form>
-                                        </tr>
-                                    </th:block>
-                                    </tbody>
-                                </table>
-                            </div>
-                    </div>
+                                                    </form>
+                                                </div>
+                                            </td>
+                                    </tr>
+                                </th:block>
+                                </tbody>
+                            </table>
+                        </div>
                 </div>
-            <div class="es-sign-buttons es-fixed-action-btns active" th:if="${#authorization.expression('hasRole(''ROLE_ADMIN'')')}">
-                <ul class="list-unstyled">
-                    <li>
-                        <a title="Ajouter un gestionnaire pour un rôle" data-bs-toggle="modal" data-bs-target="#newManagersRoles" type="button"
-                           class="btn btn-transparent text-dark">
-                            <i class="fi fi-rr-plus"></i>
-                        </a>
-                    </li>
-                </ul>
             </div>
-            </div>
+        <th:block layout:fragment="content-actions">
+        <div id="es-id-sign-buttons-1" class="es-sign-buttons es-fixed-action-btns active">
+            <ul class="list-unstyled">
+                <li th:if="${#authorization.expression('hasRole(''ROLE_ADMIN'')')}">
+                    <a th:title="#{signButtons.addRoleManager}" data-bs-toggle="modal" data-bs-target="#es-id-new-managers-roles" type="button"
+                       class="btn es-btn-transparent text-dark">
+                        <i class="fi fi-rr-plus"></i>
+                    </a>
+                </li>
+                <li><button th:replace="~{fragments/widgets/admin-help :: admin-help-button}"></button></li>
+            </ul>
         </div>
+                </th:block>
+</th:block>
     </div>
 </main>
-<div data-bs-focus="false" class="modal fade" id="newManagersRoles"  role="dialog" aria-hidden="true" th:if="${#authorization.expression('hasRole(''ROLE_ADMIN'')')}">
-    <div class="modal-dialog modal-lg" role="document">
+<th:block layout:fragment="page-modals">
+    <div th:replace="~{fragments/widgets/admin-help :: panel(#{admin.roleManagers.help})}"></div>
+<div id="es-id-new-managers-roles" class="modal fade es-modal-form"  role="dialog" aria-hidden="true" th:if="${#authorization.expression('hasRole(''ROLE_ADMIN'')')}">
+    <div class="modal-dialog modal-xl" role="document">
         <div class="modal-content">
-            <form th:action="'/admin/roles-managers/create-role'" method="post">
+            <form th:action="@{${urlPrefix} + '/roles-managers'}" method="post">
                 <div class="modal-header">
-                    <h3 class="modal-title" id="exampleModalLabel">Ajouter un circuit</h3>
-                    <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close">
+                    <h3 id="es-id-example-modal-label" class="modal-title h4"><i class="fi fi-rr-plus" aria-hidden="true"></i>&nbsp;Ajouter un circuit</h3>
+                    <button type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal" th:aria-label="#{common.action.close}">
 
                     </button>
                 </div>
                 <div class="modal-body">
-                    <label for="role">Choix du role</label>
-                    <select id="role" class="slim-select-simple" type="text" name="role">
+                    <label for="es-id-role">Choix du role</label>
+                    <select id="es-id-role" class="es-slim-select-simple" type="text" name="role">
                         <th:block th:each="newRole : ${roles}">
                             <option th:text="${newRole}" th:value="${newRole}"></option>
                         </th:block>
                     </select>
-                    <label for="role">Choix des managers</label>
-                    <select id="rolesManagersSelect" class="auto-select-users" multiple="multiple" name="rolesManagers">
-                        <option data-placeholder="true"></option>
-                    </select>
+                    <label for="es-id-role">Choix des managers</label>
+                    <div id="es-id-roles-managers-select-loading" class="es-user-select-loading position-relative w-100" aria-busy="true">
+                        <select id="es-id-roles-managers-select" class="auto-select-users" multiple="multiple" name="rolesManagers">
+                            <option data-placeholder="true"></option>
+                        </select>
+                        <div th:replace="~{fragments/widgets/skeleton :: userSelect('es-id-roles-managers-select' + '-skeleton')}"></div>
+                    </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
-                    <button type="submit" class="btn btn-success">Créer</button>
+                <div class="modal-footer gap-2">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
+                    <button type="submit" class="btn btn-success" th:text="#{common.action.create}"></button>
                 </div>
             </form>
         </div>
     </div>
 </div>
-<footer th:replace="~{fragments/footer :: footer}"></footer>
+</th:block>
 </body>
 </html>

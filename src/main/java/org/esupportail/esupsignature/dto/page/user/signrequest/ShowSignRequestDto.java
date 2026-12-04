@@ -1,22 +1,20 @@
 package org.esupportail.esupsignature.dto.page.user.signrequest;
 
 import org.esupportail.esupsignature.config.certificat.SealCertificatProperties;
+import org.esupportail.esupsignature.dto.audit.SignatureEvidenceViewDto;
+import org.esupportail.esupsignature.dto.validation.ValidationSignatureViewDto;
 import org.esupportail.esupsignature.dto.page.user.signbook.SignBookLightDto;
 import org.esupportail.esupsignature.dto.ws.RecipientWsDto;
 import org.esupportail.esupsignature.entity.AuditTrail;
 import org.esupportail.esupsignature.entity.Comment;
 import org.esupportail.esupsignature.entity.Log;
-import org.esupportail.esupsignature.entity.enums.ActionType;
-import org.esupportail.esupsignature.entity.enums.SignLevel;
-import org.esupportail.esupsignature.entity.enums.SignRequestStatus;
-import org.esupportail.esupsignature.entity.enums.SignType;
-import org.esupportail.esupsignature.entity.enums.SignWith;
-import org.esupportail.esupsignature.entity.enums.UserType;
+import org.esupportail.esupsignature.entity.enums.*;
 
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 public class ShowSignRequestDto {
 
@@ -25,7 +23,8 @@ public class ShowSignRequestDto {
     private SignRequestFullDto signRequestFull;
     private WorkflowMetaDto workflow;
     private String urlProfil;
-    private Boolean displayNotif;
+    private boolean canReplayNotif;
+    private boolean internalReplayAvailable;
     private Boolean tempUsers;
     private Boolean lastStep;
     private Boolean currentUserAsSigned;
@@ -41,7 +40,10 @@ public class ShowSignRequestDto {
     private String lastSignedDocumentContentType;
     private Boolean hasNextSignBook;
     private Long nextSignRequestId;
+    private boolean formInProgress;
     private List<SignWith> signWiths;
+    private Map<SignWith, List<SignLevel>> signWithLevels;
+    private Set<SignWith> expiredSignWiths;
     private AuditTrail auditTrail;
     private String size;
     private Boolean sealCertOK;
@@ -61,6 +63,10 @@ public class ShowSignRequestDto {
     private Boolean viewRight;
     private Boolean signBookManageAllowed;
     private List<Log> logs;
+    private List<SignatureEvidenceViewDto> signatureEvidences = List.of();
+    private List<ValidationSignatureViewDto> originalSignatures = List.of();
+    private List<ValidationSignatureViewDto> validationSignatures = List.of();
+    private boolean validationAvailable;
     private String pdfaCheck;
     private Boolean auditTrailChecked;
     private List<RecipientWsDto> externalsRecipients;
@@ -75,8 +81,10 @@ public class ShowSignRequestDto {
     public void setWorkflow(WorkflowMetaDto workflow) { this.workflow = workflow; }
     public String getUrlProfil() { return urlProfil; }
     public void setUrlProfil(String urlProfil) { this.urlProfil = urlProfil; }
-    public Boolean getDisplayNotif() { return displayNotif; }
-    public void setDisplayNotif(Boolean displayNotif) { this.displayNotif = displayNotif; }
+    public boolean isCanReplayNotif() { return canReplayNotif; }
+    public void setCanReplayNotif(boolean canReplayNotif) { this.canReplayNotif = canReplayNotif; }
+    public boolean isInternalReplayAvailable() { return internalReplayAvailable; }
+    public void setInternalReplayAvailable(boolean internalReplayAvailable) { this.internalReplayAvailable = internalReplayAvailable; }
     public Boolean getTempUsers() { return tempUsers; }
     public void setTempUsers(Boolean tempUsers) { this.tempUsers = tempUsers; }
     public Boolean getLastStep() { return lastStep; }
@@ -107,6 +115,13 @@ public class ShowSignRequestDto {
     public void setHasNextSignBook(Boolean hasNextSignBook) { this.hasNextSignBook = hasNextSignBook; }
     public Long getNextSignRequestId() { return nextSignRequestId; }
     public void setNextSignRequestId(Long nextSignRequestId) { this.nextSignRequestId = nextSignRequestId; }
+    public Set<SignWith> getExpiredSignWiths() { return expiredSignWiths; }
+    public void setExpiredSignWiths(Set<SignWith> expiredSignWiths) { this.expiredSignWiths = expiredSignWiths; }
+    public Map<SignWith, List<SignLevel>> getSignWithLevels() { return signWithLevels; }
+    public void setSignWithLevels(Map<SignWith, List<SignLevel>> signWithLevels) { this.signWithLevels = signWithLevels; }
+    public boolean isFormInProgress() { return formInProgress; }
+    public void setFormInProgress(boolean formInProgress) { this.formInProgress = formInProgress; }
+
     public List<SignWith> getSignWiths() { return signWiths; }
     public void setSignWiths(List<SignWith> signWiths) { this.signWiths = signWiths; }
     public AuditTrail getAuditTrail() { return auditTrail; }
@@ -147,6 +162,14 @@ public class ShowSignRequestDto {
     public void setSignBookManageAllowed(Boolean signBookManageAllowed) { this.signBookManageAllowed = signBookManageAllowed; }
     public List<Log> getLogs() { return logs; }
     public void setLogs(List<Log> logs) { this.logs = logs; }
+    public List<SignatureEvidenceViewDto> getSignatureEvidences() { return signatureEvidences; }
+    public void setSignatureEvidences(List<SignatureEvidenceViewDto> signatureEvidences) { this.signatureEvidences = signatureEvidences; }
+    public boolean isValidationAvailable() { return validationAvailable; }
+    public void setValidationAvailable(boolean validationAvailable) { this.validationAvailable = validationAvailable; }
+    public List<ValidationSignatureViewDto> getValidationSignatures() { return validationSignatures; }
+    public void setValidationSignatures(List<ValidationSignatureViewDto> validationSignatures) { this.validationSignatures = validationSignatures; }
+    public List<ValidationSignatureViewDto> getOriginalSignatures() { return originalSignatures; }
+    public void setOriginalSignatures(List<ValidationSignatureViewDto> originalSignatures) { this.originalSignatures = originalSignatures; }
     public String getPdfaCheck() { return pdfaCheck; }
     public void setPdfaCheck(String pdfaCheck) { this.pdfaCheck = pdfaCheck; }
     public Boolean getAuditTrailChecked() { return auditTrailChecked; }
@@ -159,7 +182,6 @@ public class ShowSignRequestDto {
     public SignRequestFullDto signRequestFull() { return signRequestFull; }
     public WorkflowMetaDto workflow() { return workflow; }
     public String urlProfil() { return urlProfil; }
-    public Boolean displayNotif() { return displayNotif; }
     public Boolean tempUsers() { return tempUsers; }
     public Boolean lastStep() { return lastStep; }
     public Boolean currentUserAsSigned() { return currentUserAsSigned; }
@@ -195,6 +217,7 @@ public class ShowSignRequestDto {
     public Boolean viewRight() { return viewRight; }
     public Boolean signBookManageAllowed() { return signBookManageAllowed; }
     public List<Log> logs() { return logs; }
+    public List<SignatureEvidenceViewDto> signatureEvidences() { return signatureEvidences; }
     public String pdfaCheck() { return pdfaCheck; }
     public Boolean auditTrailChecked() { return auditTrailChecked; }
     public List<RecipientWsDto> externalsRecipients() { return externalsRecipients; }
@@ -234,6 +257,7 @@ public class ShowSignRequestDto {
         private Boolean externalCanEditAttachments;
         private Boolean authorizeClone;
         private Boolean forbidDownloadsBeforeEnd;
+        private boolean downloadAllowed;
         private Boolean sendAlertToAllRecipients;
         private Integer workflowStepCount;
         private String mailFrom;
@@ -273,6 +297,8 @@ public class ShowSignRequestDto {
         public void setExternalCanEditAttachments(Boolean externalCanEditAttachments) { this.externalCanEditAttachments = externalCanEditAttachments; }
         public Boolean getAuthorizeClone() { return authorizeClone; }
         public void setAuthorizeClone(Boolean authorizeClone) { this.authorizeClone = authorizeClone; }
+        public boolean isDownloadAllowed() { return downloadAllowed; }
+        public void setDownloadAllowed(boolean downloadAllowed) { this.downloadAllowed = downloadAllowed; }
         public Boolean getForbidDownloadsBeforeEnd() { return forbidDownloadsBeforeEnd; }
         public void setForbidDownloadsBeforeEnd(Boolean forbidDownloadsBeforeEnd) { this.forbidDownloadsBeforeEnd = forbidDownloadsBeforeEnd; }
         public Boolean getSendAlertToAllRecipients() { return sendAlertToAllRecipients; }
@@ -324,6 +350,7 @@ public class ShowSignRequestDto {
     public static class SignRequestUserDto {
         private Long id;
         private String eppn;
+        private String email;
         private String firstname;
         private String name;
 
@@ -331,6 +358,8 @@ public class ShowSignRequestDto {
         public void setId(Long id) { this.id = id; }
         public String getEppn() { return eppn; }
         public void setEppn(String eppn) { this.eppn = eppn; }
+        public String getEmail() { return email; }
+        public void setEmail(String email) { this.email = email; }
         public String getFirstname() { return firstname; }
         public void setFirstname(String firstname) { this.firstname = firstname; }
         public String getName() { return name; }
@@ -408,6 +437,7 @@ public class ShowSignRequestDto {
         private Boolean changeable;
         private SignType signType;
         private SignLevel minSignLevel;
+        private SignLevel maxSignLevel;
         private Boolean autoSign;
         private Boolean autoSignStatus;
         private Boolean allSignToComplete;
@@ -446,6 +476,8 @@ public class ShowSignRequestDto {
         public void setSignType(SignType signType) { this.signType = signType; }
         public SignLevel getMinSignLevel() { return minSignLevel; }
         public void setMinSignLevel(SignLevel minSignLevel) { this.minSignLevel = minSignLevel; }
+        public SignLevel getMaxSignLevel() { return maxSignLevel != null ? maxSignLevel : SignLevel.qualified; }
+        public void setMaxSignLevel(SignLevel maxSignLevel) { this.maxSignLevel = maxSignLevel; }
         public Boolean getAutoSign() { return autoSign; }
         public void setAutoSign(Boolean autoSign) { this.autoSign = autoSign; }
         public Boolean getAutoSignStatus() { return autoSignStatus; }
@@ -462,10 +494,35 @@ public class ShowSignRequestDto {
         public void setUsers(List<StepUserDto> users) { this.users = users; }
         public List<StepRecipientDto> getRecipients() { return recipients; }
         public void setRecipients(List<StepRecipientDto> recipients) { this.recipients = recipients; }
+
+        public boolean isCompletedForSignRequest(Map<Long, RecipientActionDto> recipientActions) {
+            if (recipients == null || recipients.isEmpty() || recipientActions == null) {
+                return false;
+            }
+            Predicate<StepRecipientDto> hasSigned = recipient -> {
+                RecipientActionDto action = recipientActions.get(recipient.getId());
+                return action != null && action.getActionType() == ActionType.signed;
+            };
+            return Boolean.TRUE.equals(allSignToComplete)
+                    ? recipients.stream().allMatch(hasSigned)
+                    : recipients.stream().anyMatch(hasSigned);
+        }
     }
 
     public static class StepRecipientDto {
         private Long id;
+        private String allowedExternalAuths;
+
+        public List<String> getSelectedExternalAuths() {
+            if (allowedExternalAuths == null) {
+                return List.of();
+            }
+            return List.of(allowedExternalAuths.split(","));
+        }
+
+        public void setAllowedExternalAuths(String allowedExternalAuths) {
+            this.allowedExternalAuths = allowedExternalAuths;
+        }
         private StepUserDto user;
         private Boolean signed;
 

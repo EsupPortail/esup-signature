@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<details id="es-rgaa-score" th:fragment="score(audit)" th:if="${audit != null && audit.get('score') != null}">
+    <summary id="es-rgaa-score-title" th:text="#{rgaa.technical.title}"></summary>
+    <p th:if="${audit.score.get('method') == 'axe-rule-state-v2'}" th:text="#{rgaa.score.counts(${audit.score.passes}, ${audit.score.violations}, ${audit.score.incomplete})}"></p>
+    <p th:unless="${audit.score.get('method') == 'axe-rule-state-v2'}" th:text="#{rgaa.technical.legacy}"></p>
+    <p th:text="#{rgaa.technical.explanation}"></p>
+</details>
+</body>
+</html>

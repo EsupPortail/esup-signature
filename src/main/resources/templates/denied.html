@@ -1,18 +1,24 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-public}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <!--/*@thymesVar id="signBookLight" type="org.esupportail.esupsignature.entity.SignBook"*/-->
 <!--/*@thymesVar id="signRequest" type="org.esupportail.esupsignature.entity.SignRequest"*/-->
-<head th:replace="~{fragments/head-lite :: head}"></head>
-<body>
-<header th:replace="~{fragments/nav-empty :: nav-empty}"></header>
-<main role="main" style="padding-bottom: 65px !important;">
-    <div class="card col-lg-12 mx-auto" style="top: 60px;">
-        <div class="card-body">
-            <h1>Accès refusé</h1>
-            <a class="btn btn-success" href="/">Retour à l’accueil</a>
+<head></head>
+<body class="es-signin-page">
+<main layout:fragment="page-main" role="main">
+    <div id="es-id-denied-wrapper" class="es-wrapper">
+        <th:block layout:replace="~{fragments/layout/content :: authentication}">
+<div layout:fragment="content">
+            <div id="es-id-denied-page" class="es-auth-page es-auth-feedback-page">
+                <section class="es-auth-portal bg-transparent w-100 p-3" aria-labelledby="es-id-denied-title">
+                    <div id="es-id-denied-card" class="es-auth-card es-auth-feedback text-center">
+                        <h1 id="es-id-denied-title" th:text="#{page.denied.title}"></h1>
+                        <a class="btn btn-success" href="/" th:text="#{page.denied.backHome}"></a>
+                    </div>
+                </section>
+            </div>
         </div>
+        </th:block>
     </div>
 </main>
-<footer th:replace="~{fragments/footer-light :: footer}"></footer>
 </body>
 </html>

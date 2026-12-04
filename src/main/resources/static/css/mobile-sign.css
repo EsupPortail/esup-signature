@@ -1,0 +1,51 @@
+#es-id-mobile-sign-page {
+    padding-bottom: calc(3rem + env(safe-area-inset-bottom, 0px));
+}
+
+#es-id-mobile-sign-page > #es-id-content {
+    --es-layout-top: 54px;
+}
+
+.es-mobile-sign-shell {
+    max-width: 640px;
+}
+
+#es-id-mobile-sign-page .btn {
+    min-height: 44px;
+    white-space: normal;
+}
+
+#es-id-mobile-sign-page .es-status-card__body {
+    min-width: 0;
+}
+
+#es-id-sign-pad.es-mobile-sign-pad {
+    margin: 0 auto 1rem;
+}
+
+#es-id-sign-pad.es-mobile-sign-pad .es-signature-pad-background {
+    padding: 1rem;
+    text-align: center;
+}
+
+#es-id-sign-pad.es-mobile-sign-pad #es-id-canvas {
+    touch-action: none;
+}
+
+.es-mobile-sign-upload {
+    max-width: 600px;
+    margin: 0 auto 1rem;
+}
+
+.es-mobile-sign-upload-preview {
+    width: 100%;
+    aspect-ratio: 2 / 1;
+    object-fit: contain;
+    background: #fff;
+}
+
+@media (max-width: 576px) {
+    #es-id-sign-pad.es-mobile-sign-pad .es-signature-pad-background {
+        font-size: clamp(1rem, 5vw, 1.5rem);
+    }
+}

@@ -1,0 +1,44 @@
+<ul id="es-manage-signbooks-tools" th:fragment="tools" class="list-unstyled">
+    <li th:if="${chartWorkflowSignBooksStatus != null}" class="position-relative">
+        <button id="es-manage-chart-toggle" type="button" class="btn es-btn-transparent text-dark p-0"
+                th:title="#{manageList.showStats}" th:aria-label="#{manageList.showStats}"
+                data-bs-toggle="modal" data-bs-target="#es-manage-chart-detail" aria-controls="es-manage-chart-detail">
+            <div id="es-manage-chart" style="width: 40px; height: 40px;" th:data-chart-config="${chartWorkflowSignBooksStatus}"></div>
+        </button>
+    </li>
+    <li th:if="${hided}">
+        <a th:href="'/user/manage/workflow/' + ${workflow.id} + '/signbooks'" class="btn es-btn-transparent text-dark" th:title="#{signButtons.showVisible}" th:aria-label="#{signButtons.showVisible}">
+            <i class="fi fi-rr-eye " ></i>
+        </a>
+    </li>
+    <li th:unless="${hided}">
+        <a th:href="'/user/manage/workflow/' + ${workflow.id} + '/signbooks?hided=true'" class="btn es-btn-transparent text-dark" th:title="#{signButtons.showHidden}" th:aria-label="#{signButtons.showHidden}">
+            <i class="fi fi-rr-eye-crossed " ></i>
+        </a>
+    </li>
+    <li>
+        <a th:unless="${form != null}" th:href="'/user/manage/workflow/' + ${workflow.id} + '/datas/csv'" class="btn es-btn-transparent text-dark" th:title="#{signButtons.exportCsv}" th:aria-label="#{signButtons.exportCsv}">
+            <i class="fi fi-rr-file-csv " ></i>
+        </a>
+    </li>
+    <li>
+        <a th:if="${form != null}" th:href="'/user/manage/form/' + ${form.id} + '/datas/csv'" class="btn es-btn-transparent text-dark" th:title="#{signButtons.exportCsv}" th:aria-label="#{signButtons.exportCsv}">
+            <i class="fi fi-rr-file-csv"></i>
+        </a>
+    </li>
+</ul>
+
+<div th:fragment="chart" id="es-manage-chart-detail" th:if="${chartWorkflowSignBooksStatus != null}" class="modal fade es-modal-consultation" tabindex="-1"
+     aria-labelledby="es-manage-chart-title" aria-hidden="true">
+    <div id="es-manage-chart-dialog" class="modal-dialog modal-xl">
+        <div id="es-manage-chart-content" class="modal-content">
+            <div id="es-manage-chart-header" class="modal-header">
+                <h5 id="es-manage-chart-title" class="modal-title h4" th:text="#{manageList.stats}"></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" th:aria-label="#{common.action.close}"></button>
+            </div>
+            <div id="es-manage-chart-body" class="modal-body">
+                <div id="es-manage-chart-big" style="width: 100%; height: 340px;" th:data-chart-config="${chartWorkflowSignBooksStatus}"></div>
+            </div>
+        </div>
+    </div>
+</div>

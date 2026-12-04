@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<!--/*@thymesVar id="globalProperties" type="org.esupportail.esupsignature.config.GlobalProperties"*/-->
+<div id="es-id-page-footer" class="flex-shrink-0" th:fragment="footer">
+    <th:block th:replace="~{fragments/widgets/client-templates :: templates}"></th:block>
+	<th:block th:if="${error == null && print != true}">
+		<div th:replace="~{fragments/widgets/message :: message}"></div>
+	</th:block>
+	<div id="es-id-footer">
+		<footer class="es-footer footer-light bg-secondary text-white">
+			<div class="es-footer-content">
+				<div class="es-footer-light-identity">
+					<span th:text="#{footer.poweredBy}"></span>
+					<a class="es-footer-light-link es-footer-light-project-link"
+					   href="https://www.esup-portail.org"
+					   target="_blank"
+					   rel="noopener noreferrer">Consortium ESUP-Portail</a>
+					<span class="es-footer-light-separator" aria-hidden="true">•</span>
+					<span th:text="#{application.footer}"></span>
+					<span class="es-footer-light-separator" aria-hidden="true">•</span>
+					<span th:text="${#dates.year(#dates.createNow())}"></span>
+					<span class="es-footer-light-separator" aria-hidden="true">•</span>
+					<span><span th:text="#{footer.version}"></span> <span id="es-id-footer-version-app" th:text="${versionApp}"></span></span>
+					<span id="es-id-footer-profile" th:if="${profile != null}" th:text="'(' + ${profile} + ')'"> </span>
+				</div>
+				<nav class="es-footer-light-links" th:aria-label="#{footer.links.label}">
+					<a class="es-footer-light-link" href="/user" th:text="#{nav.home}"></a>
+					<a class="es-footer-light-link" href="/rgpd" th:text="#{footer.personalData}"></a>
+					<a id="es-footer-accessibility-link" class="es-footer-light-link" th:href="@{/rgaa}" th:text="${#messages.msg('footer.accessibility.' + #strings.defaultString(rgaaConformityStatus, 'noncompliant'))}"></a>
+                    <a id="es-footer-site-map-link" class="es-footer-light-link" th:href="@{/plan-du-site}" th:text="#{siteMap.title}"></a>
+				</nav>
+			</div>
+			<div id="es-id-alert-admin-footer-notices" class="alert es-footer-light-notices rounded-0" role="alert" th:if="${profile != 'dev' && user.roles.contains('ROLE_ADMIN') && (certificatProblem == true || globalProperties.newVersion != null)}">
+				<div class="es-footer-light-notices-content rounded-0">
+					<span id="es-id-footer-certificat-problem"
+					      class="es-footer-light-alert"
+					      th:classappend="${certificatProblem == true} ? '' : 'd-none'" th:text="#{footer.certificateWarning}"></span>
+					<a id="es-id-footer-new-version-link"
+					   class="es-footer-light-alert es-footer-light-alert-link"
+					   target="_blank"
+					   rel="noopener noreferrer"
+					   th:href="'https://github.com/EsupPortail/esup-signature/releases/tag/' + ${globalProperties.newVersion}"
+					   th:if="${globalProperties.newVersion != null}"
+					   th:text="${#messages.msg('footer.newVersion', globalProperties.newVersion)}"></a>
+					<button type="button"
+							class="btn btn-sm es-btn-transparent es-footer-light-notices-close"
+							data-bs-dismiss="alert"
+							th:aria-label="#{common.action.close}"><i class="fi fi-rr-cross-small es-footer-light-alert"></i> </button>
+				</div>
+			</div>
+		</footer>
+	</div>
+	<div id="es-id-help-modal" class="modal fade es-modal-consultation" th:if="${globalProperties != null}">
+		<div class="modal-dialog modal-xl" role="document">
+			<div class="modal-content">
+				<div class="modal-header">
+					<h4 class="modal-title d-flex align-items-center h3"><i class="fi fi-rr-interrogation"></i> <span th:text="#{common.label.help}"></span></h4>
+					<button type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal" th:aria-label="#{common.action.close}"></button>
+				</div>
+				<div class="modal-body">
+					<div th:insert="~{fragments/widgets/help-dialog :: help}"></div>
+				</div>
+			</div>
+		</div>
+	</div>
+	<div id="es-id-timeout-modal" class="modal modal-warning fade es-modal-confirmation" th:if="${maxInactiveInterval != null}"
+		 tabindex="-1" aria-hidden="true" aria-labelledby="es-id-timeout-title" aria-describedby="es-id-timeout-description">
+		<div class="modal-dialog modal-lg" role="document">
+			<div class="modal-content">
+				<div class="modal-body text-body-secondary text-break">
+					<th:block th:replace="~{fragments/widgets/dialog-heading :: headingWithoutClose('es-id-timeout-title', 'footer.sessionExpired', 'primary', 'plug-connection')}"></th:block>
+					<div id="es-id-timeout-description">
+						<p th:text="#{footer.sessionExpired.reason}"></p>
+						<p class="mb-0" th:text="${#messages.msg('footer.sessionExpired.details', maxInactiveInterval / 60)}"></p>
+					</div>
+				</div>
+				<div class="modal-footer flex-nowrap gap-2 border-0">
+					<button type="button" class="btn btn-primary m-0 text-break" data-bs-dismiss="modal" th:text="#{common.action.continue}"></button>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+</html>

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-authenticated}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head><title th:text="#{rgaa.rules.title}"></title></head>
+<body class="overflow-hidden">
+<main id="es-rgaa-reference-main" class="es-main-selectable" layout:fragment="page-main" role="main">
+    <div id="es-rgaa-reference-wrapper" class="es-wrapper">
+        <nav id="es-id-breadcrumb" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase ps-2" th:aria-label="#{common.navigation.breadcrumb}">
+            <ol id="es-id-breadcrumb-ol" class="breadcrumb"><li class="breadcrumb-item"><a th:href="@{/admin}" class="d-flex align-items-center gap-2 lh-1"><i class="fi fi-rr-chess-queen" aria-hidden="true"></i><span th:text="#{common.label.administration}"></span></a></li><li class="breadcrumb-item"><a th:href="@{/admin/rgaa}" th:text="#{rgaa.admin.title}"></a></li><li class="breadcrumb-item active" aria-current="page"><span class="es-breadcrumb-title" th:text="#{rgaa.rules.title}"></span></li></ol>
+        </nav>
+        <th:block layout:replace="~{fragments/layout/content :: workspace(contentClasses='', panelClasses='overflow-auto', sidebar=true)}">
+            <div id="es-rgaa-reference-sidebar" layout:fragment="content-sidebar"><nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav></div>
+            <section id="es-rgaa-reference-panel" layout:fragment="content-panel" class="flex-grow-1 overflow-auto">
+                <div id="es-rgaa-reference-content" class="m-2">
+                    <header id="es-rgaa-reference-header" class="mb-3">
+                        <h1 id="es-rgaa-reference-title" class="h3 fw-semibold d-flex align-items-center gap-3 mb-2">
+                            <span aria-hidden="true" class="d-inline-flex align-items-center justify-content-center rounded-4 p-2 flex-shrink-0 fs-5 lh-1 bg-primary-subtle text-primary-emphasis" style="width: 2.5rem; height: 2.5rem;"><i class="fi fi-rr-check"></i></span>
+                            <span th:text="#{rgaa.rules.title}"></span>
+                        </h1>
+                        <p class="text-body-secondary mb-0" th:text="#{rgaa.rules.intro}"></p>
+                    </header>
+                    <div id="es-rgaa-reference-filters" class="es-section p-3 mb-2">
+                        <p class="small" th:text="#{rgaa.rules.version(${reference.version}, ${reference.axeVersion})}"></p>
+                        <a id="es-rgaa-reference-back" class="btn btn-outline-secondary mb-3" th:href="@{/admin/rgaa}" th:text="#{rgaa.rules.back}"></a>
+                        <form id="es-rgaa-reference-form" method="get" th:action="@{/admin/rgaa/referentiel}" class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                            <label for="es-rgaa-reference-theme" th:text="#{rgaa.matrix.theme}"></label>
+                            <select id="es-rgaa-reference-theme" name="theme" class="form-select w-auto mw-100">
+                                <option value="" th:selected="${reference.theme == ''}" th:text="#{common.value.all}"></option>
+                                <optgroup th:each="number : ${#numbers.sequence(1, 13)}" th:label="${number + ' — ' + #messages.msg('rgaa.matrix.theme.' + number)}">
+                                    <option th:value="${number}" th:selected="${reference.theme == #strings.toString(number)}" th:text="#{rgaa.matrix.allTheme}"></option>
+                                    <option th:each="criterion : ${reference.criteria}" th:if="${#strings.startsWith(criterion.id, #strings.toString(number) + '.')}" th:value="${criterion.id}" th:selected="${reference.theme == criterion.id}" th:text="${criterion.id + ' — ' + #messages.msg('rgaa.simple.criterion.' + criterion.id)}"></option>
+                                </optgroup>
+                            </select>
+                            <label for="es-rgaa-reference-mode" th:text="#{rgaa.rules.processing}"></label>
+                            <select id="es-rgaa-reference-mode" name="mode" class="form-select w-auto">
+                                <option th:each="mode : ${ {'all', 'axe', 'custom', 'manual', 'full', 'planned'} }" th:value="${mode}" th:selected="${reference.mode == mode}" th:text="${#messages.msg('rgaa.rules.mode.' + mode)}"></option>
+                            </select>
+                            <button id="es-rgaa-reference-apply" class="btn btn-primary" type="submit" th:text="#{common.label.filter}"></button>
+                        </form>
+                        <p id="es-rgaa-reference-count" th:text="#{rgaa.rules.count(${reference.visible}, ${reference.total})}"></p>
+                        <p class="small mb-0" th:text="#{rgaa.rules.legend}"></p>
+                    </div>
+                    <div id="es-rgaa-reference-table-wrapper" class="table-responsive es-admin-table-container scrollbar-style rounded-3" tabindex="0" role="region" aria-labelledby="es-rgaa-reference-title">
+                        <table id="es-rgaa-reference-table" class="table table-bordered align-top table-hover align-middle">
+                            <thead class="table-light"><tr><th scope="col" th:text="#{rgaa.rules.test}"></th><th scope="col" th:text="#{rgaa.rules.processing}"></th><th scope="col" th:text="#{rgaa.rules.calculation}"></th><th scope="col" th:text="#{rgaa.rules.remaining}"></th></tr></thead>
+                            <tbody>
+                            <tr th:each="test : ${reference.tests}" th:id="${'es-rgaa-reference-test-' + #strings.replace(test.id, '.', '-')}">
+                                <th scope="row"><span th:text="${test.id}"></span><th:block th:replace="~{fragments/rgaa/test-description :: description(${test.id})}"></th:block></th>
+                                <td>
+                                    <span th:if="${test.axe}" class="badge text-bg-secondary" th:text="#{rgaa.rules.mode.axe}"></span>
+                                    <span th:if="${test.custom}" class="badge text-bg-info" th:text="#{rgaa.rules.mode.custom}"></span>
+                                    <span th:if="${test.full}" class="badge text-bg-light border" th:text="#{rgaa.rules.mode.full}"></span>
+                                    <span th:if="${test.manual}" class="badge text-bg-warning" th:text="#{rgaa.rules.mode.manual}"></span>
+                                </td>
+                                <td>
+                                    <ul th:if="${!#lists.isEmpty(test.methods)}" class="ps-3 mb-1"><li th:each="method : ${test.methods}" th:text="${#messages.msg(method)}"></li></ul>
+                                    <p th:if="${test.get('requiredTests') != null}" class="small mb-1"><span th:text="#{rgaa.rules.dependencies}"></span> <code th:text="${#strings.listJoin(test.requiredTests, ', ')}"></code></p>
+                                    <p th:if="${test.get('prerequisite') != null}" class="small mb-1"><span th:text="#{rgaa.rules.prerequisite}"></span> <code th:text="${test.prerequisite}"></code></p>
+                                    <p th:if="${!#lists.isEmpty(test.absenceSubjects)}" class="mb-1"><span th:text="#{rgaa.rules.absence}"></span> <span th:each="subject, loop : ${test.absenceSubjects}"><span th:text="${#messages.msg(subject)}"></span><span th:if="${!loop.last}" th:text="#{rgaa.rules.separator}"></span></span></p>
+                                    <p th:if="${#lists.isEmpty(test.methods) and #lists.isEmpty(test.absenceSubjects)}" class="mb-1" th:text="#{rgaa.rules.noCalculation}"></p>
+                                    <details th:if="${test.axe}"><summary th:text="#{rgaa.rules.axeRules}"></summary><ul class="ps-3 mb-0"><li th:each="rule : ${test.axeRules}"><code th:text="${rule}"></code></li></ul></details>
+                                </td>
+                                <td>
+                                    <p class="mb-1" th:if="${test.manual}" th:text="${#messages.msg(test.manualKey)}"></p>
+                                    <p class="mb-1" th:if="${test.full}" th:text="#{rgaa.rules.completeCondition}"></p>
+                                    <p class="mb-0" th:if="${test.get('plannedKey') != null}"><strong th:text="#{rgaa.rules.planned}"></strong> <span th:text="${#messages.msg(test.plannedKey)}"></span></p>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </th:block>
+    </div>
+</main>
+</body>
+</html>

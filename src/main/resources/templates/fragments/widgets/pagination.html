@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org" xmlns:sd="http://www.w3.org/1999/xhtml">
+<td id="es-id-pagination" th:fragment="pagination(resultPage)" colspan="100" class="p-0">
+    <div th:replace="~{fragments/widgets/pagination :: controls(${resultPage})}"></div>
+</td>
+<div id="es-pagination-controls" th:fragment="controls(resultPage)"
+     th:with="page=${resultPage}, pageSizes=${ {10, 25, 50, 100, 500, 1000} }"
+     class="d-flex flex-column flex-xl-row align-items-center justify-content-xl-between gap-3 p-3 rounded-3 bg-white border">
+    <div id="es-pagination-summary" class="d-flex flex-wrap align-items-center justify-content-center gap-2 small">
+        <span class="fw-semibold text-body-secondary" sd:pagination-summary></span>
+        <label class="d-inline-flex flex-wrap align-items-center justify-content-center gap-2 text-body-secondary">
+            <span th:text="#{pagination.summary}"></span>
+            <select id="es-page-size-selector" class="es-page-size-selector form-select form-select-sm w-auto rounded-3 bg-body">
+                <option th:unless="${#lists.contains(pageSizes, page.size)}"
+                        th:value="${page.size}" th:text="${page.size}" selected disabled></option>
+                <option th:each="size : ${pageSizes}" th:value="${size}" th:text="${size}"
+                        th:selected="${size == page.size}"></option>
+            </select>
+            <span th:text="#{pagination.perPage}"></span>
+        </label>
+    </div>
+    <nav th:aria-label="#{home.search.pagination}">
+        <ul class="pagination pagination-sm flex-wrap justify-content-center mb-0" sd:pagination="full"></ul>
+    </nav>
+</div>
+</html>

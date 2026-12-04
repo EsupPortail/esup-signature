@@ -24,22 +24,24 @@ export class SignPlacementController extends EventFactory {
             this.currentSignRequestParamses.sort((a, b) => (a.yPos > b.yPos) ? 1 : ((b.yPos > a.yPos) ? -1 : 0))
             this.currentSignRequestParamses.sort((a, b) => (a.signPageNumber > b.signPageNumber) ? 1 : ((b.signPageNumber > a.signPageNumber) ? -1 : 0))
         }
-        this.beforeUnloadNamespace = ".signPositionPendingChanges";
-        this.scrollNamespace = ".signPositionScroll";
-        this.workspaceScrollHandler = null;
+        this.abortController = new AbortController();
         this.userSignatureUpdatedHandler = e => this.applyUserSignatureState(e.detail);
         this.userSignatureDeletedHandler = e => this.applyUserSignatureState(e.detail);
         this.signRequestParamses = new Map();
         this.id = 0;
+        this.placementClipboard = null;
         this.signsList = [];
         this.signatureStepRequested = false;
         this.showPlacementStep = showPlacementStep !== false;
+        this.draftSaveScheduled = false;
+        this.draftSavePromise = Promise.resolve();
+        this.draftRestoreInProgress = false;
         this.currentScale;
         this.scrollTop = this.getCurrentScrollTop();
         this.signType = signType;
-        this.forwardButton = $("#forward-btn");
-        this.addSignButton = $("#addSignButton");
-        this.faImages = ["check-solid", "times-solid", "circle-regular", "minus-solid"];
+        this.forwardButton = document.getElementById("es-id-forward-btn");
+        this.forwardButtonWrapper = document.getElementById("es-id-forward-button-wrapper");
+        this.addSignButton = document.getElementById("es-id-add-sign-button");
         // if(localStorage.getItem("scale") != null) {
         //     this.currentScale = localStorage.getItem("scale");
         // }
@@ -63,7 +65,7 @@ export class SignPlacementController extends EventFactory {
     }
 
     getScrollContainer() {
-        return document.getElementById("workspace");
+        return document.getElementById("es-id-workspace-pdf");
     }
 
     getCurrentScrollTop() {
@@ -95,23 +97,19 @@ export class SignPlacementController extends EventFactory {
     }
 
     initListeners() {
+        SignPlacementController.clipboardController?.abort();
+        SignPlacementController.clipboardController = this.abortController;
+        document.addEventListener('keydown', event => this.handlePasteKeydown(event), {signal: this.abortController.signal});
         const workspace = this.getScrollContainer();
-        if (workspace) {
-            this.workspaceScrollHandler = () => {
-                this.scrollTop = workspace.scrollTop;
-            };
-            workspace.removeEventListener('scroll', this.workspaceScrollHandler);
-            workspace.addEventListener('scroll', this.workspaceScrollHandler);
-        } else {
-            $(window).off('scroll' + this.scrollNamespace).on('scroll' + this.scrollNamespace, () => {
-                this.scrollTop = $(window).scrollTop();
-            });
-        }
-        $(document).ready(() => {
-            if (this.signImages?.length === 1) {
-                this.popUserUi();
-            }
-        });
+        const scrollTarget = workspace || window;
+        scrollTarget.addEventListener('scroll', () => {
+            this.scrollTop = this.getCurrentScrollTop();
+        }, {signal: this.abortController.signal});
+        const ready = () => {
+            if (!this.abortController.signal.aborted && this.signImages?.length === 1) this.popUserUi();
+        };
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready, {once: true, signal: this.abortController.signal});
+        else queueMicrotask(ready);
         [["userSignatureUpdated", this.userSignatureUpdatedHandler], ["userSignatureDeleted", this.userSignatureDeletedHandler]]
             .forEach(([event, handler]) => {
                 document.removeEventListener(event, handler);
@@ -123,10 +121,36 @@ export class SignPlacementController extends EventFactory {
         return SignatureImageResolver.normalizeSignImageNumber(signImageNumber);
     }
 
+    resolveAvailableSignImageNumber(signImageNumber) {
+        const selectableSignImageNumbers = SignatureImageResolver.getSelectableSignImageNumbers(
+            this.signImages,
+            {
+                generatedSignImageNumber: this.generatedSignImageNumber,
+                parapheSignImageNumber: this.parapheSignImageNumber
+            }
+        );
+        const {
+            requestedSignImageNumber,
+            resolvedImageNumber
+        } = SignatureImageResolver.resolveImageRequest(
+            signImageNumber,
+            this.signImages,
+            {
+                generatedSignImageNumber: this.generatedSignImageNumber,
+                parapheSignImageNumber: this.parapheSignImageNumber
+            }
+        );
+        if (selectableSignImageNumbers.includes(requestedSignImageNumber)
+            && this.signImages?.[resolvedImageNumber] != null) {
+            return requestedSignImageNumber;
+        }
+        return selectableSignImageNumbers[0] ?? null;
+    }
+
     async waitForOtpSelection() {
         this.popUserUi();
         return new Promise(resolve => {
-            const modalElement = document.getElementById('add-sign-image');
+            const modalElement = document.getElementById('es-id-add-sign-image');
             const selectionHandler = e => {
                 cleanup();
                 resolve(e.detail || null);
@@ -146,15 +170,7 @@ export class SignPlacementController extends EventFactory {
 
     prepareVisualPlacement() {
         this.disableForwardButton();
-        $(window)
-            .off("beforeunload" + this.beforeUnloadNamespace)
-            .on("beforeunload" + this.beforeUnloadNamespace, event => {
-                console.log("beforeunload déclenché");
-                event.preventDefault();
-                event.returnValue = "";
-            });
-        this.addSignButton.removeClass("pulse-success");
-        $("#addSignButton2").removeClass("pulse-success");
+        this.addSignButton?.classList.remove("pulse-success");
     }
 
     getPendingCurrentSignRequestParams(forceSignNumber, signImageNumber, isParaph) {
@@ -185,14 +201,22 @@ export class SignPlacementController extends EventFactory {
             return;
         }
         if (this.currentStepSingleSignWithAnnotation === false) {
-            $('#insert-btn').attr('disabled', 'disabled');
+            document.getElementById('insert-btn')?.setAttribute('disabled', 'disabled');
         } else {
-            $('#addSignButton').attr('disabled', 'disabled');
+            document.getElementById('es-id-add-sign-button')?.setAttribute('aria-disabled', 'true');
         }
     }
 
     bindSignRequestParamsEvents(signRequestParams, id, signImageNumber, isParaph) {
+        signRequestParams.addEventListener("clipboard", request => {
+            request.handled = this.copySignPlacement(signRequestParams);
+        });
+        signRequestParams.addEventListener("duplicate", () => this.duplicateSignPlacement(signRequestParams));
         signRequestParams.addEventListener("unlock", () => this.selectSignPlacement(signRequestParams));
+        if (id !== SPECIAL_SIGN_IMAGE_NUMBERS.SPOT) {
+            signRequestParams.addEventListener("lock", () => this.scheduleDraftSave());
+            signRequestParams.addEventListener("dragStop", () => this.scheduleDraftSave());
+        }
         signRequestParams.addEventListener("delete", e => this.removeSign(e, id));
         signRequestParams.addEventListener("detachFromSlot", slotIndex => {
             if (Number.isFinite(parseInt(slotIndex, 10)) && this.currentSignRequestParamses?.[slotIndex] != null) {
@@ -209,10 +233,10 @@ export class SignPlacementController extends EventFactory {
         signRequestParams.addEventListener("spotSaved", e => this.onSpotSaved(e));
         signRequestParams.addEventListener("spotDeleted", e => this.onSpotDeleted(e));
         if (signImageNumber != null && signImageNumber >= 0 && !isParaph) {
-            signRequestParams.cross.addClass("drop-sign");
+            signRequestParams.cross.classList.add("drop-sign");
         }
         if (signImageNumber < 0) {
-            $("#signImage_" + id).addClass("d-none");
+            document.getElementById("es-id-sign-image_" + id)?.classList.add("d-none");
         }
         if (!isParaph) {
             signRequestParams.addEventListener("sizeChanged", () => signRequestParams.simulateDrop());
@@ -273,7 +297,7 @@ export class SignPlacementController extends EventFactory {
                 signRequestParams.signImages = userState.signImages;
                 this.applySpecialSignImageNumbers(signRequestParams);
                 if (signRequestParams.signImageNumber != null && signRequestParams.signImageNumber >= 0 && signRequestParams.signImageNumber !== SPECIAL_SIGN_IMAGE_NUMBERS.SPOT) {
-                    signRequestParams.changeSignImage(signRequestParams.signImageNumber);
+                    signRequestParams.changeSignImage(signRequestParams.signImageNumber, true);
                 }
             });
         }
@@ -302,6 +326,9 @@ export class SignPlacementController extends EventFactory {
     }
 
     buildInitialSignRequestParamsModel(currentSignRequestParams, signImageNumber, isParaph) {
+        if (!isParaph && this.signatureUiConfig?.forceSignRequestParams != null) {
+            return {...(currentSignRequestParams ?? {}), signImageNumber};
+        }
         let initialModel = currentSignRequestParams;
         let favoriteSignRequestParams = null;
         if (!isParaph) {
@@ -310,6 +337,25 @@ export class SignPlacementController extends EventFactory {
                 favoriteSignRequestParams = rawFavorite ? JSON.parse(rawFavorite) : null;
             } catch (error) {
                 console.debug("Unable to parse favorite sign request params", error);
+            }
+        }
+        if (!isParaph && favoriteSignRequestParams == null) {
+            const defaultSignatureParams = JSON.parse(sessionStorage.getItem("defaultSignatureParams") || "null");
+            if (defaultSignatureParams != null) {
+                initialModel = {...defaultSignatureParams};
+                if (currentSignRequestParams != null) {
+                    initialModel.xPos = currentSignRequestParams.xPos;
+                    initialModel.yPos = currentSignRequestParams.yPos;
+                }
+                for (const key of ["addWatermark", "addExtra", "extraOnTop", "extraType", "extraName", "extraDate", "addImage"]) {
+                    const storedValue = localStorage.getItem(key);
+                    if (storedValue != null) {
+                        initialModel[key] = storedValue === "true";
+                    }
+                }
+                if (localStorage.getItem("extraText") === "false") {
+                    initialModel.extraText = "";
+                }
             }
         }
         if (favoriteSignRequestParams != null) {
@@ -338,25 +384,27 @@ export class SignPlacementController extends EventFactory {
             this.signsList.splice(this.signsList.indexOf(id), 1);
         }
         if(this.signsList.length === 0) {
-            $('#addSignButton').removeAttr('disabled');
+            document.getElementById('es-id-add-sign-button')?.removeAttribute('disabled');
+            document.getElementById('es-id-add-sign-button')?.removeAttribute('aria-disabled');
         }
         // Ne pas modifier l'état des étapes si c'est un spot qui est supprimé.
         if(id === SPECIAL_SIGN_IMAGE_NUMBERS.SPOT) {
             return;
         }
         if(this.signRequestParamses.size === 0) {
-            let addSignButton2 = $("#addSignButton2");
-            addSignButton2.removeClass("d-none");
-            addSignButton2.addClass("pulse-success");
-            $("#signLaunchButton").removeClass("pulse-success");
-            this.focusWhenVisible("#addSignButton2");
-            $("#addSignButton").removeAttr("disabled");
-            $(window).off("beforeunload" + this.beforeUnloadNamespace);
+            const addSignButton = document.getElementById("es-id-add-sign-button");
+            addSignButton?.classList.remove("d-none");
+            addSignButton?.classList.add("pulse-success");
+            document.getElementById("es-id-signature-panel-submit")?.classList.remove("pulse-success");
+            this.focusWhenVisible("#es-id-add-sign-button");
+            document.getElementById('es-id-add-sign-button')?.removeAttribute('disabled');
+            document.getElementById('es-id-add-sign-button')?.removeAttribute('aria-disabled');
             this.enableForwardButton();
         }
         this.refreshSteps();
         this.syncAddSignButtonState();
         this.fireEvent("signPlacementChanged", []);
+        this.scheduleDraftSave();
     }
 
     onSpotSaved(spotData) {
@@ -382,6 +430,124 @@ export class SignPlacementController extends EventFactory {
         this.syncAddSignButtonState();
     }
 
+    scheduleDraftSave() {
+        if (this.signType === "form" || this.draftRestoreInProgress || this.draftSaveScheduled || this.signRequestId == null) {
+            return;
+        }
+        this.draftSaveScheduled = true;
+        queueMicrotask(() => {
+            this.draftSaveScheduled = false;
+            const draft = this.buildDraftSignRequestParams();
+            this.draftSavePromise = this.draftSavePromise
+                .then(() => this.saveDraftSignRequestParams(draft))
+                .catch(error => console.error("Unable to save signature draft", error));
+        });
+    }
+
+    buildDraftSignRequestParams() {
+        const placements = Array.from(this.signRequestParamses.values())
+            .filter(signRequestParams => signRequestParams.id !== SPECIAL_SIGN_IMAGE_NUMBERS.SPOT);
+        return placements.map(signRequestParams => this.buildSignRequestParamsSnapshot(signRequestParams));
+    }
+
+    copySignPlacement(signRequestParams) {
+        if (signRequestParams.id === SPECIAL_SIGN_IMAGE_NUMBERS.SPOT
+                || signRequestParams.signImageNumber === SPECIAL_SIGN_IMAGE_NUMBERS.PARAPHE) {
+            return false;
+        }
+        this.placementClipboard = {
+            ...this.buildSignRequestParamsSnapshot(signRequestParams),
+            pdSignatureFieldName: null
+        };
+        return true;
+    }
+
+    pasteSignPlacement() {
+        if (this.placementClipboard == null) {
+            return false;
+        }
+        this.fireEvent("pastePlacement", [{...this.placementClipboard}]);
+        return true;
+    }
+
+    handlePasteKeydown(e) {
+        const activeElement = document.activeElement;
+        if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.repeat
+                || e.key?.toLowerCase() !== "v"
+                || activeElement?.closest("input, textarea, select, [contenteditable], .modal")
+                || document.querySelector(".modal.show")
+                || window.getSelection()?.toString()) {
+            return false;
+        }
+        if (!this.pasteSignPlacement()) {
+            return false;
+        }
+        e.preventDefault();
+        return true;
+    }
+
+    duplicateSignPlacement(signRequestParams) {
+        if (this.copySignPlacement(signRequestParams)) {
+            this.pasteSignPlacement();
+        }
+    }
+
+    buildSignRequestParamsSnapshot(signRequestParams) {
+        signRequestParams.synchronizePositionWithRenderedCross?.();
+        const signScale = Number.isFinite(Number.parseFloat(signRequestParams.signScale))
+            && Number.parseFloat(signRequestParams.signScale) > 0
+            ? Number.parseFloat(signRequestParams.signScale)
+            : 1;
+        return {
+            signPageNumber: Number.parseInt(signRequestParams.signPageNumber, 10) || 1,
+            signWidth: Math.max(1, Math.round(signRequestParams.signWidth / signScale)),
+            signHeight: Math.max(1, Math.round(signRequestParams.signHeight / signScale)),
+            xPos: Math.max(0, Math.round(signRequestParams.xPos || 0)),
+            yPos: Math.max(0, Math.round(signRequestParams.yPos || 0)),
+            signImageNumber: Number.parseInt(signRequestParams.signImageNumber, 10) || 0,
+            pdSignatureFieldName: signRequestParams.pdSignatureFieldName ?? null,
+            signScale: signScale,
+            extraText: signRequestParams.extraText ?? "",
+            isExtraText: Boolean(signRequestParams.isExtraText),
+            addWatermark: Boolean(signRequestParams.addWatermark),
+            allPages: Boolean(signRequestParams.allPages),
+            addImage: Boolean(signRequestParams.addImage),
+            addExtra: Boolean(signRequestParams.addExtra),
+            extraType: Boolean(signRequestParams.extraType),
+            extraName: Boolean(signRequestParams.extraName),
+            extraDate: Boolean(signRequestParams.extraDate),
+            extraOnTop: signRequestParams.extraOnTop == null || Boolean(signRequestParams.extraOnTop),
+            textPart: signRequestParams.textPart ?? null,
+            red: Number.parseInt(signRequestParams.red, 10) || 0,
+            green: Number.parseInt(signRequestParams.green, 10) || 0,
+            blue: Number.parseInt(signRequestParams.blue, 10) || 0,
+            fontSize: Number.parseInt(signRequestParams.fontSize, 10) || 16,
+            strokeWidth: signRequestParams.strokeWidth ?? null
+        };
+    }
+
+    async saveDraftSignRequestParams(draftSignRequestParams) {
+        const profilePath = document.body.dataset.esupSignrequestProfilePath || "user";
+        const csrfHeader = this.csrf?.headerName || "X-CSRF-TOKEN";
+        const response = await fetch(`/${profilePath}/signrequests/${this.signRequestId}/draft`, {
+            method: "PUT",
+            credentials: "same-origin",
+            headers: {
+                [csrfHeader]: this.csrf?.token ?? "",
+                "Accept": "application/json",
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(draftSignRequestParams)
+        });
+        if (!response.ok) {
+            throw new Error(`Unable to save signature draft: HTTP ${response.status}`);
+        }
+    }
+
+    setDraftRestoreInProgress(draftRestoreInProgress) {
+        this.draftRestoreInProgress = Boolean(draftRestoreInProgress);
+    }
+
     selectSignPlacement(selectedSignRequestParams) {
         this.signRequestParamses.forEach(signRequestParams => {
             if (signRequestParams !== selectedSignRequestParams) {
@@ -391,32 +557,39 @@ export class SignPlacementController extends EventFactory {
     }
 
     disableForwardButton() {
-        if(this.forwardButton.length) {
-            this.forwardButton.addClass("disabled");
+        if (this.forwardButton != null) {
+            this.forwardButton.classList.add("disabled");
+            this.forwardButton.setAttribute("aria-disabled", "true");
+            this.forwardButtonWrapper?.setAttribute("title", this.forwardButtonWrapper.getAttribute("data-disabled-title") ?? "");
         }
     }
 
     enableForwardButton() {
-        if(this.forwardButton.length) {
-            this.forwardButton.removeClass("disabled");
+        if (this.forwardButton != null) {
+            this.forwardButton.classList.remove("disabled");
+            this.forwardButton.removeAttribute("aria-disabled");
+            this.forwardButtonWrapper?.removeAttribute("title");
         }
     }
 
     popUserUi() {
+        if (this.userUI == null && window.userUi != null) {
+            this.userUI = window.userUi;
+        }
         if (this.userUI == null) {
             this.userUI = new UserUi(undefined, undefined, undefined, undefined, undefined, this.signatureUiConfig);
         }
         window.userUi = this.userUI;
-        $("#add-sign-image").modal("show");
+        bootstrap.Modal.getOrCreateInstance(document.getElementById("es-id-add-sign-image")).show();
     }
 
     requiresSignatureImageSelection(placementKind) {
         return placementKind === 'signature' && (this.isOtp || this.signatureStepRequested);
     }
 
-    async addSign(page, restore, signImageNumber, forceSignNumber, placementKind = null) {
+    async addSign(page, restore, signImageNumber, forceSignNumber, placementKind = null, restoredSignRequestParams = null) {
         signImageNumber = this.normalizeSignImageNumber(signImageNumber);
-        if (this.requiresSignatureImageSelection(placementKind)) {
+        if (restoredSignRequestParams == null && this.requiresSignatureImageSelection(placementKind)) {
             const selection = await this.waitForOtpSelection();
             if (this.signatureStepRequested) {
                 this.signatureStepRequested = false;
@@ -429,6 +602,22 @@ export class SignPlacementController extends EventFactory {
             this.applyUserSignatureState(selection);
             signImageNumber = selectedSignImageNumber;
         }
+        if (placementKind === 'signature') {
+            const availableSignImageNumber = this.resolveAvailableSignImageNumber(signImageNumber);
+            if (availableSignImageNumber !== signImageNumber) {
+                console.warn("L'image de signature enregistrée n'est plus disponible, utilisation d'une image de remplacement", {
+                    signImageNumber,
+                    fallbackSignImageNumber: availableSignImageNumber
+                });
+                signImageNumber = availableSignImageNumber;
+            }
+            if (restoredSignRequestParams != null && signImageNumber != null) {
+                restoredSignRequestParams = {
+                    ...restoredSignRequestParams,
+                    signImageNumber
+                };
+            }
+        }
         if (placementKind === 'signature' && (!Number.isFinite(signImageNumber) || signImageNumber < 0)) {
             console.error("Insertion de signature annulée : aucune image de signature valide", {
                 signImageNumber,
@@ -438,13 +627,14 @@ export class SignPlacementController extends EventFactory {
         }
         const isSpot = signImageNumber === SPECIAL_SIGN_IMAGE_NUMBERS.SPOT;
         const isParaph = signImageNumber === SPECIAL_SIGN_IMAGE_NUMBERS.PARAPHE;
-        const isVisaPlacement = this.signType === "visa" && !isParaph;
+        const isVisaPlacement = this.signType === "visa" && signImageNumber != null && signImageNumber >= 0 && !isParaph;
         if (!isSpot && !isParaph) {
             this.prepareVisualPlacement();
         }
         const id = signImageNumber === SPECIAL_SIGN_IMAGE_NUMBERS.SPOT ? SPECIAL_SIGN_IMAGE_NUMBERS.SPOT : this.id;
         const currentSignRequestParams = this.getPendingCurrentSignRequestParams(forceSignNumber, signImageNumber, isParaph);
-        const initialSignRequestParamsModel = signImageNumber == null ? null : this.buildInitialSignRequestParamsModel(currentSignRequestParams, signImageNumber, isParaph);
+        const initialSignRequestParamsModel = restoredSignRequestParams
+            ?? (signImageNumber == null ? null : this.buildInitialSignRequestParamsModel(currentSignRequestParams, signImageNumber, isParaph));
         let signRequestParams = null;
 
         if (signImageNumber === SPECIAL_SIGN_IMAGE_NUMBERS.SPOT) {
@@ -458,7 +648,7 @@ export class SignPlacementController extends EventFactory {
                 alert("Impossible d'ajouter plusieurs signatures sur cette étape");
                 return;
             }
-            signRequestParams = new SignRequestParams(this.isOtp, isParaph ? null : initialSignRequestParamsModel, id, this.currentScale, isParaph ? 1 : page, this.userName, this.authUserName, restore, true, isVisaPlacement, this.isOtp, this.phone, false, this.signImages, this.scrollTop, this.csrf, this.signType, this.signatureUiConfig, this.signRequestId);
+            signRequestParams = new SignRequestParams(this.isOtp, initialSignRequestParamsModel, id, this.currentScale, isParaph ? 1 : page, this.userName, this.authUserName, restore, true, isVisaPlacement, this.isOtp, this.phone, false, this.signImages, this.scrollTop, this.csrf, this.signType, this.signatureUiConfig, this.signRequestId, restoredSignRequestParams);
             if (!isParaph) {
                 this.setSingleSignInsertionState(id, isParaph);
             }
@@ -467,9 +657,17 @@ export class SignPlacementController extends EventFactory {
                 alert("Impossible d'ajouter des annotations sur cette étape");
                 return;
             }
-            signRequestParams = new SignRequestParams(this.isOtp, initialSignRequestParamsModel, id, this.currentScale, page, this.userName, this.authUserName, false, false, false, this.isOtp, this.phone, false, null, this.scrollTop, this.csrf, this.signType, this.signatureUiConfig, this.signRequestId);
+            let annotationParamsModel = initialSignRequestParamsModel;
+            if (signImageNumber < 0) {
+                annotationParamsModel = {...initialSignRequestParamsModel, signImageNumber};
+            }
+            signRequestParams = new SignRequestParams(this.isOtp, annotationParamsModel, id, this.currentScale, page, this.userName, this.authUserName, false, false, false, this.isOtp, this.phone, false, null, this.scrollTop, this.csrf, this.signType, this.signatureUiConfig, this.signRequestId);
+            if (restoredSignRequestParams == null && signImageNumber >= -4 && signImageNumber <= -1) {
+                signRequestParams.signScale /= 2;
+            }
         }
 
+        this.id++;
         if (!isSpot && typeof signRequestParams.hideDuringInitialPlacement === "function") {
             signRequestParams.hideDuringInitialPlacement();
         }
@@ -491,13 +689,15 @@ export class SignPlacementController extends EventFactory {
             }
 
             if (signImageNumber != null && signImageNumber !== SPECIAL_SIGN_IMAGE_NUMBERS.SPOT) {
-                if (!isVisaPlacement || isParaph) {
-                    await signRequestParams.changeSignImage(signImageNumber);
-                    if (!restore && typeof signRequestParams.syncExtraLayoutFromState === "function") {
-                        signRequestParams.syncExtraLayoutFromState();
-                    }
+                let placementSignImageNumber = signImageNumber;
+                if (isVisaPlacement && restoredSignRequestParams == null) {
+                    placementSignImageNumber = this.signatureUiConfig?.visaSignatureParams?.signImageNumber ?? signImageNumber;
                 }
-                if (currentSignRequestParams == null && typeof signRequestParams.centerOnCurrentViewport === "function") {
+                await signRequestParams.changeSignImage(placementSignImageNumber);
+                if (!restore && typeof signRequestParams.syncExtraLayoutFromState === "function") {
+                    signRequestParams.syncExtraLayoutFromState();
+                }
+                if (currentSignRequestParams == null && restoredSignRequestParams == null && typeof signRequestParams.centerOnCurrentViewport === "function") {
                     signRequestParams.centerOnCurrentViewport();
                 }
             }
@@ -505,7 +705,6 @@ export class SignPlacementController extends EventFactory {
             signRequestParams.showAfterInitialPlacement?.();
         }
 
-        this.id++;
         if (!isSpot && !isParaph) {
             this.refreshSteps();
             this.syncAddSignButtonState();
@@ -529,14 +728,17 @@ export class SignPlacementController extends EventFactory {
         this.addSign(page, false, -4, null, 'annotation');
     }
 
-    async addText(page) {
-        let signRequestParams = await this.addSign(page, false, null, null, 'annotation');
+    async addText(page, restoredSignRequestParams = null) {
+        let signRequestParams = await this.addSign(page, false, null, null, 'annotation', restoredSignRequestParams);
         if(signRequestParams != null) {
-            signRequestParams.turnToText();
-            signRequestParams.cross.css("background-image", "");
+            signRequestParams.turnToText(restoredSignRequestParams);
+            signRequestParams.cross.style.backgroundImage = "";
             signRequestParams.changeSignSize(null);
-            signRequestParams.textareaPart.focus();
+            if (restoredSignRequestParams == null) {
+                signRequestParams.textareaPart.focus();
+            }
         }
+        return signRequestParams;
     }
 
     getBrowserZoom() {
@@ -564,14 +766,22 @@ export class SignPlacementController extends EventFactory {
     }
 
     getPlacedSignatureCount() {
+        if (this.hasCurrentStepSignSpots()) {
+            return this.currentSignRequestParamses.filter(signRequestParams => signRequestParams.ready === true).length;
+        }
         return this.getActiveSigns().length;
     }
 
     focusSignPlacement(id) {
-        const element = this.signRequestParamses.get(id)?.cross?.get?.(0);
+        const signRequestParams = this.signRequestParamses.get(id);
+        const element = signRequestParams?.cross;
         const workspace = this.getScrollContainer();
         if (element == null || workspace == null) {
             return false;
+        }
+        signRequestParams.activatePlacement?.();
+        if (!element.hasAttribute('tabindex')) {
+            element.setAttribute('tabindex', '-1');
         }
         const elementRect = element.getBoundingClientRect();
         const workspaceRect = workspace.getBoundingClientRect();
@@ -583,6 +793,7 @@ export class SignPlacementController extends EventFactory {
             top: Math.max(0, centeredTop),
             behavior: 'smooth'
         });
+        element.focus({preventScroll: true});
         return true;
     }
 
@@ -603,22 +814,21 @@ export class SignPlacementController extends EventFactory {
     }
 
     syncAddSignButtonState() {
-        const addSignButton2 = $("#addSignButton2");
-        if (!addSignButton2.length) {
+        const addSignButton = document.getElementById("es-id-add-sign-button");
+        if (addSignButton == null) {
             return;
         }
         const count = this.getPlacedSignatureCount();
         const limit = this.getSignaturePlacementLimit();
         const label = this.signType === "visa" ? "Insérer un visa" : "Insérer une signature";
-        addSignButton2
-            .attr("aria-label", limit == null
+        addSignButton.setAttribute("aria-label", limit == null
                 ? label
                 : `${label}. ${count} sur ${limit} en place.`);
-        const countBadge = addSignButton2.find("#addSignButton2Count");
-        countBadge.addClass("badge-success");
-        countBadge.toggleClass("d-none", limit == null);
-        countBadge.find(".es-add-sign-count").text(`${count}/${limit ?? ""}`);
-        countBadge.find(".visually-hidden").text(limit == null ? "" : ` signature${limit > 1 ? "s" : ""} en place sur ${limit}`);
+        const countBadge = document.getElementById("es-id-add-sign-button-count");
+        countBadge?.classList.add("badge-success");
+        countBadge?.classList.toggle("d-none", limit == null);
+        if (countBadge?.querySelector(".es-add-sign-count") != null) countBadge.querySelector(".es-add-sign-count").textContent = `${count}/${limit ?? ""}`;
+        if (countBadge?.querySelector(".visually-hidden") != null) countBadge.querySelector(".visually-hidden").textContent = limit == null ? "" : ` signature${limit > 1 ? "s" : ""} en place sur ${limit}`;
     }
 
     hasPendingSignaturePlacement() {
@@ -632,15 +842,11 @@ export class SignPlacementController extends EventFactory {
             return false;
         }
 
-        const currentSignRequestParamses = Array.isArray(this.currentSignRequestParamses)
-            ? this.currentSignRequestParamses
-            : [];
+        return this.findUnfilledSignatureSlot() === -1;
+    }
 
-        if (currentSignRequestParamses.length > 0) {
-            return currentSignRequestParamses.every(signRequestParams => signRequestParams?.ready === true);
-        }
-
-        return true;
+    findUnfilledSignatureSlot() {
+        return this.currentSignRequestParamses.findIndex(signRequestParams => signRequestParams.ready !== true);
     }
 
     hasInvalidSignaturePlacement() {
@@ -669,12 +875,7 @@ export class SignPlacementController extends EventFactory {
     }
 
     destroy() {
-        const workspace = this.getScrollContainer();
-        if (workspace != null && this.workspaceScrollHandler != null) {
-            workspace.removeEventListener('scroll', this.workspaceScrollHandler);
-        }
-        $(window).off('scroll' + this.scrollNamespace);
-        $(window).off('beforeunload' + this.beforeUnloadNamespace);
+        this.abortController.abort();
         document.removeEventListener('userSignatureUpdated', this.userSignatureUpdatedHandler);
         document.removeEventListener('userSignatureDeleted', this.userSignatureDeletedHandler);
     }

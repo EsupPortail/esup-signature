@@ -4,6 +4,7 @@ import jakarta.mail.MessagingException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.esupportail.esupsignature.config.GlobalProperties;
+import org.esupportail.esupsignature.dto.page.user.wiz.WorkflowViewDto;
 import org.esupportail.esupsignature.dto.ui.global.UiMessageDto;
 import org.esupportail.esupsignature.dto.ws.RecipientWsDto;
 import org.esupportail.esupsignature.dto.ws.WorkflowStepDto;
@@ -14,20 +15,18 @@ import org.esupportail.esupsignature.entity.WorkflowStep;
 import org.esupportail.esupsignature.exception.EsupSignatureException;
 import org.esupportail.esupsignature.exception.EsupSignatureFsException;
 import org.esupportail.esupsignature.exception.EsupSignatureRuntimeException;
-import org.esupportail.esupsignature.service.FormService;
-import org.esupportail.esupsignature.service.LiveWorkflowStepService;
-import org.esupportail.esupsignature.service.SignBookService;
-import org.esupportail.esupsignature.service.SignRequestService;
-import org.esupportail.esupsignature.service.WorkflowStepService;
-import org.esupportail.esupsignature.service.WorkflowService;
+import org.esupportail.esupsignature.service.*;
 import org.esupportail.esupsignature.service.ui.UiFetchService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.MessageSource;
+import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.ui.Model;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
@@ -37,6 +36,8 @@ import org.thymeleaf.context.WebContext;
 import org.thymeleaf.web.servlet.IServletWebExchange;
 import org.thymeleaf.web.servlet.JakartaServletWebApplication;
 
+import java.sql.SQLException;
+import java.util.Map;
 import java.util.List;
 import java.util.Locale;
 
@@ -52,38 +53,63 @@ public class WizardController {
     private final SignBookService signBookService;
     private final SignRequestService signRequestService;
     private final TemplateEngine templateEngine;
-    private final WorkflowStepService workflowStepService;
-    private final LiveWorkflowStepService liveWorkflowStepService;
     private final GlobalProperties globalProperties;
+    private final MessageSource messageSource;
 
-    public WizardController(WorkflowService workflowService, UiFetchService uiFetchService, FormService formService, SignBookService signBookService, SignRequestService signRequestService, TemplateEngine templateEngine, WorkflowStepService workflowStepService, LiveWorkflowStepService liveWorkflowStepService, GlobalProperties globalProperties) {
+    public WizardController(WorkflowService workflowService, UiFetchService uiFetchService, FormService formService, SignBookService signBookService, SignRequestService signRequestService, TemplateEngine templateEngine, GlobalProperties globalProperties, MessageSource messageSource) {
         this.workflowService = workflowService;
         this.uiFetchService = uiFetchService;
         this.formService = formService;
         this.signBookService = signBookService;
         this.signRequestService = signRequestService;
         this.templateEngine = templateEngine;
-        this.workflowStepService = workflowStepService;
-        this.liveWorkflowStepService = liveWorkflowStepService;
         this.globalProperties = globalProperties;
+        this.messageSource = messageSource;
+    }
+
+    @ExceptionHandler({DataIntegrityViolationException.class, EsupSignatureRuntimeException.class})
+    @ResponseBody
+    public ResponseEntity<Map<String, String>> handleSaveException(RuntimeException exception, Locale locale) {
+        logger.error("Wizard operation failed", exception);
+        String messageKey = "wizard.save.error";
+        HttpStatus status = HttpStatus.INTERNAL_SERVER_ERROR;
+        Throwable cause = exception;
+        while (cause != null) {
+            if (cause instanceof SQLException sqlException && "22001".equals(sqlException.getSQLState())) {
+                messageKey = "wizard.save.value-too-long";
+                status = HttpStatus.CONFLICT;
+                break;
+            }
+            cause = cause.getCause();
+        }
+        return ResponseEntity.status(status).body(Map.of("message", messageSource.getMessage(messageKey, null, locale)));
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    @ResponseBody
+    public ResponseEntity<Map<String, String>> handleInvalidTags(IllegalArgumentException exception, Locale locale) {
+        return ResponseEntity.badRequest().body(Map.of("message", messageSource.getMessage(exception.getMessage(), null, locale)));
     }
 
     @PreAuthorize("@preAuthorizeService.notInShare(#userEppn, #authUserEppn) && hasRole('ROLE_USER')")
     @GetMapping(value = "/wiz-start-sign/{type}", produces = "text/html")
     public String wizStartSign(@PathVariable String type, @ModelAttribute("userEppn") String userEppn, @ModelAttribute("authUserEppn") String authUserEppn,
-                               @RequestParam(value = "workflowId", required = false) Long workflowId, Model model) {
-        String modalTile = "Création d'une nouvelle demande personnalisée";
+                               @RequestParam(value = "workflowId", required = false) Long workflowId, Model model, Locale locale) {
+        String modalTitle = messageSource.getMessage("wizard.request.creation.custom", null, locale);
         if(workflowId != null) {
             if(!workflowService.isWorkflowAuthorized(userEppn, authUserEppn, workflowId)) {
-                model.addAttribute("modalTitle", "Erreur");
-                model.addAttribute("errorMessage", "Circuit non autorisé");
+                model.addAttribute("modalTitle", messageSource.getMessage("label.error", null, locale));
+                model.addAttribute("errorMessage", messageSource.getMessage("authorization.workflow.denied", null, locale));
                 return "user/wizard/wiz-not-autorized";
             }
-            var workflow = uiFetchService.buildWorkflowWizardView(workflowId, userEppn);
-            modalTile = "Création d'une nouvelle demande dans le circuit : " + workflow.getDescription();
+            WorkflowViewDto workflow = uiFetchService.buildWorkflowWizardView(workflowId, userEppn);
+            modalTitle = messageSource.getMessage("wizard.request.creation.workflow", new Object[]{workflow.getDescription()}, locale);
             model.addAttribute("workflow", workflow);
         }
-        model.addAttribute("modalTitle", modalTile);
+        model.addAttribute("modalTitle", modalTitle);
+        if (workflowId == null && ("self".equals(type) || "fast".equals(type))) {
+            model.addAttribute("requestTags", signBookService.getAvailableRequestTagSelection());
+        }
         return "user/wizard/wiz-" + type + "-sign";
     }
 
@@ -95,13 +121,13 @@ public class WizardController {
 
     @PreAuthorize("@preAuthorizeService.notInShare(#userEppn, #authUserEppn) && hasRole('ROLE_USER')")
     @GetMapping(value = "/wiz-start-form/{formId}", produces = "text/html")
-    public String wizStartForm(@PathVariable("formId") Long formId, @ModelAttribute("userEppn") String userEppn, @ModelAttribute("authUserEppn") String authUserEppn, Model model) {
+    public String wizStartForm(@PathVariable("formId") Long formId, @ModelAttribute("userEppn") String userEppn, @ModelAttribute("authUserEppn") String authUserEppn, Model model, Locale locale) {
         if(formService.isFormAuthorized(userEppn, authUserEppn, formId)) {
             model.addAttribute("form", uiFetchService.buildStartFormWizardView(formId, userEppn));
             return "user/wizard/wiz-start-form";
         } else {
-            model.addAttribute("modalTitle", "Erreur");
-            model.addAttribute("errorMessage", "Formulaire non autorisé");
+            model.addAttribute("modalTitle", messageSource.getMessage("label.error", null, locale));
+            model.addAttribute("errorMessage", messageSource.getMessage("authorization.form.denied", null, locale));
             return "user/wizard/wiz-not-autorized";
         }
     }
@@ -109,20 +135,23 @@ public class WizardController {
     @PreAuthorize("@preAuthorizeService.notInShare(#userEppn, #authUserEppn) && hasRole('ROLE_USER')")
     @ResponseBody
     @PostMapping(value = "/wiz-create-sign/{type}")
-    public ResponseEntity<Long> wizCreateSign(@PathVariable String type, @ModelAttribute("userEppn") String userEppn, @ModelAttribute("authUserEppn") String authUserEppn) {
+    public ResponseEntity<Long> wizCreateSign(@PathVariable String type, @ModelAttribute("userEppn") String userEppn, @ModelAttribute("authUserEppn") String authUserEppn,
+                                             @RequestParam(required = false) List<Long> tagIds) {
         String workflowName = "Demande simple";
         if(type.equals("self")) {
             workflowName = "Auto signature";
         }
-        SignBook signBook = signBookService.createSignBook(null, null, workflowName, userEppn, false, null);
+        SignBook signBook = signBookService.createSignBook(null, null, workflowName, userEppn, false, null, tagIds);
         return ResponseEntity.ok().body(signBook.getId());
     }
 
     @PreAuthorize("@preAuthorizeService.signBookCreator(#signBookId, #userEppn)")
     @ResponseBody
     @PostMapping(value = "/start-self-sign/{signBookId}")
-    public void startSelfSign(@PathVariable("signBookId") Long signBookId, @ModelAttribute("userEppn") String userEppn, @ModelAttribute("authUserEppn") String authUserEppn) throws EsupSignatureException {
-        signBookService.createSelfSignBook(signBookId, userEppn);
+    public void startSelfSign(@PathVariable("signBookId") Long signBookId, @ModelAttribute("userEppn") String userEppn, @ModelAttribute("authUserEppn") String authUserEppn,
+                              @RequestParam(defaultValue = "false") boolean updateTags,
+                              @RequestParam(required = false) List<Long> tagIds) throws EsupSignatureException {
+        signBookService.createSelfSignBook(signBookId, userEppn, updateTags, tagIds);
     }
 
     @PreAuthorize("@preAuthorizeService.signBookCreator(#signBookId, #userEppn)")
@@ -134,11 +163,18 @@ public class WizardController {
                                          @RequestParam(value = "multiSign", required = false) Boolean multiSign,
                                          @RequestParam(value = "singleSignWithAnnotation", required = false) Boolean singleSignWithAnnotation,
                                          @RequestParam(value = "singleStep", required = false) Boolean singleStep,
-                                         @RequestParam(value = "pending", required = false) Boolean pending) throws EsupSignatureRuntimeException {
+                                         @RequestParam(value = "pending", required = false) Boolean pending,
+                                         @RequestParam(defaultValue = "false") boolean updateTags,
+                                         @RequestParam(required = false) List<Long> tagIds) throws EsupSignatureRuntimeException {
         if(pending == null) pending = false;
         if(singleStep == null) singleStep = false;
+		if(multiSign == null) multiSign = true;
+		if(singleSignWithAnnotation == null) singleSignWithAnnotation = false;
         try {
-            signBookService.startFastSignBook(signBookId, pending, steps, userEppn, authUserEppn, multiSign, singleSignWithAnnotation, singleStep);
+            signBookService.startFastSignBook(signBookId, pending, steps, userEppn, authUserEppn, multiSign, singleSignWithAnnotation, singleStep, updateTags, tagIds);
+        } catch (IllegalArgumentException exception) {
+            return ResponseEntity.badRequest().body(messageSource.getMessage(exception.getMessage(), null,
+                    org.springframework.context.i18n.LocaleContextHolder.getLocale()));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
@@ -187,23 +223,24 @@ public class WizardController {
                        @ModelAttribute("authUserEppn") String authUserEppn,
                        @RequestParam(value = "workflowId", required = false) Long workflowId,
                        @RequestBody List<WorkflowStepDto> steps,
-                       Model model) {
+                       Model model,
+                       Locale locale) {
         SignBook signBook = signBookService.updateSignBookWithStep(signBookId, steps);
         signBookService.finishSignBookUpload(signBookId, userEppn);
         if(signBook.getCreateBy().getEppn().equals(userEppn)) {
             model.addAttribute("signBook", signBook);
             if (workflowId != null && workflowId != 0) {
                 if(!workflowService.isWorkflowAuthorized(userEppn, authUserEppn, workflowId)) {
-                    model.addAttribute("modalTitle", "Erreur");
-                    model.addAttribute("errorMessage", "Circuit non autorisé");
+                    model.addAttribute("modalTitle", messageSource.getMessage("label.error", null, locale));
+                    model.addAttribute("errorMessage", messageSource.getMessage("authorization.workflow.denied", null, locale));
                     return "user/wizard/wiz-not-autorized";
                 }
                 signBookService.initSignBook(signBookId, workflowId, userEppn);
-                var workflow = uiFetchService.buildWorkflowView(workflowId, userEppn);
+                WorkflowViewDto workflow = uiFetchService.buildWorkflowView(workflowId, userEppn);
                 model.addAttribute("workflow", workflow);
                 model.addAttribute("isTempUsers", signBookService.isTempUsers(signBook.getId()));
                 model.addAttribute("workflowId", workflowId);
-                model.addAttribute("modalTitle", "Création d'une nouvelle demande dans le circuit : " + workflow.getDescription());
+                model.addAttribute("modalTitle", messageSource.getMessage("wizard.request.creation.workflow", new Object[]{workflow.getDescription()}, locale));
                 return "user/wizard/wiz-setup-workflow";
             }
             model.addAttribute("signBook", signBookService.getByIdWithWizardContext(signBookId));
@@ -224,7 +261,7 @@ public class WizardController {
                                                          Model model, HttpServletRequest request, HttpServletResponse response) throws EsupSignatureException {
         JakartaServletWebApplication jakartaServletWebApplication = JakartaServletWebApplication.buildApplication(request.getServletContext());
         IServletWebExchange iServletWebExchange = jakartaServletWebApplication.buildExchange(request, response);
-        final WebContext context = new WebContext(iServletWebExchange, Locale.FRENCH);
+        final WebContext context = new WebContext(iServletWebExchange, LocaleContextHolder.getLocale());
         SignBook signBook = signBookService.getById(signBookId);
         if(signBook.getCreateBy().getEppn().equals(userEppn)) {
             if(!end && !steps.isEmpty()) {
@@ -248,7 +285,6 @@ public class WizardController {
         return ResponseEntity.ok().body(templateEngine.process("user/wizard/wiz-new-step", context));
     }
 
-    @Transactional
     @PreAuthorize("@preAuthorizeService.signBookCreator(#signBookId, #userEppn)")
     @PostMapping(value = "/wiz-delete-step-signbook/{signBookId}/{stepId}", produces = "text/html")
     @ResponseBody
@@ -260,20 +296,8 @@ public class WizardController {
                                                             HttpServletResponse response) {
         JakartaServletWebApplication jakartaServletWebApplication = JakartaServletWebApplication.buildApplication(request.getServletContext());
         IServletWebExchange iServletWebExchange = jakartaServletWebApplication.buildExchange(request, response);
-        final WebContext context = new WebContext(iServletWebExchange, Locale.FRENCH);
-        SignBook signBook = signBookService.getById(signBookId);
-        if (signBook != null && signBook.getCreateBy().getEppn().equals(userEppn) && signBook.getLiveWorkflow() != null) {
-            LiveWorkflowStep liveWorkflowStep = signBook.getLiveWorkflow().getLiveWorkflowSteps().stream()
-                    .filter(step -> step.getId().equals(stepId))
-                    .findFirst()
-                    .orElse(null);
-            if (liveWorkflowStep != null) {
-                signBook.getLiveWorkflow().getLiveWorkflowSteps().remove(liveWorkflowStep);
-                if (signBook.getLiveWorkflow().getCurrentStep() != null && stepId.equals(signBook.getLiveWorkflow().getCurrentStep().getId())) {
-                    signBook.getLiveWorkflow().setCurrentStep(null);
-                }
-                liveWorkflowStepService.delete(liveWorkflowStep);
-            }
+        final WebContext context = new WebContext(iServletWebExchange, LocaleContextHolder.getLocale());
+        if (signBookService.removeWizardStep(signBookId, stepId, userEppn)) {
             model.addAttribute("signBook", signBookService.getByIdWithWizardContext(signBookId));
             model.asMap().forEach(context::setVariable);
         }
@@ -292,28 +316,24 @@ public class WizardController {
         if(Boolean.TRUE.equals(globalProperties.getHideWizardWorkflow())) {
             return "user/wizard/wiz-end";
         }
-        try {
-            signBookService.saveSignBookAsWorkflow(id, name, name, userEppn);
-            signBookService.addViewers(id, viewers);
-        } catch (EsupSignatureRuntimeException e) {
-            return "user/wizard/wiz-save";
-        }
+        signBookService.saveSignBookAsWorkflow(id, name, name, userEppn);
+        signBookService.addViewers(id, viewers);
         return "user/wizard/wiz-end";
     }
 
-    @PreAuthorize("@preAuthorizeService.workflowOwner(#workflowId, #userEppn)")
+    @PreAuthorize("#workflowId == -1 || @preAuthorizeService.workflowEdit(#workflowId, #authUserEppn)")
     @PostMapping(value = "/wiz-add-step-workflow/{workflowId}", produces = "text/html")
     @ResponseBody
     public ResponseEntity<String> wizXWorkflow(@PathVariable("workflowId") Long workflowId,
-                               @ModelAttribute("userEppn") String userEppn,
+                               @ModelAttribute("authUserEppn") String authUserEppn,
                                @RequestParam(name="end", required = false) Boolean end,
                                @RequestBody List<WorkflowStepDto> steps,
                                Model model, HttpServletRequest request, HttpServletResponse response) {
         JakartaServletWebApplication jakartaServletWebApplication = JakartaServletWebApplication.buildApplication(request.getServletContext());
         IServletWebExchange iServletWebExchange = jakartaServletWebApplication.buildExchange(request, response);
-        final WebContext context = new WebContext(iServletWebExchange, Locale.FRENCH);
-        Workflow workflow = workflowService.addStepToWorkflow(workflowId, steps.get(0), userEppn);
-        var workflowView = uiFetchService.buildWorkflowView(workflow.getId(), userEppn);
+        final WebContext context = new WebContext(iServletWebExchange, LocaleContextHolder.getLocale());
+        Workflow workflow = workflowService.addStepToWorkflow(workflowId, steps.get(0), authUserEppn);
+        WorkflowViewDto workflowView = uiFetchService.buildWorkflowView(workflow.getId(), authUserEppn);
         model.addAttribute("workflow", workflowView);
         model.asMap().forEach(context::setVariable);
         if(end != null && end) {
@@ -326,53 +346,43 @@ public class WizardController {
         return ResponseEntity.ok().body(templateEngine.process("user/wizard/wiz-new-workflow-step", context));
     }
 
-    @Transactional
-    @PreAuthorize("@preAuthorizeService.workflowOwner(#workflowId, #userEppn)")
+    @PreAuthorize("@preAuthorizeService.workflowEdit(#workflowId, #authUserEppn)")
     @PostMapping(value = "/wiz-delete-step-workflow/{workflowId}/{stepId}", produces = "text/html")
     @ResponseBody
     public ResponseEntity<String> wizDeleteWorkflowStep(@PathVariable("workflowId") Long workflowId,
                                                         @PathVariable("stepId") Long stepId,
-                                                        @ModelAttribute("userEppn") String userEppn,
+                                                        @ModelAttribute("authUserEppn") String authUserEppn,
                                                         Model model,
                                                         HttpServletRequest request,
                                                         HttpServletResponse response) {
         JakartaServletWebApplication jakartaServletWebApplication = JakartaServletWebApplication.buildApplication(request.getServletContext());
         IServletWebExchange iServletWebExchange = jakartaServletWebApplication.buildExchange(request, response);
-        final WebContext context = new WebContext(iServletWebExchange, Locale.FRENCH);
-        Workflow workflow = workflowService.getById(workflowId);
-        if (workflow != null && workflow.getCreateBy().getEppn().equals(userEppn)) {
-            WorkflowStep workflowStep = workflow.getWorkflowSteps().stream()
-                    .filter(step -> step.getId().equals(stepId))
-                    .findFirst()
-                    .orElse(null);
-            if (workflowStep != null) {
-                workflow.getWorkflowSteps().remove(workflowStep);
-                workflowStepService.delete(workflowStep);
-            }
-            model.addAttribute("workflow", uiFetchService.buildWorkflowView(workflowId, userEppn));
+        final WebContext context = new WebContext(iServletWebExchange, LocaleContextHolder.getLocale());
+        if (workflowService.removeWizardStep(workflowId, stepId, authUserEppn)) {
+            model.addAttribute("workflow", uiFetchService.buildWorkflowView(workflowId, authUserEppn));
             model.asMap().forEach(context::setVariable);
         }
         return ResponseEntity.ok().body(templateEngine.process("user/wizard/wiz-new-workflow-step", context));
     }
 
-    @PreAuthorize("@preAuthorizeService.workflowOwner(#id, #userEppn)")
+    @PreAuthorize("@preAuthorizeService.workflowEdit(#id, #authUserEppn)")
     @GetMapping(value = "/wiz-save-workflow/{id}")
-    public String wiz5Workflow(@ModelAttribute("userEppn") String userEppn, @PathVariable("id") Long id,
+    public String wiz5Workflow(@ModelAttribute("authUserEppn") String authUserEppn, @PathVariable("id") Long id,
                                Model model) {
         Workflow workflow = workflowService.getById(id);
-        if(workflow.getCreateBy().getEppn().equals(userEppn)) {
+        if(workflow.getCreateBy().getEppn().equals(authUserEppn)) {
             model.addAttribute("workflow", workflow);
         }
         return "user/wizard/wiz-save-workflow";
     }
 
-    @PreAuthorize("@preAuthorizeService.workflowOwner(#id, #userEppn)")
+    @PreAuthorize("@preAuthorizeService.workflowEdit(#id, #authUserEppn)")
     @PostMapping(value = "/wiz-save-workflow/{id}")
     @ResponseBody
-    public ResponseEntity<Void> wizSaveWorkflow(@ModelAttribute("userEppn") String userEppn, @PathVariable("id") Long id, @RequestParam(name="name") String name,
+    public ResponseEntity<Void> wizSaveWorkflow(@ModelAttribute("authUserEppn") String authUserEppn, @PathVariable("id") Long id, @RequestParam(name="name") String name,
                                @RequestParam(required = false) List<String> viewers) {
         if(!StringUtils.hasText(name)) return ResponseEntity.badRequest().build();
-        workflowService.updateWorkflow(userEppn, id, name, viewers);
+        workflowService.updateWorkflow(authUserEppn, id, name, viewers);
         return ResponseEntity.ok().build();
     }
 
@@ -407,12 +417,12 @@ public class WizardController {
         return ResponseEntity.ok().body(signBookId);
     }
 
-    @PreAuthorize("@preAuthorizeService.workflowOwner(#id, #userEppn)")
+    @PreAuthorize("@preAuthorizeService.workflowEdit(#id, #authUserEppn)")
     @DeleteMapping(value = "/delete-workflow/{id}", produces = "text/html")
-    public String delete(@ModelAttribute("userEppn") String userEppn, @PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
+    public String delete(@ModelAttribute("authUserEppn") String authUserEppn, @PathVariable("id") Long id, RedirectAttributes redirectAttributes, Locale locale) {
         Workflow workflow = workflowService.getById(id);
-        if (!workflow.getCreateBy().getEppn().equals(userEppn)) {
-			redirectAttributes.addFlashAttribute("message", new UiMessageDto("error", "Non autorisé"));
+        if (!workflow.getCreateBy().getEppn().equals(authUserEppn)) {
+			redirectAttributes.addFlashAttribute("message", new UiMessageDto("error", messageSource.getMessage("wizard.unauthorized.message", null, locale)));
 		} else {
             try {
                 workflowService.delete(id);

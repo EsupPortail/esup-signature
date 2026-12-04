@@ -1,16 +1,16 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" lang="fr">
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
 <!--/*@thymesVar id="logs" type="java.util.List<org.esupportail.esupsignature.entity.Log>"*/-->
 <div th:fragment="logscard">
     <div class="card col-lg-12">
         <div class="card-body">
             <h5 class="text-center"><b>Historique des évènements</b></h5>
             <table class="table table-sm table-hover">
-                <thead class="table-secondary">
+                <thead >
                 <tr>
-                    <th>Date</th>
+                    <th th:text="#{common.label.date}"></th>
                     <th>Eppn</th>
-                    <th>Action</th>
+                    <th th:text="#{common.label.action}"></th>
                     <th>Statut final</th>
                 </tr>
                 </thead>
@@ -20,7 +20,8 @@
                         <td><span th:text="${#dates.format(log.logDate, 'dd/MM/yyyy HH:mm')}"></span></td>
                         <td><span th:text="${log.eppn}"></span></td>
                         <td>
-                            <span th:text="${log.action}"></span>
+                            <span th:text="${log.eventTypeMessageKey != null ? #messages.msg(log.eventTypeMessageKey) : log.action}"
+                                  th:title="${log.eventTypeMessageKey != null ? log.action : null}"></span>
                             <div th:if="${log.comment != null && !#strings.isEmpty(log.comment)}"
                                  class="small text-muted mt-1"
                                  style="white-space: pre-line;"

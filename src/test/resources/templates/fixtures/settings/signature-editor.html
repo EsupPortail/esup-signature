@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-full}">
+<body>
+<main layout:fragment="page-main">
+    <div id="es-id-add-sign-image" class="modal fade" tabindex="-1">
+        <div id="es-test-signature-dialog" class="modal-dialog modal-xl">
+            <div id="es-test-signature-content" class="modal-content p-3">
+                <form id="es-id-user-params-form">
+                    <input id="es-id-user-params-id" type="hidden" name="id" value="1">
+                    <input id="firstname" type="hidden" name="firstname" value="Camille">
+                    <input id="name" type="hidden" name="name" value="Martin">
+                    <input id="es-id-sign-image-base64" type="hidden" name="signImageBase64">
+                    <input id="es-id-modal-mobile-sign-token" type="hidden" name="mobileSignToken">
+                    <th:block th:replace="~{fragments/signatures/editor :: editor(false)}"></th:block>
+                    <div id="es-id-signature-validation-actions" class="d-flex justify-content-end pt-2">
+                        <button id="saveButton" type="button" class="btn btn-success" th:text="#{requestModal.saveSignature}"></button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    <th:block th:replace="~{fragments/signatures/editor-templates :: templates}"></th:block>
+    <th:block th:replace="~{fragments/signatures/flow-templates :: templates}"></th:block>
+    <th:block th:replace="~{fragments/widgets/common :: templates}"></th:block>
+</main>
+<th:block layout:fragment="page-scripts">
+    <script type="module">
+        import {UserUi} from '/js/modules/ui/users/UserUi.js?version=@version@';
+        window.userUi = new UserUi('Camille Martin', null, [], 'ldap', 0);
+        await import('/js/modules/signrequests/SignRequestSignImage.js?version=@version@');
+        document.addEventListener('userSignatureSelected', event => window.selectedSignature = event.detail.selectedSignImageNumber);
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('es-id-add-sign-image')).show();
+    </script>
+</th:block>
+</body>
+</html>

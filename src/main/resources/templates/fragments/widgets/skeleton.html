@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="list(id)" th:id="${id}" class="es-skeleton-list p-3 w-100" role="status">
+    <span class="visually-hidden" th:text="#{common.state.loading}"></span>
+    <div class="es-skeleton fs-6 placeholder-glow text-secondary opacity-50 d-flex flex-column gap-4" aria-hidden="true">
+        <div th:each="row : ${#numbers.sequence(1, 5)}" th:id="${id + '-row-' + row}" class="d-flex align-items-center gap-3 py-2">
+            <span class="placeholder rounded-3 w-50"></span>
+            <span class="placeholder rounded-3 w-25"></span>
+            <span class="placeholder rounded-3 w-25"></span>
+        </div>
+    </div>
+</div>
+<div th:fragment="bar(id)" th:id="${id}" class="w-100 h-100" role="status">
+    <span class="visually-hidden" th:text="#{common.state.loading}"></span>
+    <span class="es-skeleton fs-6 placeholder-glow text-secondary opacity-50 d-flex align-items-center w-100 h-100" aria-hidden="true">
+        <span class="placeholder rounded-3 w-100"></span>
+    </span>
+</div>
+<div th:fragment="userSelect(id)" th:id="${id}" class="es-user-select-skeleton position-absolute top-0 start-0 w-100 h-100">
+    <div th:replace="~{fragments/widgets/skeleton :: bar(${id + '-bar'})}"></div>
+</div>
+<li th:fragment="tabs(id)" th:id="${id}" class="es-skeleton-tabs position-absolute top-0 start-0 w-100 h-100 p-2" role="status">
+    <span class="visually-hidden" th:text="#{common.state.loading}"></span>
+    <span class="es-skeleton fs-6 placeholder-glow text-secondary opacity-50 d-flex align-items-center w-100 h-100" aria-hidden="true">
+        <span class="placeholder rounded-3 w-100"></span>
+    </span>
+</li>
+</body>
+</html>

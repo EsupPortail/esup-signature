@@ -1,6 +1,5 @@
 package org.esupportail.esupsignature.service.scheduler;
 
-import jakarta.annotation.Resource;
 import org.esupportail.esupsignature.config.GlobalProperties;
 import org.esupportail.esupsignature.dss.service.DSSService;
 import org.esupportail.esupsignature.entity.SignBook;
@@ -8,9 +7,12 @@ import org.esupportail.esupsignature.entity.enums.ArchiveStatus;
 import org.esupportail.esupsignature.exception.EsupSignatureRuntimeException;
 import org.esupportail.esupsignature.repository.SignBookRepository;
 import org.esupportail.esupsignature.service.SignBookService;
+import org.esupportail.esupsignature.service.UserService;
+import org.esupportail.esupsignature.service.security.TrustedDomainService;
+import org.esupportail.esupsignature.service.utils.AnonymizeService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
@@ -18,7 +20,9 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class TaskService {
@@ -26,59 +30,74 @@ public class TaskService {
     private static final Logger logger = LoggerFactory.getLogger(TaskService.class);
 
     private final GlobalProperties globalProperties;
-
     private final DSSService dssService;
+    private final TrustedDomainService trustedDomainService;
+    private final UserService userService;
+    private final AnonymizeService anonymizeService;
+    private final SignBookService signBookService;
+    private final SignBookRepository signBookRepository;
 
-    public TaskService(GlobalProperties globalProperties, @Autowired(required = false) DSSService dssService) {
+    public TaskService(GlobalProperties globalProperties, ObjectProvider<DSSService> dssServiceObjectProvider,
+                       TrustedDomainService trustedDomainService, UserService userService, AnonymizeService anonymizeService,
+                       SignBookService signBookService, SignBookRepository signBookRepository) {
         this.globalProperties = globalProperties;
-        this.dssService = dssService;
+        this.dssService = dssServiceObjectProvider.getIfAvailable();
+        this.trustedDomainService = trustedDomainService;
+        this.userService = userService;
+        this.anonymizeService = anonymizeService;
+        this.signBookService = signBookService;
+        this.signBookRepository = signBookRepository;
+        for (Task task : Task.values()) {
+            activities.put(task, new TaskActivity());
+        }
     }
 
-    @Resource
-    private SignBookService signBookService;
+    public enum Task {
+        archive("archive", true),
+        clean("clean", true),
+        cleanUploadingSignBooks("clean-uploading-sign-books", false),
+        dssRefresh("dss-refresh", false),
+        trustedDomainsRefresh(null, false),
+        anonymizeUsers(null, false);
 
-    @Resource
-    private SignBookRepository signBookRepository;
+        private final String action;
+        private final boolean stoppable;
 
-    private boolean enableArchiveTask = false;
+        Task(String action, boolean stoppable) {
+            this.action = action;
+            this.stoppable = stoppable;
+        }
 
-    private boolean enableCleanTask = false;
+        public String getAction() {
+            return action;
+        }
 
-    private boolean enableCleanUploadingSignBookTask = false;
-
-    private boolean enableDssRefreshTask = false;
-
-    public boolean isEnableArchiveTask() {
-        return enableArchiveTask;
+        public boolean isStoppable() {
+            return stoppable;
+        }
     }
 
-    public void setEnableArchiveTask(boolean enableArchiveTask) {
-        this.enableArchiveTask = enableArchiveTask;
+    private final Map<Task, TaskActivity> activities = new EnumMap<>(Task.class);
+
+    public Map<Task, TaskActivity.Snapshot> getActivities() {
+        Map<Task, TaskActivity.Snapshot> snapshots = new EnumMap<>(Task.class);
+        activities.forEach((task, activity) -> snapshots.put(task, activity.snapshot()));
+        return snapshots;
     }
 
-
-    public boolean isEnableCleanTask() {
-        return enableCleanTask;
+    public boolean isAvailable(Task task) {
+        return switch (task) {
+            case clean -> globalProperties.getDelayBeforeCleaning() > -1 || globalProperties.getTrashKeepDelay() > -1;
+            case dssRefresh -> dssService != null;
+            case trustedDomainsRefresh -> trustedDomainService.isRefreshConfigured();
+            case anonymizeUsers -> globalProperties.getDelayBeforeAnonymization() != null
+                    && globalProperties.getDelayBeforeAnonymization() > 0;
+            default -> true;
+        };
     }
 
-    public void setEnableCleanTask(boolean enableCleanTask) {
-        this.enableCleanTask = enableCleanTask;
-    }
-
-    public boolean isEnableCleanUploadingSignBookTask() {
-        return enableCleanUploadingSignBookTask;
-    }
-
-    public void setEnableCleanUploadingSignBookTask(boolean enableCleanUploadingSignBookTask) {
-        this.enableCleanUploadingSignBookTask = enableCleanUploadingSignBookTask;
-    }
-
-    public boolean isEnableDssRefreshTask() {
-        return enableDssRefreshTask;
-    }
-
-    public void setEnableDssRefreshTask(boolean enableDssRefreshTask) {
-        this.enableDssRefreshTask = enableDssRefreshTask;
+    public boolean requestStop(Task task) {
+        return task.isStoppable() && activities.get(task).requestStop();
     }
 
     /**
@@ -93,7 +112,6 @@ public class TaskService {
      * Conditions :
      * - Le délai de nettoyage des archives (`globalProperties.getDelayBeforeCleaning()`) doit
      *   être supérieur ou égal à zéro.
-     * - La tâche de nettoyage ne doit pas déjà être en cours d'exécution.
      * - Le délai de garde des éléments supprimés (`globalProperties.getTrashKeepDelay()`) doit
      *   être supérieur ou égal à zéro pour déclencher le nettoyage de la corbeille.
      *
@@ -104,19 +122,24 @@ public class TaskService {
      */
     @Async
     public void initCleanning(String userEppn) {
-        if(globalProperties.getDelayBeforeCleaning() > -1 && !isEnableCleanTask()) {
+        if (isAvailable(Task.clean)) {
+            activities.get(Task.clean).run(() -> clean(userEppn));
+        }
+    }
+
+    private void clean(String userEppn) {
+        TaskActivity activity = activities.get(Task.clean);
+        if (globalProperties.getDelayBeforeCleaning() > -1) {
             logger.info("start cleanning archives");
-            setEnableCleanTask(true);
             List<SignBook> signBooks = signBookRepository.findByArchiveStatus(ArchiveStatus.archived);
             int i = 0;
             for (SignBook signBook : signBooks) {
+                if (activity.isStopping()) {
+                    return;
+                }
                 logger.info("clean signbook : " + signBook.getId());
                 signBookService.cleanFiles(signBook.getId(), userEppn);
                 i++;
-                if(!isEnableCleanTask()) {
-                    logger.info("cleanning stopped");
-                    return;
-                }
             }
             logger.info(i + " achived item are cleaned");
         } else {
@@ -127,9 +150,12 @@ public class TaskService {
             List<SignBook> signBooks = signBookRepository.findByDeletedIsTrue();
             int i = 0;
             for (SignBook signBook : signBooks) {
+                if (activity.isStopping()) {
+                    return;
+                }
                 Date date = signBook.getCreateDate();
-                if (signBook.getUpdateDate() != null) {
-                    date = signBook.getUpdateDate();
+                if (signBook.getDeleteDate() != null) {
+                    date = signBook.getDeleteDate();
                 }
                 LocalDateTime deleteDate = LocalDateTime.ofInstant(date.toInstant(), ZoneId.systemDefault());
                 LocalDateTime nowDate = LocalDateTime.ofInstant(new Date().toInstant(), ZoneId.systemDefault());
@@ -143,90 +169,71 @@ public class TaskService {
         } else {
             logger.debug("cleaning trashes was skipped because neg value");
         }
-        setEnableCleanTask(false);
     }
 
 
-    /**
-     * Lance une tâche asynchrone pour archiver les demandes de signature éligibles.
-     *
-     * Cette méthode parcourt les SignBooks identifiés comme devant être archivés
-     * selon certains critères (statut `completed`, `refused` ou `exported` et
-     * `archiveStatus` égal à `none` ou non défini). Si une demande est en cours
-     * d'exportation, elle est ignorée. En cas d'erreur lors de l'archivage d'un
-     * SignBook, celle-ci est enregistrée sans interrompre le processus global.
-     *
-     * Condition préalable :
-     * - La tâche d'archivage ne doit pas déjà être en cours (`!isEnableArchiveTask()`).
-     *
-     * Journalisation :
-     * - Début et fin du processus d'archivage.
-     * - Événements notables tels que les arrêts ou erreurs spécifiques pour
-     *   chaque SignBook.
-     */
     @Async
     public void initArchive() {
-        if(!isEnableArchiveTask()) {
-            setEnableArchiveTask(true);
+        TaskActivity activity = activities.get(Task.archive);
+        activity.run(() -> {
             logger.debug("scan all signRequest to archive");
-            List<Long> signBooksIds = signBookRepository.findIdToArchive();
-            for(Long signBookId : signBooksIds) {
-                try {
-                    if(signBookService.needToBeExported(signBookId)) {
-                        /* on n’archive pas les demandes en cours d’export */
-                        continue;
-                    }
-                    signBookService.archiveSignRequests(signBookId, "scheduler");
-                } catch(EsupSignatureRuntimeException e) {
-                    logger.error(e.getMessage());
-                }
-                if(!isEnableArchiveTask()) {
-                    logger.info("archiving stopped");
+            List<Long> signBookIds = signBookRepository.findIdToArchive();
+            for (Long signBookId : signBookIds) {
+                if (activity.isStopping()) {
                     return;
                 }
+                try {
+                    if (!signBookService.needToBeExported(signBookId)) {
+                        signBookService.archiveSignRequests(signBookId, "scheduler");
+                    }
+                } catch (EsupSignatureRuntimeException e) {
+                    activity.markFailed();
+                    logger.error(e.getMessage());
+                }
             }
-        }
-        setEnableArchiveTask(false);
+        });
     }
 
-    /**
-     * Initialise une tâche asynchrone pour nettoyer les SignBooks en cours de téléversement.
-     *
-     * Cette méthode effectue le nettoyage en invoquant la méthode `cleanUploadingSignBooks`
-     * du service `SignBookService`. Le nettoyage est encapsulé dans une gestion d'état qui
-     * empêche plusieurs exécutions concurrentes de la tâche.
-     */
     @Async
     public void initCleanUploadingSignBooks() {
-        if(!isEnableCleanUploadingSignBookTask()) {
-            setEnableCleanUploadingSignBookTask(true);
-            signBookService.cleanUploadingSignBooks();
-            setEnableCleanUploadingSignBookTask(false);
-        }
-
+        activities.get(Task.cleanUploadingSignBooks).run(signBookService::cleanUploadingSignBooks);
     }
 
-    /**
-     * Méthode asynchrone pour initialiser le rafraîchissement DSS.
-     *
-     * Cette méthode vérifie si la tâche de rafraîchissement DSS est activée. Si elle
-     * ne l'est pas, elle l'active, exécute le processus de rafraîchissement via le
-     * service DSS, puis désactive la tâche. Une gestion des exceptions est incluse pour
-     * capturer et enregistrer toute erreur survenant lors du rafraîchissement des certificats.
-     */
     @Async
     public void initDssRefresh() {
-        if(!isEnableDssRefreshTask()) {
-            setEnableDssRefreshTask(true);
-            try {
-                if(dssService != null) {
+        if (isAvailable(Task.dssRefresh)) {
+            TaskActivity activity = activities.get(Task.dssRefresh);
+            activity.run(() -> {
+                try {
                     dssService.refreshOj();
+                } catch (Exception e) {
+                    activity.markFailed();
+                    logger.error("Error updating certificates", e);
                 }
-            } catch (Exception e) {
-                logger.error("Error updating certificates", e);
-            }
-            setEnableDssRefreshTask(false);
+            });
         }
     }
 
+    @Async
+    public void initTrustedDomainsRefresh() {
+        if (isAvailable(Task.trustedDomainsRefresh)) {
+            TaskActivity activity = activities.get(Task.trustedDomainsRefresh);
+            activity.run(() -> {
+                if (!trustedDomainService.refresh()) {
+                    activity.markFailed();
+                }
+            });
+        } else {
+            trustedDomainService.refresh();
+        }
+    }
+
+    public void initAnonymizeUsers() {
+        activities.get(Task.anonymizeUsers).run(() -> {
+            List<Long> userIds = userService.getUserIdsToAnonymize();
+            for (Long userId : userIds) {
+                anonymizeService.anonymize(userId, false);
+            }
+        });
+    }
 }

@@ -31,5 +31,6 @@ public enum UiParams {
     workflowVisaAlert,
     favoriteWorkflows,
     favoriteForms,
-    home2Help
+    home2Help,
+    userSettingsHelp
 }

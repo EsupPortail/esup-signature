@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{fragments/layout/page(headTemplate='head-full', navigationTemplate='nav', footerTemplate='footer')}">
+<head></head>
+<body>
+<th:block layout:fragment="navigation">
+    <th:block th:if="${#authorization.expression('hasRole(''ROLE_OTP'')')}">
+        <header th:replace="~{fragments/layout/nav-otp :: nav-otp}"></header>
+    </th:block>
+    <th:block th:unless="${#authorization.expression('hasRole(''ROLE_OTP'')')}">
+        <header th:replace="~{fragments/layout/nav :: nav}"></header>
+    </th:block>
+</th:block>
+</body>
+</html>

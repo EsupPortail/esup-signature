@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<div th:fragment="footer">
+    <th:block th:replace="~{fragments/widgets/client-templates :: templates}"></th:block>
+	<div id="es-id-footer">
+		<footer class="es-footer footer-light bg-secondary fixed-bottom text-white">
+			<div class="es-footer-content">
+				<div class="es-footer-light-identity">
+					<span th:text="#{footer.poweredBy}"></span>
+					<a class="es-footer-light-link es-footer-light-project-link"
+					   href="https://www.esup-portail.org"
+					   target="_blank"
+					   rel="noopener noreferrer">Consortium ESUP-Portail</a>
+					<span class="es-footer-light-separator" aria-hidden="true">•</span>
+					<span th:text="#{application.footer}"></span>
+					<span class="es-footer-light-separator" aria-hidden="true">•</span>
+					<span th:text="${#dates.year(#dates.createNow())}"></span>
+					<th:block th:if="${versionApp != null}">
+						<span class="es-footer-light-separator" aria-hidden="true">•</span>
+						<span><span th:text="#{footer.version}"></span> <span th:text="${versionApp}"></span></span>
+					</th:block>
+					<span th:if="${profile != null}" th:text="'(' + ${profile} + ')'"> </span>
+				</div>
+				<nav class="es-footer-light-links" th:aria-label="#{footer.links.label}">
+					<a class="es-footer-light-link" href="/user" th:text="#{nav.home}"></a>
+					<a class="es-footer-light-link" href="/rgpd" th:text="#{footer.personalData}"></a>
+					<a id="es-footer-accessibility-link" class="es-footer-light-link" th:href="@{/rgaa}" th:text="${#messages.msg('footer.accessibility.' + #strings.defaultString(rgaaConformityStatus, 'noncompliant'))}"></a>
+				</nav>
+			</div>
+		</footer>
+	</div>
+    <div id="es-id-help-modal" class="modal fade es-modal-consultation">
+        <div class="modal-dialog modal-xl" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3 class="modal-title h4"><i class="fi fi-rr-interrogation" aria-hidden="true"></i>&nbsp;<span th:text="#{common.label.help}"></span></h3>
+                    <button type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal" th:aria-label="#{common.action.close}"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="container-fluid">
+                        <div id="es-id-alert-otp-contact-help" class="alert alert-light border mb-2">
+                            <p class="mb-2"><strong th:text="#{otp.signin.request.contact}"></strong></p>
+                            <p class="mb-0">
+                                <span th:text="#{otpHelp.contactIssuer}"></span>
+                                <a th:href="'mailto:' + ${otp.signBook.createBy.email}" class="external-link" th:text="${otp.signBook.createBy.email}"></a>
+                            </p>
+                            <p class="mb-0">
+                                <span th:text="#{otpHelp.contactSupport}"></span>
+                                <a th:href="'mailto:' + ${otp.mailFrom}" target="_blank" th:text="${otp.mailFrom}"></a>
+                            </p>
+                        </div>
+                        <!-- Section Introduction -->
+                        <div class="help-section">
+                            <h4 th:text="#{otpHelp.methods.title}"></h4>
+                            <div id="es-id-alert-otp-authentication-methods-help" class="alert alert-info mb-2">
+                                <i class="fi fi-rr-key me-2"></i>
+                                <strong th:text="#{otpHelp.methods.intro}"></strong> <span th:text="#{otpHelp.methods.profileSuffix}"></span>
+                                <ul class="mt-2 mb-0">
+                                    <li th:text="#{otpHelp.methods.proConnect}"></li>
+                                    <li th:text="#{otpHelp.methods.franceConnect}"></li>
+                                    <li th:text="#{otpHelp.methods.sms}"></li>
+                                </ul>
+                            </div>
+
+                            <div class="row mb-4">
+                                <div class="col-md-6">
+                                    <div class="comparison-card proconnect-card">
+                                        <h5>ProConnect</h5>
+                                        <p><strong th:text="#{otpHelp.forWhom}"></strong></p>
+                                        <ul>
+                                            <li th:text="#{otpHelp.audience.publicAgents}"></li>
+                                            <li th:text="#{otpHelp.audience.professionals}"></li>
+                                            <li th:text="#{otpHelp.audience.consultants}"></li>
+                                        </ul>
+                                        <p class="mb-0" th:text="#{otpHelp.recommended.professionals}"></p>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="comparison-card franceconnect-card">
+                                        <h5>FranceConnect</h5>
+                                        <p><strong th:text="#{otpHelp.forWhom}"></strong></p>
+                                        <ul>
+                                            <li th:text="#{otpHelp.audience.individuals}"></li>
+                                            <li th:text="#{otpHelp.audience.residents}"></li>
+                                            <li th:text="#{otpHelp.audience.adults}"></li>
+                                        </ul>
+                                        <p class="mb-0" th:text="#{otpHelp.recommended.individuals}"></p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <hr class="my-4">
+
+                        <!-- Section ProConnect -->
+                        <div class="help-section">
+                            <h4 th:text="#{otpHelp.proConnect.title}"></h4>
+
+                            <div id="es-id-alert-otp-proconnect-help" class="alert alert-info mb-2">
+                                <i class="fi fi-rr-info me-2"></i>
+                                <strong th:text="#{otpHelp.proConnect.intro}"></strong>
+                                <span th:text="#{otpHelp.proConnect.description}"></span>
+                            </div>
+
+                            <h5 th:text="#{otpHelp.proConnect.who}"></h5>
+                            <ul>
+                                <li th:text="#{otpHelp.proConnect.publicAgents}"></li>
+                                <li th:text="#{otpHelp.proConnect.privateProfessionals}"></li>
+                                <li th:text="#{otpHelp.proConnect.independentConsultants}"></li>
+                            </ul>
+
+                            <h5 th:text="#{otpHelp.proConnect.how}"></h5>
+                            <div class="method-card">
+                                <p><span class="step-number">1</span> <span th:text="#{otpHelp.proConnect.step1}"></span></p>
+                                <p><span class="step-number">2</span> <span th:text="#{otpHelp.proConnect.step2}"></span></p>
+                                <p><span class="step-number">3</span> <span th:text="#{otpHelp.proConnect.step3}"></span></p>
+                                <p><span class="step-number">4</span> <span th:text="#{otpHelp.proConnect.step4}"></span></p>
+                                <p><span class="step-number">5</span> <span th:text="#{otpHelp.proConnect.step5}"></span></p>
+                            </div>
+
+                            <div id="es-id-alert-otp-proconnect-email-warning" class="alert alert-warning">
+                                <i class="fi fi-rr-triangle-warning me-2"></i>
+                                <span th:text="#{otpHelp.proConnect.emailWarning}"></span>
+                            </div>
+
+                            <p class="mt-3">
+                                <i class="fi fi-rr-arrow-up-right-from-square icon-wrapper"></i>
+                                <a href="https://proconnect.crisp.help/fr/" target="_blank" rel="noopener noreferrer" class="external-link">
+                                    <span th:text="#{otpHelp.proConnect.helpCenter}"></span> <i class="fi fi-rr-arrow-up-right-from-square ms-1" style="font-size: 0.8rem;"></i>
+                                </a>
+                            </p>
+                            <p>
+                                <i class="fi fi-rr-arrow-up-right-from-square icon-wrapper"></i>
+                                <a href="https://www.proconnect.gouv.fr/" target="_blank" rel="noopener noreferrer" class="external-link">
+                                    <span th:text="#{otpHelp.proConnect.officialSite}"></span> <i class="fi fi-rr-arrow-up-right-from-square ms-1" style="font-size: 0.8rem;"></i>
+                                </a>
+                            </p>
+                        </div>
+
+                        <hr class="my-4">
+
+                        <!-- Section FranceConnect -->
+                        <div class="help-section">
+                            <h4 th:text="#{otpHelp.franceConnect.title}"></h4>
+
+                            <div id="es-id-alert-otp-franceconnect-help" class="alert alert-info mb-2">
+                                <i class="fi fi-rr-info me-2"></i>
+                                <strong th:text="#{otpHelp.franceConnect.intro}"></strong>
+                                <span th:text="#{otpHelp.franceConnect.description}"></span>
+                            </div>
+
+                            <h5 th:text="#{otpHelp.franceConnect.who}"></h5>
+                            <ul>
+                                <li th:text="#{otpHelp.franceConnect.individuals}"></li>
+                                <li th:text="#{otpHelp.franceConnect.residents}"></li>
+                                <li th:text="#{otpHelp.franceConnect.adults}"></li>
+                            </ul>
+
+                            <h5 th:text="#{otpHelp.franceConnect.how}"></h5>
+                            <div class="method-card" style="border-left-color: var(--bs-success);">
+                                <p><span class="step-number">1</span> <span th:text="#{otpHelp.franceConnect.step1}"></span></p>
+                                <p><span class="step-number">2</span> <span th:text="#{otpHelp.franceConnect.step2}"></span></p>
+                                <ul class="mb-3">
+                                    <li th:text="#{otpHelp.franceConnect.providerTaxes}"></li>
+                                    <li th:text="#{otpHelp.franceConnect.providerAmeli}"></li>
+                                    <li th:text="#{otpHelp.franceConnect.providerPost}"></li>
+                                    <li th:text="#{otpHelp.franceConnect.providerMsa}"></li>
+                                    <li>France Identité</li>
+                                    <li>Mobile Connect et Moi</li>
+                                    <li th:text="#{otpHelp.franceConnect.providerOthers}"></li>
+                                </ul>
+                                <p><span class="step-number">3</span> <span th:text="#{otpHelp.franceConnect.step3}"></span></p>
+                                <p><span class="step-number">4</span> <span th:text="#{otpHelp.franceConnect.step4}"></span></p>
+                            </div>
+
+                            <div id="es-id-alert-otp-franceconnect-email-warning" class="alert alert-warning">
+                                <i class="fi fi-rr-triangle-warning me-2"></i>
+                                <span th:text="#{otpHelp.franceConnect.emailWarning}"></span>
+                            </div>
+
+                            <p class="mt-3">
+                                <i class="fi fi-rr-arrow-up-right-from-square icon-wrapper"></i>
+                                <a href="https://franceconnect.gouv.fr/" target="_blank" rel="noopener noreferrer" class="external-link">
+                                    <span th:text="#{otpHelp.franceConnect.officialSite}"></span> <i class="fi fi-rr-arrow-up-right-from-square ms-1" style="font-size: 0.8rem;"></i>
+                                </a>
+                            </p>
+                            <p>
+                                <i class="fi fi-rr-arrow-up-right-from-square icon-wrapper"></i>
+                                <a href="https://aide.franceconnect.gouv.fr/" target="_blank" rel="noopener noreferrer" class="external-link">
+                                    <span th:text="#{otpHelp.franceConnect.helpCenter}"></span> <i class="fi fi-rr-arrow-up-right-from-square ms-1" style="font-size: 0.8rem;"></i>
+                                </a>
+                            </p>
+                        </div>
+
+                        <hr class="my-4">
+
+                        <!-- Section Authentification par SMS (OTP) -->
+                        <div class="help-section">
+                            <h4 th:text="#{otpHelp.sms.title}"></h4>
+
+                            <div id="es-id-alert-otp-sms-recommendation" class="alert alert-warning">
+                                <i class="fi fi-rr-info me-2"></i>
+                                <span th:text="#{otpHelp.sms.recommendation}"></span>
+                            </div>
+
+                            <h5 th:text="#{otpHelp.sms.how}"></h5>
+                            <div class="method-card">
+                                <p><span class="step-number">1</span> <span th:text="#{otpHelp.sms.step1}"></span></p>
+                                <p><span class="step-number">2</span> <span th:text="#{otpHelp.sms.step2}"></span></p>
+                                <p><span class="step-number">3</span> <span th:text="#{otpHelp.sms.step3}"></span></p>
+                                <p><span class="step-number">4</span> <span th:text="#{otpHelp.sms.step4}"></span></p>
+                                <p><span class="step-number">5</span> <span th:text="#{otpHelp.sms.step5}"></span></p>
+                            </div>
+
+                            <div id="es-id-alert-otp-sms-expiry-help" class="alert alert-info">
+                                <i class="fi fi-rr-clock me-2"></i>
+                                <span th:text="#{otpHelp.sms.expiry}"></span>
+                            </div>
+                        </div>
+
+                        <hr class="my-4">
+
+                        <!-- Section Problèmes courants -->
+                        <div class="help-section">
+                            <h4><i class="fi fi-rr-interrogation icon-wrapper"></i><span th:text="#{otpHelp.troubleshooting.title}"></span></h4>
+
+                            <h5 th:text="#{otpHelp.troubleshooting.noSms.title}"></h5>
+                            <ul>
+                                <li th:text="#{otpHelp.troubleshooting.noSms.phone}"></li>
+                                <li th:text="#{otpHelp.troubleshooting.noSms.countryCode}"></li>
+                                <li th:text="#{otpHelp.troubleshooting.noSms.wait}"></li>
+                                <li th:text="#{otpHelp.troubleshooting.noSms.network}"></li>
+                                <li th:text="#{otpHelp.troubleshooting.noSms.alternative}"></li>
+                            </ul>
+
+                            <h5 th:text="#{otpHelp.troubleshooting.proConnect.title}"></h5>
+                            <ul>
+                                <li th:text="#{otpHelp.troubleshooting.proConnect.professionalEmail}"></li>
+                                <li th:text="#{otpHelp.troubleshooting.proConnect.sameEmail}"></li>
+                                <li th:text="#{otpHelp.troubleshooting.proConnect.contactAdmin}"></li>
+                            </ul>
+
+                            <h5 th:text="#{otpHelp.troubleshooting.franceConnect.title}"></h5>
+                            <ul>
+                                <li th:text="#{otpHelp.troubleshooting.franceConnect.credentials}"></li>
+                                <li th:text="#{otpHelp.troubleshooting.franceConnect.email}"></li>
+                                <li th:text="#{otpHelp.troubleshooting.franceConnect.forgottenPassword}"></li>
+                                <li th:text="#{otpHelp.troubleshooting.franceConnect.maintenance}"></li>
+                            </ul>
+
+                            <h5 th:text="#{otpHelp.troubleshooting.connection.title}"></h5>
+                            <ul>
+                                <li th:text="#{otpHelp.troubleshooting.connection.browserUpdate}"></li>
+                                <li th:text="#{otpHelp.troubleshooting.connection.adBlocker}"></li>
+                                <li th:text="#{otpHelp.troubleshooting.connection.otherBrowser}"></li>
+                                <li th:text="#{otpHelp.troubleshooting.connection.clearCache}"></li>
+                            </ul>
+
+                            <h5 th:text="#{otpHelp.troubleshooting.choice.title}"></h5>
+                            <ul>
+                                <li th:text="#{otpHelp.troubleshooting.choice.professional}"></li>
+                                <li th:text="#{otpHelp.troubleshooting.choice.individual}"></li>
+                                <li th:text="#{otpHelp.troubleshooting.choice.unsure}"></li>
+                            </ul>
+                        </div>
+
+                        <hr class="my-4">
+
+                        <!-- Section Contact et ressources -->
+                        <div class="help-section">
+                            <h4><i class="fi fi-rr-life-ring icon-wrapper"></i><span th:text="#{otpHelp.resources.title}"></span></h4>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="method-card">
+                                        <h6><i class="fi fi-rr-book icon-wrapper"></i><span th:text="#{otpHelp.resources.documentation}"></span></h6>
+                                        <p th:text="#{otpHelp.resources.documentationDescription}"></p>
+                                        <a id="es-otp-user-documentation-link" th:href="${userDocumentationUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary">
+                                            <i class="fi fi-rr-arrow-up-right-from-square me-1"></i> <span th:text="#{otpHelp.resources.userDocumentation}"></span>
+                                        </a>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="method-card">
+                                        <h6><i class="fi fi-rr-comments icon-wrapper"></i><span th:text="#{otpHelp.resources.faq}"></span></h6>
+                                        <p th:text="#{otpHelp.resources.faqDescription}"></p>
+                                        <a href="https://www.esup-portail.org/wiki/spaces/SIGN/pages/858980355/FAQ" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary">
+                                            <i class="fi fi-rr-arrow-up-right-from-square me-1"></i> <span th:text="#{otpHelp.resources.viewFaq}"></span>
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+
+                        <!-- Section Sécurité -->
+                        <div class="help-section">
+                            <h4><i class="fi fi-rr-shield icon-wrapper"></i><span th:text="#{otpHelp.security.title}"></span></h4>
+
+                            <div id="es-id-alert-otp-security-help" class="alert alert-success">
+                                <i class="fi fi-rr-check-circle me-2"></i>
+                                <strong th:text="#{otpHelp.security.protected}"></strong>
+                            </div>
+
+                            <ul>
+                                <li th:text="#{otpHelp.security.standards}"></li>
+                                <li th:text="#{otpHelp.security.hosting}"></li>
+                                <li th:text="#{otpHelp.security.consent}"></li>
+                                <li th:text="#{otpHelp.security.encryption}"></li>
+                                <li th:text="#{otpHelp.security.official}"></li>
+                            </ul>
+
+                            <p class="mt-3">
+                                <a href="/rgpd" class="external-link">
+                                    <i class="fi fi-rr-user-shield icon-wrapper"></i> <span th:text="#{otpHelp.security.learnMore}"></span>
+                                </a>
+                            </p>
+                        </div>
+
+                    </div>
+            </div>
+        </div>
+    </div>
+</div>
+</html>

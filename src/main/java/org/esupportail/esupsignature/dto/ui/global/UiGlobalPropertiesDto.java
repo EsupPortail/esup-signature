@@ -27,16 +27,19 @@ public class UiGlobalPropertiesDto {
     private Integer signatureImageDpi;
     private Float fixFactor;
     private Boolean externalCanEdit;
-    private Boolean hideHiddenVisa;
     private Boolean disablePdfFontAlert;
     private Integer defaultFontSize;
     private Float signatureExtraLineHeightFactor;
     private Boolean enableHelp;
+    private Boolean enableFavoriteSignRequestParams;
     private Integer otpValidity;
+    private int hoursBeforeRefreshNotif;
     private Boolean smsRequired;
     private Integer nbSignOtpTries;
     private Integer nbViewOtpTries;
     private Boolean enableTransfertForUsers;
+    private Boolean enableSendByEmail;
+    private Boolean sendByEmailFromUser;
     private Boolean enableCaptcha;
     private Boolean enableSu;
     private Integer shareMode;
@@ -57,11 +60,11 @@ public class UiGlobalPropertiesDto {
                                  String signedSuffix, Integer maxUploadSize, Boolean pdfOnly,
                                  Boolean exportAttachements, String nexuUrl, List<SignWith> authorizedSignTypes,
                                  Integer signatureImageDpi, Float fixFactor, Boolean externalCanEdit,
-                                 Boolean hideHiddenVisa, Boolean disablePdfFontAlert, Integer defaultFontSize,
+                                 Boolean disablePdfFontAlert, Integer defaultFontSize,
                                  Float signatureExtraLineHeightFactor,
-                                 Boolean enableHelp, Integer otpValidity, Boolean smsRequired,
+                                 Boolean enableHelp, Boolean enableFavoriteSignRequestParams, Integer otpValidity, int hoursBeforeRefreshNotif, Boolean smsRequired,
                                  Integer nbSignOtpTries, Integer nbViewOtpTries,
-                                 Boolean enableTransfertForUsers, Boolean enableCaptcha, Boolean enableSu,
+                                 Boolean enableTransfertForUsers, Boolean enableSendByEmail, Boolean sendByEmailFromUser, Boolean enableCaptcha, Boolean enableSu,
                                  Integer shareMode, ExternalSignatureParamsDto externalSignatureParams,
                                  Integer nbDaysBeforeWarning, Integer nbDaysBeforeDeleting, String newVersion,
                                  Boolean disableCertStorage, Boolean sealCertificatConfigured,
@@ -85,16 +88,19 @@ public class UiGlobalPropertiesDto {
         this.signatureImageDpi = signatureImageDpi;
         this.fixFactor = fixFactor;
         this.externalCanEdit = externalCanEdit;
-        this.hideHiddenVisa = hideHiddenVisa;
         this.disablePdfFontAlert = disablePdfFontAlert;
         this.defaultFontSize = defaultFontSize;
         this.signatureExtraLineHeightFactor = signatureExtraLineHeightFactor;
         this.enableHelp = enableHelp;
+        this.enableFavoriteSignRequestParams = enableFavoriteSignRequestParams;
         this.otpValidity = otpValidity;
+        this.hoursBeforeRefreshNotif = hoursBeforeRefreshNotif;
         this.smsRequired = smsRequired;
         this.nbSignOtpTries = nbSignOtpTries;
         this.nbViewOtpTries = nbViewOtpTries;
         this.enableTransfertForUsers = enableTransfertForUsers;
+        this.enableSendByEmail = enableSendByEmail;
+        this.sendByEmailFromUser = sendByEmailFromUser;
         this.enableCaptcha = enableCaptcha;
         this.enableSu = enableSu;
         this.shareMode = shareMode;
@@ -145,16 +151,17 @@ public class UiGlobalPropertiesDto {
     public void setFixFactor(Float fixFactor) { this.fixFactor = fixFactor; }
     public Boolean getExternalCanEdit() { return externalCanEdit; }
     public void setExternalCanEdit(Boolean externalCanEdit) { this.externalCanEdit = externalCanEdit; }
-    public Boolean getHideHiddenVisa() { return hideHiddenVisa; }
-    public void setHideHiddenVisa(Boolean hideHiddenVisa) { this.hideHiddenVisa = hideHiddenVisa; }
     public Boolean getDisablePdfFontAlert() { return disablePdfFontAlert; }
     public void setDisablePdfFontAlert(Boolean disablePdfFontAlert) { this.disablePdfFontAlert = disablePdfFontAlert; }
     public Integer getDefaultFontSize() { return defaultFontSize; }
     public void setDefaultFontSize(Integer defaultFontSize) { this.defaultFontSize = defaultFontSize; }
     public Float getSignatureExtraLineHeightFactor() { return signatureExtraLineHeightFactor; }
     public void setSignatureExtraLineHeightFactor(Float signatureExtraLineHeightFactor) { this.signatureExtraLineHeightFactor = signatureExtraLineHeightFactor; }
+    public Boolean getEnableFavoriteSignRequestParams() { return enableFavoriteSignRequestParams; }
+    public void setEnableFavoriteSignRequestParams(Boolean enableFavoriteSignRequestParams) { this.enableFavoriteSignRequestParams = enableFavoriteSignRequestParams; }
     public Boolean getEnableHelp() { return enableHelp; }
     public void setEnableHelp(Boolean enableHelp) { this.enableHelp = enableHelp; }
+    public int getHoursBeforeRefreshNotif() { return hoursBeforeRefreshNotif; }
     public Integer getOtpValidity() { return otpValidity; }
     public void setOtpValidity(Integer otpValidity) { this.otpValidity = otpValidity; }
     public Boolean getSmsRequired() { return smsRequired; }
@@ -163,6 +170,10 @@ public class UiGlobalPropertiesDto {
     public void setNbSignOtpTries(Integer nbSignOtpTries) { this.nbSignOtpTries = nbSignOtpTries; }
     public Integer getNbViewOtpTries() { return nbViewOtpTries; }
     public void setNbViewOtpTries(Integer nbViewOtpTries) { this.nbViewOtpTries = nbViewOtpTries; }
+    public Boolean getEnableSendByEmail() { return enableSendByEmail; }
+    public void setEnableSendByEmail(Boolean enableSendByEmail) { this.enableSendByEmail = enableSendByEmail; }
+    public Boolean getSendByEmailFromUser() { return sendByEmailFromUser; }
+    public void setSendByEmailFromUser(Boolean sendByEmailFromUser) { this.sendByEmailFromUser = sendByEmailFromUser; }
     public Boolean getEnableTransfertForUsers() { return enableTransfertForUsers; }
     public void setEnableTransfertForUsers(Boolean enableTransfertForUsers) { this.enableTransfertForUsers = enableTransfertForUsers; }
     public Boolean getEnableCaptcha() { return enableCaptcha; }
@@ -205,15 +216,17 @@ public class UiGlobalPropertiesDto {
     public Integer signatureImageDpi() { return signatureImageDpi; }
     public Float fixFactor() { return fixFactor; }
     public Boolean externalCanEdit() { return externalCanEdit; }
-    public Boolean hideHiddenVisa() { return hideHiddenVisa; }
     public Boolean disablePdfFontAlert() { return disablePdfFontAlert; }
     public Integer defaultFontSize() { return defaultFontSize; }
     public Float signatureExtraLineHeightFactor() { return signatureExtraLineHeightFactor; }
+    public Boolean enableFavoriteSignRequestParams() { return enableFavoriteSignRequestParams; }
     public Boolean enableHelp() { return enableHelp; }
     public Integer otpValidity() { return otpValidity; }
     public Boolean smsRequired() { return smsRequired; }
     public Integer nbSignOtpTries() { return nbSignOtpTries; }
     public Integer nbViewOtpTries() { return nbViewOtpTries; }
+    public Boolean enableSendByEmail() { return enableSendByEmail; }
+    public Boolean sendByEmailFromUser() { return sendByEmailFromUser; }
     public Boolean enableTransfertForUsers() { return enableTransfertForUsers; }
     public Boolean enableCaptcha() { return enableCaptcha; }
     public Boolean enableSu() { return enableSu; }
@@ -252,16 +265,19 @@ public class UiGlobalPropertiesDto {
                 props.getSignatureImageDpi(),
                 props.getFixFactor(),
                 props.getExternalCanEdit(),
-                props.getHideHiddenVisa(),
                 props.getDisablePdfFontAlert(),
                 props.getDefaultFontSize(),
                 props.getSignatureExtraLineHeightFactor(),
                 props.getEnableHelp(),
+                props.getEnableFavoriteSignRequestParams(),
                 props.getOtpValidity(),
+                props.getHoursBeforeRefreshNotif(),
                 props.getSmsRequired(),
                 props.getNbSignOtpTries(),
                 props.getNbViewOtpTries(),
                 props.getEnableTransfertForUsers(),
+                props.getEnableSendByEmail(),
+                props.getSendByEmailFromUser(),
                 props.getEnableCaptcha(),
                 props.getEnableSu(),
                 props.getShareMode(),

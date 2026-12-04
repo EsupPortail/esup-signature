@@ -1,15 +1,13 @@
-let userSignaturePadInstanceCounter = 0;
-
 export class UserSignaturePad {
 
     constructor(name, minWidth, maxWidth) {
         console.info("Starting user signature pad tool");
-        this.eventNamespace = ".userSignaturePad-" + (++userSignaturePadInstanceCounter);
-        this.canvas = $('#' + name);
-        this.signImageBase64 = $("#signImageBase64");
+        this.abortController = new AbortController();
+        this.canvas = document.getElementById(name);
+        this.signImageBase64 = document.getElementById("es-id-sign-image-base64");
         this.signImageBase64Val = null;
         this.resizeHandler = () => this.resizeCanvas();
-        this.signaturePad = new SignaturePad(this.canvas[0], {
+        this.signaturePad = new SignaturePad(this.canvas, {
             minWidth: minWidth,
             maxWidth: maxWidth
         });
@@ -24,23 +22,20 @@ export class UserSignaturePad {
     }
 
     initListeners() {
-        this.canvas.on('pointerdown' + this.eventNamespace, () => this.startSignatureInteraction());
-        this.canvas.on('pointerup' + this.eventNamespace, () => this.endSignatureInteraction());
-        this.canvas.on('pointerleave' + this.eventNamespace, () => this.cancelSignatureInteraction());
-        this.canvas.on('pointercancel' + this.eventNamespace, () => this.cancelSignatureInteraction());
-        $('#erase').on('click' + this.eventNamespace, () => this.clear());
-        // $('#validate').click(e => this.saveSignaturePad());
-        // $('#reset').click(e => this.resetSignaturePad());
-        $(window).on("resize" + this.eventNamespace, this.resizeHandler);
-        $(document).ready(() => this.resizeCanvas());
-        // window.addEventListener("resize", e => this.resizeCanvas());
-
+        const signal = this.abortController.signal;
+        this.canvas.addEventListener('pointerdown', () => this.startSignatureInteraction(), {signal});
+        this.canvas.addEventListener('pointerup', () => this.endSignatureInteraction(), {signal});
+        this.canvas.addEventListener('pointerleave', () => this.cancelSignatureInteraction(), {signal});
+        this.canvas.addEventListener('pointercancel', () => this.cancelSignatureInteraction(), {signal});
+        document.getElementById('es-id-erase')?.addEventListener('click', () => this.clear(), {signal});
+        window.addEventListener('resize', this.resizeHandler, {signal});
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', this.resizeHandler, {once: true, signal});
+        }
     }
 
     destroy() {
-        this.canvas.off(this.eventNamespace);
-        $('#erase').off(this.eventNamespace);
-        $(window).off(this.eventNamespace);
+        this.abortController.abort();
         this.signaturePad.off();
         this.signaturePad.clear();
     }
@@ -53,7 +48,7 @@ export class UserSignaturePad {
         this.drawingLocked = locked;
         if (locked) {
             this.signaturePad.off();
-            this.canvas.css({
+            Object.assign(this.canvas.style, {
                 cursor: "move",
                 pointerEvents: "none"
             });
@@ -61,23 +56,23 @@ export class UserSignaturePad {
         }
 
         this.signaturePad.on();
-        this.canvas.css({
+        Object.assign(this.canvas.style, {
             cursor: "crosshair",
             pointerEvents: ""
         });
     }
 
     resizeCanvas() {
-        if(this.canvas[0].offsetWidth !== this.cachedWidth || this.canvas[0].offsetHeight !== this.cachedHeight) {
+        if(this.canvas.offsetWidth !== this.cachedWidth || this.canvas.offsetHeight !== this.cachedHeight) {
             if (typeof this.signaturePad != 'undefined') {
                 this.cachedData = this.signaturePad.toData();
             }
-            this.cachedWidth = this.canvas[0].offsetWidth;
-            this.cachedHeight = this.canvas[0].offsetHeight;
+            this.cachedWidth = this.canvas.offsetWidth;
+            this.cachedHeight = this.canvas.offsetHeight;
             let ratio = Math.max(window.devicePixelRatio || 1, 1);
-            this.canvas[0].width = this.canvas[0].offsetWidth * ratio;
-            this.canvas[0].height = this.canvas[0].offsetHeight * ratio;
-            this.canvas[0].getContext("2d").scale(ratio, ratio);
+            this.canvas.width = this.canvas.offsetWidth * ratio;
+            this.canvas.height = this.canvas.offsetHeight * ratio;
+            this.canvas.getContext("2d").scale(ratio, ratio);
             if (typeof this.signaturePad != 'undefined') {
                 this.signaturePad.clear();
                 if (Array.isArray(this.cachedData) && this.cachedData.length > 0) {
@@ -146,7 +141,7 @@ export class UserSignaturePad {
     reset() {
         this.firstClear = true;
         this.updateSignImage('');
-        this.canvas.css("background", "");
+        this.canvas.style.background = '';
         this.clear();
     }
 
@@ -164,28 +159,23 @@ export class UserSignaturePad {
     }
 
     dispatchDirtyRefresh() {
-        if (this.signImageBase64 == null || typeof this.signImageBase64.get !== 'function') {
-            return;
-        }
-        const signImageBase64Element = this.signImageBase64.get(0);
-        if (signImageBase64Element) {
-            signImageBase64Element.dispatchEvent(new Event('input', {bubbles: true}));
-            signImageBase64Element.dispatchEvent(new Event('change', {bubbles: true}));
+        if (this.signImageBase64 != null) {
+            this.signImageBase64.dispatchEvent(new Event('input', {bubbles: true}));
+            this.signImageBase64.dispatchEvent(new Event('change', {bubbles: true}));
         }
     }
 
     updateSignImage(value) {
         this.signImageBase64Val = value || null;
-        if (this.signImageBase64 == null || typeof this.signImageBase64.val !== 'function') {
-            return;
+        if (this.signImageBase64 != null) {
+            this.signImageBase64.value = value;
+            this.dispatchDirtyRefresh();
         }
-        this.signImageBase64.val(value);
-        this.dispatchDirtyRefresh();
     }
 
     setCanvasBackground(imageBase64) {
         if (imageBase64) {
-            this.canvas.css({
+            Object.assign(this.canvas.style, {
                 backgroundImage: `url("${imageBase64}")`,
                 backgroundPosition: 'center',
                 backgroundRepeat: 'no-repeat',
@@ -194,7 +184,7 @@ export class UserSignaturePad {
             return;
         }
 
-        this.canvas.css({
+        Object.assign(this.canvas.style, {
             backgroundImage: '',
             backgroundPosition: '',
             backgroundRepeat: '',
@@ -221,15 +211,15 @@ export class UserSignaturePad {
     }
 
     getPlaceholderElements() {
-        return $("#signPadTip, #signPad .signature-pad-background");
+        return document.querySelectorAll("#es-id-sign-pad-tip, #es-id-sign-pad .es-signature-pad-background");
     }
 
     showPlaceholder() {
-        this.getPlaceholderElements().show();
+        this.getPlaceholderElements().forEach(element => { element.style.display = ''; });
     }
 
     hidePlaceholder() {
-        this.getPlaceholderElements().hide();
+        this.getPlaceholderElements().forEach(element => { element.style.display = 'none'; });
     }
 
 }

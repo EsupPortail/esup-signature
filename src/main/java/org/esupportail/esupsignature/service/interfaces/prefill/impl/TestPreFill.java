@@ -1,6 +1,5 @@
 package org.esupportail.esupsignature.service.interfaces.prefill.impl;
 
-import jakarta.annotation.Resource;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDResources;
 import org.apache.pdfbox.pdmodel.font.PDFont;
@@ -20,11 +19,12 @@ import java.util.*;
 public class TestPreFill implements PreFill {
 
 	private String name = "test";
-
 	private String description = "Test";
+	private final ExtValueService extValueService;
 
-	@Resource
-	private ExtValueService extValueService;
+	public TestPreFill(ExtValueService extValueService) {
+		this.extValueService = extValueService;
+	}
 
 	@Override
 	public String getName() {

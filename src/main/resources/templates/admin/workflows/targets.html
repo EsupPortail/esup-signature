@@ -1,143 +1,158 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-authenticated}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <!--/*@thymesVar id="workflow" type="org.esupportail.esupsignature.entity.Workflow"*/-->
-<head th:replace="~{fragments/head :: head}"></head>
-<script th:inline="javascript" type="module">
-    import {WorkflowUi} from '/js/modules/ui/workflows/WorkflowUi.js?version=@[(${versionApp})]@';
-    new WorkflowUi();
-</script>
+<head></head>
 <body>
-<header th:replace="~{fragments/nav :: nav}"></header>
-<main role="main">
+<main layout:fragment="page-main" role="main">
     <div class="es-wrapper">
-        <nav id="breadcrumb" aria-label="breadcrumb" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase">
+        <nav id="es-id-breadcrumb" th:aria-label="#{common.navigation.breadcrumb}" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase ps-2">
             <ol class="breadcrumb">
-                <li class="breadcrumb-item"><a href="/admin" class="d-flex align-items-center"><i class="fi fi-rr-chess-queen"></i> Administration</a></li>
-                <li class="breadcrumb-item"><a href="/admin/workflows"><i class="fi fi-rr-diagram-project project-diagram-color"></i> Liste des circuits</a></li>
-                <li aria-current="page" class="breadcrumb-item es-breadcrumb-title active">Destinations du circuit : <span th:text="${workflow.description}"></span></li>
+                <li class="breadcrumb-item"><a href="/admin" class="d-flex align-items-center gap-2 lh-1"><i class="fi fi-rr-chess-queen" aria-hidden="true"></i><span th:text="#{common.label.administration}"></span></a></li>
+                <li class="breadcrumb-item"><a href="/admin/workflows"><i class="fi fi-rr-diagram-project es-project-diagram-color"></i> <span th:text="#{workflow.list}"></span></a></li>
+                <li aria-current="page" class="breadcrumb-item active"><span class="es-breadcrumb-title">Destinations du circuit : <span th:text="${workflow.description}"></span></span></li>
             </ol>
         </nav>
-        <div id="content" class="es-content-full">
-            <div class="es-main-content d-flex">
-                <div class="es-sidebar d-flex">
-                    <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
-                    <nav th:replace="~{fragments/sides/side-manager :: side-manager}"></nav>
-                </div>
-                <div class="flex-grow-1">
-                    <div class="p-0 m-2">
-            <ul class="nav nav-tabs">
-                <li class="nav-item">
-                    <a class="nav-link" th:href="'/' + ${workflowRole} + '/workflows/update/' + ${workflow.id}"><i class="fi fi-rr-settings-sliders"></i> Paramètres</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link active" th:href="'/' + ${workflowRole} + '/workflows/targets/' + ${workflow.id}"><i class="fi fi-rr-location-crosshairs"></i> Destinations</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link" th:href="'/' + ${workflowRole} + '/workflows/steps/' + ${workflow.id}"><i class="fi fi-rr-shoe-prints"></i> Étapes</a>
-                </li>
-            </ul>
-            <div class="card text-bg-light m-2">
-                <div class="card-body">
-                    <div class="form-group mb-3">
-                        <label> <strong>Destination et format d'envoi des documents en fin de circuit</strong></label>
-                        <table id="targets" class="table table-borderless table-striped">
-                            <thead class="table-secondary">
-                            <tr>
-                                <th class="text-left">URI</th>
-                                <th class="text-left">Document</th>
-                                <th class="text-left">Rapports</th>
-                                <th class="text-left">Pièces jointes</th>
-                                <th class="text-left">Envoyer zippé</th>
-                                <th>Supprimer</th>
-                                <th>
-
-                                </th>
-                            </tr>
-                            </thead>
-                            <tbody>
-                            <th:block th:each="target : ${workflow.targetsOrdered}">
-                                <tr>
-                                    <td class="text-left w-100">
-                                        <input type="text" th:value="${target.protectedTargetUri}" class="w-100" disabled />
-                                    </td>
-                                    <td class="text-left w-100">
-                                        <form th:id="'toggle-send-document-' + ${target.id}" th:action="'/' + ${workflowRole} + '/workflows/toggle-send-document/' + ${workflow.id} + '/' + ${target.id}" th:method="'put'">
-                                            <input type="checkbox" th:checked="${target.sendDocument}" th:onclick="'$(\'#toggle-send-document-' + ${target.id} + '\').submit()'"/>
-                                        </form>
-                                    </td>
-                                    <td class="text-left w-100">
-                                        <form th:id="'toggle-send-report-' + ${target.id}" th:action="'/' + ${workflowRole} + '/workflows/toggle-send-report/' + ${workflow.id} + '/' + ${target.id}" th:method="'put'">
-                                            <input type="checkbox" th:checked="${target.sendReport}" th:onclick="'$(\'#toggle-send-report-' + ${target.id} + '\').submit()'"/>
-                                        </form>
-                                    </td>
-                                    <td class="text-left w-100">
-                                        <form th:id="'toggle-send-attachment-' + ${target.id}" th:action="'/' + ${workflowRole} + '/workflows/toggle-send-attachment/' + ${workflow.id} + '/' + ${target.id}" th:method="'put'">
-                                            <input type="checkbox" th:checked="${target.sendAttachment}" th:onclick="'$(\'#toggle-send-attachment-' + ${target.id} + '\').submit()'"/>
-                                        </form>
-                                    </td>
-                                    <td class="text-left w-100">
-                                        <form th:id="'toggle-send-zip-' + ${target.id}" th:action="'/' + ${workflowRole} + '/workflows/toggle-send-zip/' + ${workflow.id} + '/' + ${target.id}" th:method="'put'">
-                                            <input type="checkbox" th:disabled="${!target.sendDocument  && !target.sendReport  && !target.sendAttachment}" th:checked="${target.sendZip}" th:onclick="'$(\'#toggle-send-zip-' + ${target.id} + '\').submit()'"/>
-                                        </form>
-                                    </td>
-                                    <td>
-                                        <form th:action="'/' + ${workflowRole} + '/workflows/delete-target/' + ${workflow.id} + '/' + ${target.id}"
-                                              method="post" class="d-inline-flex align-items-center es-confirm-submit"
-                                              data-confirm-message="Confirmer la suppression ?">
-                                            <button type="submit" class="btn btn-sm btn-danger text-white">
-                                                <i class="fi fi-rr-trash"></i>
-                                            </button>
-                                            <div class="form-check d-inline" >
-                                                <input type="checkbox" class="form-check-input" name="cascade" th:id="'cascade_' + ${target.id}" title="Supprime aussi de toutes les demandes non encore archivées">
-                                                <label class="form-check-label" th:for="'cascade_' + ${target.id}" title="Supprime aussi de toutes les demandes non encore archivées">En cascade</label>
-                                            </div>
-
-                                        </form>
-                                    </td>
-                                    <td>
-                                        <form th:action="'/' + ${workflowRole} + '/workflows/restart-targets/' + ${workflow.id}" method="post"
-                                              class="d-inline-flex align-items-center es-confirm-submit"
-                                              data-confirm-message="Confirmer le redémarrage des exports pour les demandes de ce circuit ?">
-                                            <button type="submit" class="btn btn-sm btn-secondary">
-                                                <i class="fi fi-rr-refresh"></i>
-                                            </button>
-                                        </form>
-                                    </td>
-                                </tr>
-                            </th:block>
-                            </tbody>
-                        </table>
-                    </div>
-
-                </div>
+        <th:block layout:replace="~{fragments/layout/content :: workspace(contentClasses='overflow-hidden', panelClasses='d-flex flex-column overflow-hidden p-2 gap-2', sidebar=true)}">
+            <div layout:fragment="content-sidebar">
+                <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
+                <nav th:replace="~{fragments/sides/side-manager :: side-manager}"></nav>
             </div>
-                    </div>
-                </div>
-            <div class="es-sign-buttons es-fixed-action-btns active">
-                <ul class="list-unstyled">
-                    <li>
-                        <a role="button" title="Ajouter une destination" type="button" class="btn btn-transparent text-dark" data-bs-toggle="modal" data-bs-target="#addTarget">
-                            <i class="fi fi-rr-plus"></i>
-                        </a>
+            <div layout:fragment="content-panel">
+                <ul class="nav nav-tabs es-signrequest-workspace-header es-admin-signrequest-tabs es-workflow-tabs gap-1 border-0 flex-grow-0 flex-shrink-0">
+                    <li class="nav-item es-ws-tab">
+                        <a class="nav-link bg-light text-dark" th:href="'/' + ${workflowRole} + '/workflows/update/' + ${workflow.id}"><i class="fi fi-rr-settings-sliders"></i> <span th:text="#{common.label.settings}"></span></a>
+                    </li>
+                    <li class="nav-item es-ws-tab active">
+                        <a class="nav-link active current bg-light-subtle text-dark-emphasis" aria-current="page" th:href="'/' + ${workflowRole} + '/workflows/targets/' + ${workflow.id}"><i class="fi fi-rr-location-crosshairs"></i> <span th:text="#{workflow.destinations}"></span></a>
+                    </li>
+                    <li class="nav-item es-ws-tab">
+                        <a class="nav-link bg-light text-dark" th:href="'/' + ${workflowRole} + '/workflows/steps/' + ${workflow.id}"><i class="fi fi-rr-shoe-prints"></i> <span th:text="#{workflow.steps}"></span></a>
                     </li>
                 </ul>
-            </div>
-            </div>
-        </div>
-    </div>
-</main>
+                <div id="es-id-workflow-targets-content" class="es-main-content-admin overflow-auto">
+                    <div id="es-targets-table-container" class="table-responsive es-admin-table-container scrollbar-style rounded-3">
+                    <table id="es-id-targets" class="table table-sm align-middle mb-0 table-hover">
+                        <thead >
+                        <tr>
+                            <th class="text-start text-nowrap">URI</th>
+                            <th class="text-start text-nowrap" th:text="#{common.label.document}"></th>
+                            <th class="text-start text-nowrap">Rapports</th>
+                            <th class="text-start text-nowrap" th:text="#{attachment.title}"></th>
+                            <th class="text-start text-nowrap">Envoyer zippé</th>
+                            <th th:text="#{common.label.actions}" class="text-end text-nowrap ps-3"></th>
+                            <th>
 
-<div data-bs-focus="false" class="modal fade" id="addTarget"  role="dialog" aria-hidden="true">
-    <div class="modal-dialog modal-lg" role="document">
+                            </th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <th:block th:each="target : ${workflow.targetsOrdered}">
+                            <tr>
+                                <td class="text-start w-100">
+                                    <input type="text" th:value="${target.protectedTargetUri}" class="form-control form-control-sm bg-light" disabled />
+                                </td>
+                                <td class="text-start">
+                                    <form th:id="'toggle-send-document-' + ${target.id}" th:action="'/' + ${workflowRole} + '/workflows/toggle-send-document/' + ${workflow.id} + '/' + ${target.id}" th:method="'put'">
+                                        <input type="checkbox" class="form-check-input" th:checked="${target.sendDocument}" onclick="this.form.requestSubmit()"/>
+                                    </form>
+                                </td>
+                                <td class="text-start">
+                                    <form th:id="'toggle-send-report-' + ${target.id}" th:action="'/' + ${workflowRole} + '/workflows/toggle-send-report/' + ${workflow.id} + '/' + ${target.id}" th:method="'put'">
+                                        <input type="checkbox" class="form-check-input" th:checked="${target.sendReport}" onclick="this.form.requestSubmit()"/>
+                                    </form>
+                                </td>
+                                <td class="text-start">
+                                    <form th:id="'toggle-send-attachment-' + ${target.id}" th:action="'/' + ${workflowRole} + '/workflows/toggle-send-attachment/' + ${workflow.id} + '/' + ${target.id}" th:method="'put'">
+                                        <input type="checkbox" class="form-check-input" th:checked="${target.sendAttachment}" onclick="this.form.requestSubmit()"/>
+                                    </form>
+                                </td>
+                                <td class="text-start">
+                                    <form th:id="'toggle-send-zip-' + ${target.id}" th:action="'/' + ${workflowRole} + '/workflows/toggle-send-zip/' + ${workflow.id} + '/' + ${target.id}" th:method="'put'">
+                                        <input type="checkbox" class="form-check-input" th:disabled="${!target.sendDocument  && !target.sendReport  && !target.sendAttachment}" th:checked="${target.sendZip}" onclick="this.form.requestSubmit()"/>
+                                    </form>
+                                </td>
+                                <td class="text-end text-nowrap ps-3">
+                                    <form th:action="'/' + ${workflowRole} + '/workflows/delete-target/' + ${workflow.id} + '/' + ${target.id}"
+                                          method="post" class="d-inline-flex align-items-center gap-2 es-confirm-submit"
+                                          data-confirm-message="Confirmer la suppression ?">
+                                        <button type="submit" class="btn btn-sm es-btn-transparent text-danger">
+                                            <i aria-hidden="true" class="fi fi-rr-trash"></i>
+                                        </button>
+                                        <div class="form-check d-inline" >
+                                            <input type="checkbox" class="form-check-input" name="cascade" th:id="'cascade_' + ${target.id}" title="Supprime aussi de toutes les demandes non encore archivées">
+                                            <label class="form-check-label" th:for="'cascade_' + ${target.id}" title="Supprime aussi de toutes les demandes non encore archivées">En cascade</label>
+                                        </div>
+
+                                    </form>
+                                </td>
+                                <td class="text-end text-nowrap ps-3">
+                                    <form th:action="'/' + ${workflowRole} + '/workflows/restart-targets/' + ${workflow.id}" method="post"
+                                          class="d-inline-flex align-items-center gap-2 es-confirm-submit"
+                                          data-confirm-message="Confirmer le redémarrage des exports pour les demandes de ce circuit ?">
+                                        <button type="submit" class="btn btn-sm es-btn-transparent text-dark">
+                                            <i aria-hidden="true" class="fi fi-rr-refresh"></i>
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        </th:block>
+                        </tbody>
+                    </table>
+                    </div>
+                </div>
+            </div>
+        <th:block layout:fragment="content-actions">
+        <div id="es-id-sign-buttons-1" class="es-sign-buttons es-fixed-action-btns active">
+            <ul class="list-unstyled">
+                <li>
+                    <a role="button" th:title="#{signButtons.addDestination}" type="button" class="btn es-btn-transparent text-dark" data-bs-toggle="modal" data-bs-target="#es-id-add-target">
+                        <i class="fi fi-rr-plus"></i>
+                    </a>
+                </li>
+                <li><button th:replace="~{fragments/widgets/admin-help :: admin-help-button}"></button></li>
+            </ul>
+        </div>
+                </th:block>
+</th:block>
+    </div>
+    <th:block th:remove="all">
+        <th:block th:fragment="targets-help">
+            <p th:text="#{workflow.destinations.help.intro}"></p>
+            <h3 class="h6" th:text="#{workflow.destinations.help.address}"></h3>
+            <p th:text="#{workflow.destinations.help.folder}"></p>
+            <p class="mb-2" th:text="#{workflow.destinations.help.email}"></p>
+            <p><code class="text-break">mailto:personne1@example.org,personne2@example.org</code></p>
+            <p th:text="#{workflow.destinations.help.callback}"></p>
+            <h3 class="h6" th:text="#{workflow.destinations.help.files}"></h3>
+            <dl>
+                <dt th:text="#{common.label.document}"></dt>
+                <dd th:text="#{workflow.destinations.help.document}"></dd>
+                <dt th:text="#{workflow.destinations.help.reportLabel}"></dt>
+                <dd th:text="#{workflow.destinations.help.report}"></dd>
+                <dt th:text="#{attachment.title}"></dt>
+                <dd th:text="#{workflow.destinations.help.attachments}"></dd>
+                <dt th:text="#{workflow.destinations.help.zipLabel}"></dt>
+                <dd th:text="#{workflow.destinations.help.zip}"></dd>
+            </dl>
+            <h3 class="h6" th:text="#{workflow.destinations.help.existing}"></h3>
+            <p class="mb-2" th:text="#{workflow.destinations.help.cascade}"></p>
+            <p class="mb-0" th:text="#{workflow.destinations.help.retry}"></p>
+        </th:block>
+    </th:block>
+</main>
+<th:block layout:fragment="page-modals">
+<div th:replace="~{fragments/widgets/admin-help :: panel-content(~{admin/workflows/targets :: targets-help})}"></div>
+<div id="es-id-add-target" class="modal fade es-modal-form"  role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-xl" role="document">
         <div class="modal-content">
             <form class="form-group mb-3" th:action="'/' + ${workflowRole} + '/workflows/add-target/' + ${workflow.id}" method="post">
                 <div class="modal-header">
-                    <h3 class="modal-title">Ajout d'une destination</h3>
+                    <h3 class="modal-title h4"><i class="fi fi-rr-plus" aria-hidden="true"></i>&nbsp;Ajout d'une destination</h3>
                 </div>
                 <div class="modal-body">
-                    <div class="form-group mb-3" id="documentsTargetUriDiv">
-                        <label for="documentsTargetUri"><strong>Lien pour la destination des documents</strong></label>
-                        <input id="documentsTargetUri" name="documentsTargetUri" class="form-control" type="text" autocomplete="on">
+                    <div id="es-id-documents-target-uri-div" class="form-group mb-3">
+                        <label for="es-id-documents-target-uri"><strong>Lien pour la destination des documents</strong></label>
+                        <input id="es-id-documents-target-uri" name="documentsTargetUri" class="form-control" type="text" autocomplete="on">
                     </div>
                     <p class="alert alert-info"><small>
                         Utiliser le format uri pour saisir les destinations.
@@ -173,19 +188,18 @@
                         </label>
                     </p>
                 </div>
-                <div class="modal-footer">
+                <div class="modal-footer gap-2">
                     <button type="button" class="btn btn-secondary float-end"
-                            data-bs-dismiss="modal">Annuler
-                    </button>
-                    <button type="submit" class="btn btn-success float-end">
-                        Ajouter
-                    </button>
+                            data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
+                    <button type="submit" class="btn btn-success float-end" th:text="#{common.action.add}"></button>
                 </div>
             </form>
         </div>
     </div>
 </div>
-
-<footer th:replace="~{fragments/footer :: footer}"></footer>
+</th:block>
+<th:block layout:fragment="page-scripts">
+<script type="module" th:src="@{/js/modules/bootstrap/WorkflowBootstrap.js(version=${versionApp})}"></script>
+</th:block>
 </body>
 </html>

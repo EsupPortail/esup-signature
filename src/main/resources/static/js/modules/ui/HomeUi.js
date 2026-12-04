@@ -1,14 +1,17 @@
+import {htmx} from "../utils/Htmx.js?version=@version@";
+import {HomeSearchUi} from './HomeSearchUi.js?version=@version@';
+
 export class HomeUi {
 
-    constructor(bootstrapUrl = '/ws-secure/ui/home') {
-        this.bootstrapUrl = bootstrapUrl;
+    constructor() {
         this.bootstrap = null;
-        this.slimselect = null;
         this.toSignRefreshIntervalMs = 60_000;
         this.toSignRefreshTimerId = null;
         this.toSignRefreshInFlight = false;
         this.knownToSignListState = null;
         this.highlightedToSignItems = null;
+        this.activeDocumentFilter = 'to-sign';
+        this.documentPage = 1;
         document.addEventListener('esup-session-timeout', () => this.stopAutoRefreshToSignList());
         this.startWhenDomReady();
     }
@@ -23,23 +26,27 @@ export class HomeUi {
 
     setHomeLoadingState(isLoading) {
         document.body.classList.toggle('home-loading', Boolean(isLoading));
+        document.getElementById('es-id-to-sign-list')?.setAttribute('aria-busy', String(Boolean(isLoading)));
+        document.getElementById('es-id-home-search-root')?.setAttribute('aria-busy', String(Boolean(isLoading)));
     }
 
     async initialize() {
         console.info('Starting home UI');
         this.setHomeLoadingState(true);
+        this.initDocumentKeyboardNavigation();
         try {
-            this.bootstrap = await this.loadBootstrap();
+            this.initFavoritesSidebarToggle();
+            this.documentsReady = this.loadBootstrap();
+            this.bootstrap = await this.documentsReady;
             this.renderHomeLists();
             this.knownToSignListState = this.collectToSignListState(this.bootstrap?.toSignSignBooks || []);
             this.highlightedToSignItems = {newSignBookIds: new Set(), newSignRequestIds: new Set()};
             void this.refreshToSignCountersFromServer();
             this.startAutoRefreshToSignList();
             this.initWorkflowDeleteForms();
-            this.initFavoriteTriggers();
             this.initFavoriteToggles();
-            this.initPendingListToggle();
-            this.initToSignToggle();
+            this.initDocumentFilters();
+            this.initDocumentPageSizing();
             this.initStopPropagation();
             this.initWarningModals();
             this.initMegaSearch();
@@ -49,8 +56,26 @@ export class HomeUi {
         }
     }
 
+    initDocumentKeyboardNavigation() {
+        const skipLink = document.getElementById('es-skip-link');
+        if (skipLink == null) return;
+        if (['#es-skip-target', '#es-id-home-documents-source'].includes(window.location.hash)) {
+            window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+        }
+        skipLink.setAttribute('href', window.location.pathname + window.location.search + '#es-id-home-documents-source');
+        skipLink.addEventListener('click', async event => {
+            if (event.defaultPrevented || event.button > 0 || event.ctrlKey || event.metaKey
+                    || event.altKey || event.shiftKey) return;
+            event.preventDefault();
+            await this.documentsReady;
+            if (document.activeElement === skipLink) {
+                document.getElementById('es-id-home-documents-source')?.focus({preventScroll: true});
+            }
+        });
+    }
+
     startAutoRefreshToSignList() {
-        const container = document.getElementById('to-sign-list');
+        const container = document.getElementById('es-id-to-sign-list');
         if (container == null) {
             return;
         }
@@ -79,7 +104,7 @@ export class HomeUi {
         if (this.toSignRefreshInFlight) {
             return;
         }
-        const container = document.getElementById('to-sign-list');
+        const container = document.getElementById('es-id-to-sign-list');
         if (container == null) {
             return;
         }
@@ -87,7 +112,7 @@ export class HomeUi {
         const previousState = this.knownToSignListState ?? this.emptyToSignListState();
         this.toSignRefreshInFlight = true;
         try {
-            const bootstrap = await this.fetchJson(this.buildBootstrapUrl());
+            const bootstrap = await this.loadHomeFragment();
             this.bootstrap = bootstrap;
             const signBooks = this.bootstrap?.toSignSignBooks || [];
             const currentState = this.collectToSignListState(signBooks);
@@ -111,12 +136,7 @@ export class HomeUi {
                     )
                 };
             }
-            this.renderHomeSignBookList(
-                'to-sign-list',
-                signBooks,
-                'Aucun document à signer pour le moment',
-                this.highlightedToSignItems
-            );
+            this.renderHomeLists(this.highlightedToSignItems);
             this.knownToSignListState = currentState;
             await this.refreshToSignCountersFromServer();
         } catch (error) {
@@ -236,7 +256,12 @@ export class HomeUi {
 
     async refreshToSignCountersFromServer() {
         try {
-            const uiData = await this.fetchJson('/ws-secure/ui/ui-data');
+            const response = await fetch('/ws-secure/ui/ui-data', {
+                credentials: 'same-origin',
+                headers: {Accept: 'application/json'}
+            });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const uiData = await response.json();
             const nbToSign = uiData?.counters?.nbToSign;
             if (nbToSign == null) {
                 return null;
@@ -252,209 +277,77 @@ export class HomeUi {
 
     updateToSignBadges(nbToSign) {
         const count = Number(nbToSign) || 0;
-        ['home-badge-to-sign', 'navbar-badge-to-sign'].forEach(badgeId => {
+        ['es-id-home-badge-to-sign', 'es-id-navbar-badge-to-sign'].forEach(badgeId => {
             const badge = document.getElementById(badgeId);
             if (badge == null) {
                 return;
             }
             badge.textContent = String(count);
-            badge.classList.toggle('d-none', count === 0);
+            if (badgeId === 'es-id-navbar-badge-to-sign') {
+                badge.classList.toggle('d-none', count === 0);
+            }
         });
     }
 
     async loadBootstrap() {
         try {
-            return await this.fetchJson(this.buildBootstrapUrl());
+            return await this.loadHomeFragment();
         } catch (error) {
             console.debug('Unable to load home bootstrap', error);
             return {
                 startFormId: null,
                 startWorkflowId: null,
                 warningReadUrl: '/ws-secure/ui/warnings/read',
-                searchUrl: '/user/search',
-                searchTitlesUrl: '/user/search-titles',
                 toSignSignBooks: [],
                 pendingSignBooks: []
             };
         }
     }
 
-    renderHomeLists() {
-        this.renderHomeSignBookList('to-sign-list', this.bootstrap?.toSignSignBooks || [], 'Aucun document à signer pour le moment');
-        this.renderHomeSignBookList('pending-list', this.bootstrap?.pendingSignBooks || [], 'Aucun document à signer pour le moment');
-    }
-
-    renderHomeSignBookList(containerId, signBooks, emptyMessage, newItems = null) {
-        const container = document.getElementById(containerId);
-        if (container == null) {
-            return;
-        }
-
-        if (!Array.isArray(signBooks) || signBooks.length === 0) {
-            container.innerHTML = '<div class="alert alert-secondary text-center w-100 mb-0">' + this.escapeHtml(emptyMessage) + '</div>';
-            return;
-        }
-
-        const highlightItems = containerId === 'to-sign-list' ? newItems : null;
-        const rows = signBooks.map(signBook => this.renderHomeSignBookRows(containerId, signBook, highlightItems)).join('');
-        container.innerHTML = `
-            <div class="div-scrollable scrollbar-style rounded-3" style="max-height: 400px; overflow-x: hidden;">
-                <div class="d-flex col-12 mb-2">
-                    <table class="table table-sm table-hover table-light mb-0">
-                        <thead class="table-secondary">
-                            <tr>
-                                <th style="width: 80px;"></th>
-                                <th class="text-break d-none d-md-table-cell" style="width: 40px;"></th>
-                                <th class="col-nom" style="font-size: clamp(0.75rem, 1.2vw, 0.875rem);">Nom</th>
-                                <th class="d-none d-xxl-table-cell" style="font-size: clamp(0.75rem, 1.2vw, 0.875rem);">Type</th>
-                                <th style="font-size: clamp(0.75rem, 1.2vw, 0.875rem);">Émis le</th>
-                            </tr>
-                        </thead>
-                        <tbody>${rows}</tbody>
-                    </table>
-                </div>
-            </div>
-        `;
-
-        this.bindRenderedHomeRows(container);
-    }
-
-    renderHomeSignBookRows(containerId, signBook, newItems = null) {
-        if (signBook == null || !Array.isArray(signBook.signRequests) || signBook.signRequests.length === 0) {
-            return '';
-        }
-
-        const signRequestCount = Number(signBook.signRequestCount || signBook.signRequests.length || 0);
-        const multiple = signRequestCount > 1;
-        const hasNestedRows = signBook.signRequests.length > 1;
-        const rowId = containerId + '-row_' + signBook.id;
-        const dropdownId = 'commentButton-' + signBook.id;
-        const unreadClass = signBook.viewedByCurrentUser ? '' : 'fw-bold';
-        const description = signBook.description || '';
-        const subject = signBook.subject || '';
-        const workflowName = signBook.workflowName || '';
-        const createDateLabel = signBook.createDateLabel || '';
-        const listTitle = signBook.listTitle || subject;
-        const isNewRow = this.isNewToSignSignBookRow(signBook, newItems);
-        const highlightClass = isNewRow ? ' home-to-sign-row-new' : '';
-
-        return `
-            <tr title="${this.escapeHtml(description)}"
-                data-es-sign-book-id="${signBook.id}"
-                data-href="/user/signrequests/${encodeURIComponent(signBook.primarySignRequestId)}"
-                class="${hasNestedRows ? '' : 'clickable-row'}${highlightClass}"
-                ${hasNestedRows ? 'data-bs-toggle="collapse" data-bs-target="#' + this.escapeHtml(rowId) + '"' : ''}
-                style="font-size: clamp(0.75rem, 1.2vw, 0.875rem);">
-                <td>
-                    <div class="d-flex flex-row align-items-center justify-content-between gap-1">
-                        ${signBook.viewedByCurrentUser
-                            ? '<i class="fi fi-rr-circle text-transparent" title="Le document a été lu jusqu\'à la dernière page"></i>'
-                            : '<i class="fi fi-rr-low-vision" title="Le document n\'a pas été lu jusqu\'à la dernière page"></i>'}
-                        ${signBook.hasAttachments
-                            ? '<i class="fi fi-rr-clip" title="La demande contient des pièces jointes"></i>'
-                            : '<i class="fi fi-rr-clip text-transparent"></i>'}
-                        ${this.renderPostitButton(signBook, dropdownId)}
-                        ${this.renderPostitDropdown(signBook, dropdownId)}
-                    </div>
-                </td>
-                <td class="text-break d-none d-md-table-cell">
-                    <i class="${multiple ? 'fi fi-rr-folder-open' : 'fi fi-rr-file'}" style="font-size: clamp(0.75rem, 1.2vw, 0.875rem);"></i>
-                </td>
-                <td class="text-break ${unreadClass}" style="font-size: clamp(0.75rem, 1.2vw, 0.875rem); min-width: 200px; overflow: hidden; text-overflow: ellipsis;">
-                    ${multiple
-                        ? '<span>' + this.escapeHtml(listTitle) + (hasNestedRows ? ' <i class="fi fi-rr-angle-small-down"></i>' : '') + '</span>'
-                        : '<span>' + this.escapeHtml(subject) + '</span>'}
-                </td>
-                <td class="text-break d-none d-xxl-table-cell ${unreadClass}" style="font-size: clamp(0.75rem, 1.2vw, 0.875rem); max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${this.escapeHtml(workflowName)}</td>
-                <td class="text-break text-nowrap ${unreadClass}" style="font-size: clamp(0.75rem, 1.2vw, 0.875rem); min-width: 120px;">${this.escapeHtml(createDateLabel)}</td>
-            </tr>
-            ${hasNestedRows ? this.renderHomeSecondaryRow(signBook, rowId, description, newItems) : ''}
-        `;
-    }
-
-    renderHomeSecondaryRow(signBook, rowId, description, newItems = null) {
-        const nestedRows = signBook.signRequests.map(signRequest => {
-            const highlightClass = this.isNewToSignSignRequestRow(signRequest, newItems) ? ' home-to-sign-row-new' : '';
-            return `
-            <tr class="clickable-row${highlightClass}" data-es-sign-request-id="${signRequest.id}" data-href="/user/signrequests/${encodeURIComponent(signRequest.id)}" style="font-size: clamp(0.75rem, 1.2vw, 0.875rem);">
-                <td style="width: 40px;">
-                    <i class="fi fi-rr-file" style="font-size: clamp(0.75rem, 1.2vw, 0.875rem);"></i>
-                </td>
-                <td style="max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${this.escapeHtml(signRequest.title || '')}</td>
-                <td style="width: 100px;">
-                    ${this.renderStatusBadge(signRequest.status)}
-                </td>
-            </tr>
-        `;
-        }).join('');
-
-        return `
-            <tr title="${this.escapeHtml(description)}">
-                <td colspan="6" class="p-0 border-0">
-                    <div class="collapse" id="${this.escapeHtml(rowId)}">
-                        <table class="table table-sm table-hover mb-0">
-                            ${nestedRows}
-                        </table>
-                    </div>
-                </td>
-            </tr>
-        `;
-    }
-
-    renderPostitButton(signBook, dropdownId) {
-        const postits = Array.isArray(signBook.postits) ? signBook.postits : [];
-        const badgeCount = postits.length;
-        if (badgeCount === 0) {
-            return '<button type="button" class="badge bg-postit border-0 opacity-0">0</button>';
-        }
-        return `
-            <button type="button"
-                    title="Afficher les postits"
-                    class="badge bg-postit border-0 home-postit-toggle"
-                    id="${this.escapeHtml(dropdownId)}"
-                    data-bs-toggle="dropdown"
-                    data-es-stop-propagation="true">${badgeCount}</button>
-        `;
-    }
-
-    renderPostitDropdown(signBook, dropdownId) {
-        const entries = [];
-        const description = (signBook.description || '').trim();
-        if (description !== '') {
-            entries.push(`
-                <li class="dropdown-item" data-es-stop-propagation="true">
-                    <pre class="me-1 mb-0" style="font-size: clamp(0.7rem, 1vw, 0.8rem);">${this.escapeHtml(description)}</pre>
-                </li>
-            `);
-        }
-
-        (Array.isArray(signBook.postits) ? signBook.postits : []).forEach(postit => {
-            if (postit == null) {
-                return;
-            }
-            const label = ((postit.author || '').trim() !== '' ? (postit.author + ' : ') : '') + (postit.text || '');
-            entries.push(`
-                <li class="dropdown-item" data-es-stop-propagation="true">
-                    <pre class="me-1 mb-0" style="font-size: clamp(0.7rem, 1vw, 0.8rem);">${this.escapeHtml(label)}</pre>
-                </li>
-            `);
+    loadHomeFragment() {
+        const target = document.getElementById('es-id-to-sign-list');
+        target.esHomeUi = this;
+        return new Promise((resolve, reject) => {
+            target.esHomeRequest = {resolve, reject};
+            const load = () => htmx.trigger(target, 'es-home-refresh');
+            // HTMX 4 may still be waiting to initialize the page during bootstrap.
+            if (target.hasAttribute('data-htmx-powered')) load();
+            else target.addEventListener('htmx:after:init', load, {once: true});
         });
-
-        return `<ul class="dropdown-menu striped-list" aria-labelledby="${this.escapeHtml(dropdownId)}" data-es-stop-propagation="true">${entries.join('')}</ul>`;
     }
 
-    renderStatusBadge(status) {
-        if (status === 'pending') {
-            return '<span class="badge rounded-pill badge-status text-warning-emphasis" style="background-color: var(--bs-warning-border-subtle); font-size: clamp(0.65rem, 1vw, 0.75rem);"><i class="fi fi-rr-pending"></i> À signer</span>';
+    renderHomeLists(newItems = null) {
+        const container = document.getElementById('es-id-to-sign-list');
+        if (container == null || this.documentsFragment == null) return;
+        const displayMode = this.getHomeListDisplayMode();
+        const showCircuitColumn = displayMode === 'fullscreen';
+        container.querySelector('[data-home-list-display-mode]').dataset.homeListDisplayMode = displayMode;
+        for (const cell of container.querySelectorAll('[data-home-circuit-column]')) {
+            cell.classList.toggle('d-lg-table-cell', showCircuitColumn);
         }
-        if (status === 'refused') {
-            return '<span class="badge rounded-pill badge-status text-danger-emphasis" style="background-color: var(--bs-danger-border-subtle); font-size: clamp(0.65rem, 1vw, 0.75rem);"><i class="fi fi-rr-cross-circle"></i> Refusé</span>';
+        for (const signBook of this.bootstrap?.toSignSignBooks || []) {
+            container.querySelector(`[data-es-sign-book-id="${signBook.id}"]`)
+                ?.classList.toggle('home-to-sign-row-new', this.isNewToSignSignBookRow(signBook, newItems));
+            for (const signRequest of signBook.signRequests || []) {
+                container.querySelector(`[data-es-sign-request-id="${signRequest.id}"]`)
+                    ?.classList.toggle('home-to-sign-row-new', this.isNewToSignSignRequestRow(signRequest, newItems));
+            }
         }
-        return '<span class="badge rounded-pill badge-status text-success-emphasis" style="background-color: var(--bs-success-border-subtle); font-size: clamp(0.65rem, 1vw, 0.75rem);"><i class="fi fi-rr-flag"></i> Terminé</span>';
+        this.bindRenderedHomeRows(container);
+        this.applyDocumentFilters();
+    }
+
+    getHomeListDisplayMode() {
+        const documentsColumn = document.getElementById('es-id-documents-column');
+        const favoritesColumn = document.getElementById('es-id-favorites-column');
+        if (favoritesColumn == null || favoritesColumn.classList.contains('d-none')) {
+            return 'fullscreen';
+        }
+        return documentsColumn?.classList.contains('col-lg-7') ? 'compact' : 'expanded';
     }
 
     bindRenderedHomeRows(container) {
-        container.querySelectorAll('.clickable-row').forEach(row => {
+        container.querySelectorAll('.es-clickable-row').forEach(row => {
             row.addEventListener('click', event => this.handleClickableRow(event));
         });
         container.querySelectorAll('[data-es-stop-propagation="true"]').forEach(element => {
@@ -474,6 +367,7 @@ export class HomeUi {
         if (url == null || url === '') {
             return;
         }
+        if (event.target.closest('a, button, input, select, textarea') != null) return;
         if (event.ctrlKey || event.metaKey) {
             window.open(url, '_blank');
             return;
@@ -481,49 +375,16 @@ export class HomeUi {
         window.location = url;
     }
 
-    escapeHtml(value) {
-        return String(value ?? '')
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-            .replace(/'/g, '&#39;');
-    }
-
-    buildBootstrapUrl() {
-        const url = new URL(this.bootstrapUrl, window.location.origin);
-        const currentUrl = new URL(window.location.href);
-        const formId = currentUrl.searchParams.get('formId');
-        const workflowId = currentUrl.searchParams.get('workflowId');
-        if (formId != null && formId !== '') {
-            url.searchParams.set('formId', formId);
-        }
-        if (workflowId != null && workflowId !== '') {
-            url.searchParams.set('workflowId', workflowId);
-        }
-        return url.toString();
-    }
-
-    async fetchJson(url, options = {}) {
-        const response = await fetch(url, {
-            credentials: 'same-origin',
-            headers: {
-                'Accept': 'application/json',
-                ...(options.headers || {})
-            },
-            ...options
-        });
-        if (!response.ok) {
-            throw new Error('HTTP ' + response.status + ' for ' + url);
-        }
-        return response.json();
-    }
 
     confirm(message, onConfirm) {
-        if (window.bootbox?.confirm) {
-            bootbox.confirm(message, result => {
-                if (result) {
-                    onConfirm();
+        if (window.esupDialog?.confirm) {
+            esupDialog.confirm({
+                dialogType: 'delete',
+                message,
+                callback: result => {
+                    if (result) {
+                        onConfirm();
+                    }
                 }
             });
             return;
@@ -534,8 +395,8 @@ export class HomeUi {
     }
 
     showAlert(message) {
-        if (window.bootbox?.alert) {
-            bootbox.alert(message);
+        if (window.esupDialog?.alert) {
+            esupDialog.alert({dialogType: 'warning', message});
         } else {
             window.alert(message);
         }
@@ -546,29 +407,9 @@ export class HomeUi {
             form.addEventListener('submit', event => {
                 event.preventDefault();
                 this.confirm(
-                    'Pour enlever le favori, utiliser le bouton + <br>Sinon, confirmez-vous la suppression définitive de ce circuit ?',
+                    globalThis.esupMessage('home.workflow.deleteConfirm'),
                     () => form.submit()
                 );
-            });
-        });
-    }
-
-    initFavoriteTriggers() {
-        document.querySelectorAll('.workflow-favorite-trigger').forEach(trigger => {
-            trigger.addEventListener('click', event => {
-                event.preventDefault();
-                event.stopPropagation();
-                const workflowId = trigger.dataset.esWorkflowId;
-                document.querySelector('.toggle-workflow-start[data-es-item-id="' + workflowId + '"]')?.click();
-            });
-        });
-
-        document.querySelectorAll('.form-favorite-trigger').forEach(trigger => {
-            trigger.addEventListener('click', event => {
-                event.preventDefault();
-                event.stopPropagation();
-                const formId = trigger.dataset.esFormId;
-                document.querySelector('.toggle-form-start[data-es-item-id="' + formId + '"]')?.click();
             });
         });
     }
@@ -598,9 +439,10 @@ export class HomeUi {
         }
         try {
             const response = await fetch('/user/toggle-favorite-' + type + '/' + encodeURIComponent(id), {
-                method: 'GET',
+                method: 'POST',
                 credentials: 'same-origin',
                 headers: {
+                    [document.querySelector('meta[name="_csrf_header"]').content]: document.querySelector('meta[name="_csrf"]').content,
                     'X-Requested-With': 'XMLHttpRequest',
                     'Accept': 'application/json'
                 }
@@ -611,16 +453,25 @@ export class HomeUi {
             }
 
             const isFavorite = await response.json();
-            const icon = button.querySelector('i');
+            const icon = button.querySelector('.es-favorite-icon .fi');
+            button.setAttribute('aria-pressed', String(Boolean(isFavorite)));
             if (icon != null) {
-                icon.classList.toggle('text-warning', Boolean(isFavorite));
-                icon.classList.toggle('text-secondary', !Boolean(isFavorite));
+                if(isFavorite) {
+                    icon.classList.remove('fi-rr-star');
+                    icon.classList.add('fi-sr-star');
+                    icon.classList.remove('text-secondary');
+                    icon.classList.add('text-warning');
+                } else {
+                    icon.classList.remove('fi-sr-star');
+                    icon.classList.add('fi-rr-star');
+                    icon.classList.remove('text-warning');
+                    icon.classList.add('text-secondary');
+                }
             }
-            button.title = isFavorite ? 'Supprimer des favoris' : 'Ajouter aux favoris';
             this.syncFavoriteItem(type, id, Boolean(isFavorite));
             this.syncFavoriteEmptyState(type);
         } catch (error) {
-            console.error('Erreur lors de la mise en favori :', error);
+            console.error('Unable to toggle favorite', error);
         }
     }
 
@@ -629,15 +480,15 @@ export class HomeUi {
             this.getFavoriteWorkflowContainer(id)?.classList.toggle('d-none', !isFavorite);
             return;
         }
-        const favoriteLink = document.querySelector('#myFavoritesForms [data-es-form-id="' + id + '"]');
-        const target = favoriteLink?.closest('.form-button') || favoriteLink;
+        const favoriteLink = document.querySelector('#es-id-my-favorites-forms [data-es-form-id="' + id + '"]');
+        const target = favoriteLink?.closest('.es-form-button') || favoriteLink;
         target?.classList.toggle('d-none', !isFavorite);
     }
 
     syncFavoriteEmptyState(type) {
         if (type === 'workflow') {
-            const emptyState = document.getElementById('noFavoritesWorkflows');
-            const favoritesRoot = document.getElementById('myFavoritesWorkflows');
+            const emptyState = document.getElementById('es-id-no-favorites-workflows');
+            const favoritesRoot = document.getElementById('es-id-my-favorites-workflows');
             const visibleItems = favoritesRoot == null
                 ? []
                 : Array.from(favoritesRoot.querySelectorAll('[id^="btn-workflow-"]'))
@@ -645,14 +496,14 @@ export class HomeUi {
             emptyState?.classList.toggle('d-none', visibleItems.length > 0);
             return;
         }
-        const emptyState = document.getElementById('noFavoritesForms');
-        const visibleItems = Array.from(document.querySelectorAll('#myFavoritesForms [data-es-form-id]'))
+        const emptyState = document.getElementById('es-id-no-favorites-forms');
+        const visibleItems = Array.from(document.querySelectorAll('#es-id-my-favorites-forms > [id^="btn-form-"]'))
             .filter(element => !element.classList.contains('d-none'));
         emptyState?.classList.toggle('d-none', visibleItems.length > 0);
     }
 
     getFavoriteWorkflowContainer(id) {
-        const favoritesRoot = document.getElementById('myFavoritesWorkflows');
+        const favoritesRoot = document.getElementById('es-id-my-favorites-workflows');
         if (favoritesRoot == null) {
             return null;
         }
@@ -663,15 +514,15 @@ export class HomeUi {
     }
 
     initWarningModals() {
-        const oldSignRequests = $('#oldSignRequests');
-        if (oldSignRequests.length) {
-            oldSignRequests.modal('show');
-            document.getElementById('warningReaded')?.addEventListener('click', () => void this.markWarningsRead());
+        const oldSignRequests = document.getElementById('es-id-old-sign-requests');
+        if (oldSignRequests != null) {
+            bootstrap.Modal.getOrCreateInstance(oldSignRequests).show();
+            document.getElementById('es-id-warning-readed')?.addEventListener('click', () => void this.markWarningsRead());
         }
 
-        const recipientNotPresentSignRequests = $('#recipientNotPresentSignRequests');
-        if (recipientNotPresentSignRequests.length) {
-            recipientNotPresentSignRequests.modal('show');
+        const recipientNotPresentSignRequests = document.getElementById('recipientNotPresentSignRequests');
+        if (recipientNotPresentSignRequests != null) {
+            bootstrap.Modal.getOrCreateInstance(recipientNotPresentSignRequests).show();
         }
     }
 
@@ -679,7 +530,7 @@ export class HomeUi {
         try {
             const csrfToken = document.querySelector('meta[name="_csrf"]')?.getAttribute('content');
             const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.getAttribute('content');
-            await fetch(this.bootstrap?.warningReadUrl || '/ws-secure/ui/warnings/read', {
+            const response = await fetch(this.bootstrap?.warningReadUrl || '/ws-secure/ui/warnings/read', {
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: {
@@ -687,14 +538,26 @@ export class HomeUi {
                     ...(csrfToken && csrfHeader ? {[csrfHeader]: csrfToken} : {})
                 }
             });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
         } catch (error) {
             console.debug('Unable to mark warnings as read', error);
         }
     }
 
     handleRequestedStart() {
-        const startFormId = this.bootstrap?.startFormId;
-        const startWorkflowId = this.bootstrap?.startWorkflowId;
+        const currentUrl = new URL(window.location.href);
+        const requestedFormId = currentUrl.searchParams.get('formId');
+        const requestedWorkflowId = currentUrl.searchParams.get('workflowId');
+        const startFormId = requestedFormId === String(this.bootstrap?.startFormId)
+            ? this.bootstrap.startFormId : null;
+        const startWorkflowId = requestedWorkflowId === String(this.bootstrap?.startWorkflowId)
+            ? this.bootstrap.startWorkflowId : null;
+
+        if (requestedFormId != null || requestedWorkflowId != null) {
+            currentUrl.searchParams.delete('formId');
+            currentUrl.searchParams.delete('workflowId');
+            window.history.replaceState(window.history.state, '', currentUrl);
+        }
 
         if (startFormId != null) {
             const formButton = document.getElementById('form-button-' + startFormId)
@@ -702,7 +565,7 @@ export class HomeUi {
             if (formButton != null) {
                 formButton.click();
             } else {
-                this.showAlert("Ce formulaire n'a pas été trouvé. Vérifier si vous avez bien les droits pour accéder à ce formulaire");
+                this.showAlert(globalThis.esupMessage('home.start.formNotFound'));
             }
         }
 
@@ -712,48 +575,204 @@ export class HomeUi {
             if (workflowButton != null) {
                 workflowButton.click();
             } else {
-                this.showAlert("Ce circuit n'a pas été trouvé. Vérifier si vous avez bien les droits pour accéder à ce circuit");
+                this.showAlert(globalThis.esupMessage('home.start.workflowNotFound'));
             }
         }
     }
 
-    initPendingListToggle() {
-        const toggleBtn = document.getElementById('toggle-pending-list');
-        const pendingContainer = document.getElementById('pending-list');
-        const toggleIcon = document.getElementById('pending-toggle-icon');
-        if (toggleBtn == null || pendingContainer == null || toggleIcon == null) {
+    initDocumentFilters() {
+        const searchInput = document.getElementById('es-id-search-filter');
+        document.querySelectorAll('[data-document-filter]').forEach(button => {
+            button.addEventListener('click', () => {
+                this.activeDocumentFilter = button.dataset.documentFilter || 'to-sign';
+                this.documentPage = 1;
+                document.querySelectorAll('[data-document-filter]').forEach(candidate => {
+                    const isActive = candidate === button;
+                    candidate.classList.toggle('active', isActive);
+                    candidate.setAttribute('aria-selected', String(isActive));
+                });
+                this.applyDocumentFilters();
+            });
+        });
+        searchInput?.addEventListener('input', () => {
+            this.documentPage = 1;
+            this.applyDocumentFilters();
+        });
+        document.getElementById('es-id-documents-previous')?.addEventListener('click', () => {
+            this.changeDocumentPage(-1);
+        });
+        document.getElementById('es-id-documents-next')?.addEventListener('click', () => {
+            this.changeDocumentPage(1);
+        });
+        this.applyDocumentFilters();
+    }
+
+    initDocumentPageSizing() {
+        const panel = document.getElementById('es-id-to-sign-div');
+        if (panel == null) return;
+        const refresh = () => {
+            if (this.documentPageResizeFrame != null) {
+                window.cancelAnimationFrame(this.documentPageResizeFrame);
+            }
+            this.documentPageResizeFrame = window.requestAnimationFrame(() => {
+                this.documentPageResizeFrame = null;
+                this.applyDocumentFilters();
+            });
+        };
+        this.documentPageResizeObserver = new ResizeObserver(refresh);
+        this.documentPageResizeObserver.observe(panel);
+        window.addEventListener('resize', refresh);
+        document.fonts?.ready.then(refresh);
+    }
+
+    getDocumentPages(rows, matchesFilter) {
+        const matchingRows = rows.filter(row => row.dataset.documentRow === 'primary' && matchesFilter(row));
+        const panel = document.getElementById('es-id-to-sign-div');
+        const body = document.getElementById('es-id-documents-table-body');
+        const wrapper = document.getElementById('es-id-documents-table-wrapper');
+        let availableHeight = 5;
+        let rowHeights = matchingRows.map(() => 1);
+        if (matchingRows.length > 0 && panel != null && body != null
+            && body.previousElementSibling != null && wrapper != null) {
+            wrapper.classList.toggle('d-none', false);
+            rows.forEach(row => row.classList.toggle('d-none', true));
+            // Exclude document content when measuring the panel's available height.
+            const panelBottom = panel.getBoundingClientRect().bottom;
+            matchingRows.forEach(row => row.classList.toggle('d-none', false));
+            const panelStyle = window.getComputedStyle(panel);
+            const tableContainer = document.getElementById('es-id-home-documents-table-container');
+            let tableSpacing = 0;
+            if (tableContainer != null) {
+                const visibleColumnCount = Array.from(tableContainer.querySelectorAll('thead th'))
+                    .filter(cell => window.getComputedStyle(cell).display !== 'none').length;
+                for (const cell of tableContainer.querySelectorAll('[data-home-secondary-cell]')) {
+                    cell.colSpan = visibleColumnCount;
+                }
+                tableSpacing = parseFloat(window.getComputedStyle(tableContainer).marginBottom);
+            }
+            availableHeight = panelBottom - body.previousElementSibling.getBoundingClientRect().bottom
+                - parseFloat(panelStyle.paddingBottom) - parseFloat(panelStyle.borderBottomWidth) - tableSpacing;
+            rowHeights = matchingRows.map(row => row.getBoundingClientRect().height);
+        }
+        const pages = [[]];
+        let usedHeight = 0;
+        matchingRows.forEach((row, index) => {
+            let page = pages[pages.length - 1];
+            if (page.length > 0 && usedHeight + rowHeights[index] > availableHeight) {
+                page = [];
+                pages.push(page);
+                usedHeight = 0;
+            }
+            page.push(row);
+            usedHeight += rowHeights[index];
+        });
+        return pages;
+    }
+
+    changeDocumentPage(offset) {
+        this.documentPage += offset;
+        this.applyDocumentFilters();
+        this.documentPageAnimation?.cancel();
+        const tableBody = document.getElementById('es-id-documents-table-body');
+        if (tableBody != null && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            this.documentPageAnimation = tableBody.animate([
+                {transform: 'translateX(-8px)', opacity: 0.6},
+                {transform: 'translateX(0)', opacity: 1}
+            ], {duration: 150, easing: 'ease-out'});
+        }
+    }
+
+    applyDocumentFilters() {
+        const container = document.getElementById('es-id-to-sign-list');
+        if (container == null) {
             return;
         }
 
-        const applyState = collapsed => {
-            pendingContainer.style.display = collapsed ? 'none' : 'block';
-            toggleIcon.className = collapsed ? 'fi fi-rr-angle-down' : 'fi fi-rr-angle-up';
-        };
-
-        const isCollapsed = localStorage.getItem('pendingListCollapsed') === 'true';
-        applyState(isCollapsed);
-
-        toggleBtn.addEventListener('click', () => {
-            const newState = !(localStorage.getItem('pendingListCollapsed') === 'true');
-            localStorage.setItem('pendingListCollapsed', String(newState));
-            applyState(newState);
+        const searchTerm = this.normalizeSearchText(document.getElementById('es-id-search-filter')?.value || '');
+        const rows = Array.from(container.querySelectorAll('tr[data-document-row]'));
+        const uniqueRows = new Set();
+        const signBookIds = new Set();
+        rows.forEach(row => {
+            if (row.dataset.documentRow !== 'primary') {
+                return;
+            }
+            const signBookId = row.dataset.esSignBookId;
+            if (signBookId == null || !signBookIds.has(signBookId)) {
+                uniqueRows.add(row);
+                if (signBookId != null) {
+                    signBookIds.add(signBookId);
+                }
+            }
         });
+        const allBadge = document.getElementById('es-id-home-badge-all');
+        if (allBadge != null) {
+            allBadge.textContent = String(uniqueRows.size);
+        }
+        const matchesFilter = row => ((this.activeDocumentFilter === 'all' && uniqueRows.has(row))
+            || row.dataset.status === this.activeDocumentFilter)
+            && this.normalizeSearchText(row.dataset.documentName || '').includes(searchTerm);
+        const visibleDocuments = rows.filter(row => row.dataset.documentRow === 'primary' && matchesFilter(row)).length;
+        const pages = this.getDocumentPages(rows, matchesFilter);
+        const pageCount = pages.length;
+        this.documentPage = Math.min(Math.max(1, this.documentPage || 1), pageCount);
+        const pageRows = new Set(pages[this.documentPage - 1]);
+        let isVisible = false;
+        rows.forEach(row => {
+            if (row.dataset.documentRow === 'primary') {
+                isVisible = pageRows.has(row);
+            }
+            row.classList.toggle('d-none', !isVisible);
+        });
+        const pagination = document.getElementById('es-id-documents-pagination');
+        pagination?.classList.toggle('d-none', pageCount === 1);
+        const previous = document.getElementById('es-id-documents-previous');
+        const next = document.getElementById('es-id-documents-next');
+        const page = document.getElementById('es-id-documents-page');
+        if (previous != null && next != null && page != null) {
+            previous.disabled = this.documentPage === 1;
+            next.disabled = this.documentPage === pageCount;
+            page.textContent = `${this.documentPage} / ${pageCount}`;
+        }
+
+        const emptyState = document.getElementById('es-id-documents-empty-state');
+        const tableWrapper = document.getElementById('es-id-documents-table-wrapper');
+        tableWrapper?.classList.toggle('d-none', visibleDocuments === 0);
+        if (emptyState != null) {
+            emptyState.classList.toggle('d-none', visibleDocuments !== 0);
+            if (visibleDocuments === 0) {
+                emptyState.textContent = searchTerm !== ''
+                    ? globalThis.esupMessage('home.documents.empty.search')
+                    : this.activeDocumentFilter === 'to-sign'
+                        ? globalThis.esupMessage('home.documents.empty.toSign')
+                        : this.activeDocumentFilter === 'sent'
+                            ? globalThis.esupMessage('home.documents.empty.sent')
+                            : globalThis.esupMessage('home.documents.empty.all');
+            }
+        }
     }
 
-    initToSignToggle() {
-        const toggleSizeBtn = document.getElementById('toggleSizeBtn');
-        const favoritesToggleBtn = document.getElementById('favoritesSidebarToggle');
-        const documentsColumn = document.getElementById('documentsColumn');
-        const favoritesColumn = document.getElementById('favoritesColumn');
-        const toggleLabel = document.getElementById('favoritesSidebarToggleLabel');
-        const favoritesToggleIcon = document.getElementById('favoritesSidebarToggleIcon');
-        const toggleSizeIcon = document.getElementById('toggleIcon');
+    normalizeSearchText(value) {
+        return String(value)
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLocaleLowerCase('fr');
+    }
+
+    initFavoritesSidebarToggle() {
+        const toggleSizeBtn = document.getElementById('es-id-toggle-size-btn');
+        const favoritesToggleBtn = document.getElementById('es-id-favorites-sidebar-toggle');
+        const documentsColumn = document.getElementById('es-id-documents-column');
+        const favoritesColumn = document.getElementById('es-id-favorites-column');
+        const toggleLabel = document.getElementById('es-id-favorites-sidebar-toggle-label');
+        const favoritesToggleIcon = document.getElementById('es-id-favorites-sidebar-toggle-icon');
+        const toggleSizeIcon = document.getElementById('es-id-toggle-icon');
         if (toggleSizeBtn == null || documentsColumn == null) {
             return;
         }
         if (favoritesColumn == null) {
+            toggleSizeBtn.removeAttribute('aria-controls');
             toggleSizeBtn.disabled = true;
-            toggleSizeBtn.title = toggleSizeBtn.dataset.unavailableLabel || '';
+            toggleSizeBtn.title = globalThis.esupMessage('home.favorites.unavailable');
             return;
         }
 
@@ -779,20 +798,24 @@ export class HomeUi {
             toggleSizeBtn.disabled = isCollapsed;
             toggleSizeBtn.setAttribute('aria-pressed', String(isBalanced));
             favoritesToggleBtn?.setAttribute('aria-expanded', String(!isCollapsed));
-            if (toggleLabel != null && favoritesToggleBtn != null) {
+            if (toggleLabel != null) {
                 toggleLabel.textContent = isCollapsed
-                    ? favoritesToggleBtn.dataset.showLabel
-                    : favoritesToggleBtn.dataset.hideLabel;
+                    ? globalThis.esupMessage('home.favorites.show')
+                    : globalThis.esupMessage('home.favorites.hide');
             }
             if (favoritesToggleIcon != null) {
                 favoritesToggleIcon.className = isCollapsed ? 'fi fi-rr-angle-small-left' : 'fi fi-rr-angle-small-right';
             }
             if (toggleSizeIcon != null) {
-                toggleSizeIcon.className = isBalanced ? 'fi fi-rr-compress' : 'fi fi-rr-expand';
+                toggleSizeIcon.className = isBalanced ? 'fi fi-rr-expand-arrows-alt' : 'fi fi-rr-compress-alt';
             }
             toggleSizeBtn.title = isBalanced
-                ? toggleSizeBtn.dataset.compactLabel
-                : toggleSizeBtn.dataset.expandedLabel;
+                ? globalThis.esupMessage('home.columns.compact')
+                : globalThis.esupMessage('home.columns.expanded');
+
+            if (this.bootstrap != null) {
+                this.renderHomeLists(this.highlightedToSignItems);
+            }
         };
 
         let storedCollapsedState = null;
@@ -830,209 +853,34 @@ export class HomeUi {
     }
 
     initMegaSearch() {
-        const selectEl = document.getElementById('mega-search');
-        if (selectEl == null || typeof SlimSelect === 'undefined') {
-            return;
-        }
-
-        const csrfToken = document.querySelector('meta[name="_csrf"]')?.getAttribute('content');
-        const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.getAttribute('content');
-        const select = $('#mega-search');
-        const megaResult = $('#mega-result');
-        const megaBody = $('#mega-result-body');
-        const initialOptions = Array.from(selectEl.options).map(option => ({
-            text: option.text,
-            value: option.value,
-            html: option.dataset.html || option.text,
-            selected: option.selected || false,
-            disabled: option.disabled || false,
-        }));
-        let addedOptions = [];
-        let fetchedOptions = [];
-        let savedOptions = [];
-        const placeholderText = select.attr('es-search-text');
-        const searchUrl = this.bootstrap?.searchUrl || '/user/search';
-        const searchTitlesUrl = this.bootstrap?.searchTitlesUrl || '/user/search-titles';
-
-        const observer = new MutationObserver(mutations => {
-            for (const mutation of mutations) {
-                if (mutation.type === 'attributes' && mutation.attributeName === 'data-id') {
-                    const id = selectEl.getAttribute('data-id');
-                    const element = $('div[data-id="' + id + '"]');
-                    const list = element.find('.ss-list');
-                    list.addClass('border border-secondary-subtl rounded-2');
-                    list.css('max-height', '170px');
-                    element.css('min-height', '80%');
-                    if (element.length) {
-                        element.append(megaResult);
-                    }
-                }
-            }
-        });
-        observer.observe(selectEl, {attributes: true});
-
-        const buildSearchInfoMessage = message => {
-            megaBody.html('<div class="alert alert-secondary">' + message + '</div>');
-        };
-
-        const renderSearchResults = datas => {
-            if (!Array.isArray(datas) || datas.length === 0) {
-                buildSearchInfoMessage('Aucun résultat');
-                return;
-            }
-
-            const rows = datas.map(item => {
-                const d = item.date ? new Date(item.date) : null;
-                const pad = number => String(number).padStart(2, '0');
-                const dateLabel = d != null && !Number.isNaN(d.getTime())
-                    ? pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes())
-                    : '';
-                return `
-                    <a href="${item.url}" class="list-group-item list-group-item-action d-flex flex-row justify-content-between align-items-center gap-5">
-                        <i class="${item.icon}" style="width: 50px;"></i><div style="width: 100%;">${item.title}</div><div style="width: 300px;">${dateLabel}</div><div style="width: 300px;">${item.status || ''}</div><div style="width: 300px;">${item.tags || ''}</div>
-                    </a>
-                `;
-            }).join('');
-
-            megaBody.html('<div class="list-group list-group-flush">' + rows + '</div>');
-        };
-
-        this.slimselect = new SlimSelect({
-            select: '#mega-search',
-            settings: {
-                placeholderText: placeholderText,
-                searchText: 'Aucun résultat',
-                searchingText: 'Recherche en cours',
-                searchPlaceholder: 'Rechercher',
-                searchHighlight: false,
-                hideSelectedOption: true,
-                closeOnSelect: false,
-                allowDeselect: true,
-                maxValuesShown: 40,
-            },
-            events: {
-                beforeOpen: () => {
-                    megaResult.modal('show');
-                    $('.modal-backdrop').each(function () {
-                        $(this).css('opacity', '0.2');
-                        $(this).css('z-index', '1');
-                    });
-                },
-                beforeClose: () => {
-                    const selectedValues = this.slimselect.getSelected();
-                    const allOptions = this.deduplicateOptions([
-                        ...fetchedOptions,
-                        ...addedOptions,
-                        ...initialOptions
-                    ]);
-                    savedOptions = allOptions.filter(option => selectedValues.includes(option.value));
-                    megaResult.modal('hide');
-                },
-                afterChange: newVal => {
-                    if (!Array.isArray(newVal) || newVal.length === 0) {
-                        buildSearchInfoMessage('Sélectionnez des éléments dans la barre de recherche pour obtenir des résultats.');
-                        return Promise.resolve();
-                    }
-
-                    return new Promise((resolve, reject) => {
-                        const headers = {
-                            'Content-Type': 'application/json',
-                            'Accept': 'application/json'
-                        };
-                        if (csrfToken != null && csrfHeader != null) {
-                            headers[csrfHeader] = csrfToken;
-                        }
-
-                        fetch(searchUrl, {
-                            method: 'POST',
-                            credentials: 'same-origin',
-                            headers: headers,
-                            body: JSON.stringify(newVal)
-                        })
-                            .then(response => {
-                                if (!response.ok) {
-                                    throw new Error('HTTP ' + response.status);
-                                }
-                                return response.json();
-                            })
-                            .then(data => {
-                                renderSearchResults(data);
-                                resolve();
-                            })
-                            .catch(error => {
-                                buildSearchInfoMessage('Erreur de recherche');
-                                reject(error);
-                            });
-                    });
-                },
-                addable: value => {
-                    const existing = this.deduplicateOptions([...fetchedOptions, ...addedOptions]).find(option => option.value === value);
-                    if (existing != null) {
-                        return existing;
-                    }
-                    const newOption = {
-                        text: value,
-                        value: value,
-                        html: '<i class="fi fi-rr-search"></i> ' + value
-                    };
-                    addedOptions.push(newOption);
-                    return newOption;
-                },
-                search: search => {
-                    if (search == null || search === '') {
-                        const availableOptions = this.deduplicateOptions([...initialOptions, ...savedOptions]);
-                        this.slimselect.setData(availableOptions);
-                        this.slimselect.setSelected(this.slimselect.getSelected());
-                        return Promise.resolve(availableOptions);
-                    }
-
-                    return new Promise((resolve, reject) => {
-                        fetch(searchTitlesUrl + '?searchString=' + encodeURIComponent(search), {
-                            method: 'GET',
-                            credentials: 'same-origin',
-                            headers: {
-                                'Accept': 'application/json'
-                            }
-                        })
-                            .then(response => {
-                                if (!response.ok) {
-                                    throw new Error('HTTP ' + response.status);
-                                }
-                                return response.json();
-                            })
-                            .then(json => {
-                                if (!Array.isArray(json) || json.length === 0) {
-                                    reject('Pas de résultat');
-                                    return;
-                                }
-
-                                fetchedOptions = this.deduplicateOptions(json);
-                                savedOptions = this.deduplicateOptions([
-                                    ...fetchedOptions,
-                                    ...addedOptions,
-                                    ...initialOptions
-                                ]);
-                                resolve(fetchedOptions);
-                            })
-                            .catch(() => reject('Erreur de recherche'));
-                    });
-                }
-            }
-        });
-
-        document.querySelectorAll('.ss-search > input').forEach(input => {
-            input.addEventListener('click', event => event.stopPropagation());
-        });
-
-        document.getElementById('reset-mega-search')?.addEventListener('click', () => {
-            this.slimselect.setSelected([]);
-            buildSearchInfoMessage('Sélectionnez des éléments dans la barre de recherche pour obtenir des résultats.');
-        });
-    }
-
-    deduplicateOptions(options) {
-        return (options || []).filter((option, index, array) => {
-            return option?.value != null && array.findIndex(current => current?.value === option.value) === index;
-        });
+        new HomeSearchUi();
     }
 }
+
+document.addEventListener('htmx:config:request', event => {
+    const ctx = event.detail.ctx;
+    if (ctx.sourceElement.id !== 'es-id-to-sign-list') return;
+    ctx.homeUi = ctx.sourceElement.esHomeUi;
+    ctx.homeRequest = ctx.sourceElement.esHomeRequest;
+    const current = new URL(window.location.href);
+    for (const key of ['formId', 'workflowId']) {
+        if (current.searchParams.has(key)) ctx.request.body.set(key, current.searchParams.get(key));
+    }
+});
+document.addEventListener('htmx:after:swap', event => {
+    const ctx = event.detail.ctx;
+    if (!ctx.homeUi || !ctx.response?.raw.ok || ctx.error) return;
+    try {
+        const source = ctx.target.querySelector('[data-home-bootstrap]');
+        if (!source) throw new Error('Invalid home documents fragment');
+        const bootstrap = JSON.parse(source.dataset.homeBootstrap);
+        ctx.homeUi.documentsFragment = source;
+        ctx.homeRequest.resolve(bootstrap);
+    } catch (error) { ctx.error = error; }
+});
+document.addEventListener('htmx:finally:request', event => {
+    const ctx = event.detail.ctx;
+    if (ctx.homeRequest && (!ctx.response?.raw.ok || ctx.error)) {
+        ctx.homeRequest.reject(ctx.error ?? new Error(`HTTP ${ctx.response?.status}`));
+    }
+});

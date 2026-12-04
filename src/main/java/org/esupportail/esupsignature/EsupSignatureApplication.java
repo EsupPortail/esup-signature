@@ -1,10 +1,10 @@
 package org.esupportail.esupsignature;
 
-import jakarta.annotation.Resource;
 import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.SessionTrackingMode;
 import org.esupportail.esupsignature.config.GlobalProperties;
+import org.esupportail.esupsignature.config.datasource.MigrationDiagnostic;
 import org.esupportail.esupsignature.service.utils.upgrade.UpgradeService;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.SpringApplication;
@@ -20,12 +20,15 @@ import java.util.Collections;
 @ConfigurationPropertiesScan
 public class EsupSignatureApplication extends SpringBootServletInitializer implements CommandLineRunner {
 
-	@Resource
-	private ApplicationContext applicationContext;
-	@Resource
-	private GlobalProperties globalProperties;
-	@Resource
-	private UpgradeService upgradeService;
+	private final ApplicationContext applicationContext;
+	private final GlobalProperties globalProperties;
+	private final UpgradeService upgradeService;
+
+    public EsupSignatureApplication(ApplicationContext applicationContext, GlobalProperties globalProperties, UpgradeService upgradeService) {
+        this.applicationContext = applicationContext;
+        this.globalProperties = globalProperties;
+        this.upgradeService = upgradeService;
+    }
 
     @Override
     protected SpringApplicationBuilder configure(SpringApplicationBuilder builder) {
@@ -38,7 +41,13 @@ public class EsupSignatureApplication extends SpringBootServletInitializer imple
 		super.onStartup(servletContext);
 	}
 
-	public static void main(String[] args) {
+	public static void main(String[] args) throws Exception {
+		for (String arg : args) {
+			if ("--migration-diagnostic".equals(arg)) {
+				MigrationDiagnostic.main(args);
+				return;
+			}
+		}
 		SpringApplication.run(EsupSignatureApplication.class, args);
 	}
 

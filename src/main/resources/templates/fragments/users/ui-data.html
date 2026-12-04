@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+    <div id="es-id-ui-fragments-source" th:attr="data-ui-bootstrap=${uiDataJson}" th:with="me=${uiData.currentUser}">
+        <th:block th:if="${me != null &amp;&amp; me.user != null}" th:with="userType=${#strings.equalsIgnoreCase(me.user.userType, 'external') ? 'otp' : 'user'}">
+            <template data-ui-target="es-id-navbar-su-users-list" id="es-id-ui-shared-accounts-fragment">
+                <th:block th:replace="~{fragments/users/shared-accounts :: accounts(${me})}">
+                </th:block>
+            </template>
+            <template data-ui-target="es-id-navbar-user-signatures-content" id="es-id-ui-signatures-fragment">
+                <th:block th:replace="~{fragments/signatures/images :: carousel(${me.userImagesIds}, 'carouselSign')}">
+                </th:block>
+            </template>
+            <template data-ui-target="es-id-navbar-keystore-content" id="es-id-ui-keystore-fragment">
+                <th:block th:replace="~{fragments/signatures/keystore :: keystore(${me.keystoreFileName}, false, ${!#strings.equalsIgnoreCase(me.user.userType, 'external')})}">
+                </th:block>
+            </template>
+            <template data-ui-target="es-id-user-settings-signatures-body" id="es-id-ui-settings-signatures-fragment">
+                <th:block th:replace="~{user/users/includes/signature-settings :: carousel(${me.userImagesIds}, ${userType}, ${me.user.defaultSignImageNumber})}">
+                </th:block>
+            </template>
+            <template data-ui-target="es-id-user-settings-delete-sign-forms" id="es-id-ui-settings-delete-fragment">
+                <th:block th:replace="~{user/users/includes/signature-delete-forms :: forms(${me.userImagesIds}, ${userType})}">
+                </th:block>
+            </template>
+            <template data-ui-target="es-id-user-settings-current-keystore" id="es-id-ui-settings-keystore-fragment">
+                <th:block th:replace="~{fragments/signatures/keystore :: keystore(${me.keystoreFileName}, true, false)}">
+                </th:block>
+            </template>
+        </th:block>
+    </div>
+</html>

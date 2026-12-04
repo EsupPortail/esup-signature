@@ -1,36 +1,142 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/head :: head}"></head>
-<script th:src="@{/webjars/chart.js/dist/chart.umd.js}"></script>
-<script type="module" th:src="'/js/modules/bootstrap/AdminChartsBootstrap.js?version=' + ${versionApp}"></script>
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-authenticated}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head></head>
 <body>
-<header th:replace="~{fragments/nav :: nav}"></header>
-<main role="main">
-    <div class="es-wrapper">
-        <nav id="breadcrumb" aria-label="breadcrumb" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase">
-            <ol id="breadcrumb-ol" class="breadcrumb">
-                <li class="breadcrumb-item"><a href="/admin" class="d-flex align-items-center"><i class="fi fi-rr-chess-queen"></i> Administration</a></li>
-                <li class="breadcrumb-item es-breadcrumb-title active">Statistiques</li>
+<main layout:fragment="page-main" role="main">
+    <div id="es-admin-charts-wrapper" class="es-wrapper">
+        <nav id="es-id-breadcrumb" th:aria-label="#{common.navigation.breadcrumb}" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase ps-2">
+            <ol id="es-id-breadcrumb-ol" class="breadcrumb">
+                <li class="breadcrumb-item"><a href="/admin" class="d-flex align-items-center gap-2 lh-1"><i class="fi fi-rr-chess-queen" aria-hidden="true"></i><span th:text="#{common.label.administration}"></span></a></li>
+                <li class="breadcrumb-item active"><span class="es-breadcrumb-title" th:text="#{sidebar.admin.statistics}"></span></li>
             </ol>
         </nav>
-        <div id="content" class="es-content-full">
-            <div class="es-main-content d-flex">
-                <div class="es-sidebar d-flex">
-                    <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
-                </div>
-                <div class="flex-grow-1">
-                    <div class="p-0 m-2">
-                        <div class="alert alert-light">
-                            <div style="width: 100%; height: 500px;">
-                                <canvas id="signsCount" class="js-chart" th:data-chart-config="${signsByYears}" style="width: 100%; height: 100%;"></canvas>
-                            </div>
+        <th:block layout:replace="~{fragments/layout/content :: workspace(contentClasses='', panelClasses='overflow-auto', sidebar=true)}">
+            <div id="es-admin-charts-sidebar" layout:fragment="content-sidebar">
+                <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
+            </div>
+            <div id="es-admin-charts-panel" layout:fragment="content-panel">
+                <div id="es-admin-charts-content" th:fragment="chartsContent" class="d-flex flex-column p-0 m-2 justify-content-start align-items-center">
+                    <form id="es-admin-charts-period" method="get" th:action="@{/admin/charts}"
+                          th:attr="hx-get=@{/admin/charts}" hx-target="#es-admin-charts-content" hx-swap="outerHTML"
+                          hx-include="#es-admin-workflow-duration-type" hx-sync="#es-admin-charts-content:replace"
+                          hx-disabled-elt="find button" class="d-flex flex-nowrap align-items-center gap-2 overflow-auto border rounded bg-body w-100 flex-shrink-0 p-2 mb-2">
+                        <div id="es-admin-charts-start-field" class="d-flex flex-shrink-0 align-items-center gap-2">
+                            <label for="es-admin-workflow-duration-start" class="form-label mb-0 text-nowrap" th:text="#{charts.workflowDuration.startDate}"></label>
+                            <input id="es-admin-workflow-duration-start" class="form-control form-control-sm w-auto" type="date" name="startDate" th:value="${startDate}" required>
                         </div>
+                        <div id="es-admin-charts-end-field" class="d-flex flex-shrink-0 align-items-center gap-2">
+                            <label for="es-admin-workflow-duration-end" class="form-label mb-0 text-nowrap" th:text="#{charts.workflowDuration.endDate}"></label>
+                            <input id="es-admin-workflow-duration-end" class="form-control form-control-sm w-auto" type="date" name="endDate" th:value="${endDate}" required>
+                        </div>
+                        <button id="es-admin-charts-period-apply" class="btn btn-primary btn-sm flex-shrink-0 text-nowrap" type="submit" th:text="#{charts.workflowDuration.apply}"></button>
+                    </form>
+                    <div id="es-admin-charts-grid" th:data-reorder-label="#{admin.cards.reorder}"
+                         th:data-widen-label="#{admin.cards.widen}" th:data-narrow-label="#{admin.cards.narrow}" class="d-grid column-gap-2 align-items-start w-100">
+                    <div id="es-admin-signs-chart-cell" class="w-100">
+                    <div id="es-id-alert-admin-signature-statistics" class="es-section p-3 mb-0">
+                        <div id="es-admin-signs-chart-heading" class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                            <h2 class="h5 mb-0" th:text="#{charts.activity.title}"></h2>
+                            <button id="es-admin-signs-export" type="button" class="btn btn-outline-secondary btn-sm ms-auto flex-shrink-0"
+                                    th:disabled="${#strings.isEmpty(signsByYears)}" th:title="#{charts.exportCsv}" th:aria-label="#{charts.exportCsv}">
+                                <i class="fi fi-rr-file-csv" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                        <div id="es-admin-signs-chart-container" style="width: 100%; height: 500px;">
+                            <div id="es-id-signs-count" th:data-chart-config="${signsByYears}" th:data-category-label="#{charts.year}" th:data-export-filename="#{charts.activity.csvFilename}" style="width: 100%; height: 100%;"></div>
+                        </div>
+                    </div>
+                    </div>
+                    <div th:each="distribution : ${distributionCharts}" th:id="${'es-admin-' + distribution.key + '-cell'}" class="w-100">
+                    <div th:id="${'es-admin-' + distribution.key + '-section'}" class="es-section p-3 mb-0">
+                        <div th:id="${'es-admin-' + distribution.key + '-heading'}" class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                            <h2 class="h5 mb-0" th:text="#{${'charts.distribution.' + distribution.key + '.title'}}"></h2>
+                            <button th:id="${'es-admin-' + distribution.key + '-export'}" type="button"
+                                    class="btn btn-outline-secondary btn-sm ms-auto flex-shrink-0"
+                                    th:disabled="${#strings.isEmpty(distribution.value)}" th:title="#{charts.exportCsv}" th:aria-label="#{charts.exportCsv}">
+                                <i class="fi fi-rr-file-csv" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                        <p class="small text-muted" th:text="#{${'charts.distribution.' + distribution.key + '.description'}}"></p>
+                        <p th:if="${#strings.isEmpty(distribution.value)}" th:text="#{charts.distribution.empty}"></p>
+                        <div th:unless="${#strings.isEmpty(distribution.value)}" th:id="${'es-admin-' + distribution.key + '-chart'}"
+                             th:data-chart-config="${distribution.value}" th:data-export-button="${'es-admin-' + distribution.key + '-export'}"
+                             th:data-category-label="#{charts.distribution.category}" th:data-count-label="#{charts.distribution.count}"
+                             th:data-export-filename="#{${'charts.distribution.' + distribution.key + '.csvFilename'}}"
+                             role="img" th:aria-label="#{${'charts.distribution.' + distribution.key + '.title'}}"
+                             style="width: 100%; height: 360px;"></div>
+                    </div>
+                    </div>
+                    <div id="es-admin-workflow-duration-cell" class="w-100" data-card-wide>
+                    <div id="es-admin-workflow-duration-section" th:fragment="workflowDurationSection"
+                         class="es-section p-3 mb-0"
+                         aria-labelledby="es-admin-workflow-duration-title"
+                         th:data-start-date="${startDate}" th:data-end-date="${endDate}" th:data-workflow-type="${workflowType}">
+                        <div id="es-admin-workflow-duration-heading" class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                            <h2 id="es-admin-workflow-duration-title" class="h5 mb-0" th:text="#{charts.workflowDuration.title}"></h2>
+                            <button id="es-admin-workflow-duration-export" type="button" class="btn btn-outline-secondary btn-sm ms-auto flex-shrink-0"
+                                    th:disabled="${durationError != null or #lists.isEmpty(workflowDurationRows)}" th:title="#{charts.exportCsv}" th:aria-label="#{charts.exportCsv}">
+                                <i class="fi fi-rr-file-csv" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                        <form id="es-admin-workflow-duration-filters" method="get" th:action="@{/admin/charts}"
+                              th:attr="hx-get=@{/admin/charts}" hx-target="#es-admin-charts-content"
+                              hx-include="#es-admin-charts-period"
+                              hx-swap="outerHTML" hx-sync="#es-admin-charts-content:replace" hx-disabled-elt="find button"
+                              class="d-flex flex-wrap align-items-end gap-2 mb-3">
+                            <div id="es-admin-workflow-duration-type-field" class="flex-grow-1">
+                                <label for="es-admin-workflow-duration-type" class="form-label" th:text="#{charts.workflowDuration.type}"></label>
+                                <select id="es-admin-workflow-duration-type" name="workflowType" class="form-select">
+                                    <option th:each="type : ${ {'all', 'system', 'users', 'code'} }"
+                                            th:value="${type}" th:selected="${workflowType == type}"
+                                            th:text="#{${'charts.workflowDuration.type.' + type}}"></option>
+                                </select>
+                            </div>
+                            <button id="es-admin-workflow-duration-apply" type="submit" class="btn btn-primary" th:text="#{charts.workflowDuration.apply}"></button>
+                        </form>
+                        <div id="es-admin-workflow-duration-error" th:if="${durationError != null}" class="alert alert-warning" role="alert" th:text="#{${durationError}}"></div>
+                        <th:block th:if="${durationError == null}">
+                            <p id="es-admin-workflow-duration-summary" role="status" th:text="#{charts.workflowDuration.summary(${workflowDurationTotal}, ${#lists.size(workflowDurationRows)})}"></p>
+                            <p id="es-admin-workflow-duration-empty" th:if="${#lists.isEmpty(workflowDurationRows)}" class="text-muted" th:text="#{charts.workflowDuration.empty}"></p>
+                            <th:block th:unless="${#lists.isEmpty(workflowDurationRows)}">
+                                <fieldset id="es-admin-workflow-duration-metrics" class="mb-3">
+                                    <legend class="fs-6" th:text="#{charts.workflowDuration.metrics}"></legend>
+                                    <div id="es-admin-workflow-duration-metric-options" class="d-flex flex-wrap gap-3">
+                                        <div th:each="metric : ${ {'hours', 'days', 'count', 'stepsMin', 'stepsMax', 'peopleMin', 'peopleMax'} }"
+                                             th:id="${'es-admin-workflow-metric-field-' + metric}" class="form-check">
+                                            <input class="form-check-input" type="checkbox" th:id="${'es-admin-workflow-metric-' + metric}"
+                                                   th:value="${metric}" th:checked="${metric == 'hours'}" aria-controls="es-admin-workflow-duration-chart">
+                                            <label class="form-check-label" th:for="${'es-admin-workflow-metric-' + metric}"
+                                                   th:text="#{${'charts.workflowDuration.' + metric}}"></label>
+                                        </div>
+                                    </div>
+                                </fieldset>
+                                <p id="es-admin-workflow-duration-no-metrics" class="text-muted" hidden th:text="#{charts.workflowDuration.noMetrics}"></p>
+                                <div id="es-admin-workflow-duration-chart-scroll" class="overflow-auto" style="max-height: 32rem;">
+                                    <div id="es-admin-workflow-duration-chart" th:data-chart-config="${workflowDurations}"
+                                         th:data-tags-label="#{charts.workflowDuration.tags}"
+                                         th:data-category-label="#{charts.workflowDuration.circuit}"
+                                         th:data-start-label="#{charts.workflowDuration.startDate}"
+                                         th:data-end-label="#{charts.workflowDuration.endDate}"
+                                         th:data-type-label="#{charts.workflowDuration.type}"
+                                         th:data-export-filename="#{charts.workflowDuration.csvFilename}"
+                                         role="img" th:aria-label="#{charts.workflowDuration.title}"
+                                         style="width: 100%; height: 400px;"></div>
+                                </div>
+                            </th:block>
+                        </th:block>
+                    </div>
+                    </div>
                     </div>
                 </div>
             </div>
-        </div>
+        </th:block>
     </div>
 </main>
-<footer th:replace="~{fragments/footer :: footer}"></footer>
+<th:block layout:fragment="page-scripts">
+    <script th:src="@{/vendor/sortablejs/Sortable.min.js(version=${versionApp})}"></script>
+    <script type="module" th:src="@{/js/modules/bootstrap/AdminCardOrder.js(version=${versionApp})}"></script>
+<script th:src="@{/vendor/echarts/dist/echarts.min.js(version=${versionApp})}"></script>
+<script type="module" th:src="'/js/modules/bootstrap/AdminChartsBootstrap.js?version=' + ${versionApp}"></script>
+</th:block>
 </body>
 </html>

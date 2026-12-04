@@ -1,28 +1,22 @@
 package org.esupportail.esupsignature.web.wssecure;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import org.apache.commons.io.IOUtils;
-import org.esupportail.esupsignature.dto.ui.global.UserSignatureStateDto;
 import org.esupportail.esupsignature.dto.ui.global.UiDataDto;
 import org.esupportail.esupsignature.dto.ui.global.UiHomeDto;
 import org.esupportail.esupsignature.dto.ui.global.UiUserLookupDto;
+import org.esupportail.esupsignature.dto.ui.global.UserSignatureStateDto;
 import org.esupportail.esupsignature.entity.enums.EmailAlertFrequency;
 import org.esupportail.esupsignature.service.ui.UiFetchService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.ModelAttribute;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.ModelAndView;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -38,8 +32,22 @@ public class UiFetchController {
 
     private final UiFetchService uiFetchService;
 
-    public UiFetchController(UiFetchService uiFetchService) {
+    private final ObjectMapper objectMapper;
+
+    public UiFetchController(UiFetchService uiFetchService, ObjectMapper objectMapper) {
         this.uiFetchService = uiFetchService;
+        this.objectMapper = objectMapper;
+    }
+
+    @GetMapping(value = "/ui-data-fragments", produces = MediaType.TEXT_HTML_VALUE)
+    public ModelAndView getUiFragments(@ModelAttribute("userEppn") String userEppn,
+                                 @ModelAttribute("authUserEppn") String authUserEppn,
+                                 HttpSession httpSession) throws JsonProcessingException {
+        UiDataDto data = uiFetchService.buildUiData(userEppn, authUserEppn, httpSession);
+        ModelAndView modelAndView = new ModelAndView("fragments/users/ui-data");
+        modelAndView.addObject("uiData", data);
+        modelAndView.addObject("uiDataJson", objectMapper.writeValueAsString(data));
+        return modelAndView;
     }
 
     @GetMapping(value = "/ui-data", produces = MediaType.APPLICATION_JSON_VALUE)

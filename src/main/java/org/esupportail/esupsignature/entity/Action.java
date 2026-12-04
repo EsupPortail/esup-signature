@@ -6,17 +6,13 @@ import org.springframework.format.annotation.DateTimeFormat;
 
 import java.util.Date;
 
+/**
+ * État fonctionnel courant de la réponse d'un destinataire à une demande.
+ * Cette entité est mutable et ne constitue pas la chronologie des actions.
+ */
 @Entity
 @Table(indexes = @Index(name = "idx_action_action_type", columnList = "action_type"))
 public class Action {
-
-    public Action() {
-    }
-
-    public Action(ActionType actionType, Date date) {
-        this.actionType = actionType;
-        this.date = date;
-    }
 
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "hibernate_sequence")

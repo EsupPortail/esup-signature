@@ -1,0 +1,19 @@
+/* Keep icon code points invisible during font loading instead of showing fallback glyphs.
+   Use the same URLs as the vendor stylesheets so preloads and font faces share requests. */
+@font-face {
+    font-family: uicons-thin-rounded;
+    src: url('../vendor/@flaticon/flaticon-uicons/css/uicons-thin-rounded-HOOVQNVT.woff2') format('woff2');
+    font-display: block;
+}
+
+@font-face {
+    font-family: uicons-regular-rounded;
+    src: url('../vendor/@flaticon/flaticon-uicons/css/uicons-regular-rounded-J3WOUERV.woff2') format('woff2');
+    font-display: block;
+}
+
+@font-face {
+    font-family: uicons-solid-rounded;
+    src: url('../vendor/@flaticon/flaticon-uicons/css/uicons-solid-rounded-IYSBBSWN.woff2') format('woff2');
+    font-display: block;
+}

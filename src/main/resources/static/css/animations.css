@@ -1,13 +1,4 @@
-@keyframes spin {
-    0% { transform: rotate(0deg); }
-    100% { transform: rotate(360deg); }
-}
-
 @keyframes blink { 50% { border-color: var(--bs-white) !important; }  }
-
-.flash {
-    animation: flash 1s linear infinite;
-}
 
 @keyframes flash {
     50% {
@@ -44,27 +35,13 @@
     to {bottom: 0; opacity: 0;}
 }
 
-.wiz-transition {
-    transition: height 1s;
-}
-
-.loader {
-    border: 5px solid var(--color-f8f9fa);
-    -webkit-animation: spin 1s linear infinite;
-    animation: spin 1s linear infinite;
-    border-top: 5px solid var(--bs-secondary);
-    border-radius: 50%;
-    width: 50px;
-    height: 50px;
-}
-
 .es-notification.show {
     visibility: visible;
     opacity: 1;
     transform: translate(-50%, 0);
 }
 
-.toast-es.show,
+.es-toast.show,
 .es-notification--panel.show {
     pointer-events: auto;
 }
@@ -73,10 +50,6 @@
     0% { transform: translateY(0); }
     50% { transform: translateY(-20px); }
     100% { transform: translateY(0); }
-}
-
-.jumping {
-    animation: jump 0.5s infinite;
 }
 
 /*.pulse-success {*/
@@ -98,15 +71,6 @@
     100% {
         -webkit-box-shadow: 0px 0px 1px 5px var(--color-rgba-25-135-84-08);
     }
-}
-
-.pulse-primary {
-    box-shadow: 0px 0px 20px 5px var(--color-rgba-13-110-253-08);
-    animation: pulse-primary 2s infinite !important;
-}
-
-.pulse-primary:hover {
-    color: var(--bs-white) !important;
 }
 
 @-webkit-keyframes pulse-primary {

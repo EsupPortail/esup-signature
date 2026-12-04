@@ -1,0 +1,41 @@
+<th:block th:fragment="action(signBook)" th:with="requests=${signBook.replayableSignRequests}">
+    <form th:if="${requests.size() == 1}" th:action="'/user/signrequests/replay-notif/' + ${requests[0].id}" th:method="'post'">
+        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+        <button type="submit" class="btn es-btn-transparent text-dark text-left col-12 no-row-navigation">
+            <i class="fi fi-rr-bullhorn"></i> Relancer
+        </button>
+    </form>
+    <button th:if="${requests.size() > 1}" type="button" class="btn es-btn-transparent text-dark text-left col-12 no-row-navigation"
+            data-bs-toggle="modal" th:data-bs-target="'#replay-notif-' + ${signBook.id}">
+        <i class="fi fi-rr-bullhorn"></i> Relancer…
+    </button>
+</th:block>
+
+<div th:fragment="selector(signBook)" th:if="${signBook.replayableSignRequests.size() > 1}"
+     class="modal fade no-row-navigation" th:id="'replay-notif-' + ${signBook.id}" tabindex="-1"
+     th:aria-labelledby="'replay-notif-title-' + ${signBook.id}" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" th:id="'replay-notif-title-' + ${signBook.id}">Choisir la demande à relancer</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" th:aria-label="#{common.action.close}"></button>
+            </div>
+            <div class="modal-body">
+                <p>Choisissez une demande. Le délai avant une nouvelle relance s’applique à tout le parapheur.</p>
+                <ul class="list-group">
+                    <li th:each="signRequest : ${signBook.replayableSignRequests}" class="list-group-item">
+                        <form th:action="'/user/signrequests/replay-notif/' + ${signRequest.id}" method="post"
+                              class="d-flex justify-content-between align-items-center gap-3">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                            <span class="text-break" th:text="${signRequest.title}"></span>
+                            <button type="submit" class="btn btn-primary flex-shrink-0">Relancer</button>
+                        </form>
+                    </li>
+                </ul>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
+            </div>
+        </div>
+    </div>
+</div>

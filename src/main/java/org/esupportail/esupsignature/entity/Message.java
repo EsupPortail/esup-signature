@@ -18,6 +18,9 @@ public class Message {
     @DateTimeFormat(pattern = "dd/MM/yyyy - HH:mm")
     private Date endDate;
 
+    @Column(length = 255)
+    private String title;
+
     @Column(columnDefinition = "TEXT")
     private String text;
 
@@ -38,6 +41,14 @@ public class Message {
 
     public void setEndDate(Date endDate) {
         this.endDate = endDate;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public void setTitle(String title) {
+        this.title = title;
     }
 
     public String getText() {

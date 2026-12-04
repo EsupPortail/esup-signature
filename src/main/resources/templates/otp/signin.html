@@ -1,96 +1,102 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/head-lite :: head}"></head>
-<body>
-<header th:replace="~{fragments/nav-otp :: nav-otp}"></header>
-<main role="main">
-    <div class="es-wrapper">
-        <div id="content" class="es-content-full" style="overflow-y: auto;">
-            <div class="es-auth-page flex-column align-items-center px-3 pb-5">
-            <div class="text-center" style="max-width: 64rem;">
-                <h4 th:text="'Bonjour ' + ${otp.user.firstname} + ' ' + ${otp.user.name} + ', l’établissement ' + #{application.footer} + ' vous invite à signer un document'"></h4>
-                <p class="alert alert-light" th:utext="'Vous allez signer le document <b>' + ${otp.signBook.subject} + '</b> qui vous a été transmis par <b>' + ${otp.signBook.createBy.firstname} + ' ' + ${otp.signBook.createBy.name} + '</b>, contact : <a href=\'mailto:' + ${otp.signBook.createBy.email} + '\'>' + ${otp.signBook.createBy.email} + '</a>'"></p>
-                <p class="alert alert-secondary">Attention, l’adresse email que vous utilisez pour la connexion doit être la même que celle qui a reçu le lien de signature.</p>
-            </div>
-            <div class="d-flex justify-content-center mx-auto gap-2 row w-100" style="max-width: 72rem;">
-                <th:block th:each="securityService : ${securityServices}">
-                    <div th:if="${#lists.contains(externalAuths, securityService.externalAuth)}" class="d-flex flex-column align-items-center text-center col-12 col-lg-5 p-4 alert alert-light" style="min-width: 300px;">
-                        <div class="h-100">
-                        <h5 style="font-weight: bold" th:text="'Utilisez ' + ${securityService.title}"></h5>
-                        <p class="text-left" th:utext="${securityService.description}"></p>
-                        </div>
-                        <div class="oidc-connect d-flex flex-column align-items-center gap-2">
-                            <a th:href="${securityService.loginUrl}" th:class="'oidc-connect-btn ' + ${securityService.code} + '-button'">
-                                <span th:class="${securityService.code} + '-sr-only'" th:text="'S`identifier avec ' + ${securityService.title}"></span>
-                            </a>
-                            <p>
-                                <a
-                                        th:href="'https://www.' + ${securityService.code} + '.gouv.fr/'"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        th:title="'Qu’est-ce que ' + ${securityService.title} + ' ? - nouvelle fenêtre'"
-                                        th:text="'Qu’est-ce que ' + ${securityService.title} + ' ?'"
-                                >
-                                </a>
-                            </p>
-                        </div>
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-public}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head></head>
+<body class="es-signin-page es-public-page">
+<main layout:fragment="page-main" role="main">
+    <div id="es-id-otp-wrapper" class="es-wrapper">
+        <div id="es-id-otp-content" class="es-layout-auth es-content-full d-flex flex-grow-1 h-auto w-100">
+            <div id="es-id-otp-page" class="es-auth-page">
+                <section id="es-id-otp-portal" class="es-auth-portal bg-transparent w-100 p-3 pb-5 flex-column justify-content-start gap-2" aria-labelledby="es-id-otp-title">
+                    <div id="es-id-otp-introduction" class="container text-center">
+                        <h1 id="es-id-otp-title" class="h4 fw-bold" th:text="${#messages.msg('otp.signin.greeting', otp.user.firstname, otp.user.name, #messages.msg('application.footer'))}"></h1>
+                        <p class="es-auth-description mb-2">
+                            <span th:text="#{otp.signin.request.prefix}"></span>
+                            <strong th:text="${otp.signBook.subject}"></strong>
+                            <span th:text="#{otp.signin.request.sentBy}"></span>
+                            <strong th:text="${otp.signBook.createBy.firstname + ' ' + otp.signBook.createBy.name}"></strong>,
+                            <span th:text="#{otp.signin.request.contact}"></span>
+                            <a th:href="'mailto:' + ${otp.signBook.createBy.email}" th:text="${otp.signBook.createBy.email}"></a>
+                        </p>
                     </div>
-                </th:block>
-            </div>
-            <div id="es-otp-separator" class="d-flex align-items-center gap-3 w-100 my-3" style="max-width: 32rem;" th:if="${!securityServices.isEmpty()}">
-                <hr class="flex-grow-1 m-0">
-                <span th:text="#{otp.signin.or}"></span>
-                <hr class="flex-grow-1 m-0">
-            </div>
-            <div id="es-otp-pin-container" class="d-flex justify-content-center w-100">
-                <div id="es-otp-pin" class="accordion text-center col-12 col-lg-5" th:if="${#lists.contains(externalAuths, T(org.esupportail.esupsignature.entity.enums.ExternalAuth).open) || #lists.contains(externalAuths, T(org.esupportail.esupsignature.entity.enums.ExternalAuth).sms)}" style="min-width: 300px;padding: 0;" >
-                    <div class="accordion-item ">
-                        <h3 class="accordion-header">
-                            <button class="accordion-button bg-light-subtle text-light-emphasis" th:classappend="${!securityServices.isEmpty() ? 'collapsed' : ''}" type="button" data-bs-toggle="collapse" data-bs-target="#otherMethod" aria-expanded="true" aria-controls="otherMethod">
-                                <h3 th:if="${securityServices.isEmpty()}">Authentification</h3>
-                                <h3 th:unless="${securityServices.isEmpty()}">Autre méthode</h3>
-                            </button>
-                        </h3>
-                        <div id="otherMethod" class="accordion-collapse bg-light-subtle" th:classappend="${!securityServices.isEmpty() ? '' : 'show'}" style="min-width: 250px;">
-                            <div class="accordion-body">
-                                <th:block th:if="${#lists.contains(externalAuths, T(org.esupportail.esupsignature.entity.enums.ExternalAuth).sms)}">
-                                    <p class="text-left small" th:if="${!securityServices.isEmpty()}">
-                                        Attention ! Merci de privilégier les autres modes de connexion
+                    <p class="alert alert-light py-2 mb-0"><i class="fi fi-rr-info"></i> <span th:text="#{otp.signin.emailWarning}"></span></p>
+
+                    <div th:if="${!securityServices.isEmpty()}" id="es-id-otp-methods" class="d-flex flex-wrap justify-content-center align-items-stretch gap-3 w-100">
+                        <th:block th:each="securityService : ${securityServices}">
+                            <div th:id="${'es-id-otp-provider-' + securityService.code}" th:if="${#lists.contains(externalAuths, securityService.externalAuth)}" class="es-auth-card d-flex flex-column text-center mx-0 p-3">
+                                <div th:id="${'es-id-otp-provider-header-' + securityService.code}" class="es-auth-card-header mb-2 pb-2">
+                                    <h2 th:text="${#messages.msg('otp.signin.useService', securityService.title)}"></h2>
+                                </div>
+                                <div th:id="${'es-id-otp-provider-description-' + securityService.code}" class="flex-grow-1">
+                                    <p class="es-auth-description mb-2" th:utext="${securityService.description}"></p>
+                                </div>
+                                <div th:id="${'es-id-otp-provider-actions-' + securityService.code}" class="es-oidc-connect d-flex flex-column align-items-center gap-2">
+                                    <a th:href="@{/oauth2/authorization/{provider}(provider=${securityService.code}, otp=${urlId})}" th:class="'es-oidc-connect-btn ' + ${securityService.code} + '-button'">
+                                        <span th:class="${securityService.code} + '-sr-only'" th:text="${#messages.msg('otp.signin.signInWith', securityService.title)}"></span>
+                                    </a>
+                                    <p class="mb-0">
+                                        <a th:href="'https://www.' + ${securityService.code} + '.gouv.fr/'"
+                                           target="_blank" rel="noopener noreferrer"
+                                           th:title="${#messages.msg('otp.signin.whatIsNewWindow', securityService.title)}"
+                                           th:text="${#messages.msg('otp.signin.whatIs', securityService.title)}"></a>
                                     </p>
-                                    <th:block th:if="${enableSms != 'EMAIL'}">
-                                    <p class="text-left"><b>Merci de compléter votre numéro de mobile afin de recevoir votre code SMS :</b></p>
-                                    <div class="mb-4">
-                                        <form id="phoneForm" th:method="'post'" th:action="'#'">
-                                            <input type="hidden" name="urlId" th:value="${urlId}">
-                                            <input id="phone" class="form-control" type="text" name="phone" th:value="${otp.user.hidedPhone}" autocomplete="off" placeholder="Saisir un numéro" data-intl-tel-input-id="0" style="padding-left: 48px;">
-                                            <input id="submitPhone" type="submit" class="btn btn-sm btn-success" value="Envoyer">
-                                        </form>
-                                    </div>
-                                    </th:block>
-                                    <th:block th:if="${enableSms == 'EMAIL'}">
-                                        <form id="phoneForm" th:method="'post'" th:action="'#'">
-                                            <input type="hidden" name="urlId" th:value="${urlId}">
-                                            <input id="submitPhone" type="submit" class="btn btn-success" th:value="#{otp.pin.receiveEmail}">
-                                        </form>
-                                    </th:block>
-                                    <form th:action="'/otp-access'" method="post" class="mx-auto gap-2" style="width: 250px;">
-                                        <input name="urlId" type="hidden" th:value="${urlId}">
-                                        <label class="form-label" for="password">Saisir ici le code reçu</label>
-                                        <input id="smsPassword" name="password" type="password" class="form-control mb-2" maxlength="6" placeholder="******" autofocus th:disabled="${!otp.smsSended}">
-                                        <input id="smsSubmit" type="submit" class="btn btn-success" value="Confirmer" th:disabled="${!otp.smsSended}">
-                                    </form>
-                                    <hr>
-                                </th:block>
+                                </div>
                             </div>
+                        </th:block>
+                    </div>
+                    <div id="es-id-otp-separator" class="d-flex align-items-center gap-3 w-100 px-3" th:if="${pinAllowed && !securityServices.isEmpty()}">
+                        <hr class="flex-grow-1 my-2">
+                        <span class="text-uppercase text-body-secondary" th:text="#{otp.signin.or}"></span>
+                        <hr class="flex-grow-1 my-2">
+                    </div>
+                    <p th:if="${!pinAllowed && securityServices.isEmpty()}" class="alert alert-warning" th:text="#{otp.methods.unavailable}"></p>
+                    <div th:if="${pinAllowed}" id="es-id-otp-pin" class="es-auth-card d-flex flex-column text-center mx-0 p-3">
+                        <div id="es-id-otp-pin-header" class="es-auth-card-header mb-2 pb-2">
+                            <h2 th:text="#{otp.pin.title}"></h2>
+                        </div>
+                        <div id="es-id-otp-pin-body" class="d-flex flex-column gap-2">
+                            <p class="es-auth-description mb-0" th:if="${otp.allowedExternalAuths == null && !securityServices.isEmpty()}" th:text="#{otp.pin.required}"></p>
+                            <form id="es-id-otp-phone-form" method="post" th:action="@{/otp-access/phone}" class="es-auth-form d-flex justify-content-center align-items-end gap-2 mb-0">
+                                <input type="hidden" name="urlId" th:value="${urlId}">
+                                <th:block th:if="${enableSms != 'EMAIL'}">
+                                    <div class="d-flex flex-column gap-1 w-50">
+                                    <label for="es-id-otp-phone" class="form-label mb-0" th:text="#{otp.signin.phoneHelp}"></label>
+                                    <input id="es-id-otp-phone" class="form-control" type="text" name="phone" th:value="${otp.user.hidedPhone}" autocomplete="off"
+                                           th:placeholder="#{otp.signin.phonePlaceholder}" th:attr="data-search-placeholder=#{otp.pin.searchCountry}">
+                                    </div>
+                                </th:block>
+                                <button id="es-id-otp-send-code" type="submit" class="btn btn-primary">
+                                    <i class="fi fi-rr-paper-plane"></i> <span class="es-auth-button-label" th:text="${enableSms == 'EMAIL'} ? #{otp.signin.receiveAccessCode} : #{common.action.send}"></span>
+                                </button>
+                            </form>
+                            <form id="es-id-otp-pin-form" th:action="@{/otp-access}" method="post" class="es-auth-form d-flex flex-column gap-2 mb-0">
+                                <input name="urlId" type="hidden" th:value="${urlId}">
+                                <label for="es-id-otp-password" class="form-label mb-0" th:text="#{otp.signin.codeLabel}"></label>
+                                <p id="es-id-otp-prefix-help" class="small text-body-secondary mb-1" th:text="#{otp.pin.prefixHelp}"></p>
+                                <div id="es-id-otp-confirm-controls" class="d-flex align-items-center w-100">
+                                    <div id="es-id-otp-code-controls" class="d-flex justify-content-end align-items-center gap-2 w-50 pe-1">
+                                        <span id="es-id-otp-prefix" class="font-monospace fs-5 text-nowrap invisible" th:text="#{otp.pin.prefixPlaceholder}"></span>
+                                        <input id="es-id-otp-password" aria-describedby="es-id-otp-prefix es-id-otp-prefix-help" name="password" type="password" class="form-control w-auto text-center font-monospace fs-5 rounded-4 px-3 py-3" style="min-width: 0" size="6" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="******" disabled>
+                                    </div>
+                                    <div id="es-id-otp-confirm-action" class="d-flex justify-content-start w-50 ps-1">
+                                        <button id="es-id-otp-confirm" type="submit" class="es-auth-button w-auto justify-content-center flex-shrink-0 px-3 gap-2" disabled>
+                                            <span class="es-auth-button-icon d-none d-sm-inline-flex" aria-hidden="true"><i class="fi fi-rr-check"></i></span>
+                                            <span class="es-auth-button-label" th:text="#{common.action.confirm}"></span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </form>
                         </div>
                     </div>
-                </div>
+                </section>
             </div>
         </div>
     </div>
 </main>
-<footer th:replace="~{fragments/footer-otp :: footer}"></footer>
-<div th:replace="~{fragments/message :: message}"></div>
+<th:block layout:fragment="page-modals">
+<div id="es-id-otp-message" th:replace="~{fragments/widgets/message :: message}"></div>
+</th:block>
+<th:block layout:fragment="page-scripts">
 <script type="module" th:src="'/js/modules/bootstrap/OtpSigninBootstrap.js?version=' + ${versionApp}"></script>
+</th:block>
 </body>
 </html>

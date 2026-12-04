@@ -99,7 +99,7 @@ public class WorkflowExportService {
     }
 
     private String[] splitCsvValues(String values) {
-        if(values == null || values.isBlank()) {
+        if(values == null) {
             return new String[0];
         }
         return values.split(",", -1);

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<button th:fragment="admin-help-button" id="es-admin-help-button" type="button"
+        class="btn es-btn-transparent text-dark"
+        th:title="#{common.label.help}" th:aria-label="#{common.label.help}"
+        data-bs-toggle="offcanvas" data-bs-target="#es-admin-help-panel" aria-controls="es-admin-help-panel">
+    <i class="fi fi-rr-info" aria-hidden="true"></i>
+</button>
+<div th:fragment="panel(help)" th:replace="~{:: panel-content(~{:: help-text})}">
+    <p th:fragment="help-text" class="mb-0" th:text="${help}"></p>
+</div>
+<div th:fragment="panel-content(content)" id="es-admin-help-panel" class="offcanvas offcanvas-end" tabindex="-1"
+     aria-labelledby="es-admin-help-title">
+    <div class="offcanvas-header">
+        <h2 id="es-admin-help-title" class="offcanvas-title h5" th:text="#{common.label.help}"></h2>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" th:aria-label="#{common.action.close}"></button>
+    </div>
+    <div class="offcanvas-body" th:insert="${content}"></div>
+</div>
+</body>
+</html>

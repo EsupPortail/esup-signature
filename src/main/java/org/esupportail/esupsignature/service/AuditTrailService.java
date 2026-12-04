@@ -1,39 +1,28 @@
 package org.esupportail.esupsignature.service;
 
-import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
-import com.openhtmltopdf.util.XRLog;
 import eu.europa.esig.dss.diagnostic.DiagnosticData;
 import eu.europa.esig.dss.validation.reports.Reports;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import org.apache.commons.io.FileUtils;
-import org.apache.commons.io.IOUtils;
+import org.esupportail.esupsignature.service.validation.DssSignatureValidationService;
+import org.esupportail.esupsignature.dto.audit.BusinessLogEventDto;
+import org.esupportail.esupsignature.dto.audit.ReferenceSignatureDto;
+import org.esupportail.esupsignature.dto.validation.SimpleSignatureProof;
+import org.esupportail.esupsignature.dto.audit.SignatureEvidenceDto;
+import org.esupportail.esupsignature.dto.mapper.SignatureEvidenceMapper;
 import org.esupportail.esupsignature.entity.*;
 import org.esupportail.esupsignature.entity.enums.ActionType;
+import org.esupportail.esupsignature.entity.enums.BusinessActionType;
 import org.esupportail.esupsignature.repository.AuditStepRepository;
 import org.esupportail.esupsignature.repository.AuditTrailRepository;
 import org.esupportail.esupsignature.repository.UserRepository;
 import org.esupportail.esupsignature.service.utils.file.FileService;
-import org.esupportail.esupsignature.service.utils.sign.ValidationService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
-import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.servlet.support.RequestContext;
-import org.springframework.web.servlet.view.AbstractTemplateView;
-import org.thymeleaf.TemplateEngine;
-import org.thymeleaf.context.WebContext;
-import org.thymeleaf.spring6.context.webmvc.SpringWebMvcThymeleafRequestContext;
-import org.thymeleaf.spring6.naming.SpringContextVariableNames;
-import org.thymeleaf.web.servlet.IServletWebExchange;
-import org.thymeleaf.web.servlet.JakartaServletWebApplication;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.*;
@@ -54,32 +43,38 @@ public class AuditTrailService {
 
     private final LogService logService;
 
-    private final TemplateEngine templateEngine;
-
-    private final ValidationService validationService;
+    private final DssSignatureValidationService validationService;
 
     private final UserRepository userRepository;
 
-    public AuditTrailService(AuditTrailRepository auditTrailRepository, AuditStepRepository auditStepRepository, UserService userService, FileService fileService, LogService logService, TemplateEngine templateEngine, ValidationService validationService, UserRepository userRepository) {
+    public AuditTrailService(AuditTrailRepository auditTrailRepository, AuditStepRepository auditStepRepository, UserService userService, FileService fileService, LogService logService, DssSignatureValidationService validationService, UserRepository userRepository) {
         this.auditTrailRepository = auditTrailRepository;
         this.auditStepRepository = auditStepRepository;
         this.userService = userService;
         this.fileService = fileService;
         this.logService = logService;
-        this.templateEngine = templateEngine;
         this.validationService = validationService;
         this.userRepository = userRepository;
     }
 
     public AuditTrail create(String token) {
+        return create(token, null);
+    }
+
+    public AuditTrail create(String token, Integer evidenceVersion) {
         AuditTrail auditTrail = new AuditTrail();
         auditTrail.setToken(token);
+        auditTrail.setEvidenceVersion(evidenceVersion);
         auditTrailRepository.save(auditTrail);
         return auditTrail;
     }
 
     public void  closeAuditTrail(String token, Document document, InputStream inputStream) throws IOException {
         AuditTrail auditTrail = auditTrailRepository.findByToken(token);
+        if(auditTrail == null) {
+            logger.warn("unable to close audit trail, no audit trail for token {}", token);
+            return;
+        }
         auditTrail.setDocumentCheckSum(fileService.getFileChecksum(inputStream));
         auditTrail.setDocumentName(document.getFileName());
         auditTrail.setDocumentType(document.getContentType());
@@ -115,16 +110,10 @@ public class AuditTrailService {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if(authentication != null) {
             authenticationDetails.put("name", authentication.getName());
-            if(authentication.getCredentials() != null){
-                authenticationDetails.put("credential", authentication.getCredentials().toString());
-            }
             authenticationDetails.put("type", authentication.getClass().getName());
             authenticationDetails.put("registration", authentication.getClass().getSimpleName());
             if(authentication instanceof OAuth2AuthenticationToken oAuth2AuthenticationToken) {
                 authenticationDetails.put("registration", oAuth2AuthenticationToken.getAuthorizedClientRegistrationId());
-                if(oAuth2AuthenticationToken.getPrincipal() instanceof DefaultOidcUser) {
-                    authenticationDetails.put("credential", ((DefaultOidcUser) oAuth2AuthenticationToken.getPrincipal()).getIdToken().getTokenValue());
-                }
             }
         }
         auditStep.setAuthenticationDetails(authenticationDetails);
@@ -135,6 +124,23 @@ public class AuditTrailService {
     @Transactional
     public AuditTrail getAuditTrailFromCheksum(String checkSum) {
         return initializeAuditTrail(auditTrailRepository.findByDocumentCheckSum(checkSum));
+    }
+
+    @Transactional(readOnly = true)
+    public List<ReferenceSignatureDto> getReferenceSignatures(String token) {
+        AuditTrail auditTrail = auditTrailRepository.findByToken(token);
+        List<ReferenceSignatureDto> signatures = new ArrayList<>();
+        if (auditTrail != null && auditTrail.getAuditSteps() != null) {
+            for (AuditStep step : auditTrail.getAuditSteps()) {
+                ReferenceSignatureDto signature = new ReferenceSignatureDto();
+                signature.setName(step.getName());
+                signature.setFirstname(step.getFirstname());
+                signature.setEmail(step.getEmail());
+                signature.setDate(step.getTimeStampDate());
+                signatures.add(signature);
+            }
+        }
+        return signatures;
     }
 
     @Transactional
@@ -164,80 +170,14 @@ public class AuditTrailService {
     }
 
 
-    @Transactional
-    public ByteArrayOutputStream generateAuditTrailPdf(SignRequest signRequest, HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse) throws IOException {
-        AuditTrail auditTrail = getAuditTrailByToken(signRequest.getToken());
-        RequestContext requestContext = new RequestContext(httpServletRequest, httpServletResponse);
-        Map<String, Object> vars = new HashMap<>();
-        vars.put("auditTrail", auditTrail);
-        if(auditTrail != null && auditTrail.getDocumentSize() != null) {
-            vars.put("size", FileUtils.byteCountToDisplaySize(auditTrail.getDocumentSize()));
-        } else {
-            vars.put("size", FileUtils.byteCountToDisplaySize(0));
-        }
-        List<Log> logs = logService.getFullBySignRequest(signRequest.getId());
-        vars.put("logs", logs);
-        vars.put("usersHasSigned", checkUserResponseSigned(signRequest));
-        vars.put("usersHasRefused", checkUserResponseRefused(signRequest));
-        vars.put("signRequest", signRequest);
-        vars.put("print", true);
-        vars.put("generatePdf", true);
-
-        vars.put(AbstractTemplateView.SPRING_MACRO_REQUEST_CONTEXT_ATTRIBUTE, requestContext);
-        vars.put(SpringContextVariableNames.SPRING_REQUEST_CONTEXT, requestContext);
-        vars.put(SpringContextVariableNames.THYMELEAF_REQUEST_CONTEXT, new SpringWebMvcThymeleafRequestContext(requestContext, httpServletRequest));
-        JakartaServletWebApplication jakartaServletWebApplication = JakartaServletWebApplication.buildApplication(httpServletRequest.getServletContext());
-        IServletWebExchange iServletWebExchange = jakartaServletWebApplication.buildExchange(httpServletRequest, httpServletResponse);
-        final WebContext webContext = new WebContext(iServletWebExchange, Locale.FRENCH);
-        for (final Map.Entry<String, Object> entry : vars.entrySet()) {
-            webContext.setVariable(entry.getKey(), entry.getValue());
-        }
-        String html = templateEngine.process("public/control", webContext);
-        XRLog.listRegisteredLoggers().forEach(logger -> XRLog.setLevel(logger, java.util.logging.Level.OFF));
-        PdfRendererBuilder builder = new PdfRendererBuilder();
-        builder.useFastMode();
-        builder.withHtmlContent(html, findBaseUrl(httpServletRequest));
-        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-        builder.toStream(outputStream);
-        builder.run();
-        byte[] bytes = outputStream.toByteArray();
-        IOUtils.copy(new ByteArrayInputStream(bytes), outputStream);
-        return outputStream;
-    }
-
-    String findBaseUrl(final HttpServletRequest request) {
-        final String baseUrl;
-        if (request == null) {
-            baseUrl = "";
-        } else {
-            StringBuffer url = request.getRequestURL();
-            String uri = request.getRequestURI();
-            String ctx = request.getContextPath();
-            baseUrl = url.substring(0,
-                    url.length() - uri.length() + ctx.length())
-                    + "/";
-        }
-        return baseUrl;
-    }
-
-
-    @Transactional(readOnly = true)
-    public List<org.esupportail.esupsignature.dto.projection.jpa.UserProjectionDto> checkUserResponseSigned(SignRequest signRequest) {
-        return resolveUsersProjectionFromRecipientActions(signRequest, ActionType.signed);
-    }
-
     @Transactional(readOnly = true)
     public List<org.esupportail.esupsignature.dto.projection.jpa.UserProjectionDto> checkUserResponseRefused(SignRequest signRequest) {
-        return resolveUsersProjectionFromRecipientActions(signRequest, ActionType.refused);
-    }
-
-    private List<org.esupportail.esupsignature.dto.projection.jpa.UserProjectionDto> resolveUsersProjectionFromRecipientActions(SignRequest signRequest, ActionType actionType) {
         if (signRequest == null || signRequest.getRecipientHasSigned() == null || signRequest.getRecipientHasSigned().isEmpty()) {
             return List.of();
         }
 
         List<Long> userIds = signRequest.getRecipientHasSigned().entrySet().stream()
-                .filter(entry -> entry.getValue() != null && actionType.equals(entry.getValue().getActionType()))
+                .filter(entry -> entry.getValue() != null && ActionType.refused.equals(entry.getValue().getActionType()))
                 .map(Map.Entry::getKey)
                 .map(Recipient::getUser)
                 .filter(Objects::nonNull)
@@ -254,6 +194,126 @@ public class AuditTrailService {
     }
 
     public void createSignAuditStep(SignRequest signRequest, String userEppn, Document signedDocument, boolean isViewed) {
+        createSignAuditStep(signRequest, userEppn, signedDocument, isViewed, Set.of());
+    }
+
+    @Transactional
+    public void createSignAuditStep(SignRequest signRequest, String userEppn, Document signedDocument,
+                                    boolean isViewed, Set<String> previousSignatureIds) {
+        AuditTrail auditTrail = auditTrailRepository.findByToken(signRequest.getToken());
+        if (auditTrail == null) {
+            auditTrail = create(signRequest.getToken(), signRequest.getBusinessLogVersion());
+            signRequest.setAuditTrail(auditTrail);
+        }
+        if (auditTrail.isLegacy()) {
+            createLegacySignAuditStep(signRequest, userEppn, signedDocument, isViewed);
+            return;
+        }
+        Reports reports = validationService.validate(signedDocument.getInputStream(), null);
+        try {
+            String digest = fileService.getFileChecksum(signedDocument.getInputStream());
+            SignatureEvidenceDto evidence = SignatureEvidenceMapper.fromReports(reports, previousSignatureIds, digest);
+            recordSignatureEvidence(signRequest, userEppn, isViewed, evidence);
+        } catch (IOException e) {
+            throw new IllegalStateException("Unable to compute signed document digest", e);
+        }
+    }
+
+    @Transactional
+    public void createSimpleSignAuditStep(SignRequest signRequest, String userEppn, Date date, boolean isViewed,
+                                          Integer page, Integer posX, Integer posY) {
+        AuditTrail auditTrail = auditTrailRepository.findByToken(signRequest.getToken());
+        if (auditTrail == null) {
+            auditTrail = create(signRequest.getToken(), signRequest.getBusinessLogVersion());
+            signRequest.setAuditTrail(auditTrail);
+        }
+        if (auditTrail.isLegacy()) {
+            addAuditStep(signRequest.getToken(), userEppn, "Signature simple", "Pas de timestamp", "", "",
+                    date, isViewed, page, posX, posY);
+            return;
+        }
+        recordSignatureEvidence(signRequest, userEppn, isViewed,
+                SignatureEvidenceMapper.simple(date, null), page, posX, posY);
+    }
+
+    @Transactional
+    public void createSimpleSignAuditStep(SignRequest signRequest, String userEppn, Date date, boolean isViewed,
+                                          Integer page, Integer posX, Integer posY,
+                                          SimpleSignatureProof proof) {
+        AuditTrail auditTrail = auditTrailRepository.findByToken(signRequest.getToken());
+        if (auditTrail == null) {
+            auditTrail = create(signRequest.getToken(), signRequest.getBusinessLogVersion());
+            signRequest.setAuditTrail(auditTrail);
+        }
+        SignatureEvidenceDto evidence = SignatureEvidenceMapper.simple(date, proof.getDocumentDigest());
+        evidence.setProofIssuer(proof.getIssuer());
+        evidence.setDigestAlgorithm(proof.getDigestAlgorithm());
+        evidence.setDigestScope(proof.getDigestScope());
+        evidence.setRevisionLength(proof.getRevisionLength());
+        evidence.setProofVersion(proof.getProofVersion());
+        recordSignatureEvidence(signRequest, userEppn, isViewed, evidence, page, posX, posY,
+                proof.getProofId());
+    }
+
+    private void recordSignatureEvidence(SignRequest signRequest, String userEppn, boolean isViewed,
+                                         SignatureEvidenceDto evidence) {
+        SignRequestParams params = currentSignRequestParams(signRequest);
+        recordSignatureEvidence(signRequest, userEppn, isViewed, evidence,
+                params != null ? params.getSignPageNumber() : 0,
+                params != null ? params.getxPos() : 0,
+                params != null ? params.getyPos() : 0);
+    }
+
+    private void recordSignatureEvidence(SignRequest signRequest, String userEppn, boolean isViewed,
+                                         SignatureEvidenceDto evidence, Integer page, Integer posX, Integer posY) {
+        recordSignatureEvidence(signRequest, userEppn, isViewed, evidence, page, posX, posY,
+                UUID.randomUUID().toString());
+    }
+
+    private void recordSignatureEvidence(SignRequest signRequest, String userEppn, boolean isViewed,
+                                         SignatureEvidenceDto evidence, Integer page, Integer posX, Integer posY,
+                                         String eventId) {
+        AuditStep auditStep = createAuditStep(userEppn, evidence.getSignatureId(), evidence.getTimestampId(),
+                evidence.getCertificateId(), evidence.getTimestampCertificateId(), evidence.getSignatureDate(),
+                isViewed, page, posX, posY);
+        auditStep.setEventId(eventId);
+        auditStep.setEventVersion(SignRequest.CURRENT_BUSINESS_LOG_VERSION);
+        auditStep.setEventType(BusinessActionType.SIGNATURE_APPLIED.name());
+        auditStep.setSignLevel(evidence.getSignLevel() != null ? evidence.getSignLevel().name() : null);
+        auditStep.setSignatureQualification(evidence.getQualification());
+        auditStep.setValidationIndication(evidence.getIndication());
+        auditStep.setValidationSubIndication(evidence.getSubIndication());
+        auditStep.setSignatureFormat(evidence.getSignatureFormat());
+        auditStep.setDocumentDigest(evidence.getDocumentDigest());
+        auditStep.setProofIssuer(evidence.getProofIssuer());
+        auditStep.setDigestAlgorithm(evidence.getDigestAlgorithm());
+        auditStep.setDigestScope(evidence.getDigestScope());
+        auditStep.setRevisionLength(evidence.getRevisionLength());
+        auditStep.setProofVersion(evidence.getProofVersion());
+        AuditTrail auditTrail = auditTrailRepository.findByToken(signRequest.getToken());
+        auditTrail.getAuditSteps().add(auditStep);
+
+        SignBook signBook = signRequest.getParentSignBook();
+        Date occurredAt = evidence.getSignatureDate() != null ? evidence.getSignatureDate() : new Date();
+        logService.append(new BusinessLogEventDto(eventId, SignRequest.CURRENT_BUSINESS_LOG_VERSION,
+                BusinessActionType.SIGNATURE_APPLIED, "SIGN_REQUEST", signRequest.getId(), signRequest.getToken(),
+                signBook.getSubject(), signBook.getWorkflowName(), occurredAt, userEppn, userEppn,
+                "signRequest : Preuve de signature", signRequest.getStatus(), signRequest.getStatus(),
+                "SUCCESS", "SUCCESS", null, page, posX, posY,
+                signBook.getLiveWorkflow() != null ? signBook.getLiveWorkflow().getCurrentStepNumber() : null,
+                evidence));
+    }
+
+    private SignRequestParams currentSignRequestParams(SignRequest signRequest) {
+        if (signRequest.getParentSignBook().getLiveWorkflow() == null
+                || signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep() == null
+                || signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getSignRequestParams().isEmpty()) {
+            return null;
+        }
+        return signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getSignRequestParams().get(0);
+    }
+
+    private void createLegacySignAuditStep(SignRequest signRequest, String userEppn, Document signedDocument, boolean isViewed) {
         DiagnosticData diagnosticData;
         Reports reports;
         reports = validationService.validate(signedDocument.getInputStream(), null);

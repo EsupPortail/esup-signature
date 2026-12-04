@@ -26,9 +26,10 @@ import org.esupportail.esupsignature.service.interfaces.fs.FsFile;
 import org.esupportail.esupsignature.service.interfaces.fs.UploadActionType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.DisposableBean;
 import org.springframework.util.FileCopyUtils;
 
+import java.time.Duration;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -37,7 +38,7 @@ import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.List;
 
-public class VfsAccessImpl extends FsAccessService implements DisposableBean {
+public class VfsAccessImpl extends FsAccessService {
 
 	private static final Logger logger = LoggerFactory.getLogger(VfsAccessImpl.class);
 
@@ -45,62 +46,73 @@ public class VfsAccessImpl extends FsAccessService implements DisposableBean {
 
 	protected FileObject root;
 
-	protected boolean sftpSetUserDirIsRoot = false;
+	protected final boolean sftpSetUserDirIsRoot = false;
 
-    protected boolean strictHostKeyChecking = true;
-    
-    protected String ftpControlEncoding = "UTF-8";
+    protected final boolean strictHostKeyChecking = true;
+
+    protected final String ftpControlEncoding = "UTF-8";
     
     // we setup ftpPassiveMode to true by default ...
-    protected boolean ftpPassiveMode = true;
+	protected final boolean ftpPassiveMode = true;
 
-	public void setSftpSetUserDirIsRoot(boolean sftpSetUserDirIsRoot) {
-		this.sftpSetUserDirIsRoot = sftpSetUserDirIsRoot;
-	}
-
-    public void setStrictHostKeyChecking(boolean strictHostKeyChecking) {
-		this.strictHostKeyChecking = strictHostKeyChecking;
-	}
-
-	public void setFtpPassiveMode(boolean ftpPassiveMode) {
-		this.ftpPassiveMode = ftpPassiveMode;
+	public VfsAccessImpl(String uri) {
+		super(uri);
 	}
 
     private FileObject open(String uri) {
         try {
-            FileSystemOptions fsOptions = new FileSystemOptions();
-            
-            if ( ftpControlEncoding != null )
-                FtpFileSystemConfigBuilder.getInstance().setControlEncoding(fsOptions, ftpControlEncoding);
-
-            if(sftpSetUserDirIsRoot) {
-                SftpFileSystemConfigBuilder.getInstance().setUserDirIsRoot(fsOptions, true);
-                FtpFileSystemConfigBuilder.getInstance().setUserDirIsRoot(fsOptions, true);
-            } else {
-                SftpFileSystemConfigBuilder.getInstance().setUserDirIsRoot(fsOptions, false);
-                FtpFileSystemConfigBuilder.getInstance().setUserDirIsRoot(fsOptions, false);
-            }
-
-            if(!strictHostKeyChecking) {
-                SftpFileSystemConfigBuilder.getInstance().setStrictHostKeyChecking(fsOptions, "no");
-            }
-            
-            FtpFileSystemConfigBuilder.getInstance().setPassiveMode(fsOptions, ftpPassiveMode);
-
             fsManager = VFS.getManager();
-            return fsManager.resolveFile(uri, fsOptions);
-        } catch(FileSystemException e) {
+            return fsManager.resolveFile(uri, fileSystemOptions());
+        } catch (FileSystemException e) {
             logger.error("unable to open with vfs", e);
             return null;
         } catch (IllegalArgumentException e) {
-			logger.error("unable to open with vfs " + uri);
-			return null;
-		}
+            logger.error("unable to open with vfs " + uri);
+            return null;
+        }
+    }
+
+    public boolean testConnection() throws FileSystemException {
+        if (uri.isBlank()) {
+            return false;
+        }
+        FileSystemOptions options = fileSystemOptions();
+        Duration timeout = Duration.ofSeconds(1);
+        SftpFileSystemConfigBuilder.getInstance().setConnectTimeout(options, timeout);
+        SftpFileSystemConfigBuilder.getInstance().setSessionTimeout(options, timeout);
+        FtpFileSystemConfigBuilder.getInstance().setConnectTimeout(options, timeout);
+        FtpFileSystemConfigBuilder.getInstance().setSoTimeout(options, timeout);
+        try (FileObject directory = VFS.getManager().resolveFile(uri, options)) {
+            directory.refresh();
+            return directory.isFolder() && directory.isReadable();
+        }
+    }
+
+    private FileSystemOptions fileSystemOptions() throws FileSystemException {
+        FileSystemOptions fsOptions = new FileSystemOptions();
+
+        if ( ftpControlEncoding != null )
+            FtpFileSystemConfigBuilder.getInstance().setControlEncoding(fsOptions, ftpControlEncoding);
+
+        if(sftpSetUserDirIsRoot) {
+            SftpFileSystemConfigBuilder.getInstance().setUserDirIsRoot(fsOptions, true);
+            FtpFileSystemConfigBuilder.getInstance().setUserDirIsRoot(fsOptions, true);
+        } else {
+            SftpFileSystemConfigBuilder.getInstance().setUserDirIsRoot(fsOptions, false);
+            FtpFileSystemConfigBuilder.getInstance().setUserDirIsRoot(fsOptions, false);
+        }
+
+        if(!strictHostKeyChecking) {
+            SftpFileSystemConfigBuilder.getInstance().setStrictHostKeyChecking(fsOptions, "no");
+        }
+
+        FtpFileSystemConfigBuilder.getInstance().setPassiveMode(fsOptions, ftpPassiveMode);
+
+        return fsOptions;
     }
 
     @Override
-    public void open() {
-        super.open();
+    protected void open() {
         if(!isOpened()) {
             root = open(uri);
 		}
@@ -130,16 +142,11 @@ public class VfsAccessImpl extends FsAccessService implements DisposableBean {
         }
     }
 
-	public void destroy() {
-		this.close();
-	}
-
-	@Override
 	protected boolean isOpened() {
 		return (root != null);
 	}
 
-	public FileObject cd(String path) {
+	private FileObject cd(String path) {
 		FileObject returnValue = null;
 		try {
 			this.open();
@@ -193,10 +200,10 @@ public class VfsAccessImpl extends FsAccessService implements DisposableBean {
 		logger.debug("remove file " + fsFile.getPath() + fsFile.getName());
 	}
 
-	@Override
-	public String createFile(String parentPath, String title, String type) {
+	private String createFile(String parentPath, String title, String type) {
+		FileObject parent = null;
 		try {
-			FileObject parent = cd(parentPath);
+			parent = cd(parentPath);
 			FileObject child = parent.resolveFile(title);
 			if (!child.exists()) {
 				if ("folder".equals(type)) {
@@ -210,10 +217,13 @@ public class VfsAccessImpl extends FsAccessService implements DisposableBean {
 			} else {
 				logger.debug("file " + title + " already exists !");
 			}
-			mayClose(parentPath, parent);
 		} catch (FileSystemException e) {
 			logger.info("can't create file because of FileSystemException : "
 					+ e.getMessage(), e);
+		} finally {
+			if (parent != null) {
+				mayClose(parentPath, parent);
+			}
 		}
 		return null;
 	}
@@ -228,11 +238,15 @@ public class VfsAccessImpl extends FsAccessService implements DisposableBean {
 			}
 			List<String> tree = List.of(pathUri.getPath().split("/"));
 			for(String folder : tree) {
-				if (!checkFolder(uri)) {
+				if (folder.isEmpty()) {
+					continue;
+				}
+				String folderUri = parent + folder;
+				if (!checkFolder(folderUri)) {
 					logger.info("create non existing folders : " + folder);
 					createFile(parent, folder, "folder");
-					parent = parent + folder + "/";
 				}
+				parent = folderUri + "/";
 			}
 
 		} catch (URISyntaxException e) {
@@ -240,57 +254,17 @@ public class VfsAccessImpl extends FsAccessService implements DisposableBean {
 		}
 	}
 
-	@Override
-	public boolean renameFile(String path, String title) throws EsupSignatureFsException {
+	private FsFile getFile(String dir) {
+		FileObject fileObject = null;
 		try {
-			FileObject file = cd(path);
-			FileObject newFile = file.getParent().resolveFile(title);
-			if (!newFile.exists()) {
-				file.moveTo(newFile);
-				return true;
-			} else {
-				logger.debug("file " + title + " already exists !");
-			}
-			mayClose(path, file);
-		} catch (FileSystemException e) {
-			logger.info("can't rename file because of FileSystemException : "
-					+ e.getMessage(), e);
-		}
-		return false;
-	}
-
-	@Override
-	public boolean moveCopyFilesIntoDirectory(String dir, List<String> filesToCopy, boolean copy) throws EsupSignatureFsException {
-		try {
-			FileObject folder = cd(dir);
-			for (String fileToCopyPath : filesToCopy) {
-				FileObject fileToCopy = cd(fileToCopyPath);
-				FileObject newFile = folder.resolveFile(fileToCopy.getName()
-						.getBaseName());
-				if (copy) {
-					newFile.copyFrom(fileToCopy, Selectors.SELECT_ALL);
-				} else {
-					fileToCopy.moveTo(newFile);
-				}
-
-			}
-			mayClose(dir, folder);
-			return true;
-		} catch (FileSystemException e) {
-			logger.warn("can't move/copy file because of FileSystemException : "
-					+ e.getMessage(), e);
-		}
-		return false;
-	}
-
-	@Override
-	public FsFile getFile(String dir) {
-		try {
-			if (!useStatefulFilesystem(dir)) throw new RuntimeException("TODO");
-			FileObject fileObject = cd(dir);
+			fileObject = cd(dir);
 			return toFsFile(fileObject);
 		} catch (IOException e) {
 			logger.warn("can't download file : " + e.getMessage(), e);
+		} finally {
+			if (fileObject != null) {
+				mayClose(dir, fileObject);
+			}
 		}
 		return null;
 	}
@@ -299,7 +273,9 @@ public class VfsAccessImpl extends FsAccessService implements DisposableBean {
 		FsFile fsFile = new FsFile();
 		fsFile.setName(fileObject.getName().getBaseName());
 		fsFile.setContentType(fileObject.getContent().getContentInfo().getContentType());
-		fsFile.setInputStream(fileObject.getContent().getInputStream());
+		try (InputStream inputStream = fileObject.getContent().getInputStream()) {
+			fsFile.setInputStream(new ByteArrayInputStream(inputStream.readAllBytes()));
+		}
 		//TODO recup creator + date
 		return fsFile;
 	}
@@ -351,13 +327,16 @@ public class VfsAccessImpl extends FsAccessService implements DisposableBean {
 		return success;
 	}
 
-	@Override
-	public boolean checkFolder(String path) {
+	private boolean checkFolder(String path) {
 		FileObject fileObject = cd(path);
 		try {
 			return fileObject.isFolder();
 		} catch (FileSystemException e) {
 			logger.warn("erorr on folder ", e);
+		} finally {
+			if (fileObject != null) {
+				mayClose(path, fileObject);
+			}
 		}
 		return false;
 	}

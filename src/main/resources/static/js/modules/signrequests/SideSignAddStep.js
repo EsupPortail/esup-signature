@@ -1,4 +1,5 @@
 import SelectUser from "../utils/SelectUser.js?version=@version@";
+import {syncSignLevelControls} from "../ui/SignLevelUi.js?version=@version@";
 
 function metaContent(name) {
     return document.querySelector(`meta[name="${name}"]`)?.getAttribute("content") ?? "";
@@ -10,18 +11,31 @@ const csrf = {
     token: metaContent("_csrf")
 };
 
-if (document.getElementById("recipientsEmails2")) {
-    new SelectUser("recipientsEmails2", null, null, csrf);
+if (document.getElementById("es-id-side-recipients-emails")) {
+    new SelectUser("es-id-side-recipients-emails", null, null, csrf);
 }
 
-const addStepModal = document.getElementById("addStep");
-const autoSignCheckbox = document.getElementById("autoSign");
-const stepNumberInput = document.getElementById("stepNumber");
-const positionLabel = document.getElementById("addStepPositionLabel");
-const recipientsDiv = $("#recipients-div");
-const recipientsSelect = $("#recipientsEmails2");
-const allSignDiv = $("#all-sign-to-complete-div");
-const signTypeDiv = $("#sign-type-div");
+const addStepModal = document.getElementById("es-id-add-step");
+const autoSignCheckbox = document.getElementById("es-id-auto-sign");
+const stepNumberInput = document.getElementById("es-id-step-number");
+const positionLabel = document.getElementById("es-id-add-step-position-label");
+const recipientsDiv = document.getElementById("es-id-recipients-div");
+const recipientsSelect = document.getElementById("es-id-side-recipients-emails");
+const allSignDiv = document.getElementById("es-id-all-sign-to-complete-div");
+const signTypeDiv = document.getElementById("es-id-sign-type-div");
+const signTypeSelect = document.getElementById("es-id-sign-type-id");
+const signLevelsDiv = document.getElementById("es-id-sign-levels-div");
+const minSignLevelSelect = document.getElementById("minSignLevel-1");
+const maxSignLevelSelect = document.getElementById("maxSignLevel-1");
+
+function updateSignLevelControls() {
+    syncSignLevelControls(
+        signTypeSelect,
+        signLevelsDiv,
+        minSignLevelSelect,
+        maxSignLevelSelect
+    );
+}
 
 function updateAddStepPositionLabel(stepNumber) {
     if (!positionLabel) {
@@ -37,24 +51,26 @@ function updateAddStepPositionLabel(stepNumber) {
 }
 
 function toggleAddStepAutoSign(isChecked) {
-    allSignDiv.toggleClass("d-none", isChecked);
-    signTypeDiv.toggleClass("d-none", isChecked);
-    recipientsDiv.toggleClass("d-none", isChecked);
-    if (isChecked) {
-        recipientsSelect.removeAttr("required");
-    } else {
-        recipientsSelect.attr("required", "required");
+    allSignDiv?.classList.toggle("d-none", isChecked);
+    signTypeDiv?.classList.toggle("d-none", isChecked);
+    recipientsDiv?.classList.toggle("d-none", isChecked);
+    if (recipientsSelect != null) {
+        recipientsSelect.required = !isChecked;
     }
 }
 
 autoSignCheckbox?.addEventListener("change", function() {
     if (this.checked) {
-        bootbox.confirm("Attention tous les paramètres de cette étape seront perdus après la validation", result => {
-            if (result) {
-                toggleAddStepAutoSign(true);
-            } else {
-                autoSignCheckbox.checked = false;
-                toggleAddStepAutoSign(false);
+        esupDialog.confirm({
+            dialogType: 'warning',
+            message: globalThis.esupMessage('dialog.message.discardStepSettings'),
+            callback: result => {
+                if (result) {
+                    toggleAddStepAutoSign(true);
+                } else {
+                    autoSignCheckbox.checked = false;
+                    toggleAddStepAutoSign(false);
+                }
             }
         });
     } else {
@@ -69,7 +85,11 @@ addStepModal?.addEventListener("show.bs.modal", event => {
     stepNumberInput.value = normalizedStepNumber;
     updateAddStepPositionLabel(normalizedStepNumber);
     toggleAddStepAutoSign(autoSignCheckbox?.checked === true);
+    updateSignLevelControls();
 });
 
+signTypeSelect?.addEventListener("change", updateSignLevelControls);
+minSignLevelSelect?.addEventListener("change", updateSignLevelControls);
 updateAddStepPositionLabel(Number.parseInt(stepNumberInput?.value ?? "-1", 10));
 toggleAddStepAutoSign(autoSignCheckbox?.checked === true);
+updateSignLevelControls();

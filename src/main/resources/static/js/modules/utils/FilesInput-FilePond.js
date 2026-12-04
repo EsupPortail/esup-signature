@@ -1,94 +1,88 @@
-import * as FilePond from "/webjars/filepond/4.32.12/dist/filepond.esm.js";
-import filePondFrLocale from "/webjars/filepond/4.32.12/locale/fr-fr.js";
-import {getDocument, GlobalWorkerOptions} from "/webjars/pdfjs-dist/legacy/build/pdf.mjs";
+import {cloneTemplate, templateHtml} from "./DomTemplates.js?version=@version@";
+import * as FilePond from "./FilePondWidget.js?version=@version@";
+import {getDocument, GlobalWorkerOptions} from "/vendor/pdfjs-dist/legacy/build/pdf.mjs?version=@version@";
 import {CsrfToken} from "../../prototypes/CsrfToken.js?version=@version@";
 import {EventFactory} from "./EventFactory.js?version=@version@";
 
-const FILES_INPUT_ADAPTER_KEY = "esup-files-input-adapter";
 const DEFAULT_PDF_PREVIEW_SCALE = 1.5;
 const MIN_PDF_PREVIEW_SCALE = 0.5;
 const MAX_PDF_PREVIEW_SCALE = 2.5;
 const PDF_PREVIEW_SCALE_STEP = 0.25;
 const MIN_PDF_PREVIEW_LOADING_MS = 300;
 
-GlobalWorkerOptions.workerSrc = "/webjars/pdfjs-dist/legacy/build/pdf.worker.min.mjs";
+GlobalWorkerOptions.workerSrc = `/vendor/pdfjs-dist/legacy/build/pdf.worker.min.mjs?version=@version@`;
 
 export default class FilesInputFilePond extends EventFactory {
 
     constructor(input, maxSize, csrf, documents, readOnly, signBookId) {
         super();
         this.input = input;
+        if (!(input instanceof Element)) this.input = input[0];
         this.signBookId = signBookId;
         this.csrf = new CsrfToken(csrf);
-        this.title = $("#title-wiz");
+        this.title = document.getElementById("es-id-title-wiz");
         this.maxSizeBytes = maxSize != null ? Number(maxSize) : 1000000000;
         this.readOnly = readOnly === true;
+        this.form = this.input.closest('form');
+        this.form?.querySelector('#es-id-wiz-force-all-sign')?.setAttribute('data-es-file-count-min', '2');
+        this.fileCountDependentControls = this.form?.querySelectorAll('[data-es-file-count-min], [data-es-file-count-equals]') ?? [];
+        this.abortController = new AbortController();
         this.adapter = new FilePondFilesInputAdapter(this);
         this.fileInput = this.adapter.init(documents || []);
-        this.input.data(FILES_INPUT_ADAPTER_KEY, this.adapter);
-        FilesInputFilePond.installFileInputFacade();
+        this.input.filesInputFilePond = this;
+        this.fileInput.element.filesInputFilePond = this;
         this.initListeners();
     }
 
-    static installFileInputFacade() {
-        if ($.fn.fileinput?.esupFilePondFacade === true) {
-            return;
-        }
-        const originalFileInput = $.fn.fileinput;
-        $.fn.fileinput = function(command, ...args) {
-            const adapter = this.data(FILES_INPUT_ADAPTER_KEY);
-            if (adapter != null && typeof command === "string") {
-                return adapter.command(command, ...args);
-            }
-            if (adapter != null && command == null) {
-                return adapter.pond;
-            }
-            if (typeof originalFileInput === "function") {
-                return originalFileInput.apply(this, [command, ...args]);
-            }
-            return this;
-        };
-        $.fn.fileinput.esupFilePondFacade = true;
-    }
-
     initListeners() {
-        this.input.on('fileselect', e => this.checkUniqueFile());
-        this.input.on('fileremoved', e => this.checkUniqueFile());
-        this.input.on('filecleared', e => this.checkUniqueFile());
-        this.input.on('fileclear', e => this.input.fileinput('unlock'));
-        this.input.on('change', e => this.updateZipOptionVisibility());
+        const options = {signal: this.abortController.signal};
+        for (const eventName of ['fileselect', 'fileremoved', 'filecleared']) {
+            this.input.addEventListener(eventName, () => this.updateFileCountDependentControls(), options);
+        }
+        this.input.addEventListener('fileclear', () => this.adapter.command('unlock'), options);
+        this.input.addEventListener('change', () => this.updateZipOptionVisibility(), options);
+        this.updateFileCountDependentControls();
         this.updateZipOptionVisibility();
     }
 
-    checkUniqueFile() {
-        let nbFiles = this.input.fileinput('getFilesCount', true);
-        let compare = 1;
-        if(nbFiles > compare) {
-            $('#forceAllSign').removeClass('d-none');
-        } else {
-            $('#forceAllSign').addClass('d-none');
-        }
-        this.updateZipOptionVisibility();
+    destroy() {
+        if (this.abortController.signal.aborted) return;
+        this.abortController.abort();
+        delete this.input.filesInputFilePond;
+        delete this.fileInput.element.filesInputFilePond;
+        // Restore synchronously before HTMX removes the widget; then stop its processes and listeners.
+        FilePond.destroy(this.fileInput.element);
+        this.fileInput.destroy();
+        this.adapter.revokePreviewObjectUrl();
+    }
+
+    updateFileCountDependentControls(fileCount = this.adapter.getFileCount()) {
+        const normalizedFileCount = Number(fileCount) || 0;
+        this.fileCountDependentControls.forEach(control => {
+            const minimum = Number(control.dataset.esFileCountMin);
+            const expected = Number(control.dataset.esFileCountEquals);
+            const hasMinimum = Number.isFinite(minimum);
+            const hasExpected = Number.isFinite(expected);
+            const visible = (!hasMinimum || normalizedFileCount >= minimum)
+                && (!hasExpected || normalizedFileCount === expected);
+
+            control.classList.toggle('d-none', !visible);
+            if (!visible) {
+                control.querySelectorAll('input[type="checkbox"], input[type="radio"]').forEach(input => { input.checked = false; });
+            }
+        });
     }
 
     getUnzipOptionContainer() {
-        return this.input.closest('form').find('[data-es-unzip-option-container]').first();
+        return this.form?.querySelector('[data-es-unzip-option-container]');
     }
 
     getUnzipOption() {
-        return this.input.closest('form').find('[data-es-unzip-option]').first();
+        return this.form?.querySelector('[data-es-unzip-option]');
     }
 
     getSelectedFiles() {
-        const adapter = this.input.data(FILES_INPUT_ADAPTER_KEY);
-        if (adapter != null) {
-            return adapter.getNativeFiles();
-        }
-        try {
-            return Object.values(this.input.fileinput('getFileStack') || {}).filter(file => file != null);
-        } catch (e) {
-            return Array.from(this.input[0]?.files || []);
-        }
+        return this.adapter.getNativeFiles();
     }
 
     isZipFile(file) {
@@ -103,18 +97,18 @@ export default class FilesInputFilePond extends EventFactory {
     updateZipOptionVisibility() {
         const unzipOptionContainer = this.getUnzipOptionContainer();
         const unzipOption = this.getUnzipOption();
-        if(unzipOptionContainer.length === 0 || unzipOption.length === 0) {
+        if(unzipOptionContainer == null || unzipOption == null) {
             return;
         }
         const hasZip = this.getSelectedFiles().some(file => this.isZipFile(file));
-        unzipOptionContainer.toggleClass('d-none', !hasZip);
-        unzipOption.prop('checked', hasZip);
+        unzipOptionContainer.classList.toggle('d-none', !hasZip);
+        unzipOption.checked = hasZip;
     }
 
     changeUploadUrl() {
         let uploadUrl = "/ws-secure/global/add-docs/" + this.signBookId + "?" + this.csrf.parameterName + "=" + this.csrf.token;
         const unzipOption = this.getUnzipOption();
-        if(unzipOption.length > 0 && unzipOption.is(':checked')) {
+        if(unzipOption?.checked) {
             uploadUrl += "&unzip=true";
         }
         return uploadUrl;
@@ -135,52 +129,62 @@ class FilePondFilesInputAdapter {
         this.revertedDocumentIds = new Set();
         this.abortedUploads = new Map();
         this.activeUploads = new Map();
-        this.initialReadOnlyFileCount = 0;
         this.previewObjectUrl = null;
     }
 
+    message(key, fallback, ...parameters) {
+        const template = globalThis.esupMessage?.(key, fallback) ?? fallback;
+        return template.replace(/\{(\d+)}/g, (match, index) => parameters[Number(index)] ?? match);
+    }
+
+    escapeHtml(value) {
+        const element = document.createElement("div");
+        element.textContent = value;
+        return element.innerHTML;
+    }
+
+    dispatchEvent(type, detail = []) {
+        this.input.dispatchEvent(new CustomEvent(type, {bubbles: true, cancelable: true, detail}));
+    }
+
     init(documents) {
-        console.info("Enable FilePond for : " + this.input.attr("name"));
-        this.input.closest(".file-loading").removeClass("file-loading").addClass("esup-filepond-container");
-        this.initialReadOnlyFileCount = documents.length;
+        console.info("Enable FilePond for : " + this.input.getAttribute("name"));
+        const container = this.input.closest(".file-loading");
+        if (container != null) {
+            container.classList.remove("file-loading");
+            container.classList.add("esup-filepond-container");
+        }
         const options = {
-            ...filePondFrLocale,
-            styleProgressIndicatorPosition: 'center',
+            fileIconClass: file => this.getIconClass(file),
+            previewLabel: file => this.message("filepond.preview.viewFile", "", file.filename),
             allowBrowse: !this.readOnly,
             allowDrop: !this.readOnly,
             allowPaste: !this.readOnly,
-            allowMultiple: this.input.prop("multiple"),
-            allowReorder: !this.readOnly && this.input.prop("multiple"),
+            allowMultiple: this.input.multiple,
+            allowReorder: !this.readOnly && this.input.multiple,
             allowRemove: !this.readOnly,
             allowRevert: !this.readOnly,
-            credits: false,
             files: documents.map(document => this.toInitialFile(document)),
-            instantUpload: false,
-            maxParallelUploads: 4,
-            name: this.input.attr("name") || "multipartFiles",
-            storeAsFile: true,
+            name: this.input.getAttribute("name") || "multipartFiles",
             beforeAddFile: file => this.validateFile(file),
             beforeRemoveFile: file => this.removeServerFile(file),
             onaddfile: (error, file) => {
                 if (error == null) {
-                    this.decorateFileIcon(file);
-                    this.requestReadonlyHeightUpdate();
                     if (file?.origin === FilePond.FileOrigin.INPUT) {
-                        this.input.trigger("fileselect", [file]);
-                        this.input.trigger("filebatchselected", [this.getNativeFiles()]);
-                        this.input.trigger("change");
+                        this.dispatchEvent("fileselect", [file]);
+                        this.dispatchEvent("filebatchselected", [this.getNativeFiles()]);
+                        this.dispatchEvent("change");
                     }
                 }
             },
             onremovefile: (error, file) => {
                 if (error == null) {
-                    this.requestReadonlyHeightUpdate();
-                    this.input.trigger("fileremoved", [file]);
-                    this.input.trigger("change");
+                    this.dispatchEvent("fileremoved", [file]);
+                    this.dispatchEvent("change");
                 }
             },
+            onupdatefiles: files => this.filesInput.updateFileCountDependentControls(files.length),
             onprocessfilestart: file => {
-                this.removeFilePreviewButton(file);
                 this.handleProcessStart(file);
             },
             onprocessfileabort: file => this.handleUploadAbort(file),
@@ -206,24 +210,32 @@ class FilePondFilesInputAdapter {
                 }
             };
         }
-        this.pond = FilePond.create(this.input[0], options);
-        this.pond.element.classList.add("esup-filepond");
+        this.pond = FilePond.create(this.input, options);
+        this.pond.element.classList.add("es-esup-filepond");
         if (this.readOnly) {
-            this.pond.element.classList.add("esup-filepond-readonly");
+            this.pond.element.classList.add("es-esup-filepond-readonly");
+        } else if (options.server) {
+            const statusId = this.input.getAttribute("data-es-processing-status");
+            this.processingStatus = statusId && document.getElementById(statusId);
+            if (!this.processingStatus) {
+                this.processingStatus = cloneTemplate("es-id-filepond-processing-status-template").firstElementChild;
+                this.processingStatus.id = "es-id-filepond-processing-status-" + this.input.id;
+                this.pond.element.insertAdjacentElement("afterend", this.processingStatus);
+            }
+            this.pond.element.classList.add("mb-0");
         }
-        this.requestReadonlyHeightUpdate();
         return this.pond;
     }
 
     usesNativeMultipartSubmit() {
-        const formAction = this.input.closest("form").attr("action") || "";
+        const formAction = this.filesInput.form?.getAttribute("action") || "";
         return formAction.includes("/signrequests/clone/");
     }
 
     command(command, ...args) {
         switch(command) {
             case "getFilesCount":
-                return this.pond.getFiles().length;
+                return this.getFileCount();
             case "getFileList":
                 return this.asBootstrapFileList(this.getNativeFiles());
             case "getFileStack":
@@ -250,21 +262,8 @@ class FilePondFilesInputAdapter {
         }
     }
 
-    requestReadonlyHeightUpdate() {
-        this.updateReadonlyHeight();
-        window.requestAnimationFrame(() => this.updateReadonlyHeight());
-        window.setTimeout(() => this.updateReadonlyHeight(), 100);
-    }
-
-    updateReadonlyHeight() {
-        if (!this.readOnly || this.pond == null) {
-            return;
-        }
-        const fileCount = Math.max(this.pond.getFiles().length, this.initialReadOnlyFileCount, 1);
-        const heightRem = Math.max(4.375, fileCount * 3.75 + 1);
-        this.pond.element.style.setProperty("--esup-filepond-file-count", String(fileCount));
-        this.pond.element.style.height = heightRem + "rem";
-        this.pond.element.style.minHeight = heightRem + "rem";
+    getFileCount() {
+        return this.pond?.getFiles().length || 0;
     }
 
     getNativeFiles() {
@@ -286,6 +285,9 @@ class FilePondFilesInputAdapter {
         if (this.locked) {
             return this.uploadPromise;
         }
+        if (this.uploadErrorElement != null) {
+            this.uploadErrorElement.hidden = true;
+        }
         const uploadRunId = ++this.uploadRunId;
         this.locked = true;
         this.batchCancelled = false;
@@ -293,7 +295,6 @@ class FilePondFilesInputAdapter {
         this.uploadAbortNotified = false;
         this.uploadSuccessTriggered = false;
         this.activeUploads.clear();
-        this.getFilesToProcess().forEach(file => this.removeFilePreviewButton(file));
         this.uploadPromise = this.cleanupAbortedUploads()
             .then(() => {
                 if (uploadRunId !== this.uploadRunId || this.batchCancelled) {
@@ -301,11 +302,14 @@ class FilePondFilesInputAdapter {
                 }
                 const filesToProcess = this.getFilesToProcess();
                 if (filesToProcess.length === 0) {
-                    this.locked = false;
-                    this.triggerBatchUploadSuccess([]);
-                    return [];
+                    return this.synchronizeDocumentOrder().then(() => {
+                        this.locked = false;
+                        this.triggerBatchUploadSuccess([]);
+                        return [];
+                    });
                 }
-                return this.pond.processFiles(filesToProcess);
+                return this.pond.processFiles(filesToProcess)
+                    .then(files => this.synchronizeDocumentOrder().then(() => files));
             })
             .then(files => {
                 if (uploadRunId !== this.uploadRunId || this.batchCancelled || !this.locked) {
@@ -339,14 +343,43 @@ class FilePondFilesInputAdapter {
             return;
         }
         this.uploadSuccessTriggered = true;
-        this.input.trigger("filebatchuploadsuccess", [files]);
+        this.dispatchEvent("filebatchuploadsuccess", [files]);
+    }
+
+    async synchronizeDocumentOrder() {
+        const documentIds = this.pond.getFiles()
+            .flatMap(file => {
+                const initialDocumentId = file?.getMetadata?.("documentId");
+                if (initialDocumentId != null) {
+                    return [initialDocumentId];
+                }
+                const uploadedDocuments = file?.getMetadata?.("uploadedDocuments")
+                    || this.getUploadedDocuments(file?.serverId);
+                return uploadedDocuments.map(document => document.id);
+            })
+            .filter(documentId => documentId != null);
+        if (documentIds.length === 0) {
+            return;
+        }
+        const response = await fetch("/ws-secure/global/reorder-docs/" + this.filesInput.signBookId, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                [this.filesInput.csrf.headerName]: this.filesInput.csrf.token
+            },
+            body: JSON.stringify(documentIds)
+        });
+        if (!response.ok) {
+            const message = await response.text();
+            throw new Error(message || response.statusText || this.message("filepond.error.reorder", "Erreur durant le classement des documents"));
+        }
     }
 
     clear() {
-        this.input.trigger("fileclear");
+        this.dispatchEvent("fileclear");
         this.pond.removeFiles();
-        this.input.trigger("filecleared");
-        this.input.trigger("change");
+        this.dispatchEvent("filecleared");
+        this.dispatchEvent("change");
         return this.input;
     }
 
@@ -363,8 +396,8 @@ class FilePondFilesInputAdapter {
             return this.input;
         }
         this.pond.addFiles(nativeFiles)
-            .then(() => this.input.trigger("filebatchselected", [nativeFiles]))
-            .catch(error => this.input.trigger("fileuploaderror", [error]));
+            .then(() => this.dispatchEvent("filebatchselected", [nativeFiles]))
+            .catch(error => this.dispatchEvent("fileuploaderror", [error]));
         return this.input;
     }
 
@@ -385,49 +418,136 @@ class FilePondFilesInputAdapter {
             return true;
         }
         const maxSize = this.formatSize(this.filesInput.maxSizeBytes);
-        const message = "Le fichier " + (file.name || "") + " dépasse la taille maximale autorisée (" + maxSize + ").";
-        if (typeof bootbox !== "undefined") {
-            bootbox.alert(message);
+        const message = this.message(
+            "filepond.error.fileTooLarge",
+            "Le fichier {0} dépasse la taille maximale autorisée ({1}).",
+            file.name || "",
+            maxSize
+        );
+        if (typeof esupDialog !== "undefined") {
+            esupDialog.alert({dialogType: 'warning', message});
         } else {
             window.alert(message);
         }
-        this.input.trigger("fileuploaderror", [message]);
+        this.dispatchEvent("fileuploaderror", [message]);
         return false;
     }
 
     processFile(fieldName, file, load, error, progress, abort) {
-        const request = new XMLHttpRequest();
-        request.open("POST", this.filesInput.changeUploadUrl(), true);
-        request.setRequestHeader(this.filesInput.csrf.headerName, this.filesInput.csrf.token);
-        request.upload.onprogress = event => {
-            progress(event.lengthComputable, event.loaded, event.total);
-        };
-        request.onload = () => {
-            if (request.status >= 200 && request.status < 300) {
-                this.rememberActiveUploadDocuments(file, request.responseText);
-                load(request.responseText);
+        let request;
+        let passwordDialog = null;
+        let cancelled = false;
+        const cancelUpload = () => {
+            if (cancelled) {
                 return;
             }
-            const message = request.responseText || request.statusText;
-            this.lastUploadErrorMessage = message;
-            error(message);
+            cancelled = true;
+            request?.abort();
+            passwordDialog?.dismiss();
+            passwordDialog = null;
+            this.rememberAbortedUpload(file);
+            this.handleUploadAbort();
+            abort();
         };
-        request.onerror = () => {
-            const message = request.responseText || "Erreur durant le transfert";
-            this.lastUploadErrorMessage = message;
-            error(message);
-        };
-        const formData = new FormData();
-        formData.append(fieldName, file, file.name);
-        request.send(formData);
-        return {
-            abort: () => {
-                request.abort();
-                this.rememberAbortedUpload(file);
-                this.handleUploadAbort();
-                abort();
+        const send = (password = null) => {
+            if (cancelled) {
+                return;
             }
+            request = new XMLHttpRequest();
+            const message = this.processingStatus.firstElementChild;
+            let processingTimer;
+            const waitForServer = () => {
+                if (processingTimer !== undefined) {
+                    return;
+                }
+                processingTimer = window.setTimeout(() => {
+                    message.classList.remove("invisible");
+                    message.classList.add("show");
+                }, 3000);
+            };
+            // Register upload listeners before open() for browser compatibility.
+            request.upload.addEventListener("load", waitForServer, {once: true});
+            request.upload.addEventListener("progress", event => {
+                progress(event.lengthComputable, event.loaded, event.total);
+                if (event.lengthComputable && event.loaded === event.total) {
+                    waitForServer();
+                }
+            });
+            request.open("POST", this.filesInput.changeUploadUrl(), true);
+            request.setRequestHeader(this.filesInput.csrf.headerName, this.filesInput.csrf.token);
+            request.addEventListener("loadend", () => {
+                window.clearTimeout(processingTimer);
+                message.classList.remove("show");
+                message.classList.add("invisible");
+            }, {once: true});
+            request.onload = () => {
+                if (cancelled) {
+                    return;
+                }
+                if (request.status >= 200 && request.status < 300) {
+                    this.rememberActiveUploadDocuments(file, request.responseText);
+                    load(request.responseText);
+                    return;
+                }
+                let response;
+                try {
+                    response = JSON.parse(request.responseText);
+                } catch (e) {
+                    // Upload errors can also be returned as plain text.
+                }
+                if (response?.code === "PDF_PASSWORD_REQUIRED" && typeof esupDialog !== "undefined") {
+                    const explanation = this.message("filepond.password.explanation", "");
+                    const message = password == null ? explanation : response.message + " " + explanation;
+                    const inputId = "es-id-filepond-pdf-password-" + this.input.id;
+                    passwordDialog = esupDialog.prompt({
+                        title: this.escapeHtml(this.message("filepond.password.title", "", file.name)),
+                        message: this.escapeHtml(message),
+                        inputType: "password",
+                        buttons: {
+                            cancel: {id: inputId + "-cancel", label: this.message("common.action.cancel", "")},
+                            confirm: {id: inputId + "-confirm", label: this.message("filepond.password.unlock", "")}
+                        },
+                        callback: value => {
+                            if (cancelled) {
+                                return;
+                            }
+                            if (value === null) {
+                                cancelUpload();
+                            } else if (value.length === 0) {
+                                return false;
+                            } else {
+                                passwordDialog.addEventListener("hidden.bs.modal", () => {
+                                    passwordDialog = null;
+                                    send(value);
+                                }, {once: true});
+                            }
+                        }
+                    });
+                    passwordDialog.querySelector("input[type='password']").id = inputId;
+                    passwordDialog.id = inputId + "-dialog";
+                    return;
+                }
+                const message = response?.message || request.responseText || request.statusText;
+                this.lastUploadErrorMessage = message;
+                error(message);
+            };
+            request.onerror = () => {
+                if (cancelled) {
+                    return;
+                }
+                const message = this.message("filepond.error.upload", "");
+                this.lastUploadErrorMessage = message;
+                error(message);
+            };
+            const formData = new FormData();
+            formData.append(fieldName, file, file.name);
+            if (password != null) {
+                formData.append("pdfPassword", password);
+            }
+            request.send(formData);
         };
+        send();
+        return {abort: cancelUpload};
     }
 
     storeUploadedDocuments(file) {
@@ -473,17 +593,16 @@ class FilePondFilesInputAdapter {
             .then(() => documentIds.forEach(documentId => this.revertedDocumentIds.add(String(documentId))));
     }
 
-    removeDocumentById(documentId) {
-        return fetch("/ws-secure/global/remove-doc/" + documentId + "?" + this.filesInput.csrf.parameterName + "=" + this.filesInput.csrf.token, {
+    async removeDocumentById(documentId) {
+        const response = await fetch("/ws-secure/global/remove-doc/" + documentId + "?" + this.filesInput.csrf.parameterName + "=" + this.filesInput.csrf.token, {
             method: "POST",
             headers: {
                 [this.filesInput.csrf.headerName]: this.filesInput.csrf.token
             }
-        }).then(response => {
-            if (!response.ok) {
-                throw new Error(response.statusText || "Erreur durant la suppression du document");
-            }
         });
+        if (!response.ok) {
+            throw new Error(response.statusText || this.message("filepond.error.delete", "Erreur durant la suppression du document"));
+        }
     }
 
     getUploadedDocuments(serverId) {
@@ -516,6 +635,9 @@ class FilePondFilesInputAdapter {
             return;
         }
         this.rememberActiveUpload(file);
+        if (this.uploadErrorElement != null) {
+            this.uploadErrorElement.hidden = true;
+        }
         if (!this.locked) {
             this.uploadRunId++;
             this.uploadAbortNotified = false;
@@ -534,7 +656,7 @@ class FilePondFilesInputAdapter {
         this.uploadAbortNotified = true;
         this.locked = false;
         this.uploadPromise = null;
-        this.input.trigger("fileuploaderror", [{aborted: true, file}]);
+        this.dispatchEvent("fileuploaderror", [{aborted: true, file}]);
         window.setTimeout(() => {
             this.abortQueuedFiles(file);
             this.resetInterruptedFiles();
@@ -589,19 +711,18 @@ class FilePondFilesInputAdapter {
             });
     }
 
-    removeDraftDocument(documentId) {
+    async removeDraftDocument(documentId) {
         const params = new URLSearchParams();
         params.set(this.filesInput.csrf.parameterName, this.filesInput.csrf.token);
-        return fetch("/ws-secure/global/remove-draft-doc/" + documentId + "?" + params.toString(), {
+        const response = await fetch("/ws-secure/global/remove-draft-doc/" + documentId + "?" + params.toString(), {
             method: "POST",
             headers: {
                 [this.filesInput.csrf.headerName]: this.filesInput.csrf.token
             }
-        }).then(response => {
-            if (!response.ok) {
-                throw new Error(response.statusText || "Erreur durant le nettoyage du document annulé");
-            }
         });
+        if (!response.ok) {
+            throw new Error(response.statusText || this.message("filepond.error.cleanup", "Erreur durant le nettoyage du document annulé"));
+        }
     }
 
     handleSingleFileProcessed(file) {
@@ -611,7 +732,9 @@ class FilePondFilesInputAdapter {
         if (this.getFilesToProcess().length > 0) {
             return;
         }
-        this.triggerBatchUploadSuccess([file]);
+        this.synchronizeDocumentOrder()
+            .then(() => this.triggerBatchUploadSuccess([file]))
+            .catch(error => this.notifyUploadError(this.getUploadErrorMessage(error), file));
     }
 
     getNativeFileKey(file) {
@@ -647,7 +770,6 @@ class FilePondFilesInputAdapter {
             return promise
                 .then(() => Promise.resolve(this.pond.removeFile(item.id, {revert: false})))
                 .then(() => this.pond.addFile(item.file, {index: item.index}))
-                .then(file => this.decorateFileIcon(file))
                 .catch(e => console.debug("FilePond interrupted file reset skipped", e));
         }, Promise.resolve());
     }
@@ -657,9 +779,22 @@ class FilePondFilesInputAdapter {
             return;
         }
         this.uploadErrorNotified = true;
-        const errorMessage = message || "Erreur durant le transfert";
+        const errorMessage = message || this.message("filepond.error.upload", "Erreur durant le transfert");
         this.locked = false;
-        this.input.trigger("fileuploaderror", [errorMessage, file]);
+        this.dispatchEvent("fileuploaderror", [errorMessage, file]);
+        if (this.uploadErrorElement == null) {
+            this.uploadErrorElement = document.createElement("div");
+            this.uploadErrorElement.id = "es-id-filepond-upload-error-" + this.input.id;
+            this.uploadErrorElement.className = "alert alert-danger bg-body border rounded-3 mt-2 mb-0 text-break es-filepond-upload-error";
+            this.uploadErrorElement.setAttribute("role", "alert");
+            let anchor = this.pond.element;
+            if (anchor.nextElementSibling === this.processingStatus) {
+                anchor = this.processingStatus;
+            }
+            anchor.insertAdjacentElement("afterend", this.uploadErrorElement);
+        }
+        this.uploadErrorElement.textContent = errorMessage;
+        this.uploadErrorElement.hidden = false;
     }
 
     getUploadErrorMessage(error) {
@@ -671,10 +806,11 @@ class FilePondFilesInputAdapter {
         if (typeof error === "string") {
             return error;
         }
-        return error?.body || error?.main || error?.message || error?.error || "Erreur durant le transfert";
+        return error?.body || error?.main || error?.message || error?.error
+            || this.message("filepond.error.upload", "Erreur durant le transfert");
     }
 
-    removeServerFile(file) {
+    async removeServerFile(file) {
         const deleteUrl = file?.getMetadata?.("deleteUrl");
         if (this.readOnly || !deleteUrl) {
             const uploadedDocuments = file?.getMetadata?.("uploadedDocuments") || this.getUploadedDocuments(file?.serverId);
@@ -686,12 +822,14 @@ class FilePondFilesInputAdapter {
             }
             return this.removeAbortedUpload(file);
         }
-        return fetch(deleteUrl, {
+        const response = await fetch(deleteUrl, {
             method: "POST",
             headers: {
                 [this.filesInput.csrf.headerName]: this.filesInput.csrf.token
             }
-        }).then(response => response.ok);
+        });
+        // FilePond expects false to refuse removal after an HTTP failure.
+        return response.ok;
     }
 
     removeAbortedUpload(fileItem) {
@@ -718,61 +856,6 @@ class FilePondFilesInputAdapter {
         }
     }
 
-    decorateFileIcon(file, attempts = 8) {
-        window.setTimeout(() => {
-            const item = document.getElementById("filepond--item-" + file.id);
-            const fileInfo = item?.querySelector(".filepond--file-info");
-            if (item == null || fileInfo == null || item.querySelector(".esup-filepond-file-icon") != null) {
-                if (attempts > 0 && (item == null || fileInfo == null)) {
-                    this.decorateFileIcon(file, attempts - 1);
-                }
-                if (item != null) {
-                    this.decorateFilePreviewButton(file);
-                }
-                return;
-            }
-            const icon = document.createElement("i");
-            icon.className = "esup-filepond-file-icon " + this.getIconClass(file);
-            icon.setAttribute("aria-hidden", "true");
-            fileInfo.before(icon);
-            this.decorateFilePreviewButton(file);
-        }, 50);
-    }
-
-    decorateFilePreviewButton(file, attempts = 8) {
-        window.setTimeout(() => {
-            const item = document.getElementById("filepond--item-" + file.id);
-            const fileElement = item?.querySelector(".filepond--file");
-            if (item == null || fileElement == null) {
-                if (attempts > 0) {
-                    this.decorateFilePreviewButton(file, attempts - 1);
-                }
-                return;
-            }
-            if (item.querySelector(".esup-filepond-preview-button") != null) {
-                return;
-            }
-            const button = document.createElement("button");
-            button.type = "button";
-            button.className = "filepond--file-action-button esup-filepond-preview-button";
-            button.title = "Voir";
-            button.setAttribute("aria-label", "Voir " + (file.filename || file.file?.name || "le fichier"));
-            button.innerHTML = '<i class="fi fi-rr-eye" aria-hidden="true"></i>';
-            button.addEventListener("click", event => {
-                event.preventDefault();
-                event.stopPropagation();
-                this.previewFile(file);
-            });
-            fileElement.appendChild(button);
-        }, 50);
-    }
-
-    removeFilePreviewButton(file) {
-        document.getElementById("filepond--item-" + file?.id)
-            ?.querySelector(".esup-filepond-preview-button")
-            ?.remove();
-    }
-
     previewFile(file) {
         if (this.isFileUploading(file)) {
             return;
@@ -783,7 +866,8 @@ class FilePondFilesInputAdapter {
             return;
         }
         const modal = this.getPreviewModal();
-        modal.querySelector(".js-esup-filepond-preview-title").textContent = preview.name || "Aperçu du fichier";
+        modal.querySelector(".es-js-esup-filepond-preview-title").textContent = preview.name
+            || this.message("filepond.preview.title", "Aperçu du fichier");
         const body = modal.querySelector(".js-esup-filepond-preview-body");
         const downloadLink = modal.querySelector(".js-esup-filepond-preview-download");
         this.destroyPdfPreview(modal);
@@ -800,7 +884,7 @@ class FilePondFilesInputAdapter {
 
         if (this.isPdfPreview(preview)) {
             const pdfPreview = document.createElement("div");
-            pdfPreview.className = "esup-filepond-preview-pdf";
+            pdfPreview.className = "es-esup-filepond-preview-pdf";
             pdfPreview.setAttribute("aria-busy", "true");
             pdfPreview.innerHTML = this.createPdfPreviewLoadingMarkup();
             body.appendChild(pdfPreview);
@@ -814,21 +898,29 @@ class FilePondFilesInputAdapter {
             this.renderPdfPreview(preview.url, pdfPreview, modal, previewToken);
         } else if (this.isImagePreview(preview)) {
             const image = document.createElement("img");
-            image.className = "esup-filepond-preview-image";
-            image.alt = preview.name || "Aperçu image";
+            image.className = "es-esup-filepond-preview-image";
+            image.alt = preview.name || this.message("filepond.preview.imageAlt", "Aperçu image");
             image.src = preview.url;
             body.appendChild(image);
         } else {
             const fallback = document.createElement("div");
-            fallback.className = "esup-filepond-preview-fallback";
-            fallback.innerHTML = '<i class="fi fi-rr-file text-muted" aria-hidden="true"></i><p class="mb-3">Aucun aperçu intégré disponible pour ce type de fichier.</p>';
+            fallback.className = "es-esup-filepond-preview-fallback";
+            const icon = document.createElement("i");
+            icon.className = "fi fi-rr-file text-muted";
+            icon.setAttribute("aria-hidden", "true");
+            const description = document.createElement("p");
+            description.className = "mb-3";
+            description.textContent = this.message(
+                "filepond.preview.unavailable",
+                "Aucun aperçu intégré disponible pour ce type de fichier."
+            );
             const openLink = document.createElement("a");
             openLink.className = "btn btn-primary";
             openLink.href = preview.downloadUrl || preview.url;
             openLink.target = "_blank";
             openLink.rel = "noopener";
-            openLink.textContent = "Ouvrir le fichier";
-            fallback.appendChild(openLink);
+            openLink.textContent = this.message("filepond.preview.open", "Ouvrir le fichier");
+            fallback.append(icon, description, openLink);
             body.appendChild(fallback);
         }
 
@@ -849,7 +941,7 @@ class FilePondFilesInputAdapter {
                     verbosity: 0,
                     url,
                     useWasm: true,
-                    wasmUrl: "/webjars/pdfjs-dist/wasm/"
+                    wasmUrl: "/vendor/pdfjs-dist/wasm/"
                 });
                 modal.esupFilePondPdfLoadingTask = loadingTask;
                 pdf = await loadingTask.promise;
@@ -865,22 +957,25 @@ class FilePondFilesInputAdapter {
 
             const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
             const scaleFrame = document.createElement("div");
-            scaleFrame.className = "esup-pdf-preview-scale-frame";
+            scaleFrame.className = "es-esup-pdf-preview-scale-frame";
             const documentPreview = document.createElement("div");
-            documentPreview.className = "esup-pdf-preview-document";
+            documentPreview.className = "es-esup-pdf-preview-document";
             scaleFrame.appendChild(documentPreview);
             const pages = [];
             for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
                 const page = await pdf.getPage(pageNumber);
                 const viewport = page.getViewport({scale: DEFAULT_PDF_PREVIEW_SCALE});
                 const pagePreview = document.createElement("div");
-                pagePreview.className = "esup-pdf-preview-page";
+                pagePreview.className = "es-esup-pdf-preview-page";
                 const canvas = document.createElement("canvas");
                 canvas.width = Math.ceil(viewport.width * pixelRatio);
                 canvas.height = Math.ceil(viewport.height * pixelRatio);
                 canvas.style.width = Math.ceil(viewport.width) + "px";
                 canvas.style.height = Math.ceil(viewport.height) + "px";
-                canvas.setAttribute("aria-label", "Page " + pageNumber + " du PDF");
+                canvas.setAttribute(
+                    "aria-label",
+                    this.message("filepond.preview.pdfPage", "Page {0} du PDF", pageNumber)
+                );
                 pagePreview.appendChild(canvas);
                 documentPreview.appendChild(pagePreview);
                 pages.push({page, viewport, canvas});
@@ -917,7 +1012,10 @@ class FilePondFilesInputAdapter {
             }
         } catch (error) {
             if (modal.esupFilePondPreviewToken === previewToken) {
-                this.showPdfPreviewError(container, "Impossible de générer l’aperçu PDF.");
+                this.showPdfPreviewError(
+                    container,
+                    this.message("filepond.preview.pdfError", "Impossible de générer l’aperçu PDF.")
+                );
             }
         } finally {
             if (modal.esupFilePondPdfRenderingToken === previewToken) {
@@ -928,11 +1026,7 @@ class FilePondFilesInputAdapter {
     }
 
     createPdfPreviewLoadingMarkup() {
-        return `
-            <div class="esup-pdf-preview-loading" role="status">
-                <span class="spinner-border text-dark" aria-hidden="true"></span>
-                <span>Chargement du document...</span>
-            </div>`;
+        return templateHtml("es-id-file-preview-loading-template");
     }
 
     waitForPdfPreviewReveal(modal) {
@@ -951,7 +1045,7 @@ class FilePondFilesInputAdapter {
     }
 
     async changePdfPreviewZoom(modal, delta) {
-        const container = modal.querySelector(".esup-filepond-preview-pdf");
+        const container = modal.querySelector(".es-esup-filepond-preview-pdf");
         const previewToken = modal.esupFilePondPreviewToken;
         if (container == null || previewToken == null || modal.esupFilePondPdfDocument == null || modal.esupFilePondPdfRendering) {
             return;
@@ -967,9 +1061,9 @@ class FilePondFilesInputAdapter {
     }
 
     applyPdfPreviewZoom(modal) {
-        const container = modal.querySelector(".esup-filepond-preview-pdf");
-        const documentPreview = container?.querySelector(".esup-pdf-preview-document");
-        const scaleFrame = container?.querySelector(".esup-pdf-preview-scale-frame");
+        const container = modal.querySelector(".es-esup-filepond-preview-pdf");
+        const documentPreview = container?.querySelector(".es-esup-pdf-preview-document");
+        const scaleFrame = container?.querySelector(".es-esup-pdf-preview-scale-frame");
         if (documentPreview == null || scaleFrame == null) {
             return;
         }
@@ -987,11 +1081,11 @@ class FilePondFilesInputAdapter {
     }
 
     setPdfPreviewZoomControlsVisible(modal, visible) {
-        modal.querySelector(".js-esup-filepond-pdf-zoom-controls")?.classList.toggle("d-none", !visible);
+        modal.querySelector(".es-js-esup-filepond-pdf-zoom-controls")?.classList.toggle("d-none", !visible);
     }
 
     showPdfPreviewError(container, message) {
-        container.classList.add("esup-filepond-preview-fallback");
+        container.classList.add("es-esup-filepond-preview-fallback");
         container.removeAttribute("aria-busy");
         container.textContent = message;
     }
@@ -1034,36 +1128,29 @@ class FilePondFilesInputAdapter {
     }
 
     getPreviewModal() {
-        let modal = document.getElementById("esup-filepond-preview-modal");
+        let modal = document.getElementById("es-id-esup-filepond-preview-modal");
         if (modal != null) {
             return modal;
         }
         modal = document.createElement("div");
-        modal.id = "esup-filepond-preview-modal";
-        modal.className = "modal fade esup-filepond-preview-modal";
+        modal.id = "es-id-esup-filepond-preview-modal";
+        modal.className = "modal fade es-modal-consultation es-esup-filepond-preview-modal";
         modal.tabIndex = -1;
         modal.setAttribute("aria-hidden", "true");
-        modal.innerHTML = `
-            <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
-                <div class="modal-content">
-                    <div class="modal-header esup-filepond-preview-header">
-                        <div class="esup-filepond-preview-title-row">
-                            <h5 class="modal-title js-esup-filepond-preview-title">Aperçu du fichier</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
-                        </div>
-                        <div class="d-none align-items-center justify-content-center gap-2 js-esup-filepond-pdf-zoom-controls">
-                            <button type="button" data-ui-tooltip="false" class="btn btn-outline-secondary btn-sm js-esup-filepond-pdf-zoom-out" title="Zoom arrière" aria-label="Zoom arrière">-</button>
-                            <span class="badge text-bg-light js-esup-filepond-pdf-zoom-value">150%</span>
-                            <button type="button" data-ui-tooltip="false" class="btn btn-outline-secondary btn-sm js-esup-filepond-pdf-zoom-in" title="Zoom avant" aria-label="Zoom avant">+</button>
-                        </div>
-                    </div>
-                    <div class="modal-body js-esup-filepond-preview-body"></div>
-                    <div class="modal-footer">
-                        <a class="btn btn-outline-secondary js-esup-filepond-preview-download" target="_blank" rel="noopener">Télécharger</a>
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
-                    </div>
-                </div>
-            </div>`;
+        modal.replaceChildren(cloneTemplate("es-id-file-preview-modal-template"));
+        const closeMessage = this.message("common.action.close", "Fermer");
+        const zoomOutMessage = this.message("filepond.preview.zoomOut", "Zoom arrière");
+        const zoomInMessage = this.message("filepond.preview.zoomIn", "Zoom avant");
+        modal.querySelector(".es-js-esup-filepond-preview-title").textContent = this.message("filepond.preview.title", "Aperçu du fichier");
+        modal.querySelector(".js-esup-filepond-preview-close-icon").setAttribute("aria-label", closeMessage);
+        modal.querySelector(".js-esup-filepond-preview-close").textContent = closeMessage;
+        modal.querySelector(".js-esup-filepond-preview-download").textContent = this.message("filepond.preview.download", "Télécharger");
+        const zoomOutButton = modal.querySelector(".js-esup-filepond-pdf-zoom-out");
+        zoomOutButton.title = zoomOutMessage;
+        zoomOutButton.setAttribute("aria-label", zoomOutMessage);
+        const zoomInButton = modal.querySelector(".js-esup-filepond-pdf-zoom-in");
+        zoomInButton.title = zoomInMessage;
+        zoomInButton.setAttribute("aria-label", zoomInMessage);
         modal.addEventListener("click", event => {
             if (event.target.closest(".js-esup-filepond-pdf-zoom-in") != null) {
                 this.changePdfPreviewZoom(modal, PDF_PREVIEW_SCALE_STEP);
@@ -1088,11 +1175,7 @@ class FilePondFilesInputAdapter {
     }
 
     showPreviewModal(modal) {
-        if (window.bootstrap?.Modal != null) {
-            window.bootstrap.Modal.getOrCreateInstance(modal).show();
-            return;
-        }
-        $(modal).modal("show");
+        bootstrap.Modal.getOrCreateInstance(modal).show();
     }
 
     revokePreviewObjectUrl() {

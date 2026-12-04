@@ -1,7 +1,11 @@
-document.querySelectorAll('.js-confirm-transfer').forEach(link => {
-    link.addEventListener('click', event => {
-        if (!window.confirm(link.dataset.confirmMessage || 'Merci de confirmer cette action')) {
-            event.preventDefault();
-        }
-    });
-});
+export function initUserReplace() {
+    const confirmTransferLink = document.getElementById('es-id-confirm-transfer');
+    if (confirmTransferLink) {
+        confirmTransferLink.addEventListener('click', event => {
+            if (!window.confirm(confirmTransferLink.dataset.confirmMessage)) {
+                event.preventDefault();
+            }
+        });
+    }
+
+}

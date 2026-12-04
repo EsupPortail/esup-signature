@@ -10,6 +10,7 @@ public interface SignRequestLightProjectionDto {
     String getToken();
     Long getCreateById();
     String getCreateByEppn();
+    String getCreateByEmail();
     String getCreateByFirstname();
     String getCreateByName();
 }

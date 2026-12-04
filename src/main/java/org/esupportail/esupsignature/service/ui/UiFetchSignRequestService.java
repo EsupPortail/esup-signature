@@ -1,76 +1,130 @@
 package org.esupportail.esupsignature.service.ui;
+
 import eu.europa.esig.dss.validation.reports.Reports;
+import org.esupportail.esupsignature.dto.ui.global.UiGlobalPropertiesDto.ExternalSignatureParamsDto;
 import jakarta.servlet.http.HttpSession;
 import org.apache.commons.io.FileUtils;
+import org.esupportail.esupsignature.service.validation.DocumentValidationService;
+import org.esupportail.esupsignature.config.GlobalProperties;
 import org.esupportail.esupsignature.config.certificat.SealCertificatProperties;
 import org.esupportail.esupsignature.dto.mapper.UiFetchSignRequestMapper;
+import org.esupportail.esupsignature.dto.mapper.SignatureEvidenceViewMapper;
+import org.esupportail.esupsignature.dto.validation.DocumentValidationResult;
+import org.esupportail.esupsignature.dto.validation.ValidationSignatureViewDto;
 import org.esupportail.esupsignature.dto.page.admin.AdminSignRequestShowViewDto;
-import org.esupportail.esupsignature.dto.page.user.signrequest.ShowSignRequestContextDto;
-import org.esupportail.esupsignature.dto.page.user.signrequest.ShowSignRequestDto;
-import org.esupportail.esupsignature.dto.page.user.signrequest.SignRequestFullDto;
-import org.esupportail.esupsignature.dto.page.user.signrequest.SignUiFrontDto;
+import org.esupportail.esupsignature.dto.page.user.signbook.SignBookLightDto;
+import org.esupportail.esupsignature.dto.page.user.signrequest.*;
+import org.esupportail.esupsignature.dto.projection.jpa.AdminCommentProjectionDto;
+import org.esupportail.esupsignature.dto.projection.jpa.AdminLogProjectionDto;
+import org.esupportail.esupsignature.dto.projection.jpa.DocumentProjectionDto;
 import org.esupportail.esupsignature.dto.ws.RecipientWsDto;
-import org.esupportail.esupsignature.entity.AuditTrail;
-import org.esupportail.esupsignature.entity.Comment;
-import org.esupportail.esupsignature.entity.Document;
-import org.esupportail.esupsignature.entity.Field;
-import org.esupportail.esupsignature.entity.LiveWorkflow;
-import org.esupportail.esupsignature.entity.LiveWorkflowStep;
-import org.esupportail.esupsignature.entity.Log;
-import org.esupportail.esupsignature.entity.SignBook;
-import org.esupportail.esupsignature.entity.SignRequest;
-import org.esupportail.esupsignature.entity.SignRequestParams;
-import org.esupportail.esupsignature.entity.User;
-import org.esupportail.esupsignature.entity.Workflow;
+import org.esupportail.esupsignature.entity.*;
 import org.esupportail.esupsignature.entity.enums.SignLevel;
 import org.esupportail.esupsignature.entity.enums.SignRequestStatus;
+import org.esupportail.esupsignature.entity.enums.UserType;
 import org.esupportail.esupsignature.entity.enums.SignType;
 import org.esupportail.esupsignature.entity.enums.SignWith;
 import org.esupportail.esupsignature.exception.EsupSignatureUserException;
-import org.esupportail.esupsignature.service.AuditTrailService;
-import org.esupportail.esupsignature.service.CertificatService;
-import org.esupportail.esupsignature.service.CommentService;
-import org.esupportail.esupsignature.service.LogService;
-import org.esupportail.esupsignature.service.SignBookService;
-import org.esupportail.esupsignature.service.SignRequestService;
-import org.esupportail.esupsignature.service.SignWithService;
-import org.esupportail.esupsignature.service.UserService;
-import org.esupportail.esupsignature.service.UserShareService;
+import org.esupportail.esupsignature.service.*;
 import org.esupportail.esupsignature.service.security.PreAuthorizeService;
-import org.esupportail.esupsignature.service.utils.sign.SignService;
+import org.esupportail.esupsignature.service.utils.pdf.PdfService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.*;
 
 @Service
 public class UiFetchSignRequestService {
+    private static final Logger logger = LoggerFactory.getLogger(UiFetchSignRequestService.class);
+    private final DocumentValidationService documentValidationService;
     private final SignRequestService signRequestService;
     private final SignBookService signBookService;
     private final UserService userService;
     private final CommentService commentService;
     private final LogService logService;
     private final PreAuthorizeService preAuthorizeService;
-    private final SignService signService;
     private final SignWithService signWithService;
-    private final UserShareService userShareService;
     private final AuditTrailService auditTrailService;
     private final CertificatService certificatService;
     private final UiFetchSignRequestMapper mapper;
-    public UiFetchSignRequestService(SignRequestService signRequestService, SignBookService signBookService, UserService userService, CommentService commentService, LogService logService, PreAuthorizeService preAuthorizeService, SignService signService, SignWithService signWithService, UserShareService userShareService, AuditTrailService auditTrailService, CertificatService certificatService, UiFetchSignRequestMapper mapper) {
+    private final PdfService pdfService;
+    private final GlobalProperties globalProperties;
+    public UiFetchSignRequestService(SignRequestService signRequestService, SignBookService signBookService, UserService userService, CommentService commentService, LogService logService, PreAuthorizeService preAuthorizeService, SignWithService signWithService, AuditTrailService auditTrailService, CertificatService certificatService, UiFetchSignRequestMapper mapper, PdfService pdfService, DocumentValidationService documentValidationService, GlobalProperties globalProperties) {
         this.signRequestService = signRequestService;
         this.signBookService = signBookService;
         this.userService = userService;
         this.commentService = commentService;
         this.logService = logService;
         this.preAuthorizeService = preAuthorizeService;
-        this.signService = signService;
         this.signWithService = signWithService;
-        this.userShareService = userShareService;
         this.auditTrailService = auditTrailService;
         this.certificatService = certificatService;
         this.mapper = mapper;
+        this.pdfService = pdfService;
+        this.documentValidationService = documentValidationService;
+        this.globalProperties = globalProperties;
     }
+    @Transactional(readOnly = true)
+    public SignRequestMessagesDto getMessages(Long id, String userEppn, String authUserEppn) {
+        SignRequest signRequest = signRequestService.getById(id);
+        SignBook signBook = signRequest.getParentSignBook();
+        SignRequestStatus messageStatus;
+        if (signRequest.getStatus() != null && signRequest.getStatus().isRefusedOrExpired()) {
+            messageStatus = signRequest.getStatus();
+        } else {
+            messageStatus = signBook.getStatus();
+        }
+        Workflow workflow = signBook.getLiveWorkflow().getWorkflow();
+        User user = userService.getByEppn(userEppn);
+        SignRequestMessagesDto dto = new SignRequestMessagesDto();
+        dto.setSignRequestId(id);
+        dto.setReadable(user != null && (!UserType.external.equals(user.getUserType())
+                || workflow == null || Boolean.TRUE.equals(workflow.getExternalCanReaderAnnotations())));
+        dto.setWritable(dto.isReadable() && signRequestService.isEditable(id, userEppn)
+                && preAuthorizeService.signRequestRecipientAndViewers(id, userEppn));
+        List<DocumentMessageViewDto> messages = new ArrayList<>();
+        if (dto.isReadable()) {
+            if (signBook.getDescription() != null && !signBook.getDescription().isBlank()) {
+                DocumentMessageViewDto description = new DocumentMessageViewDto();
+                description.setViewId("signbook-" + signBook.getId());
+                description.setText(signBook.getDescription());
+                description.setType("information");
+                description.setContext("signbook");
+                messages.add(description);
+            }
+            signRequest.getComments().stream()
+                    .filter(comment -> Boolean.TRUE.equals(comment.getPostit()) || comment.getStepNumber() == null)
+                    .sorted(Comparator.comparing(Comment::getCreateDate, Comparator.nullsFirst(Comparator.naturalOrder()))
+                            .thenComparing(Comment::getId))
+                    .map(comment -> {
+                        DocumentMessageViewDto message = mapper.toDocumentMessage(comment, userEppn, dto.isWritable());
+                        if (messageStatus != null && messageStatus.isRefusedOrExpired()
+                                && (Boolean.TRUE.equals(comment.getRefuse()) || (Boolean.TRUE.equals(comment.getPostit())
+                                && "#FF7EB9".equalsIgnoreCase(comment.getPostitColor())))) {
+                            message.setType("refusal");
+                            message.setContext("refusal");
+                            if (messageStatus == SignRequestStatus.expired) {
+                                message.setType("expiration");
+                                message.setContext("expiration");
+                            }
+                            message.setEditable(false);
+                            message.setDeletable(false);
+                        }
+                        if ("annotation".equals(message.getType())) {
+                            message.setDeletable(preAuthorizeService.signRequestCommentDelete(id, comment.getId(), authUserEppn));
+                        }
+                        return message;
+                    })
+                    .forEach(messages::add);
+        }
+        dto.setMessages(messages);
+        return dto;
+    }
+
     @Transactional(readOnly = true)
     public ShowSignRequestContextDto buildShowSignRequestContext(Long id, String userEppn, String authUserEppn, HttpSession httpSession, boolean isOtpView) throws IOException {
         SignRequest signRequest = signRequestService.getByIdWithShowContext(id);
@@ -99,7 +153,7 @@ public class UiFetchSignRequestService {
         if (currentStep != null) {
             currentStepMinSignLevel = currentStep.getMinSignLevel();
             currentStepMaxSignLevel = currentStep.getMaxSignLevel();
-            currentStepMultiSign = currentStep.getMultiSign();
+            currentStepMultiSign = currentStep.allowsMultipleSignatureImages();
             currentStepSingleSignWithAnnotation = currentStep.getSingleSignWithAnnotation();
             stepRepeatable = currentStep.getRepeatable();
             currentStepSignType = currentStep.getSignType();
@@ -109,14 +163,31 @@ public class UiFetchSignRequestService {
             }
         }
         List<Document> toSignDocuments = signRequestService.getToSignDocuments(signRequest.getId());
-        Document toSignDocument = toSignDocuments.size() == 1 ? toSignDocuments.get(0) : null;
+        Document toSignDocument;
+        if (toSignDocuments.size() == 1) {
+            toSignDocument = toSignDocuments.get(0);
+        } else {
+            toSignDocument = null;
+        }
         boolean pdf = toSignDocument != null && "application/pdf".equals(toSignDocument.getContentType());
         String toSignDocumentContentType = toSignDocument != null ? toSignDocument.getContentType() : null;
         String pdfaCheck = !toSignDocuments.isEmpty() ? toSignDocuments.get(0).getPdfaCheck() : null;
-        if (toSignDocuments.stream().anyMatch(document -> !document.isPdf()) && currentStepMinSignLevel.getValue() < 3) {
+        if ((toSignDocuments.size() > 1 || toSignDocuments.stream().anyMatch(document -> !document.isPdf()))
+                && currentStepMinSignLevel.getValue() < SignLevel.advanced.getValue()) {
             currentStepMinSignLevel = SignLevel.advanced;
         }
-        Reports reports = signService.validate(id);
+        byte[] validationBytes = null;
+        if (!toSignDocuments.isEmpty()) {
+            try (InputStream input = toSignDocuments.get(0).getInputStream()) {
+                validationBytes = input.readAllBytes();
+            }
+        }
+        Reports reports;
+        if (validationBytes != null) {
+            reports = documentValidationService.validateDssSignatures(validationBytes, null);
+        } else {
+            reports = null;
+        }
         List<String> signatureIds = new ArrayList<>();
         boolean signatureIssue = false;
         if (reports != null) {
@@ -132,14 +203,22 @@ public class UiFetchSignRequestService {
             }
         }
         List<Field> fields = signRequestService.prefillSignRequestFields(id, userEppn);
+        if (pdf && (signRequest.getData() == null || signRequest.getData().getForm() == null)) {
+            fields = pdfService.getAcroFormFields(validationBytes);
+            Map<String, String> draftDatas = signRequestService.getDraftDatas(signRequest, userEppn);
+            for (Field field : fields) {
+                if (field.getEditable() && draftDatas.containsKey(field.getName())) {
+                    field.setDefaultValue(draftDatas.get(field.getName()));
+                }
+            }
+        }
         List<SignRequestParams> currentSignRequestParamses = signRequestService.getToUseSignRequestParams(id, userEppn);
         List<Comment> comments = signRequestService.getComments(id);
         List<SignRequestParams> spots = signRequestService.getSpots(id);
-        Long userShareId = getUserShareId(httpSession);
         List<String> signImages = new ArrayList<>();
         String signImagesWarningMessage = null;
         try {
-            signImages = signBookService.getSignImagesForSignRequest(id, userEppn, authUserEppn, userShareId);
+            signImages = fetchSignImagesForRequest(id, userEppn, authUserEppn, httpSession);
         } catch (EsupSignatureUserException e) {
             signImagesWarningMessage = e.getMessage();
         }
@@ -162,16 +241,21 @@ public class UiFetchSignRequestService {
         boolean auditTrailChecked = signBookStatus.equals(SignRequestStatus.completed)
                 || signBookStatus.equals(SignRequestStatus.exported);
         List<ShowSignRequestDto.SignBookViewerDto> signBookViewers = signBookService.getSignBookViewerDtos(signBook.getId());
-        var signBookLight = mapper.toSignBookLightDto(signBook, signBookViewers);
-        var signRequestLight = mapper.toSignRequestLightDto(signRequest);
-        var workflowMeta = mapper.toWorkflowMetaDto(workflow);
+        SignBookLightDto signBookLight = mapper.toSignBookLightDto(signBook, signBookViewers);
+        if (workflow == null && updateAllowed) {
+            signBookLight.setRequestTags(signBookService.getRequestTagSelection(signBook.getId()));
+        }
+        ShowSignRequestDto.SignRequestLightDto signRequestLight = mapper.toSignRequestLightDto(signRequest);
+        ShowSignRequestDto.WorkflowMetaDto workflowMeta = mapper.toWorkflowMetaDto(workflow);
+        workflowMeta.setDownloadAllowed(signRequestService.canDownloadDocument(signRequest));
         List<ShowSignRequestDto.StepDto> steps = signBookService.getLiveWorkflowStepDtos(signBook.getId());
+        markSignedRecipients(signBook, steps);
         List<ShowSignRequestDto.TargetDto> targets = signBookService.getLiveWorkflowTargetDtos(signBook.getId());
-        List<ShowSignRequestDto.SignRequestLightDto> clonedSignRequests = signRequest.getStatus() == SignRequestStatus.refused
+        List<ShowSignRequestDto.SignRequestLightDto> clonedSignRequests = signRequest.getStatus().isRefusedOrExpired()
                 ? signRequestService.getCloneSignRequestLightProjections(id).stream().map(mapper::toSignRequestLightDto).toList()
                 : List.of();
         List<ShowSignRequestDto.AttachmentDto> attachments = signRequestService.getAttachmentProjections(id).stream().map(mapper::toAttachmentDto).toList();
-        var signedDocProj = signRequestService.getSignedDocumentProjections(id);
+        List<DocumentProjectionDto> signedDocProj = signRequestService.getSignedDocumentProjections(id);
         List<ShowSignRequestDto.DocumentDto> originalDocuments = signRequestService.getOriginalDocumentProjections(id).stream().map(mapper::toDocumentDto).toList();
         List<ShowSignRequestDto.DocumentDto> signedDocuments = signedDocProj.stream().map(mapper::toDocumentDto).toList();
         String lastSignedDocumentContentType = !signedDocProj.isEmpty()
@@ -195,7 +279,6 @@ public class UiFetchSignRequestService {
         }
         boolean viewedByCurrentUser = signRequest.getViewedBy() != null
                 && signRequest.getViewedBy().stream().anyMatch(u -> u != null && userEppn.equals(u.getEppn()));
-        boolean displayNotif = !isOtpView && signRequestService.isDisplayNotif(signRequest, userEppn);
         boolean tempUsers = !isOtpView && signBookService.isTempUsers(signBook.getId());
         boolean currentUserAsSigned = signRequestService.isCurrentUserAsSigned(signRequest, userEppn);
         boolean viewRight = true;
@@ -203,7 +286,7 @@ public class UiFetchSignRequestService {
         String auditTrailSize = null;
         if (!signRequest.getStatus().equals(SignRequestStatus.draft)
                 && !signRequest.getStatus().equals(SignRequestStatus.pending)
-                && !signRequest.getStatus().equals(SignRequestStatus.refused)
+                && !signRequest.getStatus().isRefusedOrExpired()
                 && !signRequest.getDeleted()) {
             auditTrail = auditTrailService.getAuditTrailByToken(signRequest.getToken());
             if (auditTrail != null && auditTrail.getDocumentSize() != null) {
@@ -217,8 +300,12 @@ public class UiFetchSignRequestService {
             signWiths = signWithService.getAuthorizedSignWiths(userEppn, signRequest, false);
         }
         boolean isAlreadyCertSign = !signatureIds.isEmpty();
-        boolean sealCertOK = signWithService.checkSealCertificat(userEppn, true, isAlreadyCertSign);
-        List<SealCertificatProperties> sealCertificatPropertieses = certificatService.getAuthorizedSealCertificatProperties(userEppn, isAlreadyCertSign);
+        List<SealCertificatProperties> sealCertificatPropertieses = certificatService.getAvailableAuthorizedSealCertificatProperties(userEppn, isAlreadyCertSign);
+        if(currentStepMinSignLevel.equals(SignLevel.qualified)) {
+            sealCertificatPropertieses = sealCertificatPropertieses.stream().filter(sc -> sc.eIDasValidity || (sc.dssPrivateKeyEntry != null
+                    && certificatService.getCertificateSignLevel(sc.dssPrivateKeyEntry.getCertificate()) == SignLevel.qualified)).toList();
+        }
+        boolean sealCertOK = !sealCertificatPropertieses.isEmpty();
         Long nextSignRequestId = signBookService.getNextSignRequestId(id, signBook.getId(), userEppn, authUserEppn);
         boolean hasNextSignBook = nextSignRequestId != null;
         List<RecipientWsDto> externalsRecipients = auditTrailChecked ? signRequestService.getExternalRecipients(id) : new ArrayList<>();
@@ -226,17 +313,13 @@ public class UiFetchSignRequestService {
         List<Comment> postits = signRequestService.getPostits(id);
         User frontUser = userService.getFullUserByEppn(userEppn);
         User frontAuthUser = userService.getByEppn(authUserEppn);
-        String signatureUserEppn = userShareService.resolveSignatureUserEppn(userEppn, authUserEppn, userShareId);
-        User signatureUser = userService.getFullUserByEppn(signatureUserEppn);
-        Integer signImageNumber = signatureUser != null ? signatureUser.getDefaultSignImageNumber() : null;
-        boolean restore = frontUser == null || frontUser.getFavoriteSignRequestParams() == null;
+        Integer signImageNumber = frontUser != null ? frontUser.getDefaultSignImageNumber() : null;
+        boolean restore = Boolean.FALSE.equals(globalProperties.getEnableFavoriteSignRequestParams()) || frontUser == null || frontUser.getFavoriteSignRequestParams() == null;
         String phone = frontUser != null ? frontUser.getPhone() : null;
         Boolean returnToHomeAfterSign = frontUser != null ? frontUser.getReturnToHomeAfterSign() : null;
         String userName = mapper.toDisplayName(frontUser);
-        String authUserName = Objects.equals(signatureUserEppn, userEppn)
-                ? userName
-                : mapper.toDisplayName(frontAuthUser);
-        var fieldFrontDtos = mapper.toFieldFrontDtos(fields, workflow);
+        String authUserName = mapper.toDisplayName(frontAuthUser);
+        List<FieldFrontDto> fieldFrontDtos = mapper.toFieldFrontDtos(fields, workflow);
         ShowSignRequestContextDto context = new ShowSignRequestContextDto();
         context.setUserEppn(userEppn);
         context.setAuthUserEppn(authUserEppn);
@@ -244,6 +327,9 @@ public class UiFetchSignRequestService {
         context.setSignImagesWarningMessage(signImagesWarningMessage);
         context.setWorkflowId(workflowId);
         context.setCurrentStepSignType(currentStepSignType);
+        context.setForceSignRequestParams(currentStep != null && currentStep.getWorkflowStep() != null
+                ? ExternalSignatureParamsDto.fromSignRequestParams(currentStep.getWorkflowStep().getForceSignRequestParams())
+                : null);
         context.setSignRequestId(id);
         context.setSignRequestStatus(signRequest.getStatus());
         context.setSignRequestDeleted(signRequest.getDeleted());
@@ -262,6 +348,7 @@ public class UiFetchSignRequestService {
         context.setSignable(signable);
         context.setEditable(editable);
         context.setManager(manager);
+        context.setSpotAddAllowed(manager && signRequestService.canManageSpots(signRequest));
         context.setAttachmentAlert(attachmentAlert);
         context.setAttachmentRequire(attachmentRequire);
         context.setAttachmentAddAllowed(attachmentAddAllowed);
@@ -301,7 +388,8 @@ public class UiFetchSignRequestService {
         context.setSupervisors(supervisors);
         context.setNotSigned(notSigned);
         context.setViewedByCurrentUser(viewedByCurrentUser);
-        context.setDisplayNotif(displayNotif);
+        context.setCanReplayNotif(!isOtpView && signRequestService.canReplayNotif(signRequest, userEppn));
+        context.setInternalReplayAvailable(signRequestService.isInternalReplayAvailable(signBook));
         context.setTempUsers(tempUsers);
         context.setCurrentUserAsSigned(currentUserAsSigned);
         context.setViewRight(viewRight);
@@ -311,11 +399,15 @@ public class UiFetchSignRequestService {
         context.setNextSignRequestId(nextSignRequestId);
         context.setAuditTrail(auditTrail);
         context.setAuditTrailSize(auditTrailSize);
+        context.setFormInProgress(signWithService.isFormInProgress(signRequest));
         context.setSignWiths(signWiths);
+        context.setSignWithLevels(signWithService.getSignWithLevels(userEppn, signWiths, sealCertificatPropertieses));
+        context.setExpiredSignWiths(signWithService.getExpiredSignWiths(userEppn, signWiths, sealCertificatPropertieses));
         context.setSealCertOK(sealCertOK);
         context.setSealCertificatPropertieses(sealCertificatPropertieses);
         context.setExternalsRecipients(externalsRecipients);
         context.setLogs(logs);
+        context.setSignatureEvidences(SignatureEvidenceViewMapper.map(auditTrail, logs));
         context.setPostits(postits);
         context.setSignImageNumber(signImageNumber);
         context.setRestore(restore);
@@ -324,13 +416,55 @@ public class UiFetchSignRequestService {
         context.setUserName(userName);
         context.setAuthUserName(authUserName);
         SignRequestFullDto common = mapper.toCommonDto(context, updateAllowed);
+        if (!isOtpView && Objects.equals(userEppn, authUserEppn)) {
+            common.setResumeSteps(signBookService.getResumeSteps(signBook, authUserEppn));
+        }
         context.setShowSignRequest(buildShowSignRequestBackDtoInternal(context, common));
+        if (toSignDocument != null) {
+            DocumentValidationResult validation = documentValidationService.complete(
+                    validationBytes, reports, auditTrail, toSignDocument.isPdf(), false);
+            context.getShowSignRequest().setValidationSignatures(validation.getSignatures());
+            context.getShowSignRequest().setValidationAvailable(validation.isValidationAvailable());
+        }
+        if (!hasDocumentsHistory && !steps.isEmpty()) {
+            if (signRequest.getOriginalDocuments().size() == 1 && toSignDocument != null
+                    && toSignDocument.getId() != null && toSignDocument.getId().equals(signRequest.getOriginalDocuments().get(0).getId())) {
+                context.getShowSignRequest().setOriginalSignatures(context.getShowSignRequest().getValidationSignatures());
+            } else {
+                context.getShowSignRequest().setOriginalSignatures(readOriginalSignatures(signRequest, toSignDocument, reports));
+            }
+        }
         context.setSignUiFront(buildSignUiFrontDtoInternal(context, common));
         return context;
     }
 
+    List<ValidationSignatureViewDto> readOriginalSignatures(SignRequest signRequest,
+                                                          Document toSignDocument, Reports currentReports) {
+        List<ValidationSignatureViewDto> signatures = new ArrayList<>();
+        for (Document originalDocument : signRequest.getOriginalDocuments()) {
+            if (!originalDocument.isPdf()) {
+                continue;
+            }
+            try (InputStream input = originalDocument.getInputStream()) {
+                byte[] bytes = input.readAllBytes();
+                if (toSignDocument != null && originalDocument.getId() != null
+                        && originalDocument.getId().equals(toSignDocument.getId())) {
+                    signatures.addAll(documentValidationService.listEmbeddedSignatures(bytes, currentReports));
+                } else {
+                    signatures.addAll(documentValidationService.listEmbeddedSignatures(bytes));
+                }
+            } catch (IOException | RuntimeException e) {
+                logger.warn("Unable to list signatures of original document {} for request {}",
+                        originalDocument.getId(), signRequest.getId(), e);
+            }
+        }
+        signatures.sort(Comparator.comparing(ValidationSignatureViewDto::getDate,
+                Comparator.nullsLast(Comparator.naturalOrder())));
+        return signatures;
+    }
+
     @Transactional(readOnly = true)
-    public AdminSignRequestShowViewDto buildAdminSignRequestShowView(Long id) {
+    public AdminSignRequestShowViewDto buildAdminSignRequestShowView(Long id, String authUserEppn) {
         SignRequest signRequest = signRequestService.getByIdWithShowContext(id);
         if (signRequest == null) {
             return null;
@@ -342,9 +476,12 @@ public class UiFetchSignRequestService {
         List<ShowSignRequestDto.DocumentDto> originalDocuments = signRequestService.getOriginalDocumentProjections(id).stream().map(mapper::toDocumentDto).toList();
         List<ShowSignRequestDto.DocumentDto> signedDocuments = signRequestService.getSignedDocumentProjections(id).stream().map(mapper::toDocumentDto).toList();
         List<ShowSignRequestDto.DocumentDto> documentsHistory = signRequestService.getDocumentsHistoryProjections(id).stream().map(mapper::toDocumentDto).toList();
-        var comments = commentService.getAdminCommentsBySignRequest(id);
-        var logs = logService.getAdminLogsBySignRequest(signRequest.getId());
+        List<AdminCommentProjectionDto> comments = commentService.getAdminCommentsBySignRequest(id);
+        List<AdminLogProjectionDto> logs = logService.getAdminLogsBySignRequest(signRequest.getId());
         AdminSignRequestShowViewDto dto = new AdminSignRequestShowViewDto();
+        dto.setSignRequestTabs(signBook == null ? List.of() : signRequestService
+                .getSignRequestTabProjections(signBook.getId(), authUserEppn).stream()
+                .map(mapper::toSignRequestTabDto).toList());
         dto.setSignBookLight(mapper.toSignBookLightDto(signBook));
         dto.setSignRequestLight(mapper.toSignRequestLightDto(signRequest));
         dto.setSignRequestFull(mapper.toAdminSignRequestFullDto(signRequest, signBook, liveWorkflow, currentStep));
@@ -352,12 +489,25 @@ public class UiFetchSignRequestService {
         dto.setOriginalDocuments(originalDocuments);
         dto.setSignedDocuments(signedDocuments);
         dto.setDocumentsHistory(documentsHistory);
-        dto.setSteps(liveWorkflow == null ? List.of() : liveWorkflow.getLiveWorkflowSteps().stream().map(mapper::toStepDto).toList());
+        if (liveWorkflow != null) {
+            List<ShowSignRequestDto.StepDto> steps = liveWorkflow.getLiveWorkflowSteps().stream().map(mapper::toStepDto).toList();
+            markSignedRecipients(signBook, steps);
+            dto.setSteps(steps);
+        } else {
+            dto.setSteps(List.of());
+        }
         dto.setTargets(liveWorkflow == null ? List.of() : liveWorkflow.getTargets().stream().map(mapper::toTargetDto).toList());
         dto.setComments(comments.stream().map(mapper::toAdminCommentDto).toList());
         dto.setLogs(logs.stream().map(mapper::toAdminLogDto).toList());
         dto.setManager(true);
         return dto;
+    }
+
+    private void markSignedRecipients(SignBook signBook, List<ShowSignRequestDto.StepDto> steps) {
+        Set<Long> signedRecipientIds = signBook.signedRecipientIds();
+        steps.stream().flatMap(step -> step.getRecipients().stream())
+                .filter(recipient -> signedRecipientIds.contains(recipient.getId()))
+                .forEach(recipient -> recipient.setSigned(true));
     }
 
     private ShowSignRequestDto buildShowSignRequestBackDtoInternal(ShowSignRequestContextDto context, SignRequestFullDto common) {
@@ -367,7 +517,8 @@ public class UiFetchSignRequestService {
         dto.setSignRequestFull(common);
         dto.setWorkflow(context.getWorkflowMeta());
         dto.setUrlProfil(context.isOtpView() ? "otp" : "user");
-        dto.setDisplayNotif(context.isDisplayNotif());
+        dto.setCanReplayNotif(context.isCanReplayNotif());
+        dto.setInternalReplayAvailable(context.isInternalReplayAvailable());
         dto.setTempUsers(context.isTempUsers());
         dto.setLastStep(context.isLastStep());
         dto.setCurrentUserAsSigned(context.isCurrentUserAsSigned());
@@ -383,7 +534,10 @@ public class UiFetchSignRequestService {
         dto.setLastSignedDocumentContentType(context.getLastSignedDocumentContentType());
         dto.setHasNextSignBook(context.isHasNextSignBook());
         dto.setNextSignRequestId(context.getNextSignRequestId());
+        dto.setFormInProgress(context.isFormInProgress());
         dto.setSignWiths(context.getSignWiths());
+        dto.setSignWithLevels(context.getSignWithLevels());
+        dto.setExpiredSignWiths(context.getExpiredSignWiths());
         dto.setAuditTrail(context.getAuditTrail());
         dto.setSize(context.getAuditTrailSize());
         dto.setSealCertOK(context.isSealCertOK());
@@ -405,6 +559,7 @@ public class UiFetchSignRequestService {
         dto.setViewRight(context.isViewRight());
         dto.setSignBookManageAllowed(context.isSignBookManageAllowed());
         dto.setLogs(context.getLogs());
+        dto.setSignatureEvidences(context.getSignatureEvidences());
         dto.setPdfaCheck(context.getPdfaCheck());
         dto.setAuditTrailChecked(context.isAuditTrailChecked());
         dto.setExternalsRecipients(context.getExternalsRecipients());
@@ -467,7 +622,13 @@ public class UiFetchSignRequestService {
         dto.setPhone(context.getPhone());
         dto.setReturnToHomeAfterSign(context.getReturnToHomeAfterSign());
         dto.setManager(common.getManager());
+        dto.setSpotAddAllowed(common.getSpotAddAllowed());
         return dto;
+    }
+    private List<String> fetchSignImagesForRequest(Long signRequestId, String userEppn, String authUserEppn, HttpSession httpSession)
+            throws IOException, EsupSignatureUserException {
+        Long userShareId = getUserShareId(httpSession);
+        return signBookService.getSignImagesForSignRequest(signRequestId, userEppn, authUserEppn, userShareId);
     }
     private Long getUserShareId(HttpSession httpSession) {
         if (httpSession == null) {

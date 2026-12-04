@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" th:lang="${#locale.language}">
+<head>
+    <link rel="stylesheet" th:href="@{/vendor/overlayscrollbars/styles/overlayscrollbars.min.css(version=${versionApp})}">
+    <script th:src="@{/vendor/overlayscrollbars/browser/overlayscrollbars.browser.es6.min.js(version=${versionApp})}"></script>
+    <script type="module" th:src="@{/js/modules/bootstrap/ScrollbarsBootstrap.js(version=${versionApp})}"></script>
+    <th:block th:replace="~{${'fragments/layout/' + headTemplate} :: resources}"></th:block>
+</head>
+<body id="es-id-page" th:attrappend="class=' d-flex flex-column'">
+<a id="es-skip-link" th:href="${currentUri + '#es-skip-target'}" class="visually-hidden-focusable btn btn-dark position-fixed top-0 start-0 m-2 rounded-3 shadow" th:text="#{accessibility.skip.main}"></a>
+<th:block layout:fragment="navigation">
+    <header th:replace="~{${'fragments/layout/' + navigationTemplate} :: ${navigationTemplate}}"></header>
+</th:block>
+<span id="es-skip-target" tabindex="-1" class="visually-hidden"></span>
+<main role="main" layout:fragment="page-main"></main>
+<th:block layout:fragment="page-modals"></th:block>
+<th:block layout:fragment="page-footer">
+    <footer th:replace="~{${'fragments/layout/' + footerTemplate} :: footer}"></footer>
+</th:block>
+<th:block layout:fragment="page-scripts"></th:block>
+</body>
+</html>

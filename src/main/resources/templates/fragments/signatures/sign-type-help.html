@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<th:block th:fragment="description">
+    <div class="form-text mt-2" data-es-sign-type-descriptions aria-live="polite">
+        <span class="d-none" data-es-sign-type-description="signature"><b th:text="#{signHelp.signature.label}"></b> <span th:text="#{signHelp.signature.description}"></span></span>
+        <span class="d-none" data-es-sign-type-description="visa"><b th:text="#{signHelp.visa.label}"></b> <span th:text="#{signHelp.visa.description}"></span></span>
+        <span class="d-none" data-es-sign-type-description="hiddenVisa"><b th:text="#{signHelp.validation.label}"></b> <span th:text="#{signHelp.validation.description}"></span></span>
+    </div>
+</th:block>
+
+<th:block th:fragment="levels(collapseId)">
+    <button th:data-bs-target="'#es-id-help' + ${collapseId}" data-bs-toggle="collapse"
+            th:title="#{common.label.help}" th:aria-label="#{fastSign.levels}"
+            th:aria-controls="'es-id-help' + ${collapseId}" aria-expanded="false"
+            type="button" class="btn btn-sm es-btn-transparent">
+        <span class="fi fi-rr-info text-info" aria-hidden="true"></span>
+    </button>
+    <div class="collapse w-100" th:id="'es-id-help' + ${collapseId}">
+        <div th:id="'es-id-alert-sign-level-help-' + ${collapseId}" class="alert alert-info mb-2">
+            <small>
+                <ul class="mb-0">
+                    <li><span th:replace="~{fragments/signatures/sign-level :: badge('simple', false)}"></span> : <span th:text="#{signHelp.simple.description}"></span></li>
+                    <li><span th:replace="~{fragments/signatures/sign-level :: badge('advanced', false)}"></span> : <span th:text="#{signHelp.advanced.description}"></span></li>
+                    <li><span th:replace="~{fragments/signatures/sign-level :: badge('qualified', false)}"></span> : <span th:text="#{signHelp.qualified.description}"></span></li>
+                </ul>
+            </small>
+        </div>
+    </div>
+</th:block>
+<fieldset th:fragment="choices(idPrefix, selectedType, stepId)" class="form-group mb-3">
+    <label class="form-label" th:text="#{workflow.signatureType}"></label>
+    <div class="es-signature-mode-choices es-signature-type-choices">
+        <label th:each="signType, status : ${signTypes}" class="es-signature-mode-choice" style="font-weight: normal;"
+               th:classappend="${selectedType == null ? status.first : selectedType == signType} ? 'active' : ''">
+            <input type="radio" name="signType" th:id="${idPrefix + '-' + signType}" th:value="${signType}"
+                   th:checked="${selectedType == null ? status.first : selectedType == signType}"
+                   th:data-es-sign-type-step="${stepId}" required>
+            <i th:if="${signType.name() == 'visa'}" class="es-signature-mode-icon fi fi-rr-stamp" aria-hidden="true"></i>
+            <i th:if="${signType.name() == 'hiddenVisa'}" class="es-signature-mode-icon fi fi-rr-assessment" aria-hidden="true"></i>
+            <i th:if="${signType.name() == 'signature'}" class="es-signature-mode-icon fi fi-rr-signature" aria-hidden="true"></i>
+            <span class="es-signature-mode-copy">
+                <span class="es-signature-mode-title" th:text="#{'signbook.signtype.' + ${signType}}"></span>
+                <small class="d-none d-md-block" th:text="${#messages.msg('signHelp.' + (signType.name() == 'hiddenVisa' ? 'validation' : signType.name()) + '.description')}"></small>
+            </span>
+        </label>
+    </div>
+</fieldset>
+</html>

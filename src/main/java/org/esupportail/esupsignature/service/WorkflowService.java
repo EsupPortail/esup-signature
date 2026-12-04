@@ -1,5 +1,6 @@
 package org.esupportail.esupsignature.service;
 
+import org.esupportail.esupsignature.dto.projection.jpa.WorkflowDto;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
@@ -8,6 +9,8 @@ import jakarta.persistence.PersistenceContext;
 import org.apache.commons.lang3.BooleanUtils;
 import org.esupportail.esupsignature.dto.ws.RecipientWsDto;
 import org.esupportail.esupsignature.dto.ws.WorkflowStepDto;
+import org.esupportail.esupsignature.dto.ws.ComputedWorkflowDto;
+import org.esupportail.esupsignature.dto.ui.global.WorkflowStepUserDto;
 import org.esupportail.esupsignature.entity.*;
 import org.esupportail.esupsignature.entity.enums.*;
 import org.esupportail.esupsignature.exception.EsupSignatureException;
@@ -22,12 +25,13 @@ import org.esupportail.esupsignature.service.interfaces.listsearch.UserListServi
 import org.esupportail.esupsignature.service.interfaces.workflow.ClassWorkflow;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.hibernate.Hibernate;
 import org.springframework.context.event.ContextRefreshedEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.StringUtils;
 
 import java.io.ByteArrayInputStream;
@@ -42,6 +46,7 @@ public class WorkflowService {
 
     private static final Logger logger = LoggerFactory.getLogger(WorkflowService.class);
     private final TagService tagService;
+    private final CertificatService certificatService;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -63,7 +68,7 @@ public class WorkflowService {
     private final  ObjectMapper objectMapper;
     private final  RecipientService recipientService;
 
-    public WorkflowService(List<Workflow> workflows, WorkflowRepository workflowRepository, WorkflowStepService workflowStepService, LiveWorkflowService liveWorkflowService, LiveWorkflowStepService liveWorkflowStepService, FsAccessFactoryService fsAccessFactoryService, UserService userService, UserShareService userShareService, UserPropertieService userPropertieService, TargetService targetService, FieldService fieldService, SignBookRepository signBookRepository, UserListService userListService, FormRepository formRepository, ObjectMapper objectMapper, RecipientService recipientService, TagService tagService) {
+    public WorkflowService(List<Workflow> workflows, WorkflowRepository workflowRepository, WorkflowStepService workflowStepService, LiveWorkflowService liveWorkflowService, LiveWorkflowStepService liveWorkflowStepService, FsAccessFactoryService fsAccessFactoryService, UserService userService, UserShareService userShareService, UserPropertieService userPropertieService, TargetService targetService, FieldService fieldService, SignBookRepository signBookRepository, UserListService userListService, FormRepository formRepository, ObjectMapper objectMapper, RecipientService recipientService, TagService tagService, CertificatService certificatService) {
         this.workflows = workflows;
         this.workflowRepository = workflowRepository;
         this.workflowStepService = workflowStepService;
@@ -81,6 +86,7 @@ public class WorkflowService {
         this.objectMapper = objectMapper;
         this.recipientService = recipientService;
         this.tagService = tagService;
+        this.certificatService = certificatService;
     }
 
     @PostConstruct
@@ -133,6 +139,7 @@ public class WorkflowService {
         }
         List<Workflow> toRemoveWorkflows = new ArrayList<>();
         for (Workflow workflow : workflowRepository.findByFromCodeIsTrue()) {
+            workflowRepository.findStepsWithUsersForExport(Set.of(workflow.getId()));
             try {
                 ClassWorkflow classWorkflow = (ClassWorkflow) getWorkflowByClassName(workflow.getName());
                 if (classWorkflow != null) {
@@ -189,6 +196,23 @@ public class WorkflowService {
     }
 
     @Transactional
+    public boolean removeWizardStep(Long workflowId, Long stepId, String userEppn) {
+        Workflow workflow = getById(workflowId);
+        if (workflow != null && workflow.getCreateBy() != null && workflow.getCreateBy().getEppn().equals(userEppn)) {
+            WorkflowStep workflowStep = workflow.getWorkflowSteps().stream()
+                    .filter(step -> step.getId().equals(stepId))
+                    .findFirst()
+                    .orElse(null);
+            if (workflowStep != null) {
+                workflow.getWorkflowSteps().remove(workflowStep);
+                workflowStepService.delete(workflowStep);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    @Transactional
     public Workflow addStepToWorkflow(Long id, WorkflowStepDto step, String userEppn) {
         User user = userService.getByEppn(userEppn);
         Workflow workflow;
@@ -217,6 +241,21 @@ public class WorkflowService {
     }
 
     @Transactional
+    public Workflow createManagedWorkflow(String title, String description, String authUserEppn, String managerRole) throws EsupSignatureRuntimeException {
+        User user = userService.getByEppn(authUserEppn);
+        boolean admin = user.getRoles().contains("ROLE_ADMIN");
+        if(!admin && !userService.canManageRole(authUserEppn, managerRole)) {
+            throw new AccessDeniedException("managerRole");
+        }
+        User creator;
+        if (admin) {
+            creator = userService.getSystemUser();
+        } else {
+            creator = user;
+        }
+        return createWorkflow(title, description, creator, managerRole);
+    }
+
     public Workflow createWorkflow(String title, String description, User user, String manageRole) throws EsupSignatureRuntimeException {
         String name = user.getEppn() + description;
         if(StringUtils.hasText(title)) {
@@ -248,16 +287,10 @@ public class WorkflowService {
     @Transactional
     public Set<Workflow> getWorkflowsByUser(String userEppn, String authUserEppn) {
         User authUser = userService.getByEppn(authUserEppn);
-        Set<Long> authorizedWorkflowIds = workflowRepository.findAuthorizedFormsByRoles(authUser.getRoles())
-                .stream()
-                .map(Workflow::getId)
-                .collect(Collectors.toSet());
+        Set<Long> authorizedWorkflowIds = new HashSet<>(workflowRepository.findAuthorizedIdsByRoles(authUser.getRoles()));
         Set<Long> workflowIds = new HashSet<>();
         if (userEppn.equals(authUserEppn)) {
-            workflowIds.addAll(workflowRepository.findByCreateByEppn(userEppn).stream()
-                    .filter(workflow -> workflow.getManagerRole() == null || workflow.getManagerRole().isEmpty())
-                    .map(Workflow::getId)
-                    .collect(Collectors.toSet()));
+            workflowIds.addAll(workflowRepository.findUnmanagedIdsByCreator(userEppn));
             workflowIds.addAll(authorizedWorkflowIds);
         } else {
             for (UserShare userShare : userShareService.getByUserAndToUsersInAndShareTypesContains(userEppn, authUser, ShareType.create)) {
@@ -267,7 +300,7 @@ public class WorkflowService {
                 }
             }
         }
-        workflowIds.addAll(workflowRepository.findBySharedToUsersContains(authUser).stream().map(Workflow::getId).collect(Collectors.toSet()));
+        workflowIds.addAll(workflowRepository.findIdsBySharedToUser(authUser));
         if (workflowIds.isEmpty()) {
             return new LinkedHashSet<>();
         }
@@ -308,14 +341,21 @@ public class WorkflowService {
     public List<Workflow> getAllWorkflows(List<Tag> selectedTags) {
         List<Workflow> worflows = workflowRepository.findAll();
         if(selectedTags != null && !selectedTags.isEmpty()) {
-            return worflows.stream().filter(w -> new HashSet<>(w.getTags()).containsAll(selectedTags)).toList();
+            List<Long> selectedTagIds = selectedTags.stream().map(Tag::getId).toList();
+            return worflows.stream().filter(w -> TagService.matchesTags(w.getTags(), selectedTagIds)).toList();
         }
         return worflows;
     }
 
     @Transactional
     public String getAllWorkflowsJson() throws JsonProcessingException {
-        return objectMapper.writeValueAsString(workflowRepository.findAllJson());
+        List<WorkflowDto> views = workflowRepository.findAllJson();
+        Set<Long> ids = views.stream().map(WorkflowDto::getId).collect(Collectors.toSet());
+        if (!ids.isEmpty()) {
+            workflowRepository.findStepsWithUsersForExport(ids);
+            workflowRepository.findUsersForExport(ids);
+        }
+        return objectMapper.writeValueAsString(views);
     }
 
     public Workflow getWorkflowByName(String className) {
@@ -346,6 +386,15 @@ public class WorkflowService {
         return workflowRepository.findByIdOrToken(idLong, idStr);
     }
 
+    @Transactional(readOnly = true)
+    public Long getIdByIdOrToken(String idStr) {
+        Long idLong = null;
+        try {
+            idLong = Long.valueOf(idStr);
+        } catch (NumberFormatException ignored) {}
+        return workflowRepository.findIdByIdOrToken(idLong, idStr);
+    }
+
     @Transactional
     public void updateWorkflow(String userEppn, Long id, String name, List<String> recipientsCCEmails) {
         User user = userService.getByEppn(userEppn);
@@ -372,75 +421,111 @@ public class WorkflowService {
     }
 
     @Transactional
-    public Workflow computeWorkflow(Workflow workflow, List<WorkflowStepDto> steps, String userEppn, boolean computeForDisplay) throws EsupSignatureRuntimeException {
+    public ComputedWorkflowDto computeWorkflow(Workflow workflow, List<WorkflowStepDto> steps, String userEppn, boolean computeForDisplay) throws EsupSignatureRuntimeException {
         try {
-            Workflow modelWorkflow = workflow;
-            if(workflow.getId() != null) {
-                modelWorkflow = getById(workflow.getId());
+            Workflow model = workflow;
+            if (workflow.getId() != null) {
+                model = getById(workflow.getId());
             }
-            List<WorkflowStep> workflowSteps;
-            if (modelWorkflow.getFromCode()) {
-                modelWorkflow = getWorkflowByClassName(workflow.getName());
-                modelWorkflow.setId(workflow.getId());
-                workflowSteps = ((ClassWorkflow) modelWorkflow).generateWorkflowSteps(userEppn, steps);
-            } else {
-                workflowSteps = modelWorkflow.getWorkflowSteps();
+            List<WorkflowStep> sources = model.getWorkflowSteps();
+            if (Boolean.TRUE.equals(model.getFromCode())) {
+                sources = ((ClassWorkflow) getWorkflowByClassName(model.getName())).generateWorkflowSteps(userEppn, steps);
             }
-            int stepNumber = 1;
-            for (WorkflowStep workflowStep : workflowSteps) {
-                entityManager.detach(workflowStep);
-                replaceStepSystemUsers(userEppn, workflowStep);
-                if(!computeForDisplay) {
-                    int finalStep = stepNumber;
-                    Optional<WorkflowStepDto> step = steps.stream().filter(s -> s.getStepNumber() == finalStep).findFirst();
-                    if(step.isPresent()) {
-                        if (workflowStep.getChangeable() != null && workflowStep.getChangeable()) {
-                            List<RecipientWsDto> recipients = step.get().getRecipients();
-                            List<User> users = this.getFavoriteRecipientEmail(stepNumber, recipients);
-                            if (!recipients.isEmpty()) {
-                                workflowStep.getUsers().clear();
-                                for (User oneUser : users) {
-                                    workflowStep.getUsers().add(oneUser);
-                                }
-                            }
+            ComputedWorkflowDto result = snapshotWorkflow(model.getId(), sources);
+            int number = 1;
+            for (ComputedWorkflowDto.StepDto calculated : result.getWorkflowSteps()) {
+                replaceStepSystemUsers(userEppn, calculated);
+                if (!computeForDisplay) {
+                    int stepNumber = number;
+                    Optional<WorkflowStepDto> submitted = steps.stream().filter(step -> step.getStepNumber() == stepNumber).findFirst();
+                    if (submitted.isPresent()) {
+                        WorkflowStepDto choice = submitted.get();
+                        if (Boolean.TRUE.equals(calculated.getChangeable()) && !choice.getRecipients().isEmpty()) {
+                            calculated.setUsers(getFavoriteRecipientEmail(number, choice.getRecipients()).stream().map(WorkflowStepUserDto::from).toList());
                         }
-                        if (step.get().getAllSignToComplete() != null) {
-                            workflowStep.setAllSignToComplete(step.get().getAllSignToComplete());
-                        }
-                        if (step.get().getSignType() != null) {
-                            workflowStep.setSignType(step.get().getSignType());
-                        }
-                        if (step.get().getChangeable() != null) {
-                            workflowStep.setChangeable(step.get().getChangeable());
-                        }
-                        if (step.get().getRepeatable() != null) {
-                            workflowStep.setRepeatable(step.get().getRepeatable());
-                        }
-                        if (step.get().getMultiSign() != null) {
-                            workflowStep.setMultiSign(step.get().getMultiSign());
-                        }
-                        if (step.get().getSingleSignWithAnnotation() != null) {
-                            workflowStep.setSingleSignWithAnnotation(step.get().getSingleSignWithAnnotation());
-                        }
-                        if (step.get().getAttachmentAlert() != null) {
-                            workflowStep.setAttachmentAlert(step.get().getAttachmentAlert());
-                        }
-                        if (step.get().getAttachmentRequire() != null) {
-                            workflowStep.setAttachmentRequire(step.get().getAttachmentRequire());
-                        }
+                        if (choice.getAllSignToComplete() != null) calculated.setAllSignToComplete(choice.getAllSignToComplete());
+                        if (choice.getSignType() != null) calculated.setSignType(choice.getSignType());
+                        if (choice.getChangeable() != null) calculated.setChangeable(choice.getChangeable());
+                        if (choice.getRepeatable() != null) calculated.setRepeatable(choice.getRepeatable());
+                        if (choice.getMultiSign() != null) calculated.setMultiSign(choice.getMultiSign());
+                        if (choice.getSingleSignWithAnnotation() != null) calculated.setSingleSignWithAnnotation(choice.getSingleSignWithAnnotation());
+                        if (choice.getAttachmentAlert() != null) calculated.setAttachmentAlert(choice.getAttachmentAlert());
+                        if (choice.getAttachmentRequire() != null) calculated.setAttachmentRequire(choice.getAttachmentRequire());
                     }
                 }
-                stepNumber++;
+                number++;
             }
-            modelWorkflow.setWorkflowSteps(workflowSteps);
-            if(modelWorkflow.getFromCode() == null || !modelWorkflow.getFromCode()) {
-                entityManager.detach(modelWorkflow);
-            }
-            return modelWorkflow;
-        } catch (Exception e) {
-            logger.warn(e.getMessage(), e);
-            throw new EsupSignatureRuntimeException("compute workflow error", e);
+            return result;
+        } catch (Exception exception) {
+            logger.warn(exception.getMessage(), exception);
+            throw new EsupSignatureRuntimeException("compute workflow error", exception);
         }
+    }
+
+    @Transactional
+    public ComputedWorkflowDto.StepDto createComputedStep(WorkflowStepDto submitted) {
+        WorkflowStep source = workflowStepService.createWorkflowStep(submitted);
+        return snapshotWorkflow(null, List.of(source)).getWorkflowSteps().get(0);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<WorkflowStep, List<WorkflowStepUserDto>> getStepUsers(Collection<WorkflowStep> steps) {
+        Map<Long, List<WorkflowStepUserDto>> persisted = workflowStepService.getUserViews(
+                steps.stream().map(WorkflowStep::getId).filter(Objects::nonNull).toList());
+        List<User> prototypeUsers = steps.stream().filter(step -> step.getId() == null)
+                .flatMap(step -> step.getUsers().stream()).toList();
+        Map<Long, WorkflowStepUserDto> prototypeViews = userService.getWorkflowUserViews(
+                prototypeUsers.stream().map(User::getId).filter(Objects::nonNull).toList());
+        Map<WorkflowStep, List<WorkflowStepUserDto>> result = new LinkedHashMap<>();
+        for (WorkflowStep step : steps) {
+            if (step.getId() == null) {
+                List<WorkflowStepUserDto> views = new ArrayList<>();
+                for (User user : step.getUsers()) {
+                    if (user.getId() == null) {
+                        views.add(WorkflowStepUserDto.from(user));
+                    } else if (prototypeViews.containsKey(user.getId())) {
+                        views.add(prototypeViews.get(user.getId()));
+                    }
+                }
+                result.put(step, views);
+            } else {
+                result.put(step, persisted.getOrDefault(step.getId(), List.of()));
+            }
+        }
+        return result;
+    }
+
+    private ComputedWorkflowDto snapshotWorkflow(Long workflowId, List<WorkflowStep> sources) {
+        Map<WorkflowStep, List<WorkflowStepUserDto>> users = getStepUsers(sources);
+        List<ComputedWorkflowDto.StepDto> calculated = new ArrayList<>();
+        for (WorkflowStep source : sources) {
+            ComputedWorkflowDto.StepDto step = new ComputedWorkflowDto.StepDto();
+            step.setId(source.getId());
+            step.setStepNumber(calculated.size() + 1);
+            step.setSealCertificatName(source.getSealCertificatName());
+            step.setDescription(source.getDescription());
+            step.setMaxRecipients(source.getMaxRecipients());
+            step.setSignType(source.getSignType());
+            step.setChangeable(source.getChangeable());
+            step.setRepeatable(source.getRepeatable());
+            step.setRepeatableSignType(source.getRepeatableSignType());
+            step.setMultiSign(source.getMultiSign());
+            step.setSingleSignWithAnnotation(source.getSingleSignWithAnnotation());
+            step.setAutoSign(source.getAutoSign());
+            step.setSealVisa(source.getSealVisa());
+            step.setAllSignToComplete(source.getAllSignToComplete());
+            step.setAttachmentAlert(source.getAttachmentAlert());
+            step.setAttachmentRequire(source.getAttachmentRequire());
+            step.setMinSignLevel(source.getMinSignLevel());
+            step.setMaxSignLevel(source.getMaxSignLevel());
+            if (source.getCertificat() != null) step.setCertificatId(source.getCertificat().getId());
+            step.setUsers(WorkflowStepUserDto.forStep(source, users));
+            calculated.add(step);
+        }
+        ComputedWorkflowDto result = new ComputedWorkflowDto();
+        result.setId(workflowId);
+        result.setWorkflowSteps(calculated);
+        return result;
     }
 
     public List<User> getFavoriteRecipientEmail(int stepNumber, List<RecipientWsDto> recipients) {
@@ -470,31 +555,37 @@ public class WorkflowService {
         return users;
     }
 
-    public void replaceStepSystemUsers(String userEppn, WorkflowStep workflowStep) throws EsupSignatureRuntimeException {
-        User user = userService.getByEppn(userEppn);
-        if(TransactionSynchronizationManager.isActualTransactionActive()) {
-            List<User> users = new ArrayList<>(workflowStep.getUsers());
-            for (User oneUser : users) {
-                if (oneUser.getEppn().equals("creator")) {
-                    workflowStep.getUsers().remove(oneUser);
-                    workflowStep.getUsers().add(user);
+    private void replaceStepSystemUsers(String userEppn, ComputedWorkflowDto.StepDto step) {
+        Map<Long, WorkflowStepUserDto> result = new LinkedHashMap<>();
+        WorkflowStepUserDto creator = null;
+        for (WorkflowStepUserDto user : step.getUsers()) {
+            result.put(user.getId(), user);
+        }
+        for (WorkflowStepUserDto user : step.getUsers()) {
+            if ("creator".equals(user.getEppn())) {
+                result.remove(user.getId());
+                if (creator == null) creator = userService.getWorkflowUserView(userService.getByEppn(userEppn));
+                result.put(creator.getId(), creator);
+            }
+            if ("generic".equals(user.getEppn())) result.remove(user.getId());
+            if (UserType.group.equals(user.getUserType())) {
+                result.remove(user.getId());
+                List<User> members = new ArrayList<>();
+                for (String email : userListService.getUsersEmailFromList(user.getEmail())) {
+                    members.add(userService.getUserByEmail(email));
                 }
-                if (oneUser.getEppn().equals("generic")) {
-                    workflowStep.getUsers().remove(oneUser);
-                }
-                if(oneUser.getUserType().equals(UserType.group)) {
-                    workflowStep.getUsers().remove(oneUser);
-                    List<String> emails = userListService.getUsersEmailFromList(oneUser.getEmail());
-                    for (String email : emails) {
-                        workflowStep.getUsers().add(userService.getUserByEmail(email));
-                    }
-                }
-                if(oneUser.getCurrentReplaceByUser() != null) {
-                        workflowStep.getUsers().remove(oneUser);
-                        workflowStep.getUsers().add(oneUser.getCurrentReplaceByUser());
+                Map<Long, WorkflowStepUserDto> memberViews = userService.getWorkflowUserViews(members.stream().map(User::getId).toList());
+                for (User member : members) {
+                    result.put(member.getId(), memberViews.get(member.getId()));
                 }
             }
+            if (user.getCurrentReplaceByUser() != null) {
+                result.remove(user.getId());
+                WorkflowStepUserDto replacement = user.getCurrentReplaceByUser();
+                result.put(replacement.getId(), replacement);
+            }
         }
+        step.setUsers(new ArrayList<>(result.values()));
     }
 
     @Transactional
@@ -552,7 +643,7 @@ public class WorkflowService {
                     .collect(Collectors.toList());
         } else {
             List<Long> selectedTagIds = selectedTags.stream().map(Tag::getId).toList();
-            return workflows.stream().filter(w -> w.getTags().stream().map(Tag::getId).collect(Collectors.toSet()).containsAll(selectedTagIds))
+            return workflows.stream().filter(w -> TagService.matchesTags(w.getTags(), selectedTagIds))
                     .sorted(Comparator.comparing(
                             w -> Optional.ofNullable(w.getDescription()).orElse("").toLowerCase(),
                             Comparator.naturalOrder()))
@@ -607,6 +698,7 @@ public class WorkflowService {
         workflowToUpdate.setDisableUpdateByCreator(workflow.getDisableUpdateByCreator());
         workflowToUpdate.setAuthorizeReplayByCreator(workflow.getAuthorizeReplayByCreator());
         workflowToUpdate.setForbidDownloadsBeforeEnd(workflow.getForbidDownloadsBeforeEnd());
+        workflowToUpdate.setNbDaysBeforeExpire(workflow.getNbDaysBeforeExpire());
         workflowToUpdate.setScanPdfMetadatas(workflow.getScanPdfMetadatas());
         workflowToUpdate.setSendAlertToAllRecipients(workflow.getSendAlertToAllRecipients());
         workflowToUpdate.setExternalCanReaderAnnotations(workflow.getExternalCanReaderAnnotations());
@@ -648,6 +740,7 @@ public class WorkflowService {
         workflowToUpdate.setArchiveTarget(workflow.getArchiveTarget());
         workflowToUpdate.getExternalAuths().clear();
         workflowToUpdate.setExternalAuths(workflow.getExternalAuths());
+        tagService.validateWorkflowTags(workflow.getTags(), workflowToUpdate.getTags());
         workflowToUpdate.getTags().clear();
         for(Tag tag : workflow.getTags()) {
             Tag checkTag;
@@ -679,20 +772,15 @@ public class WorkflowService {
 
         List<Workflow> workflows = workflowRepository.findByTokenStartingWith(baseToken);
         workflows.removeIf(w -> w.getId().equals(workflow.getId()));
-        if (!workflows.isEmpty()) {
-            return baseToken + "_" + workflows.size();
+        Set<String> usedTokens = workflows.stream().map(Workflow::getToken).collect(Collectors.toSet());
+        if (!usedTokens.contains(token)) {
+            return token;
         }
-        return baseToken;
-    }
-
-    @Transactional
-    public List<WorkflowStep> getWorkflowStepsFromSignRequest(SignRequest signRequest, String userEppn) throws EsupSignatureRuntimeException {
-        List<WorkflowStep> workflowSteps = new ArrayList<>();
-        if(signRequest.getParentSignBook().getLiveWorkflow().getWorkflow() != null) {
-            Workflow workflow = computeWorkflow(signRequest.getParentSignBook().getLiveWorkflow().getWorkflow(),null, userEppn, true);
-            workflowSteps.addAll(workflow.getWorkflowSteps());
+        int suffix = 1;
+        while (usedTokens.contains(baseToken + "_" + suffix)) {
+            suffix++;
         }
-        return workflowSteps;
+        return baseToken + "_" + suffix;
     }
 
     @Transactional
@@ -726,7 +814,7 @@ public class WorkflowService {
     @Transactional
     public void deleteTarget(Long id, Long targetId, Boolean cascade) {
         Workflow workflow = getById(id);
-        Target target = targetService.getById(targetId);
+        Target target = targetService.getWorkflowTarget(id, targetId);
         workflow.getTargets().remove(target);
         targetService.delete(target);
         if(cascade) {
@@ -761,9 +849,26 @@ public class WorkflowService {
         return workflowRepository.findWorkflowByManagersIn(user.getEmail(), user.getRoles());
     }
 
+    @Transactional(readOnly = true)
+    public List<Workflow> getWorkflowsForManagement(String eppn, Set<Long> formWorkflowIds) {
+        List<Workflow> managedWorkflows = getWorkflowByManagersContains(eppn);
+        for (Workflow workflow : managedWorkflows) {
+            if (formWorkflowIds.contains(workflow.getId())) {
+                Hibernate.initialize(workflow.getWorkflowSteps());
+                for (WorkflowStep step : workflow.getWorkflowSteps()) {
+                    Hibernate.initialize(step.getUsers());
+                }
+                Hibernate.initialize(workflow.getTargets());
+            }
+        }
+        return managedWorkflows;
+    }
+
     @Transactional
     public InputStream getJsonWorkflowSetup(Long id) throws IOException {
         Workflow workflow = getById(id);
+        workflowRepository.findStepsWithUsersForExport(Set.of(id));
+        workflowRepository.findUsersForExport(Set.of(id));
         ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
         objectMapper.writer().writeValue(outputStream, workflow);
         return new ByteArrayInputStream(outputStream.toByteArray());
@@ -777,26 +882,59 @@ public class WorkflowService {
         Workflow workflowSetup = objectMapper.readValue(inputStream.readAllBytes(), Workflow.class);
         workflowSetup.setId(id);
         workflow.getWorkflowSteps().clear();
-        int i = 0;
-        for(WorkflowStep workflowStepSetup : workflowSetup.getWorkflowSteps()) {
-            Optional<WorkflowStep> optionalWorkflowStep = workflow.getWorkflowSteps().stream().filter(workflowStep1 -> workflowStep1.getId().equals(workflowStepSetup.getId())).findFirst();
-            if(optionalWorkflowStep.isPresent()) {
-                workflowStepService.updateStep(id, workflow.getWorkflowSteps().indexOf(optionalWorkflowStep.get()), workflowStepSetup.getSignType(), workflowStepSetup.getDescription(), workflowStepSetup.getChangeable(), workflowStepSetup.getRepeatable(), workflowStepSetup.getMultiSign(), workflowStepSetup.getSingleSignWithAnnotation(), workflowStepSetup.getAllSignToComplete(), workflowStepSetup.getMaxRecipients(), workflowStepSetup.getAttachmentAlert(), workflowStepSetup.getAttachmentRequire(), false, null, workflowStepSetup.getMinSignLevel(), workflowStepSetup.getMaxSignLevel(), workflowStepSetup.getSealVisa());
-            } else {
-                List<RecipientWsDto> recipients = new ArrayList<>();
-                for(User user : workflowStepSetup.getUsers()) {
-                    recipients.add(new RecipientWsDto(user.getEmail()));
+        for (WorkflowStep workflowStepSetup : workflowSetup.getWorkflowSteps()) {
+            RecipientWsDto[] recipients = workflowStepSetup.getUsers().stream()
+                    .map(user -> new RecipientWsDto(user.getEmail())).toArray(RecipientWsDto[]::new);
+            WorkflowStep newWorkflowStep = workflowStepService.createWorkflowStep(workflowStepSetup.getName(), workflowStepSetup.getAllSignToComplete(), workflowStepSetup.getSignType(), workflowStepSetup.getChangeable(), recipients);
+            newWorkflowStep.setDescription(workflowStepSetup.getDescription());
+            newWorkflowStep.setMaxRecipients(workflowStepSetup.getMaxRecipients());
+            newWorkflowStep.setRepeatable(workflowStepSetup.getRepeatable());
+            newWorkflowStep.setRepeatableSignType(workflowStepSetup.getRepeatableSignType());
+            newWorkflowStep.setAttachmentAlert(workflowStepSetup.getAttachmentAlert());
+            newWorkflowStep.setAttachmentRequire(workflowStepSetup.getAttachmentRequire());
+            newWorkflowStep.setMultiSign(workflowStepSetup.getMultiSign());
+            newWorkflowStep.setSingleSignWithAnnotation(workflowStepSetup.getSingleSignWithAnnotation());
+            newWorkflowStep.setAutoSign(workflowStepSetup.getAutoSign());
+            newWorkflowStep.setSealVisa(workflowStepSetup.getSealVisa());
+            newWorkflowStep.setMaxSignLevel(workflowStepSetup.getMaxSignLevel());
+            newWorkflowStep.setMinSignLevel(workflowStepSetup.getMinSignLevel());
+            if (newWorkflowStep.getAutoSign()) {
+                newWorkflowStep.getUsers().clear();
+                String certificatSelection = null;
+                if (workflowStepSetup.getCertificat() != null) {
+                    certificatSelection = "cert:" + workflowStepSetup.getCertificat().getId();
+                } else if (StringUtils.hasText(workflowStepSetup.getSealCertificatName())) {
+                    certificatSelection = "seal:" + workflowStepSetup.getSealCertificatName();
                 }
-                WorkflowStep newWorkflowStep = workflowStepService.createWorkflowStep(workflowSetup.getName(), workflowStepSetup.getAllSignToComplete(), workflowStepSetup.getSignType(), workflowStepSetup.getChangeable(), recipients.toArray(RecipientWsDto[]::new));
-                if(workflow.getWorkflowSteps().size() > i) {
-                    workflowStepService.updateStep(id, i, workflowStepSetup.getSignType(), workflowStepSetup.getDescription(), workflowStepSetup.getChangeable(), workflowStepSetup.getRepeatable(), workflowStepSetup.getMultiSign(), workflowStepSetup.getSingleSignWithAnnotation(), workflowStepSetup.getAllSignToComplete(), workflowStepSetup.getMaxRecipients(), workflowStepSetup.getAttachmentAlert(), workflowStepSetup.getAttachmentRequire(), false, null, workflowStepSetup.getMinSignLevel(), workflowStepSetup.getMaxSignLevel(), workflowStepSetup.getSealVisa());
-                } else {
-                    workflow.getWorkflowSteps().add(newWorkflowStep);
-                }
+                certificatService.applyWorkflowStepCertificateSelection(newWorkflowStep, certificatSelection);
             }
-            i++;
+            SignRequestParams forcedParams = workflowStepSetup.getForceSignRequestParams();
+            if (forcedParams != null) {
+                forcedParams.setId(null);
+                forcedParams.setRecipient(null);
+                forcedParams.setSignRequest(null);
+                entityManager.persist(forcedParams);
+                newWorkflowStep.setForceSignRequestParams(forcedParams);
+            }
+            for (SignRequestParams params : workflowStepSetup.getSignRequestParams()) {
+                params.setId(null);
+                params.setRecipient(null);
+                params.setSignRequest(null);
+                entityManager.persist(params);
+                newWorkflowStep.getSignRequestParams().add(params);
+            }
+            workflow.getWorkflowSteps().add(newWorkflowStep);
         }
         workflow.getTargets().clear();
+        List<Target> importedTargets = new ArrayList<>(workflowSetup.getTargets());
+        workflowSetup.getTargets().clear();
+        workflowSetup.setToken(null);
+        if (workflowSetup.getExternalAuths() == null) {
+            workflowSetup.setExternalAuths(new HashSet<>());
+        }
+        if (workflow.getExternalAuths() == null) {
+            workflow.setExternalAuths(new HashSet<>());
+        }
         User updateUser = userService.getByEppn(authUserEppn);
         if (updateUser == null) {
           updateUser = workflow.getCreateBy();
@@ -804,8 +942,11 @@ public class WorkflowService {
         if (updateUser == null) {
           updateUser = userService.getSystemUser();
         }
-        update(workflowSetup, updateUser, null, workflowSetup.getManagers(), authUserEppn);
-        for(Target target : workflowSetup.getTargets()) {
+        String[] shareTypes = workflowSetup.getAuthorizedShareTypes().stream().map(Enum::name).toArray(String[]::new);
+        update(workflowSetup, updateUser, shareTypes, workflowSetup.getManagers(), authUserEppn);
+        addViewers(id, workflowSetup.getViewers().stream().map(User::getEmail).toList());
+        addShareToUsers(id, workflowSetup.getSharedToUsers().stream().map(User::getEmail).toList());
+        for (Target target : importedTargets) {
             Target newTarget = targetService.createTarget(target.getTargetUri(), target.getSendDocument(), target.getSendReport(), target.getSendAttachment(), target.getSendZip());
             workflow.getTargets().add(newTarget);
         }
@@ -850,9 +991,9 @@ public class WorkflowService {
     @Transactional
     public void anonymize(String userEppn, User anonymous) {
         User user = userService.getByEppn(userEppn);
-        List<Workflow> workflows = workflowRepository.findAll();
+        List<Workflow> workflows = workflowRepository.findForAnonymization(user);
         for(Workflow workflow : workflows) {
-            if(workflow.getCreateBy().equals(user)) {
+            if(user.equals(workflow.getCreateBy())) {
                 workflow.setCreateBy(anonymous);
             }
             workflow.getViewers().removeIf(user1 -> user1.equals(user));
@@ -865,7 +1006,12 @@ public class WorkflowService {
         try {
             idLong = Long.valueOf(idStr);
         } catch (NumberFormatException ignored) {}
-        return objectMapper.writeValueAsString(workflowRepository.getByIdJson(idLong, idStr));
+        WorkflowDto view = workflowRepository.getByIdJson(idLong, idStr);
+        if (view != null) {
+            workflowRepository.findStepsWithUsersForExport(Set.of(view.getId()));
+            workflowRepository.findUsersForExport(Set.of(view.getId()));
+        }
+        return objectMapper.writeValueAsString(view);
     }
 
     @Transactional
@@ -875,6 +1021,13 @@ public class WorkflowService {
             idLong = Long.valueOf(idStr);
         } catch (NumberFormatException ignored) {}
         List<SignBook> signBooks = signBookRepository.findByWorkflowIdOrToken(idLong, idStr);
+        Set<Long> ids = signBooks.stream().map(book -> book.getLiveWorkflow().getWorkflow().getId()).collect(Collectors.toSet());
+        if (!ids.isEmpty()) {
+            workflowRepository.findStepsWithUsersForExport(ids);
+            workflowRepository.findLiveSourceStepsWithUsersForExport(ids);
+            workflowRepository.findUsersForExport(ids);
+        }
+        userService.prepareSignBookUsersForExport(signBooks.stream().map(SignBook::getId).toList());
         return objectMapper.writeValueAsString(signBooks.stream().map(SignBook::getSignRequests).collect(Collectors.toList()));
     }
 
@@ -904,31 +1057,27 @@ public class WorkflowService {
 
     @Transactional
     public void importWorkflow(SignBook signBook, Workflow workflow, List<WorkflowStepDto> steps, String userEppn) throws EsupSignatureException {
-        logger.debug("importing workflow steps in signBookLight " + signBook.getSubject() + " - " + signBook.getId());
-        Workflow dataBaseWorkflow;
-        if(BooleanUtils.isTrue(workflow.getFromCode())) {
-            dataBaseWorkflow = getWorkflowByName(workflow.getName());
-        } else {
-            dataBaseWorkflow = getById(workflow.getId());
-        }
-        List<WorkflowStep> workflowSteps;
-        if (workflow.getFromCode()) {
-            workflow = getWorkflowByClassName(workflow.getName());
-            workflow.setId(workflow.getId());
-            workflowSteps = ((ClassWorkflow) workflow).generateWorkflowSteps(userEppn, steps);
-        } else {
-            workflowSteps = workflow.getWorkflowSteps();
+        importWorkflow(signBook, snapshotWorkflow(workflow.getId(), workflow.getWorkflowSteps()), steps, userEppn);
+    }
+
+    @Transactional
+    public void importWorkflow(SignBook signBook, ComputedWorkflowDto computed, List<WorkflowStepDto> steps, String userEppn) throws EsupSignatureException {
+        Workflow dataBaseWorkflow = getById(computed.getId());
+        List<ComputedWorkflowDto.StepDto> workflowSteps = computed.getWorkflowSteps();
+        if (Boolean.TRUE.equals(dataBaseWorkflow.getFromCode())) {
+            List<WorkflowStep> generated = ((ClassWorkflow) getWorkflowByClassName(dataBaseWorkflow.getName())).generateWorkflowSteps(userEppn, steps);
+            workflowSteps = snapshotWorkflow(dataBaseWorkflow.getId(), generated).getWorkflowSteps();
         }
         int i = 0;
-        for (WorkflowStep workflowStep : workflowSteps) {
+        for (ComputedWorkflowDto.StepDto workflowStep : workflowSteps) {
             WorkflowStepDto step = new WorkflowStepDto();
             int finalI = i + 1;
             Optional<WorkflowStepDto> optionalStep = steps.stream().filter(s -> s.getStepNumber() == finalI).findFirst();
             if(optionalStep.isPresent()) step = optionalStep.get();
             step.getRecipients().removeIf(r -> r.getEmail().equals("creator"));
-            for (User user : workflowStep.getUsers()) {
+            for (WorkflowStepUserDto user : workflowStep.getUsers()) {
                 if (user.getEppn().equals("creator")) {
-                    user = signBook.getCreateBy();
+                    user = userService.getWorkflowUserView(signBook.getCreateBy());
                 }
                 recipientService.addRecipientInStep(step, user.getEmail());
             }
@@ -947,14 +1096,16 @@ public class WorkflowService {
             WorkflowStep workflowStep1;
             if(dataBaseWorkflow.getWorkflowSteps().size() > i) {
                 workflowStep1 = dataBaseWorkflow.getWorkflowSteps().get(i);
+            } else if (workflowStep.getId() != null) {
+                workflowStep1 = entityManager.getReference(WorkflowStep.class, workflowStep.getId());
             } else {
-                workflowStep1 = workflowStep;
+                throw new IllegalStateException();
             }
             LiveWorkflowStep newLiveWorkflowStep = liveWorkflowStepService.createLiveWorkflowStep(signBook, workflowStep1, step);
             signBook.getLiveWorkflow().getLiveWorkflowSteps().add(newLiveWorkflowStep);
             i++;
         }
-        signBook.getLiveWorkflow().setWorkflow(workflow);
+        signBook.getLiveWorkflow().setWorkflow(dataBaseWorkflow);
     }
 
     @Transactional
@@ -974,9 +1125,4 @@ public class WorkflowService {
         }
     }
 
-    public List<Workflow> getByIds(String userEppn, String authUserEppn) {
-        List<Long> favoriteFormsIds =  userService.getFavoriteIds(userEppn, UiParams.favoriteWorkflows);
-        Set<Workflow> workflows = getWorkflowsByUser(userEppn, authUserEppn);
-        return workflows.stream().filter(w -> favoriteFormsIds.contains(w.getId())).toList();
-    }
 }

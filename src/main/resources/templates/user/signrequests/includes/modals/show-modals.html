@@ -1,197 +1,193 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" lang="fr">
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}" xmlns:hx="http://htmx.org">
 <!--/*@thymesVar id="showSignRequest" type="org.esupportail.esupsignature.dto.page.user.signrequest.ShowSignRequestDto"*/-->
 <!--/*@thymesVar id="signRequestFull" type="org.esupportail.esupsignature.dto.page.user.signrequest.SignRequestFullDto"*/-->
 <!--/*@thymesVar id="signRequestLight" type="org.esupportail.esupsignature.dto.page.user.signrequest.ShowSignRequestDto.SignRequestLightDto"*/-->
 <!--/*@thymesVar id="globalProperties" type="org.esupportail.esupsignature.config.GlobalProperties"*/-->
 <div th:fragment="all-modals">
-    <div id="wait" data-bs-focus="false" class="modal fade" role="dialog" data-keyboard="false" data-backdrop="static">
-        <div class="modal-dialog" role="document">
+    <th:block th:replace="~{user/signrequests/includes/modals/replay-notif-modal :: modal}"></th:block>
+    <div id="es-transmit-email-modal" class="modal fade es-modal-form" tabindex="-1" aria-labelledby="es-transmit-email-title" aria-describedby="es-transmit-email-help" aria-hidden="true">
+        <div id="es-transmit-email-dialog" class="modal-dialog modal-xl">
+            <form id="es-transmit-email-form" class="modal-content" method="post" th:action="'/user/signrequests/' + ${signRequestLight.id} + '/transmit-email'">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                <div id="es-transmit-email-header" class="modal-header">
+                    <h5 id="es-transmit-email-title" class="modal-title h4"><i class="fi fi-rr-envelope" aria-hidden="true"></i>&nbsp;<span th:text="#{signRequest.transmit.title}"></span></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" th:aria-label="#{common.action.close}"></button>
+                </div>
+                <div id="es-transmit-email-body" class="modal-body">
+                    <p id="es-transmit-email-help" th:text="#{signRequest.transmit.help}"></p>
+                    <label for="es-transmit-email-recipient" class="form-label" th:text="#{signRequest.transmit.recipient}"></label>
+                    <input id="es-transmit-email-recipient" name="recipient" type="email" class="form-control" required maxlength="254" autocomplete="email">
+                    <label for="es-transmit-email-comment" class="form-label mt-3" th:text="#{signRequest.transmit.comment}"></label>
+                    <textarea id="es-transmit-email-comment" name="comment" class="form-control" rows="4" aria-describedby="es-transmit-email-comment-help"></textarea>
+                    <p id="es-transmit-email-comment-help" class="form-text mb-0" th:text="#{signRequest.transmit.commentHelp}"></p>
+                </div>
+                <div id="es-transmit-email-footer" class="modal-footer gap-2">
+                    <button type="submit" class="btn btn-primary" th:text="#{signRequest.transmit.title}"></button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <div id="es-print-copy-modal" class="modal fade es-modal-consultation" tabindex="-1" aria-labelledby="es-print-copy-title" aria-describedby="es-print-copy-explanation" aria-hidden="true">
+        <div id="es-print-copy-dialog" class="modal-dialog modal-xl">
+            <div id="es-print-copy-content" class="modal-content">
+                <div id="es-print-copy-body" class="modal-body text-body-secondary text-break">
+                    <div id="es-print-copy-header" th:insert="~{fragments/widgets/dialog-heading :: actionHeading('es-print-copy-title', 'signButtons.printCopy', 'warning', 'exclamation')}"></div>
+                    <p id="es-print-copy-explanation" class="mb-0" th:text="#{printCopy.description}"></p>
+                </div>
+                <div id="es-print-copy-footer" class="modal-footer gap-2">
+                    <a id="es-print-copy-download" class="btn btn-primary m-0 text-break" th:href="'/ws-secure/global/print-with-code/' + ${signRequestLight.id}" th:text="#{signButtons.printCopy}"></a>
+                </div>
+            </div>
+        </div>
+    </div>
+    <th:block th:replace="~{user/signrequests/cards/messages :: actions-modal}" />
+    <th:block th:replace="~{user/signrequests/includes/modals/resume-modal :: resume-modal}" />
+    <div id="es-id-wait" class="modal fade es-modal-specialized" role="dialog" data-keyboard="false" data-backdrop="static" tabindex="-1" aria-hidden="true" aria-labelledby="es-id-sign-progress-title">
+        <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
             <div class="modal-content">
-                <div class="modal-body text-center">
-                    <h5 class="mb-4">Signature du document</h5>
-                    <div id="signSpinner" class="justify-content-center">
-                        <div class="spinner-border" role="status" style="width: 3rem; height: 3rem;">
-                            <span class="sr-only">En cours...</span>
+                <div class="modal-body text-body-secondary text-break">
+                    <th:block th:replace="~{fragments/signatures/flow-templates :: progress-heading}"></th:block>
+                    <div id="es-id-sign-spinner" class="text-center">
+                        <div class="es-spinner es-spinner-lg" role="status">
+                            <span class="visually-hidden" th:text="#{requestModal.inProgress}"></span>
                         </div>
                     </div>
-                    <div id="signError" class="alert alert-danger text-left" role="alert">
-                        Erreur du système de signature
-                    </div>
+                    <div id="es-id-sign-error" class="alert alert-danger text-break mt-2" role="alert" th:text="#{requestModal.signingError}"></div>
                 </div>
-                <div class="modal-footer">
-                    <button id="closeModal" type="button" class="btn btn-secondary align-self-center" data-bs-dismiss="modal">
-                        Fermer
-                    </button>
-                    <button id="validModal" type="button" class="btn btn-secondary js-reload-page">Terminer</button>
+                <div class="modal-footer flex-nowrap gap-2 border-0">
+                    <button id="es-id-close-modal" type="button" class="btn btn-outline-secondary m-0 text-break" data-bs-dismiss="modal" th:text="#{common.action.close}"></button>
+                    <button id="es-id-sign-request-reload" type="button" class="btn btn-primary m-0 text-break" th:text="#{requestModal.finish}"></button>
                 </div>
             </div>
         </div>
     </div>
 
-    <div id="nexuProcessModal" data-bs-focus="false" class="modal fade" role="dialog" aria-labelledby="nexuProcessModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-xl modal-dialog-scrollable" role="document">
+    <div id="es-id-nexu-process-modal" class="modal fade es-modal-specialized" role="dialog" aria-labelledby="es-id-nexu-process-modal-label" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable modal-dialog-centered" role="document">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h3 class="modal-title" id="nexuProcessModalLabel"><i class="fi fi-rr-file-signature"></i> Signature eIDAS</h3>
-                    <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <h2 id="es-id-nexu-process-modal-label" class="modal-title"><i class="fi fi-rr-file-signature"></i> <span th:text="#{requestModal.dss.title}"></span></h2>
+                    <button type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal" th:aria-label="#{common.action.close}"></button>
                 </div>
                 <div class="modal-body">
-                    <div id="nexu-process-modal-loading" class="d-flex flex-column align-items-center justify-content-center gap-2 py-5">
-                        <div class="spinner-border" role="status">
-                            <span class="visually-hidden">Chargement...</span>
+                    <div id="es-id-nexu-process-modal-loading" class="d-flex flex-column align-items-center justify-content-center gap-2 py-5">
+                        <div class="es-spinner" role="status">
+                            <span class="visually-hidden" th:text="#{requestModal.loading}"></span>
                         </div>
-                        <p class="text-muted mb-0">Chargement de l’interface de signature…</p>
+                        <p class="text-muted mb-0" th:text="#{requestModal.dss.loading}"></p>
                     </div>
-                    <div id="nexu-process-modal-error" class="alert alert-danger d-none" role="alert"></div>
-                    <div id="nexu-process-modal-content"></div>
+                    <div id="es-id-nexu-process-modal-error" class="alert alert-danger d-none" role="alert"></div>
+                    <div id="es-id-nexu-process-modal-content" hx:get="'/nexu-sign/start-fragment'" hx-trigger="es-nexu-open" hx-target="this" hx-swap="innerHTML" hx-sync="this:queue"></div>
                 </div>
             </div>
         </div>
     </div>
 
-    <div th:replace="~{fragments/sign-validation-modal :: sign-modal(
-        signable=${signRequestFull.signable},
-        currentSignType=${signRequestFull.currentSignType},
-        signRequest=${signRequestLight},
-        signRequests=${null},
-        signWiths=${showSignRequest.signWiths},
-        sealCertOK=${showSignRequest.sealCertOK},
-        sealCertificatPropertieses=${showSignRequest.sealCertificatPropertieses},
-        currentStepMinSignLevel=${signRequestFull.currentStepMinSignLevel},
-        signatureIds=${showSignRequest.signatureIds},
-        stepRepeatable=${signRequestFull.stepRepeatable},
-        signBook=${showSignRequest.signBookLight},
-        currentStepRepeatableSignType=${signRequestFull.currentStepRepeatableSignType},
-        signTypes=${signTypes},
-        liveWorkflowStepCount=${showSignRequest.liveWorkflowStepCount},
-        currentStepNumber=${signRequestFull.currentStepNumber},
-        steps=${showSignRequest.steps},
-        nextSignRequestId=${showSignRequest.nextSignRequestId},
-        urlProfil=${showSignRequest.urlProfil}
-    )}"></div>
-
-    <div th:if="${signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).draft}"
-        data-bs-focus="false" class="modal fade" id="sendModal" role="dialog" aria-hidden="true">
+    <div id="es-id-send-modal" th:if="${signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).draft}"
+        class="modal fade es-modal-form" role="dialog" aria-hidden="true">
         <div class="modal-dialog modal-xl" role="document">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h3 class="modal-title">Démarrer le circuit</h3>
-                    <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal"
-                            aria-label="Close">
+                    <h4 class="modal-title h4"><i class="fi fi-rr-play-alt" aria-hidden="true"></i>&nbsp;<span th:text="#{requestModal.startWorkflow}"></span></h4>
+                    <button type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal"
+                            th:aria-label="#{common.action.close}">
                     </button>
                 </div>
                 <form th:action="'/user/signbooks/pending/' + ${showSignRequest.signBookLight.id}" method="post">
                     <div class="modal-body">
                         <th:block th:unless="${showSignRequest.steps.size() > 0}">
                             <p th:unless="${showSignRequest.liveWorkflowStepCount > 0}">
-                                Après la validation, vous pourrez télécharger le document
+                                <span th:text="#{requestModal.downloadAfterValidation}"></span>
                             </p>
                         </th:block>
-                        <div th:if="${showSignRequest.steps.size() > 0 || showSignRequest.liveWorkflowStepCount > 0}">
-                            <th:block th:if="${showSignRequest.workflow.hasWorkflow && showSignRequest.liveWorkflowStepCount > 0}">
-                                <h5>
-                                    Le circuit comporte <span
-                                        th:text="${showSignRequest.workflow.workflowStepCount}"></span>
-                                    étape<span
-                                        th:if="${showSignRequest.workflow.workflowStepCount > 1}">s</span>
-                                </h5>
-                                <ul class="list-group striped-list">
-                                    <th:block th:each="step, iterator : ${showSignRequest.steps}">
-                                        <li class="list-group-item border-secondary">
-                                            <div class="form-group d-inline mb-1">
-                                                <span th:text="'Etape ' + ${iterator.index + 1} + ' : '"></span><span
-                                                    th:text="${step.description != null ?  step.description + ' (' : ''}"></span>
-                                                <th:block th:if="${step.users.size() > 0}" th:each="user, iterator : ${step.users}">
-                                                    <span th:if="${iterator.index > 0}"> ou </span>
-                                                    <span th:text="${user.firstname} + ' ' + ${user.name}"></span>
-                                                </th:block>
-                                                <span th:text="${step.description != null ?  ')' : ''}"></span>
+                        <div th:if="${showSignRequest.steps.size() > 0}"
+                             th:with="stepCount=${showSignRequest.steps.size()}">
+                            <h5>
+                                <span th:text="${#messages.msg('requestModal.workflowSteps', stepCount)}"></span>
+                            </h5>
+                            <ul class="list-group striped-list">
+                                <th:block th:each="step, stepIterator : ${showSignRequest.steps}">
+                                    <li class="list-group-item border-secondary">
+                                        <div class="d-flex flex-column gap-1">
+                                            <div class="d-flex align-items-center">
+                                                <h3 class="d-inline">
+                                                    <span class="es-step-vertical-icon bg-primary border-primary text-white fw-bold"
+                                                          th:text="${stepIterator.index + 1}"></span>
+                                                </h3>
+                                                <h5 th:if="${step.description != null && step.description != ''}"
+                                                    th:text="${step.description}"></h5>
+                                                <h5 th:unless="${step.description != null && step.description != ''}"
+                                                    th:text="'Étape ' + ${stepIterator.index + 1}"></h5>
                                             </div>
-                                        </li>
-                                    </th:block>
-                                </ul>
-                            </th:block>
-
-                            <th:block th:if="${showSignRequest.workflow.hasWorkflow && showSignRequest.liveWorkflowStepCount == 0}">
-                                <h5>
-                                    Le circuit comporte <span
-                                        th:text="${showSignRequest.workflow.workflowStepCount}"></span>
-                                    étape<span
-                                        th:if="${showSignRequest.workflow.workflowStepCount > 1}">s</span>
-                                </h5>
-                                <br>
-                                <ul class="list-group">
-                                    <th:block th:each="step, iterator : ${showSignRequest.steps}">
-                                        <li class="list-group-item">
-                                            <div th:if="${step.changeable == true}" class="form-group mb-1">
-                                                <span th:text="'Etape ' + ${iterator.index + 1} + ' : '"></span><span
-                                                    th:text="${step.description != null ?  step.description : ''}"></span>
-                                            </div>
-                                            <div th:unless="${step.changeable == true}" class="form-group d-inline mb-1">
-                                                <span th:text="'Etape ' + ${iterator.index + 1} + ' : '"></span><span
-                                                    th:text="${step.description != null ?  step.description + ' (' : ''}"></span>
-                                                <th:block th:if="${step.users.size() > 0}" th:each="user, iterator : ${step.users}">
-                                                    <span th:if="${iterator.index > 0}"> ou </span>
-                                                    <span th:text="${user.firstname} + ' ' + ${user.name}"></span>
-                                                </th:block>
-                                                <span th:text="${step.description != null ?  ')' : ''}"></span>
-                                            </div>
-                                            <div th:if="${step.changeable == true}" class="form-group mb-1">
-                                                <label><span th:text="'Vous pouvez modifier ou saisir le(s) participant(s) pour l\'étape ' + ${iterator.index + 1}"></span></label>
-                                                <select class="auto-select-users"
-                                                        th:data-signrequest-id="${signRequestLight.id}"
-                                                        th:id="'recipientEmailsSelect_' + ${iterator.index + 1}"
-                                                        multiple="multiple" name="recipientEmails" required="required">
-                                                    <option data-placeholder="true"></option>
-                                                    <th:block th:each="user : ${step.users}">
-                                                        <option th:if="${user.email != null}" selected="selected"
-                                                                th:text="${user.email}"
-                                                                th:value="${user.email}"></option>
+                                            <div>
+                                                <th:block th:unless="${step.autoSign}">
+                                                    <b th:text="#{requestModal.signatureType}"></b>
+                                                    <span th:text="${#messages.msg('signbook.signtype.' + step.signType)}"></span>
+                                                    <span th:replace="~{user/signrequests/cards/levelcard :: levelcard(liveWorkflowStep=${step})}"></span>
+                                                    <br>
+                                                    <b th:text="#{requestModal.recipients}"></b>
+                                                    <th:block th:if="${showSignRequest.workflow.hasWorkflow}"
+                                                              th:each="user, userIterator : ${step.users}">
+                                                        <span th:text="${user.firstname} + ' ' + ${user.name} + ' (' + ${user.email} + ')'"></span><span
+                                                            th:if="${userIterator.index < step.users.size() - 1}">, </span>
                                                     </th:block>
-                                                </select>
-                                                <p class="small">
-                                                    Les signataires sont pré-sélectionnés en fonction de vos précédentes saisies.
-                                                </p>
+                                                    <th:block th:unless="${showSignRequest.workflow.hasWorkflow}"
+                                                              th:each="recipient, recipientIterator : ${step.recipients}">
+                                                        <span th:text="${recipient.user.firstname} + ' ' + ${recipient.user.name} + ' (' + ${recipient.user.email} + ')'"></span><span
+                                                            th:if="${recipientIterator.index < step.recipients.size() - 1}">, </span>
+                                                    </th:block>
+                                                    <span th:if="${step.repeatable}">
+                                                        <span th:text="#{requestModal.repeatableStep}"></span>
+                                                    </span>
+                                                </th:block>
+                                                <th:block th:if="${step.autoSign}" th:text="#{requestModal.automaticStep}"></th:block>
                                             </div>
-                                            <div th:id="'tempUsers-recipientEmailsSelect_' + ${iterator.index + 1}"></div>
-                                        </li>
-                                    </th:block>
-                                </ul>
-                            </th:block>
-                            <th:block th:unless="${showSignRequest.workflow.hasWorkflow}">
-                                <p>
-                                    La procédure comporte une ou plusieurs étapes :
-                                </p>
-                                <th:block th:each="liveWorkflowStep, iterator : ${showSignRequest.steps}">
-                                    <p>
-                                        <span th:text="'Etape ' + ${iterator.index + 1} + ' : '"></span>
-                                        <th:block th:if="${liveWorkflowStep.recipients.size() > 0}" th:each="recipient, iterator : ${liveWorkflowStep.recipients}">
-                                            <span th:if="${iterator.index > 0}"> ou </span>
-                                            <span th:text="${recipient.user.firstname} + ' ' + ${recipient.user.name}"></span>
-                                        </th:block>
-                                    </p>
+                                            <div th:if="${showSignRequest.workflow.hasWorkflow && showSignRequest.liveWorkflowStepCount == 0 && step.changeable == true}"
+                                                 class="form-group">
+                                                <label class="form-label" th:for="'es-id-recipient-emails-select-' + ${stepIterator.index + 1}">
+                                                    <b th:text="'Vous pouvez modifier ou saisir le(s) participant(s) pour l\'étape ' + ${stepIterator.index + 1}"></b>
+                                                </label>
+                                                <div th:id="('es-id-recipient-emails-select-' + ${stepIterator.index + 1}) + '-loading'" class="es-user-select-loading position-relative w-100" aria-busy="true">
+                                                    <select class="auto-select-users"
+                                                            th:data-signrequest-id="${signRequestLight.id}"
+                                                            th:id="'es-id-recipient-emails-select-' + ${stepIterator.index + 1}"
+                                                            multiple="multiple" name="recipientEmails" required="required">
+                                                        <option data-placeholder="true"></option>
+                                                        <th:block th:each="user : ${step.users}">
+                                                            <option th:if="${user.email != null}" selected="selected"
+                                                                    th:text="${user.email}"
+                                                                    th:value="${user.email}"></option>
+                                                        </th:block>
+                                                    </select>
+                                                    <div th:replace="~{fragments/widgets/skeleton :: userSelect(('es-id-recipient-emails-select-' + ${stepIterator.index + 1}) + '-skeleton')}"></div>
+                                                </div>
+                                                <p class="small mb-0" th:text="#{requestModal.preselectedSigners}"></p>
+                                                <div th:id="'es-id-recipient-emails-select-' + ${stepIterator.index + 1} + '-external-users'"></div>
+                                            </div>
+                                        </div>
+                                    </li>
                                 </th:block>
-                            </th:block>
-                            <hr>
-                            <th:block th:if="${showSignRequest.tempUsers}">
-                                <div class="alert alert-primary">
+                            </ul>
+                            <th:block th:if="${showSignRequest.tempUsers}" th:with="otpModes=${otpService?.externalAuthOptions(showSignRequest.signBookLight.id)}">
+                                <div id="es-id-alert-signrequest-external-recipients-help" class="alert alert-primary">
                                     <th:block th:each="liveWorkflowStep : ${showSignRequest.steps}">
                                         <th:block th:each="recipient, iterator : ${liveWorkflowStep.recipients}">
                                             <div th:if="${recipient.user.userType.name() == 'external'}">
-                                                Destinataire externe: <b th:text="${recipient.user.email}"></b>, merci de saisir/vérifier les informations complémentaires si besoin
+                                                <span th:text="#{requestModal.externalRecipient}"></span> <b th:text="${recipient.user.email}"></b>, <span th:text="#{requestModal.externalRecipientHelp}"></span>
                                                 <div class="form-inline">
                                                     <div class="d-flex col-12">
-                                                        <label for="names" class="col-3">Nom</label>
+                                                        <label for="names" class="col-3" th:text="#{common.label.name}"></label>
                                                         <input type="hidden" name="emails" th:value="${recipient.user.email}">
                                                         <input id="names" class="form-control me-2" type="text" name="names" th:value="${recipient.user.firstname != 'Nouvel utilisateur'} ? ${recipient.user.name} : ''" required>
                                                     </div>
                                                     <div class="d-flex col-12">
-                                                        <label for="firstnames" class="col-3">Prénom</label>
+                                                        <label for="firstnames" class="col-3" th:text="#{common.label.firstname}"></label>
                                                         <input id="firstnames" class="form-control me-2" type="text" name="firstnames" th:value="${recipient.user.firstname != 'Nouvel utilisateur'} ? ${recipient.user.firstname} : ''" required>
                                                     </div>
+                                                    <th:block th:if="${otpModes != null}" th:insert="~{fragments/users/otp-methods :: select(${'es-draft-otp-methods-' + recipient.id}, ${'allowedExternalAuths-' + recipient.id}, ${otpModes}, ${recipient.selectedExternalAuths})}"></th:block>
                                                     <div class="d-flex col-12">
-                                                        <label th:for="'phone_' + ${iterator.index}" class="col-3">Mobile</label>
+                                                        <label th:for="'phone_' + ${iterator.index}" class="col-3" th:text="#{requestModal.mobile}"></label>
                                                         <input th:id="'phone_' + ${iterator.index}" class="form-control me-2 js-intl-phone-input" th:value="${recipient.user.phone}" type="text" name="phones" value="">
                                                     </div>
                                                 </div>
@@ -201,19 +197,19 @@
                                     <th:block th:if="${showSignRequest.liveWorkflowStepCount == 0}" th:each="workflowStep : ${showSignRequest.steps}">
                                         <th:block th:each="user, iterator : ${workflowStep.users}">
                                             <div th:if="${user.userType.name() == 'external'}">
-                                                Destinataire externe : <b th:text="${user.email}"></b>, merci de saisir/vérifier les informations complémentaires si besoin
+                                                <span th:text="#{requestModal.externalRecipient}"></span> <b th:text="${user.email}"></b>, <span th:text="#{requestModal.externalRecipientHelp}"></span>
                                                 <div class="form-inline">
                                                     <div class="d-flex col-12">
                                                         <input id="emails" type="hidden" name="emails" th:value="${user.email}">
-                                                        <label for="names">Nom</label>
+                                                        <label for="names" th:text="#{common.label.name}"></label>
                                                         <input id="names" class="form-control me-2" type="text" name="names" th:value="${user.name}" required>
                                                     </div>
                                                     <div class="d-flex col-12">
-                                                        <label for="firstnames">Prénom</label>
+                                                        <label for="firstnames" th:text="#{common.label.firstname}"></label>
                                                         <input id="firstnames" class="form-control me-2" type="text" name="firstnames" th:value="${user.firstname}" required>
                                                     </div>
                                                     <div class="d-flex col-12">
-                                                        <label th:for="'phone_' + ${iterator.index + 999}">Mobile</label>
+                                                        <label th:for="'phone_' + ${iterator.index + 999}" th:text="#{requestModal.mobile}"></label>
                                                         <input th:id="'phone_' + ${iterator.index + 999}" class="form-control me-2 js-intl-phone-input" type="text" name="phones" th:value="${user.phone}">
                                                     </div>
                                                 </div>
@@ -222,59 +218,72 @@
                                     </th:block>
                                 </div>
                             </th:block>
-                            <th:block th:each="target : ${showSignRequest.targets}">
-                                <div th:if="${target != null && target.targetUri != null && target.targetUri.contains('mailto:')}" class="form-group mb-3">
-                                    <label>Etape finale : Envoi par mail à </label>
-                                    <select class="auto-select-users" id="targetEmailsSelect" multiple="multiple" name="targetEmails" required>
-                                        <th:block th:each="targetEmail : ${target.targetUri.replace('mailto:', '').split(',')}">
-                                            <option selected="selected" th:if="${targetEmail != ''}" th:text="${targetEmail}" th:value="${targetEmail}"></option>
-                                        </th:block>
-                                    </select>
-                                </div>
-                            </th:block>
+                            <ul th:if="${!showSignRequest.targets.isEmpty()}" class="list-group striped-list mt-1">
+                                <th:block th:each="target : ${showSignRequest.targets}">
+                                    <li th:if="${target != null && target.targetUri != null && target.targetUri.contains('mailto:')}"
+                                        class="list-group-item border-secondary">
+                                        <b th:text="#{requestModal.finalStep}"></b> <span th:text="#{requestModal.sendByEmail}"></span>
+                                        <div id="es-id-target-emails-select-loading" class="es-user-select-loading position-relative w-100" aria-busy="true">
+                                            <select id="es-id-target-emails-select" class="auto-select-users" multiple="multiple" name="targetEmails" required>
+                                                <th:block th:each="targetEmail : ${target.targetUri.replace('mailto:', '').split(',')}">
+                                                    <option selected="selected" th:if="${targetEmail != ''}" th:text="${targetEmail}" th:value="${targetEmail}"></option>
+                                                </th:block>
+                                            </select>
+                                            <div th:replace="~{fragments/widgets/skeleton :: userSelect('es-id-target-emails-select' + '-skeleton')}"></div>
+                                        </div>
+                                    </li>
+                                </th:block>
+                            </ul>
                         </div>
                     </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary float-start" data-bs-dismiss="modal">Annuler</button>
+                    <div class="modal-footer gap-2">
+                        <button type="button" class="btn btn-secondary float-start" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
                         <input type="hidden" name="draft" value="false">
-                        <button type="submit" class="btn btn-success">Valider</button>
+                        <button type="submit" class="btn btn-success">
+                            <i class="fi fi-rr-paper-plane"></i> <span th:text="#{requestModal.sendNow}"></span>
+                        </button>
                     </div>
                 </form>
             </div>
         </div>
     </div>
 
-    <div th:if="${@preAuthorizeService.signRequestDelete(signRequestLight.id, authUserEppn) && (!signRequestLight.status.equals(T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).completed) || showSignRequest.signBookLight.status.equals(T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).completed))}" data-bs-focus="false" class="modal modal-lg modal-warning fade in" th:id="'modal-warning-' + ${signRequestLight.id}">
-        <div class="modal-dialog">
+    <div th:if="${@preAuthorizeService.signRequestManager(signRequestLight.id, authUserEppn)}" class="modal modal-warning fade es-modal-confirmation" th:id="'modal-warning-' + ${signRequestLight.id}" tabindex="-1" aria-hidden="true"
+         aria-labelledby="es-id-signrequest-delete-title" aria-describedby="es-id-signrequest-delete-description">
+        <div class="modal-dialog modal-lg">
             <div class="modal-content">
-                <div class="modal-header">
-                    <h4 class="d-flex align-items-center"><i class="fi fi-rr-trash"></i>Attention</h4>
-                    <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
                 <div class="modal-body">
-                    <div th:if="${!signRequestLight.deleted && signRequestFull.nbSignRequests > 1}" class="alert alert-danger">
-                        Choisissez si vous souhaitez supprimer uniquement le document courant ou mettre toute la demande à la corbeille.
-                    </div>
-                    <div th:if="${!signRequestLight.deleted && signRequestFull.nbSignRequests == 1}" class="alert alert-danger">
-                        Confirmez-vous la mise à la corbeille de cette demande ?
-                    </div>
-                    <div th:if="${signRequestLight.deleted}" class="alert alert-danger">
-                        Choisissez si vous souhaitez supprimer définitivement uniquement le document courant ou toute la demande.
+                    <th:block th:replace="~{fragments/widgets/delete-dialog :: heading('es-id-signrequest-delete-title')}"></th:block>
+                    <div id="es-id-signrequest-delete-description" class="text-body-secondary text-break">
+                        <div id="es-id-alert-delete-signrequest-current-or-all" th:if="${!signRequestLight.deleted && signRequestFull.nbSignRequests > 1}">
+                            <span th:text="#{requestModal.delete.chooseCurrentOrRequest}"></span>
+                        </div>
+                        <div id="es-id-alert-delete-signrequest-trash-confirm" th:if="${!signRequestLight.deleted && signRequestFull.nbSignRequests == 1}" th:text="#{requestModal.delete.confirmTrash}"></div>
+                        <div id="es-id-alert-delete-signrequest-permanently-confirm" th:if="${signRequestLight.deleted}">
+                            <span th:if="${signRequestFull.nbSignRequests > 1}" th:text="#{requestModal.delete.choosePermanent}"></span>
+                            <span th:if="${signRequestFull.nbSignRequests == 1}" th:text="#{requestModal.delete.confirmPermanentRequest}"></span>
+                        </div>
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary me-auto" data-bs-dismiss="modal">Annuler</button>
-                    <form th:if="${@preAuthorizeService.signBookManage(showSignRequest.signBookLight.id, authUserEppn)}" th:action="'/user/signbooks/'+ ${showSignRequest.signBookLight.id}" th:method="delete" class="d-inline">
-                        <button type="submit" class="btn btn-outline-danger">
-                            <span th:if="${signRequestLight.deleted}">Supprimer toute la demande définitivement</span>
-                            <span th:unless="${signRequestLight.deleted}">Mettre toute la demande à la corbeille</span>
+                <div class="modal-footer flex-nowrap align-items-stretch gap-2 border-0">
+                    <button type="button" class="btn btn-outline-secondary text-break px-2 m-0" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
+                    <form th:if="${@preAuthorizeService.signBookManage(showSignRequest.signBookLight.id, authUserEppn)}" th:action="'/user/signbooks/'+ ${showSignRequest.signBookLight.id}" th:method="delete" class="d-flex m-0">
+                        <button type="submit" class="btn btn-outline-danger text-break px-2">
+                            <th:block th:if="${signRequestFull.nbSignRequests > 1}">
+                                <span th:if="${signRequestLight.deleted}" th:text="#{requestModal.delete.requestPermanent}"></span>
+                                <span th:unless="${signRequestLight.deleted}" th:text="#{requestModal.delete.requestTrash}"></span>
+                            </th:block>
+                            <th:block th:if="${signRequestFull.nbSignRequests == 1}">
+                                <span th:if="${signRequestLight.deleted}" th:text="#{signButtons.deletePermanently}"></span>
+                                <span th:unless="${signRequestLight.deleted}" th:text="#{signButtons.trash}"></span>
+                            </th:block>
                         </button>
                     </form>
-                    <form th:if="${signRequestFull.nbSignRequests > 1}" th:action="'/user/signrequests/'+ ${signRequestLight.id}" th:method="delete" class="d-inline">
+                    <form th:if="${signRequestFull.nbSignRequests > 1}" th:action="'/user/signrequests/'+ ${signRequestLight.id}" th:method="delete" class="d-flex m-0">
                         <input th:if="${!signRequestLight.deleted}" type="hidden" name="definitive" value="true">
-                        <button type="submit" class="btn btn-danger">
-                            <span th:if="${signRequestLight.deleted}">Supprimer ce document définitivement</span>
-                            <span th:unless="${signRequestLight.deleted}">Supprimer uniquement ce document</span>
+                        <button type="submit" class="btn btn-danger text-break px-2">
+                            <span th:if="${signRequestLight.deleted}" th:text="#{requestModal.delete.documentPermanent}"></span>
+                            <span th:unless="${signRequestLight.deleted}" th:text="#{requestModal.delete.documentOnly}"></span>
                         </button>
                     </form>
                 </div>
@@ -282,28 +291,28 @@
         </div>
     </div>
 
-    <div data-bs-focus="false" class="modal fade es-signrequest-sidepanel" id="refuseModal" role="dialog" aria-labelledby="refuseModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-lg" role="document">
+    <div id="es-id-refuse-modal" data-bs-focus="false" class="modal fade es-signrequest-sidepanel es-modal-specialized" role="dialog" aria-labelledby="es-id-refuse-modal-label" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
             <div class="modal-content">
                 <form th:action="'/' + ${showSignRequest.urlProfil} + '/signrequests/refuse/' + ${signRequestLight.id}" method="post">
                     <div class="modal-header">
-                        <h3 class="modal-title" id="refuseModalLabel">Refuser la demande de signature</h3>
-                        <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close"></button>
+                        <h3 id="es-id-refuse-modal-label" class="modal-title" th:text="#{requestModal.refuse.title}"></h3>
+                        <button type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal" th:aria-label="#{common.action.close}"></button>
                     </div>
                     <div class="modal-body">
-                        <textarea id="refuseComment" placeholder="Vous devez ajouter un motif de refus. Celui-ci sera visible par tous les participants" class="form-control" name="comment" required></textarea>
-                        <div id="refuseGotoNextContainer" class="form-group my-3" th:if="${showSignRequest.nextSignRequestId != null && otp == null}">
+                        <textarea id="es-id-refuse-comment" th:placeholder="#{requestModal.refuse.placeholder}" class="form-control" name="comment" required></textarea>
+                        <div id="es-id-refuse-goto-next-container" class="form-group my-3" th:if="${showSignRequest.nextSignRequestId != null && otp == null}">
                             <div class="form-check form-switch form-switch-md">
-                                <label class="form-check-label" for="refuseGotoNext">Après refus, ouvrir la demande suivante</label>
-                                <input type="checkbox" class="form-check-input" id="refuseGotoNext"
+                                <label for="es-id-refuse-goto-next" class="form-check-label" th:text="#{requestModal.refuse.openNext}"></label>
+                                <input id="es-id-refuse-goto-next" type="checkbox" class="form-check-input"
                                        th:data-es-next-id="${showSignRequest.nextSignRequestId}"/>
                             </div>
                         </div>
-                        <input type="hidden" id="refuseRedirectValue" name="redirect" value="end"/>
+                        <input id="es-id-refuse-redirect-value" type="hidden" name="redirect" value="end"/>
                     </div>
                     <div class="modal-footer justify-content-center">
-                        <button type="submit" id="refuseSubmit" class="btn btn-danger" autofocus>
-                            <span>Refuser</span>
+                        <button id="es-id-refuse-submit" type="submit" class="btn btn-danger" autofocus>
+                            <span th:text="#{common.action.refuse}"></span>
                         </button>
                     </div>
                 </form>
@@ -311,42 +320,45 @@
         </div>
     </div>
 
-    <div data-bs-focus="false" class="modal fade" id="detailsModal" role="dialog" aria-labelledby="detailsModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-xl" role="document">
+    <div id="es-id-details-modal" class="modal fade es-modal-consultation" role="dialog" aria-labelledby="es-id-details-modal-label" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable" role="document">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h3 class="modal-title" id="detailsModalLabel">Informations complémentaires</h3>
-                    <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <h3 id="es-id-details-modal-label" class="modal-title h4"><i class="fi fi-rr-info" aria-hidden="true"></i>&nbsp;<span th:text="#{requestModal.details}"></span></h3>
+                    <button type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal" th:aria-label="#{common.action.close}"></button>
                 </div>
                 <div class="modal-body">
-                    <div th:replace="~{user/signrequests/includes/details :: details}"></div>
+                    <div th:replace="~{user/signrequests/includes/details :: signRequestDetails}"></div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
+                <div class="modal-footer gap-2">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" th:text="#{common.action.close}"></button>
                 </div>
             </div>
         </div>
     </div>
 
-    <div th:if="${showSignRequest.signBookManageAllowed}" data-bs-focus="false" class="modal fade" id="addViewersModal"  role="dialog" aria-labelledby="viewersModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-lg" role="document">
+    <div id="es-id-add-viewers-modal" th:if="${showSignRequest.signBookManageAllowed}" class="modal fade es-modal-form"  role="dialog" aria-labelledby="viewersModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-xl" role="document">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h3 class="modal-title" id="addViewersLabel">Ajouter des observateurs</h3>
-                    <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <h3 id="es-id-add-viewers-label" class="modal-title h4"><i class="fi fi-rr-plus" aria-hidden="true"></i>&nbsp;<span th:text="#{requestModal.viewers.add}"></span></h3>
+                    <button type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal" th:aria-label="#{common.action.close}"></button>
                 </div>
                 <div class="modal-body">
                     <div class="form-group mb-3">
-                        <form id="add-viewers-form" th:method="post" th:action="'/user/signbooks/add-viewers/' + ${showSignRequest.signBookLight.id}">
-                            <label class="form-label" for="transfertRecipientsEmails">Choisir la/les personne(s) à ajouter</label>
-                            <select class="auto-select-users mb-4" name="viewers" id="viewers" size="1" multiple="multiple">
-                                <option data-placeholder="true"></option>
-                                <th:block th:each="viewer : ${showSignRequest.signBookLight.viewers}">
-                                    <option selected="selected" th:value="${viewer.email}" th:text="${viewer.firstname + ' ' + viewer.name + ' (' + viewer.email + ')'}"></option>
-                                </th:block>
-                            </select>
-                            <button type="submit" class="btn btn-success float-end">Valider</button>
-                            <button type="button" class="btn btn-secondary float-end me-1" data-bs-dismiss="modal">Fermer</button>
+                        <form id="es-id-add-viewers-form" th:method="post" th:action="'/user/signbooks/add-viewers/' + ${showSignRequest.signBookLight.id}">
+                            <label for="es-id-viewers" class="form-label" th:text="#{requestModal.viewers.choose}"></label>
+                            <div id="es-id-viewers-loading" class="es-user-select-loading position-relative w-100 mb-4" aria-busy="true">
+                                <select id="es-id-viewers" class="auto-select-users" name="viewers" size="1" multiple="multiple">
+                                    <option data-placeholder="true"></option>
+                                    <th:block th:each="viewer : ${showSignRequest.signBookLight.viewers}">
+                                        <option selected="selected" th:value="${viewer.email}" th:text="${viewer.firstname + ' ' + viewer.name + ' (' + viewer.email + ')'}"></option>
+                                    </th:block>
+                                </select>
+                                <div th:replace="~{fragments/widgets/skeleton :: userSelect('es-id-viewers' + '-skeleton')}"></div>
+                            </div>
+                            <button type="submit" class="btn btn-success float-end" th:text="#{common.action.validate}"></button>
+                            <button type="button" class="btn btn-secondary float-end me-1" data-bs-dismiss="modal" th:text="#{common.action.close}"></button>
                         </form>
                     </div>
                 </div>
@@ -354,63 +366,67 @@
         </div>
     </div>
 
-    <div data-bs-focus="false" class="modal fade" id="sendLinkModal" role="dialog" aria-labelledby="sendLinkLabel" aria-hidden="true">
+    <div id="es-id-send-link-modal" class="modal fade es-modal-form" role="dialog" aria-labelledby="es-id-send-link-label" aria-hidden="true">
         <div class="modal-dialog modal-xl" role="document">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h3 class="modal-title" id="sendLinkLabel">Transmettre un lien d'accès à un utilisateur externe</h3>
-                    <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <h3 id="es-id-send-link-label" class="modal-title h4"><i class="fi fi-rr-share" aria-hidden="true"></i>&nbsp;<span th:text="#{requestModal.link.title}"></span></h3>
+                    <button type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal" th:aria-label="#{common.action.close}"></button>
                 </div>
                 <div class="modal-body">
                     <table class="table table-striped table-borderless table-hover">
                         <tr>
-                            <th>Email</th>
-                            <th>Actions</th>
+                            <th th:text="#{common.label.email}"></th>
+                            <th th:text="#{common.label.actions}"></th>
                         </tr>
                         <th:block th:each="extrenalRecipient : ${showSignRequest.externalsRecipients}">
                             <tr>
                                 <td th:text="${extrenalRecipient.email}"></td>
                                 <td>
-                                    <form th:action="'/user/signrequests/send-otp-download/' + ${showSignRequest.signBookLight.id} + '/' + ${extrenalRecipient.id}" method="post" class="d-inline-flex">
-                                        <input type="text" name="phone" class="form-control me-1" placeholder="Numéro de mobile" th:value="${extrenalRecipient.phone}" th:if="${globalProperties.smsRequired}">
-                                        <button type="submit" class="btn btn-success" title="Envoyer un nouveau lien d'accès">Envoyer</button>
+                                    <form th:action="'/user/signrequests/send-otp-download/' + ${showSignRequest.signBookLight.id} + '/' + ${extrenalRecipient.id}" method="post" class="d-inline-flex align-items-center gap-2">
+                                        <th:block th:if="${otpService != null}" th:insert="~{fragments/users/otp-methods :: select(${'es-download-otp-methods-' + extrenalRecipient.id}, 'allowedExternalAuths', ${otpService.externalAuthOptions(showSignRequest.signBookLight.id)}, ${otpService.selectedExternalAuths(showSignRequest.signBookLight.id, extrenalRecipient.id, false)})}"></th:block>
+                                        <input type="text" name="phone" class="form-control me-1" th:placeholder="#{otp.phone.placeholder}" th:value="${extrenalRecipient.phone}" th:if="${globalProperties.smsRequired}">
+                                        <button type="submit" class="btn btn-success" th:title="#{requestModal.link.resend}" th:text="#{common.action.send}"></button>
                                     </form>
                                 </td>
                             </tr>
                         </th:block>
                     </table>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
+                <div class="modal-footer gap-2">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" th:text="#{common.action.close}"></button>
                 </div>
             </div>
         </div>
     </div>
 
-    <div data-bs-focus="false" class="modal fade" id="forwardModal" role="dialog" aria-labelledby="forwardModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-lg" role="document">
+    <div id="es-id-forward-modal" class="modal fade es-modal-form" role="dialog" aria-labelledby="es-id-forward-modal-label" aria-hidden="true">
+        <div class="modal-dialog modal-xl" role="document">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h4 class="modal-title" id="forwardModalLabel"><i class="fi fi-rr-refer-arrow"></i> Réaffecter la demande</h4>
-                    <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <h4 id="es-id-forward-modal-label" class="modal-title h4"><i class="fi fi-rr-refer-arrow"></i> <span th:text="#{requestModal.forward.title}"></span></h4>
+                    <button type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal" th:aria-label="#{common.action.close}"></button>
                 </div>
                 <div class="modal-body">
                     <div class="form-group mb-3">
-                        <p>Vous allez réaffecter la demande à une autre personne que vous.</p>
-                            <form id="send-sign-form" method="post" th:action="'/' + ${showSignRequest.urlProfil} + '/signrequests/transfert/' + ${signRequestLight.id}">
-                            <label class="form-label" for="transfertRecipientsEmails">Choisir la personne qui vous remplacera dans cette demande</label>
-                            <select class="auto-select-users" name="transfertRecipientsEmails" id="transfertRecipientsEmails" size="1" required="required">
-                                <option data-placeholder="true"></option>
-                            </select>
-                            <div class="mt-2 mb-2" id="tempUsers-transfertRecipientsEmails"></div>
+                        <p th:text="#{requestModal.forward.description}"></p>
+                            <form id="es-id-send-sign-form" method="post" th:action="'/' + ${showSignRequest.urlProfil} + '/signrequests/transfert/' + ${signRequestLight.id}">
+                            <label for="es-id-transfert-recipients-emails" class="form-label" th:text="#{requestModal.forward.choose}"></label>
+                            <div id="es-id-transfert-recipients-emails-loading" class="es-user-select-loading position-relative w-100" aria-busy="true">
+                                <select id="es-id-transfert-recipients-emails" class="auto-select-users" name="transfertRecipientsEmails" size="1" required="required">
+                                    <option data-placeholder="true"></option>
+                                </select>
+                                <div th:replace="~{fragments/widgets/skeleton :: userSelect('es-id-transfert-recipients-emails' + '-skeleton')}"></div>
+                            </div>
+                            <div id="es-id-transfert-recipients-emails-external-users" class="mt-2 mb-2"></div>
                             <div class="form-check">
-                                <input class="form-check-input" type="checkbox" name="keepFollow" id="keepFollow">
-                                <label class="form-check-label" for="keepFollow">
-                                    Continuer de recevoir les alertes mail pour cette demande
+                                <input id="es-id-keep-follow" class="form-check-input" type="checkbox" name="keepFollow">
+                                <label for="es-id-keep-follow" class="form-check-label">
+                                    <span th:text="#{requestModal.forward.keepAlerts}"></span>
                                 </label>
                             </div>
-                            <button type="submit" class="btn btn-success float-end">Valider</button>
-                            <button type="button" class="btn btn-secondary float-end me-1" data-bs-dismiss="modal">Fermer</button>
+                            <button type="submit" class="btn btn-success float-end" th:text="#{common.action.validate}"></button>
+                            <button type="button" class="btn btn-secondary float-end me-1" data-bs-dismiss="modal" th:text="#{common.action.close}"></button>
                         </form>
                     </div>
                 </div>
@@ -418,45 +434,42 @@
         </div>
     </div>
 
-    <div data-bs-focus="false" class="modal fade" id="cloneModal" role="dialog" aria-labelledby="detailsModalLabel" aria-hidden="true" th:if="${showSignRequest.workflow.authorizeClone && signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).refused && signRequestLight.createBy.eppn == userEppn}">
-        <div class="modal-dialog modal-lg" role="document">
+    <div id="es-id-clone-modal" class="modal fade es-modal-form" role="dialog" aria-labelledby="es-id-details-modal-label" aria-hidden="true" th:if="${showSignRequest.workflow.authorizeClone && (signRequestLight.status != null && signRequestLight.status.isRefusedOrExpired()) && signRequestLight.createBy.eppn == userEppn}">
+        <div class="modal-dialog modal-xl" role="document">
             <div class="modal-content">
                 <form th:action="'/user/signrequests/clone/' + ${signRequestLight.id}" method="post" enctype="multipart/form-data">
                     <div class="modal-header">
-                        <h3 class="modal-title" id="cloneLabel">Redémarrer cette demande</h3>
-                        <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close"></button>
+                        <h3 id="es-id-clone-label" class="modal-title h4"><i class="fi fi-rr-refresh" aria-hidden="true"></i>&nbsp;<span th:text="#{requestModal.clone.title}"></span></h3>
+                        <button type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal" th:aria-label="#{common.action.close}"></button>
                     </div>
                     <div class="modal-body">
-                        <p class="alert alert-primary mb-1">
-                            Cette action permet de créer une nouvelle demande signature en reprenant le même circuit. Le nouveau circuit sera cloné et redémarré de zéro, merci donc de déposer un document, corrigé, ne contenant pas les signatures faites via le circuit actuel.
-                            Vous pouvez aussi récupérer le document à l’étape souhaitée à l’aide des ... dans la barre de gauche.
-                        </p>
+                        <p class="alert alert-primary mb-1" th:text="#{requestModal.clone.description}"></p>
                         <label>
-                            <b>Source du document</b>
+                            <b th:text="#{requestModal.clone.source}"></b>
                         </label>
                         <div class="mb-2">
                             <div class="form-check form-check-inline">
-                                <input class="form-check-input" type="radio" name="documentSource" id="docSourceUpload" value="UPLOAD" checked>
-                                <label class="form-check-label" for="docSourceUpload">Déposer un nouveau document</label>
+                                <input id="es-id-doc-source-upload" class="form-check-input" type="radio" name="documentSource" value="UPLOAD" checked>
+                                <label for="es-id-doc-source-upload" class="form-check-label" th:text="#{requestModal.clone.upload}"></label>
                             </div>
                             <div class="form-check form-check-inline">
-                                <input class="form-check-input" type="radio" name="documentSource" id="docSourceExisting" value="EXISTING_STEP">
-                                <label class="form-check-label" for="docSourceExisting">Réutiliser une version existante</label>
+                                <input id="es-id-doc-source-existing" class="form-check-input" type="radio" name="documentSource" value="EXISTING_STEP">
+                                <label for="es-id-doc-source-existing" class="form-check-label" th:text="#{requestModal.clone.existing}"></label>
                             </div>
                         </div>
 
-                        <div id="uploadBlock">
-                            <label for="multipartFiles1">
-                                <b>Nouveau document</b>
+                        <div id="es-id-upload-block">
+                            <label for="es-id-multipart-files1">
+                                <b th:text="#{requestModal.clone.newDocument}"></b>
                             </label>
                             <br>
-                            <input id="multipartFiles1" name="multipartFiles" type="file" multiple="multiple" required />
+                            <input id="es-id-multipart-files1" name="multipartFiles" type="file" multiple="multiple" required />
                         </div>
 
-                        <div id="existingBlock" style="display:none;">
-                            <label for="sourceStepNumber"><b>Choisir la version (étape)</b></label>
-                            <select id="sourceStepNumber" name="sourceStepNumber" class="form-select">
-                                <option value="0">Document original</option>
+                        <div id="es-id-existing-block" style="display:none;">
+                            <label for="es-id-source-step-number"><b th:text="#{requestModal.clone.chooseVersion}"></b></label>
+                            <select id="es-id-source-step-number" name="sourceStepNumber" class="form-select">
+                                <option value="0" th:text="#{requestModal.clone.original}"></option>
                                 <th:block th:each="liveWorkflowStep, iterator : ${showSignRequest.steps}">
                                     <th:block th:if="${(iterator.index + 1) < signRequestFull.currentStepNumber}">
                                         <option th:value="${iterator.index + 1}"
@@ -464,43 +477,17 @@
                                     </th:block>
                                 </th:block>
                             </select>
-                            <p class="text-muted small mt-2">Attention : la version choisie peut contenir des signatures/annotations des étapes précédentes.</p>
+                            <p class="text-muted small mt-2" th:text="#{requestModal.clone.versionWarning}"></p>
                         </div>
                         <br>
                         <label for="comment">
-                            <b>Commentaire (obligatoire)</b>
+                            <b th:text="#{requestModal.clone.comment}"></b>
                         </label>
                         <textarea id="comment" name="comment" class="form-control" rows="3" style="background-color: var(--color-fff740);" required></textarea>
                     </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
-                        <button type="submit" class="btn btn-success">Enregistrer</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <div data-bs-focus="false" class="modal fade" id="addCommentModal" role="dialog" aria-labelledby="detailsModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-lg" role="document">
-            <div class="modal-content">
-                <form id="add-comment-form" th:action="'/' + ${showSignRequest.urlProfil} + '/signrequests/postit/' + ${signRequestLight.id}" method="post">
-                    <div class="modal-header">
-                        <h3 class="modal-title" id="addCommentLabel">Ajouter un post-it</h3>
-                        <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close"></button>
-                    </div>
-                    <div class="modal-body">
-                        <textarea name="comment" class="form-control" rows="3" style="background-color: var(--color-fff740);"></textarea>
-                        <br>
-                        <input type="hidden" name="postit" value="on" />
-                        <div class="form-check mb-3">
-                            <label for="forceSend" class="form-check-label">Forcer l'envoi par mail à tous les participants</label>
-                            <input type="checkbox" class="form-check-input" id="forceSend" name="forceSend">
-                        </div>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
-                        <button type="submit" class="btn btn-success">Enregistrer</button>
+                    <div class="modal-footer gap-2">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" th:text="#{common.action.close}"></button>
+                        <button type="submit" class="btn btn-success" th:text="#{common.action.save}"></button>
                     </div>
                 </form>
             </div>
@@ -511,212 +498,52 @@
     <div th:replace="~{user/signrequests/includes/modals/add-doc :: add-doc}"></div>
     <div th:replace="~{user/signrequests/includes/modals/update-signbook :: update-signbook}"></div>
 
-    <div data-bs-focus="false" class="modal fade" id="signRequestMobileSignModal" role="dialog" aria-labelledby="signRequestMobileSignModal" aria-hidden="true" style="z-index: 1060;">
-        <div class="modal-dialog modal-md border shadow" role="document">
+    <div id="es-id-add-sign-image" class="modal es-modal-form" th:data-sign-request-id="${signRequestLight.id}">
+        <div class="modal-dialog modal-xl">
             <div class="modal-content">
-                <div class="modal-header">
-                    <h3 class="modal-title">Dessiner sur mobile</h3>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
-                </div>
-                <div class="modal-body text-center">
-                    <div id="signRequestMobileSignModalStatus" class="alert d-none" role="alert"></div>
-                    <div id="signRequestMobileSignModalLocal" class="d-none">
-                        <div id="signPadMobile" class="mobile-sign-pad mb-3 border border-dark-subtle rounded bg-white">
-                            <canvas id="canvasMobile" style="touch-action: none;"></canvas>
-                        </div>
-                        <div class="d-flex justify-content-center gap-2 mb-3">
-                            <button id="validateMobile" type="button" class="btn btn-primary">
-                                <i class="fi fi-rr-check me-1"></i>Valider
-                            </button>
-                            <button id="eraseMobile" type="button" class="btn btn-outline-secondary">
-                                <i class="fi fi-rr-eraser me-1"></i>Effacer
-                            </button>
-                        </div>
-                        <div class="alert alert-info mt-3 mb-0">
-                            <i class="fi fi-rr-pen-swirl me-2"></i>
-                            Dessinez votre signature ci-dessus puis validez pour l'utiliser.
-                        </div>
-                    </div>
-                    <div id="signRequestMobileSignModalQR">
-                        <p>Scannez ce QR code avec votre appareil mobile pour dessiner votre signature.</p>
-                        <div id="signRequestQrcodeContainer" class="text-center mb-3">
-                            <img id="signRequestQrcodeImage" src="" alt="QR Code" style="max-width: 200px; margin: 0 auto; display: block;" />
-                        </div>
-                        <p class="text-muted small">Ou ouvrez ce lien sur votre mobile : <a id="signRequestMobileSignUrl" href="" target="_blank">Lien de signature mobile</a></p>
-                        <div class="alert alert-light mt-3 mb-0">
-                            Sur mobile, utilisez le bouton <strong>Envoyer vers mon ordinateur</strong> pour charger la signature dans la fenêtre en cours.
-                        </div>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div id="add-sign-image" class="modal" th:data-sign-request-id="${signRequestLight.id}">
-        <div class="modal-dialog modal-lg">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h3 class="modal-title"><i class="fi fi-rr-pen-swirl"></i> Configurez l’apparence de votre signature</h3>
-                    <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal"
-                            aria-label="Close">
+                <div class="modal-header py-2">
+                    <h3 class="modal-title h4"><i class="fi fi-rr-pen-swirl"></i> <span th:text="#{requestModal.signatureAppearance}"></span></h3>
+                    <button type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal"
+                            th:aria-label="#{common.action.close}">
                     </button>
                 </div>
-                <div class="modal-body">
-                    <form id="userParamsForm" enctype="multipart/form-data">
-                        <input type="hidden" id="user-params-id" name="id" value=""/>
-                        <input type="submit" class="d-none" id="submitUserParamsForm" />
-                        <input type="hidden" id="signImageBase64" name="signImageBase64" value="">
-                        <input type="hidden" id="modalMobileSignToken" name="mobileSignToken" value="">
+                <div class="modal-body p-2">
+                    <form id="es-id-user-params-form" enctype="multipart/form-data" th:data-mobile-link-error="#{requestModal.mobileSign.linkError}">
+                        <input id="es-id-user-params-id" type="hidden" name="id" value=""/>
+                        <input id="es-id-submit-user-params-form" type="submit" class="d-none" />
+                        <input id="es-id-sign-image-base64" type="hidden" name="signImageBase64" value="">
+                        <input id="es-id-modal-mobile-sign-token" type="hidden" name="mobileSignToken" value="">
 
                         <div class="row g-3 align-items-start" th:if="${user.userType.name() == 'external'}">
                             <div class="col-12 col-lg-6">
-                                <label class="form-label" for="firstname">
-                                    <strong>Prénom</strong>
+                                <label for="firstname" class="form-label">
+                                    <strong th:text="#{common.label.firstname}"></strong>
                                 </label>
-                                <input type="text" class="form-control" id="firstname" name="firstname" value="" required="required"/>
+                                <input id="firstname" type="text" class="form-control" name="firstname" value="" required="required"/>
                             </div>
                             <div class="col-12 col-lg-6">
-                                <label class="form-label" for="name">
-                                    <strong>Nom</strong>
+                                <label for="name" class="form-label">
+                                    <strong th:text="#{common.label.name}"></strong>
                                 </label>
-                                <input type="text" class="form-control" id="name" name="name" value="" required="required"/>
+                                <input id="name" type="text" class="form-control" name="name" value="" required="required"/>
                             </div>
                         </div>
 
                         <div class="" th:if="${user.userType.name() != 'external'}">
-                            <input type="hidden" class="form-control" id="firstname" name="firstname" value="" required="required"/>
-                            <input type="hidden" class="form-control" id="name" name="name" value="" required="required"/>
+                            <input id="firstname" type="hidden" class="form-control" name="firstname" value="" required="required"/>
+                            <input id="name" type="hidden" class="form-control" name="name" value="" required="required"/>
                         </div>
 
 
-                        <ul class="nav nav-tabs mt-4 flex-column flex-md-row" id="signTabs" role="tablist">
-                            <li class="nav-item" role="presentation">
-                                <button class="nav-link" id="preview-tab" data-bs-toggle="tab" data-bs-target="#preview-pane" type="button" role="tab" aria-controls="preview-pane" aria-selected="false">
-                                    <i class="fi fi-rr-text"></i> Texte
-                                </button>
-                            </li>
-                            <li class="nav-item" role="presentation">
-                                <button class="nav-link active" id="draw-tab" data-bs-toggle="tab" data-bs-target="#draw-pane" type="button" role="tab" aria-controls="draw-pane" aria-selected="true">
-                                    <i class="fi fi-rr-pen-swirl"></i> Dessiner
-                                </button>
-                            </li>
-                            <li class="nav-item" role="presentation">
-                                <button class="nav-link" id="upload-tab" data-bs-toggle="tab" data-bs-target="#upload-pane" type="button" role="tab" aria-controls="upload-pane" aria-selected="false">
-                                    <i class="fi fi-rr-upload"></i> Image importée
-                                </button>
-                            </li>
-                        </ul>
-
-                        <div class="tab-content border-start border-end border-bottom p-3 bg-light-subtle" id="signTabsContent">
-                            <!-- Onglet 1: Prévisualisation -->
-                            <div class="tab-pane fade" id="preview-pane" role="tabpanel" aria-labelledby="preview-tab" tabindex="0">
-                                <div class="row justify-content-center">
-                                    <div class="col-12 col-lg-8">
-                                        <div class="form-label d-block text-center">
-                                            <strong>Aperçu du visuel nom / prénom</strong>
-                                        </div>
-                                        <div id="generated-signature-preview" class="border rounded bg-white d-flex align-items-center justify-content-center text-center p-3" style="min-height: 150px;">
-                                            <img id="generated-signature-preview-image" class="img-fluid d-none" alt="Aperçu du visuel nom / prénom" style="max-height: 130px;"/>
-                                            <div id="generated-signature-preview-empty" class="text-muted">Aucun visuel généré disponible pour le moment.</div>
-                                        </div>
-                                        <div class="d-flex justify-content-center mt-3">
-                                            <button type="button" id="signWithGeneratedButton" class="btn btn-success">
-                                                <i class="fi fi-rr-text"></i> Signer avec nom/prénom
-                                            </button>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Onglet 2: Pavé de dessin -->
-                            <div class="tab-pane fade show active" id="draw-pane" role="tabpanel" aria-labelledby="draw-tab" tabindex="0">
-                                <div class="sign-pad-content text-center">
-                                    <div id="modal-signatures-container" class="alert alert-light mt-3 mb-2 d-none" style="position: relative; z-index: 2;"></div>
-                                    <label id="signPadLabel" class="form-label">Vous pouvez dessiner une signature dans le rectangle ci-dessous</label>
-                                    <div id="signPad" class="mx-auto border border-dark-subtle rounded bg-white">
-                                        <div id="signPadTip" class="signature-pad-background">
-                                            Dessinez votre signature ici
-                                        </div>
-                                        <canvas id="canvas"></canvas>
-                                    </div>
-                                    <div class="mt-4">
-                                        <button id="validate" type="button" class="btn btn-light btn-outline-dark d-none">
-                                            Valider la signature
-                                        </button>
-                                        <button id="cancel-new-sign-btn" type="button" class="btn btn-light btn-outline-dark d-none">
-                                            Annuler
-                                        </button>
-                                        <button id="erase" type="button" class="btn btn-light btn-outline-dark">
-                                            <i class="fi fi-rr-trash"></i> Effacer
-                                        </button>
-                                        <button id="drawOnMobileBtn" type="button" class="btn btn-light btn-outline-dark">
-                                            <i class="fi fi-rr-qrcode"></i> Dessiner sur mobile
-                                        </button>
-                                        <button id="reset" type="button" class="btn btn-light btn-outline-dark d-none">
-                                            Réinitialiser
-                                        </button>
-                                    </div>
-                                </div>
-                                <div id="sign-crop-draw" class="mx-auto mt-3">
-                                    <!-- Conteneur pour le crop si nécessaire après dessin -->
-                                </div>
-                            </div>
-
-                            <!-- Onglet 3: Formulaire d'upload -->
-                            <div class="tab-pane fade" id="upload-pane" role="tabpanel" aria-labelledby="upload-tab" tabindex="0">
-                                <div class="text-center">
-                                    <label class="form-label">
-                                        <strong>Vous pouvez choisir une image provenant de votre ordinateur</strong>
-                                        <button data-bs-target="#collapseHelpSignImage" data-bs-toggle="collapse"
-                                                type="button"
-                                                class="btn btn-sm btn-transparent">
-                                            <i class="fi fi-rr-info text-info"></i>
-                                        </button>
-                                        <div class="collapse" id="collapseHelpSignImage">
-                                            <div class="alert alert-info">
-                                                <small> Après avoir sélectionné une image, vous pourrez ajuster sa
-                                                    taille pour
-                                                    que la signature entre dans le carré blanc. La résolution de l'image sera de 600*300 pixels.
-                                                </small>
-                                            </div>
-                                        </div>
-                                    </label>
-                                    <div class="mx-auto mb-3" style="max-width: 600px;">
-                                        <input type="file" class="form-control" id="vanilla-upload" value="Choose a file" accept="image/*" aria-describedby="inputGroupFileAddon01"/>
-                                    </div>
-                                </div>
-                                <div id="sign-crop" class="mx-auto">
-                                    <div id="crop-div" class="alert rounded-3 border-secondary-subtle text-dark text-center" style="display: none;">
-                                        <div class="d-flex justify-content-center">
-                                            <button type="button" id="crop-zoomout"
-                                                    class="btn btn-light btn-outline-dark ms-1 d-none d-lg-block">
-                                                <i class="fi fi-rr-zoom-out"></i></button>
-                                            <button type="button" id="crop-zoomin"
-                                                    class="btn btn-light btn-outline-dark ms-1 d-none d-lg-block">
-                                                <i class="fi fi-rr-zoom-in"></i></button>
-                                            <button type="button"
-                                                    class="btn btn-light btn-outline-dark ms-1 d-none d-lg-block vanilla-rotate"
-                                                    data-deg="90"><i class="fi fi-rr-undo-alt"></i></button>
-                                            <button type="button"
-                                                    class="btn btn-light btn-outline-dark ms-1 d-none d-lg-block vanilla-rotate"
-                                                    data-deg="-90"><i class="fi fi-rr-redo-alt"></i></button>
-                                        </div>
-                                        <div id="vanilla-crop" class="mt-2"></div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="d-flex justify-content-center pt-3">
-                                <button type="button" id="saveButton" class="btn btn-success">
-                                    <i class="fi fi-rr-disk"></i> Enregistrer la signature
-                                </button>
-                            </div>
+                        <th:block th:replace="~{fragments/signatures/editor :: editor(false)}"></th:block>
+                        <div id="es-id-signature-validation-actions" class="d-flex justify-content-end pt-2">
+                            <button id="saveButton" type="button" class="btn btn-success">
+                                <i class="fi fi-rr-disk"></i> <span th:text="#{requestModal.saveSignature}"></span>
+                            </button>
                         </div>
                     </form>
                 </div>
-                <textarea id="signrequest-sign-images-json" class="d-none" th:text="${signImagesJson}" aria-hidden="true"></textarea>
+                <textarea id="es-id-signrequest-sign-images-json" class="d-none" th:text="${signImagesJson}" aria-hidden="true"></textarea>
             </div>
         </div>
     </div>

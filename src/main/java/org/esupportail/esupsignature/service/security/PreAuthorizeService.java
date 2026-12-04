@@ -1,6 +1,5 @@
 package org.esupportail.esupsignature.service.security;
 
-import org.apache.commons.collections.CollectionUtils;
 import org.esupportail.esupsignature.entity.*;
 import org.esupportail.esupsignature.entity.enums.ShareType;
 import org.esupportail.esupsignature.entity.enums.SignRequestStatus;
@@ -134,12 +133,17 @@ public class PreAuthorizeService {
         return false;
     }
 
+    public boolean signRequestSpotUpdate(Long id, String userEppn) {
+        return userEppn != null && signRequestService.canManageSpots(signRequestService.getById(id))
+                && signRequestManager(id, userEppn);
+    }
+
     public boolean signRequestCommentDelete(Long id, Long commentId, String userEppn) {
         if (userEppn == null || id == null || commentId == null) {
             return false;
         }
         SignRequest signRequest = signRequestService.getById(id);
-        if (signRequest == null
+        if (signRequest == null || signRequest.hasExpired()
                 || (signRequest.getStatus() != SignRequestStatus.draft
                     && signRequest.getStatus() != SignRequestStatus.pending)) {
             return false;
@@ -193,6 +197,9 @@ public class PreAuthorizeService {
         if(userEppn != null) {
             User manager = userService.getByEppn(userEppn);
             SignRequest signRequest = signRequestService.getById(id);
+            if (!signBookService.allowsOtpSession(signRequest.getParentSignBook().getId(), true)) {
+                return false;
+            }
             return (signRequest.getStatus().equals(SignRequestStatus.pending) &&
                     ((signRequest.getParentSignBook().getLiveWorkflow().getWorkflow() != null && signRequest.getParentSignBook().getLiveWorkflow().getWorkflow().getManagers().contains(manager.getEmail())) || signRequestService.isUserInRecipients(signRequest, userEppn) || signRequest.getCreateBy().getEppn().equals(userEppn)))
                     || (signRequest.getStatus().equals(SignRequestStatus.draft) && signRequest.getCreateBy().getEppn().equals(userEppn));
@@ -201,12 +208,17 @@ public class PreAuthorizeService {
     }
 
     public boolean signRequestAttachmentAdd(Long id, String userEppn) {
-        return userEppn != null && signRequestService.canAddAttachment(id, userEppn);
+        SignRequest signRequest = signRequestService.getById(id);
+        return userEppn != null && signRequest != null && signBookService.allowsOtpSession(signRequest.getParentSignBook().getId(), true)
+                && signRequestService.canAddAttachment(id, userEppn);
     }
 
     public boolean signRequestRecipientAndViewers(Long id, String userEppn) {
         if(userEppn != null) {
             SignRequest signRequest = signRequestService.getById(id);
+            if (!signBookService.allowsOtpSession(signRequest.getParentSignBook().getId(), false)) {
+                return false;
+            }
             return (signRequest.getStatus().equals(SignRequestStatus.pending) &&
                     (signRequestService.isUserInRecipients(signRequest, userEppn) || signRequest.getParentSignBook().getViewers().stream().anyMatch(u -> u.getEppn().equals(userEppn)) || signRequest.getCreateBy().getEppn().equals(userEppn)))
                     || (signRequest.getStatus().equals(SignRequestStatus.draft) && signRequest.getCreateBy().getEppn().equals(userEppn));
@@ -261,14 +273,12 @@ public class PreAuthorizeService {
         return false;
     }
 
-    public boolean workflowOwner(Long id, String userEppn) {
-        if(userEppn != null) {
+    public boolean workflowEdit(Long id, String authUserEppn) {
+        if (id != null && authUserEppn != null) {
             Workflow workflow = workflowService.getById(id);
-            if(workflow != null) {
-                return userEppn.equals(workflow.getCreateBy().getEppn()) || workflow.getCreateBy().equals(userService.getSystemUser());
-            } else {
-                return true;
-            }
+            return workflow != null && workflow.getCreateBy() != null
+                    && workflow.getCreateBy().getUserType() != UserType.system
+                    && authUserEppn.equals(workflow.getCreateBy().getEppn());
         }
         return false;
     }
@@ -276,8 +286,7 @@ public class PreAuthorizeService {
     public boolean workflowManager(Long id, String userEppn) {
         if(userEppn != null) {
             Workflow workflow = workflowService.getById(id);
-            User manager = userService.getByEppn(userEppn);
-            return workflow.getCreateBy().getEppn().equals(manager.getEppn()) || CollectionUtils.containsAny(manager.getManagersRoles(), workflow.getRoles());
+            return workflow.getManagerRole() != null && userService.canManageRole(userEppn, workflow.getManagerRole());
         }
         return false;
     }
@@ -285,8 +294,7 @@ public class PreAuthorizeService {
     public boolean formManager(Long id, String userEppn) {
         if(userEppn != null) {
             Form form = formService.getById(id);
-            User manager = userService.getByEppn(userEppn);
-            return form.getManagerRole() != null && manager.getManagersRoles().contains(form.getManagerRole());
+            return form.getManagerRole() != null && userService.canManageRole(userEppn, form.getManagerRole());
         }
         return false;
     }
@@ -296,17 +304,8 @@ public class PreAuthorizeService {
         if(signBook != null) {
             List<UserShare> userShares = userShareService.getByToUsersEppnInAndShareTypesContains(Collections.singletonList(authUserEppn), ShareType.sign);
             for (UserShare userShare : userShares) {
-                Workflow workflow = signRequest.getParentSignBook().getLiveWorkflow().getWorkflow();
-                if(userShare.getWorkflow().equals(workflow) && signBookService.checkUserSignRights(signRequest, userShare.getUser().getEppn(), authUserEppn)) {
+                if (signBookService.checkUserSignRights(signRequest, userShare.getUser().getEppn(), authUserEppn)) {
                     return userShare.getUser();
-                }
-            }
-            Data data = dataService.getBySignBook(signBook);
-            if(data !=  null) {
-                for (UserShare userShare : userShares) {
-                    if (userShare.getForm().equals(data.getForm()) && signBookService.checkUserSignRights(signRequest, userShare.getUser().getEppn(), authUserEppn)) {
-                        return userShare.getUser();
-                    }
                 }
             }
         }
@@ -329,7 +328,8 @@ public class PreAuthorizeService {
             return false;
         }
         SignRequest managedSignRequest = signRequestService.getById(signRequest.getId());
-        if (managedSignRequest == null) {
+        if (managedSignRequest == null
+                || !signBookService.allowsOtpSession(managedSignRequest.getParentSignBook().getId(), false)) {
             return false;
         }
         if(userEppn != null && authUserEppn != null) {

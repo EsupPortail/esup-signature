@@ -1,7 +1,7 @@
-const fileInput = document.getElementById("send-sign-file-input");
-const unzipOptionContainer = document.getElementById("unzip-option-container");
-const unzipOption = document.getElementById("unzip-option");
-const addDocModal = document.getElementById("addDoc");
+const fileInput = document.getElementById("es-id-send-sign-file-input");
+const unzipOptionContainer = document.getElementById("es-id-unzip-option-container");
+const unzipOption = document.getElementById("es-id-unzip-option");
+const addDocModal = document.getElementById("es-id-add-doc");
 
 function isZipFile(file) {
     if (!file) {

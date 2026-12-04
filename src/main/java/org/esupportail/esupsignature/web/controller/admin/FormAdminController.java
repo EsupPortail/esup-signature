@@ -5,11 +5,16 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.apache.commons.io.IOUtils;
-import org.esupportail.esupsignature.dto.ui.global.UiMessageDto;
 import org.esupportail.esupsignature.config.GlobalProperties;
+import org.esupportail.esupsignature.config.ldap.LdapProperties;
+import org.esupportail.esupsignature.config.security.oidc.OidcUserProperties;
+import org.esupportail.esupsignature.service.ldap.entry.PersonLdap;
+import org.esupportail.esupsignature.service.interfaces.extvalue.impl.DefaultExtValue;
 import org.esupportail.esupsignature.dto.page.admin.AdminFormDetailViewDto;
+import org.esupportail.esupsignature.dto.page.admin.AdminFormListViewDto;
 import org.esupportail.esupsignature.dto.page.admin.FormFieldUpdateDto;
 import org.esupportail.esupsignature.dto.ui.global.SignatureUiConfigDto;
+import org.esupportail.esupsignature.dto.ui.global.UiMessageDto;
 import org.esupportail.esupsignature.entity.Form;
 import org.esupportail.esupsignature.entity.Tag;
 import org.esupportail.esupsignature.entity.enums.DocumentIOType;
@@ -17,12 +22,16 @@ import org.esupportail.esupsignature.entity.enums.FieldType;
 import org.esupportail.esupsignature.entity.enums.ShareType;
 import org.esupportail.esupsignature.exception.EsupSignatureIOException;
 import org.esupportail.esupsignature.exception.EsupSignatureRuntimeException;
-import org.esupportail.esupsignature.service.*;
+import org.esupportail.esupsignature.service.FieldService;
+import org.esupportail.esupsignature.service.FormService;
+import org.esupportail.esupsignature.service.TagService;
+import org.esupportail.esupsignature.service.UserService;
 import org.esupportail.esupsignature.service.export.DataExportService;
 import org.esupportail.esupsignature.service.security.PreAuthorizeService;
 import org.esupportail.esupsignature.service.ui.UiFetchService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.MessageSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -37,7 +46,6 @@ import java.io.InputStream;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
-import java.util.stream.Collectors;
 
 @Controller
 @RequestMapping({"/manager/forms", "/admin/forms"})
@@ -58,9 +66,12 @@ public class FormAdminController {
 	private final PreAuthorizeService preAuthorizeService;
 	private final UiFetchService uiFetchService;
 	private final GlobalProperties globalProperties;
+	private final MessageSource messageSource;
 	private final TagService tagService;
+    private final LdapProperties ldapProperties;
+    private final OidcUserProperties oidcUserProperties;
 
-	public FormAdminController(FormService formService, UserService userService, DataExportService dataExportService, FieldService fieldService, ObjectMapper objectMapper, PreAuthorizeService preAuthorizeService, UiFetchService uiFetchService, GlobalProperties globalProperties, TagService tagService) {
+	public FormAdminController(FormService formService, UserService userService, DataExportService dataExportService, FieldService fieldService, ObjectMapper objectMapper, PreAuthorizeService preAuthorizeService, UiFetchService uiFetchService, GlobalProperties globalProperties, TagService tagService, MessageSource messageSource, LdapProperties ldapProperties, OidcUserProperties oidcUserProperties) {
 		this.formService = formService;
 		this.userService = userService;
 		this.dataExportService = dataExportService;
@@ -70,6 +81,9 @@ public class FormAdminController {
 		this.uiFetchService = uiFetchService;
 		this.globalProperties = globalProperties;
 		this.tagService = tagService;
+        this.ldapProperties = ldapProperties;
+        this.oidcUserProperties = oidcUserProperties;
+		this.messageSource = messageSource;
     }
 
 	@GetMapping()
@@ -85,7 +99,7 @@ public class FormAdminController {
 				selectedTags.add(tagService.getById(tagId));
 			}
 		}
-		var view = uiFetchService.buildAdminFormListView(authUserEppn, workflowRole, selectedTags, activeVersion);
+		AdminFormListViewDto view = uiFetchService.buildAdminFormListView(authUserEppn, workflowRole, selectedTags, activeVersion);
 		model.addAttribute("forms", view.forms());
 		model.addAttribute("roles", view.roles());
 		model.addAttribute("workflowTypes", view.workflowTypes());
@@ -98,6 +112,7 @@ public class FormAdminController {
 	}
 
 	@PostMapping()
+	@PreAuthorize("@userService.canManageRole(#authUserEppn, #managerRole) || hasRole('ROLE_ADMIN')")
 	public String create(@ModelAttribute("authUserEppn") String authUserEppn, @RequestParam("name") String name,
 						 @RequestParam("title") String title,
 						 @RequestParam Long workflowId,
@@ -122,7 +137,8 @@ public class FormAdminController {
 	}
 
 	@PostMapping("generate")
-	public String generate(@ModelAttribute("authUserEppn") String authUserEppn, @RequestParam("multipartFile") MultipartFile multipartFile,
+	@PreAuthorize("@userService.canManageRole(#authUserEppn, #managerRole) || hasRole('ROLE_ADMIN')")
+	public String generate(@ModelAttribute("authUserEppn") String authUserEppn, @RequestParam(name = "multipartFile", required = false) MultipartFile multipartFile,
 						   @RequestParam String name,
 						   @RequestParam String title,
 						   @RequestParam Long workflowId,
@@ -132,6 +148,13 @@ public class FormAdminController {
 						   @RequestParam(required = false) Boolean publicUsage, RedirectAttributes redirectAttributes) throws IOException {
 		try {
 			Form form = formService.generateForm(multipartFile, name, title, workflowId, prefillType, roleNames, publicUsage, authUserEppn, managerRole);
+			if (form.getDocument() == null) {
+				if (userService.getRoles(authUserEppn).contains("ROLE_ADMIN")) {
+					return "redirect:/admin/forms/update/" + form.getId();
+				} else {
+					return "redirect:/manager/forms/update/" + form.getId();
+				}
+			}
 			if(userService.getRoles(authUserEppn).contains("ROLE_ADMIN")) {
 				return "redirect:/admin/forms/" + form.getId() + "/fields";
 			} else {
@@ -155,14 +178,30 @@ public class FormAdminController {
 			redirectAttributes.addFlashAttribute("message", new UiMessageDto("error", "Accès non autorisé"));
 			return "redirect:/admin/forms";
 		}
-		var view = uiFetchService.buildAdminFormFieldsView(workflowRole, id);
+		AdminFormDetailViewDto view = uiFetchService.buildAdminFormFieldsView(workflowRole, id);
 		model.addAttribute("workflowRole", view.getWorkflowRole());
 		model.addAttribute("form", view.getForm());
 		model.addAttribute("workflow", view.getWorkflow());
 		model.addAttribute("preFillTypes", view.getPreFillTypeOptions());
+        model.addAttribute("fieldAttributeSuggestions", getFieldAttributeSuggestions());
 		model.addAttribute("document", view.getDocument());
 		return "admin/forms/fields";
 	}
+
+    private Map<String, Set<String>> getFieldAttributeSuggestions() {
+        Map<String, Set<String>> suggestions = new LinkedHashMap<>();
+        suggestions.put("default:system", new TreeSet<>(DefaultExtValue.getAttributeNames()));
+        Set<String> ldapAttributes = new TreeSet<>(new PersonLdap().getAttributes().keySet());
+        ldapAttributes.addAll(ldapProperties.getCustomAttributes());
+        suggestions.put("ldap:person", ldapAttributes);
+        suggestions.put("ldap:organizationalUnit", new TreeSet<>(List.of("postalAddress", "supannCodeEntiteParent", "supannCodeEntite", "supannTypeEntite", "description")));
+        Set<String> oidcAttributes = new TreeSet<>();
+        if (oidcUserProperties.isAttributesEnabled()) {
+            oidcUserProperties.getServices().values().forEach(service -> oidcAttributes.addAll(service.getAttributesClaims().keySet()));
+        }
+        suggestions.put("oidc:claims", oidcAttributes);
+        return suggestions;
+    }
 
 	@GetMapping("{id}/signs")
 	@PreAuthorize("@preAuthorizeService.formManager(#id, #authUserEppn) || hasRole('ROLE_ADMIN')")
@@ -248,7 +287,7 @@ public class FormAdminController {
 			redirectAttributes.addFlashAttribute("message", new UiMessageDto("error", "Accès non autorisé"));
 			return "redirect:/user";
 		}
-		var view = uiFetchService.buildAdminFormUpdateView(authUserEppn, workflowRole, id);
+		AdminFormDetailViewDto view = uiFetchService.buildAdminFormUpdateView(authUserEppn, workflowRole, id);
 		model.addAttribute("workflowRole", view.getWorkflowRole());
 		model.addAttribute("form", view.getForm());
 		model.addAttribute("roles", view.getRoles());
@@ -301,14 +340,20 @@ public class FormAdminController {
 
 	@DeleteMapping("{id}")
 	@PreAuthorize("@preAuthorizeService.formManager(#id, #authUserEppn) || hasRole('ROLE_ADMIN')")
-	public String deleteForm(@ModelAttribute("authUserEppn") String authUserEppn, @PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
+	public String deleteForm(@ModelAttribute("authUserEppn") String authUserEppn, @PathVariable("id") Long id, RedirectAttributes redirectAttributes, Locale locale) {
+		boolean permanentlyDeleted = Boolean.TRUE.equals(formService.getById(id).getDeleted());
 		formService.deleteForm(id);
-		redirectAttributes.addFlashAttribute("message", new UiMessageDto("info", "Le formulaire a bien été supprimé"));
+		String messageKey = "adminForm.trash.moved";
+		if (permanentlyDeleted) {
+			messageKey = "adminForm.trash.deleted";
+		}
+		redirectAttributes.addFlashAttribute("message", new UiMessageDto("info", messageSource.getMessage(messageKey, null, locale)));
 		if(userService.getRoles(authUserEppn).contains("ROLE_ADMIN")) {
-			return "redirect:/admin/forms/";
+			return "redirect:/admin/forms";
 		} else {
-			return "redirect:/manager/forms/";
-		}	}
+			return "redirect:/manager/forms";
+		}
+	}
 
 	@GetMapping(value = "/{id}/datas/csv", produces="text/csv")
 	public ResponseEntity<Void> getFormDatasCsv(@ModelAttribute("authUserEppn") String authUserEppn, @PathVariable Long id, HttpServletResponse response) {
@@ -368,7 +413,7 @@ public class FormAdminController {
 			searchType = valueType;
 			searchReturn = valueReturn;
 		}
-		fieldService.updateField(id, description, fieldType, favorisable, required, readOnly, extValueServiceName, extValueType, extValueReturn, searchServiceName, searchType, searchReturn, stepZero, workflowStepsIds);
+		fieldService.updateField(formId, id, description, fieldType, favorisable, required, readOnly, extValueServiceName, extValueType, extValueReturn, searchServiceName, searchType, searchReturn, stepZero, workflowStepsIds);
 		return new ResponseEntity<>(HttpStatus.OK);
 	}
 

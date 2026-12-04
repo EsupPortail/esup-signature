@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<div id="es-id-page-footer" class="flex-shrink-0" th:fragment="footer">
+    <th:block th:replace="~{fragments/widgets/client-templates :: templates}"></th:block>
+	<div id="es-id-footer">
+		<footer class="es-footer footer-light bg-secondary text-white">
+			<div class="es-footer-content">
+				<div class="es-footer-light-identity">
+					<span th:text="#{footer.poweredBy}"></span>
+					<a class="es-footer-light-link es-footer-light-project-link"
+					   href="https://www.esup-portail.org"
+					   target="_blank"
+					   rel="noopener noreferrer">Consortium ESUP-Portail</a>
+					<span class="es-footer-light-separator" aria-hidden="true">•</span>
+					<span th:text="#{application.footer}"></span>
+					<span class="es-footer-light-separator" aria-hidden="true">•</span>
+					<span th:text="${#dates.year(#dates.createNow())}"></span>
+					<th:block th:if="${versionApp != null}">
+						<span class="es-footer-light-separator" aria-hidden="true">•</span>
+						<span><span th:text="#{footer.version}"></span> <span th:text="${versionApp}"></span></span>
+					</th:block>
+					<span th:if="${profile != null}" th:text="'(' + ${profile} + ')'"> </span>
+				</div>
+				<nav class="es-footer-light-links" th:aria-label="#{footer.links.label}">
+					<a class="es-footer-light-link" href="/rgpd" th:text="#{footer.personalData}"></a>
+					<a id="es-footer-accessibility-link" class="es-footer-light-link" th:href="@{/rgaa}" th:text="${#messages.msg('footer.accessibility.' + #strings.defaultString(rgaaConformityStatus, 'noncompliant'))}"></a>
+                    <a id="es-footer-site-map-link" class="es-footer-light-link" th:href="@{/plan-du-site}" th:text="#{siteMap.title}"></a>
+				</nav>
+			</div>
+		</footer>
+	</div>
+</div>
+</html>

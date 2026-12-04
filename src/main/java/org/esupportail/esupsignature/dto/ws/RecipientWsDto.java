@@ -14,6 +14,16 @@ public class RecipientWsDto {
     private String firstName = "";
     private Boolean forceSms = false;
 
+    private String allowedExternalAuths;
+
+    public String getAllowedExternalAuths() {
+        return allowedExternalAuths;
+    }
+
+    public void setAllowedExternalAuths(String allowedExternalAuths) {
+        this.allowedExternalAuths = allowedExternalAuths;
+    }
+
     public RecipientWsDto() {
     }
 

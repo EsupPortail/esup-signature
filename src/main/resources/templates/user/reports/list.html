@@ -1,135 +1,128 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org" xmlns:sd="http://www.w3.org/1999/xhtml">
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-authenticated}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org" xmlns:sd="http://www.w3.org/1999/xhtml">
 <!--/*@thymesVar id="report" type="org.esupportail.esupsignature.dto.page.user.report.ReportListViewDto.RowDto"*/-->
 <!--/*@thymesVar id="reportStatus" type="org.esupportail.esupsignature.dto.page.user.report.ReportListViewDto.StatusDto"*/-->
-<head th:replace="~{fragments/head :: head}"></head>
-<body>
-<header th:replace="~{fragments/nav :: nav}"></header>
-<main role="main">
+<head></head>
+<body th:attr="data-esup-user-id=${user.id}">
+<main layout:fragment="page-main" role="main">
     <div class="es-wrapper">
-        <nav id="breadcrumb" aria-label="breadcrumb" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase">
+        <nav id="es-id-breadcrumb" th:aria-label="#{common.navigation.breadcrumb}" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase ps-2">
             <ol class="breadcrumb">
                 <li class="breadcrumb-item">
-                    <a href="/user" class="d-flex align-items-center"><i class="fi fi-rr-home"></i> Accueil</a>
+                    <a href="/user/signbooks" class="d-flex align-items-center"><i class="fi fi-rr-ballot"></i> <span th:text="#{nav.dashboard}"></span></a>
                 </li>
                 <li class="breadcrumb-item es-breadcrumb-title active d-flex align-items-center gap-2">
                     <i class="fi fi-rr-file-medical-alt"></i>
-                    <span>Rapports de signature en masse</span>
-                    <span class="badge rounded-pill bg-secondary" th:text="${#lists.size(reports)}" th:aria-label="${#lists.size(reports)} + ' rapport(s)'"></span>
+                    <span th:text="#{home.reports.full}"></span>
+                    <span class="badge rounded-pill bg-secondary" th:text="${#lists.size(reports)}" th:aria-label="#{report.count(${#lists.size(reports)})}"></span>
                 </li>
             </ol>
         </nav>
-        <div id="content" class="es-content-full">
-            <div class="es-main-content d-flex">
-                <div class="es-table-list-layout flex-grow-1">
-                    <div class="es-table-list-content p-0 m-2">
-                        <div class="alert alert-light border border-light-subtle mb-2 d-flex align-items-center gap-2">
-                            <i class="fi fi-rr-info text-secondary" aria-hidden="true"></i>
-                            <span>Cette page présente le résultat de chaque opération de signature en masse et répartit les demandes selon leur statut.</span>
+        <th:block layout:replace="~{fragments/layout/content :: workspace(contentClasses='', panelClasses='es-table-list-layout', sidebar=false)}">
+            <div layout:fragment="content-panel">
+                <div class="es-table-list-content p-0 m-2">
+                    <div id="es-id-alert-bulk-sign-reports-help" class="alert alert-light border border-light-subtle mb-2 d-flex align-items-center gap-2">
+                        <i class="fi fi-rr-info text-secondary" aria-hidden="true"></i>
+                        <span>Cette page présente le résultat de chaque opération de signature en masse et répartit les demandes selon leur statut.</span>
+                    </div>
+                    <div id="es-reports-list-container" class="es-table-fix-head scrollbar-style rounded-3 border bg-body">
+                        <div th:if="${reports.size() == 0}" class="p-3">
+                            <div id="es-id-alert-no-bulk-sign-report" class="alert alert-secondary mb-0">Aucun rapport</div>
                         </div>
-                        <div class="card table-fix-head text-bg-light">
-                            <div class="card-body p-0">
-                                <div th:if="${reports.size() == 0}" class="p-3">
-                                    <div class="alert alert-secondary mb-0">Aucun rapport</div>
-                                </div>
 
-                                <div th:if="${reports.size() > 0}" class="accordion accordion-flush" id="reportsAccordion">
-                                    <th:block th:each="report, iterator : ${reports}">
-                                        <div class="accordion-item">
-                                            <div class="accordion-header d-flex align-items-center gap-2 pe-3"
-                                                 th:id="'heading' + ${iterator.index}">
-                                                <button class="accordion-button"
-                                                        th:classappend="${iterator.index == 0 ? '' : ' collapsed'}"
-                                                        type="button"
-                                                        data-bs-toggle="collapse"
-                                                        th:data-bs-target="'#collapse' + ${iterator.index}"
-                                                        th:aria-expanded="${iterator.index == 0}"
-                                                        th:aria-controls="'collapse' + ${iterator.index}">
-                                                    <span th:text="'Rapport du ' + ${#dates.format(report.date, 'dd/MM/yyyy HH:mm')}"></span>
-                                                </button>
-                                                <form th:action="'/user/reports/' + ${report.id}" th:method="delete"
-                                                      class="es-confirm-submit ms-auto flex-shrink-0"
-                                                      data-confirm-message="Voulez-vous vraiment supprimer ce rapport ?">
-                                                    <button class="btn btn-sm btn-transparent text-danger"
-                                                            type="submit"
-                                                            title="Supprimer ce rapport">
-                                                        <i class="fi fi-rr-trash"></i>
-                                                    </button>
-                                                </form>
-                                            </div>
-                                            <div th:id="'collapse' + ${iterator.index}"
-                                                 class="accordion-collapse collapse"
-                                                 th:classappend="${iterator.index == 0 ? ' show' : ''}"
-                                                 th:aria-labelledby="'heading' + ${iterator.index}"
-                                                 data-bs-parent="#reportsAccordion">
-                                                <div class="accordion-body p-0">
-                                                    <ul class="list-group list-group-flush">
-                                                        <th:block th:each="reportStatus : ${report.statuses}">
-                                                            <li class="list-group-item">
-                                                                <div class="d-flex flex-wrap align-items-baseline gap-2">
-                                                                    <span class="fw-semibold" th:text="#{'report.reportstatus.' + ${reportStatus.status}}"></span>
-                                                                    <span class="text-muted" th:text="${reportStatus.count} + ' demande(s)'"></span>
-                                                                </div>
-                                                                <div th:if="${reportStatus.count > 0}" class="mt-1 small">
-                                                                    <span class="text-muted">Demandes :</span>
-                                                                    <th:block th:each="signRequestId, iterator2 : ${reportStatus.signRequestIds}">
-                                                                        <a th:href="'/user/signrequests/' + ${signRequestId}" th:text="${signRequestId}"></a><span th:if="${!iterator2.last}">, </span>
-                                                                    </th:block>
-                                                                </div>
-                                                            </li>
-                                                        </th:block>
-                                                    </ul>
-                                                </div>
-                                            </div>
+                        <div id="es-id-reports-accordion" th:if="${reports.size() > 0}" class="accordion accordion-flush">
+                            <th:block th:each="report, iterator : ${reports}">
+                                <div class="accordion-item">
+                                    <div class="accordion-header d-flex align-items-center gap-2 pe-3"
+                                         th:id="'heading' + ${iterator.index}">
+                                        <button class="accordion-button"
+                                                th:classappend="${iterator.index == 0 ? '' : ' collapsed'}"
+                                                type="button"
+                                                data-bs-toggle="collapse"
+                                                th:data-bs-target="'#collapse' + ${iterator.index}"
+                                                th:aria-expanded="${iterator.index == 0}"
+                                                th:aria-controls="'collapse' + ${iterator.index}">
+                                            <span th:text="'Rapport du ' + ${#dates.format(report.date, 'dd/MM/yyyy HH:mm')}"></span>
+                                        </button>
+                                        <form th:action="'/user/reports/' + ${report.id}" th:method="delete"
+                                              class="es-confirm-submit ms-auto flex-shrink-0"
+                                              data-confirm-message="Voulez-vous vraiment supprimer ce rapport ?">
+                                            <button class="btn btn-sm es-btn-transparent text-danger"
+                                                    type="submit"
+                                                    title="Supprimer ce rapport">
+                                                <i class="fi fi-rr-trash"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                    <div th:id="'collapse' + ${iterator.index}"
+                                         class="accordion-collapse collapse"
+                                         th:classappend="${iterator.index == 0 ? ' show' : ''}"
+                                         th:aria-labelledby="'heading' + ${iterator.index}"
+                                         data-bs-parent="#es-id-reports-accordion">
+                                        <div class="accordion-body p-0">
+                                            <ul class="list-group list-group-flush">
+                                                <th:block th:each="reportStatus : ${report.statuses}">
+                                                    <li class="list-group-item">
+                                                        <div class="d-flex flex-wrap align-items-baseline gap-2">
+                                                            <span class="fw-semibold" th:text="#{'report.reportstatus.' + ${reportStatus.status}}"></span>
+                                                            <span class="text-muted" th:text="${reportStatus.count} + ' demande(s)'"></span>
+                                                        </div>
+                                                        <div th:if="${reportStatus.count > 0}" class="mt-1 small">
+                                                            <span class="text-muted">Demandes :</span>
+                                                            <th:block th:each="signRequestId, iterator2 : ${reportStatus.signRequestIds}">
+                                                                <a th:href="'/user/signrequests/' + ${signRequestId}" th:text="${signRequestId}"></a><span th:if="${!iterator2.last}">, </span>
+                                                            </th:block>
+                                                        </div>
+                                                    </li>
+                                                </th:block>
+                                            </ul>
                                         </div>
-                                    </th:block>
+                                    </div>
                                 </div>
-                            </div>
+                            </th:block>
                         </div>
                     </div>
                 </div>
-                <div class="es-sign-buttons es-fixed-action-btns active" th:if="${reports.size() > 0}">
-                    <ul class="list-unstyled">
-                        <li>
-                            <a title="Supprimer tous les rapports"
-                               data-bs-toggle="modal"
-                               data-bs-target="#deleteAllModal"
-                               role="button"
-                               class="btn btn-transparent text-danger">
-                                <i class="fi fi-rr-dumpster-fire"></i>
-                            </a>
-                        </li>
-                    </ul>
-                </div>
             </div>
-        </div>
+        <th:block layout:fragment="content-actions">
+            <div class="es-sign-buttons es-fixed-action-btns active" th:if="${reports.size() > 0}">
+                <ul class="list-unstyled">
+                    <li>
+                        <a th:title="#{signButtons.deleteReports}"
+                           data-bs-toggle="modal"
+                           data-bs-target="#es-id-delete-all-modal"
+                           role="button"
+                           class="btn es-btn-transparent text-danger">
+                            <i class="fi fi-rr-dumpster-fire"></i>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+                </th:block>
+</th:block>
     </div>
 </main>
-<div data-bs-focus="false" class="modal fade" id="deleteAllModal" role="dialog"
-    aria-labelledby="deleteAllModalLabel" aria-hidden="true">
-    <div class="modal-dialog" role="document">
+<th:block layout:fragment="page-modals">
+<div id="es-id-delete-all-modal" class="modal fade es-modal-form" role="dialog"
+    aria-labelledby="es-id-delete-all-modal-label" aria-hidden="true" tabindex="-1">
+    <div class="modal-dialog modal-xl" role="document">
         <div class="modal-content">
-            <div class="modal-header">
-                <h3 class="modal-title" id="deleteAllModalLabel">Confirmer la suppression de tous les rapports</h3>
-                <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close">
-                </button>
-            </div>
-            <form id="reportDeleteAll" th:action="'/user/reports/all/'" th:method="delete">
-                <div class="modal-body">
-                    <div class="alert alert-danger mb-0">
-                        Cette action supprimera tous les rapports de signature en masse.
-                    </div>
+            <form id="es-id-report-delete-all" th:action="'/user/reports/all/'" th:method="delete">
+                <div class="modal-body text-body-secondary text-break">
+                    <th:block th:replace="~{fragments/widgets/dialog-heading :: heading('es-id-delete-all-modal-label', 'report.massSign.deleteAllTitle', 'danger', 'trash')}"></th:block>
+                    <div id="es-id-alert-delete-all-bulk-sign-reports-confirm" class="text-body-secondary text-break" th:text="#{report.massSign.deleteAllWarning}"></div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
-                    <button class="btn btn-danger" type="submit">
-                        Supprimer tout
-                    </button>
+                <div class="modal-footer gap-2">
+                    <button type="button" class="btn btn-outline-secondary m-0 text-break" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
+                    <button class="btn btn-danger m-0 text-break" type="submit" th:text="#{report.massSign.deleteAllAction}"></button>
                 </div>
             </form>
         </div>
     </div>
 </div>
-<div th:replace="~{fragments/footer :: footer}"></div>
+</th:block>
+<th:block layout:fragment="page-scripts">
+    <script type="module" th:src="'/js/modules/bootstrap/ReportsListBootstrap.js?version=' + ${versionApp}"></script>
+</th:block>
 </body>
 </html>

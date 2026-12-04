@@ -7,7 +7,7 @@ export class WheelDetector extends EventFactory {
     }
     initListeners() {
         let self = this;
-        const workspace = document.getElementById("workspace");
+        const workspace = document.getElementById("es-id-workspace-pdf");
         if(workspace) {
             workspace.addEventListener("scroll", function() {
                 let st = workspace.scrollTop;

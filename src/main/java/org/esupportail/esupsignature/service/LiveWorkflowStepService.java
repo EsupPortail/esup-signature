@@ -5,16 +5,20 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.esupportail.esupsignature.dto.ws.RecipientWsDto;
 import org.esupportail.esupsignature.dto.ws.WorkflowStepDto;
 import org.esupportail.esupsignature.entity.*;
+import org.esupportail.esupsignature.entity.enums.BusinessActionType;
 import org.esupportail.esupsignature.entity.enums.SignLevel;
 import org.esupportail.esupsignature.entity.enums.SignType;
 import org.esupportail.esupsignature.entity.enums.UserType;
 import org.esupportail.esupsignature.exception.EsupSignatureException;
+import org.esupportail.esupsignature.exception.EsupSignatureRuntimeException;
 import org.esupportail.esupsignature.repository.LiveWorkflowStepRepository;
 import org.esupportail.esupsignature.repository.SignBookRepository;
 import org.esupportail.esupsignature.service.security.otp.OtpService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.context.MessageSource;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
@@ -22,6 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 public class LiveWorkflowStepService {
@@ -36,8 +41,9 @@ public class LiveWorkflowStepService {
     private final ActionService actionService;
     private final OtpService otpService;
     private final LogService logService;
+    private final MessageSource messageSource;
 
-    public LiveWorkflowStepService(LiveWorkflowStepRepository liveWorkflowStepRepository, RecipientService recipientService, UserService userService, SignRequestService signRequestService, SignBookRepository signBookRepository, ActionService actionService, OtpService otpService, LogService logService) {
+    public LiveWorkflowStepService(LiveWorkflowStepRepository liveWorkflowStepRepository, RecipientService recipientService, UserService userService, SignRequestService signRequestService, SignBookRepository signBookRepository, ActionService actionService, OtpService otpService, LogService logService, MessageSource messageSource) {
         this.liveWorkflowStepRepository = liveWorkflowStepRepository;
         this.recipientService = recipientService;
         this.userService = userService;
@@ -46,6 +52,7 @@ public class LiveWorkflowStepService {
         this.actionService = actionService;
         this.otpService = otpService;
         this.logService = logService;
+        this.messageSource = messageSource;
     }
 
     public LiveWorkflowStep getById(Long liveWorkflowStepId) {
@@ -140,10 +147,18 @@ public class LiveWorkflowStepService {
     }
 
     public List<Recipient> addRecipientsToWorkflowStep(SignBook signBook, LiveWorkflowStep liveWorkflowStep, List<RecipientWsDto> recipientWsDtos) throws EsupSignatureException {
+        return addRecipientsToWorkflowStep(signBook, liveWorkflowStep, recipientWsDtos, List.of());
+    }
+
+    private List<Recipient> addRecipientsToWorkflowStep(SignBook signBook, LiveWorkflowStep liveWorkflowStep, List<RecipientWsDto> recipientWsDtos, List<Recipient> previousRecipients) throws EsupSignatureException {
         List<String> recipientsEmails = recipientService.getAllRecipientsEmails(recipientWsDtos);
         List<Recipient> recipients = new ArrayList<>();
         for (String recipientEmail : recipientsEmails) {
             User recipientUser = userService.getUserByEmail(recipientEmail);
+            if (recipientUser != null && liveWorkflowStep.getRecipients().stream()
+                    .anyMatch(recipient -> recipientUser.equals(recipient.getUser()))) {
+                continue;
+            }
             if(recipientUser != null && recipientUser.getUserType().equals(UserType.external) && recipientWsDtos != null) {
                 Optional<RecipientWsDto> optionalRecipientWsDto = recipientWsDtos.stream().filter(recipientWsDto1 -> recipientWsDto1.getEmail().equals(recipientEmail)).findFirst();
                 if(optionalRecipientWsDto.isPresent()) {
@@ -163,15 +178,19 @@ public class LiveWorkflowStepService {
                     }
                 }
             }
-            if(liveWorkflowStep.getId() != null) {
-                for (Recipient recipient : liveWorkflowStep.getRecipients()) {
-                    if (recipient.getUser().equals(recipientUser)) {
-                        return recipients;
-                    }
-                }
-            }
             if(recipientUser != null) {
-                Recipient recipient = recipientService.createRecipient(recipientUser);
+                Recipient recipient = previousRecipients.stream()
+                        .filter(previousRecipient -> previousRecipient.getUser().getId().equals(recipientUser.getId()))
+                        .findFirst()
+                        .orElseGet(() -> recipientService.createRecipient(recipientUser));
+                if (UserType.external.equals(recipientUser.getUserType()) && recipientWsDtos != null) {
+                    recipientWsDtos.stream()
+                            .filter(dto -> recipientEmail.equals(dto.getEmail()) && dto.getAllowedExternalAuths() != null)
+                            .findFirst().ifPresent(dto -> {
+                                otpService.validateExternalAuths(signBook, dto.getAllowedExternalAuths());
+                                recipient.setAllowedExternalAuths(dto.getAllowedExternalAuths());
+                            });
+                }
                 addRecipient(liveWorkflowStep, recipient);
                 if(signBook.getTeam().stream().noneMatch(u -> u.getId().equals(recipientUser.getId()))) {
                     signBook.getTeam().add(recipientUser);
@@ -211,15 +230,52 @@ public class LiveWorkflowStepService {
 
     @Transactional
     public void replaceRecipientsToWorkflowStep(Long signBookId, Integer stepNumber, List<RecipientWsDto> recipientWsDtos, String authUserEppn) throws EsupSignatureException {
-        SignBook signBook = signBookRepository.findById(signBookId).orElseThrow();
+        replaceRecipientsToWorkflowStep(signBookId, stepNumber, recipientWsDtos, authUserEppn, null, null);
+    }
+
+    @Transactional
+    public void replaceRecipientsToWorkflowStep(Long signBookId, Integer stepNumber, List<RecipientWsDto> recipientWsDtos, String authUserEppn, SignLevel minSignLevel, SignLevel maxSignLevel) throws EsupSignatureException {
+        SignBook signBook = signBookRepository.findByIdForUpdate(signBookId).orElseThrow();
         LiveWorkflowStep liveWorkflowStep = signBook.getLiveWorkflow().getLiveWorkflowSteps().get(stepNumber - 1);
         if (signBook.getLiveWorkflow().getLiveWorkflowSteps().indexOf(liveWorkflowStep) + 1 < signBook.getLiveWorkflow().getCurrentStepNumber()) {
             throw new EsupSignatureException("Impossible de modifier les destinataires d'une étape déjà passée");
         }
+        SignLevel minimum;
+        if (minSignLevel != null) {
+            minimum = minSignLevel;
+        } else {
+            minimum = liveWorkflowStep.getMinSignLevel();
+        }
+        SignLevel maximum;
+        if (maxSignLevel != null) {
+            maximum = maxSignLevel;
+        } else {
+            maximum = liveWorkflowStep.getMaxSignLevel();
+        }
+        if (minSignLevel != null || maxSignLevel != null) {
+            if (minimum.getValue() > maximum.getValue()
+                    || (liveWorkflowStep.getSignType() != SignType.signature
+                        && (minimum != SignLevel.simple || maximum != SignLevel.simple))) {
+                throw new EsupSignatureException(messageSource.getMessage("stepsCard.invalidSignLevels", null, LocaleContextHolder.getLocale()));
+            }
+        }
         List<Recipient> oldRecipients = new ArrayList<>(liveWorkflowStep.getRecipients());
         String oldRecipientsLabel = recipientsToLogLabel(oldRecipients);
-        liveWorkflowStep.getRecipients().clear();
+        Set<Long> signedRecipientIds = signBook.signedRecipientIds();
+        List<Recipient> signedRecipients = oldRecipients.stream()
+                .filter(recipient -> Boolean.TRUE.equals(recipient.getSigned()) || signedRecipientIds.contains(recipient.getId()))
+                .toList();
+        liveWorkflowStep.getRecipients().retainAll(signedRecipients);
+        try {
+            addRecipientsToWorkflowStep(signBook, liveWorkflowStep, recipientWsDtos, oldRecipients);
+        } catch (EsupSignatureException e) {
+            throw new EsupSignatureRuntimeException(e.getMessage(), e);
+        }
+        List<Recipient> recipients = liveWorkflowStep.getRecipients();
         for(Recipient oldRecipient : oldRecipients) {
+            if (signedRecipients.contains(oldRecipient)) {
+                continue;
+            }
             otpService.deleteOtp(signBookId, oldRecipient.getUser());
             if(!signBook.getViewers().contains(oldRecipient.getUser()) && signBook.getLiveWorkflow().getLiveWorkflowSteps().stream()
                     .noneMatch(step ->
@@ -229,17 +285,26 @@ public class LiveWorkflowStepService {
                 signBook.getTeam().remove(oldRecipient.getUser());
             }
         }
-        List<Recipient> recipients = addRecipientsToWorkflowStep(signBook, liveWorkflowStep, recipientWsDtos);
+        if (minSignLevel != null || maxSignLevel != null) {
+            // Widen first so the entity setters accept shifting the whole range.
+            liveWorkflowStep.setMaxSignLevel(SignLevel.qualified);
+            liveWorkflowStep.setMinSignLevel(minimum);
+            liveWorkflowStep.setMaxSignLevel(maximum);
+        }
         String newRecipientsLabel = recipientsToLogLabel(recipients);
         if (signBook.getLiveWorkflow().getCurrentStep().equals(liveWorkflowStep)) {
             for (SignRequest signRequest : signBook.getSignRequests()) {
                 for (Recipient recipient : oldRecipients) {
-                    signRequest.getRecipientHasSigned().remove(recipient);
+                    if (!recipients.contains(recipient)) {
+                        signRequest.getRecipientHasSigned().remove(recipient);
+                    }
                 }
                 for (Recipient recipient : recipients) {
-                    signRequest.getRecipientHasSigned().put(recipient, actionService.getEmptyAction());
-                    if(recipient.getUser().getUserType().equals(UserType.external)) {
-                        otpService.generateOtpForSignRequest(signBookId, recipient.getUser().getId(), recipient.getUser().getPhone(), true);
+                    if (!oldRecipients.contains(recipient)) {
+                        signRequest.getRecipientHasSigned().put(recipient, actionService.getEmptyAction());
+                    }
+                    if (UserType.external.equals(recipient.getUser().getUserType()) && !signedRecipients.contains(recipient)) {
+                        otpService.generateOtpForRecipient(signBookId, recipient, recipient.getUser().getPhone());
                     }
                 }
             }
@@ -252,7 +317,7 @@ public class LiveWorkflowStepService {
         String comment = "Anciens destinataires : " + oldRecipientsLabel + "\nNouveaux destinataires : " + newRecipientsLabel;
         String logUserEppn = StringUtils.hasText(authUserEppn) ? authUserEppn : null;
         for (SignRequest signRequest : signBook.getSignRequests()) {
-            logService.create(signRequest.getId(), signBook.getSubject(), signBook.getWorkflowName(), signRequest.getStatus(), action, comment, "SUCCESS", null, null, null, stepNumber, logUserEppn, logUserEppn);
+            signRequestService.updateStatus(signRequest.getId(), signRequest.getStatus(), BusinessActionType.RECIPIENTS_CHANGED, action, comment, "SUCCESS", null, null, null, stepNumber, logUserEppn, logUserEppn);
         }
     }
 

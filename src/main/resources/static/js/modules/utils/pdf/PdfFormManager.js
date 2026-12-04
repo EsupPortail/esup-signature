@@ -1,97 +1,88 @@
+import {cloneTemplate} from "../DomTemplates.js?version=@version@";
 export class PdfFormManager {
 
     constructor(viewer) {
         this.viewer = viewer;
-        // Keep the historical PdfViewer `this` inside extracted form methods.
-        return new Proxy(this, {
-            get(target, prop) {
-                const value = target[prop];
-                if (typeof value === 'function' && prop !== 'constructor') {
-                    return value.bind(viewer);
-                }
-                return value;
-            }
-        });
+        this.linkListeners = new WeakMap();
+        this.fieldListeners = new WeakMap();
     }
 
     listenToSearchCompletion() {
-        let controller = new AbortController();
-        let signal = controller.signal;
         console.info("listen to search autocompletion");
-        $(".search-completion").each(function () {
-            const $input = $(this);
-            if ($input.data("esAutocompleteBound") === true) {
+        document.querySelectorAll(".search-completion").forEach(input => {
+            let controller = new AbortController();
+            if (input.dataset.esAutocompleteBound === "true") {
                 return;
             }
-            let serviceName = $input.attr("search-completion-service-name");
-            let searchType = $input.attr("search-completion-type");
-            let searchReturn = $input.attr("search-completion-return");
-            $input.autocomplete({
+            let serviceName = input.getAttribute("search-completion-service-name");
+            let searchType = input.getAttribute("search-completion-type");
+            let searchReturn = input.getAttribute("search-completion-return");
+            esAutocomplete(input, {
                 delay: 500,
-                source: function( request, response ) {
+                source: async function(request, respond) {
                     if(request.term.length > 2) {
                         controller.abort();
-                        controller = new AbortController()
-                        signal = controller.signal;
-                        $.ajax({
-                            url: "/user/users/search-extvalue?searchType=" + searchType + "&searchString=" + request.term + "&serviceName=" + serviceName + "&searchReturn=" + searchReturn,
-                            dataType: "json",
-                            signal: signal,
-                            data: {
-                                q: request.term
-                            },
-                            success: function (data) {
-                                console.debug("debug - " + "search user " + request.term);
-                                response($.map(data, function (item) {
-                                    return {
-                                        label: item.text,
-                                        value: item.value
-                                    };
-                                }));
+                        controller = new AbortController();
+                        const signal = controller.signal;
+                        try {
+                            const params = new URLSearchParams({
+                                searchType, searchString: request.term, serviceName, searchReturn, q: request.term
+                            });
+                            const url = '/user/users/search-extvalue?' + params;
+                            const response = await fetch(url, {
+                                method: 'GET',
+                                headers: {
+                                    'X-Requested-With': 'XMLHttpRequest',
+                                    Accept: 'application/json'
+                                },
+                                signal: signal
+                            });
+                            if (!response.ok) {
+                                throw new Error(`HTTP ${response.status}`);
                             }
-                        });
+                            const data = await response.json();
+                            console.debug("debug - " + "search user " + request.term);
+                            respond(data.map(function (item) {
+                                return {
+                                    label: item.text,
+                                    value: item.value
+                                };
+                            }));
+                        } catch (error) {
+                            if (error.name !== 'AbortError') console.debug('Autocomplete failed', error);
+                            respond([]);
+                        }
+                    } else {
+                        controller.abort();
+                        respond([]);
                     }
                 }
             });
-            $input.data("esAutocompleteBound", true);
+            input.dataset.esAutocompleteBound = "true";
         });
     }
 
     annotationLinkTargetBlank() {
-        $('.linkAnnotation').each(function (){
-            const $linkAnnotation = $(this);
-            $linkAnnotation.children().attr('target', '_blank');
-            if ($linkAnnotation.data('esDroppableBound') === true) {
-                return;
-            }
-            $linkAnnotation.droppable({
-                tolerance: "touch",
-                drop: function( event, ui ) {
-                    if($(ui.draggable).attr("id") != null && ($(ui.draggable).attr("id").includes("cross_") || $($(ui.draggable).attr("id").includes("border_")))) {
-                        $("#border_" + $(ui.draggable).attr("id").split("_")[1]).addClass("cross-warning");
-                    }
-                },
-                over: function( event, ui ) {
-                    if($(ui.draggable).attr("id") != null && ($(ui.draggable).attr("id").includes("cross_") || $($(ui.draggable).attr("id").includes("border_")))) {
-                        $("#border_" + $(ui.draggable).attr("id").split("_")[1]).addClass("cross-warning");
-                    }
-                },
-                out: function( event, ui ) {
-                    if($(ui.draggable).attr("id") != null && ($(ui.draggable).attr("id").includes("cross_") || $($(ui.draggable).attr("id").includes("border_")))) {
-                        $("#border_" + $(ui.draggable).attr("id").split("_")[1]).removeClass("cross-warning");
-                    }
+        document.querySelectorAll('.linkAnnotation').forEach(link => {
+            for (const child of link.children) child.setAttribute('target', '_blank');
+            if (link.dataset.esDroppableBound === 'true') return;
+            const markWarning = (event, ui) => {
+                if (ui.draggable.id.startsWith('es-id-cross_')) ui.draggable.classList.add('es-cross-warning');
+            };
+            placementInteractions.drop(link, {
+                tolerance: 'touch', drop: markWarning, over: markWarning,
+                out(event, ui) {
+                    if (ui.draggable.id.startsWith('es-id-cross_')) ui.draggable.classList.remove('es-cross-warning');
                 }
             });
-            $linkAnnotation.data('esDroppableBound', true);
+            link.dataset.esDroppableBound = 'true';
         });
     }
 
     annotationLinkRemove() {
-        $('.linkAnnotation').each(function (){
-            $(this).css("opacity", 0);
-            $(this).click(function(e) {
-                e.preventDefault();
-            });
+        document.querySelectorAll('.linkAnnotation').forEach(link => {
+            link.style.opacity = '0';
+            link.addEventListener('click', event => event.preventDefault());
         });
     }
 
@@ -106,25 +97,25 @@ export class PdfFormManager {
         console.log("save");
         console.info("launch save values");
         const tasks = [];
-        for (let i = 1; i < this.pdfDoc.numPages + 1; i++) {
-            tasks.push(this.pdfDoc.getPage(i).then(page => page.getAnnotations().then(items => this.saveValues(items))));
+        for (let i = 1; i < this.viewer.pdfDoc.numPages + 1; i++) {
+            tasks.push(this.viewer.pdfDoc.getPage(i).then(page => page.getAnnotations().then(items => this.saveValues(items))));
         }
         await Promise.all(tasks);
     }
 
     saveValues(items) {
         console.log("saving " + items.length + " fields");
-        if(this.dataFields.length > 0) {
-            for (let i = 0; i < this.dataFields.length; i++) {
-                let dataField = this.dataFields[i];
+        if(this.viewer.dataFields.length > 0) {
+            for (let i = 0; i < this.viewer.dataFields.length; i++) {
+                let dataField = this.viewer.dataFields[i];
                 let item = items.filter(function (e) {
                     return e.fieldName != null && e.fieldName === dataField.name
                 })[0];
                 if (item != null && item.fieldName != null) {
                     this.saveValue(item);
                 } else {
-                    if(this.savedFields.get(dataField.name) == null) {
-                        this.savedFields.set(dataField.name, dataField.defaultValue);
+                    if(this.viewer.savedFields.get(dataField.name) == null) {
+                        this.viewer.savedFields.set(dataField.name, dataField.defaultValue);
                     }
                 }
             }
@@ -136,112 +127,70 @@ export class PdfFormManager {
     }
 
     saveValue(item) {
-        if(item != null && item.fieldName != null) {
-            let inputName = item.fieldName;
-            let inputField = $("[name='" + $.escapeSelector(inputName) + "']");
-            if (inputField.length > 0) {
-                if (inputField.val() != null) {
-                    if (inputField.is(':checkbox')) {
-                        if (!inputField[0].checked) {
-                            this.savedFields.set(item.fieldName, 'off');
-                        } else {
-                            this.savedFields.set(item.fieldName, 'on');
-                        }
-                        return;
-                    }
-                    if (inputField.is(':radio')) {
-                        let radio = $('input[name=\'' + inputField.attr("name") + '\']');
-                        let self = this;
-                        radio.each(function() {
-                            if ($(this).prop("checked")) {
-                                self.savedFields.set(item.fieldName, $(this).val());
-                            }
-                        });
-                        return;
-                    }
-                    if (inputField.is('select')) {
-                        let value = inputField.val();
-                        this.savedFields.set(item.fieldName, value);
-                        return;
-                    }
-                    let value = inputField.val();
-                    this.savedFields.set(item.fieldName, value);
-                }
-            }
+        if (item == null || item.fieldName == null) return;
+        const fields = Array.from(document.getElementsByName(item.fieldName));
+        const input = fields[0];
+        if (input == null) return;
+        if (input instanceof HTMLSelectElement && !input.multiple && input.selectedIndex < 0) return;
+        let value = input.value;
+        if (input.type === 'checkbox') {
+            value = 'off';
+            if (input.checked) value = 'on';
+        } else if (input.type === 'radio') {
+            const checked = fields.find(field => field.checked);
+            if (checked == null) return;
+            value = checked.value;
+        } else if (input instanceof HTMLSelectElement && input.multiple) {
+            value = Array.from(input.selectedOptions, option => option.value);
         }
+        this.viewer.savedFields.set(item.fieldName, value);
     }
 
     async promiseRestoreValue() {
-        if(this.savedFields.size === 0) {
+        if(this.viewer.savedFields.size === 0) {
             await this.promiseSaveValues();
         }
         const tasks = [];
-        for(let i = 1; i < this.pdfDoc.numPages + 1; i++) {
-            tasks.push(this.pdfDoc.getPage(i).then(page => page.getAnnotations().then(items => this.restoreValues(items))));
+        for(let i = 1; i < this.viewer.pdfDoc.numPages + 1; i++) {
+            tasks.push(this.viewer.pdfDoc.getPage(i).then(page => page.getAnnotations().then(items => this.restoreValues(items))));
         }
         await Promise.all(tasks);
-        this.fireEvent("render", ['end']);
+        this.viewer.fireEvent("render", ['end']);
     }
 
     restoreValues(items) {
-        console.log("set fields " + items.length);
-        for (let i = 0; i < items.length; i++) {
-            if(items[i].fieldName != null) {
-                let inputName = items[i].fieldName.split(/\$|#|!/)[0];
-                let savedValue = this.savedFields.get(items[i].fieldName);
-                let namedFields = $(document.getElementsByName(inputName));
-                let inputField = namedFields;
-                if (inputField.val() != null) {
-                    if(savedValue != null) {
-                        if (inputField.is(':checkbox')) {
-                            if (savedValue === 'on') {
-                                inputField.prop("checked", true);
-                            } else {
-                                inputField.prop("checked", false);
-                            }
-                            continue;
-                        }
-                        if (inputField.is(':radio')) {
-                            let radio = namedFields.filter('input[type="radio"]').filter(function() {
-                                return $(this).val() === items[i].buttonValue;
-                            });
-                            if (savedValue === radio.val()) {
-                                radio.prop("checked", true);
-                            }
-                            continue;
-                        }
-                        inputField.val(savedValue);
-                        continue;
-                    }
-                }
-                let textareaField = namedFields.filter('textarea');
-                if (textareaField.val() != null) {
-                    if (savedValue != null) {
-                        textareaField.val(savedValue);
-                        continue;
-                    }
-                }
-                if (inputField.is('select')) {
-                    inputField.filter('select').val(savedValue);
-                    continue;
-                }
-                let selectField = namedFields.filter('select');
-                if (selectField.val() != null) {
-                    let savedFields = this.savedFields;
-                    selectField.find('option').each(function() {
-                        let fieldName = items[i].fieldName;
-                        let value = $(this).val();
-                        if(savedFields.get(fieldName) === value) {
-                            $(this).prop("selected", true);
-                        }
-                    });
+        for (const item of items) {
+            if (item.fieldName == null) continue;
+            const inputName = item.fieldName.split(/\$|#|!/)[0];
+            const savedValue = this.viewer.savedFields.get(item.fieldName);
+            for (const input of document.getElementsByName(inputName)) {
+                if (input.type === 'checkbox') {
+                    if (savedValue != null) input.checked = savedValue === 'on';
+                } else if (input.type === 'radio') {
+                    if (input.value === item.buttonValue && savedValue === input.value) input.checked = true;
+                } else if (input instanceof HTMLSelectElement && input.multiple) {
+                    for (const option of input.options) option.selected = Array.isArray(savedValue) && savedValue.includes(option.value);
+                } else if (savedValue != null || input instanceof HTMLSelectElement) {
+                    input.value = savedValue ?? '';
                 }
             }
         }
     }
 
-    renderPdfFormWithFields(items) {
-        let self = this;
+    async renderPdfFormWithFields(items) {
+        const bindChange = (input, type) => {
+            this.fieldListeners.get(input)?.abort();
+            const controller = new AbortController();
+            this.fieldListeners.set(input, controller);
+            input.addEventListener(type, () => {
+                if (type === 'input') {
+                    clearTimeout(this.viewer.timer);
+                    this.viewer.timer = setTimeout(() => this.viewer.fireEvent("change", ['checked']), 500);
+                } else {
+                    this.viewer.fireEvent("change", ['checked']);
+                }
+            }, {signal: controller.signal});
+        };
         let datePickerIndex = 40;
         console.debug("debug - " + "rending pdfForm items");
         let signFieldNumber = 0;
@@ -249,134 +198,146 @@ export class PdfFormManager {
             if(items[i].fieldType === undefined) {
                 if(items[i].title && items[i].title.toLowerCase().includes('sign')) {
                     signFieldNumber = signFieldNumber + 1;
-                    $('.popupWrapper').remove();
+                    document.querySelectorAll('.popupWrapper').forEach(element => element.remove());
                 }
                 continue;
             }
             let inputName = items[i].fieldName.split(/\$|#|!/)[0];
             let dataField;
-            if(this.dataFields != null && items[i].fieldName != null) {
-                dataField = this.dataFields.filter(obj => {
+            if(this.viewer.dataFields != null && items[i].fieldName != null) {
+                dataField = this.viewer.dataFields.filter(obj => {
                     return obj.name === inputName
                 })[0];
             }
-            let canvasField = $('section[data-annotation-id=' + items[i].id + '] > canvas');
-            if (canvasField.length) {
-                canvasField.remove();
-            }
-            let inputField = $('section[data-annotation-id=' + items[i].id + '] > input');
-            if (inputField.length) {
-                inputField.addClass("field-type-text");
-                inputField.on('input', function (e) {
-                    clearTimeout(self.timer);
-                    self.timer = setTimeout(e => self.fireEvent("change", ['checked']), 500);
-                });
-                inputField.removeAttr("hidden");
+            const section = document.querySelector('section[data-annotation-id="' + CSS.escape(items[i].id) + '"]');
+            if (section == null) continue;
+            const fieldDomId = "es-id-pdf-field-" + items[i].id;
+            // PDF.js uses these canvases to display the checked and unchecked button states.
+            section.querySelectorAll(':scope > canvas:not([data-canvas-name="checked"], [data-canvas-name="unchecked"])').forEach(canvas => canvas.remove());
+            // PDF.js 6.1+ hides native form controls while their appearance canvas owns the rendering.
+            // This viewer removes that canvas and manages the controls itself, so it must release that state too.
+            section.classList.remove("hasOwnCanvas");
+            let inputField = section.querySelector(':scope > input');
+            if (inputField != null) {
+                inputField.classList.add("es-field-type-text");
+                bindChange(inputField, "input");
+                inputField.removeAttribute("hidden");
                 if (dataField == null) continue;
                 this.disableInput(inputField, dataField, items[i].readOnly);
-                if (this.disableAllFields) continue;
-                let section = $('section[data-annotation-id=' + items[i].id + ']');
-                inputField.attr('name', inputName);
-                inputField.attr('placeholder', " ");
-                inputField.removeAttr("maxlength");
-                inputField.attr('id', inputName);
-                inputField.attr('title', dataField.description);
-                if (dataField.favorisable && !$("#div_" + inputField.attr('id')).length) {
+                if (this.viewer.disableAllFields) continue;
+                inputField.setAttribute('name', inputName);
+                inputField.setAttribute('placeholder', " ");
+                inputField.removeAttribute("maxlength");
+                inputField.setAttribute('id', fieldDomId);
+                inputField.setAttribute('title', dataField.description ?? '');
+                if (dataField.favorisable && !document.getElementById(fieldDomId + "-completion")) {
                     let sendField = inputField;
-                    $.ajax({
-                        type: "GET",
-                        url: '/ws-secure/ui/favorites/fields/' + dataField.id,
-                        success: response => this.autocomplete(response, sendField)
-                    });
+                    try {
+                        const response = await fetch('/ws-secure/ui/favorites/fields/' + dataField.id, {
+                            method: 'GET',
+                            headers: {
+                                'X-Requested-With': 'XMLHttpRequest',
+                                Accept: "application/json"
+                            }
+                        });
+                        if (!response.ok) {
+                            throw new Error(`HTTP ${response.status}`);
+                        }
+                        const payload = await response.json();
+                        this.autocomplete(payload, sendField);
+                    } catch (error) {
+                        console.debug('Request failed', error);
+                    }
                 }
                 if (dataField.editable) {
-                    inputField.val(items[i].fieldValue);
+                    inputField.value = items[i].fieldValue ?? '';
                     if (dataField.defaultValue != null) {
-                        inputField.val(dataField.defaultValue);
+                        inputField.value = dataField.defaultValue ?? '';
                     }
                     this.enableInputField(inputField, dataField)
                 } else {
-                    inputField.val(items[i].fieldValue);
+                    inputField.value = items[i].fieldValue ?? '';
                 }
 
                 if (dataField.searchServiceName) {
-                    inputField.addClass("search-completion");
-                    inputField.attr("search-completion-service-name", dataField.searchServiceName);
-                    inputField.attr("search-completion-return", dataField.searchReturn);
-                    inputField.attr("search-completion-type", dataField.searchType);
+                    inputField.classList.add("search-completion");
+                    inputField.setAttribute("search-completion-service-name", dataField.searchServiceName ?? '');
+                    inputField.setAttribute("search-completion-return", dataField.searchReturn ?? '');
+                    inputField.setAttribute("search-completion-type", dataField.searchType ?? '');
                 }
 
                 if (dataField.type === "number") {
-                    inputField.get(0).type = "number";
+                    inputField.type = "number";
                 }
 
                 if (dataField.type === "link") {
-                    this.ensureLinkFieldStyles();
-                    inputField.addClass("field-type-link pdf-link-input");
+                    this.viewer.linkFieldValidator.ensureLinkFieldStyles();
+                    inputField.classList.add("field-type-link", "pdf-link-input");
 
                     const currentValue = (items[i].fieldValue && items[i].fieldValue.length)
                         ? items[i].fieldValue
                         : (dataField.defaultValue || '');
 
-                    const testerId = inputName + "_test_btn";
-                    const disabledLinkId = inputName + "_link_btn";
-                    section.css('overflow', 'visible');
-                    section.find('#' + testerId + ', #' + disabledLinkId).remove();
+                    const testerId = fieldDomId + "-test";
+                    const disabledLinkId = fieldDomId + "-link";
+                    section.style.overflow = 'visible';
+                    section.querySelectorAll('#' + CSS.escape(testerId) + ', #' + CSS.escape(disabledLinkId)).forEach(element => element.remove());
 
                     if (this.isFieldEnable(dataField)) {
-                        inputField.attr('type', 'url');
-                        inputField.attr('inputmode', 'url');
-                        inputField.attr('placeholder', 'https://exemple.org');
-                        inputField.show();
+                        inputField.setAttribute('type', 'url');
+                        inputField.setAttribute('inputmode', 'url');
+                        inputField.setAttribute('placeholder', 'https://exemple.org');
+                        inputField.style.display = '';
                         if (currentValue) {
-                            inputField.val(currentValue);
+                            inputField.value = currentValue ?? '';
                         }
 
-                        const $tester = $('<button type="button" id="' + testerId + '" class="pdf-link-test-btn" disabled>Tester</button>');
-                        section.append($tester);
+                        const tester = cloneTemplate('es-id-pdf-link-test-template').firstElementChild;
+                        tester.id = testerId;
+                        section.append(tester);
 
                         const getLiveInputField = () => {
-                            const $liveInput = $('section[data-annotation-id=' + items[i].id + '] > input[name="' + inputName + '"]');
-                            if ($liveInput.length) {
-                                return $liveInput;
+                            const liveInput = document.getElementById(fieldDomId);
+                            if (liveInput != null) {
+                                return liveInput;
                             }
-                            return $('section[data-annotation-id=' + items[i].id + '] > input').first();
+                            return section.querySelector(':scope > input');
                         };
 
                         const updateLinkState = () => {
-                            const $liveInput = getLiveInputField();
-                            const value = ($liveInput.val() || '').trim();
-                            const element = $liveInput.get(0);
-                            const normalizedValue = this.normalizeLinkValue(value);
-                            const currentState = this.linkValidationStates.get(inputName);
+                            const liveInput = getLiveInputField();
+                            const value = (liveInput?.value || '').trim();
+                            const element = liveInput;
+                            const normalizedValue = this.viewer.linkFieldValidator.normalizeLinkValue(value);
+                            const currentState = this.viewer.linkValidationStates.get(inputName);
 
                             if (!value) {
-                                this.clearLinkReachabilityCheck(inputName);
-                                this.linkValidationStates.set(inputName, {
+                                this.viewer.linkFieldValidator.clearLinkReachabilityCheck(inputName);
+                                this.viewer.linkValidationStates.set(inputName, {
                                     status: 'empty',
                                     value: '',
                                     normalizedValue: ''
                                 });
-                                $tester.prop('disabled', true);
-                                $tester.data('href', '');
-                                $liveInput.removeClass('pdf-link-invalid pdf-link-valid');
+                                tester.disabled = true;
+                                tester.dataset.href = '';
+                                liveInput.classList.remove("pdf-link-invalid", "pdf-link-valid");
                                 if (element && typeof element.setCustomValidity === 'function') {
                                     element.setCustomValidity('');
                                 }
                                 return;
                             }
 
-                            if (!this.isValidLinkValue(value)) {
-                                this.clearLinkReachabilityCheck(inputName);
-                                this.linkValidationStates.set(inputName, {
+                            if (!this.viewer.linkFieldValidator.isValidLinkValue(value)) {
+                                this.viewer.linkFieldValidator.clearLinkReachabilityCheck(inputName);
+                                this.viewer.linkValidationStates.set(inputName, {
                                     status: 'format-invalid',
                                     value: value,
                                     normalizedValue: ''
                                 });
-                                $liveInput.addClass('pdf-link-invalid');
-                                $liveInput.removeClass('pdf-link-valid');
-                                $tester.prop('disabled', true);
-                                $tester.data('href', '');
+                                liveInput.classList.add("pdf-link-invalid");
+                                liveInput.classList.remove("pdf-link-valid");
+                                tester.disabled = true;
+                                tester.dataset.href = '';
                                 if (element && typeof element.setCustomValidity === 'function') {
                                     element.setCustomValidity('URL invalide');
                                 }
@@ -385,27 +346,27 @@ export class PdfFormManager {
 
                             if (currentState && currentState.normalizedValue === normalizedValue) {
                                 if (currentState.status === 'reachable') {
-                                    $tester.prop('disabled', false);
-                                    $tester.data('href', currentState.normalizedValue || '');
-                                    $liveInput.removeClass('pdf-link-invalid').addClass('pdf-link-valid');
+                                    tester.disabled = false;
+                                    tester.dataset.href = currentState.normalizedValue || '';
+                                    liveInput.classList.remove("pdf-link-invalid"); liveInput.classList.add("pdf-link-valid");
                                     if (element && typeof element.setCustomValidity === 'function') {
                                         element.setCustomValidity('');
                                     }
                                     return;
                                 }
                                 if (currentState.status === 'checking') {
-                                    $tester.prop('disabled', true);
-                                    $tester.data('href', '');
-                                    $liveInput.removeClass('pdf-link-invalid pdf-link-valid');
+                                    tester.disabled = true;
+                                    tester.dataset.href = '';
+                                    liveInput.classList.remove("pdf-link-invalid", "pdf-link-valid");
                                     if (element && typeof element.setCustomValidity === 'function') {
                                         element.setCustomValidity('Vérification du lien en cours');
                                     }
                                     return;
                                 }
                                 if (currentState.status === 'unreachable') {
-                                    $tester.prop('disabled', true);
-                                    $tester.data('href', '');
-                                    $liveInput.addClass('pdf-link-invalid').removeClass('pdf-link-valid');
+                                    tester.disabled = true;
+                                    tester.dataset.href = '';
+                                    liveInput.classList.add("pdf-link-invalid"); liveInput.classList.remove("pdf-link-valid");
                                     if (element && typeof element.setCustomValidity === 'function') {
                                         element.setCustomValidity('Lien inaccessible');
                                     }
@@ -413,14 +374,14 @@ export class PdfFormManager {
                                 }
                             }
 
-                            this.scheduleLinkReachabilityCheck(inputName, value, (state) => {
-                                const $currentInput = getLiveInputField();
-                                const currentElement = $currentInput.get(0);
+                            this.viewer.linkFieldValidator.scheduleLinkReachabilityCheck(inputName, value, (state) => {
+                                const currentInput = getLiveInputField();
+                                const currentElement = currentInput;
 
                                 if (state.status === 'checking') {
-                                    $tester.prop('disabled', true);
-                                    $tester.data('href', '');
-                                    $currentInput.removeClass('pdf-link-invalid pdf-link-valid');
+                                    tester.disabled = true;
+                                    tester.dataset.href = '';
+                                    currentInput.classList.remove("pdf-link-invalid", "pdf-link-valid");
                                     if (currentElement && typeof currentElement.setCustomValidity === 'function') {
                                         currentElement.setCustomValidity('Vérification du lien en cours');
                                     }
@@ -428,37 +389,39 @@ export class PdfFormManager {
                                 }
 
                                 if (state.status === 'reachable') {
-                                    $tester.prop('disabled', false);
-                                    $tester.data('href', state.normalizedValue || '');
-                                    $currentInput.removeClass('pdf-link-invalid').addClass('pdf-link-valid');
+                                    tester.disabled = false;
+                                    tester.dataset.href = state.normalizedValue || '';
+                                    currentInput.classList.remove("pdf-link-invalid"); currentInput.classList.add("pdf-link-valid");
                                     if (currentElement && typeof currentElement.setCustomValidity === 'function') {
                                         currentElement.setCustomValidity('');
                                     }
                                     return;
                                 }
 
-                                $tester.prop('disabled', true);
-                                $tester.data('href', '');
-                                $currentInput.addClass('pdf-link-invalid').removeClass('pdf-link-valid');
+                                tester.disabled = true;
+                                tester.dataset.href = '';
+                                currentInput.classList.add("pdf-link-invalid"); currentInput.classList.remove("pdf-link-valid");
                                 if (currentElement && typeof currentElement.setCustomValidity === 'function') {
                                     currentElement.setCustomValidity('Lien inaccessible');
                                 }
                             });
                         };
 
-                        section.off('.pdf_link_' + items[i].id);
-                        section.on('input.pdf_link_' + items[i].id + ' keyup.pdf_link_' + items[i].id + ' change.pdf_link_' + items[i].id + ' blur.pdf_link_' + items[i].id, 'input[name="' + inputName + '"]', () => {
-                            updateLinkState();
-                        });
+                        this.linkListeners.get(section)?.abort();
+                        const linkController = new AbortController();
+                        this.linkListeners.set(section, linkController);
+                        for (const type of ['input', 'keyup', 'change', 'focusout']) {
+                            section.addEventListener(type, event => {
+                                if (event.target.id === fieldDomId) updateLinkState();
+                            }, {signal: linkController.signal});
+                        }
 
-                        $tester.off('click.pdf_link');
-                        $tester.off('mousedown.pdf_link');
-                        $tester.on('mousedown.pdf_link', (e) => {
+                        tester.addEventListener("mousedown", (e) => {
                             e.preventDefault();
                         });
-                        $tester.on('click.pdf_link', (e) => {
+                        tester.addEventListener("click", (e) => {
                             e.preventDefault();
-                            const href = $tester.data('href');
+                            const href = tester.dataset.href;
                             if (!href) {
                                 return;
                             }
@@ -467,89 +430,89 @@ export class PdfFormManager {
 
                         updateLinkState();
                     } else {
-                        inputField.attr('type', 'url');
-                        inputField.attr('inputmode', 'url');
-                        inputField.show();
-                        inputField.prop('readonly', true);
-                        inputField.prop('disabled', false);
-                        inputField.removeClass('disabled-field disable-selection');
-                        inputField.parent().removeClass('disable-div-selection');
-                        inputField.addClass('pdf-link-disabled-input');
+                        inputField.setAttribute('type', 'url');
+                        inputField.setAttribute('inputmode', 'url');
+                        inputField.style.display = '';
+                        inputField.readOnly = true;
+                        inputField.disabled = false;
+                        inputField.classList.remove("es-disabled-field", "es-disable-selection");
+                        inputField.parentElement.classList.remove("es-disable-div-selection");
+                        inputField.classList.add("pdf-link-disabled-input");
                         const rawValue = (currentValue || '').trim();
-                        const valid = this.isValidLinkValue(rawValue);
-                        const href = valid ? this.normalizeLinkValue(rawValue) : '#';
+                        const valid = this.viewer.linkFieldValidator.isValidLinkValue(rawValue);
+                        const href = valid ? this.viewer.linkFieldValidator.normalizeLinkValue(rawValue) : '#';
                         const label = valid ? 'Ouvrir le lien' : 'Lien indisponible';
-                        const $linkButton = $('<a id="' + disabledLinkId + '" class="pdf-link-display-btn" target="_blank" rel="noopener noreferrer"></a>');
+                        const linkButton = cloneTemplate('es-id-pdf-link-display-template').firstElementChild;
 
-                        $linkButton.attr('href', href);
-                        $linkButton.text(label);
+                        linkButton.id = disabledLinkId;
+                        linkButton.setAttribute('href', href);
+                        linkButton.textContent = label;
 
                         if (!valid) {
-                            $linkButton.addClass('is-disabled');
-                            $linkButton.on('click', (e) => e.preventDefault());
+                            linkButton.classList.add("is-disabled");
+                            linkButton.addEventListener("click", (e) => e.preventDefault());
                         }
 
-                        inputField.off('click.pdf_link_disabled keydown.pdf_link_disabled');
+                        this.linkListeners.get(inputField)?.abort();
+                        const disabledLinkController = new AbortController();
+                        this.linkListeners.set(inputField, disabledLinkController);
                         if (valid) {
-                            inputField.attr('title', rawValue);
-                            inputField.on('click.pdf_link_disabled', (e) => {
+                            inputField.setAttribute('title', rawValue ?? '');
+                            inputField.addEventListener("click", (e) => {
                                 e.preventDefault();
                                 window.open(href, '_blank', 'noopener,noreferrer');
-                            });
-                            inputField.on('keydown.pdf_link_disabled', (e) => {
+                            }, {signal: disabledLinkController.signal});
+                            inputField.addEventListener("keydown", (e) => {
                                 if (e.key === 'Enter' || e.key === ' ') {
                                     e.preventDefault();
                                     window.open(href, '_blank', 'noopener,noreferrer');
                                 }
-                            });
+                            }, {signal: disabledLinkController.signal});
                         }
 
-                        section.append($linkButton);
+                        section.append(linkButton);
                     }
 
                     if (this.isFieldEnable(dataField)) {
                         if (dataField.required) {
-                            inputField.prop('required', true);
-                            inputField.addClass('required-field');
+                            inputField.required = true;
+                            inputField.classList.add("es-required-field");
                         } else {
-                            inputField.prop('required', false);
-                            inputField.removeClass('required-field');
+                            inputField.required = false;
+                            inputField.classList.remove("es-required-field");
                         }
                     } else {
-                        inputField.prop('required', false);
+                        inputField.required = false;
                     }
                 }
 
                 if (dataField.type === "radio") {
-                    inputField.addClass("field-type-radio");
+                    inputField.classList.add("es-field-type-radio");
                     if (this.isFieldEnable(dataField)) {
                         if (dataField.required) {
-                            inputField.parent().addClass('required-field');
+                            inputField.parentElement.classList.add("es-required-field");
                         }
                     }
-                    inputField.val(items[i].buttonValue);
-                    inputField.attr("id", dataField.name + items[i].buttonValue);
+                    inputField.value = items[i].buttonValue ?? '';
                     if (dataField.defaultValue === items[i].buttonValue) {
-                        inputField.attr("checked", "checked");
-                        inputField.prop("checked", true);
+                        inputField.setAttribute("checked", "checked");
+                        inputField.checked = true;
                     }
-                    inputField.unbind();
-                    inputField.on('click', e => this.fireEvent("change", ['checked']));
+                    bindChange(inputField, "click");
                 }
                 if (dataField.type === 'checkbox') {
-                    inputField.addClass("field-type-checkbox");
-                    inputField.val('on');
+                    inputField.classList.add("es-field-type-checkbox");
+                    inputField.value = 'on';
                     if (dataField.defaultValue === 'on') {
-                        inputField.attr("checked", "checked");
-                        inputField.prop("checked", true);
+                        inputField.setAttribute("checked", "checked");
+                        inputField.checked = true;
                     }
-                    inputField.unbind();
-                    inputField.on('click', e => this.fireEvent("change", ['checked']));
+                    bindChange(inputField, "click");
                 }
 
                 if (dataField.type === "date") {
                     datePickerIndex--;
-                    const inputElement = inputField[0];
+                    const inputElement = inputField;
 
                     const picker = new tempusDominus.TempusDominus(inputElement, {
                         localization: {
@@ -616,21 +579,21 @@ export class PdfFormManager {
                         }
                     });
 
-                    inputField.on("focus", function () {
-                        section.css("z-index", datePickerIndex + 2000);
+                    inputField.addEventListener("focus", function () {
+                        section.style.zIndex = String(datePickerIndex + 2000);
                     });
-                    inputField.on("focusout", function () {
-                        section.css("z-index", 4);
+                    inputField.addEventListener("focusout", function () {
+                        section.style.zIndex = '4';
                     });
 
                     inputElement.addEventListener('change', (e) => {
-                        this.fireEvent("change", ['date']);
+                        this.viewer.fireEvent("change", ['date']);
                     });
                 }
 
                 if (dataField.type === "time") {
                     datePickerIndex--;
-                    const inputElement = inputField[0];
+                    const inputElement = inputField;
 
                     const picker = new tempusDominus.TempusDominus(inputElement, {
                         localization: {
@@ -671,71 +634,77 @@ export class PdfFormManager {
                         }
                     });
 
-                    inputField.on("focus", function () {
-                        section.css("z-index", datePickerIndex + 2000);
+                    inputField.addEventListener("focus", function () {
+                        section.style.zIndex = String(datePickerIndex + 2000);
                     });
-                    inputField.on("focusout", function () {
-                        section.css("z-index", datePickerIndex);
+                    inputField.addEventListener("focusout", function () {
+                        section.style.zIndex = String(datePickerIndex);
                     });
 
                     inputElement.addEventListener('change', (e) => {
-                        this.fireEvent("change", ['time']);
+                        this.viewer.fireEvent("change", ['time']);
                     });
                 }
             }
 
-            inputField = $('section[data-annotation-id=' + items[i].id + '] > textarea');
-            if (inputField.length) {
-                inputField.addClass("field-type-textarea");
-                inputField.on('input', function(e) {
-                    clearTimeout(self.timer);
-                    self.timer = setTimeout(e => self.fireEvent("change", ['checked']), 500);
-                });
-                inputField.removeAttr("hidden");
+            inputField = section.querySelector(':scope > textarea');
+            if (inputField != null) {
+                inputField.classList.add("es-field-type-textarea");
+                bindChange(inputField, "input");
+                inputField.removeAttribute("hidden");
                 if(dataField == null) continue;
                 this.disableInput(inputField, dataField, items[i].readOnly);
-                if(this.disableAllFields) continue;
+                if(this.viewer.disableAllFields) continue;
                 let sendField = inputField;
                 if (dataField.favorisable) {
-                    $.ajax({
-                        type: "GET",
-                        url: '/ws-secure/ui/favorites/fields/' + dataField.id,
-                        success: response => this.autocomplete(response, sendField)
-                    });
+                    try {
+                        const response = await fetch('/ws-secure/ui/favorites/fields/' + dataField.id, {
+                            method: 'GET',
+                            headers: {
+                                'X-Requested-With': 'XMLHttpRequest',
+                                Accept: "application/json"
+                            }
+                        });
+                        if (!response.ok) {
+                            throw new Error(`HTTP ${response.status}`);
+                        }
+                        const payload = await response.json();
+                        this.autocomplete(payload, sendField);
+                    } catch (error) {
+                        console.debug('Request failed', error);
+                    }
                 }
-                inputField.attr('name', inputName);
-                inputField.attr('placeholder', " ");
-                inputField.removeAttr("maxlength");
-                inputField.attr('id', inputName);
+                inputField.setAttribute('name', inputName);
+                inputField.setAttribute('placeholder', " ");
+                inputField.removeAttribute("maxlength");
+                inputField.setAttribute('id', fieldDomId);
                 if (this.isFieldEnable(dataField)) {
                     if(dataField.defaultValue != null) {
-                        inputField.val(dataField.defaultValue);
+                        inputField.value = dataField.defaultValue ?? '';
                     }
                     this.enableInputField(inputField, dataField)
                 }
             }
 
-            inputField = $('section[data-annotation-id=' + items[i].id + '] > select');
-            if (inputField.length) {
-                inputField.addClass("field-type-select");
-                inputField.on('change', e => this.fireEvent("change", ['checked']));
+            inputField = section.querySelector(':scope > select');
+            if (inputField != null) {
+                inputField.classList.add("es-field-type-select");
+                bindChange(inputField, "change");
                 if(dataField == null) continue;
                 this.disableInput(inputField, dataField, items[i].readOnly);
-                inputField.removeAttr("hidden");
-                if(this.disableAllFields) continue;
-                inputField.removeAttr('size');
-                inputField.attr('name', inputName);
-                inputField.attr('id', inputName);
+                inputField.removeAttribute("hidden");
+                if(this.viewer.disableAllFields) continue;
+                inputField.removeAttribute('size');
+                inputField.setAttribute('name', inputName);
+                inputField.setAttribute('id', fieldDomId);
                 if (dataField.editable) {
-                    inputField.val(dataField.defaultValue);
+                    inputField.value = dataField.defaultValue ?? '';
                     this.enableInputField(inputField, dataField)
                 }
             }
         }
         console.debug("debug - " + ">>End compute field");
-        $(".annotationLayer").each(function() {
-            $(this).removeClass("d-none");
-        });
+        document.querySelectorAll(".annotationLayer").forEach(element => element.classList.remove("d-none"));
         this.listenToSearchCompletion();
     }
 
@@ -745,38 +714,40 @@ export class PdfFormManager {
 
     enableInputField(inputField, dataField) {
         if (!dataField.required) {
-            inputField.prop('required', false);
-            inputField.removeClass('required-field');
+            inputField.required = false;
+            inputField.classList.remove("es-required-field");
         } else {
-            inputField.prop('required', true);
-            inputField.addClass('required-field');
+            inputField.required = true;
+            inputField.classList.add("es-required-field");
         }
         if (!dataField.readOnly) {
-            inputField.prop('disabled', false);
-            inputField.removeClass('disabled-field disable-selection');
+            inputField.disabled = false;
+            inputField.classList.remove("es-disabled-field", "es-disable-selection");
         }
-        inputField.attr('title', dataField.description);
+        inputField.setAttribute('title', dataField.description ?? '');
     }
 
     disableInput(inputField, dataField, readOnly) {
-        if (readOnly || dataField == null || dataField.readOnly || this.disableAllFields || !this.isFieldEnable(dataField)) {
-            inputField.addClass('disabled-field disable-selection');
-            inputField.prop('disabled', true);
-            inputField.prop('required', false);
-            inputField.parent().addClass('disable-div-selection');
+        if (readOnly || dataField == null || dataField.readOnly || this.viewer.disableAllFields || !this.isFieldEnable(dataField)) {
+            inputField.classList.add("es-disabled-field", "es-disable-selection");
+            inputField.disabled = true;
+            inputField.required = false;
+            inputField.parentElement.classList.add("es-disable-div-selection");
         }
     }
 
     autocomplete(response, inputField) {
-        let id = inputField.attr('id');
-        let div = "<div class='custom-autocompletion' id='div_" + id +"'></div>";
-        $(div).insertAfter(inputField);
-        inputField.autocomplete({
+        const completionId = inputField.getAttribute('id') + "-completion";
+        document.getElementById(completionId)?.remove();
+        const div = cloneTemplate('es-id-pdf-autocomplete-template').firstElementChild;
+        div.id = completionId;
+        inputField.after(div);
+        esAutocomplete(inputField, {
             delay: 500,
             source: response,
-            appendTo: "#div_" + id,
+            appendTo: "#" + CSS.escape(completionId),
             minLength:0
-        }).bind('focus', function(){ $(this).autocomplete("search"); } );
+        });
     }
 
     checkForm() {
@@ -786,20 +757,20 @@ export class PdfFormManager {
             let self = this;
             let resolveOk = "ok";
             let warningFields = [];
-            $(self.dataFields).each(function (e, item) {
-                let savedField = self.savedFields.get(item.name)
+            self.viewer.dataFields.forEach(item => {
+                let savedField = self.viewer.savedFields.get(item.name)
                 formData[item.name] = savedField;
                 item.validationError = null;
                 const isMissingRequiredValue = item.required && self.isFieldEnable(item) &&
                     (!savedField || (savedField === "off" && item.type === "checkbox"));
                 const isInvalidLinkValue = item.type === "link" && self.isFieldEnable(item)
-                    && !!savedField && !self.isValidLinkValue(savedField);
+                    && !!savedField && !self.viewer.linkFieldValidator.isValidLinkValue(savedField);
                 const linkValidationState = item.type === "link"
-                    ? self.linkValidationStates.get(item.name)
+                    ? self.viewer.linkValidationStates.get(item.name)
                     : null;
                 const isUnverifiedOrUnreachableLink = item.type === "link" && self.isFieldEnable(item)
                     && !!savedField
-                    && self.isValidLinkValue(savedField)
+                    && self.viewer.linkFieldValidator.isValidLinkValue(savedField)
                     && (!linkValidationState || !['reachable'].includes(linkValidationState.status));
 
                 if (isMissingRequiredValue || isInvalidLinkValue || isUnverifiedOrUnreachableLink) {
@@ -819,63 +790,35 @@ export class PdfFormManager {
                         }
                     }
                     if(addWarning) {
-                        warningFields.push($(this)[0]);
+                        warningFields.push(item);
                     }
                 }
             });
             if (warningFields.length > 0) {
                 warningFields.sort((a, b) => a.compareByPage(b))
-                let text = "Certain champs requis n'ont pas été remplis dans ce formulaire<ul>";
-                if (warningFields.length < 2 && warningFields[0].name != null) {
-                    const fieldLabel = warningFields[0].description != null && warningFields[0].description !== ""
-                        ? warningFields[0].description
-                        : warningFields[0].name;
-                    if (warningFields[0].validationError === 'invalid_link') {
-                        text = "Le champ " + fieldLabel + " contient une URL invalide";
-                    } else if (warningFields[0].validationError === 'checking_link') {
-                        text = "Le champ " + fieldLabel + " est encore en cours de vérification";
-                    } else if (warningFields[0].validationError === 'unreachable_link') {
-                        text = "Le champ " + fieldLabel + " contient un lien inaccessible";
-                    } else {
-                        text = "Le champ " + fieldLabel + " n'est pas rempli";
-                    }
-                    if (warningFields[0].page != null) {
-                        text += " en page " + warningFields[0].page;
-                    }
-                } else {
-                    warningFields.forEach(function (field) {
-                        let suffix = '';
-                        if (field.validationError === 'invalid_link') {
-                            suffix = ' : URL invalide';
-                        } else if (field.validationError === 'checking_link') {
-                            suffix = ' : vérification en cours';
-                        } else if (field.validationError === 'unreachable_link') {
-                            suffix = ' : lien inaccessible';
-                        }
-                        if (field.description != null && field.description !== "") {
-                            text += "<li>" + field.description + suffix;
-                            if(field.page != null) {
-                                text += " (en page " + (field.page + 1) + ")";
-                            }
-                            text +="</li>";
-                        } else {
-                            text += "<li>" + field.name + suffix;
-                            if(field.page != null) {
-                                text += " (en page " + (field.page + 1) + ")";
-                            }
-                            text +="</li>";
-                        }
-                    });
-                }
-                text += "</ul>"
-                bootbox.alert(text, function () {
-                    let field = $('#' + warningFields[0].name);
-                    setTimeout(function () {
-                        self.focusField(field)
-                    }, 100);
+                const message = cloneTemplate('es-id-pdf-required-template').firstElementChild;
+                const list = message.querySelector('ul');
+                warningFields.forEach(field => {
+                    const item = cloneTemplate('es-id-pdf-field-error-template').firstElementChild;
+                    const errors = {invalid_link: item.dataset.invalidLink, checking_link: item.dataset.checkingLink, unreachable_link: item.dataset.unreachableLink};
+                    item.textContent = field.description || field.name || '';
+                    if (errors[field.validationError]) item.textContent += ' : ' + errors[field.validationError];
+                    if (field.page != null) item.textContent += ' (' + item.dataset.pageLabel + ' ' + (field.page + 1) + ')';
+                    list.append(item);
                 });
-                resolveOk = $(this)[0].name;
-                $('#sendModal').modal('hide');
+                esupDialog.alert({
+                    dialogType: 'warning',
+                    message: message,
+                    callback: function () {
+                        const field = document.getElementsByName(warningFields[0].name)[0];
+                        setTimeout(function () {
+                            self.viewer.navigationController.focusField(field)
+                        }, 100);
+                    }
+                });
+                resolveOk = warningFields[0].name;
+                const modal = document.getElementById('es-id-send-modal');
+                if (modal != null) bootstrap.Modal.getOrCreateInstance(modal).hide();
             }
             resolve(resolveOk);
         });

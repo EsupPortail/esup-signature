@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-authenticated}" th:lang="${#locale.language}">
+<body>
+<main layout:fragment="page-main" role="main" id="es-share-confirm">
+    <form th:action="@{/user/users/shares/change}" th:method="'post'">
+        <input type="hidden" name="eppn" th:value="${eppn}">
+        <input type="hidden" name="userShareId" th:value="${userShareId}">
+        <button type="submit" class="btn btn-primary" th:text="#{shares.confirmChange}"></button>
+    </form>
+</main>
+</body>
+</html>

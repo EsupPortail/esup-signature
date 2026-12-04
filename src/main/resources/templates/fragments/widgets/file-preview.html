@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+    <th:block th:fragment="templates">
+        <template id="es-id-filepond-processing-status-template">
+            <p th:replace="~{fragments/widgets/file-preview :: processingStatus(null)}"></p>
+        </template>
+        <template id="es-id-file-preview-modal-template">
+            <div class="modal-dialog modal-xl modal-dialog-scrollable">
+                <div class="modal-content">
+                    <div class="modal-header es-esup-filepond-preview-header">
+                        <div class="es-esup-filepond-preview-title-row">
+                            <h5 class="modal-title h4 es-js-esup-filepond-preview-title" th:text="#{filepond.preview.title}">
+                            </h5>
+                            <button class="btn-close js-esup-filepond-preview-close-icon" data-bs-dismiss="modal" th:aria-label="#{common.action.close}" type="button">
+                            </button>
+                        </div>
+                        <div class="d-none align-items-center justify-content-center gap-2 es-js-esup-filepond-pdf-zoom-controls">
+                            <button class="btn btn-outline-secondary btn-sm js-esup-filepond-pdf-zoom-out" data-ui-tooltip="false" th:aria-label="#{filepond.preview.zoomOut}" th:title="#{filepond.preview.zoomOut}" type="button">
+                                -
+                            </button>
+                            <span class="badge text-bg-light js-esup-filepond-pdf-zoom-value">
+                                150%
+                            </span>
+                            <button class="btn btn-outline-secondary btn-sm js-esup-filepond-pdf-zoom-in" data-ui-tooltip="false" th:aria-label="#{filepond.preview.zoomIn}" th:title="#{filepond.preview.zoomIn}" type="button">
+                                +
+                            </button>
+                        </div>
+                    </div>
+                    <div class="modal-body js-esup-filepond-preview-body">
+                    </div>
+                    <div class="modal-footer gap-2">
+                        <a class="btn btn-outline-secondary js-esup-filepond-preview-download" rel="noopener" target="_blank" th:text="#{filepond.preview.download}">
+                        </a>
+                        <button class="btn btn-secondary js-esup-filepond-preview-close" data-bs-dismiss="modal" th:text="#{common.action.close}" type="button">
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </template>
+        <template id="es-id-file-preview-loading-template">
+            <div class="es-esup-pdf-preview-loading" role="status">
+                <span aria-hidden="true" class="es-spinner text-dark">
+                </span>
+                <span th:text="#{filepond.preview.loading}">
+                </span>
+            </div>
+        </template>
+        <template id="es-id-file-preview-error-template">
+            <div class="alert alert-danger m-3" th:text="#{client.preview.error}">
+            </div>
+        </template>
+        <template id="es-id-file-preview-fallback-template">
+            <div class="es-esup-filepond-preview-fallback">
+                <i aria-hidden="true" class="fi fi-rr-file text-muted">
+                </i>
+                <p class="mb-3" th:text="#{client.preview.unavailable}">
+                </p>
+                <a class="btn btn-primary" rel="noopener" target="_blank" th:text="#{client.preview.open}">
+                </a>
+            </div>
+        </template>
+    </th:block>
+    <p th:fragment="processingStatus(statusId)" th:id="${statusId}" class="w-100 small lh-sm text-body-secondary mt-1 mb-0" role="status">
+        <span class="es-filepond-processing-message fade invisible" th:text="#{filepond.processing.slow}"></span>
+    </p>
+</html>

@@ -1,47 +1,66 @@
 package org.esupportail.esupsignature;
 
-import jakarta.annotation.Resource;
 import org.esupportail.esupsignature.config.GlobalProperties;
+import org.esupportail.esupsignature.config.fs.FsProperties;
 import org.esupportail.esupsignature.exception.EsupSignatureFsException;
 import org.esupportail.esupsignature.service.interfaces.fs.FsAccessFactoryService;
 import org.esupportail.esupsignature.service.interfaces.fs.FsAccessService;
+import org.esupportail.esupsignature.service.interfaces.fs.FsFile;
+import org.esupportail.esupsignature.service.interfaces.fs.UploadActionType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.TestConstructor;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 @ExtendWith(SpringExtension.class)
 @SpringBootTest(classes = EsupSignatureApplication.class)
 @TestPropertySource(properties = {"app.scheduling.enable=false"})
+@TestConstructor(autowireMode = TestConstructor.AutowireMode.ALL)
 public class FsAccessServiceTest {
 
     private static final Logger logger = LoggerFactory.getLogger(FsAccessServiceTest.class);
 
-    @Resource
-    private FsAccessFactoryService fsAccessFactoryService;
+    private final FsAccessFactoryService fsAccessFactoryService;
+    private final GlobalProperties globalProperties;
+    private final FsProperties fsProperties;
 
-    @Resource
-    private GlobalProperties globalProperties;
+    FsAccessServiceTest(FsAccessFactoryService fsAccessFactoryService,
+                        GlobalProperties globalProperties,
+                        FsProperties fsProperties) {
+        this.fsAccessFactoryService = fsAccessFactoryService;
+        this.globalProperties = globalProperties;
+        this.fsProperties = fsProperties;
+    }
+
+    @TempDir
+    Path vfsTestDirectory;
 
     @Test
     public void testSmbAccessImpl() throws EsupSignatureFsException {
-        FsAccessService fsAccessService = fsAccessFactoryService.getFsAccessService("smb://test");
-        assumeTrue(fsAccessService != null && fsAccessService.getUri() != null && !fsAccessService.getUri().isEmpty(), "SMB not configured");
-        try {
-            if (fsAccessService.cd(fsAccessService.getUri()) == null) {
-                logger.error(fsAccessService.getDriveName() + " unable to change to / directory. Please check configuration");
-                fail();
-            } else {
-                logger.info(fsAccessService.getDriveName() + " ready");
-            }
+        assumeTrue(fsProperties.getSmbTestUri() != null && !fsProperties.getSmbTestUri().isEmpty(), "SMB not configured");
+        try (FsAccessService fsAccessService = fsAccessFactoryService.getFsAccessService("smb://test")) {
+            fsAccessService.listFiles(fsProperties.getSmbTestUri());
+            logger.info("SMB ready");
         } catch (Exception e) {
-            logger.error(fsAccessService.getDriveName() + " configuration error. You can disable it in application.yml", e.getMessage());
+            logger.error("SMB configuration error. You can disable it in application.yml", e);
             fail();
         }
 
@@ -49,43 +68,55 @@ public class FsAccessServiceTest {
 
     @Test
     public void testCmisAccessImpl() throws EsupSignatureFsException {
-        FsAccessService fsAccessService = fsAccessFactoryService.getFsAccessService("cmis://test");
-        assumeTrue(fsAccessService != null && fsAccessService.getUri() != null && !fsAccessService.getUri().isEmpty(), "cmis not configured");
-        try {
-            if (fsAccessService.cd("/") == null) {
-                logger.error(fsAccessService.getDriveName() + " unable to change to / directory. Please check configuration");
-                fail();
-            } else {
-                logger.info(fsAccessService.getDriveName() + " ready");
-            }
+        assumeTrue(fsProperties.getCmisTestUri() != null && !fsProperties.getCmisTestUri().isEmpty(), "cmis not configured");
+        try (FsAccessService fsAccessService = fsAccessFactoryService.getFsAccessService("cmis://test")) {
+            fsAccessService.listFiles("/");
+            logger.info("CMIS ready");
         } catch (Exception e) {
-            logger.error(fsAccessService.getDriveName() + " configuration error. You can disable it in application.yml", e);
+            logger.error("CMIS configuration error. You can disable it in application.yml", e);
             fail();
         }
     }
 
     @Test
-    public void testVfsAccessImpl() throws EsupSignatureFsException {
-        FsAccessService fsAccessService = fsAccessFactoryService.getFsAccessService("ftp://test");
-        assumeTrue(fsAccessService != null && fsAccessService.getUri() != null && !fsAccessService.getUri().isEmpty(), "vfs not configured");
-        try {
-            if (fsAccessService.cd(fsAccessService.getUri()) == null) {
-                logger.error(fsAccessService.getDriveName() + " unable to change to / directory. Please check configuration");
-                fail();
-            } else {
-                logger.info(fsAccessService.getDriveName() + " ready");
-            }
+    public void testVfsAccessImpl() throws Exception {
+        assumeTrue(fsProperties.getVfsTestUri() != null && !fsProperties.getVfsTestUri().isEmpty(), "vfs not configured");
+        Path targetDirectory = vfsTestDirectory.resolve("nested/directory");
+        Path targetFile = targetDirectory.resolve("document.txt");
+        byte[] content = "filesystem lifecycle test".getBytes(StandardCharsets.UTF_8);
+        FsFile downloadedFile;
+        try (FsAccessService fsAccessService = fsAccessFactoryService.getFsAccessService(vfsTestDirectory.toString());
+             FsAccessService anotherFsAccessService = fsAccessFactoryService.getFsAccessService(vfsTestDirectory.toString())) {
+            assertNotSame(fsAccessService, anotherFsAccessService);
+            fsAccessService.createURITree(targetDirectory.toString());
+            assertTrue(Files.isDirectory(targetDirectory));
+            assertTrue(fsAccessService.putFile(targetDirectory.toString(), targetFile.getFileName().toString(),
+                    new ByteArrayInputStream(content), UploadActionType.OVERRIDE));
+            downloadedFile = fsAccessService.getFileFromURI(targetFile.toString());
+            downloadedFile.setPath(targetDirectory.toString());
+            fsAccessService.remove(downloadedFile);
+            logger.info("VFS ready");
         } catch (Exception e) {
-            logger.error(fsAccessService.getDriveName() + "configuration error. You can disable it in application.properties", e.getMessage());
+            logger.error("VFS configuration error. You can disable it in application.yml", e);
             fail();
+            return;
         }
+        assertArrayEquals(content, downloadedFile.getInputStream().readAllBytes());
+        assertFalse(Files.exists(targetFile));
     }
 
     @Test
     public void testArchiveUri() throws EsupSignatureFsException {
         assumeTrue(globalProperties.getArchiveUri() != null, "archive url not configured");
-        FsAccessService fsAccessService = fsAccessFactoryService.getFsAccessService(globalProperties.getArchiveUri());
-        fsAccessService.createURITree(globalProperties.getArchiveUri());
+        try (FsAccessService fsAccessService = fsAccessFactoryService.getFsAccessService(globalProperties.getArchiveUri())) {
+            fsAccessService.createURITree(globalProperties.getArchiveUri());
+        }
+    }
+
+    @Test
+    public void testUnsupportedFsAccessFailsExplicitly() {
+        assertThrows(EsupSignatureFsException.class,
+                () -> fsAccessFactoryService.getFsAccessService("https://example.org/document"));
     }
 
 }

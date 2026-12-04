@@ -12,6 +12,7 @@ import java.util.Arrays;
  * - pending : La demande de signature est en attente.
  * - checked : La demande a été validée.
  * - signed : La demande a été signée.
+ * - expired : La demande a dépassé son échéance.
  * - refused : La demande a été refusée par un utilisateur.
  * - deleted : Statut obsolète, La demande a été supprimée.
  * - completed : Le processus de signature est terminé.
@@ -21,7 +22,11 @@ import java.util.Arrays;
  *
  */
 public enum SignRequestStatus {
-    uploading, draft, pending, checked, signed, refused, @Deprecated deleted, completed, exported, @Deprecated archived, @Deprecated cleaned;
+    uploading, draft, pending, checked, signed, refused, expired, @Deprecated deleted, completed, exported, @Deprecated archived, @Deprecated cleaned;
+
+    public boolean isRefusedOrExpired() {
+        return this == refused || this == expired;
+    }
 
     public static SignRequestStatus[] activeValues() {
         return Arrays.stream(values())

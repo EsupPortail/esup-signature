@@ -1,6 +1,5 @@
 package org.esupportail.esupsignature.service.extdb;
 
-import jakarta.annotation.Resource;
 import org.esupportail.esupsignature.config.extdb.ExtDbConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -15,12 +14,15 @@ public class ExtDbService {
 
     private static final Logger logger = LoggerFactory.getLogger(ExtDbService.class);
 
-    @Resource
-    private ExtDbConfig extDbConfigs;
+    private final ExtDbConfig extDbConfig;
+
+    public ExtDbService(ExtDbConfig extDbConfig) {
+        this.extDbConfig = extDbConfig;
+    }
 
     public DataSource getDataSourceByName(String name) {
-        DataSourceProperties dataSourceProperties = extDbConfigs.getExtDbProperties().getDataSources().get(name);
-        logger.info("initialize db " + name + " with driver " + extDbConfigs.getExtDbProperties().getDataSources().get(name).getDriverClassName());
+        DataSourceProperties dataSourceProperties = extDbConfig.getExtDbProperties().getDataSources().get(name);
+        logger.info("initialize db " + name + " with driver " + extDbConfig.getExtDbProperties().getDataSources().get(name).getDriverClassName());
         return dataSourceProperties.initializeDataSourceBuilder().build();
     }
 

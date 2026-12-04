@@ -1,14 +1,13 @@
 package org.esupportail.esupsignature.service;
 
 import org.esupportail.esupsignature.dto.projection.jpa.AdminCommentProjectionDto;
-import org.esupportail.esupsignature.entity.*;
+import org.esupportail.esupsignature.entity.Comment;
+import org.esupportail.esupsignature.entity.SignRequest;
+import org.esupportail.esupsignature.entity.User;
 import org.esupportail.esupsignature.entity.enums.SignRequestStatus;
 import org.esupportail.esupsignature.exception.EsupSignatureException;
 import org.esupportail.esupsignature.exception.EsupSignatureRuntimeException;
 import org.esupportail.esupsignature.repository.CommentRepository;
-import org.esupportail.esupsignature.repository.LiveWorkflowStepRepository;
-import org.esupportail.esupsignature.repository.SignBookRepository;
-import org.esupportail.esupsignature.repository.SignRequestParamsRepository;
 import org.esupportail.esupsignature.repository.SignRequestRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,19 +28,13 @@ import java.util.Optional;
 public class CommentService {
 
     private final CommentRepository commentRepository;
-    private final SignBookRepository signBookRepository;
     private final SignRequestRepository signRequestRepository;
-    private final SignRequestParamsRepository signRequestParamsRepository;
     private final UserService userService;
-    private final LiveWorkflowStepRepository liveWorkflowStepRepository;
 
-    public CommentService(CommentRepository commentRepository, SignBookRepository signBookRepository, SignRequestRepository signRequestRepository, SignRequestParamsRepository signRequestParamsRepository, UserService userService, LiveWorkflowStepRepository liveWorkflowStepRepository) {
+    public CommentService(CommentRepository commentRepository, SignRequestRepository signRequestRepository, UserService userService) {
         this.commentRepository = commentRepository;
-        this.signBookRepository = signBookRepository;
         this.signRequestRepository = signRequestRepository;
-        this.signRequestParamsRepository = signRequestParamsRepository;
         this.userService = userService;
-        this.liveWorkflowStepRepository = liveWorkflowStepRepository;
     }
 
     /**
@@ -78,12 +71,8 @@ public class CommentService {
      */
     @Transactional
     public Comment create(Long signRequestId, String text, Integer posX, Integer posY, Integer pageNumer, Integer stepNumber, Boolean postit, String postitColor, String userEppn) {
-        signBookRepository.findBySignRequestIdForUpdate(signRequestId).orElseThrow();
+        SignRequest signRequest = signRequestRepository.findByIdForUpdate(signRequestId).orElseThrow();
         User user = userService.getByEppn(userEppn);
-        SignRequest signRequest = signRequestRepository.findById(signRequestId).get();
-        if(signRequest.getComments().stream().filter(Comment::getPostit).count() > 8) {
-            throw new EsupSignatureRuntimeException("Trop de postit, tue le postit");
-        }
         Comment comment = new Comment();
         comment.setText(text);
         comment.setCreateBy(user);
@@ -109,10 +98,11 @@ public class CommentService {
      * @param text le nouveau texte du commentaire à mettre à jour
      * @throws EsupSignatureException si la demande de signature a été refusée, rendant la modification impossible
      */
+    @Transactional
     public void updateComment(Long signRequestId, Long postitId, String text) throws EsupSignatureException {
         Comment comment = getById(postitId);
         SignRequest signRequest = signRequestRepository.findById(signRequestId).orElseThrow();
-        if(!signRequest.getStatus().equals(SignRequestStatus.refused)) {
+        if(!signRequest.getStatus().isRefusedOrExpired() && !signRequest.hasExpired()) {
             comment.setText(text);
             commentRepository.save(comment);
         } else {
@@ -135,7 +125,7 @@ public class CommentService {
     public void deletePostit(Long signRequestId, Long postitId) throws EsupSignatureException {
         Comment comment = getById(postitId);
         SignRequest signRequest = signRequestRepository.findById(signRequestId).orElseThrow();
-        if(!signRequest.getStatus().equals(SignRequestStatus.refused)) {
+        if(!signRequest.getStatus().isRefusedOrExpired() && !signRequest.hasExpired()) {
             signRequest.getComments().remove(comment);
             deleteComment(postitId, signRequest);
         } else {

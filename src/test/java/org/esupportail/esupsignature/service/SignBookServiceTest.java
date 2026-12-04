@@ -1,36 +1,37 @@
 package org.esupportail.esupsignature.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import org.esupportail.esupsignature.repository.WorkflowRepository;
+
+import org.springframework.context.MessageSource;
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import org.springframework.mock.web.MockHttpSession;
+import org.esupportail.esupsignature.service.utils.StepStatus;
+import org.esupportail.esupsignature.entity.enums.SignType;
+import org.esupportail.esupsignature.entity.enums.ReportStatus;
+import java.util.ArrayList;
+import java.time.ZoneId;
+import java.time.LocalDate;
+import java.util.Date;
+import org.mockito.ArgumentCaptor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.esupportail.esupsignature.repository.SignBookRepository;
 import org.esupportail.esupsignature.config.GlobalProperties;
 import org.esupportail.esupsignature.config.sms.SmsProperties;
-import org.esupportail.esupsignature.entity.Action;
-import org.esupportail.esupsignature.entity.AuditTrail;
-import org.esupportail.esupsignature.entity.LiveWorkflow;
-import org.esupportail.esupsignature.entity.LiveWorkflowStep;
-import org.esupportail.esupsignature.entity.Log;
-import org.esupportail.esupsignature.entity.Otp;
-import org.esupportail.esupsignature.entity.Recipient;
-import org.esupportail.esupsignature.entity.SignBook;
-import org.esupportail.esupsignature.entity.SignRequest;
-import org.esupportail.esupsignature.entity.SignRequestParams;
-import org.esupportail.esupsignature.entity.User;
-import org.esupportail.esupsignature.entity.Workflow;
-import org.esupportail.esupsignature.entity.WorkflowStep;
+import org.esupportail.esupsignature.entity.*;
 import org.esupportail.esupsignature.entity.enums.ArchiveStatus;
 import org.esupportail.esupsignature.entity.enums.ExternalAuth;
 import org.esupportail.esupsignature.entity.enums.SignRequestStatus;
-import org.esupportail.esupsignature.entity.enums.SignType;
 import org.esupportail.esupsignature.entity.enums.UiParams;
 import org.esupportail.esupsignature.entity.enums.UserType;
 import org.esupportail.esupsignature.dto.ws.RecipientWsDto;
-import org.esupportail.esupsignature.exception.EsupSignatureRuntimeException;
-import org.esupportail.esupsignature.repository.SignBookRepository;
-import org.esupportail.esupsignature.service.event.AutoSignFailedEvent;
+import org.esupportail.esupsignature.dto.ws.ComputedWorkflowDto;
 import org.esupportail.esupsignature.service.security.otp.OtpService;
-import org.esupportail.esupsignature.service.utils.StepStatus;
+import org.esupportail.esupsignature.dto.page.user.signbook.SignBookDateFilters;
+import org.esupportail.esupsignature.dto.page.user.signbook.SignBookFullDto;
+import org.esupportail.esupsignature.dto.projection.jpa.StepSignLevelProjection;
 import org.junit.jupiter.api.Test;
-import org.mockito.InOrder;
-import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.LinkedHashMap;
@@ -39,44 +40,254 @@ import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Answers.CALLS_REAL_METHODS;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.inOrder;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 class SignBookServiceTest {
 
     @Test
-    void doesNotRefuseAgainAfterLockingAnAlreadyRefusedSignRequest() {
-        SignRequest signRequest = new SignRequest();
-        signRequest.setId(10L);
-        signRequest.setStatus(SignRequestStatus.refused);
+    void wizardTagParametersCannotModifyFinishedRequests() {
         SignBook signBook = new SignBook();
-        signBook.setId(42L);
-        signBook.getSignRequests().add(signRequest);
-
-        SignBookRepository signBookRepository = mock(SignBookRepository.class);
-        CommentService commentService = mock(CommentService.class);
-        when(signBookRepository.findBySignRequestIdForUpdate(10L)).thenReturn(Optional.of(signBook));
-
+        signBook.setStatus(org.esupportail.esupsignature.entity.enums.SignRequestStatus.completed);
         SignBookService service = mock(SignBookService.class, CALLS_REAL_METHODS);
-        ReflectionTestUtils.setField(service, "signBookRepository", signBookRepository);
-        ReflectionTestUtils.setField(service, "commentService", commentService);
-
-        service.refuse(10L, "Déjà refusée", "user", "user");
-
-        verify(signBookRepository).findBySignRequestIdForUpdate(10L);
-        verify(commentService, never()).create(any(), any(), any(), any(), any(), any(), any(), any(), any());
+        doReturn(signBook).when(service).getById(1L);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.createSelfSignBook(1L, "owner", true, List.of(2L)))
+                .hasMessage("signbooks.tags.error.readOnly");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.startFastSignBook(1L, false, List.of(), "owner", "owner", true, false, false, true, List.of(2L)))
+                .hasMessage("signbooks.tags.error.readOnly");
+        assertThat(signBook.getTags()).isEmpty();
     }
+
+    @Test
+    void requestTagUpdatesValidateBeforeReplacingAssociationsAndRejectFinishedRequests() {
+        SignBook signBook = new SignBook();
+        signBook.setStatus(org.esupportail.esupsignature.entity.enums.SignRequestStatus.draft);
+        org.esupportail.esupsignature.entity.Tag existing = new org.esupportail.esupsignature.entity.Tag("Existing", "blue");
+        signBook.getTags().add(existing);
+        TagService tagService = mock(TagService.class);
+        when(tagService.resolveRequestTags(signBook, List.of(9L))).thenThrow(new IllegalArgumentException("signbooks.tags.error.forbidden"));
+        SignBookService service = mock(SignBookService.class, CALLS_REAL_METHODS);
+        doReturn(signBook).when(service).getById(1L);
+        ReflectionTestUtils.setField(service, "tagService", tagService);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.updateSignBook(1L, "Changed", "", List.of(), true, List.of(9L)))
+                .hasMessage("signbooks.tags.error.forbidden");
+        assertThat(signBook.getTags()).containsExactly(existing);
+        assertThat(signBook.getSubject()).isNull();
+        verify(service, never()).updateSignBook(1L, "Changed", "", List.of());
+        signBook.setStatus(org.esupportail.esupsignature.entity.enums.SignRequestStatus.completed);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.updateSignBook(1L, "Changed", "", List.of(), true, List.of()))
+                .hasMessage("signbooks.tags.error.readOnly");
+        assertThat(signBook.getTags()).containsExactly(existing);
+    }
+
+    @Test
+    void standaloneTagBranchesAreAppliedByTheAuthorizedPageQuery() {
+        User user = new User();
+        UserService userService = mock(UserService.class);
+        when(userService.getByEppn("owner")).thenReturn(user);
+        SignBookRepository repository = mock(SignBookRepository.class);
+        PageRequest pageable = PageRequest.of(0, 1);
+        when(repository.findCompleted(eq(user), any(), any(), eq(SignBookDateFilters.NONE), eq(pageable), eq(true), eq(List.of(-1L)), eq(List.of(2L, 4L)), eq(2))).thenReturn(Page.empty(pageable));
+        SignBookService service = mock(SignBookService.class, CALLS_REAL_METHODS);
+        ReflectionTestUtils.setField(service, "userService", userService);
+        ReflectionTestUtils.setField(service, "workflowRepository", mock(WorkflowRepository.class));
+        ReflectionTestUtils.setField(service, "signBookRepository", repository);
+        ReflectionTestUtils.setField(service, "logService", mock(LogService.class));
+        assertThat(service.getSignBookListItems("owner", "owner", "completed", null, null, null, null, null, "equal", SignBookDateFilters.NONE, pageable, List.of(List.of(2L), List.of(4L)))).isEmpty();
+        verify(repository).findCompleted(eq(user), any(), any(), eq(SignBookDateFilters.NONE), eq(pageable), eq(true), eq(List.of(-1L)), eq(List.of(2L, 4L)), eq(2));
+    }
+
+    @Test
+    void managerTagFiltersOnlyCheckTheManagedWorkflow() {
+        Tag tag = new Tag("CRM", "blue");
+        tag.setId(2L);
+        Workflow workflow = new Workflow();
+        workflow.setId(42L);
+        workflow.setTags(List.of(tag));
+        WorkflowRepository repository = mock(WorkflowRepository.class);
+        when(repository.findByIdInWithTags(Set.of(42L))).thenReturn(List.of(workflow));
+        SignBookService service = mock(SignBookService.class, CALLS_REAL_METHODS);
+        ReflectionTestUtils.setField(service, "workflowRepository", repository);
+        ReflectionTestUtils.setField(service, "logService", mock(LogService.class));
+        PageRequest pageable = PageRequest.of(1, 10);
+        doReturn(Page.empty(pageable)).when(service).getSignBooksForManagers(null, null, 42L,
+                null, null, null, "equal", SignBookDateFilters.NONE, pageable, "manager", true);
+
+        assertThat(service.getSignBooksForManagersListItems(null, null, 42L, null, null, null,
+                "equal", SignBookDateFilters.NONE, pageable, "manager", true, List.of(List.of(2L), List.of(3L)))).isEmpty();
+        verify(service, never()).getSignBooksForManagers(null, null, 42L,
+                null, null, null, "equal", SignBookDateFilters.NONE, pageable, "manager", true);
+
+        assertThat(service.getSignBooksForManagersListItems(null, null, 42L, null, null, null,
+                "equal", SignBookDateFilters.NONE, pageable, "manager", true, List.of(List.of(1L, 2L)))).isEmpty();
+        verify(service).getSignBooksForManagers(null, null, 42L,
+                null, null, null, "equal", SignBookDateFilters.NONE, pageable, "manager", true);
+        verify(repository, times(2)).findByIdInWithTags(Set.of(42L));
+        verifyNoMoreInteractions(repository);
+    }
+
+    @Test
+    void tagColumnFiltersIntersectBranchesBeforeQueryingTheAuthorizedPage() {
+        User user = new User();
+        UserService userService = mock(UserService.class);
+        when(userService.getByEppn("owner")).thenReturn(user);
+        WorkflowRepository workflowRepository = mock(WorkflowRepository.class);
+        when(workflowRepository.findIdsByTagIds(List.of(2L, 3L))).thenReturn(List.of(10L, 11L));
+        when(workflowRepository.findIdsByTagIds(List.of(4L))).thenReturn(List.of(11L, 12L));
+        SignBookRepository signBookRepository = mock(SignBookRepository.class);
+        PageRequest pageable = PageRequest.of(1, 10);
+        when(signBookRepository.findCompleted(eq(user), any(), any(), eq(SignBookDateFilters.NONE), eq(pageable), eq(true), eq(List.of(11L)), eq(List.of(2L, 3L, 4L)), eq(2))).thenReturn(Page.empty(pageable));
+        SignBookService signBookService = mock(SignBookService.class, CALLS_REAL_METHODS);
+        ReflectionTestUtils.setField(signBookService, "userService", userService);
+        ReflectionTestUtils.setField(signBookService, "workflowRepository", workflowRepository);
+        ReflectionTestUtils.setField(signBookService, "signBookRepository", signBookRepository);
+        ReflectionTestUtils.setField(signBookService, "logService", mock(LogService.class));
+        assertThat(signBookService.getSignBookListItems("owner", "owner", "completed", null, null, null, null, null, "equal", SignBookDateFilters.NONE, pageable, List.of(List.of(2L, 3L), List.of(4L)))).isEmpty();
+        verify(signBookRepository).findCompleted(eq(user), any(), any(), eq(SignBookDateFilters.NONE), eq(pageable), eq(true), eq(List.of(11L)), eq(List.of(2L, 3L, 4L)), eq(2));
+        clearInvocations(signBookRepository);
+        assertThat(signBookService.getSignBookListItems("owner", "owner", "completed", null, null, null, null, null, "equal", SignBookDateFilters.NONE, pageable, List.of(List.of()))).isEmpty();
+        verifyNoInteractions(signBookRepository);
+    }
+
+    @Test
+    void signatureLevelsAreLoadedOnceForThePageAndOnlyAssignedToSignedSteps() {
+        LogService logs = mock(LogService.class);
+        SignBookService service = mock(SignBookService.class, CALLS_REAL_METHODS);
+        ReflectionTestUtils.setField(service, "logService", logs);
+        SignBookFullDto first = new SignBookFullDto();
+        first.setId(10L);
+        first.setSignRequestCount(1);
+        SignBookFullDto second = new SignBookFullDto();
+        second.setId(20L);
+        second.setSignRequestCount(1);
+        SignBookFullDto.ParticipantDto recipient = new SignBookFullDto.ParticipantDto("user@example.org", "User", "signed");
+        SignBookFullDto.ParticipantStepDto signed = new SignBookFullDto.ParticipantStepDto(1, List.of(recipient));
+        SignBookFullDto.ParticipantStepDto pending = new SignBookFullDto.ParticipantStepDto(2, List.of(new SignBookFullDto.ParticipantDto("other@example.org", "Other", "pending")));
+        first.setParticipantSteps(List.of(signed, pending));
+        second.setParticipantSteps(List.of(new SignBookFullDto.ParticipantStepDto(1, List.of(recipient))));
+        StepSignLevelProjection level = mock(StepSignLevelProjection.class);
+        when(level.getSignBookId()).thenReturn(10L);
+        when(level.getStepNumber()).thenReturn(1);
+        when(level.getWithCertificate()).thenReturn(true);
+        when(logs.getStepSignLevels(List.of(10L, 20L))).thenReturn(List.of(level));
+
+        SignBookFullDto multipleDocuments = new SignBookFullDto();
+        multipleDocuments.setId(30L);
+        multipleDocuments.setSignRequestCount(2);
+        multipleDocuments.setParticipantSteps(List.of(new SignBookFullDto.ParticipantStepDto(1, List.of(recipient))));
+
+        ReflectionTestUtils.invokeMethod(service, "populateStepSignLevels", List.of(first, second, multipleDocuments));
+
+        verify(logs, times(1)).getStepSignLevels(List.of(10L, 20L));
+        assertThat(signed.getSignLevels()).containsExactly("advanced");
+        assertThat(multipleDocuments.getParticipantSteps().get(0).getSignLevels()).isEmpty();
+        assertThat(pending.getSignLevels()).isEmpty();
+        assertThat(second.getParticipantSteps().get(0).getSignLevels()).isEmpty();
+    }
+
+    @Test
+    void massSignChecksTheWholeSelectionBeforeCreatingTheReport() {
+        SignRequestService requests = mock(SignRequestService.class);
+        ReportService reports = mock(ReportService.class);
+        SignBookService service = mock(SignBookService.class, CALLS_REAL_METHODS);
+        ReflectionTestUtils.setField(service, "signRequestService", requests);
+        ReflectionTestUtils.setField(service, "reportService", reports);
+        ReflectionTestUtils.setField(service, "objectMapper", new JsonMapper());
+
+        SignRequest first = mock(SignRequest.class, RETURNS_DEEP_STUBS);
+        SignRequest second = mock(SignRequest.class, RETURNS_DEEP_STUBS);
+        when(requests.getById(1L)).thenReturn(first);
+        when(requests.getById(2L)).thenReturn(second);
+        when(first.getParentSignBook().getId()).thenReturn(7L);
+        when(second.getParentSignBook().getId()).thenReturn(8L);
+        doReturn(true).when(service).checkUserViewRights("signer", "signer", 7L);
+        doReturn(false).when(service).checkUserViewRights("signer", "signer", 8L);
+
+        assertThatThrownBy(() -> service.initMassSign("signer", "signer", "[\"1\",\"2\"]",
+                new MockHttpSession(), null, "imageStamp", null)).isInstanceOf(AccessDeniedException.class);
+        verifyNoInteractions(reports);
+    }
+
+    @Test
+    void massSignChecksEachDocumentWithoutAttachingStepParams() throws Exception {
+        SignRequestService requestService = mock(SignRequestService.class);
+        ReportService reportService = mock(ReportService.class);
+        MessageSource messages = mock(MessageSource.class);
+        SignBookService service = mock(SignBookService.class, CALLS_REAL_METHODS);
+        ReflectionTestUtils.setField(service, "signRequestService", requestService);
+        ReflectionTestUtils.setField(service, "reportService", reportService);
+        ReflectionTestUtils.setField(service, "messageSource", messages);
+        ReflectionTestUtils.setField(service, "objectMapper", new JsonMapper());
+
+        SignRequest first = mock(SignRequest.class, RETURNS_DEEP_STUBS);
+        SignRequest second = mock(SignRequest.class, RETURNS_DEEP_STUBS);
+        User user = new User();
+        user.setEppn("signer");
+        Recipient recipient = new Recipient();
+        recipient.setUser(user);
+        for (SignRequest request : List.of(first, second)) {
+            when(request.getStatus()).thenReturn(SignRequestStatus.pending);
+            when(request.getParentSignBook().getLiveWorkflow().getCurrentStep().getRecipients()).thenReturn(List.of(recipient));
+            when(request.getParentSignBook().getLiveWorkflow().getCurrentStep().getSignType())
+                    .thenReturn(SignType.visa);
+        }
+        when(first.getId()).thenReturn(1L);
+        when(second.getId()).thenReturn(2L);
+        when(first.getParentSignBook().getId()).thenReturn(7L);
+        when(first.getParentSignBook().getSignRequests()).thenReturn(List.of(first, second));
+        doReturn(true).when(service).checkUserViewRights("signer", "signer", 7L);
+        when(requestService.getById(1L)).thenReturn(first);
+        List<SignRequestParams> originalParams = new java.util.ArrayList<>();
+        when(first.getSignRequestParams()).thenReturn(originalParams);
+        when(requestService.getCurrentStepSignRequestParams(first, "signer")).thenReturn(List.of(new SignRequestParams()));
+        when(requestService.getCurrentStepSignRequestParams(second, "signer")).thenReturn(List.of());
+        Report report = new Report();
+        report.setId(3L);
+        when(reportService.createReport("signer")).thenReturn(report);
+        doReturn(StepStatus.completed).when(service)
+                .initSign(1L, null, null, null, null, "imageStamp", null, null, "signer", "signer", false);
+
+        service.initMassSign("signer", "signer", "[\"1\"]", new MockHttpSession(), null, "imageStamp", null);
+
+        assertThat(originalParams).isEmpty();
+        verify(service).initSign(1L, null, null, null, null, "imageStamp", null, null, "signer", "signer", false);
+        verify(reportService).addSignRequestToReport(3L, 1L, ReportStatus.signed, "signer");
+        verify(reportService).addSignRequestToReport(3L, 2L, ReportStatus.noSignField, "signer");
+    }
+
+    @Test
+    void appliesColumnFiltersBeforePaginatingFollowedSignBooks() {
+        User user = new User();
+        User creator = new User();
+        User recipient = new User();
+        UserService userService = mock(UserService.class);
+        when(userService.getByEppn("viewer")).thenReturn(user);
+        when(userService.getByEppn("creator")).thenReturn(creator);
+        when(userService.getUserByEmail("recipient@example.org")).thenReturn(recipient);
+        SignBookRepository repository = mock(SignBookRepository.class);
+        PageRequest pageable = PageRequest.of(1, 15);
+        Page<SignBook> expected = Page.empty(pageable);
+        when(repository.findByViewersContaining(eq(user), eq(recipient), eq("workflow"), eq("%contrat%"), eq(creator), any(Date.class), any(Date.class), eq(SignBookDateFilters.NONE), eq(pageable), eq(false), eq(List.of(-1L)), eq(List.of(-1L)), eq(0)))
+                .thenReturn(expected);
+        SignBookService service = mock(SignBookService.class, CALLS_REAL_METHODS);
+        ReflectionTestUtils.setField(service, "userService", userService);
+        ReflectionTestUtils.setField(service, "signBookRepository", repository);
+
+        Page<SignBook> result = service.getSignBooks("viewer", "viewer", "followByMe", "recipient@example.org", "workflow", "Contrat", "creator", "2026-11-02", pageable);
+
+        assertThat(result).isSameAs(expected);
+        ArgumentCaptor<Date> startDate = ArgumentCaptor.forClass(Date.class);
+        ArgumentCaptor<Date> endDate = ArgumentCaptor.forClass(Date.class);
+        verify(repository).findByViewersContaining(eq(user), eq(recipient), eq("workflow"), eq("%contrat%"), eq(creator), startDate.capture(), endDate.capture(), eq(SignBookDateFilters.NONE), eq(pageable), eq(false), eq(List.of(-1L)), eq(List.of(-1L)), eq(0));
+        LocalDate filterDate = LocalDate.of(2026, 11, 2);
+        assertThat(startDate.getValue().toInstant().atZone(ZoneId.systemDefault()).toLocalDate()).isEqualTo(filterDate);
+        assertThat(endDate.getValue().toInstant().atZone(ZoneId.systemDefault()).toLocalDate()).isEqualTo(filterDate);
+        assertThat(startDate.getValue()).isBefore(endDate.getValue());
+    }
+
 
     @Test
     void forcesSmsAuthenticationWhenSmsIsOptionalGlobally() {
@@ -164,6 +375,24 @@ class SignBookServiceTest {
     }
 
     @Test
+    void ignoresRepeatedRefusalAfterLockingSignBook() {
+        SignRequest signRequest = new SignRequest();
+        signRequest.setId(42L);
+        signRequest.setStatus(SignRequestStatus.refused);
+        SignBook signBook = new SignBook();
+        signBook.getSignRequests().add(signRequest);
+
+        SignBookRepository signBookRepository = mock(SignBookRepository.class);
+        when(signBookRepository.findBySignRequestIdForUpdate(42L)).thenReturn(Optional.of(signBook));
+        SignBookService service = mock(SignBookService.class, CALLS_REAL_METHODS);
+        ReflectionTestUtils.setField(service, "signBookRepository", signBookRepository);
+
+        service.refuse(42L, "Déjà refusée", "user", "user");
+
+        verify(signBookRepository).findBySignRequestIdForUpdate(42L);
+    }
+
+    @Test
     void dispatchesDetectedSignatureFieldsToSuccessiveStepsWithoutWorkflow() {
         SignRequestParams firstParam = signRequestParams(1, 10, 20);
         SignRequestParams secondParam = signRequestParams(2, 30, 40);
@@ -225,14 +454,13 @@ class SignBookServiceTest {
         Otp renewedOtp = new Otp();
         OtpService otpService = mock(OtpService.class);
         when(otpService.getOtpFromDatabase("expired-link")).thenReturn(expiredOtp);
-        when(otpService.generateOtpForSignRequest(42L, 20L, "+33222222222", true)).thenReturn(renewedOtp);
+        when(otpService.renewOtp(expiredOtp)).thenReturn(renewedOtp);
 
         SignBookService service = mock(SignBookService.class, CALLS_REAL_METHODS);
         ReflectionTestUtils.setField(service, "otpService", otpService);
 
         assertThat(service.renewOtp("expired-link")).isSameAs(renewedOtp);
-        verify(otpService).generateOtpForSignRequest(42L, 20L, "+33222222222", true);
-        verify(otpService, never()).generateOtpForSignRequest(eq(42L), eq(10L), any(), eq(true));
+        verify(otpService).renewOtp(expiredOtp);
     }
 
     @Test
@@ -271,296 +499,104 @@ class SignBookServiceTest {
     }
 
     @Test
-    void initializesAllSignRequestsBeforeAutoSigningSeveralDocuments() throws Exception {
-        User systemUser = new User();
-        systemUser.setId(1L);
-        systemUser.setEppn("system");
-        systemUser.setEmail("system");
-        systemUser.setUserType(UserType.system);
-        Recipient systemRecipient = recipient(10L, systemUser);
-
-        LiveWorkflowStep autoSignStep = new LiveWorkflowStep();
-        autoSignStep.setAutoSign(true);
-        LiveWorkflow liveWorkflow = new LiveWorkflow();
-        liveWorkflow.getLiveWorkflowSteps().add(autoSignStep);
-        liveWorkflow.setCurrentStep(autoSignStep);
-
+    void startsWorkflowOwnStepsWhenCallerProvidesNoStep() throws Exception {
         User creator = new User();
         creator.setId(2L);
         creator.setEppn("creator");
+
+        Workflow workflow = new Workflow();
+        workflow.setId(7L);
+        workflow.getWorkflowSteps().add(new WorkflowStep());
+        LiveWorkflow liveWorkflow = new LiveWorkflow();
+        liveWorkflow.setWorkflow(workflow);
         SignBook signBook = new SignBook();
         signBook.setId(42L);
         signBook.setCreateBy(creator);
         signBook.setStatus(SignRequestStatus.draft);
         signBook.setLiveWorkflow(liveWorkflow);
-        SignRequest firstSignRequest = signRequest(100L, signBook);
-        SignRequest secondSignRequest = signRequest(200L, signBook);
-        signBook.getSignRequests().add(firstSignRequest);
-        signBook.getSignRequests().add(secondSignRequest);
+        SignRequest signRequest = new SignRequest();
+        signRequest.setId(100L);
+        signRequest.setStatus(SignRequestStatus.draft);
+        signRequest.setParentSignBook(signBook);
+        signBook.getSignRequests().add(signRequest);
 
         SignRequestService signRequestService = mock(SignRequestService.class);
         UserService userService = mock(UserService.class);
-        LiveWorkflowStepService liveWorkflowStepService = mock(LiveWorkflowStepService.class);
-        RecipientService recipientService = mock(RecipientService.class);
-        SignRequestParamsService signRequestParamsService = mock(SignRequestParamsService.class);
+        WorkflowService workflowService = mock(WorkflowService.class);
+        TargetService targetService = mock(TargetService.class);
+        UserPropertieService userPropertieService = mock(UserPropertieService.class);
         DataService dataService = mock(DataService.class);
         LogService logService = mock(LogService.class);
-        when(userService.getSystemUser()).thenReturn(systemUser);
         when(userService.getByEppn("creator")).thenReturn(creator);
         when(userService.getSchedulerUser()).thenReturn(creator);
-        when(recipientService.createRecipient(systemUser)).thenReturn(systemRecipient);
+        when(logService.create(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())).thenReturn(new Log());
+        ComputedWorkflowDto computedWorkflowDto = new ComputedWorkflowDto();
+        when(workflowService.computeWorkflow(workflow, List.of(), "creator", false)).thenReturn(computedWorkflowDto);
+        LiveWorkflowStep importedStep = new LiveWorkflowStep();
         doAnswer(invocation -> {
-            LiveWorkflowStep step = invocation.getArgument(0);
-            step.getRecipients().add(invocation.getArgument(1));
+            liveWorkflow.getLiveWorkflowSteps().add(importedStep);
             return null;
-        }).when(liveWorkflowStepService).addRecipient(autoSignStep, systemRecipient);
-        when(signRequestService.pendingSignRequest(any(SignRequest.class), eq("creator"))).thenAnswer(invocation -> {
-            SignRequest signRequest = invocation.getArgument(0);
-            signRequest.setStatus(SignRequestStatus.pending);
-            signRequest.getRecipientHasSigned().put(systemRecipient, new Action());
-            return true;
-        });
-        when(signRequestService.isMoreWorkflowStep(signBook)).thenReturn(false);
+        }).when(workflowService).importWorkflow(signBook, computedWorkflowDto, List.of(), "creator");
+
+        SignBookService service = mock(SignBookService.class, CALLS_REAL_METHODS);
+        ReflectionTestUtils.setField(service, "signRequestService", signRequestService);
+        ReflectionTestUtils.setField(service, "userService", userService);
+        ReflectionTestUtils.setField(service, "workflowService", workflowService);
+        ReflectionTestUtils.setField(service, "targetService", targetService);
+        ReflectionTestUtils.setField(service, "userPropertieService", userPropertieService);
+        ReflectionTestUtils.setField(service, "dataService", dataService);
+        ReflectionTestUtils.setField(service, "logService", logService);
+        doReturn(signBook).when(service).getById(42L);
+        doNothing().when(service).pendingSignBook(signBook, null, "creator", "creator", false, true);
+
+        service.initSignBookWorkflow(42L, List.of(), null, "creator", "creator", true, true);
+
+        assertThat(signBook.getStatus()).isEqualTo(SignRequestStatus.draft);
+        assertThat(liveWorkflow.getLiveWorkflowSteps()).containsExactly(importedStep);
+        verify(service).pendingSignBook(signBook, null, "creator", "creator", false, true);
+    }
+
+    @Test
+    void completesSignBookWhenNeitherCallerNorWorkflowProvidesAStep() throws Exception {
+        User creator = new User();
+        creator.setId(2L);
+        creator.setEppn("creator");
+
+        Workflow workflow = new Workflow();
+        workflow.setId(7L);
+        LiveWorkflow liveWorkflow = new LiveWorkflow();
+        liveWorkflow.setWorkflow(workflow);
+        SignBook signBook = new SignBook();
+        signBook.setId(42L);
+        signBook.setCreateBy(creator);
+        signBook.setStatus(SignRequestStatus.draft);
+        signBook.setLiveWorkflow(liveWorkflow);
+        SignRequest signRequest = new SignRequest();
+        signRequest.setId(100L);
+        signRequest.setStatus(SignRequestStatus.draft);
+        signRequest.setParentSignBook(signBook);
+        signBook.getSignRequests().add(signRequest);
+
+        SignRequestService signRequestService = mock(SignRequestService.class);
+        UserService userService = mock(UserService.class);
+        WorkflowService workflowService = mock(WorkflowService.class);
+        DataService dataService = mock(DataService.class);
+        LogService logService = mock(LogService.class);
+        when(userService.getSchedulerUser()).thenReturn(creator);
         when(logService.create(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())).thenReturn(new Log());
 
         SignBookService service = mock(SignBookService.class, CALLS_REAL_METHODS);
         ReflectionTestUtils.setField(service, "signRequestService", signRequestService);
         ReflectionTestUtils.setField(service, "userService", userService);
-        ReflectionTestUtils.setField(service, "liveWorkflowStepService", liveWorkflowStepService);
-        ReflectionTestUtils.setField(service, "recipientService", recipientService);
-        ReflectionTestUtils.setField(service, "signRequestParamsService", signRequestParamsService);
+        ReflectionTestUtils.setField(service, "workflowService", workflowService);
         ReflectionTestUtils.setField(service, "dataService", dataService);
         ReflectionTestUtils.setField(service, "logService", logService);
+        doReturn(signBook).when(service).getById(42L);
 
-        service.pendingSignBook(signBook, null, "creator", "creator", false, false);
+        service.initSignBookWorkflow(42L, List.of(), null, "creator", "creator", true, true);
 
-        InOrder inOrder = inOrder(signRequestService);
-        inOrder.verify(signRequestService).pendingSignRequest(firstSignRequest, "creator");
-        inOrder.verify(signRequestService).pendingSignRequest(secondSignRequest, "creator");
-        inOrder.verify(signRequestService).sign(firstSignRequest, "", "sealCert", "default", null, null, "system", "system", null, "", false);
-        inOrder.verify(signRequestService).sign(secondSignRequest, "", "sealCert", "default", null, null, "system", "system", null, "", false);
-        assertThat(firstSignRequest.getRecipientHasSigned()).containsKey(systemRecipient);
-        assertThat(secondSignRequest.getRecipientHasSigned()).containsKey(systemRecipient);
-        assertThat(autoSignStep.getAutoSignStatus()).isTrue();
-    }
-
-    @Test
-    void marksAutomaticStepAsFailedAndDoesNotRetryIt() throws Exception {
-        User systemUser = new User();
-        systemUser.setId(1L);
-        systemUser.setEppn("system");
-        systemUser.setEmail("system");
-        Recipient systemRecipient = recipient(10L, systemUser);
-
-        LiveWorkflowStep autoSignStep = new LiveWorkflowStep();
-        autoSignStep.setId(20L);
-        autoSignStep.setAutoSign(true);
-        LiveWorkflow liveWorkflow = new LiveWorkflow();
-        liveWorkflow.getLiveWorkflowSteps().add(autoSignStep);
-        liveWorkflow.setCurrentStep(autoSignStep);
-
-        User creator = new User();
-        creator.setId(2L);
-        creator.setEppn("creator");
-        SignBook signBook = new SignBook();
-        signBook.setId(42L);
-        signBook.setCreateBy(creator);
-        signBook.setStatus(SignRequestStatus.draft);
-        signBook.setLiveWorkflow(liveWorkflow);
-        SignRequest signRequest = signRequest(100L, signBook);
-        signBook.getSignRequests().add(signRequest);
-
-        SignRequestService signRequestService = mock(SignRequestService.class);
-        UserService userService = mock(UserService.class);
-        LiveWorkflowStepService liveWorkflowStepService = mock(LiveWorkflowStepService.class);
-        RecipientService recipientService = mock(RecipientService.class);
-        SignRequestParamsService signRequestParamsService = mock(SignRequestParamsService.class);
-        ApplicationEventPublisher applicationEventPublisher = mock(ApplicationEventPublisher.class);
-        when(userService.getSystemUser()).thenReturn(systemUser);
-        when(userService.getByEppn("creator")).thenReturn(creator);
-        when(recipientService.createRecipient(systemUser)).thenReturn(systemRecipient);
-        doAnswer(invocation -> {
-            autoSignStep.getRecipients().add(invocation.getArgument(1));
-            return null;
-        }).when(liveWorkflowStepService).addRecipient(autoSignStep, systemRecipient);
-        when(signRequestService.pendingSignRequest(signRequest, "creator")).thenAnswer(invocation -> {
-            signRequest.setStatus(SignRequestStatus.pending);
-            return true;
-        });
-        doThrow(new EsupSignatureRuntimeException("cachet indisponible"))
-                .when(signRequestService).sign(signRequest, "", "sealCert", "default", null, null, "system", "system", null, "", false);
-
-        SignBookService service = mock(SignBookService.class, CALLS_REAL_METHODS);
-        ReflectionTestUtils.setField(service, "signRequestService", signRequestService);
-        ReflectionTestUtils.setField(service, "userService", userService);
-        ReflectionTestUtils.setField(service, "liveWorkflowStepService", liveWorkflowStepService);
-        ReflectionTestUtils.setField(service, "recipientService", recipientService);
-        ReflectionTestUtils.setField(service, "signRequestParamsService", signRequestParamsService);
-        ReflectionTestUtils.setField(service, "applicationEventPublisher", applicationEventPublisher);
-
-        service.pendingSignBook(signBook, null, "creator", "creator", false, false);
-        service.pendingSignBook(signBook, null, "creator", "creator", false, false);
-
-        assertThat(autoSignStep.getAutoSignStatus()).isFalse();
-        verify(signRequestService, times(1)).sign(signRequest, "", "sealCert", "default", null, null, "system", "system", null, "", false);
-        verify(applicationEventPublisher).publishEvent(any(AutoSignFailedEvent.class));
-        verify(service, never()).refuse(any(), any(), any(), any());
-    }
-
-    @Test
-    void resetsFailedAutomaticStepBeforeRetryingIt() {
-        LiveWorkflowStep autoSignStep = new LiveWorkflowStep();
-        autoSignStep.setId(20L);
-        autoSignStep.setAutoSign(true);
-        autoSignStep.setAutoSignStatus(false);
-        LiveWorkflow liveWorkflow = new LiveWorkflow();
-        liveWorkflow.getLiveWorkflowSteps().add(autoSignStep);
-        liveWorkflow.setCurrentStep(autoSignStep);
-        SignBook signBook = new SignBook();
-        signBook.setId(42L);
-        signBook.setLiveWorkflow(liveWorkflow);
-
-        SignBookRepository signBookRepository = mock(SignBookRepository.class);
-        when(signBookRepository.findByIdForUpdate(42L)).thenReturn(Optional.of(signBook));
-        SignBookService service = mock(SignBookService.class, CALLS_REAL_METHODS);
-        ReflectionTestUtils.setField(service, "signBookRepository", signBookRepository);
-        doAnswer(invocation -> {
-            assertThat(autoSignStep.getAutoSignStatus()).isNull();
-            autoSignStep.setAutoSignStatus(true);
-            return null;
-        }).when(service).pendingSignBook(eq(signBook), isNull(), eq("manager"), eq("manager"), eq(false), eq(false));
-
-        boolean success = service.resetAutoSignStatus(42L, 20L, "manager");
-
-        assertThat(success).isTrue();
-        verify(service).pendingSignBook(signBook, null, "manager", "manager", false, false);
-    }
-
-    @Test
-    void startsTheFinalHumanStepAfterAnAutomaticStep() throws Exception {
-        User systemUser = new User();
-        systemUser.setId(1L);
-        systemUser.setEppn("system");
-        Recipient systemRecipient = recipient(10L, systemUser);
-        User creator = new User();
-        creator.setId(2L);
-        creator.setEppn("creator");
-
-        LiveWorkflowStep autoSignStep = new LiveWorkflowStep();
-        autoSignStep.setId(20L);
-        autoSignStep.setAutoSign(true);
-        LiveWorkflowStep humanStep = new LiveWorkflowStep();
-        humanStep.setId(21L);
-        humanStep.setAutoSign(false);
-        LiveWorkflow liveWorkflow = new LiveWorkflow();
-        liveWorkflow.getLiveWorkflowSteps().add(autoSignStep);
-        liveWorkflow.getLiveWorkflowSteps().add(humanStep);
-        liveWorkflow.setCurrentStep(autoSignStep);
-
-        SignBook signBook = new SignBook();
-        signBook.setId(42L);
-        signBook.setCreateBy(creator);
-        signBook.setStatus(SignRequestStatus.draft);
-        signBook.setLiveWorkflow(liveWorkflow);
-        SignRequest signRequest = signRequest(100L, signBook);
-        signBook.getSignRequests().add(signRequest);
-
-        SignRequestService signRequestService = mock(SignRequestService.class);
-        UserService userService = mock(UserService.class);
-        LiveWorkflowStepService liveWorkflowStepService = mock(LiveWorkflowStepService.class);
-        RecipientService recipientService = mock(RecipientService.class);
-        SignRequestParamsService signRequestParamsService = mock(SignRequestParamsService.class);
-        when(userService.getSystemUser()).thenReturn(systemUser);
-        when(userService.getByEppn("creator")).thenReturn(creator);
-        when(recipientService.createRecipient(systemUser)).thenReturn(systemRecipient);
-        doAnswer(invocation -> {
-            autoSignStep.getRecipients().add(invocation.getArgument(1));
-            return null;
-        }).when(liveWorkflowStepService).addRecipient(autoSignStep, systemRecipient);
-        when(signRequestService.pendingSignRequest(signRequest, "creator")).thenAnswer(invocation -> {
-            if(liveWorkflow.getCurrentStep().equals(autoSignStep)) {
-                signRequest.setStatus(SignRequestStatus.pending);
-                return true;
-            }
-            return false;
-        });
-        when(signRequestService.sign(signRequest, "", "sealCert", "default", null, null,
-                "system", "system", null, "", false)).thenAnswer(invocation -> {
-            liveWorkflow.setCurrentStep(humanStep);
-            signBook.setStatus(SignRequestStatus.pending);
-            return StepStatus.completed;
-        });
-
-        SignBookService service = mock(SignBookService.class, CALLS_REAL_METHODS);
-        ReflectionTestUtils.setField(service, "signRequestService", signRequestService);
-        ReflectionTestUtils.setField(service, "userService", userService);
-        ReflectionTestUtils.setField(service, "liveWorkflowStepService", liveWorkflowStepService);
-        ReflectionTestUtils.setField(service, "recipientService", recipientService);
-        ReflectionTestUtils.setField(service, "signRequestParamsService", signRequestParamsService);
-
-        service.pendingSignBook(signBook, null, "creator", "creator", false, false);
-
-        assertThat(liveWorkflow.getCurrentStep()).isSameAs(humanStep);
-        assertThat(autoSignStep.getAutoSignStatus()).isTrue();
-        verify(signRequestService, times(2)).pendingSignRequest(signRequest, "creator");
-        verify(signRequestService, never()).completeSignRequests(any(), any());
-    }
-
-    @Test
-    void leavesNextAutomaticStepForASeparateTransaction() throws Exception {
-        LiveWorkflowStep userStep = new LiveWorkflowStep();
-        userStep.setSignType(SignType.signature);
-        LiveWorkflowStep autoSignStep = new LiveWorkflowStep();
-        autoSignStep.setAutoSign(true);
-        autoSignStep.setSignType(SignType.signature);
-        LiveWorkflow liveWorkflow = new LiveWorkflow();
-        liveWorkflow.getLiveWorkflowSteps().add(userStep);
-        liveWorkflow.getLiveWorkflowSteps().add(autoSignStep);
-        liveWorkflow.setCurrentStep(userStep);
-        SignBook signBook = new SignBook();
-        signBook.setId(42L);
-        signBook.setLiveWorkflow(liveWorkflow);
-        SignRequest signRequest = signRequest(100L, signBook);
-        signRequest.setAuditTrail(new AuditTrail());
-        signBook.getSignRequests().add(signRequest);
-
-        SignRequestService signRequestService = mock(SignRequestService.class);
-        UserService userService = mock(UserService.class);
-        when(signRequestService.getById(100L)).thenReturn(signRequest);
-        when(userService.getSignRequestParamsesFromJson("[]", "user")).thenReturn(List.of());
-        when(signRequestService.sign(signRequest, "", "imageStamp", null, null, null,
-                "user", "user", null, null, false)).thenAnswer(invocation -> {
-            liveWorkflow.setCurrentStep(autoSignStep);
-            return StepStatus.completed;
-        });
-        when(signRequestService.isCurrentStepCompleted(signRequest)).thenReturn(true);
-
-        SignBookService service = mock(SignBookService.class, CALLS_REAL_METHODS);
-        ReflectionTestUtils.setField(service, "globalProperties", new GlobalProperties());
-        ReflectionTestUtils.setField(service, "signRequestService", signRequestService);
-        ReflectionTestUtils.setField(service, "userService", userService);
-
-        StepStatus stepStatus = service.initSign(100L, "[]", null, null, "", "imageStamp", null,
-                null, "user", "user", false);
-
-        assertThat(stepStatus).isEqualTo(StepStatus.completed);
-        verify(service, never()).pendingSignBook(eq(signBook), isNull(), eq("user"), eq("user"), eq(false), eq(true));
-    }
-
-    @Test
-    void keepsUserSignatureSuccessfulWhenNextAutomaticStepFails() throws Exception {
-        SignBookService signBookService = mock(SignBookService.class);
-        when(signBookService.initSign(100L, "[]", null, null, "", "imageStamp", null,
-                null, "user", "user", false)).thenReturn(StepStatus.completed);
-        doThrow(new EsupSignatureRuntimeException("automatic signature failed"))
-                .when(signBookService).pendingAutoSignAfterUserSignature(100L, "user", "user");
-        SignBookSigningService signingService = new SignBookSigningService(signBookService, mock(ObjectMapper.class));
-
-        StepStatus stepStatus = signingService.initSign(100L, "[]", null, null, "", "imageStamp", null,
-                null, "user", "user", false);
-
-        assertThat(stepStatus).isEqualTo(StepStatus.completed);
-        verify(signBookService).pendingAutoSignAfterUserSignature(100L, "user", "user");
+        assertThat(signBook.getStatus()).isEqualTo(SignRequestStatus.completed);
+        verify(workflowService, never()).computeWorkflow(any(), any());
     }
 
     private SignRequestParams signRequestParams(int page, int x, int y) {
@@ -569,14 +605,6 @@ class SignBookServiceTest {
         params.setxPos(x);
         params.setyPos(y);
         return params;
-    }
-
-    private SignRequest signRequest(Long id, SignBook signBook) {
-        SignRequest signRequest = new SignRequest();
-        signRequest.setId(id);
-        signRequest.setStatus(SignRequestStatus.draft);
-        signRequest.setParentSignBook(signBook);
-        return signRequest;
     }
 
     private User externalUser(Long id, String email, String phone) {

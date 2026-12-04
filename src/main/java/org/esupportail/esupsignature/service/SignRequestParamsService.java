@@ -1,6 +1,7 @@
 package org.esupportail.esupsignature.service;
 
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.contentstream.operator.Operator;
 import org.apache.pdfbox.cos.*;
 import org.apache.pdfbox.pdfparser.PDFStreamParser;
 import org.apache.pdfbox.pdfwriter.ContentStreamWriter;
@@ -9,7 +10,6 @@ import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.common.PDStream;
 import org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure.PDStructureElement;
 import org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure.PDStructureTreeRoot;
-import org.apache.pdfbox.pdmodel.font.PDFont;
 import org.apache.pdfbox.pdmodel.graphics.PDXObject;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.apache.pdfbox.pdmodel.interactive.action.PDActionURI;
@@ -19,12 +19,10 @@ import org.apache.pdfbox.pdmodel.interactive.digitalsignature.PDSignature;
 import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
 import org.apache.pdfbox.pdmodel.interactive.form.PDField;
 import org.apache.pdfbox.pdmodel.interactive.form.PDSignatureField;
-import org.apache.pdfbox.contentstream.operator.Operator;
 import org.apache.pdfbox.util.Matrix;
 import org.esupportail.esupsignature.config.GlobalProperties;
 import org.esupportail.esupsignature.entity.SignRequest;
 import org.esupportail.esupsignature.entity.SignRequestParams;
-import org.esupportail.esupsignature.entity.Workflow;
 import org.esupportail.esupsignature.exception.EsupSignatureIOException;
 import org.esupportail.esupsignature.repository.SignRequestParamsRepository;
 import org.esupportail.esupsignature.repository.SignRequestRepository;
@@ -131,13 +129,15 @@ public class SignRequestParamsService {
         signRequestParams.setPdSignatureFieldName(name);
         signRequestParams.setxPos(Math.round((pdRectangle.getLowerLeftX() - pageBox.getLowerLeftX()) / globalProperties.getFixFactor()));
         signRequestParams.setyPos(Math.round((pageBox.getLowerLeftY() + pageBox.getHeight() - pdRectangle.getLowerLeftY() - pdRectangle.getHeight()) / globalProperties.getFixFactor()));
-        float scaleWidth = pdRectangle.getWidth() / 200f;
-        float scaleHeight = pdRectangle.getHeight() / 100f;
-        float scale = Math.min(scaleWidth, scaleHeight);
-        signRequestParams.setSignScale(scale);
         if(scaleDimensions) {
-            signRequestParams.setSignWidth(Math.round(pdRectangle.getWidth()));
-            signRequestParams.setSignHeight(Math.round(pdRectangle.getHeight()));
+            signRequestParams.setSignWidth(Math.round(pdRectangle.getWidth() / globalProperties.getFixFactor()));
+            signRequestParams.setSignHeight(Math.round(pdRectangle.getHeight() / globalProperties.getFixFactor()));
+            signRequestParams.setSignScale(1f);
+        } else {
+            float scaleWidth = pdRectangle.getWidth() / 200f;
+            float scaleHeight = pdRectangle.getHeight() / 100f;
+            float scale = Math.min(scaleWidth, scaleHeight);
+            signRequestParams.setSignScale(scale);
         }
         signRequestParams.setSignPageNumber(signPageNumber);
         return signRequestParams;
@@ -629,8 +629,47 @@ public class SignRequestParamsService {
             signRequestParams.setAllPages(requestParams.getAllPages());
             signRequestParams.setExtraOnTop(requestParams.getExtraOnTop());
             signRequestParams.setFontSize(requestParams.getFontSize());
+            signRequestParams.setStrokeWidth(requestParams.getStrokeWidth());
             signRequestParams.setRecipient(requestParams.getRecipient());
             signRequest.getSignRequestParams().add(signRequestParams);
+        }
+        applyForcedSignatureParams(signRequest);
+    }
+
+    /**
+     * Applique l'apparence définie par l'étape sans modifier les emplacements ni les images.
+     */
+    @Transactional
+    public void applyForcedSignatureParams(SignRequest signRequest) {
+        if (signRequest.getParentSignBook() != null
+                && signRequest.getParentSignBook().getLiveWorkflow() != null
+                && signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep() != null
+                && signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getWorkflowStep() != null
+                && signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getWorkflowStep().getForceSignRequestParams() != null) {
+            SignRequestParams forced = signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getWorkflowStep().getForceSignRequestParams();
+            String extraText = "";
+            if (forced.getExtraText() != null) {
+                extraText = forced.getExtraText();
+            }
+            boolean hasText = StringUtils.hasText(extraText);
+            for (SignRequestParams params : signRequest.getSignRequestParams()) {
+                // Les annotations et paraphes conservent leur fonctionnement propre, comme côté front.
+                if (params.getSignImageNumber() == null || params.getSignImageNumber() < 0
+                        || params.getSignImageNumber() == 999997) {
+                    continue;
+                }
+                params.setAddWatermark(Boolean.TRUE.equals(forced.getAddWatermark()));
+                params.setExtraType(Boolean.TRUE.equals(forced.getExtraType()));
+                params.setExtraName(Boolean.TRUE.equals(forced.getExtraName()));
+                params.setExtraDate(Boolean.TRUE.equals(forced.getExtraDate()));
+                params.setExtraText(extraText);
+                params.setIsExtraText(hasText);
+                params.setAddExtra(Boolean.TRUE.equals(forced.getExtraType()) || Boolean.TRUE.equals(forced.getExtraName())
+                        || Boolean.TRUE.equals(forced.getExtraDate()) || hasText);
+                params.setExtraOnTop(!Boolean.FALSE.equals(forced.getExtraOnTop()));
+                params.setAddImage(true);
+                params.setTextPart(null);
+            }
         }
     }
 

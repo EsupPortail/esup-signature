@@ -17,125 +17,60 @@
  */
 package org.esupportail.esupsignature.service.interfaces.fs;
 
-import jakarta.mail.Quota;
 import org.esupportail.esupsignature.exception.EsupSignatureFsException;
-import org.esupportail.esupsignature.service.interfaces.fs.uri.UriManipulateService;
 
-import java.io.IOException;
 import java.io.InputStream;
-import java.text.SimpleDateFormat;
-import java.util.Date;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-public abstract class FsAccessService {
-	
-	protected static String TOKEN_SPECIAL_CHAR =  "@";
+public abstract class FsAccessService implements AutoCloseable {
 
-	protected static String TOKEN_FORM_USERNAME =  "@form_username@";
-	
-	protected UriManipulateService uriManipulateService;
-	
-	protected String driveName;
+	private static final DateTimeFormatter FILE_NAME_DATE_FORMAT = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
 
-	protected String uri;
+	protected final String uri;
 
-	private boolean uriManipulateDone = false;
-	
-	public String getDriveName() {
-		return driveName;
-	}
-
-	public void setDriveName(String driveName) {
-		this.driveName = driveName;
-	}
-
-	public String getUri() {
-		return uri;
-	}
-
-	public void setUri(String uri) {
+	protected FsAccessService(String uri) {
 		this.uri = uri;
 	}
 
-	public void setUriManipulateService(
-			UriManipulateService uriManipulateService) {
-		this.uriManipulateService = uriManipulateService;
-	}
-
-	protected void manipulateUri() {
-		// make only one uri manipulation
-		if(this.uriManipulateService != null && !this.uriManipulateDone) {
-			this.uriManipulateDone = true;
-			this.uri = this.uriManipulateService.manipulate(uri);
-		}
-	}
-
-	public void open() {
-		if(!this.isOpened()) {
-			manipulateUri();
-		}
-	}
-
-	private final static String fileNameDatePattern = "yyyyMMdd-HHmmss";
 	protected String getUniqueFilename(String filename, String indicator) {
-		Date date = new Date();
-		String uniqElt = new SimpleDateFormat(fileNameDatePattern).format(date);
+		String uniqElt = FILE_NAME_DATE_FORMAT.format(LocalDateTime.now());
+		int extensionIndex = filename.lastIndexOf(".");
+		if (extensionIndex <= 0) {
+			return filename + indicator + uniqElt;
+		}
 
-		String filenameWithoutExt = filename.substring(0, filename.lastIndexOf("."));
-		String fileExtension = filename.substring(filename.lastIndexOf("."));
+		String filenameWithoutExt = filename.substring(0, extensionIndex);
+		String fileExtension = filename.substring(extensionIndex);
 
 		return filenameWithoutExt + indicator + uniqElt + fileExtension;
 	}
 
+	@Override
 	public abstract void close();
 
-	protected abstract boolean isOpened();
+	protected abstract void open();
 
 	public abstract void remove(FsFile fsFile) throws EsupSignatureFsException;
-	
+
 	public abstract List<FsFile> listFiles(String path) throws EsupSignatureFsException;
 
-	public abstract String createFile(String parentPath, String title, String type);
-
-	public abstract void createURITree(String uri );
-
-	public abstract boolean renameFile(String path, String title) throws EsupSignatureFsException;
-
-	public abstract boolean moveCopyFilesIntoDirectory(String dir, List<String> filesToCopy, boolean copy) throws EsupSignatureFsException, IOException;
-
-	public abstract FsFile getFile(String dir);
-
-	public abstract Object cd(String dir);
+	public abstract void createURITree(String uri);
 
 	public abstract FsFile getFileFromURI(String uri);
-	
-	public abstract boolean putFile(String dir, String filename,InputStream inputStream, UploadActionType uploadOption) throws EsupSignatureFsException;
 
-	public abstract boolean checkFolder(String path);
-
-	public boolean supportIntraCopyPast() {
-		return true;
-	}
-
-	public boolean supportIntraCutPast() {
-		return true;
-	}
-	
-	public Quota getQuota(String path) {
-		return null;
-	}
-	public boolean isSupportQuota(String path) {
-		return false;
-	}
+	public abstract boolean putFile(String dir, String filename, InputStream inputStream, UploadActionType uploadOption) throws EsupSignatureFsException;
 
 	protected String getProtectedUri(String uri) {
 		Pattern p = Pattern.compile("[^@]*:\\/\\/[^:]*:([^@]*)@.*?$");
 		Matcher m = p.matcher(uri);
 		StringBuffer sb = new StringBuffer();
 		while (m.find()) {
-			m.appendReplacement(sb, m.group(0).replaceFirst(Pattern.quote(m.group(1)), "********"));
+			String protectedUri = m.group(0).replaceFirst(Pattern.quote(m.group(1)), "********");
+			m.appendReplacement(sb, Matcher.quoteReplacement(protectedUri));
 		}
 		m.appendTail(sb);
 		return sb.toString();

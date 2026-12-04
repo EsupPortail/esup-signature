@@ -17,7 +17,6 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Wraps the CAS single logout handler so we can explicitly target /login/cas
@@ -27,20 +26,13 @@ public class CasSingleSignOutFilter extends AbstractConfigurationFilter {
 
 	private static final Logger logger = LoggerFactory.getLogger(CasSingleSignOutFilter.class);
 
-	private final AtomicBoolean handlerInitialized = new AtomicBoolean(false);
 	private final SingleSignOutHandler singleSignOutHandler = new SingleSignOutHandler();
 	private final LocalSessionLogoutService localSessionLogoutService;
 
 	public CasSingleSignOutFilter(String logoutCallbackPath, LocalSessionLogoutService localSessionLogoutService) {
 		this.localSessionLogoutService = localSessionLogoutService;
 		singleSignOutHandler.setLogoutCallbackPath(logoutCallbackPath);
-	}
-
-	@Override
-	public void init(jakarta.servlet.FilterConfig filterConfig) throws ServletException {
-		super.init(filterConfig);
 		singleSignOutHandler.init();
-		handlerInitialized.set(true);
 	}
 
 	@Override
@@ -51,10 +43,11 @@ public class CasSingleSignOutFilter extends AbstractConfigurationFilter {
 		String logoutRequest = request.getParameter("logoutRequest");
 		String sessionIndex = extractSessionIndex(logoutRequest);
 		HttpSession managedSession = getManagedSession(sessionIndex);
-		String managedSessionId = managedSession != null ? managedSession.getId() : null;
-
-		if (!handlerInitialized.getAndSet(true)) {
-			singleSignOutHandler.init();
+		String managedSessionId;
+		if (managedSession != null) {
+			managedSessionId = managedSession.getId();
+		} else {
+			managedSessionId = null;
 		}
 
 		if ("POST".equalsIgnoreCase(request.getMethod()) && "/login/cas".equals(request.getServletPath())) {

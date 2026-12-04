@@ -7,21 +7,26 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>4.1.1</version>
+		<version>4.2.0</version>
 		<relativePath />
 	</parent>
 	<groupId>org.esupportail</groupId>
 	<artifactId>esup-signature</artifactId>
-	<version>1.37.30-SNAPSHOT</version>
+	<version>2.0.0-SNAPSHOT</version>
 	<name>esup-signature</name>
 	<properties>
 		<startClass>org.esupportail.esupsignature.EsupSignatureApplication</startClass>
 		<java.version>21</java.version>
-		<bouncycastle.version>1.84</bouncycastle.version>
+		<node.version>v26.14.0</node.version>
+		<frontend-maven-plugin.version>2.0.1</frontend-maven-plugin.version>
+		<bouncycastle.version>1.86</bouncycastle.version>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-		<dss.version>6.4</dss.version>
-	    <pdfbox.version>3.0.6</pdfbox.version>
-		<playwright.version>1.49.0</playwright.version>
+		<dss.version>6.5.1</dss.version>
+	    <pdfbox.version>3.0.8</pdfbox.version>
+		<playwright.version>1.65.0</playwright.version>
+		<rgaa.version>4.1.2</rgaa.version>
+		<rgaa.axe.tag>RGAAv4</rgaa.axe.tag>
+		<axe-core.version>4.14.1</axe-core.version>
 		<skipDockerCompose>true</skipDockerCompose>
 		<skipSurefire>false</skipSurefire>
 	</properties>
@@ -38,12 +43,12 @@
 				<enabled>false</enabled>
 			</snapshots>
 		</repository>
-		<repository>
-			<id>jitpack.io</id>
-			<url>https://jitpack.io</url>
-		</repository>
 	</repositories>
 	<dependencies>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-restclient</artifactId>
+		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter</artifactId>
@@ -59,6 +64,11 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.security</groupId>
+			<artifactId>spring-security-test</artifactId>
 			<scope>test</scope>
 		</dependency>
 
@@ -101,6 +111,10 @@
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-websocket</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-jackson2</artifactId>
 		</dependency>
 		<dependency>
@@ -120,18 +134,16 @@
 			<artifactId>spring-boot-starter-thymeleaf</artifactId>
 		</dependency>
 		<dependency>
+			<groupId>nz.net.ultraq.thymeleaf</groupId>
+			<artifactId>thymeleaf-layout-dialect</artifactId>
+		</dependency>
+		<dependency>
 			<groupId>org.thymeleaf.extras</groupId>
 			<artifactId>thymeleaf-extras-springsecurity6</artifactId>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.security</groupId>
 			<artifactId>spring-security-cas</artifactId>
-			<exclusions>
-				<exclusion>
-					<artifactId>bcpkix-jdk15on</artifactId>
-					<groupId>org.bouncycastle</groupId>
-				</exclusion>
-			</exclusions>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.security</groupId>
@@ -163,6 +175,14 @@
 			<artifactId>postgresql</artifactId>
 		</dependency>
 		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-flyway</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.flywaydb</groupId>
+			<artifactId>flyway-database-postgresql</artifactId>
+		</dependency>
+		<dependency>
 			<groupId>org.mariadb.jdbc</groupId>
 			<artifactId>mariadb-java-client</artifactId>
 			<version>3.0.6</version>
@@ -173,159 +193,11 @@
 			<optional>true</optional>
 		</dependency>
 
-		<!-- Webjars dependencies -->
-
 		<dependency>
-			<groupId>org.webjars</groupId>
-			<artifactId>webjars-locator-core</artifactId>
-			<version>0.59</version>
-		</dependency>
-		<dependency>
-			<groupId>org.webjars</groupId>
-			<artifactId>highlightjs</artifactId>
-			<version>11.10.0</version>
-		</dependency>
-		<dependency>
-			<groupId>org.webjars.npm</groupId>
-			<artifactId>jquery</artifactId>
-			<version>3.7.1</version>
-		</dependency>
-		<dependency>
-			<groupId>org.webjars.npm</groupId>
-			<artifactId>jquery-ui</artifactId>
-			<version>1.14.1</version>
-			<exclusions>
-				<exclusion>
-					<artifactId>jquery</artifactId>
-					<groupId>org.webjars.npm</groupId>
-				</exclusion>
-			</exclusions>
-		</dependency>
-		<dependency>
-			<groupId>org.webjars.npm</groupId>
-			<artifactId>pdfjs-dist</artifactId>
-			<version>6.0.227</version>
-		</dependency>
-		<dependency>
-			<groupId>org.webjars.npm</groupId>
-			<artifactId>intro.js</artifactId>
+			<groupId>io.github.wimdeblauwe</groupId>
+			<artifactId>htmx-spring-boot-thymeleaf</artifactId>
 			<version>6.0.0</version>
 		</dependency>
-		<dependency>
-			<groupId>org.webjars.npm</groupId>
-			<artifactId>chart.js</artifactId>
-			<version>4.5.1</version>
-		</dependency>
-		<dependency>
-			<groupId>org.webjars</groupId>
-			<artifactId>momentjs</artifactId>
-			<version>2.29.4</version>
-		</dependency>
-		<dependency>
-			<groupId>org.webjars</groupId>
-			<artifactId>bootstrap</artifactId>
-			<version>5.3.8</version>
-		</dependency>
-		<dependency>
-			<groupId>org.webjars</groupId>
-			<artifactId>font-awesome</artifactId>
-			<version>6.7.2</version>
-		</dependency>
-		<dependency>
-			<groupId>org.webjars.npm</groupId>
-			<artifactId>croppie</artifactId>
-			<version>2.6.5</version>
-		</dependency>
-		<dependency>
-			<groupId>org.webjars.npm</groupId>
-			<artifactId>filepond</artifactId>
-			<version>4.32.12</version>
-		</dependency>
-		<dependency>
-			<groupId>org.webjars.npm</groupId>
-			<artifactId>bootstrap-fileinput</artifactId>
-			<version>5.5.4</version>
-			<exclusions>
-				<exclusion>
-					<groupId>org.webjars.npm</groupId>
-					<artifactId>bootstrap</artifactId>
-				</exclusion>
-				<exclusion>
-					<groupId>org.webjars.npm</groupId>
-					<artifactId>jquery</artifactId>
-				</exclusion>
-			</exclusions>
-		</dependency>
-		<dependency>
-			<groupId>org.webjars.npm</groupId>
-			<artifactId>flatted</artifactId>
-			<version>3.2.5</version>
-		</dependency>
-		<dependency>
-			<groupId>org.webjars.npm</groupId>
-			<artifactId>ace-builds</artifactId>
-			<version>1.35.3</version>
-		</dependency>
-		<dependency>
-			<groupId>org.webjars.npm</groupId>
-			<artifactId>eonasdan__tempus-dominus</artifactId>
-			<version>6.10.4</version>
-		</dependency>
-		<dependency>
-			<groupId>org.webjars.npm</groupId>
-			<artifactId>popperjs__core</artifactId>
-			<version>2.11.8</version>
-		</dependency>
-		<dependency>
-			<groupId>org.webjars.npm</groupId>
-			<artifactId>bootbox</artifactId>
-			<version>6.0.0</version>
-			<exclusions>
-				<exclusion>
-					<groupId>org.webjars.npm</groupId>
-					<artifactId>bootstrap</artifactId>
-				</exclusion>
-				<exclusion>
-					<groupId>org.webjars.npm</groupId>
-					<artifactId>jquery</artifactId>
-				</exclusion>
-			</exclusions>
-		</dependency>
-		<dependency>
-			<groupId>org.webjars.npm</groupId>
-			<artifactId>summernote</artifactId>
-			<version>0.9.1</version>
-		</dependency>
-		<dependency>
-			<groupId>org.webjars.npm</groupId>
-			<artifactId>slim-select</artifactId>
-			<version>2.12.1</version>
-		</dependency>
-        <dependency>
-            <groupId>org.webjars.npm</groupId>
-            <artifactId>github-com-seballot-spectrum</artifactId>
-            <version>2.0.10</version>
-        </dependency>
-		<dependency>
-			<groupId>org.webjars.npm</groupId>
-			<artifactId>signature_pad</artifactId>
-			<version>5.0.4</version>
-		</dependency>
-		<dependency>
-			<groupId>org.webjars.npm</groupId>
-			<artifactId>bs-stepper</artifactId>
-			<version>1.7.0</version>
-		</dependency>
-		<dependency>
-			<groupId>org.webjars.npm</groupId>
-			<artifactId>intl-tel-input</artifactId>
-			<version>25.3.0</version>
-		</dependency>
-        <dependency>
-            <groupId>org.webjars.npm</groupId>
-            <artifactId>flaticon__flaticon-uicons</artifactId>
-            <version>3.3.1</version>
-        </dependency>
 
 		<!-- DSS Framework dependencies -->
 
@@ -491,53 +363,6 @@
             </exclusions>
         </dependency>
 
-		<!-- SEDA dependencies -->
-		<dependency>
-			<groupId>com.github.ProgrammeVitam.sedatools</groupId>
-			<artifactId>sedalib</artifactId>
-			<version>2.9.1</version>
-			<exclusions>
-				<exclusion>
-					<artifactId>woodstox-core</artifactId>
-					<groupId>com.fasterxml.woodstox</groupId>
-				</exclusion>
-				<exclusion>
-					<artifactId>bcprov-jdk15on</artifactId>
-					<groupId>org.bouncycastle</groupId>
-				</exclusion>
-				<exclusion>
-					<artifactId>log4j-slf4j-impl</artifactId>
-					<groupId>org.apache.logging.log4j</groupId>
-				</exclusion>
-				<exclusion>
-					<artifactId>ant</artifactId>
-					<groupId>org.apache.ant</groupId>
-				</exclusion>
-				<exclusion>
-					<artifactId>commons-logging</artifactId>
-					<groupId>commons-logging</groupId>
-				</exclusion>
-				<exclusion>
-					<artifactId>commons-vfs2</artifactId>
-					<groupId>org.apache.commons</groupId>
-				</exclusion>
-				<exclusion>
-					<artifactId>commons-io</artifactId>
-					<groupId>commons-io</groupId>
-				</exclusion>
-                <exclusion>
-                    <artifactId>commons-lang3</artifactId>
-                    <groupId>org.apache.commons</groupId>
-                </exclusion>
-            </exclusions>
-		</dependency>
-
-		<dependency>
-			<groupId>org.apache.commons</groupId>
-			<artifactId>commons-lang3</artifactId>
-			<version>3.19.0</version>
-		</dependency>
-
 		<dependency>
 			<groupId>org.apache.commons</groupId>
 			<artifactId>commons-text</artifactId>
@@ -547,7 +372,7 @@
 		<dependency>
 			<groupId>org.jsoup</groupId>
 			<artifactId>jsoup</artifactId>
-			<version>1.22.2</version>
+			<version>1.24.1</version>
 		</dependency>
 
         <dependency>
@@ -657,22 +482,7 @@
 		<dependency>
 			<groupId>org.codelibs</groupId>
 			<artifactId>jcifs</artifactId>
-			<version>3.0.2</version>
-		</dependency>
-		<dependency>
-			<groupId>com.sun.xml.bind</groupId>
-			<artifactId>jaxb-core</artifactId>
-			<version>4.0.6</version>
-		</dependency>
-		<dependency>
-			<groupId>com.sun.xml.bind</groupId>
-			<artifactId>jaxb-impl</artifactId>
-			<version>2.3.1</version>
-		</dependency>
-		<dependency>
-			<groupId>javax.xml.bind</groupId>
-			<artifactId>jaxb-api</artifactId>
-			<version>2.3.1</version>
+			<version>3.0.4</version>
 		</dependency>
 		<dependency>
 			<groupId>com.kgs-software</groupId>
@@ -763,9 +573,10 @@
 			<scope>test</scope>
 		</dependency>
 		<dependency>
-			<groupId>software.xdev</groupId>
-			<artifactId>chartjs-java-model</artifactId>
-			<version>2.9.0</version>
+			<groupId>org.icepear.echarts</groupId>
+			<artifactId>echarts-java</artifactId>
+			<version>1.1.1</version>
+			<scope>compile</scope>
 		</dependency>
 
 		<!-- Plugins dependencies -->
@@ -813,28 +624,110 @@
 	</dependencies>
 	<build>
 		<finalName>esup-signature</finalName>
+		<testResources>
+			<testResource><directory>${basedir}/src/test/resources</directory></testResource>
+			<testResource><directory>${project.build.directory}/generated-test-resources/frontend</directory></testResource>
+		</testResources>
+		<resources>
+			<resource>
+				<directory>${project.build.directory}/generated-resources/frontend</directory>
+				<filtering>false</filtering>
+			</resource>
+			<resource>
+				<directory>${basedir}/src/main/resources</directory>
+				<filtering>true</filtering>
+				<includes>
+					<include>**/application*.yml</include>
+					<include>**/application*.yaml</include>
+					<include>**/application*.properties</include>
+					<include>static/**/*.js</include>
+					<include>static/**/*.css</include>
+				</includes>
+			</resource>
+			<resource>
+				<directory>${basedir}/src/main/resources</directory>
+				<filtering>false</filtering>
+				<excludes>
+					<exclude>**/application*.yml</exclude>
+					<exclude>**/application*.yaml</exclude>
+					<exclude>**/application*.properties</exclude>
+					<exclude>static/**/*.js</exclude>
+					<exclude>static/**/*.css</exclude>
+				</excludes>
+			</resource>
+		</resources>
 		<plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <version>3.2.0</version>
+                <executions>
+                    <execution>
+                        <id>migration-precheck</id>
+                        <phase>prepare-package</phase>
+                        <goals><goal>run</goal></goals>
+                        <configuration>
+                            <skip>false</skip>
+                            <failOnError>true</failOnError>
+                            <target>
+                                <java classname="org.esupportail.esupsignature.config.datasource.MigrationDiagnostic"
+                                      fork="true" failonerror="true">
+                                    <classpath refid="maven.runtime.classpath"/>
+                                    <syspropertyset>
+                                        <propertyref prefix="spring.config."/>
+                                        <propertyref prefix="spring.profiles."/>
+                                    </syspropertyset>
+                                </java>
+                            </target>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
 			<plugin>
-				<artifactId>maven-antrun-plugin</artifactId>
-				<version>3.1.0</version>
+				<groupId>com.github.eirslett</groupId>
+				<artifactId>frontend-maven-plugin</artifactId>
+				<version>${frontend-maven-plugin.version}</version>
+				<configuration>
+					<installDirectory>${project.build.directory}/frontend</installDirectory>
+				</configuration>
 				<executions>
 					<execution>
-						<phase>compile</phase>
+						<id>install-node-and-npm</id>
+						<phase>generate-resources</phase>
+						<goals><goal>install-node-and-npm</goal></goals>
+						<configuration><nodeVersion>${node.version}</nodeVersion></configuration>
+					</execution>
+					<execution>
+						<id>npm-ci</id>
+						<phase>generate-resources</phase>
+						<goals><goal>npm</goal></goals>
+						<configuration><arguments>ci --include=dev --ignore-scripts --no-audit --no-fund</arguments></configuration>
+					</execution>
+					<execution>
+						<id>npm-build</id>
+						<phase>generate-resources</phase>
+						<goals><goal>npm</goal></goals>
 						<configuration>
-							<target>
-                                <!--suppress UnresolvedMavenProperty -->
-								<replaceregexp flags="g"
-                                               match="[?]version=@[^@]+@"
-                                               replace="?version=${project.version}">
-                                    <fileset dir="target/classes/static/" includes="**/*.css **/*.js" />
-                                </replaceregexp>
-                            </target>
+							<arguments>run build</arguments>
+							<environmentVariables>
+								<ESUP_FRONTEND_OUTPUT>${project.build.directory}/generated-resources/frontend</ESUP_FRONTEND_OUTPUT>
+								<ESUP_FRONTEND_TEST_OUTPUT>${project.build.directory}/generated-test-resources/frontend</ESUP_FRONTEND_TEST_OUTPUT>
+							</environmentVariables>
 						</configuration>
-						<goals>
-							<goal>run</goal>
-						</goals>
 					</execution>
 				</executions>
+			</plugin>
+			<plugin>
+				<artifactId>maven-resources-plugin</artifactId>
+				<configuration>
+					<delimiters combine.self="override">
+						<delimiter>@</delimiter>
+						<delimiter>__</delimiter>
+					</delimiters>
+					<useDefaultDelimiters>false</useDefaultDelimiters>
+					<overwrite>true</overwrite>
+				</configuration>
 			</plugin>
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
@@ -847,6 +740,13 @@
 						<goals>
 							<goal>build-info</goal>
 						</goals>
+						<configuration>
+							<additionalProperties>
+								<rgaa.version>${rgaa.version}</rgaa.version>
+								<rgaa.axe.tag>${rgaa.axe.tag}</rgaa.axe.tag>
+								<axe-core.version>${axe-core.version}</axe-core.version>
+							</additionalProperties>
+						</configuration>
 					</execution>
 				</executions>
 			</plugin>
@@ -856,7 +756,6 @@
 				<configuration>
 					<excludes>
 						<exclude>**/*IT.java</exclude>
-						<exclude>**/PlaywrightTest.java</exclude>
 						<exclude>**/Selenium*.java</exclude>
 					</excludes>
 					<skip>${skipSurefire}</skip>
@@ -903,7 +802,6 @@
 				<configuration>
 					<includes>
 						<include>**/*IT.java</include>
-						<include>**/PlaywrightTest.java</include>
 					</includes>
 					<systemPropertyVariables>
 						<spring.config.location>src/test/resources/application-test.yml</spring.config.location>

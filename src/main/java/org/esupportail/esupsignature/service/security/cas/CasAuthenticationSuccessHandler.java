@@ -51,10 +51,12 @@ public class CasAuthenticationSuccessHandler extends SavedRequestAwareAuthentica
 			httpServletResponse.sendRedirect("/");
 			return;
 		}
-		if(!user.getManagersRoles().isEmpty()) {
+		if(!userService.getManagersRoles(user.getEppn()).isEmpty()) {
 			CasAuthenticationToken auth = (CasAuthenticationToken) authentication;
 			List<GrantedAuthority> updatedAuthorities = new ArrayList<>(auth.getAuthorities());
-			updatedAuthorities.add(new SimpleGrantedAuthority("ROLE_MANAGER"));
+			if(updatedAuthorities.stream().noneMatch(authority -> "ROLE_MANAGER".equals(authority.getAuthority()))) {
+				updatedAuthorities.add(new SimpleGrantedAuthority("ROLE_MANAGER"));
+			}
 			Authentication newAuth = new CasAuthenticationToken("EsupSignatureCAS", auth.getPrincipal(), auth.getCredentials(), updatedAuthorities, auth.getUserDetails(), auth.getAssertion());
 			SecurityContextHolder.getContext().setAuthentication(newAuth);
 		}

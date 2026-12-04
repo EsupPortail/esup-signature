@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:hx="http://htmx.org">
+<th:block th:fragment="templates">
+    <div id="es-id-ui-fragments-cache" hidden hx:get="'/ws-secure/ui/ui-data-fragments'" hx-trigger="es-ui-refresh" hx-target="this" hx-swap="innerHTML" hx-sync="this:queue"></div>
+    <th:block th:replace="~{fragments/widgets/common :: templates}"></th:block>
+    <th:block th:replace="~{fragments/widgets/tags :: templates}"></th:block>
+    <th:block th:replace="~{fragments/widgets/file-preview :: templates}"></th:block>
+    <th:block th:replace="~{fragments/users/select-templates :: templates}"></th:block>
+    <th:block th:replace="~{fragments/signatures/editor-templates :: templates}"></th:block>
+    <th:block th:replace="~{fragments/signatures/placement-templates :: templates}"></th:block>
+    <th:block th:replace="~{fragments/signatures/flow-templates :: templates}"></th:block>
+    <th:block th:replace="~{fragments/widgets/pdf-form :: templates}"></th:block>
+    <th:block th:replace="~{fragments/widgets/help :: templates}"></th:block>
+    <th:block th:replace="~{fragments/signbooks/client-templates :: templates}"></th:block>
+</th:block>
+</html>

@@ -63,13 +63,12 @@ public class UiCurrentUserDto {
         private String email;
         private String userType;
         private Integer defaultSignImageNumber;
-        private List<String> roles;
 
         public UiUserDto() {
         }
 
         public UiUserDto(Long id, String eppn, String firstname, String name, String email,
-                         String userType, Integer defaultSignImageNumber, List<String> roles) {
+                         String userType, Integer defaultSignImageNumber) {
             this.id = id;
             this.eppn = eppn;
             this.firstname = firstname;
@@ -77,7 +76,6 @@ public class UiCurrentUserDto {
             this.email = email;
             this.userType = userType;
             this.defaultSignImageNumber = defaultSignImageNumber;
-            this.roles = roles;
         }
 
         public Long getId() { return id; }
@@ -94,8 +92,6 @@ public class UiCurrentUserDto {
         public void setUserType(String userType) { this.userType = userType; }
         public Integer getDefaultSignImageNumber() { return defaultSignImageNumber; }
         public void setDefaultSignImageNumber(Integer defaultSignImageNumber) { this.defaultSignImageNumber = defaultSignImageNumber; }
-        public List<String> getRoles() { return roles; }
-        public void setRoles(List<String> roles) { this.roles = roles; }
 
         public Long id() { return id; }
         public String eppn() { return eppn; }
@@ -104,7 +100,6 @@ public class UiCurrentUserDto {
         public String email() { return email; }
         public String userType() { return userType; }
         public Integer defaultSignImageNumber() { return defaultSignImageNumber; }
-        public List<String> roles() { return roles; }
     }
 
     public static class SuUserDto {

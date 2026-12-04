@@ -2,6 +2,7 @@ package org.esupportail.esupsignature.config.certificat;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import eu.europa.esig.dss.token.DSSPrivateKeyEntry;
+import org.esupportail.esupsignature.service.utils.sign.CertificateSubjectUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -84,6 +85,19 @@ public class SealCertificatProperties {
 
     public String getSealCertificatName() {
         return sealCertificatName;
+    }
+
+    @JsonIgnore
+    public String getCertificateSubject() {
+        if (dssPrivateKeyEntry != null && dssPrivateKeyEntry.getCertificate() != null) {
+            return dssPrivateKeyEntry.getCertificate().getSubject().getPrincipal().getName();
+        }
+        return null;
+    }
+
+    @JsonIgnore
+    public String getDisplayName() {
+        return CertificateSubjectUtils.getDisplayName(getCertificateSubject());
     }
 
     public String getSealCertificatTitle() {

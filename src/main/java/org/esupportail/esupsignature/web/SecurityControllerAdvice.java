@@ -2,6 +2,7 @@ package org.esupportail.esupsignature.web;
 
 import jakarta.servlet.http.HttpSession;
 import org.esupportail.esupsignature.service.UserService;
+import org.esupportail.esupsignature.service.UserShareService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.core.Authentication;
@@ -17,8 +18,11 @@ public class SecurityControllerAdvice {
 
     private final UserService userService;
 
-    public SecurityControllerAdvice(UserService userService) {
+    private final UserShareService userShareService;
+
+    public SecurityControllerAdvice(UserService userService, UserShareService userShareService) {
         this.userService = userService;
+        this.userShareService = userShareService;
     }
 
     @ModelAttribute(value = "userEppn")
@@ -28,7 +32,16 @@ public class SecurityControllerAdvice {
             eppn = httpSession.getAttribute("userEppn").toString();
         }
         if (httpSession != null && httpSession.getAttribute("suEppn") != null) {
-            eppn = httpSession.getAttribute("suEppn").toString();
+            String authUserEppn = getAuthUserEppn(httpSession);
+            String fromUserEppn = httpSession.getAttribute("suEppn").toString();
+            if (httpSession.getAttribute("userShareId") instanceof Long userShareId && authUserEppn != null
+                    && userShareService.isActiveShare(userShareId, fromUserEppn, authUserEppn)) {
+                eppn = fromUserEppn;
+            } else {
+                httpSession.removeAttribute("suEppn");
+                httpSession.removeAttribute("userShareId");
+                eppn = authUserEppn;
+            }
         }
         if(eppn == null) {
             Authentication auth = SecurityContextHolder.getContext().getAuthentication();

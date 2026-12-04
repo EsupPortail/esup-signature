@@ -1,5 +1,12 @@
+import {initRichTextEditors} from "./RichTextEditor.js?version=@version@";
+import {initTooltips} from "../utils/Tooltips.js?version=@version@";
+import {createSlimSelect, initOtpMethods} from "../utils/SlimSelect.js?version=@version@";
+import {htmx} from "../utils/Htmx.js?version=@version@";
 import {default as SelectUser} from "../utils/SelectUser.js?version=@version@";
 import {WizUi} from "./WizUi.js?version=@version@";
+import {initSelectTags, initTagColorPicker} from "../utils/SelectTags.js?version=@version@";
+import {initSignLevelSelect} from "./SignLevelUi.js?version=@version@";
+import {initRgaaPages} from "./RgaaUi.js?version=@version@";
 
 export class GlobalUi {
 
@@ -18,22 +25,21 @@ export class GlobalUi {
         this.applicationEmail = applicationEmail;
         this.globalProperties = this.readSessionJson("globalProperties");
         this.sideBarStatus = localStorage.getItem('sideBarStatus');
-        this.sideBar = $('#sidebar');
-        this.sideBar2 = $('#sidebar2');
-        this.sideBarLabels = $('.sidebar-label');
-        this.content = $('#content');
-        this.newDiv = $('#new-div');
-        this.breadcrumb = $('#breadcrumb');
-        this.inputFiles = $(".custom-file-input");
-        this.clickableRow = $(".clickable-row");
-        this.clickableTd = $(".clickable-td");
-        this.markAsReadButtons = $('button[id^="markAsReadButton_"]');
-        this.markHelpAsReadButtons = $('button[id^="markHelpAsReadButton_"]');
+        this.sideBar = document.querySelector('#es-id-sidebar');
+        this.sideBar2 = document.querySelector('#sidebar2');
+        this.sideBarLabels = document.querySelectorAll('.sidebar-label');
+        this.content = document.querySelector('#es-id-content');
+        this.newDiv = document.querySelector('#es-id-new-div');
+        this.breadcrumb = document.querySelector('#es-id-breadcrumb');
+        this.inputFiles = document.querySelectorAll(".custom-file-input");
+        this.clickableRow = Array.from(document.querySelectorAll(".es-clickable-row")).filter(row => !row.closest("#es-id-list-sign-request-table"));
+        this.clickableTd = document.querySelectorAll(".es-clickable-td");
+        this.markAsReadButtons = document.querySelectorAll('button[id^="markAsReadButton_"]');
+        this.markHelpAsReadButtons = document.querySelectorAll('button[id^="markHelpAsReadButton_"]');
         this.sessionTimeoutId = null;
         this.sessionTimeoutTriggered = false;
         this.sessionTimeoutStorageListener = null;
         this.initListeners();
-        this.initBootBox();
         this.initSideBar();
         this.initSignButtons();
         this.checkCurrentPage();
@@ -123,27 +129,17 @@ export class GlobalUi {
         }
     }
 
-    async fetchUiJson(url) {
-        const response = await fetch(url, {
-            method: 'GET',
-            headers: {
-                'Accept': 'application/json'
-            },
-            credentials: 'same-origin'
+    refreshUiFetchData() {
+        const target = document.getElementById('es-id-ui-fragments-cache');
+        if (!target) return Promise.resolve();
+        target.esGlobalUi = this;
+        return new Promise(resolve => {
+            target.esUiRefresh = resolve;
+            const load = () => htmx.trigger(target, 'es-ui-refresh');
+            // HTMX 4 may still be waiting to initialize the page during bootstrap.
+            if (target.hasAttribute('data-htmx-powered')) load();
+            else target.addEventListener('htmx:after:init', load, {once: true});
         });
-        if (!response.ok) {
-            throw new Error('HTTP ' + response.status + ' for ' + url);
-        }
-        return response.json();
-    }
-
-    async refreshUiFetchData() {
-        try {
-            const uiData = await this.fetchUiJson('/ws-secure/ui/ui-data');
-            this.applyUiData(uiData);
-        } catch (error) {
-            console.debug('Unable to refresh UI data', error);
-        }
     }
 
     getCsrfHeaders() {
@@ -178,26 +174,26 @@ export class GlobalUi {
         }
     }
 
-    reportClientSideError(clientSideError) {
-        return $.ajax({
-            type: 'POST',
-            contentType: 'application/json; charset=utf-8',
-            url: '/log',
-            dataType: 'json',
-            headers: this.getCsrfHeaders(),
-            data: JSON.stringify(clientSideError)
-        }).fail((jqXHR, textStatus, errorThrown) => {
-            console.debug('Unable to send client-side error log', jqXHR?.status, textStatus, errorThrown);
-        });
+    async reportClientSideError(clientSideError) {
+        try {
+            const response = await fetch('/log', {
+                method: 'POST',
+                headers: {
+                    ...this.getCsrfHeaders(),
+                    'Content-Type': 'application/json; charset=utf-8',
+                    Accept: 'application/json'
+                },
+                body: JSON.stringify(clientSideError)
+            });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        } catch (error) {
+            console.debug('Unable to send client-side error log', error);
+        }
     }
 
     applyUiData(uiData) {
         if (uiData == null) {
             return;
-        }
-        sessionStorage.setItem('uiData', JSON.stringify(uiData));
-        if (uiData.preferences != null) {
-            sessionStorage.setItem('uiPreferences', JSON.stringify(uiData.preferences));
         }
         this.applyUiConfig(uiData.config ?? null);
         this.applyUiForCurrentUser(uiData.currentUser ?? null);
@@ -239,92 +235,26 @@ export class GlobalUi {
     }
 
     updateUserAvatar(user) {
-        const avatar = document.getElementById('navbar-user-avatar');
+        const avatar = document.getElementById('es-id-navbar-user-avatar');
         if (avatar == null || user == null) {
             return;
         }
         const firstInitial = user.firstname ? user.firstname.substring(0, 1) : '';
         const lastInitial = user.name ? user.name.substring(0, 1) : '';
         const initials = (firstInitial + lastInitial).toUpperCase() || '?';
-        const userId = Number.isFinite(Number(user.id)) ? Number(user.id) : 0;
-        const hue = Math.abs(userId) % 360;
+        const hue = SelectUser.avatarHue(user.email);
         avatar.textContent = initials;
-        avatar.style.backgroundColor = 'hsl(' + hue + ', 70%, 60%)';
+        avatar.style.backgroundColor = 'hsl(' + hue + ', 70%, 75%)';
     }
 
-    renderSuUsers(suUsers, user, authUser) {
-        const divider = document.getElementById('navbar-su-users-divider');
-        const list = document.getElementById('navbar-su-users-list');
-        if (list == null) {
-            return;
+    applyUserFragments(currentUser) {
+        for (const id of ['es-id-navbar-su-users-list', 'es-id-navbar-user-signatures-content', 'es-id-navbar-keystore-content']) {
+            const target = document.getElementById(id);
+            if (target != null && currentUser.fragments?.[id] != null) {
+                target.querySelectorAll('.carousel').forEach(carousel => window.bootstrap?.Carousel?.getInstance(carousel)?.dispose());
+                htmx.swap({sourceElement: target, target, text: currentUser.fragments[id], swap: 'innerHTML'});
+            }
         }
-        const canShow = Array.isArray(suUsers) && suUsers.length > 0 && user?.eppn != null && user.eppn === authUser?.eppn;
-        if (divider != null) {
-            divider.classList.toggle('d-none', !canShow);
-        }
-        if (!canShow) {
-            list.innerHTML = '';
-            return;
-        }
-        list.innerHTML = suUsers
-            .filter(suUser => suUser != null && suUser.eppn != null && suUser.eppn !== user?.eppn)
-            .map(suUser => `
-                <a role="button" href="/user/users/shares/change?eppn=${encodeURIComponent(suUser.eppn)}&userShareId=${encodeURIComponent(suUser.userShareId ?? '')}" class="btn text-white btn-transparent text-left m-1 gap-2" style="width: 250px;">
-                    <i class="fi fi-rr-users"></i>
-                    <span class="nav-item-label">${this.escapeHtml(((suUser.firstname ?? '') + ' ' + (suUser.name ?? '')).trim())}</span>
-                </a>
-            `)
-            .join('');
-    }
-
-    renderUserSignatures(signImageIds) {
-        const container = document.getElementById('navbar-user-signatures-content');
-        if (container == null) {
-            return;
-        }
-        if (!Array.isArray(signImageIds) || signImageIds.length === 0 || signImageIds[0] == null) {
-            container.innerHTML = '<div class="text-secondary">pas d’image de signature personalisée</div>';
-            return;
-        }
-        const items = signImageIds.map((signImageId, index) => `
-            <div class="carousel-item${index === 0 ? ' active' : ''}">
-                <img width="250" src="/ws-secure/ui/signatures/${encodeURIComponent(signImageId)}" alt="sign image" />
-            </div>
-        `).join('');
-        container.innerHTML = `
-            <div style="width: 250px;" id="carouselSign" class="carousel slide border rounded border-secondary" data-bs-ride="carousel">
-                <div class="carousel-inner">${items}</div>
-                <button class="carousel-control-prev" href="#carouselSign" role="button" data-bs-slide="prev">
-                    <span class="text-dark" aria-hidden="true"><i class="fi fi-rr-angle-left"></i></span>
-                    <span class="sr-only">Previous</span>
-                </button>
-                <button class="carousel-control-next" href="#carouselSign" role="button" data-bs-slide="next">
-                    <span class="text-dark" aria-hidden="true"><i class="fi fi-rr-angle-right"></i></span>
-                    <span class="sr-only">Next</span>
-                </button>
-            </div>
-        `;
-    }
-
-    renderKeystore(keystoreFileName) {
-        const container = document.getElementById('navbar-keystore-content');
-        if (container == null) {
-            return;
-        }
-        if (keystoreFileName == null || keystoreFileName === '') {
-            container.innerHTML = '<div class="text-secondary">pas de magasin de certificats</div>';
-            return;
-        }
-        container.innerHTML = `
-            <div class="alert alert-secondary">
-                Keystore PKCS12 :
-                <p style="max-width: 250px;">
-                <a href="/ws-secure/ui/keystore">
-                    <span>${this.escapeHtml(keystoreFileName)}</span>
-                </a>
-                </p>
-            </div>
-        `;
     }
 
     applyUiForCurrentUser(currentUser) {
@@ -336,16 +266,13 @@ export class GlobalUi {
         const displayName = user != null
             ? ((user.firstname && user.name) ? (user.firstname + ' ' + user.name) : user.email)
             : null;
-        this.setElementText('navbar-user-display-name', displayName);
+        this.setElementText('es-id-navbar-user-display-name', displayName);
         this.setElementText('navbar-user-info-name', user?.name ?? null);
         this.setElementText('navbar-user-info-firstname', user?.firstname ?? null);
         this.setElementText('navbar-user-info-email', user?.email ?? null);
-        this.setElementText('navbar-user-info-eppn', user?.eppn ?? null);
-        this.setElementText('navbar-security-service-name', currentUser.securityServiceName ?? null);
+        this.setElementText('es-id-navbar-security-service-name', currentUser.securityServiceName ?? null);
         this.updateUserAvatar(user);
-        this.renderSuUsers(currentUser.suUsers || [], currentUser.user || null, currentUser.authUser || null);
-        this.renderUserSignatures(currentUser.userImagesIds || []);
-        this.renderKeystore(currentUser.keystoreFileName ?? null);
+        this.applyUserFragments(currentUser);
         document.dispatchEvent(new CustomEvent('uiMeLoaded', {detail: currentUser}));
     }
 
@@ -353,9 +280,8 @@ export class GlobalUi {
         if (counters == null) {
             return;
         }
-        sessionStorage.setItem('uiCounters', JSON.stringify(counters));
-        this.setElementText('navbar-badge-to-sign', counters.nbToSign);
-        this.setElementVisibility('footer-certificat-problem', counters.certificatProblem === true);
+        this.setElementText('es-id-navbar-badge-to-sign', counters.nbToSign);
+        this.setElementVisibility('es-id-footer-certificat-problem', counters.certificatProblem === true);
         document.dispatchEvent(new CustomEvent('uiCountersLoaded', {detail: counters}));
     }
 
@@ -363,7 +289,6 @@ export class GlobalUi {
         if (config == null) {
             return;
         }
-        sessionStorage.setItem('uiConfig', JSON.stringify(config));
         if (config.globalProperties != null) {
             this.globalProperties = config.globalProperties;
             sessionStorage.setItem('globalProperties', JSON.stringify(config.globalProperties));
@@ -380,16 +305,16 @@ export class GlobalUi {
         if (config.maxInactiveInterval != null) {
             this.maxInactiveInterval = config.maxInactiveInterval;
         }
-        this.setElementText('footer-version-app', config.versionApp ?? null);
+        this.setElementText('es-id-footer-version-app', config.versionApp ?? null);
         if (config.profile != null) {
-            this.setElementText('footer-profile', ' - ' + config.profile);
+            this.setElementText('es-id-footer-profile', '(' + config.profile + ')');
         }
         if (config.maxInactiveInterval != null) {
             this.setElementText('timeout-modal-minutes', Math.floor(config.maxInactiveInterval / 60));
         }
-        const newVersionLink = document.getElementById('footer-new-version-link');
+        const newVersionLink = document.getElementById('es-id-footer-new-version-link');
         if (newVersionLink != null && config.globalProperties?.newVersion != null) {
-            newVersionLink.textContent = 'Nouvelle version diponible : ' + config.globalProperties.newVersion;
+            newVersionLink.textContent = 'Nouvelle version disponible : ' + config.globalProperties.newVersion;
             newVersionLink.setAttribute('href', 'https://github.com/EsupPortail/esup-signature/releases/tag/' + config.globalProperties.newVersion);
         }
         document.dispatchEvent(new CustomEvent('uiConfigLoaded', {detail: config}));
@@ -399,20 +324,26 @@ export class GlobalUi {
         if (status == null) {
             return;
         }
-        sessionStorage.setItem('adminUiStatus', JSON.stringify(status));
         const isAlert = status.dssStatus == null || status.dssStatus === true;
-        this.setElementText('admin-side-nb-sessions', status.nbSessions);
-        this.setElementText('admin-index-nb-sessions', status.nbSessions);
-        this.toggleStatusClasses(document.getElementById('admin-side-dss-icon'), isAlert);
-        this.toggleStatusClasses(document.getElementById('admin-side-dss-label'), isAlert, 'text-success', 'text-danger');
-        this.toggleStatusClasses(document.getElementById('admin-index-dss-icon'), isAlert);
-        this.toggleStatusClasses(document.getElementById('admin-index-dss-label'), isAlert, 'text-success', 'text-danger');
+        this.setElementText('es-id-admin-side-nb-sessions', status.nbSessions);
+        this.setElementText('es-id-admin-index-nb-sessions', status.nbSessions);
+        this.toggleStatusClasses(document.getElementById('es-id-admin-side-dss-icon'), isAlert);
+        this.toggleStatusClasses(document.getElementById('es-id-admin-side-dss-label'), isAlert, 'text-success', 'text-danger');
+        document.getElementById('es-id-admin-index-dss-icon')?.classList.toggle('es-form-dirty-indicator', isAlert);
         const hasCertificatProblem = counters?.certificatProblem === true;
-        this.setElementVisibility('navbar-admin-dss-alert', isAlert || hasCertificatProblem, 'd-none');
+        document.getElementById('es-id-link-admin-space')?.classList.toggle('es-form-dirty-indicator', isAlert || hasCertificatProblem);
         document.dispatchEvent(new CustomEvent('adminUiStatusLoaded', {detail: status}));
     }
 
     initListeners() {
+        document.addEventListener('es:user-settings-saved', () => this.refreshUiFetchData());
+        document.addEventListener('es:user-settings-loaded', event => {
+            if (document.documentElement.dataset.globalUiReady !== 'true') return;
+            this.checkSelectUser(event.detail.root);
+            this.checkSlimSelect(event.detail.root);
+            this.enableTagColorPickers(event.detail.root);
+            this.initTooltips();
+        });
         let applicationEmail = this.applicationEmail;
         window.onerror = (msg, url, lineNo, columnNo, error) => {
             let clientSideError = {
@@ -428,21 +359,11 @@ export class GlobalUi {
                 applicationEmail + "\n" +
                 "Détails : " +
                 "\n #url :" + url +
-                "\n #error : " + error +
+                "\n #es-id-error : " + error +
                 "\n #ligne : " + lineNo +
                 "\n #colonne : " + columnNo);
             return false;
         };
-
-        document.addEventListener('keydown', function (e) {
-            if (e.key === 'Tab') {
-                const active = document.activeElement;
-                if (active === document.body) {
-                    e.preventDefault();
-                    document.querySelector('#link-accueil')?.focus();
-                }
-            }
-        }, { once: true });
 
         document.addEventListener('show.bs.modal', function (e) {
             const modal = e.target;
@@ -452,17 +373,9 @@ export class GlobalUi {
         document.addEventListener('shown.bs.modal', function (e) {
             const modal = e.target;
             GlobalUi.focusModalContent(modal);
-            function escHandler(event) {
-                if (event.key === 'Escape' || event.key === 'Esc') {
-                    const instance = bootstrap.Modal.getOrCreateInstance(modal);
-                    instance.hide();
-                }
-            }
-            modal._escHandler = escHandler;
-            document.addEventListener('keydown', escHandler);
         });
 
-        document.querySelector('#shortcuts')
+        document.querySelector('#es-id-shortcuts')
             ?.querySelectorAll('a[role="button"]')
             .forEach(el => {
                 el.addEventListener('keydown', e => {
@@ -476,10 +389,6 @@ export class GlobalUi {
 
         document.addEventListener('hidden.bs.modal', function (e) {
             const modal = e.target;
-            if (modal._escHandler) {
-                document.removeEventListener('keydown', modal._escHandler);
-                delete modal._escHandler;
-            }
             const returnFocusElement = modal._returnFocusElement;
             delete modal._returnFocusElement;
             if (GlobalUi.isFocusableElementVisible(returnFocusElement) && !returnFocusElement.disabled) {
@@ -487,42 +396,42 @@ export class GlobalUi {
             }
         });
 
-        $(document).on("refreshClickableTd", e => this.refreshClickableTd());
-        this.markAsReadButtons.each((index, e) => this.listenMarkAsReadButton(e));
-        this.markHelpAsReadButtons.each((index, e) => this.listenHelpMarkAsReadButton(e));
-        $('#sidebarCollapse').unbind('click').on('click', e => this.toggleSideBarAction());
+        document.addEventListener("refreshClickableTd", e => this.refreshClickableTd());
+        this.markAsReadButtons.forEach(e => this.listenMarkAsReadButton(e));
+        this.markHelpAsReadButtons.forEach(e => this.listenHelpMarkAsReadButton(e));
+        document.getElementById('sidebarCollapse')?.addEventListener('click', e => this.toggleSideBarAction());
 
-        $("#closeUserInfo").on('click', function() {
-            $("#user-toggle").click();
+        document.getElementById("closeUserInfo")?.addEventListener('click', function() {
+            document.getElementById("es-id-user-toggle")?.click();
         });
-        this.clickableRow.off('click').on('click', function(e) {
-            if ($(e.target).closest('.no-row-navigation, .participant-step-select, .participant-step-select-ui, .ss-main, .ss-content').length > 0) {
+        this.clickableRow.forEach(row => row.addEventListener('click', function(e) {
+            if (e.target.closest('.no-row-navigation, .es-participant-step-select, .es-participant-step-select-ui, .ss-main, .ss-content')) {
                 return;
             }
-            let url = $(this).closest('tr').attr('data-href');
+            let url = this.closest('tr')?.getAttribute('data-href');
             if (e.ctrlKey || e.metaKey) {
                 window.open(url, '_blank');
             } else {
                 window.location = url;
             }
-        });
+        }));
         this.refreshClickableTd();
-        this.inputFiles.on('change', e => this.changeFileInputName(e));
-        let delay = 0;
+        this.inputFiles.forEach(input => input.addEventListener('change', e => this.changeFileInputName(e)));
         let offset = 300;
 
         document.addEventListener('invalid', function(e){
-            $(e.target).addClass("invalid");
-            $('html, body').animate({scrollTop: $($(".invalid")[0]).offset().top - offset }, delay);
+            e.target.classList.add("invalid");
+            const firstInvalid = document.querySelector(".invalid");
+            window.scrollTo({top: firstInvalid.getBoundingClientRect().top + window.scrollY - offset, behavior: "instant"});
         }, true);
 
-        $(document).click(e => this.hideMenus(e));
+        document.addEventListener('click', e => this.hideMenus(e));
 
-        $('#returnButton').click(function () {
+        document.getElementById('returnButton')?.addEventListener('click', function () {
             window.history.back();
         });
 
-        $(window).on("resize", (e) => {
+        window.addEventListener("resize", (e) => {
             const w = window.innerWidth;
             const h = window.innerHeight;
             const deltaW = w - self.lastWidth;
@@ -535,147 +444,67 @@ export class GlobalUi {
             self.lastHeight = h;
         });
 
-        $(document).ready(e => this.onDocumentLoad());
+        const onReady = () => {
+            this.onDocumentLoad();
+            initRgaaPages();
+        };
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', onReady, {once: true});
+        } else {
+            queueMicrotask(onReady);
+        }
         let self = this;
-        let newSelfSign =$("#new-self-sign");
-        newSelfSign.on('keydown', function(e) {
-            if (e.key === 'Enter' || e.key === ' ') {
-                e.target.click();
-            }
+        document.addEventListener('htmx:config:request', event => {
+            const ctx = event.detail.ctx;
+            if (!ctx.sourceElement.dataset.esWizardStart || (ctx.sourceElement === ctx.target && ctx.target.esWizard)) return;
+            // The URL/target is declared by the triggering button; this hook only creates its controller.
+            new WizUi(ctx.sourceElement.dataset.esWorkflowId || '', ctx.target, this.csrf, this.maxSize);
         });
-        newSelfSign.on('click', function(e) {
-            let wizUi = new WizUi("", $("#wiz-self-sign-div"), self.csrf, self.maxSize);
-            wizUi.selfSignStart();
-        });
-
-        let newFastSign = $("#new-fast-sign")
-        newFastSign.on('keydown', function(e) {
-            if (e.key === 'Enter' || e.key === ' ') {
-                e.target.click();
-            }
-        });
-        newFastSign.on('click', function(e) {
-            let wizUi = new WizUi("", $("#wiz-fast-sign-div"), self.csrf, self.maxSize);
-            wizUi.fastStartSign();
-        });
-
-        let startWizardCustomButton = $("#start-wizard-custom-button");
-        startWizardCustomButton.on('keydown', function(e) {
-            if (e.key === 'Enter' || e.key === ' ') {
-                e.target.click();
-            }
-        });
-        startWizardCustomButton.on('click', function(e) {
-            let wizUi = new WizUi("", $("#wiz-custom-sign-div"), self.csrf, self.maxSize);
-            wizUi.workflowSignStart();
-        });
-
-        $(".start-wizard-buttons").each(function(){
-            $(this).on('keydown', function(e) {
+        document.querySelectorAll('#es-id-new-self-sign, #es-id-new-fast-sign, #es-id-start-wizard-custom-button, .start-wizard-buttons, .start-form-button, .start-wizard-workflow-button').forEach(button => {
+            button.addEventListener('keydown', e => {
                 if (e.key === 'Enter' || e.key === ' ') {
                     e.target.click();
                 }
             });
-            $(this).on('click', function(e) {
-                let wizUi = new WizUi("", $("#wiz-div"), self.csrf, self.maxSize);
-                wizUi.wizardWorkflowStart();
-            });
         });
-
-        let startFormButton = $(".start-form-button");
-        startFormButton.on('keydown', function(e) {
-            if (e.key === 'Enter' || e.key === ' ') {
-                e.target.click();
-            }
-        });
-        startFormButton.on('click', function() {
-            let wizUi = new WizUi("", $("#wiz-start-form-div"), self.csrf, self.maxSize);
-            wizUi.wizardFormStart($(this).attr("data-es-form-id"));
-        });
-
-        $(".start-wizard-workflow-button").each(function() {
-            let menuToggle = $(this).children('button').first();
-            menuToggle.on("click", function(e) {
+        document.querySelectorAll('.start-wizard-workflow-button').forEach(button => {
+            button.querySelector(':scope > button')?.addEventListener('click', e => {
                 e.stopPropagation();
                 e.preventDefault();
             });
-            $(this).on('keydown', function(e) {
-                if (e.key === 'Enter' || e.key === ' ') {
-                    e.target.click();
+        });
+        document.querySelectorAll('.toggle-mini-menu').forEach(button => {
+            button.addEventListener('click', e => e.stopPropagation());
+        });
+        document.querySelectorAll('.prevent').forEach(button => {
+            button.addEventListener('click', e => {
+                e.preventDefault();
+                e.stopPropagation();
+            });
+        });
+        document.querySelectorAll('.workflow-delete-button').forEach(button => {
+            button.addEventListener('click', e => {
+                e.preventDefault();
+                e.stopPropagation();
+                const form = document.getElementById('deleteWorkflow_' + button.dataset.id);
+                if (form != null && form.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}))) {
+                    HTMLFormElement.prototype.submit.call(form);
                 }
             });
-            $(this).on('click', function(e) {
-                let wizUi = new WizUi($(this).attr('data-es-workflow-id'), $("#wiz-workflow-sign-div"), self.csrf, self.maxSize);
-                wizUi.workflowSignStart();
+        });
+        document.querySelectorAll('.workflow-update-button').forEach(button => {
+            button.addEventListener('click', e => {
+                e.preventDefault();
+                e.stopPropagation();
+                location.href = '/user/workflows/' + button.dataset.id;
             });
         });
-
-        $('.toggle-mini-menu').each(function(e) {
-            $(this).on('click', function(e) {
-                e.stopPropagation();
-            })
-        });
-
-        $('.prevent').each(function(e) {
-            $(this).on('click', function(e) {
-                e.preventDefault();
-                e.stopPropagation();
-            })
-        });
-
-        $('.workflow-delete-button').each(function(e) {
-            $(this).on('click', function(e) {
-                e.preventDefault();
-                e.stopPropagation();
-                $('#deleteWorkflow_' + this.getAttribute('data-id')).submit();
-            })
-        });
-
-        $('.workflow-update-button').each(function(e) {
-            $(this).on('click', function(e) {
-                e.preventDefault();
-                e.stopPropagation();
-                location.href = "/user/workflows/" + this.getAttribute('data-id');
-            })
-        });
-
-        $("#user-toggle").on("click", function (e){
-            e.stopPropagation();
-        });
+        document.getElementById('es-id-user-toggle')?.addEventListener('click', e => e.stopPropagation());
         this.bindKeyboardKeys();
     }
 
     initTooltips() {
-        const tooltipItems = ".rounded-circle[title]:not([data-ui-tooltip='false']), .btn[title]:not([data-ui-tooltip='false']), #new-scroll[title]:not([data-ui-tooltip='false']), [data-ui-tooltip='true'][title]";
-        const tooltipOptions = {
-            items: tooltipItems,
-            disabled: false,
-            show: { effect: "fade", duration: 500 },
-            hide: { effect: "fade", duration: 100 }
-        };
-
-        const documentElement = $(document);
-        if (documentElement.data("ui-tooltip")) {
-            documentElement.tooltip("option", tooltipOptions);
-            return;
-        }
-        documentElement.tooltip(tooltipOptions);
-    }
-
-    initBootBox() {
-        bootbox.setDefaults({
-            locale: "fr",
-            show: true,
-                backdrop: true,
-            closeButton: true,
-            animate: true,
-            className: "my-modal"
-        });
-        bootbox.addLocale("fr", {
-            OK : 'Fermer',
-            CANCEL : 'Annuler',
-            CONFIRM : 'Confirmer'
-        });
+        initTooltips();
     }
 
     checkBrowser() {
@@ -703,9 +532,6 @@ export class GlobalUi {
             os = 'iOS';
         } else if (windowsPlatforms.indexOf(platform) !== -1) {
             os = 'Windows';
-            document.styleSheets[document.styleSheets.length - 1].addRule("html", `scrollbar-width: thin;`);
-            document.styleSheets[document.styleSheets.length - 1].addRule(".scrollbar-lite scrollbar-style", `scrollbar-width: thin;`);
-            document.styleSheets[document.styleSheets.length - 1].addRule(".table-fix-head", `scrollbar-width: thin;`);
         } else if (/Android/.test(userAgent)) {
             os = 'Android';
         } else if (/Linux/.test(platform)) {
@@ -724,43 +550,61 @@ export class GlobalUi {
 
     listenHelpMarkAsReadButton(btn) {
         console.debug("debug - " + "listen to" + btn);
-        $(btn).on('click', e => this.markHelpAsRead(e));
+        btn.addEventListener('click', e => this.markHelpAsRead(e));
     }
 
-    markHelpAsRead(e) {
+    async markHelpAsRead(e) {
         let id = e.target.id.split('_')[1];
         console.info("mark help as read message " + id);
-        $.get("/user/users/mark-help-as-read/" + id);
+        try {
+            const response = await fetch('/user/users/mark-help-as-read/' + id, {
+                method: 'POST',
+                headers: {
+                    [document.querySelector('meta[name="_csrf_header"]').content]: document.querySelector('meta[name="_csrf"]').content,
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        } catch (error) {
+            console.debug('Unable to mark message as read', error);
+        }
     }
 
     listenMarkAsReadButton(btn) {
         console.debug("debug - " + "listen to" + btn);
-        $(btn).on('click', e => this.markAsRead(e));
+        btn.addEventListener('click', e => this.markAsRead(e));
     }
 
-    markAsRead(e) {
-        let id = e.target.id.split('_')[1];
+    async markAsRead(e) {
+        let id = e.currentTarget.id.split('_')[1];
         console.info("mark as read message " + id);
-        $.get("/user/users/mark-as-read/" + id);
+        try {
+            const response = await fetch('/user/users/mark-as-read/' + id, {
+                method: 'POST',
+                headers: {
+                    [document.querySelector('meta[name="_csrf_header"]').content]: document.querySelector('meta[name="_csrf"]').content,
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        } catch (error) {
+            console.debug('Unable to mark message as read', error);
+        }
     }
 
     hideMenus(event) {
-        $("#mega-result").modal('hide');
-        $("#second-tools").collapse('hide');
-        var clickover = $(event.target);
-        $("div[id^='menu-']").each(function() {
-            var _opened = $(this).hasClass("collapse show");
-            if (_opened === true && !clickover.hasClass("toggle-mini-menu")) {
-                let id = $(this).attr('id').split('-')[1];
-                $("#menu-toggle_" + id).click();
+        document.querySelectorAll("div[id^='menu-']").forEach(menu => {
+            if (menu.classList.contains('collapse') && menu.classList.contains('show')
+                && !event.target.classList.contains('toggle-mini-menu')) {
+                const id = menu.id.split('-')[1];
+                document.getElementById('menu-toggle_' + id)?.click();
             }
         });
-        var container = document.getElementsByClassName('user-infos')[0];
-        var _opened = $("#user-infos").hasClass("collapse show");
-        if (_opened === true && container !== event.target && !container.contains(event.target)) {
-            $("#user-infos").collapse('hide');
+        const container = document.getElementById('es-id-user-infos');
+        if (container?.classList.contains('collapse') && container.classList.contains('show')
+            && !container.contains(event.target)) {
+            bootstrap.Collapse.getOrCreateInstance(container, {toggle: false}).hide();
         }
-
     }
 
     resetMode() {
@@ -807,15 +651,20 @@ export class GlobalUi {
 
     disableSideBarButton() {
         console.debug("debug - " + "disable side button");
-        $("#sidebarCollapse").attr("disabled", true).addClass('d-none');
-        $('#returnButton').removeClass('d-none');
+        const button = document.getElementById('sidebarCollapse');
+        if (button != null) {
+            button.disabled = true;
+            button.classList.add('d-none');
+        }
+        document.getElementById('returnButton')?.classList.remove('d-none');
     }
 
     changeFileInputName(e) {
         let inputFile = e.target;
         let fileName = inputFile.files[0].name;
-        let label = $('label[for='+  inputFile.id  +']');
-        label[0].innerHTML = fileName;
+        for (const label of inputFile.labels) {
+            label.textContent = fileName;
+        }
         console.info("change name to " + fileName);
     }
 
@@ -825,6 +674,104 @@ export class GlobalUi {
             localStorage.setItem('sideBarStatus', 'on');
             this.sideBarStatus = localStorage.getItem('sideBarStatus');
         }
+    }
+
+    initSignButtons() {
+        const expandLabel = document.querySelector('meta[name="esup-sign-buttons-expand-label"]')?.content;
+        const collapseLabel = document.querySelector('meta[name="esup-sign-buttons-collapse-label"]')?.content;
+        if (expandLabel == null || collapseLabel == null) {
+            return;
+        }
+
+        const expanded = localStorage.getItem('signButtonsExpanded') === 'true';
+        document.querySelectorAll('.es-sign-buttons').forEach((signButtons, index) => {
+            if (signButtons.dataset.alwaysExpanded === 'true') return;
+            if (signButtons.querySelector('.es-sign-buttons-toggle') != null) {
+                return;
+            }
+
+            if (!signButtons.id) {
+                signButtons.id = `es-id-sign-buttons-${index + 1}`;
+            }
+
+            signButtons.querySelectorAll('.btn').forEach(action => {
+                const label = action.getAttribute('aria-label') ?? action.getAttribute('title');
+                if (label == null || label.trim() === '') {
+                    return;
+                }
+                action.dataset.esSignButtonTitle = action.getAttribute('title') ?? '';
+                action.dataset.esSignButtonTooltip = action.getAttribute('data-ui-tooltip') ?? '';
+                if (!action.hasAttribute('aria-label')) {
+                    action.setAttribute('aria-label', label);
+                }
+                if (action.querySelector('.es-sign-button-label') == null) {
+                    const actionLabel = document.createElement('span');
+                    actionLabel.className = 'es-sign-button-label';
+                    actionLabel.textContent = label;
+                    action.append(actionLabel);
+                }
+            });
+
+            const toggleButton = document.createElement('button');
+            toggleButton.type = 'button';
+            toggleButton.className = 'es-sign-buttons-toggle btn es-btn-transparent text-dark';
+            toggleButton.dataset.expandLabel = expandLabel;
+            toggleButton.dataset.collapseLabel = collapseLabel;
+            toggleButton.setAttribute('aria-controls', signButtons.id);
+            const toggleIcon = document.createElement('i');
+            toggleIcon.className = 'fi fi-rr-angle-small-left';
+            toggleIcon.setAttribute('aria-hidden', 'true');
+            const toggleLabel = document.createElement('span');
+            toggleLabel.className = 'es-sign-button-label';
+            toggleButton.append(toggleIcon, toggleLabel);
+
+            const firstChild = signButtons.firstElementChild;
+            if (firstChild?.matches('ul')) {
+                const listItem = document.createElement('li');
+                listItem.append(toggleButton);
+                firstChild.prepend(listItem);
+            } else if (firstChild?.matches('.d-flex.flex-column')) {
+                firstChild.prepend(toggleButton);
+            } else {
+                signButtons.prepend(toggleButton);
+            }
+
+            const applyState = isExpanded => {
+                const toggleLabel = isExpanded ? collapseLabel : expandLabel;
+                const icon = toggleButton.querySelector('i');
+                signButtons.classList.toggle('es-sign-buttons-expanded', isExpanded);
+                toggleButton.setAttribute('aria-expanded', String(isExpanded));
+                toggleButton.setAttribute('aria-label', toggleLabel);
+                toggleButton.querySelector('.es-sign-button-label').textContent = toggleLabel;
+                icon.classList.toggle('fi-rr-angle-small-left', !isExpanded);
+                icon.classList.toggle('fi-rr-angle-small-right', isExpanded);
+
+                signButtons.querySelectorAll('.btn').forEach(action => {
+                    if (isExpanded) {
+                        action.removeAttribute('title');
+                        action.setAttribute('data-ui-tooltip', 'false');
+                    } else {
+                        const title = action === toggleButton ? expandLabel : action.dataset.esSignButtonTitle;
+                        const tooltipSetting = action.dataset.esSignButtonTooltip;
+                        if (title) {
+                            action.setAttribute('title', title);
+                        }
+                        if (tooltipSetting) {
+                            action.setAttribute('data-ui-tooltip', tooltipSetting);
+                        } else {
+                            action.removeAttribute('data-ui-tooltip');
+                        }
+                    }
+                });
+            };
+
+            applyState(expanded);
+            toggleButton.addEventListener('click', () => {
+                const isExpanded = !signButtons.classList.contains('es-sign-buttons-expanded');
+                localStorage.setItem('signButtonsExpanded', String(isExpanded));
+                applyState(isExpanded);
+            });
+        });
     }
 
     toggleSideBarAction() {
@@ -840,104 +787,54 @@ export class GlobalUi {
         }
     }
 
-    initSignButtons() {
-        const signButtons = document.getElementById('signButtons');
-        const toggleButton = signButtons?.querySelector('.es-sign-buttons-toggle');
-        if (signButtons == null || toggleButton == null) {
-            return;
-        }
-
-        const applyState = expanded => {
-            const label = expanded ? toggleButton.dataset.collapseLabel : toggleButton.dataset.expandLabel;
-            const icon = toggleButton.querySelector('i');
-            signButtons.classList.toggle('es-sign-buttons-expanded', expanded);
-            toggleButton.setAttribute('aria-expanded', String(expanded));
-            toggleButton.setAttribute('aria-label', label);
-            toggleButton.querySelector('.es-sign-button-label').textContent = label;
-            icon.classList.toggle('fi-rr-angle-small-left', !expanded);
-            icon.classList.toggle('fi-rr-angle-small-right', expanded);
-
-            signButtons.querySelectorAll('.btn').forEach(action => {
-                if (expanded) {
-                    const title = action.getAttribute('title');
-                    if (title != null) {
-                        action.dataset.signButtonsTitle = title;
-                    }
-                    action.removeAttribute('title');
-                    action.setAttribute('data-ui-tooltip', 'false');
-                    return;
-                }
-
-                action.removeAttribute('data-ui-tooltip');
-                if (action === toggleButton) {
-                    action.setAttribute('title', label);
-                    delete action.dataset.signButtonsTitle;
-                } else if (action.dataset.signButtonsTitle != null) {
-                    action.setAttribute('title', action.dataset.signButtonsTitle);
-                    delete action.dataset.signButtonsTitle;
-                }
-            });
-        };
-
-        applyState(localStorage.getItem('signButtonsExpanded') === 'true');
-        toggleButton.addEventListener('click', () => {
-            const expanded = !signButtons.classList.contains('es-sign-buttons-expanded');
-            localStorage.setItem('signButtonsExpanded', String(expanded));
-            applyState(expanded);
-        });
-    }
-
-    checkSelectUser() {
+    checkSelectUser(root = document) {
         let csrf = this.csrf;
-        $("select").each(function () {
-            if($(this).hasClass("auto-select-users")) {
-                let selectId = $(this).attr('id');
+        root.querySelectorAll("select").forEach(element => {
+            if (element.slimSelect || element.slim) return;
+            if(element.classList.contains("auto-select-users")) {
+                let selectId = element.getAttribute('id');
                 console.info("auto enable select-user for : " + selectId);
                 let limit = null;
-                if ($(this).attr("maxLength") != null) {
-                    limit = parseInt($(this).attr("maxLength"));
+                if (element.getAttribute("maxLength") != null) {
+                    limit = parseInt(element.getAttribute("maxLength"));
                 }
-                new SelectUser(selectId, limit, $(this).attr('data-signrequest-id'), csrf);
+                new SelectUser(selectId, limit, element.getAttribute('data-signrequest-id'), csrf);
             }
         });
     }
 
-    checkSlimSelect() {
-        let self = this;
-        $("select[class='slim-select']").each(function () {
-            let selectName = $(this).attr('id');
+    checkSlimSelect(root = document) {
+        root.querySelectorAll('select[data-field="otp-methods"]').forEach(initOtpMethods);
+        root.querySelectorAll("select[class='es-slim-select']").forEach(element => {
+            if (element.slimSelect || element.slim) return;
+            let selectName = element.getAttribute('id');
             console.info("auto enable slim-select for : " + selectName);
-            new SlimSelect({
+            createSlimSelect({
                 select: '#' + selectName,
             });
-            self.slimSelectHack($(this))
         })
 
-        $(".intl-phone").each(function() {
-            intlTelInput(this, {
-                validationNumberTypes: "FIXED_LINE_OR_MOBILE",
+        root.querySelectorAll(".intl-phone").forEach(element => {
+            intlTelInput(element, {
+                allowedNumberTypes: ["FIXED_LINE", "MOBILE"],
                 strictMode: true,
                 separateDialCode: false,
-                nationalMode: true,
+                numberDisplayFormat: "NATIONAL",
                 countryOrder: ["fr"],
-                initialCountry: "auto",
-                geoIpLookup: callback => {
-                    callback(navigator.language.split('-')[0]);
-                },
+                initialCountry: "fr",
                 customPlaceholder: (selectedCountryPlaceholder, selectedCountryData) => "Saisir un numéro",
-                searchPlaceholder: "Rechercher",
+                uiTranslations: {searchPlaceholder: "Rechercher"},
             });
         });
 
-        $(".slim-select-filter").each(function () {
-            let selectName = $(this).attr('id');
+        root.querySelectorAll(".es-slim-select-filter").forEach(element => {
+            let selectName = element.getAttribute('id');
             console.info("auto enable slim-select-filter for : " + selectName);
-            let select = $("#" + selectName);
-            new SlimSelect({
+            const select = element;
+            createSlimSelect({
                 select: '#' + selectName,
                 settings: {
-                    hideSelectedOption: false,
-                    placeholderText: $(this).attr('data-placeholder'),
+                    placeholderText: element.getAttribute('data-placeholder'),
                     closeOnSelect: true,
                 },
                 events: {
@@ -946,31 +843,26 @@ export class GlobalUi {
                     }
                 }
             });
-            select.removeClass("spinner-border");
-            self.slimSelectHack($(this))
+            select.classList.remove("spinner-border");
         })
 
-        $(".slim-select-filter-search").each(function () {
-            let selectName = $(this).attr('id');
-            let url = $(this).attr('es-search-url');
-            let placeholderText = $(this).attr('es-search-text');
+        root.querySelectorAll(".slim-select-filter-search").forEach(element => {
+            let selectName = element.getAttribute('id');
+            let url = element.getAttribute('es-search-url');
+            let placeholderText = element.getAttribute('es-search-text');
             let addable = null;
-            if($(this).attr('es-search-addable') === "true") {
+            if(element.getAttribute('es-search-addable') === "true") {
                 addable = function (value) {
                     return value
                 };
             }
             console.info("auto enable slim-select-filter-search for : " + selectName);
-            let select = $("#" + selectName);
-            new SlimSelect({
+            const select = element;
+            createSlimSelect({
                 select: '#' + selectName,
                 settings: {
                     placeholderText: placeholderText,
-                    searchText: 'Aucun résultat',
-                    searchingText: 'Recherche en cours',
-                    searchPlaceholder: 'Rechercher',
                     searchHighlight: false,
-                    hideSelectedOption: true,
                     closeOnSelect: true,
                     maxValuesShown: 40,
                 },
@@ -979,52 +871,56 @@ export class GlobalUi {
                     searchFilter: (option, search) => {
                         return true;
                     },
-                    search: (search, currentData) => {
-                        return new Promise((resolve, reject) => {
-                            if (search.length < 3) {
-                                return reject('Merci de saisir au moins 3 caractères');
-                            } else {
-                                fetch(url + '?searchString=' + search, {
-                                    method: 'get',
-                                })
-                                .then((response) => {
-                                    return response.json()
-                                })
-                                .then((json) => {$
-                                    console.log(json);
-                                    let data = []
-                                    for (let i = 0; i < json.length; i++) {
-                                        data.push({
-                                            text: json[i],
-                                            value: json[i]
-                                        });
-                                    }
-                                    if (data.length > 0) {
-                                        return resolve(data);
-                                    } else {
-                                        return reject("Pas de résultat");
-                                    }
-                                })
-                                .catch(function () {
-                                    return reject("Recherche en cours");
-                                });
-                            }
-                        });
+                    search: async (search, selected, catalog) => {
+                        if (search === '') {
+                            return catalog;
+                        }
+                        if (search.length < 3) {
+                            throw globalThis.esupMessage('selectUser.minimumSearch');
+                        }
+                        let json;
+                        try {
+                            const params = new URLSearchParams({searchString: search});
+                            const response = await fetch(url + '?' + params, {
+                                headers: {Accept: 'application/json'}
+                            });
+                            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                            json = await response.json();
+                        } catch (error) {
+                            throw globalThis.esupMessage('selectUser.searching');
+                        }
+                        const data = json.map(value => ({text: value, value}));
+                        if (data.length === 0) throw globalThis.esupMessage('common.search.noResult');
+                        return data;
                     }
                 }
             });
-            $(".ss-search > input").on("click" , function (e) {
-                e.stopPropagation();
+            element.slim.render.content.main.querySelectorAll('.ss-search > input').forEach(input => {
+                input.addEventListener('click', e => e.stopPropagation());
             });
-            select.removeClass("spinner-border");
-            self.slimSelectHack($(this));
+            select.classList.remove("spinner-border");
         })
 
-        $(".slim-select-simple").each(function () {
-            let selectName = $(this).attr('id');
+        root.querySelectorAll("select.es-slim-select-tags").forEach(element => {
+            if (element.slimSelect || element.slim) return;
+            const slim = initSelectTags(element);
+            for (const control of [element, slim.render.main.main]) {
+                for (const type of ['click', 'mousedown', 'mouseup', 'keydown']) {
+                    control.addEventListener(type, event => event.stopPropagation());
+                }
+            }
+        });
+
+        root.querySelectorAll("select.es-slim-select-simple").forEach(element => {
+            if (element.slimSelect || element.slim) return;
+            let selectName = element.getAttribute('id');
             console.info("auto enable slim-select-simple for : " + selectName);
-            let allowDeselect = Boolean($(this).attr('data-allow-deselect'));
+            let allowDeselect = Boolean(element.getAttribute('data-allow-deselect'));
             const selectElement = document.getElementById(selectName);
+            if (element.classList.contains('es-sign-level-select')) {
+                initSignLevelSelect(element);
+                return;
+            }
             const optionData = selectElement != null ? Array.from(selectElement.options).map(option => ({
                 text: option.text,
                 value: option.value,
@@ -1033,93 +929,38 @@ export class GlobalUi {
                 disabled: option.disabled || false,
                 placeholder: option.dataset.placeholder === 'true'
             })) : [];
-            const slim = new SlimSelect({
+            createSlimSelect({
                 select: '#' + selectName,
                 data: optionData.some(option => option.html !== option.text) ? optionData : undefined,
                 settings: {
                     showSearch: false,
                     searchHighlight: false,
-                    hideSelectedOption: false,
                     allowDeselect: allowDeselect.valueOf(),
-                    placeholderText: $(this).attr('data-placeholder'),
+                    placeholderText: element.getAttribute('data-placeholder'),
                     closeOnSelect: true,
                 },
-                ajax: function (search, callback) {
-                    callback(false)
+            });
+            for (const control of [element, element.slim.render.main.main]) {
+                for (const type of ['click', 'mousedown', 'mouseup', 'keydown']) {
+                    control.addEventListener(type, e => e.stopPropagation());
                 }
-            });
-            self.slimSelectHack($(this));
-            const slimContainer = $('#' + selectName).next('.ss-main');
-            $('#' + selectName).add(slimContainer).on('click mousedown mouseup keydown', function (e) {
-                e.stopPropagation();
-            });
+            }
         });
     }
 
-    slimSelectHack(slim) {
-        slim.css("display", "block");
-        slim.css("position", "absolute");
-        slim.css("height", 38);
-        slim.css("opacity", 0);
-        slim.css("z-index", -1);
-    }
-
-    enableSummerNote() {
-        $('.summer-note').each(function() {
-            console.info("auto enable summer note for " + $(this).attr('id'));
-            let summernote = $(this).summernote({
-                tabsize: 2,
-                height: 250,
-                toolbar: [
-                    ['style', ['style']],
-                    ['font', ['bold', 'underline', 'clear']],
-                    ['color', ['color']],
-                    ['para', ['ul', 'ol', 'paragraph']],
-                    ['table', ['table']],
-                    ['insert', ['link', 'picture', 'video']],
-                    ['view', ['fullscreen', 'codeview', 'help']]
-                ]
-            });
-            $('form').on('submit',function(){
-                if (summernote.summernote('isEmpty')) {
-                    summernote.val('');
-                }else if(summernote.val()==='<p><br></p>'){
-                    summernote.val('');
-                }
-            });
-            $('workflow').on('submit',function(){
-                if (summernote.summernote('isEmpty')) {
-                    summernote.val('');
-                }else if(summernote.val()==='<p><br></p>'){
-                    summernote.val('');
-                }
-            });
-        });
-    }
-
-    enableSpectrum() {
-        $(".tag-color").each(function () {
-            $(this).spectrum({
-                type: "flat",
-                showPalette: false,
-                showPaletteOnly: true,
-                togglePaletteOnly: true,
-                showInput: true,
-                showAlpha: false
-            });
-        });
+    enableTagColorPickers(root = document) {
+        root.querySelectorAll('.tag-color').forEach(initTagColorPicker);
     }
 
     async onDocumentLoad() {
         console.info("global on load");
-        // $.fn.modal.Constructor.prototype.enforceFocus = function () {};
         await this.refreshUiFetchData();
         this.checkSelectUser();
         this.checkSlimSelect();
-        this.enableSummerNote();
-        this.enableSpectrum();
+        this.enableTagColorPickers();
         this.adjustUi();
         this.sessionTimeout();
+        await initRichTextEditors();
         document.documentElement.dataset.globalUiReady = 'true';
         document.dispatchEvent(new CustomEvent('globalUiReady'));
     }
@@ -1190,32 +1031,36 @@ export class GlobalUi {
         this.sessionTimeoutTriggered = true;
         this.clearSessionTimeoutTimer();
         document.dispatchEvent(new CustomEvent('esup-session-timeout'));
-        $("#timeoutModal").modal("show");
+        const modal = document.getElementById('es-id-timeout-modal');
+        if (modal) bootstrap.Modal.getOrCreateInstance(modal).show();
         return true;
     }
 
-    triggerSessionTimeout(shouldBroadcast = true) {
+    async triggerSessionTimeout(shouldBroadcast = true) {
         if (!this.showSessionTimeoutModal()) {
             return;
         }
         if (shouldBroadcast) {
             window.localStorage.setItem(GlobalUi.sessionTimedOutAtStorageKey, String(Date.now()));
         }
-        void fetch('/ws-secure/timeout-logout', {
-            method: 'POST',
-            headers: this.getCsrfHeaders(),
-            credentials: 'same-origin'
-        }).catch((error) => {
+        try {
+            const response = await fetch('/ws-secure/timeout-logout', {
+                method: 'POST',
+                headers: this.getCsrfHeaders(),
+                credentials: 'same-origin'
+            });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        } catch (error) {
             console.debug('Unable to force local logout on session timeout', error);
-        });
+        }
     }
 
     sessionTimeout() {
         if (this.maxInactiveInterval == null || this.maxInactiveInterval <= 0) {
             return;
         }
-        const timeoutModal = $("#timeoutModal");
-        if (!timeoutModal.length) {
+        const timeoutModal = document.getElementById('es-id-timeout-modal');
+        if (timeoutModal == null) {
             return;
         }
 
@@ -1224,43 +1069,45 @@ export class GlobalUi {
         this.updateSharedSessionExpiration();
         this.scheduleSessionTimeoutFromSharedExpiration();
 
-        timeoutModal.off('hidden.bs.modal.esupSessionTimeout').on('hidden.bs.modal.esupSessionTimeout', () => {
+        this.sessionTimeoutAbortController?.abort();
+        this.sessionTimeoutAbortController = new AbortController();
+        timeoutModal.addEventListener('hidden.bs.modal', () => {
             window.location.href = '/logged-out';
-        });
+        }, {signal: this.sessionTimeoutAbortController.signal});
     }
 
     bindKeyboardKeys() {
-        $(window).bind('keydown', function(event) {
-            console.info('push ' + event.which + ' key');
+        window.addEventListener('keydown', function(event) {
+            console.info('push ' + event.key + ' key');
             if (event.ctrlKey || event.metaKey) {
-                switch (String.fromCharCode(event.which).toLowerCase()) {
+                switch (event.key.toLowerCase()) {
                     case 's':
                         event.preventDefault();
-                        let saveButton = $("#saveButton");
+                        let saveButton = document.getElementById("saveButton");
                         if(saveButton) {
                             saveButton.click();
                         }
                         break;
                 }
-                switch (event.which) {
-                    case 13:
+                switch (event.key) {
+                    case 'Enter':
                         event.preventDefault();
-                        let signLaunchButton = $("#signLaunchButton");
-                        if(signLaunchButton.length && $(".bootbox-alert").length === 0) {
+                        let signLaunchButton = document.getElementById("es-id-signature-panel-submit");
+                        if(signLaunchButton && !document.querySelector(".bootbox-alert")) {
                             signLaunchButton.click();
                         }
                         break;
                 }
             } else {
-                if(event.which === 13 && event.target.nodeName !== "TEXTAREA") {
-                    let saveCommentButton = $("#saveCommentButton");
-                    if(saveCommentButton.length && $("#postitComment").val() !== '') {
+                if(event.key === 'Enter' && event.target.nodeName !== "TEXTAREA") {
+                    let saveCommentButton = document.getElementById("es-id-save-comment-button");
+                    if(saveCommentButton && document.getElementById("es-id-postit-comment")?.value !== '') {
                         saveCommentButton.click();
                     }
                 }
-                if(event.which === 27) {
-                    let hideCommentButton = $("#hideCommentButton");
-                    if(hideCommentButton.length) {
+                if(event.key === 'Escape') {
+                    let hideCommentButton = document.getElementById("es-id-hide-comment-button");
+                    if(hideCommentButton) {
                         hideCommentButton.click();
                     }
                 }
@@ -1269,21 +1116,55 @@ export class GlobalUi {
     }
 
     refreshClickableTd() {
-        this.clickableTd = $(".clickable-td");
-        this.clickableTd.off('click').on('click', function(e) {
-            let test = $(".card.show").length > 0;
+        this.clickableTd = document.querySelectorAll(".es-clickable-td");
+        this.clickableTdController?.abort();
+        this.clickableTdController = new AbortController();
+        this.clickableTd.forEach(cell => cell.addEventListener('click', function(e) {
+            let test = document.querySelector(".card.show") != null;
 
             if (!test) {
-                if ($(e.target).closest('.no-row-navigation, .participant-step-select, .participant-step-select-ui, .ss-main, .ss-content').length > 0) {
+                if (e.target.closest('.no-row-navigation, .es-participant-step-select, .es-participant-step-select-ui, .ss-main, .ss-content')) {
                     return;
                 }
-                let url = $(this).closest('tr').attr('data-href');
+                let url = this.closest('tr')?.getAttribute('data-href');
                 if (e.ctrlKey || e.metaKey) {
                     window.open(url, '_blank');
                 } else {
                     window.location = url;
                 }
             }
-        });
+        }, {signal: this.clickableTdController.signal}));
     }
 }
+
+document.addEventListener('htmx:config:request', event => {
+    const ctx = event.detail.ctx;
+    if (ctx.sourceElement.id !== 'es-id-ui-fragments-cache') return;
+    ctx.globalUi = ctx.sourceElement.esGlobalUi;
+    ctx.uiRefresh = ctx.sourceElement.esUiRefresh;
+});
+document.addEventListener('htmx:after:swap', event => {
+    initRgaaPages();
+    const ctx = event.detail.ctx;
+    if (!ctx.globalUi || !ctx.response?.raw.ok || ctx.error) return;
+    if (ctx.uiApplied) return;
+    ctx.uiApplied = true;
+    try {
+        const source = ctx.target.querySelector('[data-ui-bootstrap]');
+        if (!source) throw new Error('Invalid UI fragment');
+        const uiData = JSON.parse(source.dataset.uiBootstrap);
+        if (uiData.currentUser != null) {
+            uiData.currentUser.fragments = Object.fromEntries(Array.from(source.querySelectorAll('template[data-ui-target]'),
+                template => [template.dataset.uiTarget, template.innerHTML]));
+        }
+        ctx.target.replaceChildren();
+        ctx.globalUi.applyUiData(uiData);
+    } catch (error) { ctx.error = error; }
+});
+document.addEventListener('htmx:finally:request', event => {
+    const ctx = event.detail.ctx;
+    if (ctx.uiRefresh) {
+        if (!ctx.response?.raw.ok || ctx.error) console.debug('Unable to refresh UI data', ctx.error);
+        ctx.uiRefresh();
+    }
+});

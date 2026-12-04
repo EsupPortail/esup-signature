@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<!--/*@thymesVar id="versionApp" type="java.lang.String"*/-->
+	<head th:fragment="head">
+        <th:block th:fragment="resources">
+		<meta charset="utf-8">
+        <meta name="htmx-config" content='{"includeIndicatorCSS":false,"history":false,"mode":"same-origin","noSwap":[204,304,"4xx","5xx"],"defaultSettleDelay":0}'>
+		<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+		<meta name="googlebot" content="noindex" />
+		<meta name="robots" content="noindex" />
+        <meta name="_csrf" th:content="${_csrf.token}">
+        <meta name="_csrf_header" th:content="${_csrf.headerName}">
+        <meta name="_csrf_parameter" th:content="${_csrf.parameterName}">
+		<meta name="esup-auth-user-eppn" th:content="${authUserEppn}">
+		<meta name="esup-application-email" th:content="${applicationEmail}">
+		<meta name="esup-max-upload-size" th:content="${globalProperties.maxUploadSize}">
+		<meta name="esup-max-inactive-interval" th:content="${maxInactiveInterval}">
+		<meta name="esup-enable-sms" th:content="${enableSms}">
+		<meta name="esup-sms-required" th:content="${smsRequired}">
+		<meta name="esup-sign-buttons-expand-label" th:content="#{signButtons.expand}">
+		<meta name="esup-sign-buttons-collapse-label" th:content="#{signButtons.collapse}">
+        <meta id="es-id-pdf-compatibility-messages"
+              th:data-browser-error="#{client.pdf.browserError}"
+              th:data-load-error="#{client.pdf.loadError}">
+        <script th:src="@{/js/customs/pdf-compatibility.js(version=${versionApp})}"></script>
+        <meta id="es-id-select-user-messages" th:fragment="select-user-messages" name="esup-select-user-messages"
+              th:data-placeholder-multiple="#{selectUser.placeholderMultiple}"
+              th:data-placeholder-single="#{selectUser.placeholderSingle}"
+              th:data-add-external="#{selectUser.addExternal}"
+              th:data-no-results="#{selectUser.noResults}"
+              th:data-searching="#{selectUser.searching}"
+              th:data-search-placeholder="#{selectUser.searchPlaceholder}"
+              th:data-minimum-search="#{selectUser.minimumSearch}"
+              th:data-email-not-found="#{selectUser.emailNotFound}"
+              th:data-external-help="#{selectUser.externalHelp}"
+              th:data-list-too-large="#{selectUser.listTooLarge}"
+              th:data-external="#{selectUser.external}"
+              th:data-remove-user="#{common.action.delete}" />
+		<base href="/">
+		<link rel="stylesheet" th:href="@{/vendor/pdfjs-dist/legacy/web/pdf_viewer.css(version=${versionApp})}" />
+		<link rel="stylesheet" th:href="@{/vendor/bootstrap/dist/css/bootstrap.min.css(version=${versionApp})}" />
+		<link rel="stylesheet" th:href="@{/vendor/croppie/croppie.css(version=${versionApp})}" />
+        <th:block th:replace="~{fragments/layout/icons :: resources(true)}"></th:block>
+        <th:block th:replace="~{fragments/layout/fonts :: resources}"></th:block>
+		<link rel="stylesheet" th:href="@{/vendor/@eonasdan/tempus-dominus/dist/css/tempus-dominus.css(version=${versionApp})}" />
+		<link rel="stylesheet" th:href="@{/vendor/slim-select/dist/slimselect.css(version=${versionApp})}" />
+		<link rel="stylesheet" th:href="@{/vendor/driver.js/dist/driver.css(version=${versionApp})}" />
+		<link rel="stylesheet" th:href="@{/vendor/intl-tel-input/dist/css/intlTelInput.css(version=${versionApp})}" />
+		<link rel="stylesheet" th:href="'/css/app.css?version=' + ${versionApp}" />
+
+        <link rel="stylesheet" th:href="@{${navbarDark == true ? '/css/navbar-dark.css' : '/css/navbar-light.css'}(version=${versionApp})}" />
+
+		<th:block th:replace="~{fragments/layout/scripts :: core}"></th:block>
+
+
+		<script th:src="@{/vendor/croppie/croppie.min.js(version=${versionApp})}"></script>
+		<script th:src="@{/vendor/@popperjs/core/dist/umd/popper.js(version=${versionApp})}"></script>
+		<script th:src="@{/vendor/@eonasdan/tempus-dominus/dist/js/tempus-dominus.js(version=${versionApp})}"></script>
+        <script id="es-id-pdf-js-bootstrap" type="module" th:src="'/js/modules/bootstrap/PdfJsBootstrap.js?version=' + ${versionApp}"></script>
+		<script th:src="@{/vendor/slim-select/dist/slimselect.js(version=${versionApp})}"></script>
+		<script th:src="@{/vendor/signature_pad/dist/signature_pad.umd.js(version=${versionApp})}"></script>
+		<th:block th:replace="~{fragments/layout/scripts :: common}"></th:block>
+
+		<th:block th:replace="~{fragments/layout/scripts :: global}"></th:block>
+
+		<link rel="icon" type="image/png" th:href="@{/images/favicon.ico}" />
+
+		<title th:if="${pageTitleKey != null}" th:text="${#messages.msg('page.title.format', #messages.msg(pageTitleKey), #messages.msg('application.title'))}"></title>
+        <title th:unless="${pageTitleKey != null}" th:text="#{application.title}"></title>
+
+	        </th:block>
+	</head>
+</html>

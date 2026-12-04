@@ -1,0 +1,37 @@
+<td th:fragment="actions" th:with="hasMenu=${!(signRequest.status == 'pending' &amp;&amp; statusFilter == 'toSign') &amp;&amp; signRequest.deleted &amp;&amp; signBook.createByEppn == userEppn}" data-es-column="actions" class="es-signbooks-actions-column text-end text-nowrap ps-3">
+    <div th:id="'es-admin-signbook-menu-' + ${signBook.id}" th:if="${hasMenu}" class="dropdown position-relative d-inline-block">
+        <button type="button" th:id="'menu-toggle_' + ${signBook.id}" class="btn btn-sm es-btn-transparent text-dark" th:aria-label="#{common.label.actions}" th:data-bs-target="'#menu-' + ${signBook.id}" th:aria-controls="'menu-' + ${signBook.id}" data-bs-toggle="dropdown">
+            <i aria-hidden="true" class="fi fi-rr-menu-dots-vertical"></i>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end position-absolute ps-2 pe-2 text-start" th:id="'menu-' + ${signBook.id}">
+            <li>
+                <a th:unless="${signRequest.status == 'pending' && statusFilter == 'toSign'}" class="btn btn-sm es-btn-transparent text-dark text-left col-12" th:aria-label="#{signbooks.actions.consult}" th:title="#{signbooks.actions.consult}" role="button" th:href="'/admin/signrequests/' + ${signRequest.id}">
+                    <i aria-hidden="true" class="fi fi-rr-eye"></i> <span th:text="#{signbooks.actions.consult}"></span>
+                </a>
+            </li>
+            <li>
+                <form method="post" th:action="'/admin/signbooks/restore/' + ${signBook.id}" class="d-inline" th:if="${signRequest.deleted && signBook.createByEppn == userEppn}"><button type="submit" class="btn btn-sm es-btn-transparent text-danger text-left col-12"  th:aria-label="#{signButtons.restore}" th:title="#{signButtons.restore}">
+                    <i aria-hidden="true" class="fi fi-rr-trash-restore-alt "></i> <span th:text="#{signButtons.restore}"></span>
+                </button></form>
+            </li>
+            <li>
+                <a class="btn btn-sm es-btn-transparent text-danger text-left col-12" th:href="'#modal-warning-' + ${signBook.id}" role="button" th:aria-label="#{common.action.delete}" th:title="#{common.action.delete}" data-bs-toggle="modal" th:data-bs-target="'#modal-warning-' + ${signBook.id}">
+                    <i aria-hidden="true" class="fi fi-rr-trash"></i> <span th:unless="${signRequest.deleted}" th:text="#{signButtons.trash}"></span><span th:if="${signRequest.deleted}" th:text="#{common.action.delete}"></span>
+                </a>
+            </li>
+        </ul>
+    </div>
+
+    <div th:id="'es-admin-signbook-actions-' + ${signBook.id}" th:unless="${hasMenu}" class="d-flex justify-content-end gap-1">
+        <a th:unless="${signRequest.status == 'pending' && statusFilter == 'toSign'}" class="btn btn-sm es-btn-transparent text-dark" th:aria-label="#{signbooks.actions.consult}" th:title="#{signbooks.actions.consult}" role="button" th:href="'/admin/signrequests/' + ${signRequest.id}">
+                    <i aria-hidden="true" class="fi fi-rr-eye"></i> <span class="visually-hidden" th:text="#{signbooks.actions.consult}"></span>
+                </a>
+        <form method="post" th:action="'/admin/signbooks/restore/' + ${signBook.id}" class="d-inline" th:if="${signRequest.deleted && signBook.createByEppn == userEppn}"><button type="submit" class="btn btn-sm es-btn-transparent text-danger"  th:aria-label="#{signButtons.restore}" th:title="#{signButtons.restore}">
+                    <i aria-hidden="true" class="fi fi-rr-trash-restore-alt "></i> <span class="visually-hidden" th:text="#{signButtons.restore}"></span>
+                </button></form>
+        <a class="btn btn-sm es-btn-transparent text-danger" th:href="'#modal-warning-' + ${signBook.id}" role="button" th:aria-label="#{common.action.delete}" th:title="#{common.action.delete}" data-bs-toggle="modal" th:data-bs-target="'#modal-warning-' + ${signBook.id}">
+                    <i aria-hidden="true" class="fi fi-rr-trash"></i> <span class="visually-hidden" th:unless="${signRequest.deleted}" th:text="#{signButtons.trash}"></span><span class="visually-hidden" th:if="${signRequest.deleted}" th:text="#{common.action.delete}"></span>
+                </a>
+    </div>
+    <template th:replace="~{user/signbooks/includes/delete-modal :: deleteModal(action='/admin/signbooks/' + ${signBook.id}, alertId='es-id-alert-admin-delete-signbook-confirm-' + ${signBook.id})}"></template>
+</td>

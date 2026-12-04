@@ -1,143 +1,134 @@
-const userParamsForm = document.getElementById('userParamsForm');
+import {cloneTemplate} from "../utils/DomTemplates.js?version=@version@";
+const userParamsForm = document.getElementById('es-id-user-params-form');
                     const saveButton = document.getElementById('saveButton');
-                    const signWithGeneratedButton = document.getElementById('signWithGeneratedButton');
                     const nameInput = document.getElementById('name');
                     const firstnameInput = document.getElementById('firstname');
-                    const userParamsIdInput = document.getElementById('user-params-id');
-                    const generatedSignaturePreviewImage = document.getElementById('generated-signature-preview-image');
-                    const generatedSignaturePreviewEmpty = document.getElementById('generated-signature-preview-empty');
-                    const signDivElement = document.getElementById('draw-pane');
-                    const eraseButton = document.getElementById('erase');
-                    const cancelNewSignBtn = document.getElementById('cancel-new-sign-btn');
-                    const drawOnMobileButton = document.getElementById('drawOnMobileBtn');
+                    const userParamsIdInput = document.getElementById('es-id-user-params-id');
+                    const eraseButton = document.getElementById('es-id-erase');
+                    const drawOnMobileButton = document.getElementById('es-id-draw-on-mobile-btn');
                     const csrfToken = document.querySelector('meta[name="_csrf"]')?.getAttribute('content') || '';
                     const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.getAttribute('content') || 'X-CSRF-TOKEN';
                     if (userParamsForm && saveButton) {
                     const currentUserType = document.body.dataset.esupUserType || 'user';
                     const userType = currentUserType === 'external' ? 'otp' : 'user';
-                    const addSignImageModal = document.getElementById('add-sign-image');
-                    const modalMobileSignToken = document.getElementById('modalMobileSignToken');
-                    const mobileSignModalElement = document.getElementById('signRequestMobileSignModal');
-                    const previewTab = document.getElementById('preview-tab');
-                    const drawTab = document.getElementById('draw-tab');
-                    const uploadTab = document.getElementById('upload-tab');
-                    const mobileSignModal = mobileSignModalElement && window.bootstrap ? bootstrap.Modal.getOrCreateInstance(mobileSignModalElement) : null;
+                    const addSignImageModal = document.getElementById('es-id-add-sign-image');
+                    const modalMobileSignToken = document.getElementById('es-id-modal-mobile-sign-token');
+                    const drawTab = document.getElementById('es-id-draw-tab');
+                    const uploadTab = document.getElementById('es-id-upload-tab');
                         const signRequestId = addSignImageModal?.dataset.signRequestId || null;
                         if (signRequestId) {
                             addSignImageModal.addEventListener('shown.bs.modal', () => {
-                                const activeTab = document.querySelector('#signTabs .nav-link.active');
-                                if (activeTab && activeTab.id === 'draw-tab') {
+                                const activeTab = document.querySelector('#es-id-sign-tabs .nav-link.active');
+                                if (activeTab && activeTab.id === 'es-id-draw-tab') {
                                     window.dispatchEvent(new Event('resize'));
                                 }
                             });
 
-                            document.querySelectorAll('#signTabs button[data-bs-toggle="tab"]').forEach(tabEl => {
+                            document.querySelectorAll('#es-id-sign-tabs button[data-bs-toggle="tab"]').forEach(tabEl => {
                                 tabEl.addEventListener('shown.bs.tab', (event) => {
-                                    if (event.target.id === 'draw-tab') {
+                                    if (event.target.id === 'es-id-draw-tab') {
                                         window.dispatchEvent(new Event('resize'));
                                     }
                                 });
                             });
                         }
-                    const modalSignaturesContainer = document.getElementById('modal-signatures-container');
-                    const navbarUserSignaturesContent = document.getElementById('navbar-user-signatures-content');
-                    const initialSignImages = JSON.parse(document.getElementById('signrequest-sign-images-json')?.value || '[]');
+                    const modalSignaturesContainer = document.getElementById('es-id-modal-signatures-container');
+                    const navbarUserSignaturesContent = document.getElementById('es-id-navbar-user-signatures-content');
+                    const initialSignImages = JSON.parse(document.getElementById('es-id-signrequest-sign-images-json')?.value || '[]');
                     let currentUserSignatureState = null;
                     let mobileCheckInterval = null;
                     let currentMobileToken = null;
+                    let selectedExistingSignImageNumber = null;
+                    let mobileLinkGeneration = 0;
                     let mobilePreviewApplied = false;
                     let mobilePreviewRequested = false;
                     let mobilePreviewSignatureBase64 = null;
+                    let mobilePreviewSource = 'draw';
                     let lastReceivedPreviewTimestamp = null;
-                    let localSignaturePad = null;
-
-                    function isTouchDevice() {
-                        return (('ontouchstart' in window) ||
-                            (navigator.maxTouchPoints > 0) ||
-                            (navigator.msMaxTouchPoints > 0));
+                    function refreshImportedSignaturePreview() {
+                        if (selectedExistingSignImageNumber != null || !drawTab.classList.contains('active')) {
+                            return;
+                        }
+                        window.userUi?.refreshImportedSignaturePreview();
+                        updateSaveButtonState();
                     }
 
-                    function initLocalMobileSignaturePad() {
-                        const canvas = document.getElementById("canvasMobile");
-                        if (!canvas) return;
-
-                        const ratio = Math.max(window.devicePixelRatio || 1, 1);
-                        canvas.width = canvas.offsetWidth * ratio;
-                        canvas.height = canvas.offsetHeight * ratio;
-                        canvas.getContext("2d").scale(ratio, ratio);
-
-                        if (localSignaturePad && typeof localSignaturePad.destroy === 'function') {
-                            localSignaturePad.destroy();
+                    function selectExistingSignature(signImageNumber) {
+                        const previousSelection = selectedExistingSignImageNumber;
+                        selectedExistingSignImageNumber = signImageNumber;
+                        modalSignaturesContainer.querySelectorAll('input[name="signatureChoice"]').forEach(input => {
+                            const selected = Number.parseInt(input.value, 10) === signImageNumber;
+                            input.checked = selected;
+                            input.nextElementSibling.classList.toggle('border-primary', selected);
+                            input.nextElementSibling.classList.toggle('bg-primary-subtle', selected);
+                        });
+                        const selected = signImageNumber != null;
+                        document.getElementById('es-id-sign-pad').classList.toggle('opacity-50', selected);
+                        document.getElementById('es-id-sign-pad').classList.toggle('pe-none', selected);
+                        const signaturePad = window.userUi?.userSignaturePad;
+                        if (signaturePad && selected) {
+                            const selectedInput = modalSignaturesContainer.querySelector('input[name="signatureChoice"]:checked');
+                            signaturePad.setCanvasBackground(selectedInput.nextElementSibling.querySelector('img').src);
+                            signaturePad.hidePlaceholder();
+                        } else if (signaturePad && previousSelection != null) {
+                            signaturePad.setCanvasBackground(signaturePad.signImageBase64Val);
+                            if (!signaturePad.signImageBase64Val && signaturePad.signaturePad.isEmpty()) {
+                                signaturePad.showPlaceholder();
+                            }
                         }
-
-                        localSignaturePad = new SignaturePad(canvas);
-
-                        const eraseButton = document.getElementById("eraseMobile");
-                        const validateButton = document.getElementById("validateMobile");
-
-                        if (eraseButton) {
-                            $(eraseButton).off("click").on("click", () => {
-                                localSignaturePad.clear();
-                            });
+                        signaturePad?.setDrawingLocked(selected);
+                        if (!selected) {
+                            refreshImportedSignaturePreview();
                         }
-
-                        if (validateButton) {
-                            $(validateButton).off("click").on("click", () => {
-                                if (localSignaturePad.isEmpty()) {
-                                    alert("Veuillez dessiner votre signature.");
-                                    return;
-                                }
-                                const signImageBase64 = localSignaturePad.toDataURL("image/png");
-                                applyMobileSignaturePreview(signImageBase64);
-                                mobileSignModal?.hide();
-                            });
-                        }
+                        updateSaveButtonState();
                     }
 
                     function updateSaveButtonState() {
-                        const activeTab = document.querySelector('#signTabs .nav-link.active');
+                        const activeTab = document.querySelector('#es-id-sign-tabs .nav-link.active');
                         if (!activeTab) return;
-                        const signPad = document.getElementById('signPad');
-                        const vanillaUpload = document.getElementById('vanilla-upload');
-                        const cropDiv = document.getElementById('crop-div');
-                        const signImageBase64 = document.getElementById('signImageBase64');
+                        const signPad = document.getElementById('es-id-sign-pad');
+                        const vanillaUpload = document.getElementById('es-id-vanilla-upload');
+                        const cropDiv = document.getElementById('es-id-crop-div');
+                        const signImageBase64 = document.getElementById('es-id-sign-image-base64');
                         const hasSignaturePayload = `${signImageBase64?.value || ''}`.trim() !== '';
 
-                        if (activeTab.id === 'preview-tab' || (activeTab.id === 'draw-tab' && (!signPad || signPad.classList.contains('d-none') || signPad.style.display === 'none'))) {
+                        if ((activeTab.id === 'es-id-draw-tab' && (!signPad || signPad.classList.contains('d-none') || signPad.style.display === 'none'))) {
                             saveButton.classList.add('d-none');
                             saveButton.disabled = true;
-                        } else if (activeTab.id === 'upload-tab' && (!vanillaUpload || vanillaUpload.value === '') && (!cropDiv || cropDiv.style.display === 'none')) {
+                        } else if (activeTab.id === 'es-id-upload-tab' && (!vanillaUpload || vanillaUpload.value === '') && (!cropDiv || cropDiv.style.display === 'none')) {
                             saveButton.classList.add('d-none');
                             saveButton.disabled = true;
                         } else {
                             saveButton.classList.remove('d-none');
-                            saveButton.innerHTML = '<i class="fi fi-rr-check"></i> Utiliser cette signature';
-                            saveButton.disabled = !hasSignaturePayload;
+                            saveButton.replaceChildren(cloneTemplate('es-id-sign-use-image-template'));
+                            saveButton.disabled = !hasSignaturePayload && selectedExistingSignImageNumber == null;
                         }
                     }
 
-                    function autoSave() {
+                    async function autoSave() {
                         if (nameInput.value !== "" && firstnameInput.value !== "") {
                             const formData = new FormData(userParamsForm);
                             const submitUrl = '/ws-secure/ui/profile';
                             if (signRequestId) {
                                 formData.append('signRequestId', signRequestId);
                             }
-                            fetch(submitUrl, {
-                                method: 'POST',
-                                headers: {
-                                    [csrfHeader]: csrfToken,
-                                    'X-Requested-With': 'XMLHttpRequest',
-                                    'Accept': 'application/json'
-                                },
-                                body: formData
-                            })
-                            .then(async response => {
+                            try {
+                                const response = await fetch(submitUrl, {
+                                    method: 'POST',
+                                    headers: {
+                                        [csrfHeader]: csrfToken,
+                                        'X-Requested-With': 'XMLHttpRequest',
+                                        'Accept': 'application/json'
+                                    },
+                                    body: formData
+                                });
                                 if (response.ok) {
                                     updateLiveUserState(await response.json());
                                     dispatchDocumentEvent('userSignatureUpdated', currentUserSignatureState);
                                 }
-                            });
+                            } catch (error) {
+                                console.debug('Unable to save user profile', error);
+                            }
                         }
                     }
 
@@ -195,34 +186,6 @@ const userParamsForm = document.getElementById('userParamsForm');
                         };
                     }
 
-                    function getGeneratedSignaturePreviewSrc(userState = currentUserSignatureState) {
-                        const generatedIndex = userState?.generatedSignImageNumber;
-                        const generatedImage = generatedIndex != null ? userState?.signImages?.[generatedIndex] : null;
-                        if (generatedImage) {
-                            return `data:image/png;charset=utf-8;base64, ${generatedImage}`;
-                        }
-                        if (userState?.defaultSignImage) {
-                            return `data:image/png;charset=utf-8;base64, ${userState.defaultSignImage}`;
-                        }
-                        return null;
-                    }
-
-                    function updateGeneratedSignaturePreview(userState = currentUserSignatureState) {
-                        if (!generatedSignaturePreviewImage || !generatedSignaturePreviewEmpty) {
-                            return;
-                        }
-                        const previewSrc = getGeneratedSignaturePreviewSrc(userState);
-                        if (previewSrc) {
-                            generatedSignaturePreviewImage.src = previewSrc;
-                            generatedSignaturePreviewImage.classList.remove('d-none');
-                            generatedSignaturePreviewEmpty.classList.add('d-none');
-                        } else {
-                            generatedSignaturePreviewImage.removeAttribute('src');
-                            generatedSignaturePreviewImage.classList.add('d-none');
-                            generatedSignaturePreviewEmpty.classList.remove('d-none');
-                        }
-                    }
-
                     function validateIdentityFields() {
                         const isValid = userParamsForm.checkValidity();
                         if (!isValid) {
@@ -239,22 +202,24 @@ const userParamsForm = document.getElementById('userParamsForm');
                     }
 
                     function resetMobileSignStatus() {
-                        $('#signRequestMobileSignModalStatus')
-                            .addClass('d-none')
-                            .removeClass('alert-success alert-danger alert-warning')
-                            .empty();
+                        [document.getElementById('es-id-sign-request-mobile-sign-modal-status')].filter(Boolean).forEach(element => {
+                            element.classList.add('d-none');
+                            element.classList.remove('alert-success', 'alert-danger', 'alert-warning');
+                            element.replaceChildren();
+                        });
                     }
 
                     function showMobileSignStatus(message, level) {
-                        $('#signRequestMobileSignModalStatus')
-                            .removeClass('d-none alert-success alert-danger alert-warning')
-                            .addClass('alert-' + level)
-                            .text(message);
+                        [document.getElementById('es-id-sign-request-mobile-sign-modal-status')].filter(Boolean).forEach(element => {
+                            element.classList.remove('d-none', 'alert-success', 'alert-danger', 'alert-warning');
+                            element.classList.add(...('alert-' + level).split(/\s+/));
+                            element.textContent = message;
+                        });
                     }
 
                     function lockLocalDrawing() {
-                        const canvasElement = document.getElementById('canvas');
-                        const signPadLabelElement = document.getElementById('signPadLabel');
+                        const canvasElement = document.getElementById('es-id-canvas');
+                        const signPadLabelElement = document.getElementById('es-id-sign-pad-label');
                         if (canvasElement) {
                             canvasElement.style.pointerEvents = 'none';
                             canvasElement.style.opacity = '0.6';
@@ -265,8 +230,8 @@ const userParamsForm = document.getElementById('userParamsForm');
                     }
 
                     function unlockLocalDrawing() {
-                        const canvasElement = document.getElementById('canvas');
-                        const signPadLabelElement = document.getElementById('signPadLabel');
+                        const canvasElement = document.getElementById('es-id-canvas');
+                        const signPadLabelElement = document.getElementById('es-id-sign-pad-label');
                         if (canvasElement) {
                             canvasElement.style.pointerEvents = '';
                             canvasElement.style.opacity = '';
@@ -288,8 +253,9 @@ const userParamsForm = document.getElementById('userParamsForm');
                         mobilePreviewApplied = false;
                         mobilePreviewRequested = false;
                         mobilePreviewSignatureBase64 = null;
-                        lastReceivedPreviewTimestamp = null;
+                        mobilePreviewSource = 'draw';
                         if (options.clearToken) {
+                            lastReceivedPreviewTimestamp = null;
                             currentMobileToken = null;
                         }
                         if (modalMobileSignToken) {
@@ -298,10 +264,13 @@ const userParamsForm = document.getElementById('userParamsForm');
                         unlockLocalDrawing();
                     }
 
-                    function applyMobileSignaturePreview(signImageBase64) {
+                    function applyMobileSignaturePreview(signImageBase64, signatureSource = 'draw') {
+                        selectExistingSignature(null);
                         if (!signImageBase64) {
                             return;
                         }
+
+                        signatureSource = signatureSource === 'photo' ? 'photo' : 'draw';
 
                         if (!window.userUi || typeof window.userUi.applyMobileSignaturePreview !== 'function') {
                             showMobileSignStatus('Signature reçue mais impossible de l’afficher automatiquement dans cette fenêtre.', 'warning');
@@ -311,77 +280,105 @@ const userParamsForm = document.getElementById('userParamsForm');
                         mobilePreviewApplied = true;
                         mobilePreviewRequested = false;
                         mobilePreviewSignatureBase64 = signImageBase64;
+                        mobilePreviewSource = signatureSource;
                         if (modalMobileSignToken) {
                             modalMobileSignToken.value = currentMobileToken || '';
                         }
-                        window.userUi.applyMobileSignaturePreview(signImageBase64);
-                        lockLocalDrawing();
-                        showMobileSignStatus('Signature reçue. Vérifiez l’aperçu puis enregistrez votre signature.', 'success');
+                        window.userUi.applyMobileSignaturePreview(signImageBase64, signatureSource);
+                        if (signatureSource === 'draw') {
+                            lockLocalDrawing();
+                        }
+                        showMobileSignStatus(signatureSource === 'photo'
+                            ? 'Photo reçue. Recadrez-la puis enregistrez votre signature.'
+                            : 'Signature reçue. Vérifiez l’aperçu avant de valider.', 'success');
                         // stopMobileSignaturePolling();  // Keep polling to allow multiple sends
                         startMobileSignaturePolling(); // Restart polling after applying preview to be sure it's running
-                        mobileSignModal?.hide();
                     }
 
-                    function fetchMobileSignaturePreview() {
+                    async function fetchMobileSignaturePreview() {
                         if (!currentMobileToken || mobilePreviewRequested) {
                             return;
                         }
 
                         mobilePreviewRequested = true;
-                        $.ajax({
-                            url: '/public/mobile-sign/' + encodeURIComponent(currentMobileToken) + '/preview',
-                            type: 'GET',
-                            success: function(response) {
-                                mobilePreviewRequested = false;
-                                if (response && response.success && response.signImageBase64) {
-                                    applyMobileSignaturePreview(response.signImageBase64);
-                                    return;
+                        const generation = mobileLinkGeneration;
+                        try {
+                            const response = await fetch('/public/mobile-sign/' + encodeURIComponent(currentMobileToken) + '/preview', {
+                                method: 'GET',
+                                headers: {
+                                    'X-Requested-With': 'XMLHttpRequest',
+                                    Accept: "application/json"
+                                },
+                                cache: 'no-store'
+                            });
+                            if (!response.ok) {
+                                const error = new Error(`HTTP ${response.status}`);
+                                if (response.headers.get('content-type')?.includes('application/json')) {
+                                    error.responseJSON = await response.json();
                                 }
-                                showMobileSignStatus('La signature mobile a été détectée, mais son aperçu est indisponible.', 'warning');
-                            },
-                            error: function(xhr) {
-                                mobilePreviewRequested = false;
-                                let message = 'Erreur lors de la récupération de la signature mobile.';
-                                if (xhr && xhr.responseJSON && xhr.responseJSON.message) {
-                                    message = xhr.responseJSON.message;
-                                }
-                                showMobileSignStatus(message, 'warning');
+                                throw error;
                             }
-                        });
+                            const payload = await response.json();
+                            if (generation !== mobileLinkGeneration) {
+                                return;
+                            }
+                            mobilePreviewRequested = false;
+                            if (payload && payload.success && payload.signImageBase64) {
+                                applyMobileSignaturePreview(payload.signImageBase64, payload.signatureSource);
+                                return;
+                            }
+                            showMobileSignStatus('La signature mobile a été détectée, mais son aperçu est indisponible.', 'warning');
+                        } catch (xhr) {
+                            mobilePreviewRequested = false;
+                            let message = 'Erreur lors de la récupération de la signature mobile.';
+                            if (xhr && xhr.responseJSON && xhr.responseJSON.message) {
+                                message = xhr.responseJSON.message;
+                            }
+                            showMobileSignStatus(message, 'warning');
+                        }
                     }
 
-                    function pollMobileTokenStatus() {
+                    async function pollMobileTokenStatus() {
                         if (!currentMobileToken) {
                             return;
                         }
 
-                        $.ajax({
-                            url: '/public/mobile-sign/' + encodeURIComponent(currentMobileToken) + '/status',
-                            type: 'GET',
-                            success: function(response) {
-                                if (response && response.used) {
-                                    stopMobileSignaturePolling();
-                                    showMobileSignStatus('Ce lien a déjà été utilisé. Générez-en un nouveau si besoin.', 'warning');
-                                    return;
-                                }
-
-                                if (response && response.previewAvailable && !mobilePreviewRequested) {
-                                    if (response.previewTimestamp != null && response.previewTimestamp !== lastReceivedPreviewTimestamp) {
-                                        lastReceivedPreviewTimestamp = response.previewTimestamp;
-                                        fetchMobileSignaturePreview();
-                                    }
-                                }
-
-                                if (response && response.valid === false) {
-                                    stopMobileSignaturePolling();
-                                    showMobileSignStatus(response.message || 'Ce lien n’est plus valide. Veuillez en générer un nouveau.', 'warning');
-                                }
-                            },
-                            error: function() {
-                                stopMobileSignaturePolling();
-                                showMobileSignStatus('Erreur lors de la vérification du lien mobile.', 'warning');
+                        const generation = mobileLinkGeneration;
+                        try {
+                            const response = await fetch('/public/mobile-sign/' + encodeURIComponent(currentMobileToken) + '/status', {
+                                method: 'GET',
+                                headers: {
+                                    'X-Requested-With': 'XMLHttpRequest',
+                                    Accept: "application/json"
+                                },
+                                cache: 'no-store'
+                            });
+                            if (!response.ok) {
+                                throw new Error(`HTTP ${response.status}`);
                             }
-                        });
+                            const payload = await response.json();
+                            if (generation !== mobileLinkGeneration) {
+                                return;
+                            }
+                            if (payload && payload.used) {
+                                stopMobileSignaturePolling();
+                                showMobileSignStatus('Ce lien a déjà été utilisé. Générez-en un nouveau si besoin.', 'warning');
+                                return;
+                            }
+                            if (payload && payload.previewAvailable && !mobilePreviewRequested) {
+                                if (payload.previewTimestamp != null && payload.previewTimestamp !== lastReceivedPreviewTimestamp) {
+                                    lastReceivedPreviewTimestamp = payload.previewTimestamp;
+                                    fetchMobileSignaturePreview();
+                                }
+                            }
+                            if (payload && payload.valid === false) {
+                                stopMobileSignaturePolling();
+                                showMobileSignStatus(payload.message || 'Ce lien n’est plus valide. Veuillez en générer un nouveau.', 'warning');
+                            }
+                        } catch (error) {
+                            stopMobileSignaturePolling();
+                            showMobileSignStatus('Erreur lors de la vérification du lien mobile.', 'warning');
+                        }
                     }
 
                     function startMobileSignaturePolling() {
@@ -402,7 +399,7 @@ const userParamsForm = document.getElementById('userParamsForm');
                         }
                         setPendingUserSignatureAction(selectionMode, selectedSignImageNumber);
                         if (selectionMode !== 'custom') {
-                            document.getElementById('signImageBase64').value = '';
+                            document.getElementById('es-id-sign-image-base64').value = '';
                         }
                         dispatchDocumentEvent('userParamsPrepared', {form: userParamsForm});
                     }
@@ -421,23 +418,15 @@ const userParamsForm = document.getElementById('userParamsForm');
                         return initials || '?';
                     }
 
-                    function isDelegationContext() {
-                        const userEppn = document.body?.dataset.esupUserEppn || '';
-                        const authUserEppn = document.querySelector('meta[name="esup-auth-user-eppn"]')?.getAttribute('content') || '';
-                        return userEppn !== '' && authUserEppn !== '' && userEppn !== authUserEppn;
-                    }
-
                     function updateNavbarUser(userState) {
-                        // In delegation mode, userState describes the authenticated delegate's
-                        // signature profile while the navbar and window.user represent the principal.
-                        if (!userState || isDelegationContext()) {
+                        if (!userState) {
                             return;
                         }
-                        const navbarDisplayName = document.getElementById('navbar-user-display-name');
+                        const navbarDisplayName = document.getElementById('es-id-navbar-user-display-name');
                         if (navbarDisplayName) {
                             navbarDisplayName.textContent = getDisplayName(userState);
                         }
-                        const navbarUserAvatar = document.getElementById('navbar-user-avatar');
+                        const navbarUserAvatar = document.getElementById('es-id-navbar-user-avatar');
                         if (navbarUserAvatar) {
                             navbarUserAvatar.textContent = getInitials(userState);
                         }
@@ -448,42 +437,84 @@ const userParamsForm = document.getElementById('userParamsForm');
                         }
                     }
 
-                    function buildCarouselHtml(carouselId, signImageIds, imageWidth, imageHeight, withDeleteButtons = false, withSignButtons = false, activeIndex = 0) {
-                        const hasActionButtons = withDeleteButtons || withSignButtons;
-                        const items = signImageIds.map((signImageId, index) => {
-                            const deleteButton = withDeleteButtons
-                                ? `<button type="button" data-delete-sign-id="${signImageId}" class="btn btn-sm btn-danger text-white delete-sign-btn"><i class="fi fi-rr-trash"></i></button>`
-                                : '';
-                            const signButton = withSignButtons
-                                ? `<button type="button" data-sign-image-number="${index}" class="btn btn-primary sign-with-image-btn">Signer avec cette image</button>`
-                                : '';
-                            const sizeAttr = imageHeight != null ? `height="${imageHeight}"` : `width="${imageWidth}"`;
-                            if (hasActionButtons) {
-                                return `<div class="carousel-item${index === activeIndex ? ' active' : ''} h-100"><div class="h-100 bg-white"><div class="position-relative h-100 d-flex align-items-center justify-content-center px-5 pb-5 pt-2 overflow-hidden"><img ${sizeAttr} class="img-fluid" style="max-height: ${imageHeight}px; width: auto; object-fit: contain;" src="/ws-secure/ui/signatures/${signImageId}" alt="sign image" /><div class="d-flex justify-content-center gap-2" style="position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 5; width: max-content;">${signButton}${deleteButton}</div></div></div></div>`;
-                            }
-                            return `<div class="carousel-item${index === activeIndex ? ' active' : ''} text-center"><img ${sizeAttr} class="bg-white" src="/ws-secure/ui/signatures/${signImageId}" alt="sign image" /></div>`;
-                        }).join('');
+                    // Structure: fragments/signatures/editor-templates.html; state stays local.
+                    function buildCarousel(carouselId, signImageIds) {
+                        const fragment = cloneTemplate('es-id-signature-carousel-template');
+                        const carousel = fragment.querySelector('.carousel');
+                        carousel.id = carouselId;
+                        carousel.dataset.bsInterval = 'false';
+                        carousel.dataset.bsWrap = 'false';
+                        carousel.querySelectorAll('[data-bs-slide]').forEach(button => button.dataset.bsTarget = '#' + carouselId);
+                        const items = carousel.querySelector('.carousel-inner');
+                        signImageIds.forEach((id, index) => {
+                            const slide = cloneTemplate('es-id-signature-slide-template');
+                            const item = slide.querySelector('.carousel-item');
+                            item.classList.add('text-center');
+                            item.classList.toggle('active', index === 0);
+                            const image = slide.querySelector('img');
+                            image.src = '/ws-secure/ui/signatures/' + id;
+                            image.width = 250;
+                            image.className = 'bg-white';
+                            image.alt = modalSignaturesContainer.dataset.imageLabel;
+                            item.replaceChildren(image);
+                            items.append(item);
+                        });
+                        return fragment;
+                    }
 
-                        const extraAttributes = imageHeight == null ? ' data-bs-ride="carousel"' : '';
-                        const carouselStyle = carouselId === 'carouselSign2' ? `width: 600px; height: 300px; margin: 0 auto;` : `${imageHeight != null ? `height: ${hasActionButtons ? '210px' : '150px'};` : 'width: 250px;'}`;
-                        let addSignButton = '';
-                        if (carouselId === 'carouselSign2') {
-                            addSignButton = `<div class="mt-2 text-center"><button type="button" id="add-new-sign-btn" class="btn btn-success text-white"><i class="fi fi-rr-pen-swirl"></i> Dessiner une nouvelle signature</button></div>`;
+                    function buildSignatureThumbnails(signImageIds, activeIndex) {
+                        const fragment = cloneTemplate('es-id-signature-carousel-template');
+                        const carousel = fragment.querySelector('.carousel');
+                        carousel.id = 'carouselSign2';
+                        const items = carousel.querySelector('.carousel-inner');
+                        carousel.querySelectorAll('[data-bs-slide]').forEach(button => {
+                            button.dataset.bsTarget = '#carouselSign2';
+                            button.classList.add('w-auto', 'px-2');
+                            button.classList.toggle('d-none', signImageIds.length + 2 <= 4);
+                        });
+                        const images = [
+                            {number: 999998, src: '/ws-secure/ui/signatures/default-image', label: modalSignaturesContainer.dataset.nameLabel},
+                            {number: 999997, src: '/ws-secure/ui/signatures/default-paraphe', label: modalSignaturesContainer.dataset.parapheLabel},
+                            ...signImageIds.map((id, number) => ({id, number, src: '/ws-secure/ui/signatures/' + id}))
+                        ];
+                        const stateImages = currentUserSignatureState?.signImages || [];
+                        if (stateImages.length > signImageIds.length) {
+                            images[0].src = 'data:image/png;base64,' + stateImages[signImageIds.length];
                         }
-                        return `<div>
-                                    <div style="${carouselStyle}" id="${carouselId}" class="carousel slide border rounded border-secondary overflow-hidden bg-white"${extraAttributes}>
-                                        <div class="carousel-inner h-100">${items}</div>
-                                        <button title="Signature précédente" class="carousel-control-prev" href="#${carouselId}" role="button" data-bs-slide="prev">
-                                            <span class="text-dark" aria-hidden="true"><i class="fi fi-rr-angle-small-left"></i></span>
-                                            <span class="sr-only">Previous</span>
-                                        </button>
-                                        <button title="Signature suivante" class="carousel-control-next" href="#${carouselId}" role="button" data-bs-slide="next">
-                                            <span class="text-dark" aria-hidden="true"><i class="fi fi-rr-angle-small-right"></i></span>
-                                            <span class="sr-only">Next</span>
-                                        </button>
-                                    </div>
-                                    ${addSignButton}
-                                </div>`;
+                        if (stateImages.length > signImageIds.length + 1) {
+                            images[1].src = 'data:image/png;base64,' + stateImages[signImageIds.length + 1];
+                        }
+                        images.forEach((image, index) => {
+                            if (index % 4 === 0) {
+                                const item = document.createElement('div');
+                                item.className = 'carousel-item';
+                                item.classList.toggle('active', Math.floor(index / 4) === Math.floor((activeIndex + 2) / 4));
+                                const group = document.createElement('div');
+                                group.className = 'd-flex gap-2 px-5 py-1';
+                                item.append(group);
+                                items.append(item);
+                            }
+                            const thumbnail = cloneTemplate('es-id-signature-thumbnail-template');
+                            thumbnail.querySelector('img').src = image.src;
+                            thumbnail.querySelector('img').alt = image.label || modalSignaturesContainer.dataset.imageLabel;
+                            thumbnail.querySelector('.sign-with-image-btn').dataset.signImageNumber = image.number;
+                            const input = thumbnail.querySelector('input');
+                            input.id = 'es-id-signature-choice-' + index;
+                            input.value = image.number;
+                            input.checked = selectedExistingSignImageNumber === image.number;
+                            const label = thumbnail.querySelector('label');
+                            label.htmlFor = input.id;
+                            if (image.label) label.setAttribute('aria-label', image.label);
+                            label.classList.toggle('border-primary', input.checked);
+                            label.classList.toggle('bg-primary-subtle', input.checked);
+                            if (image.id != null) {
+                                thumbnail.querySelector('.delete-sign-btn').dataset.deleteSignId = image.id;
+                            } else {
+                                thumbnail.querySelector('.delete-sign-btn').remove();
+                            }
+                            items.lastElementChild.firstElementChild.append(thumbnail);
+                        });
+                        return fragment;
                     }
 
                     function renderModalSignatures(userState, activeIndex = 0) {
@@ -491,55 +522,36 @@ const userParamsForm = document.getElementById('userParamsForm');
                             return;
                         }
                         const signImageIds = userState?.signImageIds || [];
-                        if (signImageIds.length > 0) {
-                            modalSignaturesContainer.innerHTML = `${buildCarouselHtml('carouselSign2', signImageIds, null, 250, true, true, activeIndex)}`;
+                        if (userState) {
+                            modalSignaturesContainer.replaceChildren(buildSignatureThumbnails(signImageIds, activeIndex));
                             modalSignaturesContainer.classList.remove('d-none', 'alert', 'alert-light');
                             modalSignaturesContainer.style.display = 'block';
-                            const signPad = document.getElementById('signPad');
-                            const signPadLabel = document.getElementById('signPadLabel');
-                            if (signPad) {
-                                signPad.classList.add('d-none');
-                                signPad.style.display = 'none';
-                            }
-                            if (signPadLabel) {
-                                signPadLabel.classList.add('d-none');
-                                signPadLabel.style.display = 'none';
-                            }
-                            if (cancelNewSignBtn) {
-                                cancelNewSignBtn.classList.add('d-none');
-                                cancelNewSignBtn.parentElement.classList.add('d-none');
-                            }
                         } else {
-                            modalSignaturesContainer.classList.add('d-none');
-                            const signPad = document.getElementById('signPad');
-                            const signPadLabel = document.getElementById('signPadLabel');
-                            if (signPad) {
-                                signPad.classList.remove('d-none');
-                                signPad.style.display = 'block';
-                            }
-                            if (signPadLabel) {
-                                signPadLabel.classList.remove('d-none');
-                                signPadLabel.style.display = 'block';
-                            }
-                            if (cancelNewSignBtn) {
-                                cancelNewSignBtn.classList.add('d-none');
-                                cancelNewSignBtn.parentElement.classList.remove('d-none');
-                            }
-                            if (window.userUi && typeof window.userUi.refreshSignaturePadLayout === 'function') {
-                                window.userUi.refreshSignaturePadLayout();
-                            }
+                            modalSignaturesContainer.replaceChildren(cloneTemplate('es-id-signature-empty-template'));
                         }
+                        const signPad = document.getElementById('es-id-sign-pad');
+                        const signPadLabel = document.getElementById('es-id-sign-pad-label');
+                        signPad?.classList.remove('d-none');
+                        signPadLabel?.classList.remove('d-none');
+                        if (signPad) {
+                            signPad.style.display = 'block';
+                        }
+                        if (signPadLabel) {
+                            signPadLabel.style.display = 'block';
+                        }
+                        window.userUi?.refreshSignaturePadLayout();
                         updateSaveButtonState();
                     }
 
                     function renderNavbarSignatures(userState) {
-                        if (!navbarUserSignaturesContent || isDelegationContext()) {
+                        if (!navbarUserSignaturesContent) {
                             return;
                         }
                         const signImageIds = userState?.signImageIds || [];
-                        navbarUserSignaturesContent.innerHTML = signImageIds.length > 0
-                            ? buildCarouselHtml('carouselSign', signImageIds, 250, null, false)
-                            : '<div class="text-secondary">pas d’image de signature personalisée</div>';
+                        navbarUserSignaturesContent.querySelectorAll('.carousel').forEach(carousel => bootstrap.Carousel.getInstance(carousel)?.dispose());
+                        navbarUserSignaturesContent.replaceChildren(signImageIds.length > 0
+                            ? buildCarousel('carouselSign', signImageIds)
+                            : cloneTemplate('es-id-signature-empty-template'));
                     }
 
                     function focusModalSignatureCarousel(activeIndex = 0) {
@@ -551,23 +563,23 @@ const userParamsForm = document.getElementById('userParamsForm');
                             interval: false,
                             ride: false
                         });
-                        carousel.to(activeIndex);
+                        carousel.to(Math.floor((activeIndex + 2) / 4));
                     }
 
                     function updateLiveUserState(userState, options = {}) {
+                        selectExistingSignature(null);
                         currentUserSignatureState = enrichUserState(userState);
                         const modalActiveIndex = Number.isInteger(options.modalActiveIndex) ? options.modalActiveIndex : 0;
                         updateNavbarUser(currentUserSignatureState);
                         renderModalSignatures(currentUserSignatureState, modalActiveIndex);
                         renderNavbarSignatures(currentUserSignatureState);
-                        updateGeneratedSignaturePreview(currentUserSignatureState);
                         if (currentUserSignatureState?.signImageIds?.length > 0) {
                             focusModalSignatureCarousel(Math.min(modalActiveIndex, currentUserSignatureState.signImageIds.length - 1));
                         }
                     }
 
                     function setActionButtonsDisabled(disabled) {
-                        document.querySelectorAll('#saveButton, #drawOnMobileBtn, #signWithGeneratedButton, #erase, #cancel-new-sign-btn, .sign-with-image-btn, .delete-sign-btn').forEach(button => {
+                        document.querySelectorAll('#saveButton, #es-id-draw-on-mobile-btn, #es-id-erase, #es-id-reset-upload, input[name="signatureChoice"], .delete-sign-btn').forEach(button => {
                             button.disabled = disabled;
                         });
                     }
@@ -579,11 +591,11 @@ const userParamsForm = document.getElementById('userParamsForm');
 
                     function resetCustomSignatureInputs(forceShowPad = false) {
                         eraseButton?.click();
-                        document.getElementById('signImageBase64').value = '';
-                        const signPad = document.getElementById('signPad');
-                        const signPadLabel = document.getElementById('signPadLabel');
-                        const cropDiv = document.getElementById('crop-div');
-                        const vanillaUpload = document.getElementById('vanilla-upload');
+                        document.getElementById('es-id-sign-image-base64').value = '';
+                        const signPad = document.getElementById('es-id-sign-pad');
+                        const signPadLabel = document.getElementById('es-id-sign-pad-label');
+                        const cropDiv = document.getElementById('es-id-crop-div');
+                        const vanillaUpload = document.getElementById('es-id-vanilla-upload');
                         if (forceShowPad) {
                             if (signPad) {
                                 signPad.classList.remove('d-none');
@@ -594,10 +606,6 @@ const userParamsForm = document.getElementById('userParamsForm');
                                 signPadLabel.style.display = 'block';
                             }
                         }
-                        if (cancelNewSignBtn) {
-                            cancelNewSignBtn.classList.add('d-none');
-                            cancelNewSignBtn.parentElement.classList.remove('d-none');
-                        }
                         if (cropDiv) {
                             cropDiv.style.display = 'none';
                         }
@@ -606,15 +614,6 @@ const userParamsForm = document.getElementById('userParamsForm');
                         }
                         updateSaveButtonState();
                         clearMobilePreviewState({clearToken: true});
-                    }
-
-                    function collapseSignDiv() {
-                        if (!signDivElement || typeof bootstrap === 'undefined' || !bootstrap.Collapse) {
-                            return;
-                        }
-                        bootstrap.Collapse.getOrCreateInstance(signDivElement, {
-                            toggle: false
-                        }).hide();
                     }
 
                     async function deleteSignature(signImageId) {
@@ -665,26 +664,26 @@ const userParamsForm = document.getElementById('userParamsForm');
                         });
                     });
                     addSignImageModal?.addEventListener('shown.bs.modal', () => {
-                        const firstTab = document.querySelector('#draw-tab');
+                        selectExistingSignature(null);
+                        const firstTab = document.querySelector('#es-id-draw-tab');
                         if (firstTab) {
                             bootstrap.Tab.getOrCreateInstance(firstTab).show();
                         }
                         resetCustomSignatureInputs();
                         renderModalSignatures(currentUserSignatureState);
-                        const drawPane = document.getElementById('draw-pane');
+                        const drawPane = document.getElementById('es-id-draw-pane');
                         if (drawPane) {
                             drawPane.classList.add('show', 'active');
                         }
                         if (window.userUi && typeof window.userUi.resetSignatureModal === 'function') {
                             window.userUi.resetSignatureModal();
                         }
-                        updateGeneratedSignaturePreview(currentUserSignatureState);
                         updateSaveButtonState();
                     });
-                    [previewTab, drawTab, uploadTab].forEach(tab => {
+                    [drawTab, uploadTab].forEach(tab => {
                         tab?.addEventListener('shown.bs.tab', () => {
                             updateSaveButtonState();
-                            if (tab.id === 'draw-tab') {
+                            if (tab.id === 'es-id-draw-tab') {
                                 window.dispatchEvent(new Event('resize'));
                             }
                         });
@@ -694,9 +693,15 @@ const userParamsForm = document.getElementById('userParamsForm');
                            autoSave();
                        });
                     });
-                    signWithGeneratedButton?.addEventListener('click', () => triggerUserParamsPrepared('generated', '999998'));
                     saveButton.addEventListener('click', event => {
-                        const signImageBase64 = document.getElementById('signImageBase64');
+                        if (selectedExistingSignImageNumber != null) {
+                            event.preventDefault();
+                            event.stopImmediatePropagation();
+                            triggerUserParamsPrepared('existing', selectedExistingSignImageNumber);
+                        }
+                    }, true);
+                    saveButton.addEventListener('click', event => {
+                        const signImageBase64 = document.getElementById('es-id-sign-image-base64');
                         if (`${signImageBase64?.value || ''}`.trim() === '') {
                             event.preventDefault();
                             updateSaveButtonState();
@@ -704,46 +709,55 @@ const userParamsForm = document.getElementById('userParamsForm');
                         }
                         setPendingUserSignatureAction('custom', '');
                     });
-                    drawOnMobileButton?.addEventListener('click', () => {
-                        clearMobilePreviewState({clearToken: true});
+                    async function generateMobileSignatureLink() {
+                        document.getElementById('es-id-generate-signature-qrcode-btn')?.classList.add('d-none');
+                        drawOnMobileButton?.classList.remove('invisible');
+                        const generation = ++mobileLinkGeneration;
+                        clearMobilePreviewState({clearToken: true, force: true});
                         resetMobileSignStatus();
-
-                        if (isTouchDevice()) {
-                            $('#signRequestMobileSignModalLocal').removeClass('d-none');
-                            $('#signRequestMobileSignModalQR').addClass('d-none');
-                            mobileSignModal?.show();
-                            return;
-                        }
-
-                        $('#signRequestMobileSignModalLocal').addClass('d-none');
-                        $('#signRequestMobileSignModalQR').removeClass('d-none');
-
-                        const tokenUrl = signRequestId ? `/${userType}/signrequests/${signRequestId}/generate-mobile-token` : '/user/users/mobile-sign/generate-token';
-                        $.ajax({
-                            url: tokenUrl,
-                            type: 'GET',
-                            success: function(response) {
-                                if (response && response.qrcodeUrl && response.token) {
-                                    currentMobileToken = response.token;
-                                    $('#signRequestQrcodeImage').attr('src', response.qrcodeUrl);
-                                    $('#signRequestMobileSignUrl').attr('href', response.url).text(response.url);
-                                    mobileSignModal?.show();
-                                    startMobileSignaturePolling();
-                                    pollMobileTokenStatus();
-                                } else {
-                                    mobileSignModal?.show();
-                                    showMobileSignStatus('Erreur lors de la génération du lien mobile. Veuillez réessayer.', 'danger');
-                                }
-                            },
-                            error: function() {
-                                mobileSignModal?.show();
-                                showMobileSignStatus('Erreur lors de la génération du lien mobile. Veuillez réessayer.', 'danger');
-                            }
+                        [document.getElementById('es-id-sign-request-qrcode-image')].filter(Boolean).forEach(element => {
+                            element.classList.add('d-none');
                         });
-                    });
+                        drawOnMobileButton.disabled = true;
+                        const tokenUrl = signRequestId ? `/${userType}/signrequests/${signRequestId}/generate-mobile-token` : '/user/users/mobile-sign/generate-token';
+                        try {
+                            const response = await fetch(tokenUrl, {
+                method: 'POST',
+                                headers: {
+                    [document.querySelector('meta[name="_csrf_header"]').content]: document.querySelector('meta[name="_csrf"]').content,
+                                    'X-Requested-With': 'XMLHttpRequest',
+                                    Accept: "application/json"
+                                }
+                            });
+                            if (!response.ok) {
+                                throw new Error(`HTTP ${response.status}`);
+                            }
+                            const payload = await response.json();
+                            if (generation !== mobileLinkGeneration) {
+                                return;
+                            }
+                            if (payload && payload.qrcodeUrl && payload.token) {
+                                currentMobileToken = payload.token;
+                                [document.getElementById('es-id-sign-request-qrcode-image')].filter(Boolean).forEach(element => {
+                                    element.setAttribute('src', payload.qrcodeUrl);
+                                    element.classList.remove('d-none');
+                                });
+                                startMobileSignaturePolling();
+                                pollMobileTokenStatus();
+                            } else {
+                                showMobileSignStatus(userParamsForm.dataset.mobileLinkError, 'danger');
+                            }
+                        } catch (error) {
+                            showMobileSignStatus(userParamsForm.dataset.mobileLinkError, 'danger');
+                        } finally {
+                            drawOnMobileButton.disabled = false;
+                        }
+                    }
+                    drawOnMobileButton?.addEventListener('click', generateMobileSignatureLink);
+                    document.getElementById('es-id-generate-signature-qrcode-btn')?.addEventListener('click', generateMobileSignatureLink);
                     userParamsForm.addEventListener('submit', e => e.preventDefault());
-                    document.getElementById('signImageBase64')?.addEventListener('input', event => {
-                        if (!mobilePreviewApplied || !mobilePreviewSignatureBase64) {
+                    document.getElementById('es-id-sign-image-base64')?.addEventListener('input', event => {
+                        if (!mobilePreviewApplied || !mobilePreviewSignatureBase64 || mobilePreviewSource === 'photo') {
                             updateSaveButtonState();
                             return;
                         }
@@ -752,8 +766,8 @@ const userParamsForm = document.getElementById('userParamsForm');
                         }
                         updateSaveButtonState();
                     });
-                    document.getElementById('signImageBase64')?.addEventListener('change', event => {
-                        if (!mobilePreviewApplied || !mobilePreviewSignatureBase64) {
+                    document.getElementById('es-id-sign-image-base64')?.addEventListener('change', event => {
+                        if (!mobilePreviewApplied || !mobilePreviewSignatureBase64 || mobilePreviewSource === 'photo') {
                             updateSaveButtonState();
                             return;
                         }
@@ -762,65 +776,44 @@ const userParamsForm = document.getElementById('userParamsForm');
                         }
                         updateSaveButtonState();
                     });
-                    eraseButton?.addEventListener('click', () => clearMobilePreviewState());
-                    cancelNewSignBtn?.addEventListener('click', () => {
-                        const signPadLabel = document.getElementById('signPadLabel');
-                        if (signPadLabel) signPadLabel.classList.add('d-none');
-                        const signPad = document.getElementById('signPad');
-                        if (signPad) signPad.classList.add('d-none');
-                        if (cancelNewSignBtn) {
-                            cancelNewSignBtn.classList.add('d-none');
-                            cancelNewSignBtn.parentElement.classList.add('d-none');
+                    eraseButton?.addEventListener('click', () => {
+                        mobileLinkGeneration++;
+                        selectExistingSignature(null);
+                        clearMobilePreviewState({force: true});
+                        if (currentMobileToken) {
+                            startMobileSignaturePolling();
                         }
-                        renderModalSignatures(currentUserSignatureState);
-                        updateSaveButtonState();
                     });
                     addSignImageModal?.addEventListener('hidden.bs.modal', () => {
+                        selectExistingSignature(null);
+                        mobileLinkGeneration++;
                         clearMobilePreviewState({clearToken: true, force: true});
                         resetMobileSignStatus();
                     });
-                    mobileSignModalElement?.addEventListener('shown.bs.modal', () => {
-                        if (isTouchDevice()) {
-                            initLocalMobileSignaturePad();
+                    modalSignaturesContainer?.addEventListener('change', event => {
+                        if (event.target.matches('input[name="signatureChoice"]')) {
+                            bootstrap.Tab.getOrCreateInstance(drawTab).show();
+                            clearMobilePreviewState({force: true});
+                            if (currentMobileToken) {
+                                startMobileSignaturePolling();
+                            }
+                            selectExistingSignature(Number.parseInt(event.target.value, 10));
                         }
                     });
-                    mobileSignModalElement?.addEventListener('hidden.bs.modal', () => {
-                        if (localSignaturePad && typeof localSignaturePad.destroy === 'function') {
-                            localSignaturePad.destroy();
-                        }
-                        localSignaturePad = null;
-                        if (mobilePreviewApplied) {
-                            // If a preview was applied, we keep the token and polling to allow multiple sends
+                    [uploadTab].forEach(tab => tab?.addEventListener('shown.bs.tab', () => {
+                        selectExistingSignature(null);
+                    }));
+                    modalSignaturesContainer?.addEventListener('click', async event => {
+                        if (event.target.matches('input[name="signatureChoice"]')
+                            && Number.parseInt(event.target.value, 10) === selectedExistingSignImageNumber) {
+                            event.preventDefault();
+                            window.setTimeout(() => selectExistingSignature(null), 0);
                             return;
                         }
-                        stopMobileSignaturePolling();
-                        mobilePreviewRequested = false;
-                        currentMobileToken = null;
-                        resetMobileSignStatus();
-                    });
-                    modalSignaturesContainer?.addEventListener('click', async event => {
-                        const addNewSignBtn = event.target.closest('#add-new-sign-btn');
-                        if (addNewSignBtn) {
+                        const signButton = event.target.closest('.sign-with-image-btn');
+                        if (signButton && Number.parseInt(signButton.dataset.signImageNumber, 10) === selectedExistingSignImageNumber) {
                             event.preventDefault();
-                            modalSignaturesContainer.classList.add('d-none');
-                            const signPad = document.getElementById('signPad');
-                            const signPadLabel = document.getElementById('signPadLabel');
-                            if (signPad) {
-                                signPad.classList.remove('d-none');
-                                signPad.style.display = 'block';
-                            }
-                            if (signPadLabel) {
-                                signPadLabel.classList.remove('d-none');
-                                signPadLabel.style.display = 'block';
-                            }
-                            if (cancelNewSignBtn) {
-                                cancelNewSignBtn.classList.remove('d-none');
-                                cancelNewSignBtn.parentElement.classList.remove('d-none');
-                            }
-                            updateSaveButtonState();
-                            if (window.userUi && typeof window.userUi.refreshSignaturePadLayout === 'function') {
-                                window.userUi.refreshSignaturePadLayout();
-                            }
+                            selectExistingSignature(null);
                             return;
                         }
                         const deleteButton = event.target.closest('.delete-sign-btn');
@@ -831,13 +824,9 @@ const userParamsForm = document.getElementById('userParamsForm');
                             }
                             return;
                         }
-                        const signButton = event.target.closest('.sign-with-image-btn');
-                        if (signButton) {
-                            triggerUserParamsPrepared('existing', signButton.getAttribute('data-sign-image-number'));
-                        }
                     });
 
-                    document.addEventListener('userParamsPrepared', function(e) {
+                    document.addEventListener('userParamsPrepared', async function(e) {
                         if (e.detail?.form !== userParamsForm) {
                             return;
                         }
@@ -850,47 +839,50 @@ const userParamsForm = document.getElementById('userParamsForm');
                         }
 
                         setActionButtonsDisabled(true);
-                        saveButton.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Enregistrement...';
+                        saveButton.replaceChildren(cloneTemplate('es-id-saving-template'));
 
-                        fetch(submitUrl, {
-                            method: 'POST',
-                            headers: {
-                                [csrfHeader]: csrfToken,
-                                'X-Requested-With': 'XMLHttpRequest',
-                                'Accept': 'application/json'
-                            },
-                            body: formData
-                        })
-                        .then(async response => {
-                            if(response.ok) {
+                        try {
+                            const response = await fetch(submitUrl, {
+                                method: 'POST',
+                                headers: {
+                                    [csrfHeader]: csrfToken,
+                                    'X-Requested-With': 'XMLHttpRequest',
+                                    'Accept': 'application/json'
+                                },
+                                body: formData
+                            });
+                            if (response.ok) {
                                 const userState = await response.json();
                                 const selectionMode = userParamsForm.dataset.selectionMode || 'custom';
-                                const isSelectionAction = selectionMode === 'generated' || selectionMode === 'existing';
+                                const isSelectionAction = selectionMode === 'existing';
                                 let selectedSignImageNumber = null;
-                                if (selectionMode === 'generated') {
-                                    updateLiveUserState(userState);
-                                    selectedSignImageNumber = 999998;
-                                } else if (selectionMode === 'existing') {
+                                if (selectionMode === 'existing') {
                                     updateLiveUserState(userState);
                                     selectedSignImageNumber = parseInt(userParamsForm.dataset.selectedSignImageNumber, 10);
                                 } else {
                                     const lastImageIndex = hasCustomImagePayload && userState?.signImageIds?.length > 0 ? userState.signImageIds.length - 1 : 0;
                                     resetCustomSignatureInputs(true);
-                                    updateLiveUserState(userState, { modalActiveIndex: lastImageIndex });
+                                    updateLiveUserState(userState, {
+                                        modalActiveIndex: lastImageIndex
+                                    });
                                     if (hasCustomImagePayload && userState?.signImageIds?.length > 0) {
                                         triggerUserParamsPrepared('existing', userState.signImageIds.length - 1, true);
                                     }
                                 }
                                 resetSaveButton();
                                 if (!isSelectionAction) {
-                                    collapseSignDiv();
-                                    dispatchDocumentEvent('resetUserSignatureModal', {form: userParamsForm});
+                                    dispatchDocumentEvent('resetUserSignatureModal', {
+                                        form: userParamsForm
+                                    });
                                 }
                                 dispatchDocumentEvent('userSignatureUpdated', currentUserSignatureState);
                                 if (isSelectionAction) {
-                                    dispatchDocumentEvent('userSignatureSelected', { ...currentUserSignatureState, selectedSignImageNumber });
+                                    dispatchDocumentEvent('userSignatureSelected', {
+                                        ...currentUserSignatureState,
+                                        selectedSignImageNumber
+                                    });
                                     const modal = bootstrap.Modal.getInstance(addSignImageModal);
-                                    if(modal) {
+                                    if (modal) {
                                         modal.hide();
                                     }
                                 }
@@ -898,11 +890,10 @@ const userParamsForm = document.getElementById('userParamsForm');
                                 alert('Erreur lors de l\'enregistrement');
                                 resetSaveButton();
                             }
-                        })
-                        .catch(error => {
+                        } catch (error) {
                             console.error('Erreur:', error);
                             alert('Erreur de connexion');
                             resetSaveButton();
-                        });
+                        }
                     });
 }

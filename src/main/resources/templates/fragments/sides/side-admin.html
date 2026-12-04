@@ -1,82 +1,90 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" lang="fr">
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
 <!--/*@thymesVar id="SignRequestStatus" type="org.esupportail.esupsignature.entity.enums.SignRequestStatus"*/-->
 <!--/*@thymesVar id="globalProperties" type="org.esupportail.esupsignature.config.GlobalProperties"*/-->
-<nav th:fragment="side-admin" id="sidebar" th:if="${adminMenu == 'active'}">
-    <div class="d-flex flex-column gap-1 ms-1 mt-2">
-        <div class="hr"><span class="sidebar-label"> Supervision</span></div>
-        <a th:classappend="${activeMenu == 'adminsignrequests'} ? 'bg-dark-subtle' : 'text-dark btn-transparent'"
-            type="button" href="/admin/signbooks" class="btn text-left rounded-2 d-flex align-items-center gap-2">
-            <i class="fi fi-rr-ballot"></i> <span class="sidebar-label">Toutes les demandes</span>
+<nav id="es-id-sidebar" class="h-100" th:fragment="side-admin"
+     th:classappend="${adminSignBooks == true} ? 'offcanvas-xl offcanvas-start es-scrollbar-lite scrollbar-style'"
+     th:tabindex="${adminSignBooks == true} ? -1"
+     th:aria-labelledby="${adminSignBooks == true} ? 'es-signbooks-admin-sidebar-title'" th:if="${adminMenu == 'active'}">
+    <div th:if="${adminSignBooks == true}" class="offcanvas-header d-xl-none border-bottom">
+        <h2 id="es-signbooks-admin-sidebar-title" class="offcanvas-title fs-6" th:text="#{common.label.administration}"></h2>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#es-id-sidebar" th:aria-label="#{common.action.close}"></button>
+    </div>
+    <div class="d-flex flex-column gap-1 ms-1 mt-2" th:classappend="${adminSignBooks == true} ? 'offcanvas-body'">
+        <div class="es-hr"><span class="sidebar-label" th:text="#{sidebar.admin.management}"></span></div>
+        <a th:classappend="${activeMenu == 'adminsignrequests'} ? 'bg-dark-subtle' : 'text-dark es-btn-transparent'"
+            type="button" href="/admin/signbooks" class="btn btn-sm text-left rounded-2 d-flex align-items-center gap-2">
+            <i class="fi fi-rr-ballot"></i> <span class="sidebar-label" th:text="#{sidebar.admin.allRequests}"></span>
         </a>
-        <a th:classappend="${activeMenu == 'logs'} ? 'bg-dark-subtle' : 'text-dark btn-transparent'"
-            type="button" href="/admin/logs" class="btn text-left rounded-2 d-flex align-items-center gap-2">
-            <i class="fi fi-rr-overview"></i> <span class="sidebar-label">Logs</span>
+        <a th:classappend="${activeMenu == 'charts'} ? 'bg-dark-subtle' : 'text-dark es-btn-transparent'"
+            type="button" href="/admin/charts" class="btn btn-sm text-left rounded-2 d-flex align-items-center gap-2">
+            <i class="fi fi-rr-chart-histogram"></i> <span class="sidebar-label" th:text="#{sidebar.admin.statistics}"></span>
         </a>
-        <a th:classappend="${activeMenu == 'users'} ? 'bg-dark-subtle' : 'text-dark btn-transparent'"
-            type="button" href="/admin/users" class="btn text-left rounded-2 d-flex align-items-center gap-2">
-            <i class="fi fi-rr-users-alt"></i> <span class="sidebar-label">Utilisateurs</span>
+        <a th:classappend="${activeMenu == 'logs'} ? 'bg-dark-subtle' : 'text-dark es-btn-transparent'"
+            type="button" href="/admin/logs" class="btn btn-sm text-left rounded-2 d-flex align-items-center gap-2">
+            <i class="fi fi-rr-overview"></i> <span class="sidebar-label" th:text="#{sidebar.admin.logs}"></span>
         </a>
-        <a th:classappend="${activeMenu == 'charts'} ? 'bg-dark-subtle' : 'text-dark btn-transparent'"
-            type="button" href="/admin/charts" class="btn text-left rounded-2 d-flex align-items-center gap-2">
-            <i class="fi fi-rr-chart-histogram"></i> <span class="sidebar-label">Statistiques</span>
+        <a th:classappend="${activeMenu == 'users'} ? 'bg-dark-subtle' : 'text-dark es-btn-transparent'"
+            type="button" href="/admin/users" class="btn btn-sm text-left rounded-2 d-flex align-items-center gap-2">
+            <i class="fi fi-rr-users-alt"></i> <span class="sidebar-label" th:text="#{sidebar.admin.users}"></span>
         </a>
-        <a th:classappend="${activeMenu == 'export'} ? 'bg-dark-subtle' : 'text-dark btn-transparent'"
-            type="button" href="/admin/export" class="btn text-left rounded-2 d-flex align-items-center gap-2">
-            <i class="fi fi-rr-file-export"></i> <span class="sidebar-label">Exports</span>
+        <a th:classappend="${activeMenu == 'currentSessions'} ? 'bg-dark-subtle' : 'text-dark es-btn-transparent'"
+            href="/admin/currentsessions" class="btn btn-sm text-left rounded-2 d-flex align-items-center gap-2">
+            <i class="fi fi-rr-user-lock"></i> <span class="sidebar-label" th:text="#{sidebar.admin.sessions}"></span> <span id="es-id-admin-side-nb-sessions" th:text="${nbSessions}" class="badge rounded-pill bg-primary"></span>
         </a>
-        <div class="hr"><span class="sidebar-label"> Paramétrage</span></div>
-        <a th:classappend="${activeMenu == 'workflows'} ? 'bg-dark-subtle' : 'text-dark btn-transparent'"
-            href="/admin/workflows" class="btn text-left rounded-2 d-flex align-items-center gap-2">
-            <i class="fi fi-rr-diagram-project project-diagram-color"></i> <span class="sidebar-label">Circuits</span>
+        <a th:if="${globalProperties.enableSu}" th:classappend="${activeMenu == 'su'} ? 'bg-dark-subtle' : 'text-dark es-btn-transparent'"
+            href="/admin/su" class="btn btn-sm text-left rounded-2 d-flex align-items-center gap-2">
+            <i class="fi fi-rr-spy"></i> <span class="sidebar-label" th:text="#{sidebar.admin.switchUser}"></span>
         </a>
-        <a th:classappend="${activeMenu == 'forms'} ? 'bg-dark-subtle' : 'text-dark btn-transparent'"
-            href="/admin/forms?activeVersion=true" class="btn text-left rounded-2 d-flex align-items-center gap-2">
-            <i class="fi fi-rr-poll-h file-alt-color"></i> <span class="sidebar-label">Formulaires</span>
+        <div class="es-hr"><span class="sidebar-label" th:text="#{sidebar.admin.settings}"></span></div>
+        <a th:classappend="${activeMenu == 'workflows'} ? 'bg-dark-subtle' : 'text-dark es-btn-transparent'"
+            href="/admin/workflows" class="btn btn-sm text-left rounded-2 d-flex align-items-center gap-2">
+            <i class="fi fi-rr-diagram-project es-project-diagram-color"></i> <span class="sidebar-label" th:text="#{sidebar.admin.workflows}"></span>
         </a>
-        <a th:classappend="${activeMenu == 'configs'} ? 'bg-dark-subtle' : 'text-dark btn-transparent'"
-            href="/admin/configs" class="btn text-left rounded-2 d-flex align-items-center gap-2">
-            <i class="fi fi-rr-customization-cogwheel"></i> <span class="sidebar-label">Configuration</span>
+        <a th:classappend="${activeMenu == 'forms'} ? 'bg-dark-subtle' : 'text-dark es-btn-transparent'"
+            href="/admin/forms?activeVersion=true" class="btn btn-sm text-left rounded-2 d-flex align-items-center gap-2">
+            <i class="fi fi-rr-poll-h es-file-alt-color"></i> <span class="sidebar-label" th:text="#{sidebar.admin.forms}"></span>
         </a>
-        <a th:classappend="${activeMenu == 'tags'} ? 'bg-dark-subtle' : 'text-dark btn-transparent'"
-            href="/admin/tags" class="btn text-left rounded-2 d-flex align-items-center gap-2">
-            <i class="fi fi-rr-tags"></i> <span class="sidebar-label">Tags</span>
+        <a th:classappend="${activeMenu == 'tags'} ? 'bg-dark-subtle' : 'text-dark es-btn-transparent'"
+            href="/admin/tags" class="btn btn-sm text-left rounded-2 d-flex align-items-center gap-2">
+            <i class="fi fi-rr-tags"></i> <span class="sidebar-label" th:text="#{sidebar.admin.tags}"></span>
         </a>
-        <a th:classappend="${activeMenu == 'messages'} ? 'bg-dark-subtle' : 'text-dark btn-transparent'"
-            href="/admin/messages" class="btn text-left rounded-2 d-flex align-items-center gap-2">
-            <i class="fi fi-rr-megaphone"></i> <span class="sidebar-label">Messages</span>
+        <a th:classappend="${activeMenu == 'messages'} ? 'bg-dark-subtle' : 'text-dark es-btn-transparent'"
+            href="/admin/messages" class="btn btn-sm text-left rounded-2 d-flex align-items-center gap-2">
+            <i class="fi fi-rr-megaphone"></i> <span class="sidebar-label" th:text="#{sidebar.admin.messages}"></span>
         </a>
-        <a th:classappend="${activeMenu == 'rolesManagers'} ? 'bg-dark-subtle' : 'text-dark btn-transparent'"
-            href="/admin/roles-managers" class="btn text-left rounded-2 d-flex align-items-center gap-2">
-            <i class="fi fi-rr-employee-man-alt"></i> <span class="sidebar-label">Gestionnaires de rôles</span>
+        <a th:classappend="${activeMenu == 'configs'} ? 'bg-dark-subtle' : 'text-dark es-btn-transparent'"
+            href="/admin/configs" class="btn btn-sm text-left rounded-2 d-flex align-items-center gap-2">
+            <i class="fi fi-rr-customization-cogwheel"></i> <span class="sidebar-label" th:text="#{sidebar.admin.configuration}"></span>
         </a>
-        <a th:classappend="${activeMenu == 'certificats'} ? 'bg-dark-subtle' : 'text-dark btn-transparent'" th:if="${validationToolsEnabled}"
-            type="button" href="/admin/certificats" class="btn text-left rounded-2 d-flex align-items-center gap-2">
-            <i class="fi fi-rr-diploma" th:classappend="${certificatProblem == true} ? 'text-danger' : 'text-success'"></i> <span th:classappend="${certificatProblem == true} ? 'text-danger' : ''" class="sidebar-label">Gestion des certificats</span>
+        <a th:classappend="${activeMenu == 'rolesManagers'} ? 'bg-dark-subtle' : 'text-dark es-btn-transparent'"
+            href="/admin/roles-managers" class="btn btn-sm text-left rounded-2 d-flex align-items-center gap-2">
+            <i class="fi fi-rr-employee-man-alt"></i> <span class="sidebar-label" th:text="#{sidebar.admin.roleManagers}"></span>
         </a>
-        <a th:classappend="${activeMenu == 'tokensApi'} ? 'bg-dark-subtle' : 'text-dark btn-transparent'"
-            href="/admin/ws-access-token" class="btn text-left rounded-2 d-flex align-items-center gap-2">
-            <i class="fi fi-rr-key"></i> <span class="sidebar-label">Tokens API</span>
+        <a th:classappend="${activeMenu == 'certificats'} ? 'bg-dark-subtle' : 'text-dark es-btn-transparent'" th:if="${validationToolsEnabled}"
+            type="button" href="/admin/certificats" class="btn btn-sm text-left rounded-2 d-flex align-items-center gap-2">
+            <i class="fi fi-rr-diploma" th:classappend="${certificatProblem == true} ? 'text-danger' : 'text-success'"></i> <span th:classappend="${certificatProblem == true} ? 'text-danger' : ''" class="sidebar-label" th:text="#{sidebar.admin.certificates}"></span>
         </a>
-        <div class="hr"><span class="sidebar-label"> Outils</span></div>
-        <a th:classappend="${activeMenu == 'currentSessions'} ? 'bg-dark-subtle' : 'text-dark btn-transparent'"
-            href="/admin/currentsessions" class="btn text-left rounded-2 d-flex align-items-center gap-2">
-            <i class="fi fi-rr-user-lock"></i> <span class="sidebar-label">Sessions courantes</span> <span id="admin-side-nb-sessions" th:text="${nbSessions}" class="badge rounded-pill bg-primary"></span>
+        <a th:classappend="${activeMenu == 'tokensApi'} ? 'bg-dark-subtle' : 'text-dark es-btn-transparent'"
+            href="/admin/ws-access-token" class="btn btn-sm text-left rounded-2 d-flex align-items-center gap-2">
+            <i class="fi fi-rr-key"></i> <span class="sidebar-label" th:text="#{sidebar.admin.apiTokens}"></span>
         </a>
-        <a th:if="${globalProperties.enableSu}" th:classappend="${activeMenu == 'su'} ? 'bg-dark-subtle' : 'text-dark btn-transparent'"
-            href="/admin/su" class="btn text-left rounded-2 d-flex align-items-center gap-2">
-            <i class="fi fi-rr-spy"></i> <span class="sidebar-label">Switch user</span>
+        <div class="es-hr"><span class="sidebar-label" th:text="#{sidebar.admin.supervision}"></span></div>
+        <a th:classappend="${activeMenu == 'monitoring'} ? 'bg-dark-subtle' : 'text-dark es-btn-transparent'"
+           th:attr="aria-current=${activeMenu == 'monitoring'} ? 'page'" th:href="@{/admin/monitoring}" class="btn btn-sm text-left rounded-2 d-flex align-items-center gap-2">
+            <i class="fi fi-rr-pulse" aria-hidden="true"></i> <span class="sidebar-label" th:text="#{sidebar.admin.monitoring}"></span>
         </a>
-        <a th:classappend="${activeMenu == 'tasks'} ? 'bg-dark-subtle' : 'text-dark btn-transparent'"
-            href="/admin/tasks" class="btn text-left rounded-2 d-flex align-items-center gap-2">
-            <i class="fi fi-rr-completed"></i> <span class="sidebar-label">Tâches planifiées</span>
+        <a th:classappend="${activeMenu == 'tasks'} ? 'bg-dark-subtle' : 'text-dark es-btn-transparent'"
+            href="/admin/tasks" class="btn btn-sm text-left rounded-2 d-flex align-items-center gap-2">
+            <i class="fi fi-rr-completed"></i> <span class="sidebar-label" th:text="#{sidebar.admin.scheduledTasks}"></span>
         </a>
-        <a th:classappend="${activeMenu == 'dss'} ? 'bg-dark-subtle' : 'text-dark btn-transparent'" th:if="${validationToolsEnabled}"
-            type="button" href="/admin/dss" class="btn text-left rounded-2 d-flex align-items-center gap-2">
-            <i id="admin-side-dss-icon" class="fi fi-rr-shield-trust" th:classappend="${dssStatus == null || dssStatus == true} ? 'text-danger' : 'text-success'"></i> <span id="admin-side-dss-label" th:classappend="${dssStatus == null || dssStatus == true} ? 'text-danger' : ''" class="sidebar-label">Statut DSS</span>
+        <a th:classappend="${activeMenu == 'dss'} ? 'bg-dark-subtle' : 'text-dark es-btn-transparent'" th:if="${validationToolsEnabled}"
+            type="button" href="/admin/dss" class="btn btn-sm text-left rounded-2 d-flex align-items-center gap-2">
+            <i id="es-id-admin-side-dss-icon" class="fi fi-rr-shield-trust" th:classappend="${dssStatus == null || dssStatus == true} ? 'text-danger' : 'text-success'"></i> <span id="es-id-admin-side-dss-label" th:classappend="${dssStatus == null || dssStatus == true} ? 'text-danger' : ''" class="sidebar-label" th:text="#{sidebar.admin.dssStatus}"></span>
         </a>
-        <a target="_blank" type="button" href="/swagger-ui.html" class="btn border-secondary-subtle text-left rounded-2 d-flex align-items-center gap-2">
-            <i class="fi fi-rr-api-cloud"></i> <span class="sidebar-label">APIs Doc</span>
+        <a id="es-admin-rgaa-link" th:classappend="${ {true: 'bg-dark-subtle', false: 'text-dark es-btn-transparent'}[activeMenu == 'rgaa']}" th:attr="aria-current=${ {true: 'page', false: null}[activeMenu == 'rgaa']}" href="/admin/rgaa" class="btn btn-sm text-left rounded-2 d-flex align-items-center gap-2"><i class="fi fi-rr-check" aria-hidden="true"></i><span class="sidebar-label" th:text="#{rgaa.admin.title}"></span></a>
+        <a target="_blank" type="button" href="/swagger-ui.html" class="btn btn-sm border-secondary-subtle text-left rounded-2 d-flex align-items-center gap-2">
+            <i class="fi fi-rr-api-cloud"></i> <span class="sidebar-label" th:text="#{sidebar.admin.apiDocs}"></span>
         </a>
     </div>
 </nav>

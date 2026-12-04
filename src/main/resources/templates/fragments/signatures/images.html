@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+    <th:block th:fragment="carousel(ids, instanceId)">
+        <div th:id="${'es-id-' + instanceId + '-empty'}" class="text-secondary" th:if="${ids == null || ids.isEmpty() || ids[0] == null}" th:text="#{userSettings.noSignatureImages}">
+        </div>
+        <div class="carousel slide border rounded border-secondary" data-bs-interval="false" data-bs-wrap="false" th:id="${instanceId}" th:if="${ids != null &amp;&amp; !ids.isEmpty() &amp;&amp; ids[0] != null}">
+            <div class="carousel-inner" th:id="${'es-id-' + instanceId + '-items'}">
+                <div th:id="${'es-id-' + instanceId + '-image-' + iter.index}" class="carousel-item" th:classappend="${iter.first} ? 'active' : ''" th:each="imageId, iter : ${ids}">
+                    <img th:alt="#{userSettings.signatureImage(${iter.index})}" th:src="'/ws-secure/ui/signatures/' + ${imageId}"/>
+                </div>
+            </div>
+            <button class="carousel-control-prev" data-bs-slide="prev" th:attr="data-bs-target=${'#' + instanceId}" type="button">
+                <span aria-hidden="true" class="text-dark">
+                    <i class="fi fi-rr-angle-left">
+                    </i>
+                </span>
+                <span class="visually-hidden" th:text="#{common.navigation.previous}">
+                </span>
+            </button>
+            <button class="carousel-control-next" data-bs-slide="next" th:attr="data-bs-target=${'#' + instanceId}" type="button">
+                <span aria-hidden="true" class="text-dark">
+                    <i class="fi fi-rr-arrow-up-right small">
+                    </i>
+                </span>
+                <span class="visually-hidden" th:text="#{common.navigation.next}">
+                </span>
+            </button>
+        </div>
+    </th:block>
+</html>

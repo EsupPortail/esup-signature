@@ -1,6 +1,5 @@
 package org.esupportail.esupsignature.service;
 
-import jakarta.annotation.Resource;
 import org.esupportail.esupsignature.entity.LiveWorkflow;
 import org.esupportail.esupsignature.entity.Workflow;
 import org.esupportail.esupsignature.repository.LiveWorkflowRepository;
@@ -12,8 +11,11 @@ import java.util.List;
 @Service
 public class LiveWorkflowService {
 
-    @Resource
-    LiveWorkflowRepository liveWorkflowRepository;
+    private final LiveWorkflowRepository liveWorkflowRepository;
+
+    public LiveWorkflowService(LiveWorkflowRepository liveWorkflowRepository) {
+        this.liveWorkflowRepository = liveWorkflowRepository;
+    }
 
     @Transactional
     public LiveWorkflow create(String title, Workflow workflow) {

@@ -1,81 +1,77 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org" th:with="currentPage=#{label.tsls.summary}">
-<head th:replace="~{fragments/head :: head}"></head>
-<script type="module" th:src="'/js/modules/bootstrap/DssTlSummaryBootstrap.js?version=' + ${versionApp}"></script>
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-authenticated}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org" th:with="currentPage=#{label.tsls.summary}">
+<head></head>
 <body>
-<header th:replace="~{fragments/nav :: nav}"></header>
-<main role="main">
+<main layout:fragment="page-main" role="main">
     <div class="es-wrapper">
-        <nav id="breadcrumb" aria-label="breadcrumb" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase">
-            <ol id="breadcrumb-ol" class="breadcrumb">
-                <li class="breadcrumb-item"><a href="/admin" class="d-flex align-items-center"><i class="fi fi-rr-chess-queen"></i> Administration</a></li>
-                <li class="breadcrumb-item es-breadcrumb-title active">Statut DSS</li>
+        <nav id="es-id-breadcrumb" th:aria-label="#{common.navigation.breadcrumb}" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase ps-2">
+            <ol id="es-id-breadcrumb-ol" class="breadcrumb">
+                <li class="breadcrumb-item"><a href="/admin" class="d-flex align-items-center gap-2 lh-1"><i class="fi fi-rr-chess-queen" aria-hidden="true"></i><span th:text="#{common.label.administration}"></span></a></li>
+                <li class="breadcrumb-item active"><span class="es-breadcrumb-title" th:text="#{sidebar.admin.dssStatus}"></span></li>
             </ol>
         </nav>
-        <div id="content" class="es-content-full">
-            <div class="es-main-content d-flex">
-                <div class="es-sidebar d-flex">
-                    <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
-                </div>
-                <div class="flex-grow-1 overflow-auto">
-                    <div class="p-2">
-                        <div class="accordion" id="accordionExample">
-                            <div class="accordion-item">
-                                <h2 class="accordion-header">
-                                    <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#collapseOne" aria-expanded="true" aria-controls="collapseOne">
-                                        Statut DSS
-                                    </button>
-                                </h2>
-                                <div id="collapseOne" class="accordion-collapse collapse" data-bs-parent="#accordionExample">
-                                    <div class="accordion-body">
-                                        <p><span th:text="#{label.keystore.synchronized.with}"></span>&nbsp;<a th:href="${currentOjUrl}" th:text="#{label.eu.oj.page}" target="_blank"></a></p>
-                                        <p><span th:text="#{label.keystore.file.location}"></span>&nbsp;<code th:text="${ojKeystorePath}"></code></p>
-                                        <p th:if="${actualOjUrl == null}" class="text-danger" th:text="#{label.eu.oj.unable.retrieve}"></p>
-                                        <p th:if="${actualOjUrl != null && actualOjUrl != currentOjUrl}" class="text-danger">
-                                            <span th:text="#{label.eu.oj.keystore.outdated}"></span>&nbsp;
-                                            <a th:href="${actualOjUrl}" target="_blank" th:title="#{label.eu.oj.page}">link</a>
-                                        </p>
-                                        <span class="badge rounded-pill text-bg-secondary">
-                                        <span th:text="${keystoreCertificates}"></span>&nbsp<span th:text="#{label.trusted.certificates.from.OJ}"></span>
-                                    </span>
-                                    </div>
+        <th:block layout:replace="~{fragments/layout/content :: workspace(contentClasses='', panelClasses='overflow-auto', sidebar=true)}">
+            <div layout:fragment="content-sidebar">
+                <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
+            </div>
+            <div layout:fragment="content-panel">
+                <div class="p-2">
+                    <div id="accordionExample" class="accordion">
+                        <div class="accordion-item">
+                            <h2 class="accordion-header">
+                                <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#collapseOne" aria-expanded="true" aria-controls="collapseOne" th:text="#{sidebar.admin.dssStatus}"></button>
+                            </h2>
+                            <div id="collapseOne" class="accordion-collapse collapse" data-bs-parent="#accordionExample">
+                                <div class="accordion-body p-3">
+                                    <p><span th:text="#{label.keystore.synchronized.with}"></span>&nbsp;<a th:href="${currentOjUrl}" th:text="#{label.eu.oj.page}" target="_blank"></a></p>
+                                    <p><span th:text="#{label.keystore.file.location}"></span>&nbsp;<code th:text="${ojKeystorePath}"></code></p>
+                                    <p th:if="${actualOjUrl == null}" class="text-danger" th:text="#{label.eu.oj.unable.retrieve}"></p>
+                                    <p th:if="${actualOjUrl != null && actualOjUrl != currentOjUrl}" class="text-danger">
+                                        <span th:text="#{label.eu.oj.keystore.outdated}"></span>&nbsp;
+                                        <a th:href="${actualOjUrl}" target="_blank" th:title="#{label.eu.oj.page}">link</a>
+                                    </p>
+                                    <span class="badge rounded-pill text-bg-secondary">
+                                    <span th:text="${keystoreCertificates}"></span>&nbsp<span th:text="#{label.trusted.certificates.from.OJ}"></span>
+                                </span>
                                 </div>
                             </div>
                         </div>
                     </div>
-                    <div class="p-2">
-                    <p th:if="${summary == null}" th:text="#{label.summary.tl.info.empty}"></p>
+                </div>
+                <div class="p-2">
+                <p th:if="${summary == null}" th:text="#{label.summary.tl.info.empty}"></p>
 
-                    <th:block th:if="${summary != null}">
-                        <div class="lotl" th:each="lotl,iterLOTL : ${summary.getLOTLInfos()}" th:with="downloadResult=${lotl.downloadCacheInfo},
-                    parsingResult=${lotl.parsingCacheInfo},
-                    validationResult=${lotl.validationCacheInfo},
-                    otherTSLPointer=${lotl.otherTSLPointer}">
+                <th:block th:if="${summary != null}">
+                    <div class="lotl" th:each="lotl,iterLOTL : ${summary.getLOTLInfos()}" th:with="downloadResult=${lotl.downloadCacheInfo},
+                parsingResult=${lotl.parsingCacheInfo},
+                validationResult=${lotl.validationCacheInfo},
+                otherTSLPointer=${lotl.otherTSLPointer}">
 
-                            <!-- LOTL -->
-                            <h2>
-                                <th:block th:with="country=${parsingResult != null and parsingResult.isResultExist()}?${parsingResult.territory}:
-                        (${otherTSLPointer != null}?${otherTSLPointer.schemeTerritory}:'no_country')">
-                                    <a th:href="@{/admin/dss/lotl/} + ${lotl.getDSSId().asXmlId()}">
-                                        <span th:class="${'lotl-flag small_flag mt-2 flag_' + country}" th:title="${country != 'no_country'} ? ${country} : '?'"></span>
-                                    </a>
-                                </th:block>
-                                <span th:text="#{label.summary.lotl.number(${iterLOTL.count})}"></span>
-                                <a class="h4" th:if="${parsingResult.TSLType != null}" th:text="'(' + (${parsingResult.TSLType.label != null ? parsingResult.TSLType.label : parsingResult.TSLType.uri}) + ')'" th:href="${parsingResult.TSLType.uri}" target="_blank"></a>
-                                <a class="h6" th:href="${lotl.url}" th:text="${lotl.url}?:'-'" target="_blank"></a>
-                            </h2>
+                        <!-- LOTL -->
+                        <h2>
+                            <th:block th:with="country=${parsingResult != null and parsingResult.isResultExist()}?${parsingResult.territory}:
+                    (${otherTSLPointer != null}?${otherTSLPointer.schemeTerritory}:'no_country')">
+                                <a th:href="@{/admin/dss/lotl/} + ${lotl.getDSSId().asXmlId()}">
+                                    <span th:class="${'lotl-flag small_flag mt-2 flag_' + country}" th:title="${country != 'no_country'} ? ${country} : '?'"></span>
+                                </a>
+                            </th:block>
+                            <span th:text="#{label.summary.lotl.number(${iterLOTL.count})}"></span>
+                            <a class="h4" th:if="${parsingResult.TSLType != null}" th:text="'(' + (${parsingResult.TSLType.label != null ? parsingResult.TSLType.label : parsingResult.TSLType.uri}) + ')'" th:href="${parsingResult.TSLType.uri}" target="_blank"></a>
+                            <a class="h6" th:href="${lotl.url}" th:text="${lotl.url}?:'-'" target="_blank"></a>
+                        </h2>
 
-                            <!-- LOTL Info -->
-                            <div th:replace="~{fragments/lotl-info-fragments :: lotl-info-summary(downloadResult=${downloadResult}, parsingResult=${parsingResult}, validationResult=${validationResult})}"></div>
+                        <!-- LOTL Info -->
+                        <div th:replace="~{fragments/signatures/lotl-info-fragments :: lotl-info-summary(downloadResult=${downloadResult}, parsingResult=${parsingResult}, validationResult=${validationResult})}"></div>
 
-                            <!-- Pivots -->
-                            <div class="table-container row" th:if="${not #lists.isEmpty(lotl.pivotInfos)}">
-                                <h4>
-                                    <span th:text=#{label.summary.pivot.loaded.header}></span>&nbsp;
-                                    <a class="h6 fw-bold" th:href="@{/admin/dss/pivot-changes/} + ${lotl.getDSSId().asXmlId()}"
-                                       th:text="#{label.summary.pivot.check.text}"></a>
-                                </h4>
-                                <table class="pivot-summary summary-table table">
+                        <!-- Pivots -->
+                        <div class="table-container row" th:if="${not #lists.isEmpty(lotl.pivotInfos)}">
+                            <h4>
+                                <span th:text=#{label.summary.pivot.loaded.header}></span>&nbsp;
+                                <a class="h6 fw-bold" th:href="@{/admin/dss/pivot-changes/} + ${lotl.getDSSId().asXmlId()}"
+                                   th:text="#{label.summary.pivot.check.text}"></a>
+                            </h4>
+                            <div th:id="${'es-dss-pivot-summary-table-container-' + lotl.getDSSId().asXmlId()}" class="es-admin-table-container rounded-3 table-responsive scrollbar-style">
+                                <table class="pivot-summary summary-table table table-hover align-middle">
                                     <thead>
                                     <tr>
                                         <th scope="col" th:text="#{label.summary.tl.info.url}"></th>
@@ -102,28 +98,30 @@
 
                                         <!-- Download result -->
                                         <td>
-                                            <span th:replace="~{fragments/tl-info-fragments :: download-status(result=${downloadResult})}"></span>
+                                            <span th:replace="~{fragments/signatures/tl-info-fragments :: download-status(result=${downloadResult})}"></span>
                                         </td>
 
                                         <!-- Parsing result -->
                                         <td>
-                                            <span th:replace="~{fragments/tl-info-fragments :: parsing-status(result=${parsingResult})}"></span>
+                                            <span th:replace="~{fragments/signatures/tl-info-fragments :: parsing-status(result=${parsingResult})}"></span>
                                         </td>
 
                                         <!-- Validation result -->
                                         <td>
-                                            <span th:replace="~{fragments/tl-info-fragments :: validation-status(validationResult=${validationResult})}"></span>
+                                            <span th:replace="~{fragments/signatures/tl-info-fragments :: validation-status(validationResult=${validationResult})}"></span>
                                         </td>
                                     </tr>
                                     </tbody>
                                 </table>
                             </div>
+                        </div>
 
-                            <!-- TL summary -->
-                            <div class="table-container row" th:if="${not #lists.isEmpty(lotl.getTLInfos())}">
-                                <h4 th:text="#{label.summary.tl.info.header}"></h4>
-                                <table class="tl-summary summary-table table accordion">
-                                    <thead th:replace="~{fragments/tl-info :: tl-info-header()}"></thead>
+                        <!-- TL summary -->
+                        <div class="table-container row" th:if="${not #lists.isEmpty(lotl.getTLInfos())}">
+                            <h4 th:text="#{label.summary.tl.info.header}"></h4>
+                            <div th:id="${'es-dss-trusted-lists-table-container-' + lotl.getDSSId().asXmlId()}" class="es-admin-table-container rounded-3 table-responsive scrollbar-style">
+                                <table class="tl-summary summary-table table accordion table-hover align-middle">
+                                    <thead th:replace="~{fragments/signatures/tl-info :: tl-info-header()}"></thead>
 
                                     <tbody th:each="tl,iterTL : ${lotl.getTLInfos()}" th:with="tlId=${tl.getDSSId().asXmlId()},
                             country=${tl.parsingCacheInfo != null and tl.parsingCacheInfo.isResultExist()}?${tl.parsingCacheInfo.territory}:
@@ -133,23 +131,25 @@
                             validationResult=${tl.validationCacheInfo}">
 
                                     <!-- TL-Info preview -->
-                                    <tr th:replace="~{fragments/tl-info :: tl-info-preview(tlId=${tlId}, country=${country}, downloadResult=${downloadResult},
+                                    <tr th:replace="~{fragments/signatures/tl-info :: tl-info-preview(tlId=${tlId}, country=${country}, downloadResult=${downloadResult},
                                     parsingResult=${parsingResult}, validationResult=${validationResult})}"></tr>
 
                                     <!-- TL-Info body -->
-                                    <tr th:replace="~{fragments/tl-info :: tl-info-body(tlId=${tlId}, url=${tl.url}, downloadResult=${downloadResult},
+                                    <tr th:replace="~{fragments/signatures/tl-info :: tl-info-body(tlId=${tlId}, url=${tl.url}, downloadResult=${downloadResult},
                                     parsingResult=${parsingResult}, validationResult=${validationResult})}"></tr>
                                     </tbody>
 
                                 </table>
                             </div>
                         </div>
+                    </div>
 
-                        <!-- Other TLs -->
-                        <div class="table-container row" th:if="${not #lists.isEmpty(summary.otherTLInfos)}">
-                            <h2 th:text=#{label.summary.tl.info.other.header}></h2>
-                            <table class="tl-summary summary-table table accordion">
-                                <thead th:replace="~{fragments/tl-info :: tl-info-header()}"></thead>
+                    <!-- Other TLs -->
+                    <div class="table-container row" th:if="${not #lists.isEmpty(summary.otherTLInfos)}">
+                        <h2 th:text=#{label.summary.tl.info.other.header}></h2>
+                        <div id="es-dss-other-trusted-lists-table-container" class="es-admin-table-container rounded-3 table-responsive scrollbar-style">
+                            <table class="tl-summary summary-table table accordion table-hover align-middle">
+                                <thead th:replace="~{fragments/signatures/tl-info :: tl-info-header()}"></thead>
 
                                 <tbody th:each="tl,iterTL : ${summary.otherTLInfos}" th:with="tlId=${tl.getDSSId().asXmlId()},
                         country=${tl.parsingCacheInfo != null and tl.parsingCacheInfo.isResultExist()}?${tl.parsingCacheInfo.territory}:
@@ -159,32 +159,36 @@
                         validationResult=${tl.validationCacheInfo}">
 
                                 <!-- TL-Info preview -->
-                                <tr th:replace="~{fragments/tl-info :: tl-info-preview(tlId=${tlId}, country=${country}, downloadResult=${downloadResult},
+                                <tr th:replace="~{fragments/signatures/tl-info :: tl-info-preview(tlId=${tlId}, country=${country}, downloadResult=${downloadResult},
                                 parsingResult=${parsingResult}, validationResult=${validationResult})}"></tr>
 
                                 <!-- TL-Info body -->
-                                <tr th:replace="~{fragments/tl-info :: tl-info-body(tlId=${tlId}, url=${tl.url}, downloadResult=${downloadResult},
+                                <tr th:replace="~{fragments/signatures/tl-info :: tl-info-body(tlId=${tlId}, url=${tl.url}, downloadResult=${downloadResult},
                                 parsingResult=${parsingResult}, validationResult=${validationResult})}"></tr>
                                 </tbody>
 
                             </table>
                         </div>
-                    </th:block>
-                </div>
-                </div>
-                <div class="es-sign-buttons es-fixed-action-btns active">
-                    <ul class="list-unstyled">
-                        <li>
-                            <a title="Réactualiser DSS" href="/admin/dss/refresh" class="btn btn-transparent text-dark">
-                                <i class="fi fi-rr-refresh"></i>
-                            </a>
-                        </li>
-                    </ul>
-                </div>
+                    </div>
+                </th:block>
             </div>
-        </div>
+            </div>
+        <th:block layout:fragment="content-actions">
+            <div class="es-sign-buttons es-fixed-action-btns active">
+                <ul class="list-unstyled">
+                    <li>
+                        <form method="post" th:action="@{/admin/dss/refresh}"><button type="submit" th:title="#{signButtons.refreshDss}"  class="btn es-btn-transparent text-dark">
+                            <i class="fi fi-rr-refresh"></i>
+                        </button></form>
+                    </li>
+                </ul>
+            </div>
+                </th:block>
+</th:block>
     </div>
 </main>
-<footer th:replace="~{fragments/footer :: footer}"></footer>
+<th:block layout:fragment="page-scripts">
+<script type="module" th:src="'/js/modules/bootstrap/DssTlSummaryBootstrap.js?version=' + ${versionApp}"></script>
+</th:block>
 </body>
 </html>

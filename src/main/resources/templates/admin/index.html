@@ -1,99 +1,209 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/head :: head}"></head>
-<body>
-<header th:replace="~{fragments/nav :: nav}"></header>
-<main role="main">
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-authenticated}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head></head>
+<body class="es-admin-index-page">
+<main layout:fragment="page-main" role="main">
     <div class="es-wrapper">
-        <nav id="breadcrumb" aria-label="breadcrumb" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase">
-            <ol id="breadcrumb-ol" class="breadcrumb">
-                <li class="breadcrumb-item es-breadcrumb-title active d-flex align-items-center"><i class="fi fi-rr-chess-queen"></i> Administration</li>
+        <nav id="es-id-breadcrumb" th:aria-label="#{common.navigation.breadcrumb}" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase ps-2">
+            <ol id="es-id-breadcrumb-ol" class="breadcrumb">
+                <li class="breadcrumb-item active d-flex align-items-center"><span class="es-breadcrumb-title"><i class="fi fi-rr-chess-queen" aria-hidden="true"></i><span th:text="#{common.label.administration}"></span></span></li>
             </ol>
         </nav>
-        <div id="content" class="es-content-full">
-            <div class="es-main-content d-flex">
-                <div class="es-sidebar d-flex">
-                    <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
-                </div>
-                <div class="flex-grow-1 h-100 overflow-auto" style="min-height: 0;">
-                    <div class="p-0 m-2">
-                        <div class="card">
-                            <div class="card-body">
-                                <h5>Supervision</h5>
-                                <div class="row mt-4 mb-4 gap-3">
-                        <a type="button" href="/admin/signbooks" class="btn btn-light border-secondary-subtle py-4 text-center col-2">
-                            <i class="fi fi-tr-ballot" style="font-size: 40px;"></i><br><span>Toutes les demandes</span>
-                        </a>
-                        <a type="button" href="/admin/logs" class="btn btn-light border-secondary-subtle py-4 text-center col-2">
-                            <i class="fi fi-tr-log-file" style="font-size: 40px;"></i><br><span>Logs</span>
-                        </a>
-                        <a type="button" href="/admin/users" class="btn btn-light border-secondary-subtle py-4 text-center col-2">
-                            <i class="fi fi-tr-users-alt" style="font-size: 40px;"></i><br><span>Utilisateurs</span>
-                        </a>
-                        <a type="button" href="/admin/charts" class="btn btn-light border-secondary-subtle py-4 text-center col-2">
-                            <i class="fi fi-tr-chart-histogram" style="font-size: 40px;"></i><br><span>Statistiques</span>
-                        </a>
-                        <a type="button" href="/admin/export" class="btn btn-light border-secondary-subtle py-4 text-center col-2">
-                            <i class="fi fi-tr-file-export" style="font-size: 40px;"></i><br><span>Exports</span>
-                        </a>
+        <th:block layout:replace="~{fragments/layout/content :: workspace(contentClasses='', panelClasses='h-100 overflow-auto', sidebar=true)}">
+            <div layout:fragment="content-sidebar">
+                <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
+            </div>
+            <div layout:fragment="content-panel" style="min-height: 0;">
+                <div class="p-0 m-2">
+                    <h5 th:text="#{sidebar.admin.management}"></h5>
+                    <div class="d-flex flex-row flex-wrap gap-2 gap-md-3 gap-lg-4 mt-4 mb-4">
+                        <a href="/admin/signbooks" class="es-global-button btn es-btn-material border border-dark-subtle btn-light text-center overflow-hidden p-4 d-flex flex-fill" style="height: auto; margin: 0;">
+                            <div class="d-flex flex-column align-items-start justify-content-start h-100 w-100 gap-1 text-secondary-emphasis">
+                                <div class="d-flex justify-content-center align-items-center rounded-4 bg-primary-subtle text-primary-emphasis" style="height: clamp(40px, 7vw, 50px); width: clamp(40px, 7vw, 50px);">
+                                    <i class="fi fi-tr-ballot" style="font-size: clamp(20px, 4vw, 30px);" aria-hidden="true"></i>
                                 </div>
-                                <hr class="newHr">
-                                <h5>Paramétrage</h5>
-                                <div class="row mt-4 mb-4 gap-3">
-                        <a href="/admin/workflows" class="btn btn-light border-secondary-subtle py-4 text-center col-2">
-                            <i class="fi fi-tr-diagram-project project-diagram-color" style="font-size: 40px;"></i><br><span>Circuits</span>
-                        </a>
-                        <a href="/admin/forms?activeVersion=true" class="btn btn-light border-secondary-subtle py-4 text-center col-2">
-                            <i class="fi fi-tr-poll-h file-alt-color" style="font-size: 40px;"></i><br><span>Formulaires</span>
-                        </a>
-                        <a href="/admin/configs" class="btn btn-light border-secondary-subtle py-4 text-center col-2">
-                            <i class="fi fi-tr-customization-cogwheel" style="font-size: 40px;"></i><br><span>Configuration</span>
-                        </a>
-                        <a href="/admin/tags" class="btn btn-light border-secondary-subtle py-4 text-center col-2">
-                            <i class="fi fi-tr-tags" style="font-size: 40px;"></i><br><span>Tags</span>
-                        </a>
-                        <a href="/admin/messages" class="btn btn-light border-secondary-subtle py-4 text-center col-2">
-                            <i class="fi fi-tr-megaphone" style="font-size: 40px;"></i><br><span>Messages</span>
-                        </a>
-                        <a href="/admin/roles-managers" class="btn btn-light border-secondary-subtle py-4 text-center col-2">
-                            <i class="fi fi-tr-employee-man-alt" style="font-size: 40px;"></i><br><span>Gestionnaires de rôles</span>
-                        </a>
-                        <a type="button" href="/admin/certificats" class="btn btn-light border-secondary-subtle py-4 text-center col-2">
-                            <i class="fi fi-tr-diploma" style="font-size: 40px;" th:classappend="${certificatProblem == true} ? 'text-danger' : 'text-success'"></i><br><span th:classappend="${certificatProblem == true} ? 'text-danger' : 'text-success'">Gestion des certificats</span>
-                        </a>
-                        <a type="button" href="/admin/ws-access-token" class="btn btn-light border-secondary-subtle py-4 text-center col-2">
-                            <i class="fi fi-tr-digital-key" style="font-size: 40px;"></i><br>Tokens API
-                        </a>
-                                </div>
-                                <hr class="newHr">
-                                <h5>Outils</h5>
-                                <div class="row mt-4 mb-4 gap-3">
-                        <a href="/admin/currentsessions" class="btn btn-light border-secondary-subtle py-4 text-center col-2">
-                            <i class="fi fi-tr-user-lock" style="font-size: 40px;"></i>
-                            <br>
-                            <span>Sessions courantes</span> <span id="admin-index-nb-sessions" th:text="${adminUiStatus.nbSessions}" class="badge rounded-pill bg-primary"></span>
-                        </a>
-                        <a th:if="${globalProperties.enableSu}" href="/admin/su" class="btn btn-light border-secondary-subtle py-4 text-center col-2">
-                            <i class="fi fi-tr-spy" style="font-size: 40px;"></i><br><span>Switch user</span>
-                        </a>
-                        <a href="/admin/tasks" class="btn btn-light border-secondary-subtle py-4 text-center col-2">
-                            <i class="fi fi-tr-completed" style="font-size: 40px;"></i><br><span>Tâches planifiées</span>
-                        </a>
-                        <a type="button" href="/admin/dss" class="btn btn-light border-secondary-subtle py-4 text-center col-2">
-                            <i id="admin-index-dss-icon" class="fi fi-tr-shield-trust" style="font-size: 40px;" th:classappend="${adminUiStatus.dssStatus == null || adminUiStatus.dssStatus == true} ? 'text-danger' : 'text-success'"></i><br><span id="admin-index-dss-label" th:classappend="${adminUiStatus.dssStatus == null || adminUiStatus.dssStatus == true} ? 'text-danger' : 'text-success'">Statut DSS</span>
-                        </a>
-                        <a target="_blank" type="button" href="/swagger-ui.html" class="btn btn-light border-secondary-subtle py-4 text-center col-2">
-                            <i class="fi fi-tr-api-cloud" style="font-size: 40px;"></i><br><span>APIs Doc</span>
-                        </a>
-                                </div>
+                                <h5 class="mb-1 text-start" style="font-size: clamp(0.85rem, 1.5vw, 1.25rem);" th:text="#{sidebar.admin.allRequests}"></h5>
                             </div>
-                        </div>
+                            <div class="d-flex align-items-center justify-content-center"><i class="fi fi-rr-arrow-up-right small" aria-hidden="true"></i></div>
+                        </a>
+                        <a href="/admin/charts" class="es-global-button btn es-btn-material border border-dark-subtle btn-light text-center overflow-hidden p-4 d-flex flex-fill" style="height: auto; margin: 0;">
+                            <div class="d-flex flex-column align-items-start justify-content-start h-100 w-100 gap-1 text-secondary-emphasis">
+                                <div class="d-flex justify-content-center align-items-center rounded-4 bg-primary-subtle text-primary-emphasis" style="height: clamp(40px, 7vw, 50px); width: clamp(40px, 7vw, 50px);">
+                                    <i class="fi fi-tr-chart-histogram" style="font-size: clamp(20px, 4vw, 30px);" aria-hidden="true"></i>
+                                </div>
+                                <h5 class="mb-1 text-start" style="font-size: clamp(0.85rem, 1.5vw, 1.25rem);" th:text="#{sidebar.admin.statistics}"></h5>
+                            </div>
+                            <div class="d-flex align-items-center justify-content-center"><i class="fi fi-rr-arrow-up-right small" aria-hidden="true"></i></div>
+                        </a>
+                        <a href="/admin/logs" class="es-global-button btn es-btn-material border border-dark-subtle btn-light text-center overflow-hidden p-4 d-flex flex-fill" style="height: auto; margin: 0;">
+                            <div class="d-flex flex-column align-items-start justify-content-start h-100 w-100 gap-1 text-secondary-emphasis">
+                                <div class="d-flex justify-content-center align-items-center rounded-4 bg-primary-subtle text-primary-emphasis" style="height: clamp(40px, 7vw, 50px); width: clamp(40px, 7vw, 50px);">
+                                    <i class="fi fi-tr-log-file" style="font-size: clamp(20px, 4vw, 30px);" aria-hidden="true"></i>
+                                </div>
+                                <h5 class="mb-1 text-start" style="font-size: clamp(0.85rem, 1.5vw, 1.25rem);" th:text="#{sidebar.admin.logs}"></h5>
+                            </div>
+                            <div class="d-flex align-items-center justify-content-center"><i class="fi fi-rr-arrow-up-right small" aria-hidden="true"></i></div>
+                        </a>
+                        <a href="/admin/users" class="es-global-button btn es-btn-material border border-dark-subtle btn-light text-center overflow-hidden p-4 d-flex flex-fill" style="height: auto; margin: 0;">
+                            <div class="d-flex flex-column align-items-start justify-content-start h-100 w-100 gap-1 text-secondary-emphasis">
+                                <div class="d-flex justify-content-center align-items-center rounded-4 bg-primary-subtle text-primary-emphasis" style="height: clamp(40px, 7vw, 50px); width: clamp(40px, 7vw, 50px);">
+                                    <i class="fi fi-tr-users-alt" style="font-size: clamp(20px, 4vw, 30px);" aria-hidden="true"></i>
+                                </div>
+                                <h5 class="mb-1 text-start" style="font-size: clamp(0.85rem, 1.5vw, 1.25rem);" th:text="#{common.label.users}"></h5>
+                            </div>
+                            <div class="d-flex align-items-center justify-content-center"><i class="fi fi-rr-arrow-up-right small" aria-hidden="true"></i></div>
+                        </a>
+                        <a href="/admin/currentsessions" class="es-global-button btn es-btn-material border border-dark-subtle btn-light text-center overflow-hidden p-4 d-flex flex-fill" style="height: auto; margin: 0;">
+                            <div class="d-flex flex-column align-items-start justify-content-start h-100 w-100 gap-1 text-secondary-emphasis">
+                                <div class="d-flex justify-content-center align-items-center rounded-4 bg-primary-subtle text-primary-emphasis" style="height: clamp(40px, 7vw, 50px); width: clamp(40px, 7vw, 50px);">
+                                    <i class="fi fi-tr-user-lock" style="font-size: clamp(20px, 4vw, 30px);" aria-hidden="true"></i>
+                                </div>
+                                <h5 class="mb-1 text-start" style="font-size: clamp(0.85rem, 1.5vw, 1.25rem);">
+                                    <span th:text="#{sidebar.admin.sessions}"></span>
+                                    <span id="es-id-admin-index-nb-sessions" th:text="${adminUiStatus.nbSessions}" class="badge rounded-pill bg-primary"></span>
+                                </h5>
+                            </div>
+                            <div class="d-flex align-items-center justify-content-center"><i class="fi fi-rr-arrow-up-right small" aria-hidden="true"></i></div>
+                        </a>
+                        <a th:if="${globalProperties.enableSu}" href="/admin/su" class="es-global-button btn es-btn-material border border-dark-subtle btn-light text-center overflow-hidden p-4 d-flex flex-fill" style="height: auto; margin: 0;">
+                            <div class="d-flex flex-column align-items-start justify-content-start h-100 w-100 gap-1 text-secondary-emphasis">
+                                <div class="d-flex justify-content-center align-items-center rounded-4 bg-primary-subtle text-primary-emphasis" style="height: clamp(40px, 7vw, 50px); width: clamp(40px, 7vw, 50px);">
+                                    <i class="fi fi-tr-spy" style="font-size: clamp(20px, 4vw, 30px);" aria-hidden="true"></i>
+                                </div>
+                                <h5 class="mb-1 text-start" style="font-size: clamp(0.85rem, 1.5vw, 1.25rem);" th:text="#{sidebar.admin.switchUser}"></h5>
+                            </div>
+                            <div class="d-flex align-items-center justify-content-center"><i class="fi fi-rr-arrow-up-right small" aria-hidden="true"></i></div>
+                        </a>
+                    </div>
+                    <hr class="newHr">
+                    <h5 th:text="#{sidebar.admin.settings}"></h5>
+                    <div class="d-flex flex-row flex-wrap gap-2 gap-md-3 gap-lg-4 mt-4 mb-4">
+                        <a href="/admin/workflows" class="es-global-button btn es-btn-material border border-dark-subtle btn-light text-center overflow-hidden p-4 d-flex flex-fill" style="height: auto; margin: 0;">
+                            <div class="d-flex flex-column align-items-start justify-content-start h-100 w-100 gap-1 text-secondary-emphasis">
+                                <div class="d-flex justify-content-center align-items-center rounded-4 bg-danger-subtle text-danger-emphasis" style="height: clamp(40px, 7vw, 50px); width: clamp(40px, 7vw, 50px);">
+                                    <i class="fi fi-tr-diagram-project" style="font-size: clamp(20px, 4vw, 30px);" aria-hidden="true"></i>
+                                </div>
+                                <h5 class="mb-1 text-start" style="font-size: clamp(0.85rem, 1.5vw, 1.25rem);" th:text="#{common.label.workflows}"></h5>
+                            </div>
+                            <div class="d-flex align-items-center justify-content-center"><i class="fi fi-rr-arrow-up-right small" aria-hidden="true"></i></div>
+                        </a>
+                        <a href="/admin/forms?activeVersion=true" class="es-global-button btn es-btn-material border border-dark-subtle btn-light text-center overflow-hidden p-4 d-flex flex-fill" style="height: auto; margin: 0;">
+                            <div class="d-flex flex-column align-items-start justify-content-start h-100 w-100 gap-1 text-secondary-emphasis">
+                                <div class="d-flex justify-content-center align-items-center rounded-4 bg-primary-subtle text-primary-emphasis" style="height: clamp(40px, 7vw, 50px); width: clamp(40px, 7vw, 50px);">
+                                    <i class="fi fi-tr-poll-h" style="font-size: clamp(20px, 4vw, 30px);" aria-hidden="true"></i>
+                                </div>
+                                <h5 class="mb-1 text-start" style="font-size: clamp(0.85rem, 1.5vw, 1.25rem);" th:text="#{common.label.forms}"></h5>
+                            </div>
+                            <div class="d-flex align-items-center justify-content-center"><i class="fi fi-rr-arrow-up-right small" aria-hidden="true"></i></div>
+                        </a>
+                        <a href="/admin/tags" class="es-global-button btn es-btn-material border border-dark-subtle btn-light text-center overflow-hidden p-4 d-flex flex-fill" style="height: auto; margin: 0;">
+                            <div class="d-flex flex-column align-items-start justify-content-start h-100 w-100 gap-1 text-secondary-emphasis">
+                                <div class="d-flex justify-content-center align-items-center rounded-4 bg-primary-subtle text-primary-emphasis" style="height: clamp(40px, 7vw, 50px); width: clamp(40px, 7vw, 50px);">
+                                    <i class="fi fi-tr-tags" style="font-size: clamp(20px, 4vw, 30px);" aria-hidden="true"></i>
+                                </div>
+                                <h5 class="mb-1 text-start" style="font-size: clamp(0.85rem, 1.5vw, 1.25rem);" th:text="#{sidebar.admin.tags}"></h5>
+                            </div>
+                            <div class="d-flex align-items-center justify-content-center"><i class="fi fi-rr-arrow-up-right small" aria-hidden="true"></i></div>
+                        </a>
+                        <a href="/admin/messages" class="es-global-button btn es-btn-material border border-dark-subtle btn-light text-center overflow-hidden p-4 d-flex flex-fill" style="height: auto; margin: 0;">
+                            <div class="d-flex flex-column align-items-start justify-content-start h-100 w-100 gap-1 text-secondary-emphasis">
+                                <div class="d-flex justify-content-center align-items-center rounded-4 bg-primary-subtle text-primary-emphasis" style="height: clamp(40px, 7vw, 50px); width: clamp(40px, 7vw, 50px);">
+                                    <i class="fi fi-tr-megaphone" style="font-size: clamp(20px, 4vw, 30px);" aria-hidden="true"></i>
+                                </div>
+                                <h5 class="mb-1 text-start" style="font-size: clamp(0.85rem, 1.5vw, 1.25rem);" th:text="#{sidebar.admin.messages}"></h5>
+                            </div>
+                            <div class="d-flex align-items-center justify-content-center"><i class="fi fi-rr-arrow-up-right small" aria-hidden="true"></i></div>
+                        </a>
+                        <a href="/admin/configs" class="es-global-button btn es-btn-material border border-dark-subtle btn-light text-center overflow-hidden p-4 d-flex flex-fill" style="height: auto; margin: 0;">
+                            <div class="d-flex flex-column align-items-start justify-content-start h-100 w-100 gap-1 text-secondary-emphasis">
+                                <div class="d-flex justify-content-center align-items-center rounded-4 bg-primary-subtle text-primary-emphasis" style="height: clamp(40px, 7vw, 50px); width: clamp(40px, 7vw, 50px);">
+                                    <i class="fi fi-tr-customization-cogwheel" style="font-size: clamp(20px, 4vw, 30px);" aria-hidden="true"></i>
+                                </div>
+                                <h5 class="mb-1 text-start" style="font-size: clamp(0.85rem, 1.5vw, 1.25rem);" th:text="#{sidebar.admin.configuration}"></h5>
+                            </div>
+                            <div class="d-flex align-items-center justify-content-center"><i class="fi fi-rr-arrow-up-right small" aria-hidden="true"></i></div>
+                        </a>
+                        <a href="/admin/roles-managers" class="es-global-button btn es-btn-material border border-dark-subtle btn-light text-center overflow-hidden p-4 d-flex flex-fill" style="height: auto; margin: 0;">
+                            <div class="d-flex flex-column align-items-start justify-content-start h-100 w-100 gap-1 text-secondary-emphasis">
+                                <div class="d-flex justify-content-center align-items-center rounded-4 bg-primary-subtle text-primary-emphasis" style="height: clamp(40px, 7vw, 50px); width: clamp(40px, 7vw, 50px);">
+                                    <i class="fi fi-tr-employee-man-alt" style="font-size: clamp(20px, 4vw, 30px);" aria-hidden="true"></i>
+                                </div>
+                                <h5 class="mb-1 text-start" style="font-size: clamp(0.85rem, 1.5vw, 1.25rem);" th:text="#{sidebar.admin.roleManagers}"></h5>
+                            </div>
+                            <div class="d-flex align-items-center justify-content-center"><i class="fi fi-rr-arrow-up-right small" aria-hidden="true"></i></div>
+                        </a>
+                        <a href="/admin/certificats" class="es-global-button btn es-btn-material border border-dark-subtle btn-light text-center overflow-hidden p-4 d-flex flex-fill" style="height: auto; margin: 0;">
+                            <div class="d-flex flex-column align-items-start justify-content-start h-100 w-100 gap-1 text-secondary-emphasis">
+                                <div class="d-flex justify-content-center align-items-center rounded-4 bg-primary-subtle text-primary-emphasis" style="height: clamp(40px, 7vw, 50px); width: clamp(40px, 7vw, 50px);" th:classappend="${certificatProblem == true} ? 'es-form-dirty-indicator'">
+                                    <i class="fi fi-tr-diploma" style="font-size: clamp(20px, 4vw, 30px);" aria-hidden="true"></i>
+                                </div>
+                                <h5 class="mb-1 text-start" style="font-size: clamp(0.85rem, 1.5vw, 1.25rem);" th:text="#{sidebar.admin.certificates}"></h5>
+                            </div>
+                            <div class="d-flex align-items-center justify-content-center"><i class="fi fi-rr-arrow-up-right small" aria-hidden="true"></i></div>
+                        </a>
+                        <a href="/admin/ws-access-token" class="es-global-button btn es-btn-material border border-dark-subtle btn-light text-center overflow-hidden p-4 d-flex flex-fill" style="height: auto; margin: 0;">
+                            <div class="d-flex flex-column align-items-start justify-content-start h-100 w-100 gap-1 text-secondary-emphasis">
+                                <div class="d-flex justify-content-center align-items-center rounded-4 bg-primary-subtle text-primary-emphasis" style="height: clamp(40px, 7vw, 50px); width: clamp(40px, 7vw, 50px);">
+                                    <i class="fi fi-tr-digital-key" style="font-size: clamp(20px, 4vw, 30px);" aria-hidden="true"></i>
+                                </div>
+                                <h5 class="mb-1 text-start" style="font-size: clamp(0.85rem, 1.5vw, 1.25rem);" th:text="#{sidebar.admin.apiTokens}"></h5>
+                            </div>
+                            <div class="d-flex align-items-center justify-content-center"><i class="fi fi-rr-arrow-up-right small" aria-hidden="true"></i></div>
+                        </a>
+                    </div>
+                    <hr class="newHr">
+                    <h5 th:text="#{sidebar.admin.supervision}"></h5>
+                    <div class="d-flex flex-row flex-wrap gap-2 gap-md-3 gap-lg-4 mt-4 mb-4">
+                        <a th:href="@{/admin/monitoring}" class="es-global-button btn es-btn-material border border-dark-subtle btn-light text-center overflow-hidden p-4 d-flex flex-fill" style="height: auto; margin: 0;">
+                            <div class="d-flex flex-column align-items-start justify-content-start h-100 w-100 gap-1 text-secondary-emphasis">
+                                <div class="d-flex justify-content-center align-items-center rounded-4 bg-primary-subtle text-primary-emphasis" style="height: clamp(40px, 7vw, 50px); width: clamp(40px, 7vw, 50px);">
+                                    <i class="fi fi-tr-pulse" style="font-size: clamp(20px, 4vw, 30px);" aria-hidden="true"></i>
+                                </div>
+                                <h5 class="mb-1 text-start" style="font-size: clamp(0.85rem, 1.5vw, 1.25rem);" th:text="#{sidebar.admin.monitoring}"></h5>
+                            </div>
+                            <div class="d-flex align-items-center justify-content-center"><i class="fi fi-rr-arrow-up-right small" aria-hidden="true"></i></div>
+                        </a>
+                        <a href="/admin/tasks" class="es-global-button btn es-btn-material border border-dark-subtle btn-light text-center overflow-hidden p-4 d-flex flex-fill" style="height: auto; margin: 0;">
+                            <div class="d-flex flex-column align-items-start justify-content-start h-100 w-100 gap-1 text-secondary-emphasis">
+                                <div class="d-flex justify-content-center align-items-center rounded-4 bg-primary-subtle text-primary-emphasis" style="height: clamp(40px, 7vw, 50px); width: clamp(40px, 7vw, 50px);">
+                                    <i class="fi fi-tr-completed" style="font-size: clamp(20px, 4vw, 30px);" aria-hidden="true"></i>
+                                </div>
+                                <h5 class="mb-1 text-start" style="font-size: clamp(0.85rem, 1.5vw, 1.25rem);" th:text="#{sidebar.admin.scheduledTasks}"></h5>
+                            </div>
+                            <div class="d-flex align-items-center justify-content-center"><i class="fi fi-rr-arrow-up-right small" aria-hidden="true"></i></div>
+                        </a>
+                        <a href="/admin/dss" class="es-global-button btn es-btn-material border border-dark-subtle btn-light text-center overflow-hidden p-4 d-flex flex-fill" style="height: auto; margin: 0;">
+                            <div class="d-flex flex-column align-items-start justify-content-start h-100 w-100 gap-1 text-secondary-emphasis">
+                                <div id="es-id-admin-index-dss-icon" class="d-flex justify-content-center align-items-center rounded-4 bg-primary-subtle text-primary-emphasis" style="height: clamp(40px, 7vw, 50px); width: clamp(40px, 7vw, 50px);" th:classappend="${adminUiStatus.dssStatus == null || adminUiStatus.dssStatus == true} ? 'es-form-dirty-indicator'">
+                                    <i class="fi fi-tr-shield-trust" style="font-size: clamp(20px, 4vw, 30px);" aria-hidden="true"></i>
+                                </div>
+                                <h5 id="es-id-admin-index-dss-label" class="mb-1 text-start" style="font-size: clamp(0.85rem, 1.5vw, 1.25rem);" th:text="#{sidebar.admin.dssStatus}"></h5>
+                            </div>
+                            <div class="d-flex align-items-center justify-content-center"><i class="fi fi-rr-arrow-up-right small" aria-hidden="true"></i></div>
+                        </a>
+                        <a href="/admin/rgaa" class="es-global-button btn es-btn-material border border-dark-subtle btn-light text-center overflow-hidden p-4 d-flex flex-fill" style="height: auto; margin: 0;">
+                            <div class="d-flex flex-column align-items-start justify-content-start h-100 w-100 gap-1 text-secondary-emphasis">
+                                <div class="d-flex justify-content-center align-items-center rounded-4 bg-primary-subtle text-primary-emphasis" style="height: clamp(40px, 7vw, 50px); width: clamp(40px, 7vw, 50px);">
+                                    <i class="fi fi-rr-check" style="font-size: clamp(20px, 4vw, 30px);" aria-hidden="true"></i>
+                                </div>
+                                <h5 class="mb-1 text-start" style="font-size: clamp(0.85rem, 1.5vw, 1.25rem);" th:text="#{rgaa.admin.title}"></h5>
+                            </div>
+                            <div class="d-flex align-items-center justify-content-center"><i class="fi fi-rr-arrow-up-right small" aria-hidden="true"></i></div>
+                        </a>
+                        <a target="_blank" rel="noopener" href="/swagger-ui.html" class="es-global-button btn es-btn-material border border-dark-subtle btn-light text-center overflow-hidden p-4 d-flex flex-fill" style="height: auto; margin: 0;">
+                            <div class="d-flex flex-column align-items-start justify-content-start h-100 w-100 gap-1 text-secondary-emphasis">
+                                <div class="d-flex justify-content-center align-items-center rounded-4 bg-primary-subtle text-primary-emphasis" style="height: clamp(40px, 7vw, 50px); width: clamp(40px, 7vw, 50px);">
+                                    <i class="fi fi-tr-api-cloud" style="font-size: clamp(20px, 4vw, 30px);" aria-hidden="true"></i>
+                                </div>
+                                <h5 class="mb-1 text-start" style="font-size: clamp(0.85rem, 1.5vw, 1.25rem);" th:text="#{sidebar.admin.apiDocs}"></h5>
+                            </div>
+                            <div class="d-flex align-items-center justify-content-center"><i class="fi fi-rr-arrow-up-right small" aria-hidden="true"></i></div>
+                        </a>
                     </div>
                 </div>
             </div>
-        </div>
+        </th:block>
     </div>
 </main>
-<footer th:replace="~{fragments/footer :: footer}"></footer>
 </body>
 </html>

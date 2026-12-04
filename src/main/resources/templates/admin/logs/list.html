@@ -1,61 +1,140 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
-<!--/*@thymesVar id="logs" type="java.util.List<org.esupportail.esupsignature.entity.Log>"*/-->
-<head th:replace="~{fragments/head :: head}"></head>
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-authenticated}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org" xmlns:sd="http://www.w3.org/1999/xhtml">
+<!--/*@thymesVar id="logs" type="org.springframework.data.domain.Page<org.esupportail.esupsignature.entity.Log>"*/-->
+<head></head>
 <body>
-<header th:replace="~{fragments/nav :: nav}"></header>
-<main role="main">
-    <div class="es-wrapper">
-        <nav id="breadcrumb" aria-label="breadcrumb" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase">
-            <ol id="breadcrumb-ol" class="breadcrumb">
-                <li class="breadcrumb-item"><a href="/admin" class="d-flex align-items-center"><i class="fi fi-rr-chess-queen"></i> Administration</a></li>
-                <li class="breadcrumb-item es-breadcrumb-title active">Logs</li>
+<main layout:fragment="page-main" role="main">
+    <div id="es-logs-workspace" class="es-wrapper">
+        <nav id="es-id-breadcrumb" th:aria-label="#{common.navigation.breadcrumb}" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase ps-2">
+            <ol id="es-id-breadcrumb-ol" class="breadcrumb">
+                <li class="breadcrumb-item"><a href="/admin" class="d-flex align-items-center gap-2 lh-1"><i class="fi fi-rr-chess-queen" aria-hidden="true"></i><span th:text="#{common.label.administration}"></span></a></li>
+                <li class="breadcrumb-item active"><span class="es-breadcrumb-title" th:text="#{sidebar.admin.logs}"></span></li>
             </ol>
         </nav>
-        <div id="content" class="es-content-full">
-            <div class="es-main-content d-flex">
-                <div class="es-sidebar d-flex">
-                    <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
-                </div>
-                <div class="es-table-list-layout flex-grow-1">
-                    <div class="es-table-list-content p-0 m-2">
-                        <div class="table-fix-head scrollbar-style rounded-3">
-                            <table class="table table-light table-borderless table-hover">
-                                <thead class="table-secondary">
-                                <tr>
-                                    <th>Date</th>
-                                    <th>Id</th>
-                                    <th>Titre</th>
-                                    <th>Circuit</th>
-                                    <th>Eppn</th>
-                                    <th>Action</th>
-                                    <th>Statut initial</th>
-                                    <th>Statut final</th>
-                                </tr>
-                                </thead>
-                                <tbody>
-                                <th:block th:each="log : ${logs}">
-                                    <tr>
-                                        <td><span th:text="${#dates.format(log.logDate, 'dd/MM/yyyy HH:mm')}"></span></td>
-                                        <td><input type="text" th:value="${log.signRequestId}" disabled /></td>
-                                        <td><span th:text="${log.subject}"></span></td>
-                                        <td><span th:text="${log.workflowName}"></span></td>
-                                        <td><span th:text="${log.eppn}"></span></td>
-                                        <td><span th:text="${log.action}"></span></td>
-                                        <td><span th:text="#{'signbook.status.' + ${log.initialStatus}}"></span></td>
-                                        <td><span th:text="#{'signbook.status.' + ${log.finalStatus}}"></span></td>
-                                    </tr>
-                                </th:block>
-                                </tbody>
-                            </table>
-                            <nav th:replace="~{fragments/pagination :: pagination}"></nav>
-                        </div>
-                    </div>
-                </div>
+        <th:block layout:replace="~{fragments/layout/content :: workspace(contentClasses='', panelClasses='es-table-list-layout', sidebar=true)}">
+            <div layout:fragment="content-sidebar">
+                <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
             </div>
-        </div>
+            <div layout:fragment="content-panel">
+                <form id="es-logs-filters" method="get" th:action="@{/admin/logs}"
+                      class="es-table-list-content p-0 m-2"
+                      th:with="filtersUrl=@{/admin/logs(size=${logs.size}, dateFilter=${dateFilter}, dateOperator=${dateOperator},
+                          requestIdFilter=${requestIdFilter}, subjectFilter=${subjectFilter}, workflowFilter=${workflowFilter},
+                          eppnFilter=${eppnFilter}, actionFilter=${actionFilter}, initialStatusFilter=${initialStatusFilter},
+                          finalStatusFilter=${finalStatusFilter})}">
+                    <div id="es-logs-filter-actions"
+                         class="d-flex flex-wrap align-items-center justify-content-between gap-2 border rounded bg-body p-2 mb-2">
+                        <input type="hidden" name="size" th:value="${logs.size}">
+                        <input th:each="sort : ${logSortParams}" type="hidden" name="sort" th:value="${sort}">
+                        <button type="submit" class="btn btn-primary btn-sm" th:text="#{common.action.search}"></button>
+                        <a class="btn btn-outline-secondary btn-sm" th:href="@{/admin/logs(size=${logs.size})}"
+                           th:text="#{requestModal.reset}"></a>
+                    </div>
+                    <div id="es-logs-table-container" tabindex="0" class="es-table-fix-head scrollbar-style rounded-3 es-admin-table-container">
+                        <table class="table table-hover align-middle">
+                            <thead class="bg-light" th:with="page=${logs}" sd:pagination-url="${filtersUrl}">
+                            <tr>
+                                <th scope="col">
+                                    <th:block th:replace="~{user/signbooks/includes/date-filter :: controls('es-logs-date', 'dateFilter', 'dateOperator', ${dateFilter}, ${dateOperator}, 'logDate', #{common.label.date})}"></th:block>
+                                </th>
+                                <th scope="col">
+                                    <div id="es-logs-request-id-label" class="es-signbooks-column-label d-flex align-items-center gap-1">
+                                        <label for="es-logs-request-id-filter" th:text="#{admin.logs.referenceId}"></label>
+                                        <a th:replace="~{user/signbooks/includes/list-sort :: link('signRequestId', #{signbooks.dateFilter.sort(#{admin.logs.referenceId})})}"></a>
+                                    </div>
+                                    <input id="es-logs-request-id-filter" name="requestIdFilter" type="text" inputmode="numeric" pattern="[0-9]{1,19}" size="8"
+                                           class="form-control form-control-sm" th:value="${requestIdFilter}">
+                                </th>
+                                <th scope="col">
+                                    <div id="es-logs-subject-label" class="es-signbooks-column-label d-flex align-items-center gap-1">
+                                        <label for="es-logs-subject-filter" th:text="#{common.label.title}"></label>
+                                        <a th:replace="~{user/signbooks/includes/list-sort :: link('subject', #{signbooks.dateFilter.sort(#{common.label.title})})}"></a>
+                                    </div>
+                                    <input id="es-logs-subject-filter" name="subjectFilter" type="search"
+                                           class="form-control form-control-sm" th:value="${subjectFilter}">
+                                </th>
+                                <th scope="col">
+                                    <div id="es-logs-workflow-label" class="es-signbooks-column-label d-flex align-items-center gap-1">
+                                        <label for="es-logs-workflow-filter" th:text="#{common.label.workflow}"></label>
+                                        <a th:replace="~{user/signbooks/includes/list-sort :: link('workflowName', #{signbooks.dateFilter.sort(#{common.label.workflow})})}"></a>
+                                    </div>
+                                    <input id="es-logs-workflow-filter" name="workflowFilter" type="search"
+                                           class="form-control form-control-sm" th:value="${workflowFilter}">
+                                </th>
+                                <th scope="col">
+                                    <div id="es-logs-eppn-label" class="es-signbooks-column-label d-flex align-items-center gap-1">
+                                        <label for="es-logs-eppn-filter" th:text="#{admin.logs.eppn}"></label>
+                                        <a th:replace="~{user/signbooks/includes/list-sort :: link('eppn', #{signbooks.dateFilter.sort(#{admin.logs.eppn})})}"></a>
+                                    </div>
+                                    <input id="es-logs-eppn-filter" name="eppnFilter" type="search"
+                                           class="form-control form-control-sm" th:value="${eppnFilter}">
+                                </th>
+                                <th scope="col">
+                                    <div id="es-logs-action-label" class="es-signbooks-column-label d-flex align-items-center gap-1">
+                                        <label for="es-logs-action-filter" th:text="#{common.label.action}"></label>
+                                        <a th:replace="~{user/signbooks/includes/list-sort :: link('eventType', #{signbooks.dateFilter.sort(#{common.label.action})})}"></a>
+                                    </div>
+                                    <select id="es-logs-action-filter" name="actionFilter" class="form-select form-select-sm">
+                                        <option value="" th:text="#{common.value.all}"></option>
+                                        <option th:each="action : ${actions}" th:value="${action.name()}"
+                                                th:selected="${actionFilter == action.name()}" th:text="${#messages.msg(action.messageKey)}"></option>
+                                        <option value="legacy" th:selected="${actionFilter == 'legacy'}" th:text="#{admin.logs.legacyActions}"></option>
+                                    </select>
+                                </th>
+                                <th scope="col">
+                                    <div id="es-logs-initial-status-label" class="es-signbooks-column-label d-flex align-items-center gap-1">
+                                        <label for="es-logs-initial-status-filter" th:text="#{admin.logs.initialStatus}"></label>
+                                        <a th:replace="~{user/signbooks/includes/list-sort :: link('initialStatus', #{signbooks.dateFilter.sort(#{admin.logs.initialStatus})})}"></a>
+                                    </div>
+                                    <select id="es-logs-initial-status-filter" name="initialStatusFilter" class="form-select form-select-sm">
+                                        <option value="" th:text="#{common.value.all}"></option>
+                                        <option th:each="status : ${statuses}" th:value="${status.name()}"
+                                                th:selected="${initialStatusFilter == status.name()}"
+                                                th:text="${#messages.msg('signbook.status.' + status.name())}"></option>
+                                    </select>
+                                </th>
+                                <th scope="col">
+                                    <div id="es-logs-final-status-label" class="es-signbooks-column-label d-flex align-items-center gap-1">
+                                        <label for="es-logs-final-status-filter" th:text="#{admin.logs.finalStatus}"></label>
+                                        <a th:replace="~{user/signbooks/includes/list-sort :: link('finalStatus', #{signbooks.dateFilter.sort(#{admin.logs.finalStatus})})}"></a>
+                                    </div>
+                                    <select id="es-logs-final-status-filter" name="finalStatusFilter" class="form-select form-select-sm">
+                                        <option value="" th:text="#{common.value.all}"></option>
+                                        <option th:each="status : ${statuses}" th:value="${status.name()}"
+                                                th:selected="${finalStatusFilter == status.name()}"
+                                                th:text="${#messages.msg('signbook.status.' + status.name())}"></option>
+                                    </select>
+                                </th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:if="${logs.empty}">
+                                <td colspan="8" class="text-center text-body-secondary" th:text="#{common.search.noResult}"></td>
+                            </tr>
+                            <th:block th:each="log : ${logs}">
+                                <tr>
+                                    <td><span th:text="${#dates.format(log.logDate, 'dd/MM/yyyy HH:mm')}"></span></td>
+                                    <td th:text="${log.signRequestId}"></td>
+                                    <td><span th:text="${log.subject}"></span></td>
+                                    <td><span th:text="${log.workflowName}"></span></td>
+                                    <td><span th:text="${log.eppn}"></span></td>
+                                    <td><span th:text="${log.eventTypeMessageKey != null ? #messages.msg(log.eventTypeMessageKey) : log.action}"
+                                              th:title="${log.eventTypeMessageKey != null ? log.action : null}"></span></td>
+                                    <td><span th:if="${log.initialStatus != null}" th:text="#{'signbook.status.' + ${log.initialStatus}}"></span></td>
+                                    <td><span th:if="${log.finalStatus != null}" th:text="#{'signbook.status.' + ${log.finalStatus}}"></span></td>
+                                </tr>
+                            </th:block>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div id="es-logs-pagination" class="flex-shrink-0 mt-2"
+                         sd:pagination-url="${filtersUrl + '&amp;sort=' + #strings.listJoin(logSortParams, '&amp;sort=')}">
+                        <div th:replace="~{fragments/widgets/pagination :: controls(${logs})}"></div>
+                    </div>
+                </form>
+            </div>
+        </th:block>
     </div>
 </main>
-<footer th:replace="~{fragments/footer :: footer}"></footer>
 </body>
 </html>

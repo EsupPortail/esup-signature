@@ -69,6 +69,7 @@ export class SignRequestParamsFrontDto {
         this.green = source.green ?? null;
         this.blue = source.blue ?? null;
         this.fontSize = source.fontSize ?? null;
+        this.strokeWidth = source.strokeWidth ?? null;
         this.recipientId = source.recipientId ?? null;
         this.ready = source.ready ?? null;
     }
@@ -118,7 +119,7 @@ export class SignUiFrontDto {
         this.spots = asArray(source.spots).map(item => SignRequestParamsFrontDto.from(item));
         this.pdf = Boolean(source.pdf);
         this.currentStepNumber = source.currentStepNumber ?? null;
-        this.currentStepMultiSign = Boolean(source.currentStepMultiSign);
+        this.currentStepMultiSign = source.currentStepMultiSign !== false;
         this.currentStepSingleSignWithAnnotation = Boolean(source.currentStepSingleSignWithAnnotation);
         this.currentStepMinSignLevel = source.currentStepMinSignLevel ?? null;
         this.workflowAvailable = Boolean(source.workflowAvailable);
@@ -139,6 +140,7 @@ export class SignUiFrontDto {
         this.phone = source.phone ?? null;
         this.returnToHomeAfterSign = source.returnToHomeAfterSign ?? null;
         this.manager = Boolean(source.manager);
+        this.spotAddAllowed = Boolean(source.spotAddAllowed);
     }
 
     static from(raw) {

@@ -39,14 +39,12 @@ new GlobalUi(
 );
 
 document.addEventListener("change", event => {
-    const selector = event.target.closest(".page-size-selector");
-    if (selector == null) {
+    if (event.target.id !== "es-page-size-selector") {
         return;
     }
 
-    const selectedOption = selector.options[selector.selectedIndex];
-    const pageSizeUrl = selectedOption?.getAttribute("data-page-size-url");
-    if (pageSizeUrl != null && pageSizeUrl !== "") {
-        window.location.href = pageSizeUrl;
-    }
+    const url = new URL(window.location.href);
+    url.searchParams.delete("page");
+    url.searchParams.set("size", event.target.value);
+    window.location.href = url.href;
 });

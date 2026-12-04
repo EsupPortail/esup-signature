@@ -1,5 +1,7 @@
 package org.esupportail.esupsignature.dto.ui.global;
 
+import org.esupportail.esupsignature.service.utils.sign.CertificateSubjectUtils;
+
 import java.util.Date;
 import java.util.Set;
 
@@ -25,6 +27,10 @@ public class CertificatViewDto {
 
     public String getFileName() {
         return fileName;
+    }
+
+    public String getDisplayName() {
+        return CertificateSubjectUtils.getDisplayName(fileName);
     }
 
     public Date getCreateDate() {

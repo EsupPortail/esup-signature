@@ -7,22 +7,22 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import org.apache.commons.lang3.BooleanUtils;
 import org.esupportail.esupsignature.config.GlobalProperties;
-import org.esupportail.esupsignature.config.sms.SmsProperties;
 import org.esupportail.esupsignature.dto.ui.global.UiGlobalPropertiesDto;
 import org.esupportail.esupsignature.dto.ui.global.UiMessageDto;
 import org.esupportail.esupsignature.entity.Otp;
+import org.esupportail.esupsignature.entity.enums.ExternalAuth;
 import org.esupportail.esupsignature.entity.User;
 import org.esupportail.esupsignature.entity.enums.SignRequestStatus;
-import org.esupportail.esupsignature.entity.enums.ExternalAuth;
 import org.esupportail.esupsignature.exception.EsupSignatureRuntimeException;
 import org.esupportail.esupsignature.exception.EsupSignatureUserException;
 import org.esupportail.esupsignature.service.SignBookService;
 import org.esupportail.esupsignature.service.UserService;
-import org.esupportail.esupsignature.service.mail.MailService;
-import org.esupportail.esupsignature.service.interfaces.sms.SmsService;
 import org.esupportail.esupsignature.service.security.OidcOtpSecurityService;
 import org.esupportail.esupsignature.service.security.SecurityService;
 import org.esupportail.esupsignature.service.security.oauth.OAuth2FailureHandler;
+import org.esupportail.esupsignature.service.security.oauth.OAuthAuthenticationSuccessHandler;
+import org.esupportail.esupsignature.entity.enums.UserType;
+import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.esupportail.esupsignature.service.security.otp.OtpService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,8 +31,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
@@ -41,10 +43,10 @@ import org.springframework.ui.Model;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.util.HtmlUtils;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
 
 import static org.springframework.security.web.context.HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY;
 
@@ -61,27 +63,26 @@ public class OtpAccessController {
     private final SignBookService signBookService;
     private final UserService userService;
     private final List<SecurityService> securityServices;
-    private final SmsService smsService;
     private final ClientRegistrationRepository clientRegistrationRepository;
-    private final SmsProperties smsProperties;
-    private final MailService mailService;
     private final MessageSource messageSource;
 
-    public OtpAccessController(GlobalProperties globalProperties, OtpService otpService, SignBookService signBookService, UserService userService, List<SecurityService> securityServices, @Autowired(required = false) SmsService smsService, @Autowired(required = false) ClientRegistrationRepository clientRegistrationRepository, SmsProperties smsProperties, MailService mailService, MessageSource messageSource) {
+    public OtpAccessController(GlobalProperties globalProperties, OtpService otpService, SignBookService signBookService, UserService userService, List<SecurityService> securityServices, @Autowired(required = false) ClientRegistrationRepository clientRegistrationRepository, MessageSource messageSource) {
         this.globalProperties = globalProperties;
         this.otpService = otpService;
         this.signBookService = signBookService;
         this.userService = userService;
         this.securityServices = securityServices;
-        this.smsService = smsService;
         this.clientRegistrationRepository = clientRegistrationRepository;
-        this.smsProperties = smsProperties;
-        this.mailService = mailService;
         this.messageSource = messageSource;
     }
 
     @GetMapping(value = "/first/{urlId}")
     public String signin(@PathVariable String urlId, Model model, HttpServletRequest httpServletRequest, RedirectAttributes redirectAttributes) {
+        clearSessionAuthentication(httpServletRequest);
+        HttpSession session = httpServletRequest.getSession(false);
+        if (session != null && !urlId.equals(session.getAttribute(OAuthAuthenticationSuccessHandler.PENDING_OTP_URL))) {
+            clearPendingOidc(session);
+        }
         model.addAttribute("urlId", urlId);
         List<OidcOtpSecurityService> oidcOtpSecurityServices = getActiveOidcSecurityServices();
         Otp otp = otpService.getAndCheckOtpFromDatabase(urlId);
@@ -89,26 +90,43 @@ public class OtpAccessController {
             if(!otp.getSignBook().getStatus().equals(SignRequestStatus.pending) && otp.isSignature()) {
                 return "redirect:/otp-access/completed";
             }
-            model.addAttribute("otp", otp);
-            model.addAttribute("smsRequired", (globalProperties.getSmsRequired() || otp.isForceSms()));
-            model.addAttribute("enableSms", useEmailPin(otp) ? "EMAIL" : smsProperties.getServiceName());
-            List<ExternalAuth> externalAuths = new ArrayList<>(signBookService.getExternalAuths(otp, oidcOtpSecurityServices));
-            externalAuths.remove(ExternalAuth.open);
-            if (!externalAuths.contains(ExternalAuth.sms)) {
-                externalAuths.add(ExternalAuth.sms);
+            List<ExternalAuth> externalAuths = signBookService.getExternalAuths(otp, oidcOtpSecurityServices);
+            if (otp.getAllowedExternalAuths() != null && session != null
+                    && urlId.equals(session.getAttribute(OAuthAuthenticationSuccessHandler.PENDING_OTP_URL))
+                    && session.getAttribute(OAuthAuthenticationSuccessHandler.PENDING_OTP_USER) instanceof OAuth2User oidcUser) {
+                Object provider = session.getAttribute(OAuthAuthenticationSuccessHandler.PENDING_OTP_PROVIDER);
+                boolean allowed = oidcOtpSecurityServices.stream().anyMatch(service -> service.getCode().equals(provider)
+                        && externalAuths.contains(service.getExternalAuth()) && otpService.isOidcAllowed(urlId, service.getExternalAuth()));
+                String email = oidcUser.getAttribute("email");
+                if (!allowed || Boolean.FALSE.equals(oidcUser.getAttribute("email_verified"))
+                        || email == null || !email.equalsIgnoreCase(otp.getUser().getEmail())) {
+                    clearPendingOidc(session);
+                    redirectAttributes.addFlashAttribute("message", new UiMessageDto("error", message("otp.pin.identityMismatch")));
+                    return "redirect:/otp-access/first/" + urlId;
+                }
+                authOtp(model, httpServletRequest, otp);
+                return "redirect:/otp/signrequests/signbook-redirect/" + otp.getSignBook().getId();
             }
+            model.addAttribute("otp", otp);
+            model.addAttribute("smsRequired", otpService.isSmsRequired(otp));
+            model.addAttribute("enableSms", otpService.getDeliveryChannel(otp));
             model.addAttribute("externalAuths", externalAuths);
-            httpServletRequest.getSession().setAttribute("after_oauth_redirect", "/otp/signrequests/signbook-redirect/" + otp.getSignBook().getId());
+            model.addAttribute("pinAllowed", externalAuths.contains(ExternalAuth.sms));
+            model.addAttribute("securityServices", oidcOtpSecurityServices.stream()
+                    .filter(service -> externalAuths.contains(service.getExternalAuth())).toList());
+            httpServletRequest.getSession().setAttribute("after_oauth_redirect", "/otp-access/first/" + urlId);
             httpServletRequest.getSession().setAttribute(OAuth2FailureHandler.AFTER_OAUTH_FAILURE_REDIRECT, "/otp-access/first/" + urlId);
             if("true".equals(httpServletRequest.getParameter("oauth2_cancelled"))) {
                 model.addAttribute("message", new UiMessageDto("info", "Authentification FranceConnect annulée. Vous pouvez réessayer ou choisir une autre méthode."));
             }
-            model.addAttribute("securityServices", oidcOtpSecurityServices);
             model.addAttribute("globalProperties", UiGlobalPropertiesDto.fromGlobalProperties(globalProperties));
             return "otp/signin";
         }
         otp = otpService.getOtpFromDatabase(urlId);
-        if(otp != null) {
+        if (otp != null && !otp.isRevoked()) {
+            if (otpService.isRenewalBlocked(otp)) {
+                return "redirect:/otp-access/completed";
+            }
             model.addAttribute("otp", otp);
             return "otp/expired";
         } else {
@@ -146,6 +164,9 @@ public class OtpAccessController {
     @PostMapping(value = "/resend")
     public String resend(@RequestParam String urlId, Model model) {
         Otp otp = signBookService.renewOtp(urlId);
+        if (otp == null || otp.isRevoked()) {
+            return "redirect:/otp-access/first/" + urlId;
+        }
         model.addAttribute("otp", otp);
         return "otp/resend";
     }
@@ -158,103 +179,103 @@ public class OtpAccessController {
         return "otp/error";
     }
 
-    private boolean useEmailPin(Otp otp) {
-        return (!BooleanUtils.isTrue(globalProperties.getSmsRequired()) && !otp.isForceSms())
-                || !BooleanUtils.isTrue(smsProperties.getEnableSms())
-                || smsService == null
-                || "EMAIL".equals(smsProperties.getServiceName());
-    }
-
-    private String message(String key) {
-        return messageSource.getMessage(key, null, LocaleContextHolder.getLocale());
-    }
-
     @PostMapping(value = "/phone")
     @ResponseBody
-    public ResponseEntity<?> phone(@RequestParam String urlId, @RequestParam String phone) throws EsupSignatureUserException, NumberParseException {
+    public ResponseEntity<?> phone(@RequestParam String urlId, @RequestParam(defaultValue = "") String phone) {
         Otp otp = otpService.getAndCheckOtpFromDatabase(urlId);
-        if(otp != null) {
-            User user = otp.getUser();
-            if (useEmailPin(otp)) {
-                if (otp.getSmsSended() && otpService.getOtpFromCache(urlId) != null) {
-                    return ResponseEntity.ok().body(message("otp.pin.alreadySent"));
+        if (otp == null || !otp.allowsExternalAuth(ExternalAuth.sms)) {
+            return ResponseEntity.badRequest().body(message("otp.pin.unavailable"));
+        }
+        User user = otp.getUser();
+        if (otpService.isSmsRequired(otp)) {
+            if (!StringUtils.hasText(phone)) {
+                phone = otp.getPhoneNumber();
+            }
+            try {
+                Phonenumber.PhoneNumber number = phoneUtil.parse(phone, null);
+                PhoneNumberUtil.PhoneNumberType numberType = phoneUtil.getNumberType(number);
+                if (!phoneUtil.isValidNumber(number)
+                        || (numberType != PhoneNumberUtil.PhoneNumberType.MOBILE
+                        && numberType != PhoneNumberUtil.PhoneNumberType.FIXED_LINE_OR_MOBILE)) {
+                    return ResponseEntity.badRequest().body(message("otp.pin.invalidPhone"));
                 }
-                try {
-                    String code = otpService.generateOtpPassword(urlId, null);
-                    mailService.sendMailCode(user.getEmail(), code);
-                    otpService.setSmsSended(urlId);
-                    return ResponseEntity.ok().body(message("otp.pin.sentEmail"));
-                } catch (Exception e) {
-                    logger.error("Failed to send OTP email", e);
-                    return ResponseEntity.internalServerError().body(message("otp.pin.sendFailed"));
-                }
+                phone = phoneUtil.format(number, PhoneNumberUtil.PhoneNumberFormat.E164);
+            } catch (NumberParseException e) {
+                return ResponseEntity.badRequest().body(message("otp.pin.invalidPhone"));
             }
             User userTest = userService.getUserByPhone(phone);
-            if (userTest == null || user.getEppn().equals(userTest.getEppn())) {
-                Phonenumber.PhoneNumber number = null;
-                if(!smsProperties.getServiceName().equals("EMAIL")) {
-                    if(userTest == null && !globalProperties.getUserCanChangePhone()) {
-                        return ResponseEntity.internalServerError().body("Numéro de mobile incorrect");
-                    }
-                    try {
-                        number = phoneUtil.parse(phone, null);
-                    } catch (Exception e) {
-                        return ResponseEntity.internalServerError().body("Merci de saisir correctement votre numéro de mobile");
-                    }
-                }
-                if ((!otp.getSmsSended() || otpService.getOtpFromCache(urlId) == null) && smsService != null) {
-                    String password = otpService.generateOtpPassword(urlId, phone);
-                    if (phoneUtil.isValidNumber(number)) {
-                        logger.info("sending password by sms : " + password + " to " + phone);
-                        try {
-                            smsService.sendSms(user.getEmail(), phone, password);
-                            otpService.setSmsSended(urlId);
-                            userService.updatePhone(user.getEppn(), phone);
-                            return ResponseEntity.ok().body("Code transmit sur votre mobile");
-                        } catch (EsupSignatureRuntimeException e) {
-                            logger.error(e.getMessage(), e);
-                            return ResponseEntity.internalServerError().body(e.getMessage());
-                        }
-                    }
-                } else {
-                    return ResponseEntity.ok().body("Merci d'utiliser le dernier code reçu");
-                }
-            } else {
-                return ResponseEntity.internalServerError().body("Numéro de mobile déjà attribué, merci de prendre contact avec l'émetteur via le mail ci-dessus");
+            if (userTest != null && !user.getEppn().equals(userTest.getEppn())) {
+                return ResponseEntity.badRequest().body(message("otp.pin.phoneAssigned"));
             }
+            if (!otp.allowsPhoneChange(globalProperties.getUserCanChangePhone()) && !phone.equals(user.getPhone())) {
+                return ResponseEntity.badRequest().body(message("otp.pin.invalidPhone"));
+            }
+        } else {
+            phone = null;
         }
-        return ResponseEntity.internalServerError().body("Une erreur c'est produite, merci de prendre contact avec l'émetteur via le mail ci-dessus");
+        try {
+            boolean sent = otpService.sendOtpCode(urlId, phone);
+            Otp deliveredOtp = otpService.getOtpFromDatabase(urlId);
+            if (deliveredOtp == null) {
+                return ResponseEntity.badRequest().body(message("otp.pin.unavailable"));
+            }
+            String destination = deliveredOtp.getUser().getEmail();
+            String messageKey = "otp.pin.sentEmail";
+            if (!sent) {
+                messageKey = "otp.pin.alreadySentEmail";
+            }
+            if (otpService.isSmsRequired(deliveredOtp)) {
+                destination = deliveredOtp.getPhoneNumber();
+                messageKey = "otp.pin.sentSms";
+                if (sent) {
+                    userService.updatePhone(user.getEppn(), phone);
+                } else {
+                    messageKey = "otp.pin.alreadySentSms";
+                }
+            }
+            return ResponseEntity.ok(new org.esupportail.esupsignature.dto.ui.OtpCodeResponseDto(
+                    message(messageKey, HtmlUtils.htmlEscape(destination)), otpService.getPinPrefix(deliveredOtp)));
+        } catch (EsupSignatureRuntimeException e) {
+            logger.error("OTP delivery failed", e);
+            return ResponseEntity.internalServerError().body(message("otp.pin.sendFailed"));
+        }
     }
 
     @PostMapping
     public String auth(@RequestParam String urlId, @RequestParam String password, Model model, RedirectAttributes redirectAttributes, HttpServletRequest httpServletRequest) throws EsupSignatureUserException {
+        clearSessionAuthentication(httpServletRequest);
         Otp otp = otpService.getAndCheckOtpFromDatabase(urlId);
-        if (otp == null) {
+        if (otp == null || !otp.allowsExternalAuth(ExternalAuth.sms)) {
             return "redirect:/otp-access/first/" + urlId;
+        }
+        HttpSession session = httpServletRequest.getSession(false);
+        if (otp.getAllowedExternalAuths() != null && session != null) {
+            clearPendingOidc(session);
+        }
+        OAuth2User pendingUser = session != null
+                && session.getAttribute(OAuthAuthenticationSuccessHandler.PENDING_OTP_USER) instanceof OAuth2User oidcUser
+                ? oidcUser : null;
+        if (pendingUser != null) {
+            String email = pendingUser.getAttribute("email");
+            if (!urlId.equals(session.getAttribute(OAuthAuthenticationSuccessHandler.PENDING_OTP_URL))
+                    || email == null || !email.equalsIgnoreCase(otp.getUser().getEmail())) {
+                redirectAttributes.addFlashAttribute("errorMsg", message("otp.pin.identityMismatch"));
+                return "redirect:/otp-access/error";
+            }
         }
         Boolean testOtp = otpService.checkOtp(urlId, password);
-        if(BooleanUtils.isTrue(testOtp)) {
-            otp.setSmsSended(true);
+        if (BooleanUtils.isTrue(testOtp)) {
             logger.info("otp success for : " + urlId);
-            User user = otp.getUser();
-            authOtp(model, httpServletRequest, user);
+            authOtp(model, httpServletRequest, otp);
             return "redirect:/otp/signrequests/signbook-redirect/" + otp.getSignBook().getId();
-        } else {
-            String newPassword = otpService.generateOtpPassword(urlId, otp.getPhoneNumber());
-            try {
-                if (useEmailPin(otp)) {
-                    mailService.sendMailCode(otp.getUser().getEmail(), newPassword);
-                } else {
-                    smsService.sendSms(otp.getUser().getEmail(), otp.getPhoneNumber(), newPassword);
-                }
-                otpService.setSmsSended(urlId);
-                redirectAttributes.addFlashAttribute("message", new UiMessageDto("error", message("otp.pin.invalid")));
-            } catch (Exception e) {
-                logger.error("Failed to resend OTP code", e);
-                redirectAttributes.addFlashAttribute("message", new UiMessageDto("error", message("otp.pin.sendFailed")));
-            }
-            return "redirect:/otp-access/first/" + urlId;
         }
+        redirectAttributes.addFlashAttribute("message", new UiMessageDto("error", message(
+                testOtp == null ? "otp.pin.unavailable" : "otp.pin.invalid")));
+        return "redirect:/otp-access/first/" + urlId;
+    }
+
+    private String message(String key, Object... arguments) {
+        return messageSource.getMessage(key, arguments, LocaleContextHolder.getLocale());
     }
 
     @GetMapping(value = "/oauth2")
@@ -296,16 +317,53 @@ public class OtpAccessController {
         };
     }
 
-    private void authOtp(Model model, HttpServletRequest httpServletRequest, User user) {
-        httpServletRequest.getSession().setAttribute("securityServiceName", "sms");
-        List<SimpleGrantedAuthority> simpleGrantedAuthorities = new ArrayList<>();
-        simpleGrantedAuthorities.add(new SimpleGrantedAuthority("ROLE_OTP"));
-        UsernamePasswordAuthenticationToken usernamePasswordAuthenticationToken = new UsernamePasswordAuthenticationToken(user.getEppn(), user.getPhone(), simpleGrantedAuthorities);
-        SecurityContext securityContext = SecurityContextHolder.getContext();
-        securityContext.setAuthentication(usernamePasswordAuthenticationToken);
-        userService.updateRoles(user.getEppn(), usernamePasswordAuthenticationToken.getAuthorities().stream().map(GrantedAuthority::getAuthority).collect(Collectors.toList()));
-        HttpSession httpSession = httpServletRequest.getSession(true);
-        httpSession.setAttribute(SPRING_SECURITY_CONTEXT_KEY, securityContext);
+    private void clearSessionAuthentication(HttpServletRequest request) {
+        SecurityContextHolder.getContext().setAuthentication(new AnonymousAuthenticationToken("otp", "anonymousUser",
+                List.of(new SimpleGrantedAuthority("ROLE_ANONYMOUS"))));
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            session.removeAttribute(SPRING_SECURITY_CONTEXT_KEY);
+        }
+    }
+
+    private void clearPendingOidc(HttpSession session) {
+        session.removeAttribute(OAuthAuthenticationSuccessHandler.PENDING_OTP_USER);
+        session.removeAttribute(OAuthAuthenticationSuccessHandler.PENDING_OTP_PROVIDER);
+        session.removeAttribute(OAuthAuthenticationSuccessHandler.PENDING_OTP_URL);
+    }
+
+    private void authOtp(Model model, HttpServletRequest httpServletRequest, Otp otp) {
+        User user = otp.getUser();
+        HttpSession previousSession = httpServletRequest.getSession(false);
+        List<SimpleGrantedAuthority> authorities = List.of(new SimpleGrantedAuthority("ROLE_OTP"));
+        Authentication authentication;
+        String securityServiceName;
+        if (previousSession != null
+                && previousSession.getAttribute(OAuthAuthenticationSuccessHandler.PENDING_OTP_USER) instanceof OAuth2User oidcUser
+                && previousSession.getAttribute(OAuthAuthenticationSuccessHandler.PENDING_OTP_PROVIDER) instanceof String provider) {
+            String name = oidcUser.getAttribute("family_name");
+            if (!StringUtils.hasText(name)) {
+                name = oidcUser.getAttribute("usual_name");
+            }
+            userService.createUser(oidcUser.getName(), name, oidcUser.getAttribute("given_name"),
+                    oidcUser.getAttribute("email"), UserType.external, true);
+            authentication = new OAuth2AuthenticationToken(oidcUser, authorities, provider);
+            securityServiceName = provider;
+        } else {
+            authentication = new UsernamePasswordAuthenticationToken(user.getEppn(), null, authorities);
+            securityServiceName = "sms";
+        }
+        userService.updateRoles(authentication.getName(), List.of("ROLE_OTP"));
+        if (previousSession != null) {
+            previousSession.invalidate();
+        }
+        HttpSession session = httpServletRequest.getSession(true);
+        session.setAttribute(OtpService.AUTHENTICATED_OTP_URL, otp.getUrlId());
+        session.setAttribute("securityServiceName", securityServiceName);
+        SecurityContext securityContext = SecurityContextHolder.createEmptyContext();
+        securityContext.setAuthentication(authentication);
+        SecurityContextHolder.setContext(securityContext);
+        session.setAttribute(SPRING_SECURITY_CONTEXT_KEY, securityContext);
         model.addAttribute("user", user);
         model.addAttribute("authUser", user);
     }

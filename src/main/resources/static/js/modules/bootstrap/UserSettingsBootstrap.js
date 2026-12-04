@@ -1,6 +1,6 @@
-import {UserParamsHelp} from '/js/modules/help/UserParamsHelp.js';
-import {UserUi} from '/js/modules/ui/users/UserUi.js';
-import '/js/modules/bootstrap/UserMobileSignBootstrap.js';
+import {UserParamsHelp} from '/js/modules/help/UserParamsHelp.js?version=@version@';
+import {UserUi} from '/js/modules/ui/users/UserUi.js?version=@version@';
+import {initUserMobileSign} from '/js/modules/bootstrap/UserMobileSignBootstrap.js?version=@version@';
 
 const readJson = (id, fallback = null) => {
     const element = document.getElementById(id);
@@ -45,24 +45,28 @@ function waitForFreshUiMe(callback) {
     document.addEventListener('globalUiReady', onGlobalUiReady, {once: true});
 }
 
-const bootstrapData = document.getElementById('user-settings-bootstrap-data');
+export function initUserSettings() {
+    const bootstrapData = document.getElementById('es-id-user-settings-bootstrap-data');
 
-window.userUi = new UserUi(
-    bootstrapData?.dataset.userName || '',
-    readJson('user-settings-favorite-signrequest-params-json'),
-    readJson('user-settings-sign-images-json', []),
-    bootstrapData?.dataset.userType || '',
-    Number(bootstrapData?.dataset.defaultSignImageNumber || 0),
-    readJson('user-settings-signature-ui-config-json')
-);
+    window.userUi = new UserUi(
+        bootstrapData?.dataset.userName || '',
+        readJson('es-id-user-settings-favorite-signrequest-params-json'),
+        readJson('es-id-user-settings-sign-images-json', []),
+        bootstrapData?.dataset.userType || '',
+        Number(bootstrapData?.dataset.defaultSignImageNumber || 0),
+        readJson('es-id-user-settings-signature-ui-config-json')
+    );
 
-if (bootstrapData?.dataset.enableHelp === 'true') {
-    waitForFreshUiMe(uiMe => {
-        const help = new UserParamsHelp(uiMe?.uiParams?.userParamsHelp ?? null, bootstrapData.dataset.isOtpUserHelp === 'true');
-        help.autoStart();
+    if (bootstrapData?.dataset.enableHelp === 'true') {
+        waitForFreshUiMe(uiMe => {
+            const help = new UserParamsHelp(uiMe?.uiParams?.userSettingsHelp ?? null, bootstrapData.dataset.isOtpUserHelp === 'true');
+            help.autoStart();
+        });
+    }
+
+    document.querySelectorAll('.js-stop-propagation').forEach(element => {
+        element.addEventListener('click', event => event.stopPropagation());
     });
-}
 
-document.querySelectorAll('.js-stop-propagation').forEach(element => {
-    element.addEventListener('click', event => event.stopPropagation());
-});
+    initUserMobileSign();
+}

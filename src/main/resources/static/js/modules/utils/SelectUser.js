@@ -1,29 +1,26 @@
+import {createSlimSelect, decorateSlimSelectValues, initOtpMethods} from "./SlimSelect.js?version=@version@";
+import {cloneTemplate} from "./DomTemplates.js?version=@version@";
 export default class SelectUser {
 
     constructor(selectName, limit, signRequestId, csrf) {
         console.info("init select-user : " + selectName);
-        this.selectField = $("#" + selectName);
-        this.stepNumber = "1";
-        if(selectName.split("-").length > 0) {
-            this.stepNumber = selectName.split("-")[1];
-        }
+        this.selectField = document.getElementById(selectName);
+        this.externalUserIndex = 0;
         this.enableSms = this.getSessionStorageValue("enableSms");
         this.smsRequired = this.getSessionStorageValue("smsRequired");
         this.slimSelect = null;
-        this.checkList = this.selectField.attr("data-es-check-list");
+        this.checkList = this.selectField.getAttribute("data-es-check-list");
         this.signRequestId = signRequestId;
         this.csrf = csrf;
         this.valuePrefix = "";
         this.limit = 99;
         this.flag = false;
+        this.externalEmails = new Set();
+        this.messages = document.getElementById("es-id-select-user-messages").dataset;
         let defaultValues = [];
-        $("#" + selectName + " > option").each(function() {
-            if($(this).text() !== "") {
-                defaultValues.push({
-                    text: $(this).text(),
-                    value: $(this).attr("value"),
-                    selected: true
-                });
+        Array.from(this.selectField.options).forEach(option => {
+            if (option.textContent !== "") {
+                defaultValues.push({text: option.textContent, value: option.getAttribute('value'), selected: true});
             }
         });
         this.favorites = defaultValues;
@@ -31,12 +28,14 @@ export default class SelectUser {
             this.limit = limit;
         }
         this.createUserSelect(selectName,  this.valuePrefix);
-        $("." + this.slimSelect.settings.id).each(function() {
-           $(this).removeAttr("style");
-        });
         this.selectField.slim = this.slimSelect;
         this.itiErrorMap = ["Numéro invalide", "Pays invalide", "Trop court", "Trop long", "Numéro invalide"];
         this.initListeners();
+        const loadingContainer = document.getElementById(selectName + '-loading');
+        if (loadingContainer != null) {
+            loadingContainer.classList.remove('es-user-select-loading');
+            loadingContainer.setAttribute('aria-busy', 'false');
+        }
     }
 
     initListeners() {
@@ -58,150 +57,215 @@ export default class SelectUser {
         }
     }
 
-    bindEnterKeyPress() {
-        this.slimSelect.render.content.search.input.removeEventListener('keydown', (e) => this.enterkeyPressAction(e))
-        this.slimSelect.render.content.search.input.addEventListener('keydown', (e) => this.enterkeyPressAction(e));
-    }
-
-    enterkeyPressAction(e) {
-        if (e.key === 'Enter') {
-            e.preventDefault()
-            this.slimSelect.render.content.list.querySelectorAll("div").forEach(item => {
-                console.info(item);
-                const highlighted = item.classList.contains(this.slimSelect.render.classes.highlighted);
-                if (highlighted) {
-                    item.click();
-                }
-            });
-        }
-    }
-
     createUserSelect(selectName, valuePrefix) {
         let controller = new AbortController();
-        let signal = controller.signal;
-        let placeHolder = $("#" + selectName).attr("data-placeholder");
+        let placeHolder = this.selectField.getAttribute("data-placeholder");
         if (placeHolder === undefined || placeHolder === "" || placeHolder == null || placeHolder === "undefined") {
             if (this.limit > 1) {
-                placeHolder = "Choisir une ou plusieurs personnes";
+                placeHolder = this.messages.placeholderMultiple;
             } else {
-                placeHolder = "Choisir une personne";
+                placeHolder = this.messages.placeholderSingle;
             }
         }
 
-        let self = this;
-        this.slimSelect = new SlimSelect({
-            select: "#" + selectName,
+        let modal = 'mobile';
+        let contentLocation = document.body;
+        const overlay = this.selectField.closest('.modal, .offcanvas');
+        if (overlay != null) {
+            modal = 'off';
+            contentLocation = overlay;
+        }
+        this.slimSelect = createSlimSelect({
+            select: document.getElementById(selectName),
+            cssClasses: {
+                main: 'es-select-users gap-2',
+                content: 'es-select-users-content'
+            },
             settings: {
-                placeholderText: placeHolder,
-                addableText: "Cliquer sur '+' pour ajouter un utilisateur externe",
-                searchText: 'Aucun résultat',
-                searchingText: 'Recherche en cours',
-                searchPlaceholder: 'Rechercher',
+                modal,
+                contentLocation,
+                placeholderText: this.escapeHtml(placeHolder),
+                addableText: this.escapeHtml(this.messages.addExternal),
+                searchText: this.messages.noResults,
+                searchingText: this.messages.searching,
+                searchPlaceholder: this.messages.searchPlaceholder,
                 searchHighlight: false,
-                hideSelectedOption: true,
                 closeOnSelect: true,
-                maxSelected: self.limit,
+                maxSelected: this.limit,
                 maxValuesShown: 40,
             },
             events: {
                 beforeOpen: e => this.populateWithFavorites(),
-                error: e => e => this.error(e),
-                beforeChange: e=> this.checkSelect(e),
-                afterChange: e => this.displayTempUsers(e),
+                error: e => this.error(e),
+                afterChange: e => {
+                    this.displayTempUsers(e);
+                },
                 addable: e => this.validateEmail(e),
                 searchFilter: (option, search) => {
                     return true;
                 },
-                search: (search, currentData) => {
-                    return new Promise((resolve, reject) => {
-                        controller.abort();
-                        controller = new AbortController()
-                        signal = controller.signal;
-                        if (search.length < 3) {
-                            return reject('Merci de saisir au moins 3 caractères');
-                        } else {
-                            fetch('/user/users/search-user?searchString=' + search, {
-                                method: 'get',
-                                signal: signal,
-                            })
-                                .then((response) => {
-                                    return response.json()
-                                })
-                                .then((json) => {
-                                    let data = []
-                                    for (let i = 0; i < json.length; i++) {
-                                        if(json[i].displayName != null) {
-                                            if (json[i].displayName !== json[i].mail) {
-                                                data.push({
-                                                    text: json[i].displayName + ' (' + json[i].mail + ')',
-                                                    value: valuePrefix + json[i].mail
-                                                });
-                                            } else {
-                                                data.push({
-                                                    text: json[i].displayName,
-                                                    value: valuePrefix + json[i].mail
-                                                });
-                                            }
-                                        } else {
-                                            data.push({
-                                                text: json[i].mail,
-                                                value: valuePrefix + json[i].mail
-                                            });
-                                        }
-                                    }
-                                    this.flag = true;
-                                    controller.abort();
-                                    controller = new AbortController();
-                                    signal = controller.signal;
-                                    if(data.length > 0) {
-                                        return resolve(data);
-                                    } else {
-                                        if(this.validateEmail(search)) {
-                                            return reject("Email non trouvé, utilisez le '+' pour ajouter cette adresse");
-                                        } else {
-                                            return reject("Aucun résultat. Pour ajouter une personne externe entrer une adresse email");
-                                        }
-                                    }
-                                })
-                                .catch(function () {
-                                    return reject("Recherche en cours");
-                                });
-                            }
-                        });
+                search: async (search, selected, catalog) => {
+                    controller.abort();
+                    controller = new AbortController();
+                    const searchSignal = controller.signal;
+                    if (search === '') {
+                        return catalog;
                     }
+                    if (search.length < 3) throw this.messages.minimumSearch;
+                    let json;
+                    try {
+                        const params = new URLSearchParams({searchString: search});
+                        const response = await fetch('/user/users/search-user?' + params, {
+                            headers: {Accept: 'application/json'},
+                            signal: searchSignal
+                        });
+                        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                        json = await response.json();
+                        if (searchSignal.aborted) throw new DOMException('', 'AbortError');
+                    } catch (error) {
+                        // SlimSelect expects a rejected Promise; an obsolete query must not supply options.
+                        throw this.messages.searching;
+                    }
+                    const data = json.map(user => {
+                        let text = user.mail;
+                        if (user.displayName && user.displayName !== user.mail) {
+                            text = user.displayName + ' (' + user.mail + ')';
+                        }
+                        return this.createUserOption({
+                            text,
+                            value: valuePrefix + user.mail
+                        });
+                    });
+                    this.flag = true;
+                    if (data.length > 0) return data;
+                    if (this.isValidEmail(search)) {
+                        throw this.messages.emailNotFound;
+                    }
+                    throw this.messages.externalHelp;
                 }
-            });
-        this.selectField.css("display", "block");
-        this.selectField.css("position", "absolute");
-        this.selectField.css("height", 38);
-        this.selectField.css("opacity", 0);
-        this.selectField.css("z-index", -1);
-        this.bindEnterKeyPress();
+            }
+        });
+        const icon = cloneTemplate('es-id-icon-generic-template').firstElementChild;
+        icon.className = 'fi fi-rr-users text-secondary flex-shrink-0 align-self-center d-flex align-items-center justify-content-center px-2 py-1';
+        icon.setAttribute('aria-hidden', 'true');
+        this.slimSelect.render.main.main.prepend(icon);
+        this.slimSelect.setData(this.slimSelect.getData().map(option => this.createUserOption(option)));
+        decorateSlimSelectValues(this.slimSelect, () => this.renderSelectedUsers());
 
+    }
+
+    static avatarHue(email) {
+        const normalizedEmail = String(email ?? '').toLowerCase();
+        let hash = 0;
+        for (let index = 0; index < normalizedEmail.length; index++) {
+            hash = (hash * 31 + normalizedEmail.charCodeAt(index)) | 0;
+        }
+        return (Math.abs(hash) % 360 * 137) % 360;
+    }
+
+    createUserOption(option) {
+        if (option.placeholder) {
+            return {...option, html: ''};
+        }
+        const email = String(option.value ?? '').slice(this.valuePrefix.length);
+        const text = String(option.text ?? email).trim();
+        const suffix = ' (' + email + ')';
+        const name = text.endsWith(suffix) ? text.slice(0, -suffix.length).trim() : text;
+        const words = name.split(/\s+/).filter(Boolean);
+        const initials = ((name === email ? email.substring(0, 1)
+            : (words[0]?.substring(0, 1) ?? '') + (words.length > 1 ? words[words.length - 1].substring(0, 1) : '')) || '?').toUpperCase();
+        const hue = SelectUser.avatarHue(email);
+        const external = this.externalEmails.has(email.toLowerCase());
+        // SlimSelect expects a string; serialize a filled Thymeleaf template.
+        const fragment = cloneTemplate('es-id-select-user-option-template');
+        const node = fragment.firstElementChild;
+        const avatar = node.querySelector('.es-select-user-avatar');
+        avatar.style.backgroundColor = `hsl(${hue}, 70%, 75%)`;
+        avatar.textContent = initials;
+        node.querySelector('[data-user-name]').textContent = name || email;
+        if (!external) node.querySelector('.badge').remove();
+        const emailLabel = node.querySelector('small');
+        if (name && name !== email) emailLabel.textContent = email;
+        else emailLabel.remove();
+        return {...option, html: node.outerHTML};
+    }
+
+    renderSelectedUsers() {
+        // Multiple selected values use plain text; retain the user presentation.
+        const options = this.slimSelect.getData();
+        this.slimSelect.render.main.values.querySelectorAll('.ss-value').forEach(value => {
+            const option = options.find(option => option.id === value.dataset.id);
+            const text = value.querySelector('.ss-value-text');
+            if (option && text) {
+                text.innerHTML = this.createUserOption(option).html;
+            }
+            const removeButton = value.querySelector('.ss-value-delete');
+            if (option && removeButton) {
+                const icon = cloneTemplate('es-id-icon-trash-template').firstElementChild;
+                icon.setAttribute('aria-hidden', 'true');
+                removeButton.replaceChildren(icon);
+                removeButton.classList.add('text-danger', 'd-flex', 'align-items-center', 'justify-content-center', 'align-self-stretch', 'px-2', 'py-1');
+                const label = this.messages.removeUser + ' : ' + option.text;
+                removeButton.setAttribute('aria-label', label);
+                removeButton.title = label;
+            }
+        });
     }
 
     getSelected() {
         return this.slimSelect.getSelected();
     }
 
-    checkSelect(emails) {
-        console.log(emails);
-        this.slimSelect.setData(emails);
-        this.bindEnterKeyPress();
-
-    }
-
-    displayTempUsers(e) {
+    async displayTempUsers(e) {
         if(this.checkList !== "false") {
-            if (this.selectField.attr('id') === 'recipientsEmails') {
+            if (this.selectField.getAttribute('id') === 'es-id-recipients-emails') {
                 if (this.slimSelect.getSelected().length > 0) {
-                    // $('#addNew').show();
-                    $('#end-workflow-sign').hide();
-                    $('#end').hide();
+
+                    [document.getElementById('es-id-end-workflow-sign')].filter(Boolean).forEach(element => {
+                        element.style.display = 'none';
+                    });
+                    [document.getElementById('end')].filter(Boolean).forEach(element => {
+                        element.style.display = 'none';
+                    });
                 } else {
-                    // $('#addNew').hide();
-                    $('#end-workflow-sign').show();
-                    $('#end').show();
+
+                    [document.getElementById('es-id-end-workflow-sign')].filter(Boolean).forEach(element => {
+                        element.style.display = '';
+                    });
+                    [document.getElementById('end')].filter(Boolean).forEach(element => {
+                        element.style.display = '';
+                    });
+                }
+            }
+            const selectedOption = e[e.length - 1];
+            if (this.flag === true && selectedOption != null && selectedOption.data?.manualEmail !== "true") {
+                let text = selectedOption.value;
+                console.info("check : " + text);
+                if (text != null && !text.includes('(')) {
+                    try {
+                        const response = await fetch('/user/users/search-user-list?' + new URLSearchParams({
+                            searchString: text
+                        }), {
+                            method: 'GET',
+                            headers: {
+                                'X-Requested-With': 'XMLHttpRequest',
+                                Accept: 'application/json',
+                                'Content-Type': "application/json"
+                            }
+                        });
+                        if (!response.ok) {
+                            const error = new Error(`HTTP ${response.status}`);
+                            error.status = response.status;
+                            throw error;
+                        }
+                        const payload = await response.json();
+                        if (this.addListMembers(payload, text)) {
+                            return;
+                        }
+                    } catch (error) {
+                        this.displayExternalsError(error);
+                        return;
+                    }
                 }
             }
             let recipientEmails;
@@ -210,66 +274,61 @@ export default class SelectUser {
             } else {
                 recipientEmails = new Array(this.slimSelect.getSelected());
             }
-            if(!this.selectField.attr('id').includes("CC")) {
-                if (recipientEmails.length > 1) {
-                    $("#all-sign-to-complete-div-" + this.stepNumber).show();
-                } else {
-                    $("#all-sign-to-complete-div-" + this.stepNumber).hide();
+            if(this.selectField.getAttribute('data-es-check-external') !== "false") {
+                const allSignToComplete = document.getElementById(this.selectField.getAttribute('data-es-all-sign-to-complete-id'));
+                if (allSignToComplete != null) {
+                    allSignToComplete.style.display = 'none';
+                    if (recipientEmails.length > 1) allSignToComplete.style.display = '';
                 }
                 if (this.csrf) {
                     let csrf = this.csrf;
-                    $.ajax({
-                        url: "/ws-secure/ui/temp-users/check?" + csrf.parameterName + "=" + csrf.token,
-                        type: 'POST',
-                        contentType: "application/json",
-                        dataType: 'json',
-                        async: true,
-                        data: JSON.stringify(recipientEmails),
-                        success: datas => this.displayTempUsersSuccess(datas),
-                        error: e => this.displayExternalsError(e)
-                    });
+                    try {
+                        const response = await fetch("/ws-secure/ui/temp-users/check?" + csrf.parameterName + "=" + csrf.token, {
+                            method: 'POST',
+                            headers: {
+                                'X-Requested-With': 'XMLHttpRequest',
+                                Accept: 'application/json',
+                                'Content-Type': "application/json"
+                            },
+                            body: JSON.stringify(recipientEmails)
+                        });
+                        if (!response.ok) {
+                            const error = new Error(`HTTP ${response.status}`);
+                            error.status = response.status;
+                            if (response.headers.get('content-type')?.includes('application/json')) {
+                                error.responseJSON = await response.json();
+                            }
+                            throw error;
+                        }
+                        const datas = await response.json();
+                        this.displayTempUsersSuccess(datas);
+                    } catch (e) {
+                        this.displayExternalsError(e);
+                    }
                 }
             }
-            if (this.flag === true && e.length > 0) {
-                let text = e[e.length - 1].value;
-                console.info("check : " + text);
-                if (text != null && !text.includes('(')) {
-                    $.ajax({
-                        url: "/user/users/search-user-list?searchString=" + text,
-                        type: 'GET',
-                        dataType: 'json',
-                        contentType: "application/json",
-                        success: response => this.addListMembers(response, text)
-                    });
-                }
-            }
+
         }
     }
 
     displayExternalsError(e) {
-        let name = '#tempUsers-' + this.selectField.attr("id");
-        let tempUsersDiv = $(name);
-        if ($("#recipient_").length === 0) {
-            if(e.status === 500) {
-                let message = "Une erreur inconnue est survenue :"
-                if (e.responseJSON && e.responseJSON.message) {
-                    message = e.responseJSON.message;
-                }
-                tempUsersDiv.append(
-                    "<div class='alert alert-danger' id='recipient_'>" +
-                    "<b>Le destinataire n’a pas pu être vérifié </b>: <br>Soit les destinataires externes ne sont pas autorisés, soit il s’agit d’un groupe vide.<br>" +
-                    "<small>Detail de l'erreur : " + message + "</small>" +
-                    "</div>");
-            } else {
-                tempUsersDiv.append(
-                    "<div class='alert alert-danger' id='recipient_'>" +
-                    "<b>Un problème s’est produit lors de la vérification des destinataires</b><br>Merci d’actualiser la page avant d’essayer de nouveau." +
-                    "</div>");
-            }
+        const container = SelectUser.getExternalUsersContainer(this.selectField.getAttribute("id"));
+        const errorId = "es-id-external-users-error-" + this.selectField.getAttribute("id").slice("es-id-".length);
+        const tempUsersDiv = container;
+        if (document.getElementById(errorId) == null) {
+            const fragment = cloneTemplate(e.status === 500 ? 'es-id-external-user-error-template' : 'es-id-external-user-retry-template');
+            fragment.firstElementChild.id = errorId;
+            const detail = fragment.querySelector('[data-error-detail]');
+            if (detail) detail.textContent = e.responseJSON?.message || '';
+            tempUsersDiv.append(fragment);
         }
     }
 
     addListMembers(data, selectValue) {
+        if (data.length > 10) {
+            alert(this.messages.listTooLarge);
+            return false;
+        }
         if(data.length > 0) {
             this.flag = false;
             let arrayTexts = [];
@@ -295,26 +354,59 @@ export default class SelectUser {
                 });
                 arrayValues.push(prevData);
             }
-            if (data.length > 10) {
-                alert("Merci de sélectionner une liste contenant au maximum 10 personnes. La liste sélectionnée dépasse cette limite.");
-            } else {
-                for (let i = 0; i < data.length; i++) {
-                    if(!arrayValues.includes(this.valuePrefix + data[i])) {
-                        arrayTexts.push({text: data[i], value: this.valuePrefix + data[i], display: true})
-                        arrayValues.push(this.valuePrefix + data[i]);
-                    }
+            for (let i = 0; i < data.length; i++) {
+                if(!arrayValues.includes(this.valuePrefix + data[i])) {
+                    arrayTexts.push({text: data[i], value: this.valuePrefix + data[i], display: true})
+                    arrayValues.push(this.valuePrefix + data[i]);
                 }
             }
-            this.slimSelect.setData(arrayTexts);
+            this.slimSelect.setData(arrayTexts.map(option => this.createUserOption(option)));
             this.slimSelect.setSelected(arrayValues);
+            return true;
         }
+        return false;
     }
 
     displayTempUsersSuccess(datas) {
-        console.log("display temp users in " + this.selectField.attr("id"));
-        let tempUsersDiv = $('#tempUsers-' + this.selectField.attr("id"));
-        tempUsersDiv.empty();
+        console.log("display temp users in " + this.selectField.getAttribute("id"));
+        const tempUsersDiv = SelectUser.getExternalUsersContainer(this.selectField.getAttribute("id"));
+        tempUsersDiv.querySelectorAll('select[data-field="otp-methods"]').forEach(select => select.slim?.destroy());
+        tempUsersDiv.replaceChildren();
+        this.externalUserIndex = 0;
+        datas.filter(data => data?.email).forEach(data => {
+            this.externalEmails.add(data.email.toLowerCase());
+        });
+        this.slimSelect.setData(this.slimSelect.getData().map(option => this.createUserOption(option)));
         datas.forEach(data => this.appendTempUser(data));
+    }
+
+    static getExternalUsersContainer(selectId) {
+        return document.getElementById(selectId + "-external-users");
+    }
+
+    static requirePhoneForPin(methods, phone) {
+        const update = () => {
+            phone.required = Array.from(methods.selectedOptions).some(option => option.value === "sms");
+        };
+        methods.addEventListener("change", update);
+        update();
+    }
+
+    static getExternalUserInfo(selectId, email) {
+        const container = SelectUser.getExternalUsersContainer(selectId);
+        const card = Array.from(container?.children ?? []).find(element => element.dataset.esExternalEmail === email);
+        const field = suffix => card == null ? null : document.getElementById(card.id + "-" + suffix);
+        const methods = field("otp-methods");
+        const info = {
+            name: field("name")?.value,
+            firstName: field("firstname")?.value,
+            phone: field("phone")?.value,
+            forceSms: field("force-sms")?.checked
+        };
+        if (methods != null) {
+            info.allowedExternalAuths = Array.from(methods.selectedOptions, option => option.value).join(',');
+        }
+        return info;
     }
 
     escapeHtml(value) {
@@ -327,65 +419,54 @@ export default class SelectUser {
     }
 
     appendTempUser(data) {
-        console.warn(data);
         if (data == null || data.email == null) {
             return;
         }
         const email = data.email;
-        const escapedEmail = this.escapeHtml(email);
-        const escapedName = this.escapeHtml(data.name);
-        const escapedFirstname = this.escapeHtml(data.firstname);
-        const escapedPhone = this.escapeHtml(data.hidedPhone || "");
-        let id = email.replaceAll("@", "_").replaceAll(".", "_")
-        let name = "#tempUsers-" + this.selectField.attr("id");
-        let tempUsersDiv = $(name);
-        const hidedPhone = data.hidedPhone || "";
-        let html = "<div class='alert alert-primary' id='recipient_" + id + "'>";
-        html +=
-            "<p>Destinataire externe : <span><b>" + escapedEmail + "</b>, merci de saisir/vérifier les informations complémentaires si besoin</span></p>" +
-            "<input id=\"email_" + id + "\" class=\"form-control \" type=\"hidden\" name=\"emails\" value=\"" + escapedEmail + "\">" +
-            "<div class=\"d-flex col-12\"><label for=\"name_" + id + "\" class='col-3'>Nom</label>" +
-            "<input id=\"name_" + id + "\" class=\"form-control \" type=\"text\" name=\"names\" value=\"" + escapedName + "\" required></div>" +
-            "<div class=\"d-flex col-12\"><label for=\"firstname_" + id + "\" class='col-3'>Prénom</label>" +
-            "<input id=\"firstname_" + id + "\" class=\"form-control \" type=\"text\" name=\"firstnames\" value=\"" + escapedFirstname + "\" required></div>";
-        if (this.enableSms != null && this.enableSms !== "EMAIL") {
-            if (!this.smsRequired) {
-                html +=
-                    "<div class=\"d-flex col-12\"><label for=\"phone_" + id + "\" class='col-3'>Mobile</label>" +
-                    "<input id=\"phone_" + id + "\" class=\"form-control \" type=\"text\" name=\"phones\" value=\"" + escapedPhone + "\">" +
-                    "<span id=\"valid-msg_" + id + "\" class=\"text-success my-auto d-none\">✓ Ok</span>\n" +
-                    "<span id=\"error-msg_" + id + "\" class=\"text-danger my-auto d-none\"></span>" +
-                    "</div>" +
-                    "<div class=\"d-flex col-12\"><label for=\"forcesms_" + id + "\" class='col-3'>Authentification SMS obligatoire</label>" +
-                    "<input id=\"forcesms_" + id + "\" class=\"form-check-input \" type=\"checkbox\" name=\"forcesmses\" value=\"true\"></div>";
-            } else {
-                html +=
-                    "<div class=\"d-flex col-12\"><label for=\"phone_" + id + "\" class='col-3'>Mobile</label>" +
-                    "<input id=\"phone_" + id + "\" class=\"form-control \" type=\"text\" name=\"phones\" value=\"" + escapedPhone + "\" required>" +
-                    "<span id=\"valid-msg_" + id + "\" class=\"text-success my-auto d-none\">✓ Ok</span>\n" +
-                    "<span id=\"error-msg_" + id + "\" class=\"text-danger my-auto d-none\"></span>" +
-                    "</div>"
-            }
+        const id = "es-id-external-user-" + this.selectField.getAttribute("id").slice("es-id-".length) + "-" + this.externalUserIndex++;
+        const fragment = cloneTemplate('es-id-external-user-template');
+        const card = fragment.firstElementChild;
+        card.id = id;
+        card.dataset.esExternalEmail = email;
+        const methodsTemplate = this.selectField.parentElement.querySelector('template[data-es-external-auth-template]');
+        if (methodsTemplate != null) {
+            card.append(methodsTemplate.content.cloneNode(true));
         }
-        html += "</div>";
-        tempUsersDiv.append(html);
-        let phonesInput = document.querySelector("#phone_" + id);
+        card.querySelector('[data-external-email]').textContent = email;
+        card.querySelectorAll('[data-field]').forEach(field => field.id = id + '-' + field.dataset.field);
+        card.querySelectorAll('[data-for]').forEach(label => label.htmlFor = id + '-' + label.dataset.for);
+        const values = {email, name: data.name || '', firstname: data.firstname || '', phone: data.hidedPhone || ''};
+        Object.entries(values).forEach(([key, value]) => card.querySelector('[data-field="' + key + '"]').value = value);
+        const methods = card.querySelector('[data-field="otp-methods"]');
+        const hidedPhone = data.hidedPhone || '';
+        if (this.enableSms == null || this.enableSms === 'EMAIL') {
+            card.querySelector('[data-external-phone]').remove();
+            card.querySelector('[data-external-sms]').remove();
+        } else if (this.smsRequired) {
+            const phone = card.querySelector('[data-field="phone"]');
+            if (methods != null) {
+                SelectUser.requirePhoneForPin(methods, phone);
+            } else {
+                phone.required = true;
+            }
+            card.querySelector('[data-external-sms]').remove();
+        }
+        SelectUser.getExternalUsersContainer(this.selectField.getAttribute('id')).append(fragment);
+        if (methods != null) initOtpMethods(methods);
+        let phonesInput = document.getElementById(id + "-phone");
         if(phonesInput != null) {
             let iti = intlTelInput(phonesInput, {
-                validationNumberTypes: "FIXED_LINE_OR_MOBILE",
+                allowedNumberTypes: ["FIXED_LINE", "MOBILE"],
                 strictMode: true,
                 separateDialCode: false,
-                nationalMode: true,
+                numberDisplayFormat: "NATIONAL",
                 countryOrder: ["fr"],
-                initialCountry: "auto",
-                geoIpLookup: callback => {
-                    callback(navigator.language.split('-')[0]);
-                },
+                initialCountry: "fr",
                 customPlaceholder: (selectedCountryPlaceholder, selectedCountryData) => "Saisir un numéro",
-                searchPlaceholder: "Rechercher",
+                uiTranslations: {searchPlaceholder: "Rechercher"},
             });
             if (hidedPhone === "") {
-                iti.setCountry("fr");
+                iti.setSelectedCountry("fr");
             }
             this.validatePhone(iti, id)
             phonesInput.addEventListener("focusout", e => this.validatePhone(iti, id));
@@ -393,66 +474,84 @@ export default class SelectUser {
     }
 
     validatePhone(iti, id) {
-        const errorMsg = document.querySelector("#error-msg_" + id);
-        const validMsg = document.querySelector("#valid-msg_" + id);
+        const errorMsg = document.getElementById(id + "-phone-error");
+        const validMsg = document.getElementById(id + "-phone-valid");
         if(iti.isValidNumber()) {
             errorMsg.classList.add("d-none");
             validMsg.classList.remove("d-none");
-            $("#phone_" + id).val(iti.getNumber());
+            document.getElementById(id + "-phone").value = iti.getNumber();
         } else {
-            errorMsg.innerHTML = this.itiErrorMap[iti.getValidationError()];
+            errorMsg.textContent = this.itiErrorMap[iti.getValidationError()];
             // errorMsg.classList.remove("d-none");
             // validMsg.classList.add("d-none");
         }
     }
 
-    validateEmail(email) {
+    isValidEmail(email) {
         const re = /^(([^<>()\[\]\\.,;:\s@"]+(\.[^<>()\[\]\\.,;:\s@"]+)*)|(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/;
-        if(re.test(String(email).toLowerCase())) {
+        return re.test(String(email).toLowerCase());
+    }
+
+    validateEmail(email) {
+        if (this.isValidEmail(email)) {
+            const value = this.valuePrefix + email;
+            const searchOption = this.slimSelect.getData().find(option => option.value === value);
+            // Restore options hidden by the active search before SlimSelect adds and selects the address.
+            this.slimSelect.clearSearch();
+            const existingOption = this.slimSelect.getData().find(option => option.value === value) ?? searchOption;
+            if (existingOption != null) {
+                return existingOption;
+            }
             let emailObject = {
                 text: email,
-                value: this.valuePrefix + email
+                value,
+                data: {manualEmail: "true"}
             };
-            this.slimSelect.setData(this.slimSelect.getData().filter(d => d.value !== email));
-            return emailObject;
+            return this.createUserOption(emailObject);
         }
         return false;
     }
 
     setFavorites(response) {
         if(response.length > 0) {
-            let selected = this.slimSelect.getSelected();
             let favorites = this.slimSelect.getData();
             for (let j = 0; j < response.length; j++) {
                 let user = response[j];
                 let prefixedValue = this.valuePrefix + user.email;
                 if (this.favorites.filter(f => f.value === prefixedValue).length === 0) {
                     if(favorites.filter(f => f.value === prefixedValue).length === 0) {
-                        favorites.push({
-                            text: user.firstname + " " + user.name + " (" + user.email + ")",
+                        favorites.push(this.createUserOption({
+                            text: [user.firstname, user.name].filter(Boolean).join(" ") + " (" + user.email + ")",
                             value: prefixedValue,
                             selected: false
-                        });
+                        }));
                     }
                 }
                 if(favorites.length > 0) {
-                    this.slimSelect.setData(favorites);
-                    // this.slimSelect.setSelected(selected);
+                    this.slimSelect.setData(favorites.map(option => this.createUserOption(option)));
                 }
             }
         }
-        this.bindEnterKeyPress();
     }
 
-    populateWithFavorites() {
-        $.ajax({
-            url: "/ws-secure/ui/favorites/users",
-            type: 'GET',
-            dataType: 'json',
-            contentType: "application/json",
-            async: true,
-            success: response => this.setFavorites(response)
-        });
+    async populateWithFavorites() {
+        try {
+            const response = await fetch("/ws-secure/ui/favorites/users", {
+                method: 'GET',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    Accept: 'application/json',
+                    'Content-Type': "application/json"
+                }
+            });
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+            const payload = await response.json();
+            this.setFavorites(payload);
+        } catch (error) {
+            console.debug('Request failed', error);
+        }
     }
 
     error(e) {

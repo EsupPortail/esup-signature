@@ -1,0 +1,24 @@
+<template th:fragment="deleteModal(action, alertId)" class="es-signbook-delete-modal-template">
+    <div class="modal modal-warning fade es-modal-confirmation" tabindex="-1" aria-hidden="true"
+         th:id="'modal-warning-' + ${signBook.id}"
+         th:aria-labelledby="'es-id-signbook-delete-title-' + ${signBook.id}" th:aria-describedby="${alertId}"
+         th:data-es-focus-target="'#es-id-signbook-delete-cancel-' + ${signBook.id}">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <form th:id="'signBookDel' + ${signBook.id}" th:action="${action}" th:method="delete">
+                    <input th:if="${manageSignBooks != true and _csrf != null}" type="hidden"
+                           th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                    <div class="modal-body">
+                        <th:block th:replace="~{fragments/widgets/delete-dialog :: heading(${'es-id-signbook-delete-title-' + signBook.id})}"></th:block>
+                        <div th:id="${alertId}" class="text-body-secondary text-break" th:text="#{adminForm.deleteConfirm}"></div>
+                    </div>
+                    <div class="modal-footer flex-nowrap gap-2 border-0">
+                        <button type="button" class="btn btn-outline-secondary m-0 text-break" data-bs-dismiss="modal"
+                                th:id="'es-id-signbook-delete-cancel-' + ${signBook.id}" th:text="#{common.action.cancel}"></button>
+                        <button type="submit" class="btn btn-danger m-0 text-break" th:text="#{common.action.delete}"></button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</template>

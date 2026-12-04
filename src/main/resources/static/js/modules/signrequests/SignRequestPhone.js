@@ -2,20 +2,20 @@ function initPhoneInput(phoneInput) {
     if (!phoneInput || phoneInput.dataset.intlPhoneInitialized === "true" || typeof intlTelInput !== "function") {
         return;
     }
-    phoneInput.dataset.intlPhoneInitialized = "true";
-    intlTelInput(phoneInput, {
-        validationNumberTypes: "FIXED_LINE_OR_MOBILE",
+    const iti = intlTelInput(phoneInput, {
+        allowedNumberTypes: ["FIXED_LINE", "MOBILE"],
         strictMode: true,
         separateDialCode: false,
-        nationalMode: true,
+        numberDisplayFormat: "NATIONAL",
         countryOrder: ["fr"],
-        initialCountry: "auto",
-        geoIpLookup: callback => {
-            callback(navigator.language.split("-")[0]);
-        },
-        customPlaceholder: () => "Saisir un numéro",
-        searchPlaceholder: "Rechercher"
+        initialCountry: "fr",
+        containerClass: "w-100",
+        fullscreenParent: phoneInput.closest(".modal"),
+        customPlaceholder: () => phoneInput.placeholder,
+        uiTranslations: {searchPlaceholder: phoneInput.dataset.searchPlaceholder}
     });
+    phoneInput.dataset.intlPhoneInitialized = "true";
+    return iti;
 }
 
 function initPhoneInputs() {
@@ -32,57 +32,73 @@ if (document.readyState === "loading") {
 const resendOtpPhoneInputs = new Map();
 
 document.querySelectorAll(".js-resend-otp-phone").forEach(input => {
-    if (typeof intlTelInput === "function") {
-        resendOtpPhoneInputs.set(input, intlTelInput(input, {
-            validationNumberTypes: "FIXED_LINE_OR_MOBILE",
-            strictMode: true,
-            separateDialCode: false,
-            nationalMode: true,
-            countryOrder: ["fr"],
-            initialCountry: "auto",
-            geoIpLookup: callback => callback(navigator.language.split("-")[0]),
-            customPlaceholder: () => "Saisir un numéro",
-            searchPlaceholder: "Rechercher"
-        }));
-    }
+    resendOtpPhoneInputs.set(input, initPhoneInput(input));
 });
 
-document.addEventListener("click", async event => {
-    const button = event.target.closest(".js-resend-otp-confirm");
-    if (!button) {
+const replayModal = document.getElementById("es-replay-notif-modal");
+replayModal?.addEventListener("show.bs.modal", event => {
+    const recipientId = event.relatedTarget?.dataset.recipientId;
+    const internalOnly = event.relatedTarget?.dataset.internalOnly === "true";
+    const internalForm = document.getElementById("es-replay-notif-internal");
+    internalForm?.classList.toggle("d-none", Boolean(recipientId));
+    document.getElementById("es-replay-notif-confirm")?.classList.toggle("d-none", Boolean(recipientId));
+
+    const externalForms = replayModal.querySelectorAll(".es-replay-notif-external");
+    const footer = document.getElementById("es-replay-notif-footer");
+    externalForms.forEach(form => {
+        const formRecipientId = form.dataset.recipientId;
+        const selected = formRecipientId === recipientId;
+        form.classList.toggle("d-none", internalOnly || (Boolean(recipientId) && !selected));
+
+        const actions = document.getElementById(`es-replay-notif-external-actions-${formRecipientId}`);
+        const button = document.getElementById(`es-resend-access-link-confirm-${formRecipientId}`);
+        if (selected || (!internalOnly && !recipientId && !internalForm && externalForms.length === 1)) {
+            footer.append(button);
+            actions.classList.add("d-none");
+        } else {
+            actions.append(button);
+            actions.classList.remove("d-none");
+        }
+    });
+});
+
+replayModal?.addEventListener("submit", async event => {
+    const form = event.target;
+    if (!form.matches(".es-replay-notif-external")) {
         return;
     }
-    const phoneInput = button.closest(".modal")?.querySelector(".js-resend-otp-phone") ?? null;
-    const iti = phoneInput != null ? resendOtpPhoneInputs.get(phoneInput) : null;
-    const fullNumber = iti != null ? iti.getNumber() : (phoneInput?.value ?? "");
-    const signBookId = button.dataset.signbookId;
-    const recipientId = button.dataset.recipientId;
-    const csrfToken = document.querySelector('meta[name="_csrf"]')?.getAttribute("content") || "";
-    const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.getAttribute("content") || "X-CSRF-TOKEN";
+    event.preventDefault();
 
+    const button = document.getElementById(`es-resend-access-link-confirm-${form.dataset.recipientId}`);
+    if (button.disabled) {
+        return;
+    }
+    const phoneInput = form.elements.namedItem("phone");
+    const iti = resendOtpPhoneInputs.get(phoneInput);
+    const parameters = new URLSearchParams(new FormData(form));
+    if (iti) {
+        parameters.set("phone", iti.getNumber());
+    }
+    const methods = form.elements.namedItem("allowedExternalAuths");
+    if (methods) {
+        parameters.set("allowedExternalAuths", parameters.getAll("allowedExternalAuths").join(","));
+    }
+
+    const confirmLabel = button.textContent;
     button.disabled = true;
-    button.textContent = "Envoi en cours...";
+    button.textContent = button.dataset.sending;
     try {
-        const response = await fetch(`/user/signrequests/send-otp/${signBookId}/${recipientId}`, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/x-www-form-urlencoded",
-                [csrfHeader]: csrfToken
-            },
-            body: new URLSearchParams({phone: fullNumber})
-        });
+        const response = await fetch(form.action, {method: "POST", body: parameters});
         if (response.ok) {
-            alert("Nouvelle demande OTP envoyée");
-            window.location.reload();
+            alert(button.dataset.success);
         } else {
-            alert("Une erreur est survenue lors de l'envoi du nouveau lien");
-            button.disabled = false;
-            button.textContent = "Confirmer";
+            alert(button.dataset.error);
         }
     } catch (error) {
-        console.error("Erreur:", error);
-        alert("Erreur de connexion au serveur");
+        console.error(error);
+        alert(button.dataset.networkError);
+    } finally {
         button.disabled = false;
-        button.textContent = "Confirmer";
+        button.textContent = confirmLabel;
     }
 });

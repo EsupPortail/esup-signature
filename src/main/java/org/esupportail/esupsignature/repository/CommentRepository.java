@@ -10,6 +10,20 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 
 public interface CommentRepository extends CrudRepository<Comment, Long> {
+    @Query("""
+        select c from SignRequest sr join sr.comments c left join fetch c.createBy
+        where sr.id = :signRequestId and c.id > :lastAcknowledgedCommentId
+          and (c.isPostit = true or c.stepNumber is null) order by c.id
+        """)
+    List<Comment> findConversationAfter(@Param("signRequestId") Long signRequestId, @Param("lastAcknowledgedCommentId") Long lastAcknowledgedCommentId);
+
+    @Query("""
+        select count(c) > 0 from SignRequest sr join sr.comments c
+        where sr.id = :signRequestId and c.id = :commentId
+          and (c.isPostit = true or c.stepNumber is null)
+        """)
+    boolean isConversationComment(@Param("signRequestId") Long signRequestId, @Param("commentId") Long commentId);
+
     List<Comment> findCommentByCreateBy(User user);
 
     @Query("""

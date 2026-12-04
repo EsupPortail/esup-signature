@@ -45,7 +45,7 @@ public class Form {
 	private String managerRole;
 
 	@JsonIgnore
-	@OneToOne
+	@OneToOne(fetch = FetchType.LAZY)
 	private Workflow workflow;
 	
 	private String preFillType;
@@ -61,6 +61,8 @@ public class Form {
 	private Boolean hideButton = false;
 
 	private Boolean pdfDisplay = true;
+
+    private Boolean requireDocumentUpload = false;
 
 	private Boolean activeVersion = false;
 
@@ -90,6 +92,14 @@ public class Form {
 
     @Transient
     public List<Tag> tags = new ArrayList<>();
+
+    public Boolean getRequireDocumentUpload() {
+        return requireDocumentUpload;
+    }
+
+    public void setRequireDocumentUpload(Boolean requireDocumentUpload) {
+        this.requireDocumentUpload = requireDocumentUpload;
+    }
 
 	public Long getId() {
 		return id;

@@ -10,6 +10,7 @@ import org.esupportail.esupsignature.entity.enums.ArchiveStatus;
 import org.esupportail.esupsignature.entity.enums.SignRequestStatus;
 import org.esupportail.esupsignature.repository.AppliVersionRepository;
 import org.esupportail.esupsignature.repository.SignBookRepository;
+import org.esupportail.esupsignature.repository.SignRequestRepository;
 import org.esupportail.esupsignature.service.FormService;
 import org.esupportail.esupsignature.service.utils.file.FileService;
 import org.slf4j.Logger;
@@ -17,15 +18,14 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.data.domain.Pageable;
-import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
-import org.springframework.scheduling.annotation.EnableScheduling;
-import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.LinkedMultiValueMap;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.*;
@@ -39,15 +39,18 @@ public class UpgradeService {
     @PersistenceContext
     private final EntityManager entityManager;
     private final GlobalProperties globalProperties;
+    private final RestClient restClient;
     private final SignBookRepository signBookRepository;
     private final AppliVersionRepository appliVersionRepository;
     private final BuildProperties buildProperties;
     private final FileService fileService;
     private final FormService formService;
+    private final SignRequestRepository signRequestRepository;
 
-    private final String[] updates = new String[] {"1.19", "1.22", "1.23", "1.29.10", "1.30.5", "1.33.7", "1.34.0", "1.34.4", "1.36.1", "1.36.7", "1.36.25", "1.36.26", "1.37.3", "1.37.22"};
+    private final String[] updates = new String[] {"1.19", "1.22", "1.23", "1.29.10", "1.30.5", "1.33.7", "1.34.0", "1.34.4", "1.36.1", "1.36.7", "1.36.25", "1.36.26", "1.37.3", "2.0.0"};
 
-    public UpgradeService(EntityManager entityManager, GlobalProperties globalProperties, SignBookRepository signBookRepository, AppliVersionRepository appliVersionRepository, @Autowired(required = false) BuildProperties buildProperties, FileService fileService, FormService formService) {
+    public UpgradeService(EntityManager entityManager, GlobalProperties globalProperties, SignBookRepository signBookRepository, AppliVersionRepository appliVersionRepository, @Autowired(required = false) BuildProperties buildProperties, FileService fileService, FormService formService, SignRequestRepository signRequestRepository, RestClient.Builder restClientBuilder) {
+        this.restClient = restClientBuilder.build();
         this.entityManager = entityManager;
         this.globalProperties = globalProperties;
         this.signBookRepository = signBookRepository;
@@ -55,6 +58,7 @@ public class UpgradeService {
         this.buildProperties = buildProperties;
         this.fileService = fileService;
         this.formService = formService;
+        this.signRequestRepository = signRequestRepository;
     }
 
     @Transactional
@@ -84,17 +88,17 @@ public class UpgradeService {
     public void checkVersion() {
         Thread checkVersion = new Thread(() -> {
             try {
-                RestTemplate restTemplate = new RestTemplate();
-                LinkedMultiValueMap<String, Object> map = new LinkedMultiValueMap<>();
-                HttpHeaders headers = new HttpHeaders();
-                headers.add("Referer", globalProperties.getDomain());
                 String currentVersion = "0.0.0";
                 if(buildProperties != null) {
                     currentVersion = buildProperties.getVersion();
                 }
-                headers.add("X-API-Version", currentVersion);
-                HttpEntity<LinkedMultiValueMap<String, Object>> requestEntity = new HttpEntity<>(map, headers);
-                String version = restTemplate.postForObject("https://esup-signature-demo.univ-rouen.fr/webhook", requestEntity, String.class);
+                String version = restClient.post()
+                        .uri("https://esup-signature-demo.univ-rouen.fr/webhook")
+                        .header(HttpHeaders.REFERER, globalProperties.getDomain())
+                        .header("X-API-Version", currentVersion)
+                        .accept(MediaType.TEXT_PLAIN)
+                        .retrieve()
+                        .body(String.class);
                 if (version != null) {
                     logger.info("##### Esup-signature last version : " + version.trim() + " #####");
                     if (compareVersions(version.trim(), currentVersion) >= 0) {
@@ -105,7 +109,7 @@ public class UpgradeService {
                     }
                 }
             } catch (Exception e) {
-                logger.info("##### Unable to get last version #####", e);
+                logger.debug("##### Unable to get last version #####", e);
             }
         });
         checkVersion.start();
@@ -125,10 +129,18 @@ public class UpgradeService {
         int length = Math.max(codeVersionStrings.length, databaseVersionStrings.length);
 
         for(int i = 0; i < length; i++) {
-            int thisPart = i < codeVersionStrings.length ?
-                    Integer.parseInt(codeVersionStrings[i]) : 0;
-            int thatPart = i < databaseVersionStrings.length ?
-                    Integer.parseInt(databaseVersionStrings[i]) : 0;
+            int thisPart;
+            if (i < codeVersionStrings.length) {
+                thisPart = Integer.parseInt(codeVersionStrings[i]);
+            } else {
+                thisPart = 0;
+            }
+            int thatPart;
+            if (i < databaseVersionStrings.length) {
+                thatPart = Integer.parseInt(databaseVersionStrings[i]);
+            } else {
+                thatPart = 0;
+            }
             if(thisPart < thatPart)
                 return 1;
             if(thisPart > thatPart)
@@ -513,46 +525,39 @@ public class UpgradeService {
     }
 
     @SuppressWarnings("unused")
-    public void update_1_37_22() {
-        logger.info("#### Starting legacy group mappings migration ####");
-        entityManager.createNativeQuery("""
-                DO $$
-                DECLARE
-                    target_config_id BIGINT;
-                BEGIN
-                    IF to_regclass('public.mapping_filters_groups') IS NOT NULL
-                       OR to_regclass('public.mapping_groups_roles') IS NOT NULL THEN
-                        SELECT id INTO target_config_id
-                        FROM public.config
-                        ORDER BY id
-                        LIMIT 1;
-
-                        IF target_config_id IS NULL THEN
-                            target_config_id := nextval('public.hibernate_sequence');
-                            INSERT INTO public.config (id) VALUES (target_config_id);
-                        END IF;
-
-                        IF to_regclass('public.mapping_filters_groups') IS NOT NULL THEN
-                            INSERT INTO public.config_mapping_filters_groups
-                                (config_id, mapping_filters_groups_key, mapping_filters_groups)
-                            SELECT target_config_id, groupe, query
-                            FROM public.mapping_filters_groups
-                            WHERE groupe IS NOT NULL AND query IS NOT NULL
-                            ON CONFLICT (config_id, mapping_filters_groups_key) DO NOTHING;
-                        END IF;
-
-                        IF to_regclass('public.mapping_groups_roles') IS NOT NULL THEN
-                            INSERT INTO public.config_mapping_groups_roles
-                                (config_id, mapping_groups_roles_key, mapping_groups_roles)
-                            SELECT target_config_id, groupe, role
-                            FROM public.mapping_groups_roles
-                            WHERE groupe IS NOT NULL AND role IS NOT NULL
-                            ON CONFLICT (config_id, mapping_groups_roles_key) DO NOTHING;
-                        END IF;
-                    END IF;
-                END $$;
-                """).executeUpdate();
-        logger.info("#### Legacy group mappings migration completed ####");
+    public void update_2_0_0() throws IOException {
+        logger.info("#### Starting audit trail checksum migration ####");
+        List<Long> signRequestIds = signRequestRepository.findCompletedIdsWithoutAuditTrailCheckSum();
+        int fixed = 0;
+        int count = 0;
+        for(Long signRequestId : signRequestIds) {
+            SignRequest signRequest = signRequestRepository.findById(signRequestId).orElse(null);
+            if(signRequest != null && signRequest.getAuditTrail() != null && signRequest.getLastSignedDocument() != null) {
+                Document document = signRequest.getLastSignedDocument();
+                try (InputStream inputStream = document.getInputStream()) {
+                    if(inputStream != null) {
+                        AuditTrail auditTrail = signRequest.getAuditTrail();
+                        auditTrail.setDocumentCheckSum(fileService.getFileChecksum(inputStream));
+                        auditTrail.setDocumentName(document.getFileName());
+                        auditTrail.setDocumentType(document.getContentType());
+                        auditTrail.setDocumentSize(document.getSize());
+                        auditTrail.setDocumentId(document.getId().toString());
+                        fixed++;
+                    } else {
+                        logger.warn("audit trail checksum migration skipped for sign request {} : unreadable document", signRequestId);
+                    }
+                }
+            } else {
+                logger.warn("audit trail checksum migration skipped for sign request {} : no final document", signRequestId);
+            }
+            count++;
+            if(count % 50 == 0) {
+                entityManager.flush();
+                entityManager.clear();
+            }
+        }
+        entityManager.flush();
+        logger.info("#### Audit trail checksum migration completed : {} / {} updated ####", fixed, signRequestIds.size());
     }
 
 }

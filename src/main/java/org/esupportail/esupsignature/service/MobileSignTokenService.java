@@ -17,6 +17,8 @@ public class MobileSignTokenService {
     private static final Logger logger = LoggerFactory.getLogger(MobileSignTokenService.class);
     
     private static final long TOKEN_VALIDITY_MINUTES = 5;
+    public static final String SIGNATURE_SOURCE_DRAW = "draw";
+    public static final String SIGNATURE_SOURCE_PHOTO = "photo";
     
     private final Map<String, MobileSignTokenData> tokenCache = new ConcurrentHashMap<>();
 
@@ -32,7 +34,7 @@ public class MobileSignTokenService {
         MobileSignTokenData tokenData = new MobileSignTokenData(token, userEppn, expirationDate);
         tokenCache.put(token, tokenData);
         
-        logger.info("Created mobile sign token for user: {}", userEppn);
+        logger.debug("Created mobile sign token for user: {}", userEppn);
         
         return token;
     }
@@ -74,6 +76,14 @@ public class MobileSignTokenService {
         return tokenData.getPendingSignaturePreview();
     }
 
+    public String getPendingSignaturePreviewSource(String token) {
+        MobileSignTokenData tokenData = tokenCache.get(token);
+        if (tokenData == null || tokenData.isUsed() || tokenData.isExpired()) {
+            return null;
+        }
+        return tokenData.getPendingSignaturePreviewSource();
+    }
+
     public Date getTokenExpirationDate(String token) {
         MobileSignTokenData tokenData = tokenCache.get(token);
         if (tokenData == null) {
@@ -82,13 +92,21 @@ public class MobileSignTokenService {
         return new Date(tokenData.getExpirationDate().getTime());
     }
 
-    public boolean saveSignaturePreview(String token, String signImageBase64) {
+    public boolean saveSignaturePreview(String token, String signImageBase64, String signatureSource) {
         MobileSignTokenData tokenData = tokenCache.get(token);
         if (tokenData == null || !tokenData.isValid() || !StringUtils.hasText(signImageBase64)) {
             return false;
         }
-        tokenData.setPendingSignaturePreview(signImageBase64);
-        tokenData.setPendingSignaturePreviewTimestamp(System.currentTimeMillis());
+        synchronized (tokenData) {
+            tokenData.setPendingSignaturePreview(signImageBase64);
+            tokenData.setPendingSignaturePreviewSource(normalizeSignatureSource(signatureSource));
+            Long previousTimestamp = tokenData.getPendingSignaturePreviewTimestamp();
+            long nextTimestamp = System.currentTimeMillis();
+            if (previousTimestamp != null && nextTimestamp <= previousTimestamp) {
+                nextTimestamp = previousTimestamp + 1;
+            }
+            tokenData.setPendingSignaturePreviewTimestamp(nextTimestamp);
+        }
         return true;
     }
 
@@ -100,7 +118,11 @@ public class MobileSignTokenService {
         if (!StringUtils.hasText(userEppn) || !userEppn.equals(tokenData.getUserEppn())) {
             return false;
         }
-        if (!StringUtils.hasText(signImageBase64) || !signImageBase64.equals(tokenData.getPendingSignaturePreview())) {
+        if (!StringUtils.hasText(signImageBase64)) {
+            return false;
+        }
+        if (!SIGNATURE_SOURCE_PHOTO.equals(tokenData.getPendingSignaturePreviewSource())
+                && !signImageBase64.equals(tokenData.getPendingSignaturePreview())) {
             return false;
         }
 
@@ -123,6 +145,10 @@ public class MobileSignTokenService {
         return tokenData != null && tokenData.isFinished();
     }
 
+    private String normalizeSignatureSource(String signatureSource) {
+        return SIGNATURE_SOURCE_PHOTO.equals(signatureSource) ? SIGNATURE_SOURCE_PHOTO : SIGNATURE_SOURCE_DRAW;
+    }
+
     @Scheduled(fixedRate = 60000)
     public void cleanupExpiredTokens() {
         try {
@@ -137,10 +163,11 @@ public class MobileSignTokenService {
         private final String token;
         private final String userEppn;
         private final Date expirationDate;
-        private boolean used = false;
-        private boolean finished = false;
-        private String pendingSignaturePreview;
-        private Long pendingSignaturePreviewTimestamp;
+        private volatile boolean used = false;
+        private volatile boolean finished = false;
+        private volatile String pendingSignaturePreview;
+        private volatile String pendingSignaturePreviewSource = SIGNATURE_SOURCE_DRAW;
+        private volatile Long pendingSignaturePreviewTimestamp;
 
         public MobileSignTokenData(String token, String userEppn, Date expirationDate) {
             this.token = token;
@@ -182,6 +209,14 @@ public class MobileSignTokenService {
 
         public void setPendingSignaturePreview(String pendingSignaturePreview) {
             this.pendingSignaturePreview = pendingSignaturePreview;
+        }
+
+        public String getPendingSignaturePreviewSource() {
+            return pendingSignaturePreviewSource;
+        }
+
+        public void setPendingSignaturePreviewSource(String pendingSignaturePreviewSource) {
+            this.pendingSignaturePreviewSource = pendingSignaturePreviewSource;
         }
 
         public Long getPendingSignaturePreviewTimestamp() {

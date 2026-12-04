@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<span th:fragment="badge(level, completed)" class="badge d-inline-flex align-items-center align-middle gap-1 text-nowrap fw-medium rounded-1"
+      th:with="levelName=${level.toString()}, color=${completed ? 'success' : 'primary'}"
+      th:classappend="${levelName == 'qualified' ? 'text-bg-' + color : 'bg-' + color + '-subtle text-' + color + '-emphasis'}"
+      th:title="${levelName == 'digital' ? #messages.msg('validation.signature.type.digital') : #messages.msg('signlevel.' + levelName)}">
+    <i class="fi" th:classappend="${(levelName == 'simple' ? 'fi-rr-attribution-pencil' : (levelName == 'qualified' ? 'fi-rr-badge-check' : 'fi-rr-seal')) + ' d-inline-flex align-items-center lh-1'}" aria-hidden="true"></i>
+    <span th:classappend="${compactLevel == true ? 'visually-hidden' : ''}" th:text="#{'signlevelShort.' + ${levelName}}"></span>
+</span>
+<th:block th:fragment="compact(level, completed)" th:with="compactLevel=true">
+    <span th:replace="~{fragments/signatures/sign-level :: badge(${level}, ${completed})}"></span>
+</th:block>
+<option th:fragment="option(level, selected)"
+        th:with="levelName=${level.toString()},
+                 icon=${levelName == 'simple' ? 'fi-rr-attribution-pencil' : (levelName == 'qualified' ? 'fi-rr-badge-check' : 'fi-rr-seal')},
+                 color=${levelName == 'qualified' ? 'text-bg-primary' : 'bg-primary-subtle text-primary-emphasis'}"
+        th:value="${level}" th:selected="${selected}" th:text="#{'signlevel.' + ${levelName}}"
+        th:title="#{'signlevel.' + ${levelName}}"
+        th:data-html="${'&lt;span class=&quot;badge d-inline-flex align-items-center align-middle gap-1 text-wrap text-start fs-6 lh-sm fw-medium rounded-1 ' + color + '&quot;&gt;&lt;i class=&quot;fi ' + icon + ' d-inline-flex align-items-center lh-1&quot; aria-hidden=&quot;true&quot;&gt;&lt;/i&gt;&lt;span&gt;' + #strings.escapeXml(#messages.msg('signlevel.' + levelName)) + '&lt;/span&gt;&lt;/span&gt;'}"></option>
+<th:block th:fragment="signature(signature)"
+          th:with="level=${signature.type == 'SIMPLE' ? 'simple' : (signature.qualification == 'QESIG' || signature.qualification == 'QESEAL' ? 'qualified' : (signature.qualification == 'ADESIG' || signature.qualification == 'ADESIG_QC' || signature.qualification == 'ADESEAL' || signature.qualification == 'ADESEAL_QC' ? 'advanced' : 'digital'))}">
+    <span th:replace="~{fragments/signatures/sign-level :: badge(${level}, true)}"></span>
+</th:block>
+</html>

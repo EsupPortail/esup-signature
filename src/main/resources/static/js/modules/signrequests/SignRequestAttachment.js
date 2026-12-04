@@ -1,25 +1,21 @@
-import {getDocument, GlobalWorkerOptions} from "/webjars/pdfjs-dist/legacy/build/pdf.mjs";
+import {cloneTemplate} from "../utils/DomTemplates.js?version=@version@";
+import {getDocument, GlobalWorkerOptions} from "/vendor/pdfjs-dist/legacy/build/pdf.mjs?version=@version@";
 
-GlobalWorkerOptions.workerSrc = "/webjars/pdfjs-dist/legacy/build/pdf.worker.min.mjs";
+GlobalWorkerOptions.workerSrc = `/vendor/pdfjs-dist/legacy/build/pdf.worker.min.mjs?version=@version@`;
 
 (() => {
             const urlProfil = document.body.dataset.esupSignrequestProfilePath || 'user';
             const signRequestId = document.body.dataset.esupSignrequestId || '0';
-            const csrfParameterName = document.querySelector('meta[name="_csrf_parameter"]')?.getAttribute('content') || '_csrf';
-            const csrfToken = document.querySelector('meta[name="_csrf"]')?.getAttribute('content') || '';
-            const userEppn = document.body.dataset.esupUserEppn || '';
-            const signRequestCreatorEppn = document.body.dataset.esupCreatorEppn || '';
-            const signRequestStatus = document.body.dataset.esupSignrequestStatus || '';
 
-            const attachmentsTbody = document.getElementById('attachments-tbody');
-            const linksTbody = document.getElementById('links-tbody');
-            const attachmentTableWrapper = document.getElementById('attachment-table-wrapper');
-            const linksTableWrapper = document.getElementById('links-table-wrapper');
-            const emptyState = document.getElementById('attachment-empty-state');
-            const addAttachmentForm = document.getElementById('add-attachment-form');
-            const feedback = document.getElementById('attachment-feedback');
-            const previewModalsContainer = document.getElementById('attachment-preview-modals');
-            const attachmentBadge = document.getElementById('attachment-badge');
+            const attachmentsTbody = document.getElementById('es-id-attachments-tbody');
+            const linksTbody = document.getElementById('es-id-links-tbody');
+            const attachmentTableWrapper = document.getElementById('es-id-attachment-table-wrapper');
+            const linksTableWrapper = document.getElementById('es-id-links-table-wrapper');
+            const emptyState = document.getElementById('es-id-attachment-empty-state');
+            const addAttachmentForm = document.getElementById('es-id-add-attachment-form');
+            const feedback = document.getElementById('es-id-attachment-feedback');
+            const previewModalsContainer = document.getElementById('es-id-attachment-preview-modals');
+            const attachmentBadge = document.getElementById('es-id-attachment-badge');
             const DEFAULT_PDF_SCALE = 1.5;
             const MIN_PDF_SCALE = 0.5;
             const MAX_PDF_SCALE = 2.5;
@@ -52,11 +48,10 @@ GlobalWorkerOptions.workerSrc = "/webjars/pdfjs-dist/legacy/build/pdf.worker.min
                     return;
                 }
                 const alertClass = normalizedType === 'error' ? 'danger' : 'success';
-                feedback.innerHTML = `
-                    <div class="alert alert-${alertClass} alert-dismissible fade show" role="alert">
-                        ${sanitizedMessage}
-                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                    </div>`;
+                const alert = cloneTemplate('es-id-alert-template');
+                alert.querySelector('.alert').classList.add(`alert-${alertClass}`);
+                alert.querySelector('span').textContent = message;
+                feedback.replaceChildren(alert);
             }
 
             function updateAttachmentBadge() {
@@ -97,13 +92,13 @@ GlobalWorkerOptions.workerSrc = "/webjars/pdfjs-dist/legacy/build/pdf.worker.min
             }
 
             function ensurePdfPreviewLinkStyles() {
-                if (document.getElementById('pdf-preview-link-style')) {
+                if (document.getElementById('es-id-pdf-preview-link-style')) {
                     return;
                 }
                 const style = document.createElement('style');
-                style.id = 'pdf-preview-link-style';
+                style.id = 'es-id-pdf-preview-link-style';
                 style.textContent = `
-                    .esup-pdf-preview-page {
+                    .es-esup-pdf-preview-page {
                         position: relative;
                     }
                     .pdf-preview-links-layer {
@@ -157,11 +152,11 @@ GlobalWorkerOptions.workerSrc = "/webjars/pdfjs-dist/legacy/build/pdf.worker.min
             }
 
             function getPdfPreviewContainer(modalElement) {
-                return modalElement?.querySelector('.esup-filepond-preview-pdf');
+                return modalElement?.querySelector('.es-esup-filepond-preview-pdf');
             }
 
             function setPdfZoomControlsVisible(modalElement, visible) {
-                modalElement?.querySelector('.js-esup-filepond-pdf-zoom-controls')?.classList.toggle('d-none', !visible);
+                modalElement?.querySelector('.es-js-esup-filepond-pdf-zoom-controls')?.classList.toggle('d-none', !visible);
             }
 
             function showPdfPreviewLoading(container) {
@@ -169,11 +164,7 @@ GlobalWorkerOptions.workerSrc = "/webjars/pdfjs-dist/legacy/build/pdf.worker.min
                     return;
                 }
                 container.setAttribute('aria-busy', 'true');
-                container.innerHTML = `
-                    <div class="esup-pdf-preview-loading" role="status">
-                        <span class="spinner-border text-dark" aria-hidden="true"></span>
-                        <span>Chargement du document...</span>
-                    </div>`;
+                container.replaceChildren(cloneTemplate('es-id-file-preview-loading-template'));
             }
 
             function waitForPdfPreviewReveal(modalElement, state) {
@@ -205,7 +196,7 @@ GlobalWorkerOptions.workerSrc = "/webjars/pdfjs-dist/legacy/build/pdf.worker.min
                             verbosity: 0,
                             url: getAttachmentInlineUrl(attachmentId),
                             useWasm: true,
-                            wasmUrl: `/webjars/pdfjs-dist/wasm/`
+                            wasmUrl: `/vendor/pdfjs-dist/wasm/`
                         }).promise
                         .then((pdf) => {
                             state.pdf = pdf;
@@ -231,9 +222,9 @@ GlobalWorkerOptions.workerSrc = "/webjars/pdfjs-dist/legacy/build/pdf.worker.min
 
                 updatePdfZoomLabel(modalElement, state.scale);
                 const scaleFrame = document.createElement('div');
-                scaleFrame.className = 'esup-pdf-preview-scale-frame';
+                scaleFrame.className = 'es-esup-pdf-preview-scale-frame';
                 const documentPreview = document.createElement('div');
-                documentPreview.className = 'esup-pdf-preview-document';
+                documentPreview.className = 'es-esup-pdf-preview-document';
                 scaleFrame.appendChild(documentPreview);
                 const pages = [];
                 for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
@@ -270,8 +261,8 @@ GlobalWorkerOptions.workerSrc = "/webjars/pdfjs-dist/legacy/build/pdf.worker.min
 
             function applyPdfZoom(modalElement, scale) {
                 const container = getPdfPreviewContainer(modalElement);
-                const documentPreview = container?.querySelector('.esup-pdf-preview-document');
-                const scaleFrame = container?.querySelector('.esup-pdf-preview-scale-frame');
+                const documentPreview = container?.querySelector('.es-esup-pdf-preview-document');
+                const scaleFrame = container?.querySelector('.es-esup-pdf-preview-scale-frame');
                 if (!documentPreview || !scaleFrame) {
                     return;
                 }
@@ -283,7 +274,7 @@ GlobalWorkerOptions.workerSrc = "/webjars/pdfjs-dist/legacy/build/pdf.worker.min
 
             function createPdfPreviewPage(pageNumber, viewport) {
                 const pageWrapper = document.createElement('div');
-                pageWrapper.className = 'esup-pdf-preview-page';
+                pageWrapper.className = 'es-esup-pdf-preview-page';
                 pageWrapper.dataset.pageNumber = String(pageNumber);
                 pageWrapper.style.width = `${viewport.width}px`;
                 pageWrapper.style.height = `${viewport.height}px`;
@@ -410,158 +401,28 @@ GlobalWorkerOptions.workerSrc = "/webjars/pdfjs-dist/legacy/build/pdf.worker.min
                 return `/${urlProfil}/signrequests/get-attachment-inline/${signRequestId}/${attachmentId}`;
             }
 
-            function getRemoveAttachmentUrl(attachmentId) {
-                return `/${urlProfil}/signrequests/remove-attachment/${signRequestId}/${attachmentId}`;
-            }
-
-            function getRemoveLinkUrl(linkIndex) {
-                return `/${urlProfil}/signrequests/remove-link/${signRequestId}/${linkIndex}`;
-            }
-
-            function canDeleteAttachment(attachment) {
-                const attachmentCreatorEppn = attachment && attachment.createBy ? attachment.createBy.eppn : null;
-                return (attachmentCreatorEppn === userEppn && signRequestStatus === 'pending') || signRequestCreatorEppn === userEppn;
-            }
-
-            function creatorDisplayName(createBy) {
-                if (!createBy) {
-                    return '';
+            // UserAndOtpSignRequestController -> fragments/signrequests/attachments.html.
+            function renderLinks(html) {
+                if (linksTbody && typeof html === 'string') {
+                    linksTbody.innerHTML = html;
+                    updateEmptyState();
                 }
-                return `${createBy.firstname || ''} ${createBy.name || ''}`.trim();
-            }
-
-            function createAttachmentRow(attachment) {
-                const tr = document.createElement('tr');
-                tr.id = `attachment-row-${attachment.id}`;
-                const deleteCellHtml = canDeleteAttachment(attachment)
-                    ? `
-                        <form class="js-remove-attachment-form"
-                              action="${getRemoveAttachmentUrl(attachment.id)}"
-                              method="post"
-                              data-attachment-id="${attachment.id}">
-                            <input type="hidden" name="_method" value="delete">
-                            <input type="hidden" name="${escapeHtml(csrfParameterName)}" value="${escapeHtml(csrfToken)}">
-                            <button type="submit" class="btn btn-danger float-end" title="Supprimer" style="bottom: 10px;">
-                                <i class="fi fi-rr-trash"></i>
-                            </button>
-                        </form>`
-                    : '';
-                tr.innerHTML = `
-                    <td>${escapeHtml(attachment.fileName)}</td>
-                    <td>${escapeHtml(creatorDisplayName(attachment.createBy))}</td>
-                    <td>
-                        <button type="button" class="btn btn-info float-end js-open-attachment-preview" data-ui-tooltip="false" title="Voir" data-attachment-id="${attachment.id}" data-file-name="${escapeHtml(attachment.fileName)}">
-                            <i class="fi fi-rr-eye"></i>
-                        </button>
-                    </td>
-                    <td>
-                        <a href="${getAttachmentDownloadUrl(attachment.id)}" target="_blank" data-ui-tooltip="false" class="btn btn-primary float-end" title="Télécharger">
-                            <i class="fi fi-rr-download"></i>
-                        </a>
-                    </td>
-                    <td>${deleteCellHtml}</td>`;
-                return tr;
-            }
-
-            function createLinkRow(link, index) {
-                const tr = document.createElement('tr');
-                tr.id = `link-row-${index}`;
-                const linkValue = escapeHtml(link);
-                tr.innerHTML = `
-                    <td>
-                        <a href="${linkValue}" target="_blank">${linkValue}</a>
-                    </td>
-                    <td>
-                        <form class="js-remove-link-form"
-                              action="${getRemoveLinkUrl(index)}"
-                              method="post"
-                              data-link-index="${index}">
-                            <input type="hidden" name="_method" value="delete">
-                            <input type="hidden" name="${escapeHtml(csrfParameterName)}" value="${escapeHtml(csrfToken)}">
-                            <button type="submit" class="btn btn-danger float-end" title="Supprimer" data-ui-tooltip="false" style="bottom: 10px;">
-                                <i class="fi fi-rr-trash"></i>
-                            </button>
-                        </form>
-                    </td>`;
-                return tr;
-            }
-
-            function renderLinks(links) {
-                if (!linksTbody) {
-                    return;
-                }
-                linksTbody.innerHTML = '';
-                (links || []).forEach((link, index) => {
-                    linksTbody.appendChild(createLinkRow(link, index));
-                });
-                updateEmptyState();
             }
 
             function getAttachmentPreviewModal() {
-                let modalElement = document.getElementById('esup-attachment-preview-modal');
+                let modalElement = document.getElementById('es-id-esup-attachment-preview-modal');
                 if (modalElement) {
                     return modalElement;
                 }
                 modalElement = document.createElement('div');
-                modalElement.id = 'esup-attachment-preview-modal';
-                modalElement.className = 'modal fade esup-filepond-preview-modal js-attachment-preview-modal';
+                modalElement.id = 'es-id-esup-attachment-preview-modal';
+                modalElement.className = 'modal fade es-modal-consultation es-esup-filepond-preview-modal js-attachment-preview-modal';
                 modalElement.tabIndex = -1;
                 modalElement.setAttribute('aria-hidden', 'true');
-                modalElement.innerHTML = `
-                    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
-                        <div class="modal-content">
-                            <div class="modal-header esup-filepond-preview-header">
-                                <div class="esup-filepond-preview-title-row">
-                                    <h5 class="modal-title js-esup-filepond-preview-title">Aperçu du fichier</h5>
-                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
-                                </div>
-                                <div class="d-none align-items-center justify-content-center gap-2 js-esup-filepond-pdf-zoom-controls">
-                                    <button type="button" class="btn btn-outline-secondary btn-sm js-esup-filepond-pdf-zoom-out" title="Zoom arrière" aria-label="Zoom arrière" data-ui-tooltip="false">-</button>
-                                    <span class="badge text-bg-light js-esup-filepond-pdf-zoom-value">150%</span>
-                                    <button type="button" class="btn btn-outline-secondary btn-sm js-esup-filepond-pdf-zoom-in" title="Zoom avant" aria-label="Zoom avant" data-ui-tooltip="false">+</button>
-                                </div>
-                            </div>
-                            <div class="modal-body js-esup-filepond-preview-body"></div>
-                            <div class="modal-footer">
-                                <a class="btn btn-outline-secondary js-esup-filepond-preview-download" target="_blank" rel="noopener">Télécharger</a>
-                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-ui-tooltip="false">Fermer</button>
-                            </div>
-                        </div>
-                    </div>`;
+                modalElement.replaceChildren(cloneTemplate('es-id-file-preview-modal-template'));
                 setupPreviewModal(modalElement);
                 document.body.appendChild(modalElement);
                 return modalElement;
-            }
-
-            function ensureAttachmentModal(attachment) {
-                return getAttachmentPreviewModal();
-            }
-
-            async function fetchJson(url, options = {}) {
-                const response = await fetch(url, {
-                    ...options,
-                    headers: {
-                        'X-Requested-With': 'XMLHttpRequest',
-                        ...(options.headers || {})
-                    }
-                });
-                const contentType = response.headers.get('content-type') || '';
-                const payload = contentType.includes('application/json') ? await response.json() : { message: await response.text() };
-                if (!response.ok) {
-                    throw new Error(payload.message || 'Une erreur est survenue');
-                }
-                return payload;
-            }
-
-            async function submitDeleteForm(form) {
-                const body = new URLSearchParams(new FormData(form));
-                return fetchJson(form.action, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'
-                    },
-                    body: body.toString()
-                });
             }
 
             async function renderPdfPreview(modalElement, options = {}) {
@@ -593,7 +454,7 @@ GlobalWorkerOptions.workerSrc = "/webjars/pdfjs-dist/legacy/build/pdf.worker.min
                     alert(error.message);
                     const container = getPdfPreviewContainer(modalElement);
                     if (container) {
-                        container.innerHTML = '<div class="alert alert-danger m-3">Impossible de charger l’aperçu du document.</div>';
+                        container.replaceChildren(cloneTemplate('es-id-file-preview-error-template'));
                     }
                 } finally {
                     state.renderPromise = null;
@@ -624,7 +485,7 @@ GlobalWorkerOptions.workerSrc = "/webjars/pdfjs-dist/legacy/build/pdf.worker.min
                     }
                     if (modalElement.dataset.returnToAttachmentModal === 'true') {
                         delete modalElement.dataset.returnToAttachmentModal;
-                        const attachmentModal = document.getElementById('attachment');
+                        const attachmentModal = document.getElementById('es-id-attachment');
                         if (attachmentModal && window.bootstrap?.Modal) {
                             window.bootstrap.Modal.getOrCreateInstance(attachmentModal).show();
                         }
@@ -667,13 +528,13 @@ GlobalWorkerOptions.workerSrc = "/webjars/pdfjs-dist/legacy/build/pdf.worker.min
                 modalElement.dataset.attachmentId = String(attachmentId);
                 modalElement.dataset.fileName = fileName;
                 delete modalElement.dataset.pdfLoaded;
-                modalElement.querySelector('.js-esup-filepond-preview-title').textContent = fileName || 'Aperçu du fichier';
+                modalElement.querySelector('.es-js-esup-filepond-preview-title').textContent = fileName || 'Aperçu du fichier';
                 downloadLink.href = getAttachmentDownloadUrl(attachmentId);
                 setPdfZoomControlsVisible(modalElement, isPdf);
                 body.replaceChildren();
                 if (isPdf) {
                     const pdfPreview = document.createElement('div');
-                    pdfPreview.className = 'esup-filepond-preview-pdf';
+                    pdfPreview.className = 'es-esup-filepond-preview-pdf';
                     pdfPreview.setAttribute('aria-busy', 'true');
                     showPdfPreviewLoading(pdfPreview);
                     body.appendChild(pdfPreview);
@@ -686,31 +547,16 @@ GlobalWorkerOptions.workerSrc = "/webjars/pdfjs-dist/legacy/build/pdf.worker.min
                     updatePdfZoomLabel(modalElement, DEFAULT_PDF_SCALE);
                     return;
                 }
-                const fallback = document.createElement('div');
-                fallback.className = 'esup-filepond-preview-fallback';
-                fallback.innerHTML = '<i class="fi fi-rr-file text-muted" aria-hidden="true"></i><p class="mb-3">Aucun aperçu intégré disponible pour ce type de fichier.</p>';
-                const openLink = document.createElement('a');
-                openLink.className = 'btn btn-primary';
-                openLink.href = getAttachmentInlineUrl(attachmentId);
-                openLink.target = '_blank';
-                openLink.rel = 'noopener';
-                openLink.textContent = 'Ouvrir le fichier';
-                fallback.appendChild(openLink);
+                const fallback = cloneTemplate('es-id-file-preview-fallback-template');
+                fallback.querySelector('a').href = getAttachmentInlineUrl(attachmentId);
                 body.appendChild(fallback);
             }
 
             function showPreparedAttachmentPreview(modalElement) {
-                if (window.bootstrap?.Modal) {
-                    window.bootstrap.Modal.getOrCreateInstance(modalElement, {
-                        backdrop: 'static',
-                        keyboard: false
-                    }).show();
-                    return;
-                }
-                $(modalElement).modal({
+                window.bootstrap.Modal.getOrCreateInstance(modalElement, {
                     backdrop: 'static',
                     keyboard: false
-                });
+                }).show();
             }
 
             window.openPdfModal = function (attachmentId, fileName = '') {
@@ -719,7 +565,7 @@ GlobalWorkerOptions.workerSrc = "/webjars/pdfjs-dist/legacy/build/pdf.worker.min
                     return;
                 }
                 prepareAttachmentPreview(modalElement, attachmentId, getAttachmentFileName(attachmentId, fileName));
-                const attachmentModal = document.getElementById('attachment');
+                const attachmentModal = document.getElementById('es-id-attachment');
                 if (attachmentModal?.classList.contains('show') && window.bootstrap?.Modal) {
                     modalElement.dataset.returnToAttachmentModal = 'true';
                     attachmentModal.addEventListener('hidden.bs.modal', () => showPreparedAttachmentPreview(modalElement), { once: true });
@@ -733,19 +579,25 @@ GlobalWorkerOptions.workerSrc = "/webjars/pdfjs-dist/legacy/build/pdf.worker.min
                 addAttachmentForm.addEventListener('submit', async (event) => {
                     event.preventDefault();
                     try {
-                        const payload = await fetchJson(addAttachmentForm.action, {
+                        const response = await fetch(addAttachmentForm.action, {
                             method: 'POST',
+                            headers: {
+                                'X-Requested-With': 'XMLHttpRequest',
+                                Accept: 'application/json'
+                            },
                             body: new FormData(addAttachmentForm)
                         });
-                        (payload.addedAttachments || []).forEach((attachment) => {
-                            if (attachmentsTbody) {
-                                attachmentsTbody.appendChild(createAttachmentRow(attachment));
-                            }
-                            ensureAttachmentModal(attachment);
-                        });
-                        if (Array.isArray(payload.links)) {
-                            renderLinks(payload.links);
+                        if (!response.ok) {
+                            const errorPayload = response.headers.get('content-type')?.includes('application/json')
+                                ? await response.json() : {message: await response.text()};
+                            throw new Error(errorPayload.message || `HTTP ${response.status}`);
                         }
+                        const payload = response.headers.get('content-type')?.includes('application/json')
+                            ? await response.json() : {message: await response.text()};
+                        if (attachmentsTbody && typeof payload.attachmentsHtml === 'string') {
+                            attachmentsTbody.insertAdjacentHTML('beforeend', payload.attachmentsHtml);
+                        }
+                        renderLinks(payload.linksHtml);
                         addAttachmentForm.reset();
                         updateEmptyState();
                         updateAttachmentValidationState(payload);
@@ -764,7 +616,22 @@ GlobalWorkerOptions.workerSrc = "/webjars/pdfjs-dist/legacy/build/pdf.worker.min
                         return;
                     }
                     try {
-                        const payload = await submitDeleteForm(removeAttachmentForm);
+                        const response = await fetch(removeAttachmentForm.action, {
+                            method: 'POST',
+                            headers: {
+                                'X-Requested-With': 'XMLHttpRequest',
+                                Accept: 'application/json',
+                                'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'
+                            },
+                            body: new URLSearchParams(new FormData(removeAttachmentForm))
+                        });
+                        if (!response.ok) {
+                            const errorPayload = response.headers.get('content-type')?.includes('application/json')
+                                ? await response.json() : {message: await response.text()};
+                            throw new Error(errorPayload.message || `HTTP ${response.status}`);
+                        }
+                        const payload = response.headers.get('content-type')?.includes('application/json')
+                            ? await response.json() : {message: await response.text()};
                         const attachmentId = payload.attachmentId || removeAttachmentForm.dataset.attachmentId;
                         document.getElementById(`attachment-row-${attachmentId}`)?.remove();
                         updateEmptyState();
@@ -783,10 +650,23 @@ GlobalWorkerOptions.workerSrc = "/webjars/pdfjs-dist/legacy/build/pdf.worker.min
                         return;
                     }
                     try {
-                        const payload = await submitDeleteForm(removeLinkForm);
-                        if (Array.isArray(payload.links)) {
-                            renderLinks(payload.links);
+                        const response = await fetch(removeLinkForm.action, {
+                            method: 'POST',
+                            headers: {
+                                'X-Requested-With': 'XMLHttpRequest',
+                                Accept: 'application/json',
+                                'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'
+                            },
+                            body: new URLSearchParams(new FormData(removeLinkForm))
+                        });
+                        if (!response.ok) {
+                            const errorPayload = response.headers.get('content-type')?.includes('application/json')
+                                ? await response.json() : {message: await response.text()};
+                            throw new Error(errorPayload.message || `HTTP ${response.status}`);
                         }
+                        const payload = response.headers.get('content-type')?.includes('application/json')
+                            ? await response.json() : {message: await response.text()};
+                        renderLinks(payload.linksHtml);
                         updateAttachmentValidationState(payload);
                         showMessage('success', payload.message || 'Le lien a été supprimé');
                     } catch (error) {

@@ -1,3 +1,5 @@
+import {templateHtml} from "../utils/DomTemplates.js?version=@version@";
+import {createHelpTour} from "./HelpTour.js?version=@version@";
 import {markIntroAsRead} from "./HelpState.js?version=@version@";
 
 export class SignRequestHelp {
@@ -6,18 +8,15 @@ export class SignRequestHelp {
         this.doneTour = doneTour;
         this.isOtp = isOtp;
         this.introReadMarked = false;
-        this.intro = introJs();
-        this.intro.setOptions({nextLabel: 'Suivant', prevLabel: 'Précédent', doneLabel: 'Terminer', skipLabel: '<i class="fi fi-rr-cross"></i>', showStepNumbers: 'false', overlayOpacity: 0.3})
+        this.steps = [];
         this.initListeners();
         this.initStep();
+        this.driver = createHelpTour(() => this.markAsRead());
+        this.driver.setSteps(this.steps);
     }
 
     initListeners() {
-        this.intro.onbeforechange(() => this.scrollTop());
-        this.intro.onafterchange(() => this.modButtons());
-        this.intro.onexit(() => this.markAsRead());
-        this.intro.oncomplete(() => this.markAsRead());
-        $("#helpStartButton").on('click', () => this.start());
+        document.getElementById("es-id-help-start-button")?.addEventListener('click', () => this.start());
     }
 
     markAsRead() {
@@ -31,47 +30,21 @@ export class SignRequestHelp {
     }
 
     initStep() {
-
-        this.intro.addStep({
-            intro: "Cette interface vous permet de :" +
-                "<ul>" +
-                "<li>Consulter le document que vous devez signer</li>" +
-                "<li>Suivre l’état de la demande et les étapes du circuit</li>" +
-                "<li>Préparer puis valider votre signature ou votre visa selon votre rôle</li>" +
-                "<li>Ajouter des annotations, post-it ou pièces jointes selon vos droits</li>" +
-                "</ul>"
+        this.steps.push({popover: {description: templateHtml("es-id-help-signrequesthelp-1-template")}});
+        this.addStepIfElementExists('#es-id-nav-tools', {
+            description: templateHtml("es-id-help-signrequesthelp-2-template")
         });
-
-        this.addStepIfElementExists('#tools', {
-            intro: "Cette zone regroupe les actions principales sur la demande :" +
-                "<ul>" +
-                "<li>choisir le mode de signature</li>" +
-                "<li>insérer votre signature dans le document PDF</li>" +
-                "<li>valider, signer ou refuser la demande</li>" +
-                "<li>télécharger le document signé en fin de circuit</li>",
-            position: 'auto'
+        this.addStepIfElementExists(['#sign-tools', '[id^="es-id-cross-tools_"]'], {
+            description: templateHtml("es-id-help-signrequesthelp-3-template"), side: 'bottom'
         });
-        this.addStepIfElementExists(['#sign-tools', '[id^="crossTools_"]'], {
-            intro: "Quand une signature est sélectionnée, ces options permettent de personnaliser son rendu :" +
-                "<ul>" +
-                "<li>afficher ou masquer les textes complémentaires</li>" +
-                "<li>choisir la position des mentions autour de la signature</li>" +
-                "<li>afficher le type de signature, le nom, la date ou un texte libre</li>" +
-                "<li>activer selon le cas un filigrane</li>" +
-                "</ul>",
-            position: 'bottom'
+        this.addStepIfElementExists('#es-id-sidebar', {
+            description: templateHtml("es-id-help-signrequesthelp-4-template"), side: 'right'
         });
-        this.addStepIfElementExists('#sidebar', {
-            intro: "La barre latérale vous donne une vue d’ensemble de la demande : statut, créateur, suivi, commentaires éventuels et étapes du circuit.",
-            position: 'right'
+        this.addStepIfElementExists(['#cross', '[id^="es-id-cross_"]'], {
+            description: templateHtml("es-id-help-signrequesthelp-5-template"), side: 'bottom'
         });
-        this.addStepIfElementExists(['#cross', '[id^="cross_"]'], {
-            intro: "Cette zone correspond à votre signature ou à votre visa dans le document. Vous pouvez la déplacer, la redimensionner et ajuster son contenu avant validation.",
-            position: 'bottom'
-        });
-        this.addStepIfElementExists('#signButtons', {
-            intro: "Cette colonne regroupe des actions complémentaires. Selon vos droits et l’état de la demande, vous y trouverez par exemple les informations, pièces jointes, post-it, réglages, téléchargements, impression ou suppression.",
-            position: 'left'
+        this.addStepIfElementExists('#es-id-sign-buttons', {
+            description: templateHtml("es-id-help-signrequesthelp-6-template"), side: 'left'
         });
     }
 
@@ -81,8 +54,8 @@ export class SignRequestHelp {
             return;
         }
 
-        this.intro.addStep({
-            ...stepOptions,
+        this.steps.push({
+            popover: stepOptions,
             element: element
         });
     }
@@ -106,38 +79,25 @@ export class SignRequestHelp {
             return false;
         }
 
-        if ($(element).hasClass('d-none')) {
+        if (element.classList.contains('d-none')) {
             return false;
         }
 
-        return $.trim($(element).html()) !== '';
+        return Boolean(element.innerHTML?.trim());
     }
 
     autoStart() {
         if (!this.doneTour) {
-            this.intro.start();
+            this.driver.drive();
         }
     }
 
     start() {
-        $('#helpModal').modal('hide');
-        this.intro.start();
-    }
-
-    scrollTop() {
-        window.scrollTo(0, 0);
-    }
-
-    modButtons() {
-        $('.introjs-button').each(function(){
-            if($(this).hasClass('introjs-disabled')) {
-                $(this).removeClass('introjs-disabled');
-                $(this).addClass('disabled');
-            }
-            $(this).removeClass('introjs-button');
-            $(this).addClass('btn btn-sm btn-light ms-1 btn-outline-dark');
-
-        });
+        const modal = document.getElementById('es-id-help-modal');
+        if (modal != null) {
+            bootstrap.Modal.getOrCreateInstance(modal).hide();
+        }
+        this.driver.drive();
     }
 
 }

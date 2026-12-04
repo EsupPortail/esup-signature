@@ -1,0 +1,21 @@
+<th:block xmlns:th="http://www.thymeleaf.org" xmlns:sd="http://www.w3.org/1999/xhtml"
+          th:fragment="controls(id, filterName, operatorName, filterValue, operatorValue, sortField, label)">
+    <div th:id="${id + '-controls'}">
+        <div class="es-signbooks-column-label d-flex align-items-center gap-1">
+            <label th:for="${id + '-filter'}" th:text="${label}"></label>
+            <a th:replace="~{user/signbooks/includes/list-sort :: link(${sortField}, #{signbooks.dateFilter.sort(${label})})}"></a>
+        </div>
+        <div th:id="${id + '-input-group'}" class="input-group flex-nowrap">
+            <select th:id="${id + '-operator'}" th:name="${operatorName}" data-es-date-operator
+                    class="form-select form-select-sm w-auto flex-grow-0 es-sign-request-filter"
+                    th:aria-label="#{signbooks.dateOperator.label(${label})}">
+                <option th:each="operator : ${ {'equal', 'before', 'after'} }" th:value="${operator}"
+                        th:selected="${operatorValue == operator}"
+                        th:aria-label="${#messages.msg('signbooks.dateOperator.' + operator)}"
+                        th:text="${#messages.msg('signbooks.dateOperator.symbol.' + operator)}"></option>
+            </select>
+            <input th:id="${id + '-filter'}" type="date" th:name="${filterName}"
+                   class="form-control form-control-sm date es-sign-request-filter" th:value="${filterValue}">
+        </div>
+    </div>
+</th:block>

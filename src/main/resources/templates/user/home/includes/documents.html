@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+    <div id="es-id-home-documents-source" tabindex="-1" th:attr="data-home-bootstrap=${homeJson}" th:fragment="documents">
+        <div class="es-div-scrollable scrollbar-style" id="es-id-documents-table-wrapper" style="overflow-x: hidden;">
+            <div id="es-id-home-documents-table-container" class="d-flex col-12 mb-2" data-home-list-display-mode="compact">
+                <table class="table table-sm table-hover mb-0 es-home-documents-table">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="es-home-document-tools-column">
+                            </th>
+                            <th class="text-break d-none d-md-table-cell" style="width: 40px;">
+                            </th>
+                            <th class="col-nom es-home-document-name-column" th:text="#{home.documents.column.name}">
+                            </th>
+                            <th class="d-none es-home-document-circuit-column" data-home-circuit-column="" th:text="#{home.documents.column.workflow}">
+                            </th>
+                            <th class="es-home-document-sign-type-column text-nowrap" th:text="#{workflow.signatureType}">
+                            </th>
+                            <th class="es-home-document-creator-column d-none d-md-table-cell" th:text="#{home.documents.column.creator}">
+                            </th>
+                            <th class="d-none d-md-table-cell" style="width: 176px;" th:text="#{home.documents.column.issuedAt}">
+                            </th>
+                            <th class="es-home-document-actions-column text-end text-break ps-1 ps-md-3" th:text="#{common.label.actions}">
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody id="es-id-documents-table-body">
+                        <th:block th:each="signBook : ${home.toSignSignBooks}" th:insert="~{user/home/includes/document-row :: rows(${signBook}, 'to-sign', 'documents-to-sign')}">
+                        </th:block>
+                        <th:block th:each="signBook : ${home.pendingSignBooks}" th:insert="~{user/home/includes/document-row :: rows(${signBook}, 'sent', 'documents-sent')}">
+                        </th:block>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="alert alert-secondary text-center w-100 mb-0 d-none" id="es-id-documents-empty-state">
+        </div>
+    </div>
+</html>

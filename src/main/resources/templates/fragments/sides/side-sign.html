@@ -1,143 +1,157 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" lang="fr">
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
 <!--/*@thymesVar id="showSignRequest" type="org.esupportail.esupsignature.dto.page.user.signrequest.ShowSignRequestDto"*/-->
 <!--/*@thymesVar id="signRequestFull" type="org.esupportail.esupsignature.dto.page.user.signrequest.SignRequestFullDto"*/-->
 <!--/*@thymesVar id="signRequestLight" type="org.esupportail.esupsignature.dto.page.user.signrequest.ShowSignRequestDto.SignRequestLightDto"*/-->
-<nav th:fragment="side-sign" id="sidebar" class="scrollbar-lite scrollbar-style offcanvas-xxl offcanvas-start" tabindex="-1" aria-labelledby="signrequest-sidebar-title">
-    <div class="offcanvas-header d-xxl-none border-bottom">
-        <h2 class="offcanvas-title fs-6" id="signrequest-sidebar-title">État du circuit</h2>
-        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#sidebar" aria-label="Fermer"></button>
+<nav id="es-id-sidebar" th:fragment="side-sign" class="es-scrollbar-lite scrollbar-style offcanvas-xxl offcanvas-start" tabindex="-1" th:aria-label="#{signRequestSidebar.workflow}">
+    <div id="es-id-signrequest-sidebar-header" class="offcanvas-header d-xxl-none">
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#es-id-sidebar" th:aria-label="#{common.action.close}"></button>
     </div>
-    <div class="offcanvas-body p-1 d-flex flex-column gap-1">
-    <div class="d-flex justify-content-between align-items-center" th:if="${signRequestLight != null}">
-        <span class="hr flex-grow-1">Statut</span>
-        <div class="pe-2">
-            <div th:insert="~{user/signbooks/includes/status :: status(signBookLight=${showSignRequest.signBookLight})}"></div>
+    <div id="es-id-signrequest-sidebar-body" class="offcanvas-body p-2 d-flex flex-column gap-2">
+    <div id="es-id-alert-signrequest-sidebar-status" class="es-validation-surface p-2">
+        <div class="d-flex justify-content-between align-items-center mb-1" th:if="${signRequestLight != null}">
+            <span class="text-uppercase es-muted flex-grow-1 mb-0" th:text="#{signRequestSidebar.status}"></span>
+            <div class="d-flex align-items-center gap-1">
+                <div th:replace="~{fragments/signbooks/status :: status(signBookLight=${showSignRequest.signBookLight})}"></div>
+                <div class="text-center mb-1 mt-1" th:if="${showSignRequest.signBookLight.archiveStatus != null && showSignRequest.signBookLight.archiveStatus.name != 'none'}">
+                    <span class="badge rounded-pill es-badge-status bg-secondary" th:title="#{signbook.archivestatus.archived}">
+                        <i class="fi fi-rr-box"></i>
+                    </span>
+                </div>
+            </div>
         </div>
-    </div>
-    <div class="alert bg-light p-2 mb-1">
         <th:block th:if="${signRequestLight != null}">
-            <div class="text-center" th:if="${showSignRequest.signBookLight.archiveStatus != null && showSignRequest.signBookLight.archiveStatus.name != 'none'}">
-            <span class="badge rounded-pill bg-secondary">
-                <i class="fi fi-rr-box"></i>
-                <span th:text="#{'signbook.archivestatus.' + ${showSignRequest.signBookLight.archiveStatus}}"></span>
-            </span>
+            <div class="d-flex justify-content-between align-items-center gap-2 mb-2 small" th:if="${showSignRequest.signBookLight.expireDate != null}">
+                <span class="text-dark" th:text="#{signbook.expiration.date}"></span>
+                <span class="text-nowrap pe-2" th:text="${#dates.format(showSignRequest.signBookLight.expireDate, 'dd/MM/yyyy HH:mm')}"></span>
             </div>
 
             <!-- Creator Info -->
-            <div class="d-flex align-items-start gap-1" th:if="${signRequestLight != null}">
-                <div class="rounded-circle text-white d-flex align-items-center justify-content-center fw-semibold"
+            <div class="d-flex align-items-center gap-3 border-bottom py-2 mb-2" th:if="${signRequestLight != null}">
+                <div class="rounded-circle text-dark d-flex align-items-center justify-content-center fw-semibold"
                      style="width: 2rem; height: 2rem; flex-shrink: 0; font-size: 0.75rem;"
                      th:with="firstInitial=${signRequestLight.createBy.firstname != null && !#strings.isEmpty(signRequestLight.createBy.firstname) ? #strings.substring(signRequestLight.createBy.firstname, 0, 1) : ''},
                               lastInitial=${signRequestLight.createBy.name != null && !#strings.isEmpty(signRequestLight.createBy.name) ? #strings.substring(signRequestLight.createBy.name, 0, 1) : ''},
                               initials=${#strings.toUpperCase(firstInitial + lastInitial)},
-                              userId=${signRequestLight.createBy.id != null ? signRequestLight.createBy.id : 0},
-                              hue=${T(java.lang.Math).abs(userId) % 360}"
-                     th:styleappend="'background-color: hsl(' + ${hue} + ', 70%, 60%);'"
+                              hue=${(T(java.lang.Math).abs(1L * #strings.defaultString(signRequestLight.createBy.email, '').toLowerCase().hashCode()) % 360 * 137) % 360}"
+                     th:styleappend="'background-color: hsl(' + ${hue} + ', 70%, 75%);'"
                      th:text="${!#strings.isEmpty(initials) ? initials : '?'}">
                     ??
                 </div>
                 <div class="d-flex flex-column">
-                    <span class="mb-1 fw-semibold" th:text="${signRequestLight.createBy.firstname + ' ' + signRequestLight.createBy.name}"></span>
-                    <span class="small bg-primary-subtle pe-1 ps-1" style="font-size: 12px; width: fit-content;" th:text="${#dates.format(showSignRequest.signBookLight.createDate, 'dd/MM/yyyy HH:mm')}"></span>
+                    <span class="mb-1 fw-semibold" th:text="|#{common.label.createdBy} ${signRequestLight.createBy.firstname} ${signRequestLight.createBy.name}|"></span>
+                    <span class="small text-body-secondary" th:text="#{signRequestSidebar.createdOn(${#dates.format(showSignRequest.signBookLight.createDate, 'dd/MM/yyyy HH:mm')})}"></span>
                 </div>
             </div>
-
             <!-- Viewers Section -->
-            <div class="d-flex justify-content-between align-items-center">
-            <th:block>
-                <div class="m-1" style="width: 100%; border-top: 1px solid var(--color-dee2e6);">
-                    <a class="mb-2" style="font-size: 0.65rem; font-weight: 700; text-transform: uppercase;"
-                       data-bs-toggle="collapse" href="#followed-by" role="button" aria-expanded="false" aria-controls="followed-by">Suivi par <i class="fi fi-rr-angle-down"></i></a>
-                    <div id="followed-by" class="collapse show">
-                    <ul class="d-flex gap-1 list-unstyled mb-0">
-                        <li th:if="${showSignRequest.signBookManageAllowed}">
-                            <div class="rounded-circle text-white d-flex align-items-center justify-content-center fw-semibold" style="background-color: var(--bs-secondary); width: 2rem; height: 2rem;">
-                            <button class="btn btn-transparent text-white d-flex" title="Ajouter des observateurs" data-bs-toggle="modal" data-bs-target="#addViewersModal" >
-                                <i class="fi fi-rr-plus"></i>
-                            </button>
-                            </div>
-                        </li>
-                        <li th:each="user, iterator : ${showSignRequest.signBookLight.viewers}">
-                            <div class="rounded-circle text-white d-flex align-items-center justify-content-center fw-semibold"
-                                style="width: 2rem; height: 2rem; font-size: 0.75rem;"
-                                th:with="firstInitial=${user.firstname != null && !#strings.isEmpty(user.firstname) ? #strings.substring(user.firstname, 0, 1) : ''},
-                                lastInitial=${user.name != null && !#strings.isEmpty(user.name) ? #strings.substring(user.name, 0, 1) : ''},
-                                initials=${#strings.toUpperCase(firstInitial + lastInitial)},
-                                userId=${user.id != null ? user.id : 0},
-                                hue=${T(java.lang.Math).abs(userId) % 360}"
-                                th:styleappend="'background-color: hsl(' + ${hue} + ', 70%, 60%);'"
-                                th:text="${!#strings.isEmpty(initials) ? initials : '?'}"
-                                th:title="${user.firstname} + ' ' + ${user.name} + ' (' + ${user.email} + ')'">
-                                ??
-                            </div>
-<!--                            <span th:if="${user.firstname != '' && user.name != ''}" th:text="${user.firstname + ' ' + user.name}"></span>-->
-<!--                            <span th:unless="${user.firstname != '' && user.name != ''}" th:text="${user.email}"></span>-->
+            <div id="es-id-followers" class="d-flex justify-content-between align-items-center gap-2">
+                <span class="text-body-secondary" th:text="#{signRequestSidebar.followedBy}"></span>
+                <div id="es-id-followed-by" class="d-flex align-items-center justify-content-end">
+                    <ul class="es-viewer-avatars d-flex flex-wrap justify-content-end list-unstyled mb-0">
+                        <li th:each="user : ${showSignRequest.signBookLight.viewers}">
+                                <span class="es-viewer-avatar rounded-circle text-dark d-flex align-items-center justify-content-center fw-semibold"
+                                    th:with="firstInitial=${user.firstname != null && !#strings.isEmpty(user.firstname) ? #strings.substring(user.firstname, 0, 1) : ''},
+                                    lastInitial=${user.name != null && !#strings.isEmpty(user.name) ? #strings.substring(user.name, 0, 1) : ''},
+                                    initials=${#strings.toUpperCase(firstInitial + lastInitial)},
+                                    hue=${(T(java.lang.Math).abs(1L * #strings.defaultString(user.email, '').toLowerCase().hashCode()) % 360 * 137) % 360}"
+                                    th:styleappend="'background-color: hsl(' + ${hue} + ', 70%, 75%);'"
+                                    th:text="${!#strings.isEmpty(initials) ? initials : '?'}"
+                                    th:title="${user.firstname} + ' ' + ${user.name} + ' (' + ${user.email} + ')'">
+                                    ??
+                                </span>
                         </li>
                     </ul>
-                    </div>
+                    <button id="es-id-add-viewer" th:if="${showSignRequest.signBookManageAllowed}" type="button"
+                            class="es-viewer-add btn btn-sm btn-outline-secondary rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0 ms-1"
+                            th:title="#{requestModal.viewers.add}" th:aria-label="#{requestModal.viewers.add}"
+                            data-bs-toggle="modal" data-bs-target="#es-id-add-viewers-modal">
+                        <i class="fi fi-rr-plus" aria-hidden="true"></i>
+                    </button>
                 </div>
-            </th:block>
             </div>
         </th:block>
 
         <th:block th:unless="${signRequestLight != null}">
-            <div th:insert="~{user/signbooks/includes/status :: status(signBookLight=${showSignRequest.signBookLight})}"></div>
+            <div th:insert="~{fragments/signbooks/status :: status(signBookLight=${showSignRequest.signBookLight})}"></div>
         </th:block>
     </div>
-    <div th:if="${signRequestLight != null && signRequestFull.comments.size() > 0}" th:insert="~{user/signrequests/cards/comments :: comments}"></div>
-    <span th:if="${signRequestLight != null}" class="hr">Étapes du circuit</span>
-    <div th:if="${signRequestLight != null}" th:insert="~{user/signrequests/cards/stepscard :: stepscard}"></div>
 
-    <div th:if="${signRequestLight != null  && signRequestFull.updateAllowed  && (signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).draft  || signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).pending)}"
-         data-bs-focus="false"
-         class="modal fade"
-         id="addStep"
+
+    <section id="es-id-signrequest-circuit" th:if="${signRequestLight != null}" class="es-validation-surface p-2" aria-labelledby="es-id-signrequest-circuit-title">
+        <div id="es-id-signrequest-circuit-heading" class="d-flex justify-content-between align-items-center gap-2 mb-3">
+            <span id="es-id-signrequest-circuit-title" class="text-uppercase es-muted mb-0" th:text="#{signRequestSidebar.workflow}"></span>
+            <span class="small text-body-secondary text-nowrap" th:if="${showSignRequest.steps != null}" th:text="#{signRequestSidebar.stepCount(${showSignRequest.steps.size()})}"></span>
+        </div>
+        <th:block th:insert="~{user/signrequests/cards/stepscard :: stepscard}"></th:block>
+    </section>
+
+    <div
+         id="es-id-add-step" th:if="${signRequestLight != null  && signRequestFull.updateAllowed  && (signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).draft  || signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).pending)}"
+
+         class="modal fade es-modal-form"
          role="dialog"
          aria-hidden="true">
-        <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-dialog modal-xl" role="document">
             <div class="modal-content">
                 <form th:action="'/user/signbooks/add-live-step/' + ${showSignRequest.signBookLight.id}" method="post">
                     <div class="modal-header">
-                        <h3 class="modal-title">Ajouter une étape</h3>
-                        <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close"></button>
+                        <h3 class="modal-title h4"><i class="fi fi-rr-shoe-prints" aria-hidden="true"></i>&nbsp;<span th:text="#{workflow.addStep}"></span></h3>
+                        <button type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal" th:aria-label="#{common.action.close}"></button>
                     </div>
                     <div class="modal-body">
-                        <input type="hidden" name="stepNumber" id="stepNumber" value="-1">
-                        <div id="addStepPositionLabel" class="alert alert-secondary py-2 mb-3">L’étape sera ajoutée à la fin du circuit.</div>
-                        <div class="form-group mb-3" id="_signType_div_id">
+                        <input id="es-id-step-number" type="hidden" name="stepNumber" value="-1">
+                        <div id="es-id-add-step-position-label" class="alert alert-secondary py-2 mb-3">L’étape sera ajoutée à la fin du circuit.</div>
+                        <div id="es-id-sign-type-div-id" class="form-group mb-3">
                             <div class="form-check form-switch form-switch-md mb-3">
-                                <input type="checkbox" class="form-check-input" id="autoSign" name="autoSign" />
-                                <label for="autoSign" class="form-check-label">
-                                    L'étape est en cachet d’établissement automatique
+                                <input id="es-id-auto-sign" type="checkbox" class="form-check-input" name="autoSign" />
+                                <label for="es-id-auto-sign" class="form-check-label">
+                                    Cachet d’établissement automatique
                                 </label>
                             </div>
-                            <div class="form-group mb-3" id="recipients-div">
-                                <label for="recipientsEmails2">Choisir les participants *</label>
+                            <div id="es-id-recipients-div" class="form-group mb-3">
+                                <label for="es-id-side-recipients-emails" th:text="#{workflow.chooseParticipants}"></label>
                                 <div class="form-group mb-3">
-                                    <select data-es-check-list="true" name="recipientsEmails" id="recipientsEmails2" multiple="multiple" required="required"></select>
-                                    <div id="tempUsers-recipientsEmails2"></div>
+                                    <select id="es-id-side-recipients-emails" data-es-check-list="true" name="recipientsEmails" data-es-all-sign-to-complete-id="es-id-all-sign-to-complete-div" multiple="multiple" required="required"></select>
+                                    <div id="es-id-side-recipients-emails-external-users"></div>
                                 </div>
                             </div>
-                            <div class="form-group mb-3" id="all-sign-to-complete-div">
+                            <div id="es-id-all-sign-to-complete-div" class="form-group mb-3">
                                 <div class="form-check form-switch form-switch-md">
-                                    <label class="form-check-label" for="all-sign-to-complete">Tous les participants doivent signer pour valider l'étape</label>
-                                    <input type="checkbox" class="form-check-input" name="allSignToComplete" id="all-sign-to-complete"/>
+                                    <label for="all-sign-to-complete" class="form-check-label">Tous les participants doivent signer pour valider l'étape</label>
+                                    <input id="all-sign-to-complete" type="checkbox" class="form-check-input" name="allSignToComplete"/>
                                 </div>
                             </div>
-                            <div class="form-group mb-3" id="sign-type-div">
-                                <label for="signType_id">Type de signature</label>
-                                <select class="slim-select-simple" id="signType_id" name="signType" size="1">
+                            <div id="es-id-sign-type-div" class="form-group mb-3">
+                                <label for="es-id-sign-type-id" th:text="#{workflow.signatureType}"></label>
+                                <select id="es-id-sign-type-id" class="es-slim-select-simple" name="signType" size="1">
                                     <th:block th:each="signType : ${signTypes}">
                                         <option th:value="${signType}" th:text="#{'signbook.signtype.' + ${signType}}"></option>
                                     </th:block>
                                 </select>
                             </div>
+                            <div id="es-id-sign-levels-div" class="d-flex flex-column flex-sm-row gap-3">
+                                <div class="w-100 position-relative es-sign-level-field">
+                                    <small th:text="#{fastSign.minimumLevel}"></small>
+                                    <select id="minSignLevel-1" class="es-slim-select-simple es-sign-level-select" name="minSignLevel">
+                                        <th:block th:each="signLevel : ${signLevels}">
+                                            <option th:replace="~{fragments/signatures/sign-level :: option(${signLevel}, false)}"></option>
+                                        </th:block>
+                                    </select>
+                                </div>
+                                <div class="w-100 position-relative es-sign-level-field">
+                                    <small th:text="#{fastSign.maximumLevel}"></small>
+                                    <select id="maxSignLevel-1" class="es-slim-select-simple es-sign-level-select" name="maxSignLevel">
+                                        <th:block th:each="signLevel : ${signLevels}">
+                                            <option th:replace="~{fragments/signatures/sign-level :: option(${signLevel}, ${signLevel.toString() == 'qualified'})}"></option>
+                                        </th:block>
+                                    </select>
+                                </div>
+                            </div>
                         </div>
                     </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
-                        <button type="submit" class="btn btn-success">Enregistrer</button>
+                    <div class="modal-footer gap-2">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
+                        <button type="submit" class="btn btn-success" th:text="#{common.action.save}"></button>
                     </div>
                 </form>
             </div>

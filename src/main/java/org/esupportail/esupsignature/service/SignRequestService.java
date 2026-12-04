@@ -1,5 +1,8 @@
 package org.esupportail.esupsignature.service;
 
+import org.springframework.security.access.AccessDeniedException;
+import jakarta.mail.MessagingException;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.zxing.WriterException;
@@ -9,13 +12,16 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.BooleanUtils;
+import org.esupportail.esupsignature.service.validation.DssSignatureValidationService;
 import org.esupportail.esupsignature.config.GlobalProperties;
-import org.esupportail.esupsignature.dss.service.FOPService;
+import org.esupportail.esupsignature.dto.mapper.LegacyBusinessActionMapper;
+import org.esupportail.esupsignature.dto.validation.SimpleSignatureProof;
+import org.esupportail.esupsignature.dto.page.user.signrequest.AttachmentValidationStateDto;
 import org.esupportail.esupsignature.dto.projection.jpa.AttachmentProjectionDto;
 import org.esupportail.esupsignature.dto.projection.jpa.DocumentProjectionDto;
 import org.esupportail.esupsignature.dto.projection.jpa.SignRequestLightProjectionDto;
 import org.esupportail.esupsignature.dto.projection.jpa.SignRequestTabProjectionDto;
-import org.esupportail.esupsignature.dto.page.user.signrequest.AttachmentValidationStateDto;
+import org.esupportail.esupsignature.dto.projection.jpa.SignRequestWorkflowProjectionDto;
 import org.esupportail.esupsignature.dto.ws.RecipientWsDto;
 import org.esupportail.esupsignature.dto.ws.RecipientsActionsWsDto;
 import org.esupportail.esupsignature.dto.ws.SignRequestStepsWsDto;
@@ -26,6 +32,7 @@ import org.esupportail.esupsignature.repository.NexuSignatureRepository;
 import org.esupportail.esupsignature.repository.SignBookRepository;
 import org.esupportail.esupsignature.repository.SignRequestRepository;
 import org.esupportail.esupsignature.repository.WsAccessTokenRepository;
+import org.esupportail.esupsignature.service.export.AuditReportService;
 import org.esupportail.esupsignature.service.interfaces.fs.FsAccessFactoryService;
 import org.esupportail.esupsignature.service.interfaces.fs.FsAccessService;
 import org.esupportail.esupsignature.service.interfaces.fs.FsFile;
@@ -35,11 +42,10 @@ import org.esupportail.esupsignature.service.security.otp.OtpService;
 import org.esupportail.esupsignature.service.utils.StepStatus;
 import org.esupportail.esupsignature.service.utils.WebUtilsService;
 import org.esupportail.esupsignature.service.utils.file.FileService;
-import org.esupportail.esupsignature.service.utils.pdf.PdfParameters;
 import org.esupportail.esupsignature.service.utils.metric.CustomMetricsService;
+import org.esupportail.esupsignature.service.utils.pdf.PdfParameters;
 import org.esupportail.esupsignature.service.utils.pdf.PdfService;
 import org.esupportail.esupsignature.service.utils.sign.SignService;
-import org.esupportail.esupsignature.service.utils.sign.ValidationService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -55,6 +61,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Duration;
 import java.time.Instant;
@@ -77,6 +84,8 @@ import java.util.zip.ZipOutputStream;
 public class SignRequestService {
 
 	private static final Logger logger = LoggerFactory.getLogger(SignRequestService.class);
+	private static final String LINK_ADDED_ACTION = "Ajout d'un lien";
+	private static final String LINK_REMOVED_ACTION = "Suppression d'un lien";
 
 	private final GlobalProperties globalProperties;
 	private final TargetService targetService;
@@ -90,6 +99,7 @@ public class SignRequestService {
 	private final DataService dataService;
 	private final CommentService commentService;
 	private final MailService mailService;
+	private final SignRequestCommentNotificationService signRequestCommentNotificationService;
 	private final AuditTrailService auditTrailService;
 	private final UserShareService userShareService;
 	private final RecipientService recipientService;
@@ -99,16 +109,16 @@ public class SignRequestService {
 	private final PreFillService preFillService;
 	private final LogService logService;
 	private final SignRequestParamsService signRequestParamsService;
-	private final ValidationService validationService;
-	private final FOPService fopService;
+	private final DssSignatureValidationService validationService;
 	private final ObjectMapper objectMapper;
 	private final SignBookRepository signBookRepository;
 	private final NexuSignatureRepository nexuSignatureRepository;
 	private final OtpService otpService;
 	private final SignService signService;
 	private final MessageSource messageSource;
+	private final AuditReportService auditReportService;
 
-	public SignRequestService(GlobalProperties globalProperties, TargetService targetService, WebUtilsService webUtilsService, SignRequestRepository signRequestRepository, ActionService actionService, PdfService pdfService, DocumentService documentService, CustomMetricsService customMetricsService, UserService userService, DataService dataService, CommentService commentService, MailService mailService, AuditTrailService auditTrailService, UserShareService userShareService, RecipientService recipientService, FsAccessFactoryService fsAccessFactoryService, WsAccessTokenRepository wsAccessTokenRepository, FileService fileService, PreFillService preFillService, LogService logService, SignRequestParamsService signRequestParamsService, ValidationService validationService, FOPService fopService, ObjectMapper objectMapper, SignBookRepository signBookRepository, NexuSignatureRepository nexuSignatureRepository, OtpService otpService, SignService signService, MessageSource messageSource) {
+	public SignRequestService(GlobalProperties globalProperties, TargetService targetService, WebUtilsService webUtilsService, SignRequestRepository signRequestRepository, ActionService actionService, PdfService pdfService, DocumentService documentService, CustomMetricsService customMetricsService, UserService userService, DataService dataService, CommentService commentService, MailService mailService, AuditTrailService auditTrailService, UserShareService userShareService, RecipientService recipientService, FsAccessFactoryService fsAccessFactoryService, WsAccessTokenRepository wsAccessTokenRepository, FileService fileService, PreFillService preFillService, LogService logService, SignRequestParamsService signRequestParamsService, DssSignatureValidationService validationService, ObjectMapper objectMapper, SignBookRepository signBookRepository, NexuSignatureRepository nexuSignatureRepository, OtpService otpService, SignService signService, MessageSource messageSource, AuditReportService auditReportService, SignRequestCommentNotificationService signRequestCommentNotificationService) {
 		this.globalProperties = globalProperties;
 		this.targetService = targetService;
 		this.webUtilsService = webUtilsService;
@@ -121,6 +131,7 @@ public class SignRequestService {
 		this.dataService = dataService;
 		this.commentService = commentService;
 		this.mailService = mailService;
+		this.signRequestCommentNotificationService = signRequestCommentNotificationService;
 		this.auditTrailService = auditTrailService;
 		this.userShareService = userShareService;
 		this.recipientService = recipientService;
@@ -131,12 +142,12 @@ public class SignRequestService {
 		this.logService = logService;
 		this.signRequestParamsService = signRequestParamsService;
 		this.validationService = validationService;
-		this.fopService = fopService;
 		this.objectMapper = objectMapper;
 		this.signBookRepository = signBookRepository;
 		this.nexuSignatureRepository = nexuSignatureRepository;
 		this.otpService = otpService;
 		this.signService = signService;
+		this.auditReportService = auditReportService;
 		this.messageSource = messageSource;
 	}
 
@@ -145,6 +156,17 @@ public class SignRequestService {
 		customMetricsService.registerValue("esup-signature.signrequests", "new");
 		customMetricsService.registerValue("esup-signature.signrequests", "signed");
 	}
+
+    @Transactional(readOnly = true)
+    public SignRequestWorkflowProjectionDto getWorkflowContext(Long id) {
+        return signRequestRepository.findWorkflowContextById(id);
+    }
+
+    @Transactional
+    public void changeCurrentStepSignType(Long id, SignType signType) {
+        SignRequest signRequest = getById(id);
+        signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().setSignType(signType);
+    }
 
 	/**
 	 * Récupère une instance de SignRequest en fonction de son identifiant unique.
@@ -298,6 +320,7 @@ public class SignRequestService {
 	@Transactional
 	public boolean isEditable(long id, String userEppn) {
 		SignRequest signRequest = getById(id);
+		if (signRequest.hasExpired()) return false;
 		User user = userService.getByEppn(userEppn);
 		SignBook signBook = signRequest.getParentSignBook();
 		boolean editablePending = !signRequest.getDeleted()
@@ -371,22 +394,32 @@ public class SignRequestService {
 	 */
 	@Transactional
 	public StepStatus sign(SignRequest signRequest, String password, String signWith, String sealCertificat, Data data, Map<String, String> formDataMap, String userEppn, String authUserEppn, Long userShareId, String comment, boolean keepSignFields) throws EsupSignatureRuntimeException, IOException {
+		signRequestParamsService.applyForcedSignatureParams(signRequest);
 		User user = userService.getByEppn(userEppn);
 		if(signRequest.getAuditTrail() == null) {
-			signRequest.setAuditTrail(auditTrailService.create(signRequest.getToken()));
+			signRequest.setAuditTrail(auditTrailService.create(signRequest.getToken(), signRequest.getBusinessLogVersion()));
 		}
 		boolean isViewed = signRequest.getViewedBy().contains(user);
 		StepStatus stepStatus;
 		Date date = new Date();
 		List<Log> lastSignLogs = new ArrayList<>();
-		String signatureUserEppn = userShareService.resolveSignatureUserEppn(userEppn, authUserEppn, userShareId);
-		User signerUser = userService.getByEppn(signatureUserEppn);
+		User signerUser = user;
+		if(!userEppn.equals(authUserEppn)) {
+			UserShare userShare = userShareService.getSigningShare(userEppn, authUserEppn, signRequest.getParentSignBook(), userShareId);
+			if (userShare.getUser().getEppn().equals(userEppn) && userShare.getSignWithOwnSign() != null && userShare.getSignWithOwnSign()) {
+				signerUser = userService.getByEppn(authUserEppn);
+			}
+		}
 		List<Document> toSignDocuments = getToSignDocuments(signRequest.getId());
+		boolean singlePdf = toSignDocuments.size() == 1 && toSignDocuments.get(0).isPdf();
 		SignType signType = signRequest.getCurrentSignType();
 		byte[] filledInputStream;
 		Form form = null;
+		boolean hasAssociatedForm = data != null && data.getForm() != null;
+		boolean preservePdfForm = hasAssociatedForm
+				|| (signRequest.getData() != null && signRequest.getData().getForm() != null);
 		if(!isNextWorkFlowStep(signRequest.getParentSignBook())) {
-			if(data != null && data.getForm() != null) {
+			if(hasAssociatedForm) {
 				form = data.getForm();
 				for (Field field : form.getFields()) {
 					if ("default".equals(field.getExtValueServiceName()) && "system".equals(field.getExtValueType())) {
@@ -399,72 +432,122 @@ public class SignRequestService {
 			}
 			}
 			byte[] bytes = toSignDocuments.get(0).getInputStream().readAllBytes();
-			Reports reports = toSignDocuments.get(0).isPdf()
-					? validationService.validatePdf(new ByteArrayInputStream(bytes))
-					: validationService.validate(new ByteArrayInputStream(bytes), null);
-			if(formDataMap != null && !formDataMap.isEmpty() && toSignDocuments.get(0).isPdf()
-					&& reports != null && reports.getSimpleReport() != null && reports.getSimpleReport().getSignatureIdList().isEmpty()) {
+			Reports reports;
+			if (singlePdf) {
+				reports = validationService.validatePdf(new ByteArrayInputStream(bytes));
+			} else {
+				reports = validationService.validate(new ByteArrayInputStream(bytes), null);
+			}
+			boolean hasSimpleSignatureProof = singlePdf
+					&& !pdfService.readSimpleSignatureProofs(bytes).isEmpty();
+			boolean fillPdfForm = formDataMap != null && !formDataMap.isEmpty()
+					&& singlePdf && reports != null && reports.getSimpleReport() != null
+					&& reports.getSimpleReport().getSignatureIdList().isEmpty()
+					&& (!hasSimpleSignatureProof || hasAssociatedForm);
+			boolean simpleImageSignature = signWith == null || SignWith.valueOf(signWith).equals(SignWith.imageStamp);
+			boolean incrementalFormFill = fillPdfForm && hasAssociatedForm && simpleImageSignature;
+			if (fillPdfForm && !incrementalFormFill) {
 				filledInputStream = pdfService.fill(toSignDocuments.get(0).getInputStream(), formDataMap, isStepAllSignDone(signRequest.getParentSignBook()), form);
 			} else {
-				filledInputStream = toSignDocuments.get(0).getInputStream().readAllBytes();
+				filledInputStream = bytes;
 			}
-		if(toSignDocuments.get(0).isPdf() && !isMoreWorkflowStep(signRequest.getParentSignBook()) && !keepSignFields) {
+		if(singlePdf && !isMoreWorkflowStep(signRequest.getParentSignBook()) && !keepSignFields
+				&& !hasSimpleSignatureProof && !preservePdfForm) {
 			filledInputStream = pdfService.normalizePDF(filledInputStream, signRequest.getSignRequestParams().stream().anyMatch(srp -> srp.getRotate().equals(0)), true);
 		}
 		boolean visual = true;
-		if(signWith == null || SignWith.valueOf(signWith).equals(SignWith.imageStamp)) {
+		if(simpleImageSignature) {
 			byte[] signedInputStream = filledInputStream;
 			String fileName = toSignDocuments.get(0).getFileName();
+			// Convertir avant le calque et la preuve : toute réécriture ultérieure invaliderait leur empreinte.
+			if (singlePdf && !hasSimpleSignatureProof && !preservePdfForm
+					&& reports != null && reports.getSimpleReport() != null
+					&& reports.getSimpleReport().getSignatureIdList().isEmpty()
+					&& BooleanUtils.isTrue(signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getConvertToPDFA())) {
+				signedInputStream = pdfService.convertToPDFA(pdfService.writeMetadatas(signedInputStream, fileName, signRequest, lastSignLogs));
+			}
 			if(signType.equals(SignType.hiddenVisa)) visual = false;
 			if(signRequest.getSignRequestParams().isEmpty() && visual) {
 				throw new EsupSignatureRuntimeException("Il faut apposer au moins un élément visuel");
 			}
-			String ocgName = getCurrentStepLayerId(signRequest);
+			String actionId = UUID.randomUUID().toString();
+			String ocgName = getCurrentActionLayerId(signRequest, userEppn, actionId);
 			int nbSign = 0;
-			if (toSignDocuments.size() == 1 && toSignDocuments.get(0).isPdf() && visual) {
+			LiveWorkflowStep currentStep = signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep();
+			boolean multipleSignatureImagesAllowed = currentStep.allowsMultipleSignatureImages();
+			if (singlePdf && visual) {
+				List<SignRequestParams> paramsToStamp = new ArrayList<>();
+				List<SignRequestParams> signatureParams = new ArrayList<>();
+				List<SignRequestParams> annotationParams = new ArrayList<>();
 				for(SignRequestParams signRequestParams : signRequest.getSignRequestParams()) {
-					if((signRequestParams.getSignImageNumber() < 0 || StringUtils.hasText(signRequestParams.getTextPart())) && (signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getMultiSign() || signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getSingleSignWithAnnotation())) {
-						signedInputStream = pdfService.stampImage(signedInputStream, signRequest, signRequestParams, 1, signerUser, date, userService.getRoles(userEppn).contains("ROLE_OTP"), false, ocgName);
-						lastSignLogs.add(updateStatus(signRequest.getId(), signRequest.getStatus(), "Ajout d'un élément", null, "SUCCESS", signRequestParams.getSignPageNumber(), signRequestParams.getxPos(), signRequestParams.getyPos(), signRequest.getParentSignBook().getLiveWorkflow().getCurrentStepNumber(), userEppn, authUserEppn));
-						auditTrailService.addAuditStep(signRequest.getToken(), userEppn, "Ajout d'un élément", "Pas de timestamp", "", "", date, isViewed, signRequestParams.getSignPageNumber(), signRequestParams.getxPos(), signRequestParams.getyPos());
-					} else if(signRequestParams.getSignImageNumber() >= 0 && !StringUtils.hasText(signRequestParams.getTextPart()) && (signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getMultiSign() || nbSign == 0)) {
-						signedInputStream = pdfService.stampImage(signedInputStream, signRequest, signRequestParams, 1, signerUser, date, userService.getRoles(userEppn).contains("ROLE_OTP"), false, ocgName);
-						lastSignLogs.add(updateStatus(signRequest.getId(), signRequest.getStatus(), "Apposition de la signature", null, "SUCCESS", signRequestParams.getSignPageNumber(), signRequestParams.getxPos(), signRequestParams.getyPos(), signRequest.getParentSignBook().getLiveWorkflow().getCurrentStepNumber(), userEppn, authUserEppn));
-						auditTrailService.addAuditStep(signRequest.getToken(), userEppn, "Signature simple", "Pas de timestamp", "", "", date, isViewed, signRequestParams.getSignPageNumber(), signRequestParams.getxPos(), signRequestParams.getyPos());
+					if((signRequestParams.getSignImageNumber() < 0 || StringUtils.hasText(signRequestParams.getTextPart())) && (multipleSignatureImagesAllowed || currentStep.getSingleSignWithAnnotation())) {
+						paramsToStamp.add(signRequestParams);
+						annotationParams.add(signRequestParams);
+					} else if(signRequestParams.getSignImageNumber() >= 0 && !StringUtils.hasText(signRequestParams.getTextPart()) && (multipleSignatureImagesAllowed || nbSign == 0)) {
+						paramsToStamp.add(signRequestParams);
+						signatureParams.add(signRequestParams);
 						nbSign++;
+					}
+				}
+				if (!paramsToStamp.isEmpty() || incrementalFormFill) {
+					String proofId = null;
+					if (!signatureParams.isEmpty()) {
+						proofId = actionId;
+					}
+					String issuer = proofId != null ? getSimpleSignatureProofIssuer() : null;
+					Map<String, String> actionFormDatas = incrementalFormFill ? formDataMap : Map.of();
+					Form actionForm = hasAssociatedForm ? data.getForm() : null;
+					byte[] signedRevision = pdfService.stampImagesAndFillFormIncrementally(signedInputStream, signRequest,
+							paramsToStamp, signerUser, date, userService.getRoles(userEppn).contains("ROLE_OTP"),
+							ocgName, proofId, issuer, actionFormDatas, actionForm);
+					for (SignRequestParams annotationParam : annotationParams) {
+						lastSignLogs.add(updateStatus(signRequest.getId(), signRequest.getStatus(),
+								BusinessActionType.DOCUMENT_ANNOTATED, "Ajout d'un élément", null, "SUCCESS",
+								annotationParam.getSignPageNumber(), annotationParam.getxPos(), annotationParam.getyPos(),
+								signRequest.getParentSignBook().getLiveWorkflow().getCurrentStepNumber(), userEppn, authUserEppn));
+						auditTrailService.addAuditStep(signRequest.getToken(), userEppn, "Ajout d'un élément",
+								"Pas de timestamp", "", "", date, isViewed, annotationParam.getSignPageNumber(),
+								annotationParam.getxPos(), annotationParam.getyPos());
+					}
+					if (!signatureParams.isEmpty()) {
+						SimpleSignatureProof proof = createSimpleSignatureProof(proofId, issuer, signedRevision, date);
+						signedInputStream = pdfService.appendSimpleSignatureProof(signedRevision, proof);
+						SignRequestParams position = signatureParams.get(0);
+						auditTrailService.createSimpleSignAuditStep(signRequest, userEppn, date, isViewed,
+								position.getSignPageNumber(), position.getxPos(), position.getyPos(), proof);
+					} else {
+						signedInputStream = signedRevision;
 					}
 				}
 			} else {
 				auditTrailService.addAuditStep(signRequest.getToken(), userEppn, "Visa", "Pas de timestamp", "", "", date, isViewed, null, null, null);
 			}
 
-			if (BooleanUtils.isTrue(signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getConvertToPDFA()) && isStepAllSignDone(signRequest.getParentSignBook()) && (reports == null || reports.getSimpleReport().getSignatureIdList().isEmpty()) && BooleanUtils.isNotFalse(signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getConvertToPDFA())) {
-//				signedInputStream = pdfService.flattenOcg(signedInputStream);
-				signedInputStream = pdfService.convertToPDFA(pdfService.writeMetadatas(signedInputStream, fileName, signRequest, lastSignLogs));
-			}
 			byte[] signedBytes = signedInputStream;
 			stepStatus = applyEndOfSignRules(signRequest.getId(), userEppn, authUserEppn, signType, comment);
-			Document lastSignedDoc = signRequest.getLastSignedDocument();
-			if (lastSignedDoc != null) {
-				signRequest.getSignedDocuments().remove(lastSignedDoc);
-				documentService.delete(lastSignedDoc);
+			if (toSignDocuments.size() == 1) {
+				Document lastSignedDoc = signRequest.getLastSignedDocument();
+				if (lastSignedDoc != null) {
+					signRequest.getSignedDocuments().remove(lastSignedDoc);
+					documentService.delete(lastSignedDoc);
+				}
+				documentService.addSignedFile(signRequest, new ByteArrayInputStream(signedBytes), signRequest.getTitle() + "." + fileService.getExtension(toSignDocuments.get(0).getFileName()), toSignDocuments.get(0).getContentType(), user);
 			}
-
-			documentService.addSignedFile(signRequest, new ByteArrayInputStream(signedBytes), signRequest.getTitle() + "." + fileService.getExtension(toSignDocuments.get(0).getFileName()), toSignDocuments.get(0).getContentType(), user);
 		} else {
 			SignRequestParams lastSignRequestParams = signService.findLastSignRequestParams(signRequest);
 			reports = validationService.validate(getToValidateFile(signRequest.getId()), null);
-			if (reports == null || reports.getDiagnosticData().getAllSignatures().isEmpty()) {
-				filledInputStream = stampImagesOnFirstSign(signRequest, signRequest.getSignRequestParams(), signerUser, userEppn, authUserEppn, filledInputStream, date, lastSignLogs, lastSignRequestParams);
-			} else {
-				logger.warn("skip add visuals because document already signed");
+			if (singlePdf
+					&& (reports == null || reports.getDiagnosticData().getAllSignatures().isEmpty())) {
+				filledInputStream = stampImagesOnFirstSign(signRequest, signRequest.getSignRequestParams(), userEppn, authUserEppn, filledInputStream, date, lastSignLogs, lastSignRequestParams);
 			}
-			if (toSignDocuments.size() == 1 && toSignDocuments.get(0).isPdf() && lastSignRequestParams != null) {
+			if (singlePdf && lastSignRequestParams != null) {
 				signRequestParamsService.copySignRequestParams(signRequest.getId(), Collections.singletonList(lastSignRequestParams));
 				toSignDocuments.get(0).setTransientInputStream(new ByteArrayInputStream(filledInputStream));
 			}
+			Set<String> previousSignatureIds = reports != null && reports.getSimpleReport() != null
+					? new LinkedHashSet<>(reports.getSimpleReport().getSignatureIdList()) : Set.of();
 			Document signedDocument = signService.sign(toSignDocuments, signRequest, signerUser, password, signWith, sealCertificat, lastSignRequestParams);
-			auditTrailService.createSignAuditStep(signRequest, userEppn, signedDocument, isViewed);
+			auditTrailService.createSignAuditStep(signRequest, userEppn, signedDocument, isViewed, previousSignatureIds);
 			stepStatus = applyEndOfSignRules(signRequest.getId(), userEppn, authUserEppn, SignType.signature, comment);
 
 		}
@@ -487,17 +570,25 @@ public class SignRequestService {
 	 * @return Le flux PDF représenté comme un tableau d'octets, contenant les images supplémentaires insérées.
 	 */
 	public byte[] stampImagesOnFirstSign(SignRequest signRequest, List<SignRequestParams> signRequestParamses, String userEppn, String authUserEppn, byte[] filledInputStream, Date date, List<Log> lastSignLogs, SignRequestParams lastSignRequestParams) {
-		return stampImagesOnFirstSign(signRequest, signRequestParamses, userService.getByEppn(userEppn), userEppn, authUserEppn, filledInputStream, date, lastSignLogs, lastSignRequestParams);
-	}
-
-	private byte[] stampImagesOnFirstSign(SignRequest signRequest, List<SignRequestParams> signRequestParamses, User signerUser, String userEppn, String authUserEppn, byte[] filledInputStream, Date date, List<Log> lastSignLogs, SignRequestParams lastSignRequestParams) {
-		boolean isViewed = signRequest.getViewedBy().contains(userService.getByEppn(userEppn));
-		String ocgName = getCurrentStepLayerId(signRequest);
+		User signerUser = userService.getByEppn(userEppn);
+		boolean isViewed = signRequest.getViewedBy().contains(signerUser);
+		String ocgName = getCurrentActionLayerId(signRequest, userEppn, UUID.randomUUID().toString());
+		boolean preserveIncrementalHistory = !pdfService.readSimpleSignatureProofs(filledInputStream).isEmpty();
+		if (preserveIncrementalHistory) {
+			logger.debug("Preuve de signature simple détectée avant signature PAdES ; ajout des visuels en sauvegarde incrémentale");
+		}
 		if (signRequestParamses.size() > 1) {
 			for (SignRequestParams signRequestParams : signRequestParamses) {
 				if(signRequestParams.equals(lastSignRequestParams)) continue;
-				filledInputStream = pdfService.stampImage(filledInputStream, signRequest, signRequestParams, 1, signerUser, date, userService.getRoles(userEppn).contains("ROLE_OTP"), true, ocgName);
-				Log log = updateStatus(signRequest.getId(), signRequest.getStatus(), "Ajout d'un élément", null, "SUCCESS", signRequestParams.getSignPageNumber(), signRequestParams.getxPos(), signRequestParams.getyPos(), signRequest.getParentSignBook().getLiveWorkflow().getCurrentStepNumber(), userEppn, authUserEppn);
+				if (preserveIncrementalHistory) {
+					filledInputStream = pdfService.stampImageIncrementally(filledInputStream, signRequest,
+							signRequestParams, 1, signerUser, date,
+							userService.getRoles(userEppn).contains("ROLE_OTP"), true, ocgName);
+				} else {
+					filledInputStream = pdfService.stampImage(filledInputStream, signRequest, signRequestParams,
+							1, signerUser, date, userService.getRoles(userEppn).contains("ROLE_OTP"), true, ocgName);
+				}
+				Log log = updateStatus(signRequest.getId(), signRequest.getStatus(), BusinessActionType.DOCUMENT_ANNOTATED, "Ajout d'un élément", null, "SUCCESS", signRequestParams.getSignPageNumber(), signRequestParams.getxPos(), signRequestParams.getyPos(), signRequest.getParentSignBook().getLiveWorkflow().getCurrentStepNumber(), userEppn, authUserEppn);
 				if(lastSignLogs != null) {
 					lastSignLogs.add(log);
 				}
@@ -507,15 +598,52 @@ public class SignRequestService {
 		return filledInputStream;
 	}
 
-	private String getCurrentStepLayerId(SignRequest signRequest) {
-		LiveWorkflowStep currentStep = signRequest.getParentSignBook() != null
-				&& signRequest.getParentSignBook().getLiveWorkflow() != null
-				? signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep()
-				: null;
+	private String getCurrentActionLayerId(SignRequest signRequest, String userEppn, String actionId) {
+		LiveWorkflowStep currentStep;
+		if (signRequest.getParentSignBook() != null
+				&& signRequest.getParentSignBook().getLiveWorkflow() != null) {
+			currentStep = signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep();
+		} else {
+			currentStep = null;
+		}
 		if (currentStep == null || currentStep.getId() == null) {
 			throw new EsupSignatureRuntimeException("Impossible de déterminer l'identifiant de calque pour l'étape courante");
 		}
-		return "layer_" + currentStep.getId();
+		Set<Long> recipientIds = signRequest.getSignRequestParams().stream()
+		        .map(SignRequestParams::getRecipientId).filter(Objects::nonNull)
+		        .collect(Collectors.toCollection(LinkedHashSet::new));
+		if (recipientIds.isEmpty()) {
+		    currentStep.getRecipients().stream()
+		            .filter(recipient -> recipient.getUser().getEppn().equals(userEppn))
+		            .map(Recipient::getId).forEach(recipientIds::add);
+		}
+		if (recipientIds.isEmpty() && !currentStep.getRecipients().isEmpty()) {
+		    recipientIds.add(currentStep.getRecipients().get(0).getId());
+		}
+		String recipients = recipientIds.stream().map(String::valueOf).collect(Collectors.joining("-"));
+		return "layer_" + currentStep.getId() + "_recipients_" + recipients + "_action_" + actionId;
+	}
+
+	private SimpleSignatureProof createSimpleSignatureProof(String proofId, String issuer,
+														 byte[] signedRevision, Date date) throws IOException {
+		SimpleSignatureProof proof = new SimpleSignatureProof();
+		proof.setProofVersion(1);
+		proof.setProofId(proofId);
+		proof.setIssuer(issuer);
+		proof.setDigestAlgorithm("SHA3-256");
+		proof.setDigestScope("SIGNED_REVISION");
+		proof.setRevisionLength((long) signedRevision.length);
+		proof.setDocumentDigest(fileService.getFileChecksum(new ByteArrayInputStream(signedRevision)));
+		proof.setCreatedAt(date);
+		return proof;
+	}
+
+	private String getSimpleSignatureProofIssuer() {
+		String rootUrl = globalProperties.getRootUrl();
+		if (!StringUtils.hasText(rootUrl)) {
+			throw new EsupSignatureRuntimeException("L'URL racine de l'instance est requise pour créer une preuve de signature simple");
+		}
+		return rootUrl.replaceAll("/+$", "");
 	}
 
 	/**
@@ -537,15 +665,21 @@ public class SignRequestService {
 			if(comment != null && !comment.isEmpty()) {
 				commentService.create(signRequest.getId(), comment, 0, 0, 0, null, true, null, userEppn);
 			}
-			updateStatus(signRequest.getId(), SignRequestStatus.checked, "Visa",  comment, "SUCCESS", null, null, null, signRequest.getParentSignBook().getLiveWorkflow().getCurrentStepNumber(), userEppn, authUserEppn);
+			updateStatus(signRequest.getId(), SignRequestStatus.checked, BusinessActionType.VISA_APPLIED, "Visa",  comment, "SUCCESS", null, null, null, signRequest.getParentSignBook().getLiveWorkflow().getCurrentStepNumber(), userEppn, authUserEppn);
 		} else {
 			if(comment != null && !comment.isEmpty()) {
 				commentService.create(signRequest.getId(), comment, 0, 0, 0, null,true, null, userEppn);
 			}
-			updateStatus(signRequest.getId(), SignRequestStatus.signed, "Signature", comment, "SUCCESS", null, null, null, signRequest.getParentSignBook().getLiveWorkflow().getCurrentStepNumber(), userEppn, authUserEppn);
+			updateStatus(signRequest.getId(), SignRequestStatus.signed, BusinessActionType.SIGNATURE_APPLIED, "Signature", comment, "SUCCESS", null, null, null, signRequest.getParentSignBook().getLiveWorkflow().getCurrentStepNumber(), userEppn, authUserEppn);
 		}
-		recipientService.validateRecipient(signRequest, userEppn);
+		if (recipientService.validateRecipient(signRequest, userEppn)) {
+			signRequest.getParentSignBook().markUpdated(new Date());
+		}
+		deleteDraftDatas(signRequest, userEppn);
 		if (isSignRequestStepCompleted(signRequest)) {
+			for (Recipient recipient : signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getRecipients()) {
+				recipient.getDataDrafts().removeIf(draft -> Objects.equals(draft.getSignRequest().getId(), signRequestId));
+			}
 			completeSignRequests(Collections.singletonList(signRequest), authUserEppn);
 			if (isCurrentStepCompleted(signRequest)) {
 				for (Recipient recipient : signRequest.getRecipientHasSigned().keySet()) {
@@ -558,7 +692,7 @@ public class SignRequestService {
 				}
 			}
 		} else {
-			updateStatus(signRequest.getId(), SignRequestStatus.pending, "Demande incomplète", null, "SUCCESS", null, null, null, null,  userEppn, authUserEppn);
+			updateStatus(signRequest.getId(), SignRequestStatus.pending, BusinessActionType.STEP_CHANGED, "Demande incomplète", null, "SUCCESS", null, null, null, null,  userEppn, authUserEppn);
 		}
 		return StepStatus.not_completed;
 	}
@@ -605,6 +739,7 @@ public class SignRequestService {
 		}
 		User user = userService.getByEppn(userEppn);
 		SignRequest signRequest = new SignRequest();
+		signRequest.setBusinessLogVersion(SignRequest.CURRENT_BUSINESS_LOG_VERSION);
 		if(name == null || name.isEmpty()) {
 			if (signBook.getSignRequests().isEmpty()) {
 				signRequest.setTitle(signBook.getSubject());
@@ -621,7 +756,7 @@ public class SignRequestService {
 		signRequest.setStatus(SignRequestStatus.draft);
 		signRequestRepository.save(signRequest);
 		signBook.getSignRequests().add(signRequest);
-		updateStatus(signRequest.getId(), SignRequestStatus.draft, "Création de la demande " + signBook.getId(), null, "SUCCESS", null, null, null, null, userEppn, authUserEppn);
+		updateStatus(signRequest.getId(), SignRequestStatus.draft, BusinessActionType.REQUEST_CREATED, "Création de la demande " + signBook.getId(), null, "SUCCESS", null, null, null, null, userEppn, authUserEppn);
 		return signRequest;
 	}
 
@@ -647,17 +782,25 @@ public class SignRequestService {
 				String contentType = multipartFile.getContentType();
 				String pdfaCheck = null;
 				InputStream inputStream = new ByteArrayInputStream(bytes);
-				if (multipartFiles.length == 1 && bytes.length > 0) {
-					if("application/pdf".equals(multipartFiles[0].getContentType()) && (scanSignatureFields || StringUtils.hasText(signRequestParamsDetectionPattern))) {
-						if(!keepSignFields) {
+				if (bytes.length > 0) {
+					if(multipartFiles.length == 1 && "application/pdf".equals(contentType) && (scanSignatureFields || StringUtils.hasText(signRequestParamsDetectionPattern))) {
+						boolean preserveIncrementalHistory = !pdfService.readSimpleSignatureProofs(bytes).isEmpty();
+						if(!keepSignFields && !preserveIncrementalHistory) {
 							bytes = pdfService.normalizePDF(bytes, true, false);
 						}
 						pdfaCheck = smallCheckPDFA(bytes);
 						List<SignRequestParams> toAddSignRequestParams = new ArrayList<>();
 						if(signRequestParamses.isEmpty()) {
-							ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+							ByteArrayOutputStream outputStream;
+							if (preserveIncrementalHistory) {
+								outputStream = null;
+							} else {
+								outputStream = new ByteArrayOutputStream();
+							}
 							toAddSignRequestParams = signRequestParamsService.scanSignatureFields(new ByteArrayInputStream(bytes), outputStream, docNumber, signRequestParamsDetectionPattern, true, orderSignsByName);
-							bytes = outputStream.toByteArray();
+							if (outputStream != null) {
+								bytes = outputStream.toByteArray();
+							}
 							} else {
 								for (SignRequestParams signRequestParams : signRequestParamses) {
 									toAddSignRequestParams.add(createSignRequestParamsForDocument(signRequestParams));
@@ -665,10 +808,12 @@ public class SignRequestService {
 							}
 							signRequest.getSignRequestParams().addAll(toAddSignRequestParams);
 							Reports reports = validationService.validatePdf(new ByteArrayInputStream(bytes));
-							if(reports != null && reports.getSimpleReport() != null && reports.getSimpleReport().getSignatureIdList().isEmpty()) {
+							if (preserveIncrementalHistory) {
+								inputStream = new ByteArrayInputStream(bytes);
+							} else if(reports != null && reports.getSimpleReport() != null && reports.getSimpleReport().getSignatureIdList().isEmpty()) {
 								inputStream = pdfService.removeSignField(new ByteArrayInputStream(bytes), signRequest.getParentSignBook().getLiveWorkflow().getWorkflow(), keepSignFields);
 							}
-					} else if(contentType != null && contentType.contains("image")){
+					} else if(multipartFiles.length == 1 && contentType != null && contentType.contains("image")){
 						bytes = pdfService.jpegToPdf(multipartFile.getInputStream(), multipartFile.getName()).readAllBytes();
 						contentType = "application/pdf";
 						inputStream = new ByteArrayInputStream(bytes);
@@ -728,15 +873,23 @@ public class SignRequestService {
 				String pdfaCheck = null;
 				InputStream inputStream = new ByteArrayInputStream(bytes);
 				if (contentType != null && contentType.toLowerCase(Locale.ROOT).contains("pdf") && (scanSignatureFields || StringUtils.hasText(signRequestParamsDetectionPattern))) {
-					if(!keepSignFields) {
+					boolean preserveIncrementalHistory = !pdfService.readSimpleSignatureProofs(bytes).isEmpty();
+					if(!keepSignFields && !preserveIncrementalHistory) {
 						bytes = pdfService.normalizePDF(bytes, true, false);
 					}
 					pdfaCheck = smallCheckPDFA(bytes);
 					List<SignRequestParams> toAddSignRequestParams = new ArrayList<>();
 					if(signRequestParamses == null || signRequestParamses.isEmpty()) {
-						ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+						ByteArrayOutputStream outputStream;
+						if (preserveIncrementalHistory) {
+							outputStream = null;
+						} else {
+							outputStream = new ByteArrayOutputStream();
+						}
 						toAddSignRequestParams = signRequestParamsService.scanSignatureFields(new ByteArrayInputStream(bytes), outputStream, docNumber, signRequestParamsDetectionPattern, true, orderSignsByName);
-						bytes = outputStream.toByteArray();
+						if (outputStream != null) {
+							bytes = outputStream.toByteArray();
+						}
 					} else {
 						for (SignRequestParams signRequestParams : signRequestParamses) {
 							toAddSignRequestParams.add(createSignRequestParamsForDocument(signRequestParams));
@@ -744,7 +897,9 @@ public class SignRequestService {
 					}
 					signRequest.getSignRequestParams().addAll(toAddSignRequestParams);
 					Reports reports = validationService.validatePdf(new ByteArrayInputStream(bytes));
-					if(reports != null && reports.getSimpleReport() != null && reports.getSimpleReport().getSignatureIdList().isEmpty()) {
+					if (preserveIncrementalHistory) {
+						inputStream = new ByteArrayInputStream(bytes);
+					} else if(reports != null && reports.getSimpleReport() != null && reports.getSimpleReport().getSignatureIdList().isEmpty()) {
 						inputStream = pdfService.removeSignField(new ByteArrayInputStream(bytes), signRequest.getParentSignBook().getLiveWorkflow().getWorkflow(), keepSignFields);
 					}
 				} else if(contentType != null && contentType.contains("image")) {
@@ -777,6 +932,7 @@ public class SignRequestService {
 		signRequestParams.setSignScale(source.getSignScale());
 		signRequestParams.setPdSignatureFieldName(source.getPdSignatureFieldName());
 		signRequestParams.setRotate(source.getRotate());
+		signRequestParams.setStrokeWidth(source.getStrokeWidth());
 		return signRequestParams;
 	}
 
@@ -806,13 +962,39 @@ public class SignRequestService {
 				}
 			}
 		}
-		updateStatus(signRequest.getId(), SignRequestStatus.pending, "Envoyé pour signature", null, "SUCCESS", null, null, null, null, authUserEppn, authUserEppn);
+		updateStatus(signRequest.getId(), SignRequestStatus.pending, BusinessActionType.REQUEST_SENT, "Envoyé pour signature", null, "SUCCESS", null, null, null, null, authUserEppn, authUserEppn);
 		customMetricsService.incValue("esup-signature.signrequests", "new");
 		for (Target target : signRequest.getParentSignBook().getLiveWorkflow().getTargets().stream().filter(t -> t != null && fsAccessFactoryService.getPathIOType(t.getTargetUri()).equals(DocumentIOType.rest)).toList()) {
 			targetService.sendRest(target.getTargetUri(), signRequest.getId().toString(), "pending", signRequest.getParentSignBook().getLiveWorkflow().getCurrentStepNumber().toString(), authUserEppn, "");
 		}
 		return true;
 	}
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
+    public void sendResumeNotifications(Long signBookId, Long stepId, String authUserEppn) {
+        SignBook book = signBookRepository.findByIdForUpdate(signBookId).orElseThrow();
+        if (book.getStatus() != SignRequestStatus.pending || book.getLiveWorkflow().getCurrentStep() == null
+                || !Objects.equals(book.getLiveWorkflow().getCurrentStep().getId(), stepId)) {
+            return;
+        }
+        mailService.sendEmailAlerts(book, authUserEppn, dataService.getBySignBook(book), true);
+        mailService.sendCCAlert(book, null);
+        for (Recipient recipient : book.getLiveWorkflow().getCurrentStep().getRecipients()) {
+            if (recipient.getUser().getUserType() == UserType.external) {
+                otpService.generateOtpForRecipient(signBookId, recipient, null);
+            }
+        }
+    }
+
+    @Transactional
+    public void lockForResume(Long id) {
+        signRequestRepository.findByIdForUpdate(id).orElseThrow();
+    }
+
+    @Transactional(readOnly = true)
+    public boolean hasSignatureInProgress(Long id) {
+        return !nexuSignatureRepository.findBySignRequestId(id).isEmpty();
+    }
 
 	private boolean isAlreadyPendingForCurrentStep(SignRequest signRequest, List<Recipient> currentStepRecipients) {
 		return SignRequestStatus.pending.equals(signRequest.getStatus())
@@ -857,6 +1039,7 @@ public class SignRequestService {
 	public boolean nextWorkFlowStep(SignBook signBook) {
 		if (isMoreWorkflowStep(signBook)) {
 			signBook.getLiveWorkflow().setCurrentStep(signBook.getLiveWorkflow().getLiveWorkflowSteps().get(signBook.getLiveWorkflow().getCurrentStepNumber()));
+			signBook.markUpdated(new Date());
 			return signBook.getLiveWorkflow().getCurrentStepNumber() > -1;
 		}
 		return false;
@@ -872,7 +1055,7 @@ public class SignRequestService {
 	 * @return true si l'étape actuelle est terminée, false sinon
 	 */
 	public boolean isCurrentStepCompleted(SignRequest signRequest) {
-		return signRequest.getParentSignBook().getSignRequests().stream().allMatch(sr -> sr.getStatus().equals(SignRequestStatus.completed) || sr.getStatus().equals(SignRequestStatus.refused));
+		return signRequest.getParentSignBook().getSignRequests().stream().allMatch(sr -> sr.getStatus().equals(SignRequestStatus.completed) || sr.getStatus().isRefusedOrExpired());
 	}
 
 	private boolean isSignRequestStepCompleted(SignRequest signRequest) {
@@ -892,8 +1075,8 @@ public class SignRequestService {
 	@Transactional
 	public void completeSignRequests(List<SignRequest> signRequests, String authUserEppn) {
 		for(SignRequest signRequest : signRequests) {
-			if(!signRequest.getStatus().equals(SignRequestStatus.refused)) {
-				updateStatus(signRequest.getId(), SignRequestStatus.completed, "Terminé", null,"SUCCESS", null, null, null, null, authUserEppn, authUserEppn);
+			if(!signRequest.getStatus().isRefusedOrExpired()) {
+				updateStatus(signRequest.getId(), SignRequestStatus.completed, BusinessActionType.REQUEST_COMPLETED, "Terminé", null,"SUCCESS", null, null, null, null, authUserEppn, authUserEppn);
 			}
 		}
 	}
@@ -909,9 +1092,12 @@ public class SignRequestService {
 	@Transactional
 	public void addPostit(Long signBookId, String comment, String userEppn, String authUserEppn) {
 		SignBook signBook = signBookRepository.findById(signBookId).orElseThrow();
+		for (SignRequest signRequest : signBook.getSignRequests()) {
+			checkNotExpired(signRequest);
+		}
 		for(SignRequest signRequest : signBook.getSignRequests()) {
 			if (comment != null && !comment.isEmpty()) {
-				updateStatus(signRequest.getId(), signRequest.getStatus(), "comment", comment, "SUCCES", null, null, null, 0, userEppn, authUserEppn);
+				updateStatus(signRequest.getId(), signRequest.getStatus(), BusinessActionType.COMMENT_ADDED, "comment", comment, "SUCCES", null, null, null, 0, userEppn, authUserEppn);
 			}
 		}
 	}
@@ -929,7 +1115,7 @@ public class SignRequestService {
 					&& test.getTime() < now.getTime()
 					&& !signRequest.getSignedDocuments().isEmpty()) {
 				clearAllDocuments(signRequest);
-				updateStatus(signRequest.getId(), SignRequestStatus.exported, "Fichiers nettoyés", null, "SUCCESS", null, null, null, null, authUserEppn, authUserEppn);
+				updateStatus(signRequest.getId(), SignRequestStatus.exported, BusinessActionType.DOCUMENT_EXPORTED, "Fichiers nettoyés", null, "SUCCESS", null, null, null, null, authUserEppn, authUserEppn);
 			} else {
 				logger.debug("cleanning documents was skipped because date");
 			}
@@ -966,6 +1152,7 @@ public class SignRequestService {
 		for(NexuSignature nexuSignature : nexuSignatures) {
 			signRequest.getSignedDocuments().removeAll(nexuSignature.getDocumentToSign());
 			nexuSignatureRepository.delete(nexuSignature);
+			nexuSignature.getDocumentToSign().forEach(documentService::delete);
 		}
 	}
 
@@ -986,8 +1173,9 @@ public class SignRequestService {
 	public FsFile getLastSignedFsFile(SignRequest signRequest) throws EsupSignatureFsException {
 		if (!signRequest.getParentSignBook().getArchiveStatus().equals(ArchiveStatus.none)) {
 			if (signRequest.getExportedDocumentURI() != null && !signRequest.getExportedDocumentURI().startsWith("mail")) {
-				FsAccessService fsAccessService = fsAccessFactoryService.getFsAccessService(signRequest.getExportedDocumentURI());
-				return fsAccessService.getFileFromURI(signRequest.getExportedDocumentURI());
+				try (FsAccessService fsAccessService = fsAccessFactoryService.getFsAccessService(signRequest.getExportedDocumentURI())) {
+					return fsAccessService.getFileFromURI(signRequest.getExportedDocumentURI());
+				}
 			}
 		}
 		Document lastSignedDocument = getToSignDocuments(signRequest.getId()).get(0);
@@ -1012,8 +1200,34 @@ public class SignRequestService {
 	 */
 	@Transactional
 	public Log updateStatus(Long signRequestId, SignRequestStatus signRequestStatus, String action, String comment, String returnCode, Integer pageNumber, Integer posX, Integer posY, Integer stepNumber, String userEppn, String authUserEppn) {
-		SignBook signBook = getById(signRequestId).getParentSignBook();
-		return logService.create(signRequestId, signBook.getSubject(), signBook.getWorkflowName(), signRequestStatus, action, comment, returnCode, pageNumber, posX, posY, stepNumber, userEppn, authUserEppn);
+		SignRequest signRequest = getById(signRequestId);
+		if (!signRequest.usesStructuredBusinessLog()) {
+			SignBook signBook = signRequest.getParentSignBook();
+			return logService.create(signRequestId, signBook.getSubject(), signBook.getWorkflowName(),
+					signRequestStatus, action, comment, returnCode, pageNumber, posX, posY, stepNumber,
+					userEppn, authUserEppn);
+		}
+		return updateStatus(signRequestId, signRequestStatus,
+				LegacyBusinessActionMapper.map(action, signRequestStatus), action, comment, returnCode,
+				pageNumber, posX, posY, stepNumber, userEppn, authUserEppn);
+	}
+
+	@Transactional
+	public Log updateStatus(Long signRequestId, SignRequestStatus signRequestStatus, BusinessActionType eventType,
+							String action, String comment, String returnCode, Integer pageNumber, Integer posX,
+							Integer posY, Integer stepNumber, String userEppn, String authUserEppn) {
+		SignRequest signRequest = getById(signRequestId);
+		SignBook signBook = signRequest.getParentSignBook();
+		if (!signRequest.usesStructuredBusinessLog()) {
+			return logService.create(signRequestId, signBook.getSubject(), signBook.getWorkflowName(), signRequestStatus, action, comment, returnCode, pageNumber, posX, posY, stepNumber, userEppn, authUserEppn);
+		}
+		SignRequestStatus initialStatus = signRequest.getStatus();
+		SignRequestStatus finalStatus = signRequestStatus != null ? signRequestStatus : initialStatus;
+		if (signRequestStatus != null) {
+			signRequest.setStatus(signRequestStatus);
+		}
+		return logService.appendSignRequestAction(signRequest, eventType, initialStatus, finalStatus,
+				action, comment, returnCode, pageNumber, posX, posY, stepNumber, userEppn, authUserEppn);
 	}
 
 	/**
@@ -1027,6 +1241,11 @@ public class SignRequestService {
 	 */
 	@Transactional
 	public Long delete(Long signRequestId, String userEppn) {
+		return delete(signRequestId, userEppn, true);
+	}
+
+	@Transactional
+	Long delete(Long signRequestId, String userEppn, boolean notifyRecipients) {
 		logger.info("start delete of signrequest " + signRequestId);
 		SignRequest signRequest = getById(signRequestId);
 		if(!isDeletetable(signRequest, userEppn)) {
@@ -1035,18 +1254,20 @@ public class SignRequestService {
 		if(signRequest.getDeleted() || signRequest.getStatus().equals(SignRequestStatus.draft)) {
 			return deleteDefinitive(signRequestId, userEppn);
 		} else {
-			logService.create(signRequest.getId(), signRequest.getParentSignBook().getSubject(), signRequest.getParentSignBook().getWorkflowName(), SignRequestStatus.deleted, "Mise à la corbeille du document par l'utilisateur", "", "SUCCESS", null, null, null, null, userEppn, userEppn);
+			boolean interrupted = SignRequestStatus.pending.equals(signRequest.getStatus())
+					&& SignRequestStatus.pending.equals(signRequest.getParentSignBook().getStatus());
+			updateStatus(signRequest.getId(), SignRequestStatus.deleted, BusinessActionType.REQUEST_TRASHED, "Mise à la corbeille du document par l'utilisateur", "", "SUCCESS", null, null, null, null, userEppn, userEppn);
 			if (signRequest.getStatus().equals(SignRequestStatus.exported) || signRequest.getArchiveStatus().equals(ArchiveStatus.archived)) {
 				logger.info("nettoyage des documents archivés ou exportés");
 				signRequest.getOriginalDocuments().clear();
 				signRequest.getSignedDocuments().clear();
-				logService.create(signRequest.getId(), signRequest.getParentSignBook().getSubject(), signRequest.getParentSignBook().getWorkflowName(), SignRequestStatus.deleted, "Nettoyage des documents déjà archivés", "", "SUCCESS", null, null, null, null, userEppn, userEppn);
+				updateStatus(signRequest.getId(), SignRequestStatus.deleted, BusinessActionType.REQUEST_TRASHED, "Nettoyage des documents déjà archivés", "", "SUCCESS", null, null, null, null, userEppn, userEppn);
 			}
 			if(signRequest.getParentSignBook().getSignRequests().stream().allMatch(SignRequest::getDeleted)) {
 				signRequest.getParentSignBook().setDeleted(true);
-				signRequest.getParentSignBook().setUpdateDate(new Date());
+				signRequest.getParentSignBook().setDeleteDate(new Date());
 				signRequest.getParentSignBook().setUpdateBy(userEppn);
-				logService.create(signRequest.getId(), signRequest.getParentSignBook().getSubject(), signRequest.getParentSignBook().getWorkflowName(), SignRequestStatus.deleted, "Mise à la corbeille de la demande par l'utilisateur", "", "SUCCESS", null, null, null, null, userEppn, userEppn);
+				updateStatus(signRequest.getId(), SignRequestStatus.deleted, BusinessActionType.REQUEST_TRASHED, "Mise à la corbeille de la demande par l'utilisateur", "", "SUCCESS", null, null, null, null, userEppn, userEppn);
 			}
 			signRequest.setDeleted(true);
 			for (Target target : signRequest.getParentSignBook().getLiveWorkflow().getTargets().stream().filter(t -> t != null && fsAccessFactoryService.getPathIOType(t.getTargetUri()).equals(DocumentIOType.rest)).toList()) {
@@ -1056,6 +1277,13 @@ public class SignRequestService {
 					logger.error("error on sending deleted on rest " + target.getTargetUri());
 				}
 
+			}
+			if (notifyRecipients && interrupted) {
+				try {
+					mailService.sendCancelledMail(signRequest.getParentSignBook(), userEppn);
+				} catch (EsupSignatureMailException e) {
+					throw new EsupSignatureRuntimeException(e.getMessage());
+				}
 			}
 			return signRequest.getParentSignBook().getId();
 		}
@@ -1073,6 +1301,13 @@ public class SignRequestService {
 	 */
 	@Transactional
 	public Long deleteDefinitive(Long signRequestId, String userEppn) {
+        SignRequest signRequest = getById(signRequestId);
+        if (!isDeletetable(signRequest, userEppn)) {
+            User user = userService.getByEppn(userEppn);
+            if (!userService.getSystemUser().equals(user) && !userService.getSchedulerUser().equals(user)) {
+                throw new AccessDeniedException(messageSource.getMessage("signbook.error.deleteForbidden", null, LocaleContextHolder.getLocale()));
+            }
+        }
 		return deleteDefinitive(signRequestId, userEppn, true);
 	}
 
@@ -1086,8 +1321,9 @@ public class SignRequestService {
 //		if(testAllNone && !signRequest.getDeleted() && step > 0) {
 //			return -1L;
 //		}
+		recipientService.deleteDraftsBySignRequestId(signRequestId);
 		deleteNexu(signRequestId);
-		logService.create(signRequestId, signRequest.getParentSignBook().getSubject(), signRequest.getParentSignBook().getWorkflowName(), SignRequestStatus.deleted, "Suppression définitive", null, "SUCCESS", null, null, null,null, userEppn, userEppn);
+		updateStatus(signRequestId, SignRequestStatus.deleted, BusinessActionType.REQUEST_DELETED, "Suppression définitive", null, "SUCCESS", null, null, null,null, userEppn, userEppn);
 		signRequest.getRecipientHasSigned().clear();
 		signRequestRepository.save(signRequest);
 		if (signRequest.getData() != null) {
@@ -1129,24 +1365,26 @@ public class SignRequestService {
 		} else {
 			signBookId = signBook.getId();
 		}
-		if(!signBook.getSignRequests().isEmpty() && !signBook.getDeleted() && signBook.getStatus().equals(SignRequestStatus.pending) && signBook.getSignRequests().stream().filter(Objects::nonNull).allMatch(s -> s.getStatus().equals(SignRequestStatus.signed) || s.getStatus().equals(SignRequestStatus.completed) || s.getStatus().equals(SignRequestStatus.exported) || s.getStatus().equals(SignRequestStatus.refused))) {
+		if(!signBook.getSignRequests().isEmpty() && !signBook.getDeleted() && signBook.getStatus().equals(SignRequestStatus.pending) && signBook.getSignRequests().stream().filter(Objects::nonNull).allMatch(s -> s.getStatus().equals(SignRequestStatus.signed) || s.getStatus().equals(SignRequestStatus.completed) || s.getStatus().equals(SignRequestStatus.exported) || s.getStatus().isRefusedOrExpired())) {
 			boolean isNextWorkflow = nextWorkFlowStep(signBook);
 			if(isNextWorkflow) {
 				for(SignRequest signRequest1 : signRequest.getParentSignBook().getSignRequests()) {
-					if(!signRequest1.equals(signRequest) && !signRequest1.getStatus().equals(SignRequestStatus.refused)) {
+					if(!signRequest1.equals(signRequest) && !signRequest1.getStatus().isRefusedOrExpired()) {
 						pendingSignRequest(signRequest1, userEppn);
 					}
 				}
 			} else {
-				if(signBook.getSignRequests().stream().filter(Objects::nonNull).allMatch(s -> s.getStatus().equals(SignRequestStatus.refused))) {
-					signBook.setStatus(SignRequestStatus.refused);
+				if(signBook.getSignRequests().stream().filter(Objects::nonNull).allMatch(s -> s.getStatus().isRefusedOrExpired())) {
+					signBook.setStatus(signBook.getSignRequests().stream().anyMatch(s -> s.getStatus() == SignRequestStatus.expired)
+							? SignRequestStatus.expired : SignRequestStatus.refused);
 				} else {
 					signBook.setStatus(SignRequestStatus.completed);
 				}
 			}
 		}
-		if(!signRequest.getParentSignBook().getSignRequests().isEmpty() && signRequest.getParentSignBook().getSignRequests().stream().filter(Objects::nonNull).allMatch(s -> s.getStatus().equals(SignRequestStatus.refused))) {
-			signRequest.getParentSignBook().setStatus(SignRequestStatus.refused);
+		if(!signRequest.getParentSignBook().getSignRequests().isEmpty() && signRequest.getParentSignBook().getSignRequests().stream().filter(Objects::nonNull).allMatch(s -> s.getStatus().isRefusedOrExpired())) {
+			signRequest.getParentSignBook().setStatus(signBook.getSignRequests().stream().anyMatch(s -> s.getStatus() == SignRequestStatus.expired)
+					? SignRequestStatus.expired : SignRequestStatus.refused);
 		}
 		return signBookId;
 	}
@@ -1238,9 +1476,12 @@ public class SignRequestService {
 				if (!"".equals(data.getForm().getPreFillType()) && signRequest.getParentSignBook().getLiveWorkflow() != null && signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep() != null && signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getUsers().contains(user)) {
 					prefilledFields = preFillService.getPreFilledFieldsByServiceName(data.getForm().getPreFillType(), fields, user, signRequest);
 					for (Field field : prefilledFields) {
-						WorkflowStep currentWorkflowStep = signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep() != null
-								? signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getWorkflowStep()
-								: null;
+						WorkflowStep currentWorkflowStep;
+						if (signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep() != null) {
+							currentWorkflowStep = signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getWorkflowStep();
+						} else {
+							currentWorkflowStep = null;
+						}
 						if(signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep() == null
 								|| !containsWorkflowStep(field.getWorkflowSteps(), currentWorkflowStep)) {
 							field.setDefaultValue("");
@@ -1370,6 +1611,10 @@ public class SignRequestService {
 	 */
 	@Transactional
 	public boolean addAttachement(MultipartFile[] multipartFiles, String link, Long signRequestId, String authUserEppn) throws EsupSignatureIOException {
+		boolean hasLink = link != null && !link.isEmpty();
+		if (hasLink) {
+			signRequestRepository.findByIdForUpdate(signRequestId).orElseThrow();
+		}
 		SignRequest signRequest = getById(signRequestId);
 		if(canAddAttachment(signRequest, authUserEppn)) {
 			int nbAttachmentAdded = 0;
@@ -1378,12 +1623,17 @@ public class SignRequestService {
 					if (multipartFile.getSize() > 0) {
 						addAttachmentToSignRequest(signRequest, authUserEppn, multipartFile);
 						nbAttachmentAdded++;
-						logService.create(signRequestId, signRequest.getParentSignBook().getSubject(), signRequest.getParentSignBook().getWorkflowName(), signRequest.getStatus(), "Ajout d'une pièce jointe", multipartFile.getOriginalFilename(), "SUCCESS", null, null, null, null, authUserEppn, authUserEppn);
+						updateStatus(signRequestId, null, BusinessActionType.ATTACHMENT_ADDED,
+								"Ajout d'une pièce jointe", multipartFile.getOriginalFilename(), "SUCCESS",
+								null, null, null, null, authUserEppn, authUserEppn);
 					}
 				}
 			}
-			if (link != null && !link.isEmpty() && signRequest.getLinks().add(link)) {
+			if (hasLink && signRequest.getLinks().add(link)) {
 				nbAttachmentAdded++;
+				updateStatus(signRequestId, null, BusinessActionType.ATTACHMENT_ADDED,
+						LINK_ADDED_ACTION, link, "SUCCESS", null, null, null, null,
+						authUserEppn, authUserEppn);
 			}
 			return nbAttachmentAdded > 0;
 		} else {
@@ -1397,16 +1647,19 @@ public class SignRequestService {
 	}
 
 	private boolean canAddAttachment(SignRequest signRequest, String userEppn) {
-		if (signRequest == null || userEppn == null) {
+		if (signRequest == null || userEppn == null || signRequest.hasExpired()) {
 			return false;
 		}
 		if (isEditable(signRequest.getId(), userEppn)) {
 			return true;
 		}
 		SignBook signBook = signRequest.getParentSignBook();
-		Workflow workflow = signBook != null && signBook.getLiveWorkflow() != null
-				? signBook.getLiveWorkflow().getWorkflow()
-				: null;
+		Workflow workflow;
+		if (signBook != null && signBook.getLiveWorkflow() != null) {
+			workflow = signBook.getLiveWorkflow().getWorkflow();
+		} else {
+			workflow = null;
+		}
 		if (workflow == null || Boolean.TRUE.equals(signRequest.getDeleted()) || signRequest.getStatus() != SignRequestStatus.pending) {
 			return false;
 		}
@@ -1440,13 +1693,23 @@ public class SignRequestService {
 	 */
 	@Transactional
 	public void removeAttachement(Long id, Long attachementId) {
+		removeAttachement(id, attachementId, null);
+	}
+
+	@Transactional
+	public void removeAttachement(Long id, Long attachementId, String authUserEppn) {
 		SignRequest signRequest = getById(id);
+		checkNotExpired(signRequest);
 		Document attachement = documentService.getById(attachementId);
 		if (!attachement.getParentId().equals(signRequest.getId())) {
 			throw new EsupSignatureRuntimeException("Pièce jointe non trouvée ...");
 		} else {
+			String fileName = attachement.getFileName();
 			signRequest.getAttachments().remove(attachement);
 			documentService.delete(attachement);
+			updateStatus(id, null, BusinessActionType.ATTACHMENT_REMOVED,
+					"Suppression d'une pièce jointe", fileName, "SUCCESS", null, null, null, null,
+					authUserEppn, authUserEppn);
 		}
 	}
 
@@ -1457,14 +1720,29 @@ public class SignRequestService {
 	 * @param linkId L'identifiant unique du lien à supprimer dans la liste des liens de la requête.
 	 */
 	@Transactional
-	public void removeLink(Long id, Integer linkId) {
-		SignRequest signRequest = getById(id);
+	public void removeLink(Long id, Integer linkId, String userEppn, String authUserEppn) {
+		SignRequest signRequest = signRequestRepository.findByIdForUpdate(id).orElseThrow();
+		checkNotExpired(signRequest);
 		List<String> links = new ArrayList<>(signRequest.getLinks());
 		if (linkId == null || linkId < 0 || linkId >= links.size()) {
 			throw new EsupSignatureRuntimeException("Lien non trouvé ...");
 		}
 		String toRemove = links.get(linkId);
+		String addedAction = "signRequest : " + LINK_ADDED_ACTION;
+		String removedAction = "signRequest : " + LINK_REMOVED_ACTION;
+		boolean creator = userEppn != null && authUserEppn != null && logService.getBySignRequest(id).stream()
+				.filter(log -> toRemove.equals(log.getComment()) && "SUCCESS".equals(log.getReturnCode())
+						&& (addedAction.equals(log.getAction()) || removedAction.equals(log.getAction())))
+				.max(Comparator.comparing(Log::getId))
+				.filter(log -> addedAction.equals(log.getAction()) && userEppn.equals(log.getEppn()))
+				.isPresent();
+		if (!creator) {
+			throw new AccessDeniedException(messageSource.getMessage("page.denied.title", null, LocaleContextHolder.getLocale()));
+		}
 		signRequest.getLinks().remove(toRemove);
+		updateStatus(id, null, BusinessActionType.ATTACHMENT_REMOVED,
+				LINK_REMOVED_ACTION, toRemove, "SUCCESS", null, null, null, null,
+				authUserEppn, authUserEppn);
 	}
 
 	@Transactional
@@ -1474,7 +1752,12 @@ public class SignRequestService {
 
 	@Transactional
 	public Long addSpot(Long id, Integer pageNumber, Integer posX, Integer posY, Integer signWidth, Integer signHeight, Integer spotStepNumber, Long recipientId) throws EsupSignatureException {
-		SignRequest signRequest = getById(id);
+		SignBook signBook = signBookRepository.findBySignRequestIdForUpdate(id).orElseThrow();
+		SignRequest signRequest = signBook.getSignRequests().stream()
+				.filter(candidateSignRequest -> Objects.equals(candidateSignRequest.getId(), id)).findFirst().orElseThrow();
+		if (!canManageSpots(signRequest)) {
+			throw new AccessDeniedException(messageSource.getMessage("signSpot.error.readOnly", null, LocaleContextHolder.getLocale()));
+		}
 		LiveWorkflowStep liveWorkflowStep = signRequest.getParentSignBook().getLiveWorkflow().getLiveWorkflowSteps().get(spotStepNumber - 1);
 		Recipient recipient = resolveSpotRecipient(liveWorkflowStep, recipientId);
 		if(recipient == null && liveWorkflowStep.getRecipients().size() > 1 && Boolean.TRUE.equals(liveWorkflowStep.getAllSignToComplete())) {
@@ -1493,6 +1776,23 @@ public class SignRequestService {
 		liveWorkflowStep.getSignRequestParams().add(signRequestParams);
 		return signRequestParams.getId();
 	}
+
+    public boolean canManageSpots(SignRequest signRequest) {
+        if (signRequest == null || signRequest.hasExpired()
+                || (signRequest.getStatus() != SignRequestStatus.draft && signRequest.getStatus() != SignRequestStatus.pending)
+                || Boolean.TRUE.equals(signRequest.getDeleted())) {
+            return false;
+        }
+        SignBook signBook = signRequest.getParentSignBook();
+        return signBook != null && !Boolean.TRUE.equals(signBook.getDeleted())
+                && (signBook.getStatus() == SignRequestStatus.uploading || signBook.getStatus() == SignRequestStatus.draft || signBook.getStatus() == SignRequestStatus.pending);
+    }
+
+    private void checkNotExpired(SignRequest signRequest) {
+        if (signRequest.hasExpired()) {
+            throw new AccessDeniedException(messageSource.getMessage("signRequest.error.expiredReadOnly", null, LocaleContextHolder.getLocale()));
+        }
+    }
 
 	private void validateSpotMultiplicity(LiveWorkflowStep liveWorkflowStep, SignRequest signRequest, Recipient recipient) throws EsupSignatureException {
 		if (liveWorkflowStep.getMultiSign()) {
@@ -1518,10 +1818,30 @@ public class SignRequestService {
 			return;
 		}
 		int resolvedPageNumber = pageNumber == null || pageNumber < 1 ? 1 : pageNumber;
-		int resolvedX = posX == null ? 0 : posX;
-		int resolvedY = posY == null ? 0 : posY;
-		int resolvedWidth = signWidth == null ? 200 : signWidth;
-		int resolvedHeight = signHeight == null ? 100 : signHeight;
+		int resolvedX;
+		if (posX == null) {
+			resolvedX = 0;
+		} else {
+			resolvedX = posX;
+		}
+		int resolvedY;
+		if (posY == null) {
+			resolvedY = 0;
+		} else {
+			resolvedY = posY;
+		}
+		int resolvedWidth;
+		if (signWidth == null) {
+			resolvedWidth = 200;
+		} else {
+			resolvedWidth = signWidth;
+		}
+		int resolvedHeight;
+		if (signHeight == null) {
+			resolvedHeight = 100;
+		} else {
+			resolvedHeight = signHeight;
+		}
 		PdfParameters pdfParameters = pdfService.getPdfParameters(document.getInputStream(), resolvedPageNumber);
 		if(pdfParameters == null) {
 			return;
@@ -1577,6 +1897,172 @@ public class SignRequestService {
 				.toList();
 	}
 
+	@Transactional(readOnly = true)
+	public List<SignRequestParams> getDraftSignRequestParams(Long signRequestId, String userEppn) {
+		SignRequest signRequest = getById(signRequestId);
+		Recipient recipient = getCurrentRecipient(signRequest, userEppn);
+		return recipient.getDraftSignRequestParams().stream()
+				.filter(signRequestParams -> signRequestParams.getSignRequest() != null)
+				.filter(signRequestParams -> Objects.equals(signRequestParams.getSignRequest().getId(), signRequest.getId()))
+				.toList();
+	}
+
+	@Transactional(readOnly = true)
+	public Map<String, String> getDraftDatas(SignRequest signRequest, String userEppn) {
+		LiveWorkflowStep currentStep = signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep();
+		if (currentStep == null) {
+			return Map.of();
+		}
+		return currentStep.getRecipients().stream()
+				.filter(recipient -> recipient.getUser() != null && Objects.equals(recipient.getUser().getEppn(), userEppn))
+				.flatMap(recipient -> recipient.getDataDrafts().stream())
+				.filter(draft -> Objects.equals(draft.getSignRequest().getId(), signRequest.getId()))
+				.findFirst()
+				.map(draft -> new LinkedHashMap<>(draft.getDatas()))
+				.orElseGet(LinkedHashMap::new);
+	}
+
+	@Transactional
+	public void saveDraftDatas(Long signRequestId, Map<String, String> datas, String userEppn) throws IOException {
+		signBookRepository.findBySignRequestIdForUpdate(signRequestId).orElseThrow();
+		SignRequest signRequest = getById(signRequestId);
+		checkNotExpired(signRequest);
+		Recipient recipient = getCurrentRecipient(signRequest, userEppn);
+		Action action = signRequest.getRecipientHasSigned().get(recipient);
+		if (signRequest.getStatus() != SignRequestStatus.pending || Boolean.TRUE.equals(signRequest.getDeleted())
+				|| (action != null && action.getActionType() != ActionType.none)) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT);
+		}
+		Data data = dataService.getBySignBook(signRequest.getParentSignBook());
+		List<Document> documents = getToSignDocuments(signRequestId);
+		if ((data != null && data.getForm() != null) || documents.size() != 1 || !documents.get(0).isPdf()) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+		}
+		Map<String, String> editableDatas = new LinkedHashMap<>();
+		try (InputStream input = documents.get(0).getInputStream()) {
+			for (Field field : pdfService.getAcroFormFields(input.readAllBytes())) {
+				if (field.getEditable() && datas.containsKey(field.getName()) && datas.get(field.getName()) != null) {
+					editableDatas.put(field.getName(), datas.get(field.getName()));
+				}
+			}
+		}
+		DataDraft draft = recipient.getDataDrafts().stream()
+				.filter(existing -> Objects.equals(existing.getSignRequest().getId(), signRequestId))
+				.findFirst().orElse(null);
+		if (editableDatas.isEmpty()) {
+			if (draft != null) {
+				recipient.getDataDrafts().remove(draft);
+			}
+			return;
+		}
+		if (draft == null) {
+			draft = new DataDraft();
+			draft.setRecipient(recipient);
+			draft.setSignRequest(signRequest);
+			recipient.getDataDrafts().add(draft);
+		}
+		draft.getDatas().clear();
+		draft.getDatas().putAll(editableDatas);
+	}
+
+	private void deleteDraftDatas(SignRequest signRequest, String userEppn) {
+		LiveWorkflowStep currentStep = signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep();
+		if (currentStep != null) {
+			currentStep.getRecipients().stream()
+					.filter(recipient -> recipient.getUser() != null && Objects.equals(recipient.getUser().getEppn(), userEppn))
+					.forEach(recipient -> recipient.getDataDrafts().removeIf(draft -> Objects.equals(draft.getSignRequest().getId(), signRequest.getId())));
+		}
+	}
+
+	@Transactional
+	public void saveDraftSignRequestParams(Long signRequestId, List<SignRequestParams> draftSignRequestParams, String userEppn) {
+		SignRequest signRequest = getById(signRequestId);
+		checkNotExpired(signRequest);
+		Recipient recipient = getCurrentRecipient(signRequest, userEppn);
+		int signDocumentNumber = getOrderInSignBookOrFallback(signRequest);
+		List<SignRequestParams> existingDraftSignRequestParams = recipient.getDraftSignRequestParams().stream()
+				.filter(signRequestParams -> signRequestParams.getSignRequest() != null)
+				.filter(signRequestParams -> Objects.equals(signRequestParams.getSignRequest().getId(), signRequest.getId()))
+				.collect(Collectors.toCollection(ArrayList::new));
+		List<SignRequestParams> requestedDraftSignRequestParams;
+		if (draftSignRequestParams != null) {
+			requestedDraftSignRequestParams = draftSignRequestParams;
+		} else {
+			requestedDraftSignRequestParams = Collections.emptyList();
+		}
+		int commonSize = Math.min(existingDraftSignRequestParams.size(), requestedDraftSignRequestParams.size());
+
+		for(int i = 0; i < commonSize; i++) {
+			copyDraftSignRequestParams(requestedDraftSignRequestParams.get(i), existingDraftSignRequestParams.get(i));
+		}
+		for(int i = commonSize; i < requestedDraftSignRequestParams.size(); i++) {
+			SignRequestParams signRequestParams = requestedDraftSignRequestParams.get(i);
+			signRequestParams.setId(null);
+			signRequestParams.setRecipient(null);
+			signRequestParams.setImageBase64(null);
+			signRequestParams.setSignRequest(signRequest);
+			signRequestParams.setSignDocumentNumber(signDocumentNumber);
+			recipient.getDraftSignRequestParams().add(signRequestParams);
+		}
+		for(int i = commonSize; i < existingDraftSignRequestParams.size(); i++) {
+			recipient.getDraftSignRequestParams().remove(existingDraftSignRequestParams.get(i));
+		}
+	}
+
+	private void copyDraftSignRequestParams(SignRequestParams source, SignRequestParams target) {
+		target.setPdSignatureFieldName(source.getPdSignatureFieldName());
+		target.setStepNumber(source.getStepNumber());
+		target.setSignImageNumber(source.getSignImageNumber());
+		target.setSignPageNumber(source.getSignPageNumber());
+		target.setSignWidth(source.getSignWidth());
+		target.setSignHeight(source.getSignHeight());
+		target.setxPos(source.getxPos());
+		target.setyPos(source.getyPos());
+		target.setRotate(source.getRotate());
+		target.setExtraText(source.getExtraText());
+		target.setIsExtraText(source.getIsExtraText());
+		target.setAddWatermark(source.getAddWatermark());
+		target.setAllPages(source.getAllPages());
+		target.setAddImage(source.getAddImage());
+		target.setAddExtra(source.getAddExtra());
+		target.setExtraType(source.getExtraType());
+		target.setExtraName(source.getExtraName());
+		target.setExtraDate(source.getExtraDate());
+		target.setExtraOnTop(source.getExtraOnTop());
+		target.setTextPart(source.getTextPart());
+		target.setSignScale(source.getSignScale());
+		target.setRed(source.getRed());
+		target.setGreen(source.getGreen());
+		target.setBlue(source.getBlue());
+		target.setFontSize(source.getFontSize());
+		target.setStrokeWidth(source.getStrokeWidth());
+		target.setConstrainToSignatureField(source.getConstrainToSignatureField());
+		target.setImageBase64(null);
+	}
+
+	@Transactional
+	public void deleteDraftSignRequestParams(Long signRequestId, String userEppn) {
+		SignRequest signRequest = getById(signRequestId);
+		Recipient recipient = getCurrentRecipient(signRequest, userEppn);
+		deleteDraftSignRequestParams(recipient, signRequest);
+	}
+
+	private void deleteDraftSignRequestParams(Recipient recipient, SignRequest signRequest) {
+		recipient.getDraftSignRequestParams().removeIf(signRequestParams -> signRequestParams.getSignRequest() != null
+				&& Objects.equals(signRequestParams.getSignRequest().getId(), signRequest.getId()));
+	}
+
+	private Recipient getCurrentRecipient(SignRequest signRequest, String userEppn) {
+		if(signRequest == null || signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep() == null) {
+			throw new EsupSignatureRuntimeException("Aucune étape de signature en cours");
+		}
+		return signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getRecipients().stream()
+				.filter(recipient -> recipient.getUser() != null)
+				.filter(recipient -> Objects.equals(recipient.getUser().getEppn(), userEppn))
+				.findFirst()
+				.orElseThrow(() -> new EsupSignatureRuntimeException("Destinataire introuvable dans l'étape en cours"));
+	}
+
 	/**
 	 * Ajoute un commentaire ou un emplacement de signature à une demande de signature.
 	 *
@@ -1596,7 +2082,8 @@ public class SignRequestService {
 	 */
 	@Transactional
 	public Long addComment(Long id, String commentText, Integer commentPageNumber, Integer commentPosX, Integer commentPosY, Integer commentWidth, Integer commentHeight, String postit, Integer spotStepNumber, String authUserEppn, String userEppn, boolean forceSend) throws EsupSignatureException {
-		SignRequest signRequest = getById(id);
+		SignRequest signRequest = signRequestRepository.findByIdForUpdate(id).orElseThrow();
+		checkNotExpired(signRequest);
 		User user = userService.getByEppn(userEppn);
 		if(signRequest.getParentSignBook().getLiveWorkflow().getWorkflow() != null && signRequest.getParentSignBook().getLiveWorkflow().getWorkflow().getExternalCanEdit() == false && user.getUserType().equals(UserType.external)) {
 			return null;
@@ -1607,16 +2094,12 @@ public class SignRequestService {
 			comment.setSignHeight(commentHeight);
 		}
 		if (!(spotStepNumber != null && spotStepNumber > 0)) {
-			updateStatus(signRequest.getId(), null, "Ajout d'un commentaire", commentText, "SUCCESS", commentPageNumber, commentPosX, commentPosY, null, authUserEppn, authUserEppn);
+			updateStatus(signRequest.getId(), null, BusinessActionType.COMMENT_ADDED, "Ajout d'un commentaire", commentText, "SUCCESS", commentPageNumber, commentPosX, commentPosY, null, authUserEppn, authUserEppn);
 			if ((globalProperties.getSendPostitByEmail() || forceSend)) {
-				try {
-					mailService.sendPostit(signRequest.getParentSignBook(), comment, userEppn, forceSend);
-				} catch (EsupSignatureMailException e) {
-					logger.warn("postit not sended", e);
-				}
+				signRequestCommentNotificationService.queueNotification(signRequest, comment, userEppn, forceSend);
 			}
 		} else {
-			updateStatus(signRequest.getId(), null, "Ajout d'un emplacement de signature", commentText, "SUCCESS", commentPageNumber, commentPosX, commentPosY, null, authUserEppn, authUserEppn);
+			updateStatus(signRequest.getId(), null, BusinessActionType.DOCUMENT_ANNOTATED, "Ajout d'un emplacement de signature", commentText, "SUCCESS", commentPageNumber, commentPosX, commentPosY, null, authUserEppn, authUserEppn);
 		}
 		return comment.getId();
 	}
@@ -1712,16 +2195,8 @@ public class SignRequestService {
 		if (signRequest == null) {
 			throw new ResponseStatusException(HttpStatus.NOT_FOUND);
 		}
-		if(!force && !disposition.equals("inline")
-				&& signRequest.getParentSignBook().getLiveWorkflow().getWorkflow() != null
-				&&  BooleanUtils.isTrue(signRequest.getParentSignBook().getLiveWorkflow().getWorkflow().getForbidDownloadsBeforeEnd())
-				&& !signRequest.getStatus().equals(SignRequestStatus.completed)
-				&& !signRequest.getStatus().equals(SignRequestStatus.exported)
-				&& !signRequest.getStatus().equals(SignRequestStatus.refused)
-				&& !signRequest.getArchiveStatus().equals(ArchiveStatus.archived)
-				&& !signRequest.getArchiveStatus().equals(ArchiveStatus.cleaned)
-		) {
-			throw new EsupSignatureException("Téléchargement interdit avant la fin du circuit pour : " + signRequestId);
+		if (!force && !canDownloadDocument(signRequest)) {
+			throw new ResponseStatusException(HttpStatus.FORBIDDEN);
 		}
 		if (!signRequest.getParentSignBook().getArchiveStatus().equals(ArchiveStatus.cleaned)) {
 			List<Document> documents = getToSignDocuments(signRequest.getId());
@@ -1745,7 +2220,7 @@ public class SignRequestService {
 		}
 		SignRequest signRequest = getById(signRequestId);
 		if (!canDownloadLayeredPdfAtStep(signRequest, stepNumber)) {
-			throw new EsupSignatureException("Téléchargement interdit pour cette étape pour : " + signRequestId);
+			throw new ResponseStatusException(HttpStatus.FORBIDDEN);
 		}
 
 		if (stepNumber == 0 && signRequest.getOriginalDocuments() != null && !signRequest.getOriginalDocuments().isEmpty()) {
@@ -1776,16 +2251,37 @@ public class SignRequestService {
 		}
 
 		byte[] pdfBytes = inputStream.readAllBytes();
-		return pdfService.removeOptionalContentAfterStep(pdfBytes, stepNumber);
+		Set<Long> stepIds = signRequest.getParentSignBook().getLiveWorkflow().getLiveWorkflowSteps().stream()
+				.limit(stepNumber).map(LiveWorkflowStep::getId).collect(Collectors.toSet());
+		return pdfService.removeOptionalContentAfterSteps(pdfBytes, stepIds);
 	}
 
-	public boolean canDownloadLayeredPdfAtStep(SignRequest signRequest, int stepNumber) {
-		if (signRequest == null || signRequest.getStatus() == null || stepNumber < 0) {
+	public boolean canDownloadDocument(SignRequest signRequest) {
+		if (signRequest == null || signRequest.getStatus() == null) {
 			return false;
 		}
 		if (signRequest.getStatus().equals(SignRequestStatus.completed)
 				|| signRequest.getStatus().equals(SignRequestStatus.exported)
-				|| signRequest.getStatus().equals(SignRequestStatus.refused)
+				|| signRequest.getStatus().isRefusedOrExpired()
+				|| signRequest.getStatus().equals(SignRequestStatus.archived)
+				|| signRequest.getStatus().equals(SignRequestStatus.cleaned)
+				|| ArchiveStatus.archived.equals(signRequest.getArchiveStatus())
+				|| ArchiveStatus.cleaned.equals(signRequest.getArchiveStatus())) {
+			return true;
+		}
+		return !(signRequest.getParentSignBook() != null
+				&& signRequest.getParentSignBook().getLiveWorkflow() != null
+				&& signRequest.getParentSignBook().getLiveWorkflow().getWorkflow() != null
+				&& BooleanUtils.isTrue(signRequest.getParentSignBook().getLiveWorkflow().getWorkflow().getForbidDownloadsBeforeEnd()));
+	}
+
+	public boolean canDownloadLayeredPdfAtStep(SignRequest signRequest, int stepNumber) {
+		if (!canDownloadDocument(signRequest) || stepNumber < 0) {
+			return false;
+		}
+		if (signRequest.getStatus().equals(SignRequestStatus.completed)
+				|| signRequest.getStatus().equals(SignRequestStatus.exported)
+				|| signRequest.getStatus().isRefusedOrExpired()
 				|| signRequest.getArchiveStatus().equals(ArchiveStatus.archived)
 				|| signRequest.getArchiveStatus().equals(ArchiveStatus.cleaned)) {
 			return true;
@@ -1804,6 +2300,24 @@ public class SignRequestService {
 		}
 		return stepNumber < signRequest.getParentSignBook().getLiveWorkflow().getCurrentStepNumber();
 	}
+
+    @Transactional
+    public boolean transmitSignedDocument(Long id, String recipient, String authUserEppn, String comment) throws MessagingException, IOException, EsupSignatureFsException {
+        SignRequest request = getById(id);
+        if (!Boolean.TRUE.equals(globalProperties.getEnableSendByEmail()) || request == null || !EnumSet.of(SignRequestStatus.completed, SignRequestStatus.exported,
+                SignRequestStatus.archived, SignRequestStatus.cleaned).contains(request.getStatus())
+                || !canDownloadDocument(request)) {
+            throw new AccessDeniedException(messageSource.getMessage("signRequest.transmit.unavailable", null, LocaleContextHolder.getLocale()));
+        }
+        User sender = userService.getByEppn(authUserEppn);
+        if (sender == null) {
+            throw new AccessDeniedException(messageSource.getMessage("signRequest.transmit.unavailable", null, LocaleContextHolder.getLocale()));
+        }
+        FsFile file = getLastSignedFsFile(request);
+        try (InputStream input = file.getInputStream()) {
+            return mailService.transmitSignedFile(request, file, recipient, sender, comment);
+        }
+    }
 
 	/**
 	 * Génère une réponse contenant un document prêt à être signé, ou un fichier signé avec un QR code,
@@ -1827,11 +2341,17 @@ public class SignRequestService {
 				document = signRequest.getOriginalDocuments().get(0);
 			}
 			InputStream inputStream = pdfService.addQrCode(signRequest, document.getInputStream());
-			webUtilsService.copyFileStreamToHttpResponse(document.getFileName(), document.getContentType(), "attachment", inputStream, httpServletResponse);
+			try (inputStream) {
+				byte[] copy = pdfService.flattenForPrinting(inputStream.readAllBytes());
+				webUtilsService.copyFileStreamToHttpResponse("print-copy-" + document.getFileName(), document.getContentType(), "attachment", new ByteArrayInputStream(copy), httpServletResponse);
+			}
 		} else {
 			FsFile fsFile = getLastSignedFsFile(signRequest);
 			InputStream inputStream = pdfService.addQrCode(signRequest, fsFile.getInputStream());
-			webUtilsService.copyFileStreamToHttpResponse(fsFile.getName(), fsFile.getContentType(), "attachment", inputStream, httpServletResponse);
+			try (inputStream) {
+				byte[] copy = pdfService.flattenForPrinting(inputStream.readAllBytes());
+				webUtilsService.copyFileStreamToHttpResponse("print-copy-" + fsFile.getName(), fsFile.getContentType(), "attachment", new ByteArrayInputStream(copy), httpServletResponse);
+			}
 		}
 	}
 
@@ -1840,75 +2360,70 @@ public class SignRequestService {
 	 * Fournit un fichier signé accompagné de son rapport.
 	 *
 	 * @param signRequestId l'identifiant de la requête de signature.
-	 * @param httpServletRequest la requête HTTP d'origine.
 	 * @param httpServletResponse la réponse HTTP dans laquelle le fichier est transmis.
 	 * @param force un indicateur permettant de forcer le téléchargement même si certaines restrictions sont en place.
 	 * @throws Exception si une erreur survient durant le traitement, notamment si les restrictions de téléchargement ne sont pas respectées.
 	 */
 	@Transactional
-	public void getSignedFileAndReportResponse(Long signRequestId, HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse, boolean force) throws Exception {
+	public void getSignedFileAndReportResponse(Long signRequestId, HttpServletResponse httpServletResponse, boolean force) throws Exception {
 		SignRequest signRequest = getById(signRequestId);
-		if(!force
-				&& signRequest.getParentSignBook().getLiveWorkflow().getWorkflow() != null
-				&& BooleanUtils.isTrue(signRequest.getParentSignBook().getLiveWorkflow().getWorkflow().getForbidDownloadsBeforeEnd())
-				&& (!signRequest.getStatus().equals(SignRequestStatus.completed) && !signRequest.getStatus().equals(SignRequestStatus.exported)
-				&& !signRequest.getStatus().equals(SignRequestStatus.refused)
-				&& !signRequest.getArchiveStatus().equals(ArchiveStatus.archived)
-				&& !signRequest.getArchiveStatus().equals(ArchiveStatus.cleaned))) {
-			throw new EsupSignatureException("Téléchargement interdit avant la fin du circuit");
+		checkReportDownloadAllowed(signRequest, force);
+		webUtilsService.copyFileStreamToHttpResponse(signRequest.getParentSignBook().getSubject() + "-avec_rapport.zip", "application/zip; charset=utf-8", "attachment", new ByteArrayInputStream(getZipWithDocAndReport(signRequest)), httpServletResponse);
+	}
+
+	@Transactional
+	public void getProofDossierResponse(Long signRequestId, HttpServletResponse response, boolean force) throws Exception {
+		SignRequest signRequest = getById(signRequestId);
+		checkReportDownloadAllowed(signRequest, force);
+		byte[] pdf = generateReport(signRequest, false);
+		webUtilsService.copyFileStreamToHttpResponse(signRequest.getParentSignBook().getSubject() + "-dossier-de-preuve.pdf",
+				"application/pdf", "inline", new ByteArrayInputStream(pdf), response);
+	}
+
+	private void checkReportDownloadAllowed(SignRequest signRequest, boolean force) {
+		if (!force && !canDownloadDocument(signRequest)) {
+			throw new ResponseStatusException(HttpStatus.FORBIDDEN);
 		}
-		webUtilsService.copyFileStreamToHttpResponse(signRequest.getParentSignBook().getSubject() + "-avec_rapport.zip", "application/zip; charset=utf-8", "attachment", new ByteArrayInputStream(getZipWithDocAndReport(signRequest, httpServletRequest, httpServletResponse)), httpServletResponse);
 	}
 
 	/**
 	 * Génère et retourne un fichier ZIP contenant les documents et un rapport associés à une demande de signature.
 	 *
 	 * @param signRequest la demande de signature pour laquelle les documents et le rapport doivent être générés
-	 * @param httpServletRequest l'objet HttpServletRequest lié à la requête HTTP actuelle
-	 * @param httpServletResponse l'objet HttpServletResponse lié à la réponse HTTP actuelle
 	 * @return un tableau d'octets représentant le fichier ZIP généré
 	 * @throws Exception si une erreur survient lors de la génération du fichier ZIP
 	 */
 	@Transactional
-	public byte[] getZipWithDocAndReport(SignRequest signRequest, HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse) throws Exception {
-		Map<InputStream, String> inputStreams = new HashMap<>();
-		String name = "";
-		InputStream inputStream = null;
-		if (signRequest.getStatus().equals(SignRequestStatus.completed) || signRequest.getStatus().equals(SignRequestStatus.exported) || signRequest.getStatus().equals(SignRequestStatus.refused)) {
+	public byte[] getZipWithDocAndReport(SignRequest signRequest) throws Exception {
+        return generateReport(signRequest, true);
+    }
+
+    private byte[] generateReport(SignRequest signRequest, boolean archive) throws Exception {
+        FsFile file = resolveAuditExportDocument(signRequest);
+        try (InputStream input = file.getInputStream()) {
+            byte[] bytes = input.readAllBytes();
+            return archive
+                    ? auditReportService.generateZip(signRequest, file.getName(), file.getContentType(), bytes)
+                    : auditReportService.generatePdf(signRequest, file.getName(), file.getContentType(), bytes);
+        }
+    }
+
+	private FsFile resolveAuditExportDocument(SignRequest signRequest) throws EsupSignatureException, EsupSignatureFsException {
+		if (!signRequest.getArchiveStatus().equals(ArchiveStatus.none)) {
+			return getLastSignedFsFile(signRequest);
+		}
+		if (signRequest.getStatus().equals(SignRequestStatus.completed)
+				|| signRequest.getStatus().equals(SignRequestStatus.exported)
+				|| signRequest.getStatus().isRefusedOrExpired()
+				|| signRequest.getStatus().equals(SignRequestStatus.archived)
+				|| signRequest.getStatus().equals(SignRequestStatus.cleaned)) {
 			List<Document> documents = getToSignDocuments(signRequest.getId());
-			if(documents.size() == 1) {
-				name = documents.get(0).getFileName();
-				inputStream = documents.get(0).getInputStream();
+			if (documents.size() == 1) {
+				Document document = documents.get(0);
+				return new FsFile(document.getInputStream(), document.getFileName(), document.getContentType());
 			}
-		} else if (!signRequest.getArchiveStatus().equals(ArchiveStatus.none)) {
-			FsFile fsFile = getLastSignedFsFile(signRequest);
-			name = fsFile.getName();
-			inputStream = fsFile.getInputStream();
-		} else {
-			throw new EsupSignatureException("Impossible de générer le zip, la demande n'est pas signée");
 		}
-		if(inputStream != null) {
-			byte[] fileByte = inputStream.readAllBytes();
-			inputStreams.put(new ByteArrayInputStream(fileByte), name);
-			int i = 0;
-			for(Document document : signRequest.getAttachments()) {
-				inputStreams.put(document.getInputStream(), i + "_" + document.getFileName());
-				i++;
-			}
-
-			ByteArrayOutputStream auditTrail = auditTrailService.generateAuditTrailPdf(signRequest, httpServletRequest, httpServletResponse);
-			inputStreams.put(new ByteArrayInputStream(auditTrail.toByteArray()), "dossier-de-preuve.pdf");
-
-			Reports reports = validationService.validate(new ByteArrayInputStream(fileByte), null);
-			if(reports != null) {
-				ByteArrayOutputStream reportByteArrayOutputStream = new ByteArrayOutputStream();
-				fopService.generateSimpleReport(reports.getXmlSimpleReport(), reportByteArrayOutputStream);
-				inputStreams.put(new ByteArrayInputStream(reportByteArrayOutputStream.toByteArray()), "rapport-signature.pdf");
-
-			}
-			return fileService.zipDocuments(inputStreams);
-		}
-		return null;
+		throw new EsupSignatureException("Impossible de générer le zip, la demande n'est pas signée");
 	}
 
 	/**
@@ -1937,8 +2452,7 @@ public class SignRequestService {
 				.stream()
 				.noneMatch(grantedAuthority -> grantedAuthority.getAuthority().equals("ROLE_ADMIN"))
 				&&
-				signRequest.getParentSignBook().getLiveWorkflow().getWorkflow() != null && BooleanUtils.isTrue(signRequest.getParentSignBook().getLiveWorkflow().getWorkflow().getForbidDownloadsBeforeEnd())
-				&& !(signRequest.getStatus().equals(SignRequestStatus.completed) || signRequest.getStatus().equals(SignRequestStatus.exported))) {
+				!canDownloadDocument(signRequest)) {
 			throw new EsupSignatureRuntimeException("Téléchargement interdit avant la fin du circuit");
 		}
 		webUtilsService.copyFileStreamToHttpResponse(document.getFileName(), document.getContentType(), disposition, document.getInputStream(), httpServletResponse);
@@ -1966,82 +2480,132 @@ public class SignRequestService {
 	 */
 	@Transactional
 	public boolean replayNotif(Long id, String userEppn) throws EsupSignatureMailException {
-		SignRequest signRequest = this.getById(id);
-		if (isDisplayNotif(signRequest, userEppn)) {
-			List<String> recipientEmails = new ArrayList<>();
-			List<Recipient> recipients = getCurrentRecipients(signRequest);
-			for (Recipient recipient : recipients) {
-				if (recipient.getUser() != null && recipient.getUser().getEmail() != null) {
-					recipientEmails.add(recipient.getUser().getEmail());
-				}
-			}
-			long notifTime = Long.MAX_VALUE;
-			if (signRequest.getParentSignBook().getLastNotifDate() != null) {
-				notifTime = Duration.between(signRequest.getParentSignBook().getLastNotifDate().toInstant(), new Date().toInstant()).toHours();
-			}
-			if (!recipientEmails.isEmpty() && notifTime >= globalProperties.getHoursBeforeRefreshNotif() && signRequest.getStatus().equals(SignRequestStatus.pending)) {
-				logger.info("sending replay for signRequest : " + signRequest.getId());
-				for(Recipient recipient : recipients) {
-					if(recipient.getUser().getUserType().equals(UserType.external)) {
-						Otp otp = otpService.generateOtpForReplay(signRequest.getParentSignBook().getId(), recipient.getUser().getId(), recipient.getUser().getPhone());
-						mailService.sendSignRequestReplayAlertOtp(otp, signRequest.getParentSignBook());
-					} else {
-						mailService.sendSignRequestReplayAlert(Collections.singletonList(recipient.getUser().getEmail()), signRequest);
-					}
-				}
-				return true;
-			}
-		}
-		return false;
+		return replayNotif(id, userEppn, false);
 	}
 
-	/**
-	 * Détermine si une notification doit être affichée pour une demande de signature donnée
-	 * et un utilisateur spécifique.
-	 *
-	 * @param signRequest un objet SignRequest représentant la demande de signature à évaluer
-	 * @param userEppn le eppn (entitlement principal name) de l'utilisateur concerné
-	 * @return true si une notification doit être affichée, false sinon
-	 */
-	public boolean isDisplayNotif(SignRequest signRequest, String userEppn) {
+	@Transactional
+	public boolean replayNotif(Long id, String userEppn, boolean internalOnly) throws EsupSignatureMailException {
+		SignBook signBook = signBookRepository.findBySignRequestIdForUpdate(id).orElse(null);
+		if (signBook == null || !SignRequestStatus.pending.equals(signBook.getStatus())) {
+			return false;
+		}
+		SignRequest signRequest = this.getById(id);
+		if (signRequest == null || !SignRequestStatus.pending.equals(signRequest.getStatus())
+				|| !canReplayNotif(signRequest, userEppn)) {
+			return false;
+		}
+		List<Recipient> recipients = getReplayRecipients(signBook).stream()
+				.filter(recipient -> !internalOnly || !UserType.external.equals(recipient.getUser().getUserType()))
+				.toList();
+		if (recipients.isEmpty()) {
+			return false;
+		}
+		sendReplayNotifications(signRequest, recipients);
+		return true;
+	}
+
+	/** Envoie les relances après vérification des droits ou restauration autorisée. */
+	@Transactional
+	public void sendReplayNotifications(SignRequest signRequest) throws EsupSignatureMailException {
+		sendReplayNotifications(signRequest, getNotifiableRecipients(signRequest.getParentSignBook()));
+	}
+
+	private void sendReplayNotifications(SignRequest signRequest, List<Recipient> recipients) throws EsupSignatureMailException {
+		logger.info("sending replay for signRequest : " + signRequest.getId());
+		Set<String> notifiedEmails = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+		for (Recipient recipient : recipients) {
+			if (!notifiedEmails.add(recipient.getUser().getEmail())) {
+				continue;
+			}
+			if (UserType.external.equals(recipient.getUser().getUserType())) {
+				Otp otp = otpService.generateOtpForReplay(signRequest.getParentSignBook().getId(), recipient.getUser().getId(), recipient.getUser().getPhone());
+				if (otp != null) {
+					mailService.sendSignRequestReplayAlertOtp(otp, signRequest.getParentSignBook());
+				}
+			} else {
+				mailService.sendSignRequestReplayAlert(Collections.singletonList(recipient.getUser().getEmail()), signRequest);
+			}
+		}
+	}
+
+	/** Vérifie si une demande peut être relancée depuis les listes. */
+	public boolean isDisplayNotif(SignBook signBook, String status, String creatorEppn, String userEppn, User user) {
+		if (signBook == null || userEppn == null) {
+			return false;
+		}
+		return SignRequestStatus.pending.equals(signBook.getStatus())
+				&& SignRequestStatus.pending.name().equals(status)
+				&& canReplayNotif(signBook, creatorEppn, userEppn, user)
+				&& !getReplayRecipients(signBook).isEmpty();
+	}
+
+	private List<Recipient> getReplayRecipients(SignBook signBook) {
+		boolean internalReplayAvailable = isInternalReplayAvailable(signBook);
+		return getNotifiableRecipients(signBook).stream()
+				.filter(recipient -> internalReplayAvailable || UserType.external.equals(recipient.getUser().getUserType()))
+				.toList();
+	}
+
+	public boolean isInternalReplayAvailable(SignBook signBook) {
+		Date referenceDate = signBook.getLastNotifDate();
+		if (referenceDate == null) {
+			referenceDate = signBook.getCreateDate();
+		}
+		return referenceDate != null
+				&& Duration.between(referenceDate.toInstant(), new Date().toInstant()).toHours() >= globalProperties.getHoursBeforeRefreshNotif();
+	}
+
+	/** Charge la demande et vérifie ses droits dans la même session Hibernate. */
+	@Transactional(readOnly = true)
+	public boolean canReplayNotifById(Long id, String userEppn) {
+		return id != null && userEppn != null && canReplayNotif(getById(id), userEppn);
+	}
+
+	@Transactional(readOnly = true)
+	public boolean canReplayNotifForSignBook(Long signRequestId, Long signBookId, String userEppn) {
+		if (signRequestId == null || signBookId == null) {
+			return false;
+		}
+		SignRequest signRequest = getById(signRequestId);
+		return signRequest != null && SignRequestStatus.pending.equals(signRequest.getStatus())
+				&& signRequest.getParentSignBook() != null && signBookId.equals(signRequest.getParentSignBook().getId())
+				&& SignRequestStatus.pending.equals(signRequest.getParentSignBook().getStatus())
+				&& canReplayNotif(signRequest, userEppn);
+	}
+
+	/** Vérifie les droits de relance, indépendamment du délai et de l'état de la demande. */
+	public boolean canReplayNotif(SignRequest signRequest, String userEppn) {
 		if (signRequest == null || userEppn == null || signRequest.getParentSignBook() == null) {
 			return false;
 		}
-		User user = userService.getByEppn(userEppn);
-		Workflow workflow = getWorkflow(signRequest);
-		boolean managerCanReplay = workflow != null
-				&& user != null
+		return canReplayNotif(signRequest.getParentSignBook(),
+				signRequest.getCreateBy() != null ? signRequest.getCreateBy().getEppn() : null, userEppn, userService.getByEppn(userEppn));
+	}
+
+	private boolean canReplayNotif(SignBook signBook, String creatorEppn, String userEppn, User user) {
+		Workflow workflow = signBook.getLiveWorkflow() != null ? signBook.getLiveWorkflow().getWorkflow() : null;
+		boolean managerCanReplay = workflow != null && user != null
 				&& (workflow.getManagers().contains(user.getEmail())
 				|| !Collections.disjoint(workflow.getDashboardRoles(), user.getRoles()));
-		boolean replayAllowed = userEppn.equals("system") || canCreatorReplayNotif(signRequest, userEppn) || managerCanReplay;
-		boolean refreshDelayReached = (signRequest.getParentSignBook().getLastNotifDate() == null && Duration.between(signRequest.getParentSignBook().getCreateDate().toInstant(), new Date().toInstant()).toHours() >= globalProperties.getHoursBeforeRefreshNotif()) ||
-				(signRequest.getParentSignBook().getLastNotifDate() != null && Duration.between(signRequest.getParentSignBook().getLastNotifDate().toInstant(), new Date().toInstant()).toHours() >= globalProperties.getHoursBeforeRefreshNotif());
-		return signRequest.getParentSignBook().getStatus().equals(SignRequestStatus.pending) && replayAllowed && refreshDelayReached;
+		boolean creatorCanReplay = userEppn.equals(creatorEppn)
+				&& (workflow == null
+				|| workflow.getCreateBy() != null && userEppn.equals(workflow.getCreateBy().getEppn())
+				|| BooleanUtils.isTrue(workflow.getAuthorizeReplayByCreator()));
+		return userEppn.equals("system") || creatorCanReplay || managerCanReplay;
 	}
 
-	private boolean canCreatorReplayNotif(SignRequest signRequest, String userEppn) {
-		if (signRequest == null || signRequest.getCreateBy() == null || !userEppn.equals(signRequest.getCreateBy().getEppn())) {
-			return false;
+	private List<Recipient> getNotifiableRecipients(SignBook signBook) {
+		LiveWorkflow liveWorkflow = signBook.getLiveWorkflow();
+		if (liveWorkflow == null || liveWorkflow.getCurrentStep() == null) {
+			return Collections.emptyList();
 		}
-		Workflow workflow = getWorkflow(signRequest);
-		if (workflow == null) {
-			return true;
-		}
-		if (workflow.getCreateBy() != null && userEppn.equals(workflow.getCreateBy().getEppn())) {
-			return true;
-		}
-		return BooleanUtils.isTrue(workflow.getAuthorizeReplayByCreator());
-	}
-
-	private Workflow getWorkflow(SignRequest signRequest) {
-		if (signRequest == null || signRequest.getParentSignBook() == null || signRequest.getParentSignBook().getLiveWorkflow() == null) {
-			return null;
-		}
-		return signRequest.getParentSignBook().getLiveWorkflow().getWorkflow();
-	}
-
-	private List<Recipient> getCurrentRecipients(SignRequest signRequest) {
-		return signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getRecipients().stream().filter(r -> !r.getSigned()).collect(Collectors.toList());
+		Set<Long> signedRecipientIds = signBook.signedRecipientIds();
+		return liveWorkflow.getCurrentStep().getRecipients().stream()
+				.filter(recipient -> !Boolean.TRUE.equals(recipient.getSigned()))
+				.filter(recipient -> recipient.getUser() != null && recipient.getUser().getEmail() != null)
+				.filter(recipient -> !UserType.external.equals(recipient.getUser().getUserType())
+						|| !signedRecipientIds.contains(recipient.getId()))
+				.collect(Collectors.toList());
 	}
 
 	/**
@@ -2095,6 +2659,21 @@ public class SignRequestService {
 		return toUserSignRequestParams;
 	}
 
+	@Transactional(readOnly = true)
+	public boolean isToValidateFilePdf(long id) {
+		SignRequest signRequest = getById(id);
+		Document document;
+		if (signRequest != null) {
+			document = signRequest.getLastSignedDocument();
+		} else {
+			document = null;
+		}
+		if (document == null && signRequest != null && signRequest.getOriginalDocuments().size() == 1) {
+			document = signRequest.getOriginalDocuments().get(0);
+		}
+		return document != null && document.isPdf();
+	}
+
 	/**
 	 * Récupère un fichier à valider associé à une demande de signature.
 	 *
@@ -2107,10 +2686,14 @@ public class SignRequestService {
 		SignRequest signRequest = getById(id);
 		if(signRequest != null) {
 			Document toValideDocument = signRequest.getLastSignedDocument();
+			if (toValideDocument == null && signRequest.getOriginalDocuments().size() == 1) {
+				toValideDocument = signRequest.getOriginalDocuments().get(0);
+			}
 			if (toValideDocument != null) {
 				ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-				IOUtils.copy(toValideDocument.getInputStream(), outputStream);
-				outputStream.close();
+				try (InputStream input = toValideDocument.getInputStream()) {
+					IOUtils.copy(input, outputStream);
+				}
 				return new ByteArrayInputStream(outputStream.toByteArray());
 			}
 		}
@@ -2291,6 +2874,8 @@ public class SignRequestService {
 	@Transactional
 	public String getJson(Long id) throws JsonProcessingException {
 		SignRequest signRequest = getById(id);
+        signRequestRepository.findWorkflowStepsForJson(id);
+        userService.prepareSignBookUsersForExport(List.of(signRequest.getParentSignBook().getId()));
 		return objectMapper.writeValueAsString(signRequest);
 	}
 
@@ -2454,7 +3039,8 @@ public class SignRequestService {
 	public void cleanSignRequestParams(Long id) throws IOException {
 		SignRequest signRequest = getById(id);
 		Reports reports = signService.validate(signRequest.getId());
-		if(reports.getSimpleReport().getSignatureIdList().isEmpty() && signRequest.getParentSignBook().getLiveWorkflow().getWorkflow() == null) {
+		if ((reports == null || reports.getSimpleReport().getSignatureIdList().isEmpty())
+				&& signRequest.getParentSignBook().getLiveWorkflow().getWorkflow() == null) {
 			signRequest.getSignRequestParams().clear();
 			signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getSignRequestParams().clear();
 		}
@@ -2558,6 +3144,9 @@ public class SignRequestService {
 	@Transactional
 	public byte[] getDocumentFromArchive(Long signRequestId, int versionIndex) throws IOException, InterruptedException {
 		SignRequest signRequest = getById(signRequestId);
+		if (!canDownloadDocument(signRequest)) {
+			throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+		}
 		byte[] archive = signRequest.getDocumentsHistory().getInputStream().readAllBytes();
 
 		if (archive == null) {

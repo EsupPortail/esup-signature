@@ -13,7 +13,7 @@ import eu.europa.esig.dss.token.DSSPrivateKeyEntry;
 import eu.europa.esig.dss.token.SignatureTokenConnection;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.IOUtils;
-import org.apache.commons.lang.StringUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.esupportail.esupsignature.config.sign.SignProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -159,6 +159,10 @@ public class OpenSCSignatureToken implements SignatureTokenConnection {
             cert = readCertificate(id, true);
             resolvedId = id;
         } catch (DSSException e) {
+            if (isTokenNotPresent(e)) {
+                logger.debug("OpenSC>>>Token is not present, skipping certificate ID fallback");
+                throw e;
+            }
             logger.warn("OpenSC>>>Failed to get certificate by ID: {}, attempting fallback", id);
             cert = findFallbackCertificate(id);
             if (cert == null) {
@@ -174,6 +178,18 @@ public class OpenSCSignatureToken implements SignatureTokenConnection {
             logger.error("OpenSC>>>Error encoding certificate", e);
             throw new DSSException(e);
         }
+    }
+
+    private boolean isTokenNotPresent(Throwable throwable) {
+        Throwable cause = throwable;
+        while (cause != null) {
+            String message = cause.getMessage();
+            if (message != null && message.contains("CKR_TOKEN_NOT_PRESENT")) {
+                return true;
+            }
+            cause = cause.getCause();
+        }
+        return false;
     }
 
     private byte[] readCertificate(String id) {
@@ -410,7 +426,7 @@ public class OpenSCSignatureToken implements SignatureTokenConnection {
         try {
             ProcessBuilder processBuilder = new ProcessBuilder();
             String os = System.getProperty("os.name").toLowerCase();
-            String fullCommand = command;
+            String fullCommand;
             String openscPath = signProperties.getOpenscPathLinux();
             if (StringUtils.isNotBlank(openscPath) && !openscPath.endsWith("/") && !openscPath.endsWith("\\")) {
                 if (os.contains("win")) {
@@ -431,7 +447,7 @@ public class OpenSCSignatureToken implements SignatureTokenConnection {
                 fullCommand = (StringUtils.isNotBlank(openscPath) ? openscPath : "") + command;
                 processBuilder.command("bash", "-c", fullCommand);
             }
-            logger.debug("OpenSC>>>Full command: {}", maskSensitiveCommand(fullCommand));
+            logger.info("OpenSC>>>Full command: {}", maskSensitiveCommand(fullCommand));
             logger.trace("OpenSC>>>Process command array: {}", maskSensitiveCommand(processBuilder.command().toString()));
             processBuilder.redirectErrorStream(false);
 
@@ -454,7 +470,8 @@ public class OpenSCSignatureToken implements SignatureTokenConnection {
                 logger.trace("OpenSC stdout for command '{}':\n{}", maskSensitiveCommand(fullCommand), out);
             }
 
-            if (!err.isBlank() && logError) {
+            boolean tokenNotPresent = err.contains("CKR_TOKEN_NOT_PRESENT");
+            if (!err.isBlank() && logError && !tokenNotPresent) {
                 logger.warn("OpenSC stderr:\n{}", err);
             }
 
@@ -469,8 +486,12 @@ public class OpenSCSignatureToken implements SignatureTokenConnection {
             }
 
             if (logError) {
-                logger.error("OpenSC>>>{}", errorMessage);
-                logger.error("OpenSC>>>stdout size: {}", result.length);
+                if (tokenNotPresent) {
+                    logger.warn("OpenSC>>>Token is not present");
+                } else {
+                    logger.error("OpenSC>>>{}", errorMessage);
+                    logger.error("OpenSC>>>stdout size: {}", result.length);
+                }
             }
 
             throw new DSSException(errorMessage);

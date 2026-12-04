@@ -1,0 +1,285 @@
+package org.esupportail.esupsignature.service;
+
+import org.esupportail.esupsignature.config.GlobalProperties;
+import org.esupportail.esupsignature.entity.*;
+import org.esupportail.esupsignature.dto.page.user.signbook.SignBookFullDto;
+import org.esupportail.esupsignature.entity.enums.SignRequestStatus;
+import org.esupportail.esupsignature.entity.enums.UserType;
+import org.esupportail.esupsignature.repository.SignBookRepository;
+import org.esupportail.esupsignature.service.security.otp.OtpService;
+import org.esupportail.esupsignature.service.mail.MailService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.AbstractPlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.DefaultTransactionStatus;
+import org.springframework.transaction.interceptor.TransactionInterceptor;
+import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
+import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Date;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.*;
+
+class SignRequestReplayNotifTest {
+    private final SignRequestService service = mock(SignRequestService.class, CALLS_REAL_METHODS);
+    private final MailService mailService = mock(MailService.class);
+    private final UserService userService = mock(UserService.class);
+    private final SignBook book = new SignBook();
+    private final SignRequest request = new SignRequest();
+    private final LiveWorkflowStep step = new LiveWorkflowStep();
+    private final User creator = new User();
+
+    @BeforeEach
+    void setUp() {
+        GlobalProperties properties = new GlobalProperties();
+        properties.setHoursBeforeRefreshNotif(24);
+        ReflectionTestUtils.setField(service, "globalProperties", properties);
+        ReflectionTestUtils.setField(service, "userService", userService);
+        ReflectionTestUtils.setField(service, "mailService", mailService);
+        creator.setEppn("creator");
+        creator.setEmail("creator@example.org");
+        request.setCreateBy(creator);
+        request.setParentSignBook(book);
+        request.setStatus(SignRequestStatus.pending);
+        book.setStatus(SignRequestStatus.pending);
+        book.setCreateDate(Date.from(Instant.now().minus(25, ChronoUnit.HOURS)));
+        LiveWorkflow liveWorkflow = new LiveWorkflow();
+        liveWorkflow.setCurrentStep(step);
+        book.setLiveWorkflow(liveWorkflow);
+        Recipient recipient = new Recipient();
+        recipient.setUser(creator);
+        recipient.setSigned(false);
+        step.getRecipients().add(recipient);
+        SignBookRepository signBookRepository = mock(SignBookRepository.class);
+        when(signBookRepository.findBySignRequestIdForUpdate(1L)).thenReturn(Optional.of(book));
+        ReflectionTestUtils.setField(service, "signBookRepository", signBookRepository);
+        doReturn(request).when(service).getById(1L);
+    }
+
+    @Test
+    void displayedActionSendsOnlyToNotifiableRecipients() throws Exception {
+        step.getRecipients().add(new Recipient());
+        assertThat(isDisplayNotif("creator")).isTrue();
+        assertThat(service.replayNotif(1L, "creator")).isTrue();
+        verify(mailService).sendSignRequestReplayAlert(List.of(creator.getEmail()), request);
+    }
+
+    @Test
+    void completedRequestInPendingBookCannotBeReplayed() throws Exception {
+        request.setStatus(SignRequestStatus.completed);
+        assertUnavailable();
+    }
+
+    @Test
+    void noUnsignedRecipientCannotBeReplayed() throws Exception {
+        step.getRecipients().getFirst().setSigned(true);
+        assertUnavailable();
+    }
+
+    @Test
+    void recipientWithoutEmailCannotBeReplayed() throws Exception {
+        creator.setEmail(null);
+        assertUnavailable();
+    }
+
+    @Test
+    void recentReminderCannotBeReplayed() throws Exception {
+        book.setLastNotifDate(new Date());
+        assertUnavailable();
+    }
+
+    @Test
+    void initialDelayAlsoAppliesBeforeFirstReminder() throws Exception {
+        book.setCreateDate(new Date());
+        assertUnavailable();
+    }
+
+    @Test
+    void unrelatedUserCannotReplay() throws Exception {
+        assertThat(service.canReplayNotif(request, "other")).isFalse();
+        assertThat(isDisplayNotif("other")).isFalse();
+        assertThat(service.replayNotif(1L, "other")).isFalse();
+        verifyNoInteractions(mailService);
+    }
+
+    @Test
+    void dashboardManagerCanReplayEvenWhenCreatorReplayIsDisabled() throws Exception {
+        Workflow workflow = new Workflow();
+        workflow.getDashboardRoles().add("ROLE_MANAGER");
+        book.getLiveWorkflow().setWorkflow(workflow);
+        User manager = new User();
+        manager.setEmail("manager@example.org");
+        manager.getRoles().add("ROLE_MANAGER");
+        when(userService.getByEppn("manager")).thenReturn(manager);
+
+        assertThat(service.canReplayNotif(request, "creator")).isFalse();
+        assertThat(service.canReplayNotif(request, "manager")).isTrue();
+        assertThat(isDisplayNotif("manager")).isTrue();
+        assertThat(service.replayNotif(1L, "manager")).isTrue();
+        verify(mailService).sendSignRequestReplayAlert(List.of(creator.getEmail()), request);
+    }
+
+    @Test
+    void listSelectsPendingRequestsAndChecksEachCreator() {
+        SignBookFullDto.SignRequestDocumentDto completed = new SignBookFullDto.SignRequestDocumentDto(
+                1L, "Terminée", "completed", null, null, null, "creator");
+        SignBookFullDto.SignRequestDocumentDto pending = new SignBookFullDto.SignRequestDocumentDto(
+                2L, "En attente", "pending", null, null, null, "creator");
+        SignBookFullDto.SignRequestDocumentDto other = new SignBookFullDto.SignRequestDocumentDto(
+                3L, "Autre créateur", "pending", null, null, null, "other");
+        SignBookFullDto dto = new SignBookFullDto();
+        dto.setSignRequests(List.of(completed, pending, other));
+        SignBookService books = mock(SignBookService.class, CALLS_REAL_METHODS);
+        ReflectionTestUtils.setField(books, "signRequestService", service);
+
+        ReflectionTestUtils.invokeMethod(books, "populateReplayEligibility", dto, book, "creator", creator);
+        assertThat(dto.isDisplayNotif()).isTrue();
+        assertThat(dto.getReplayableSignRequests()).containsExactly(pending);
+        verify(service, never()).getById(anyLong());
+
+        other.setCreateByEppn("creator");
+        ReflectionTestUtils.invokeMethod(books, "populateReplayEligibility", dto, book, "creator", creator);
+        assertThat(dto.getReplayableSignRequests()).containsExactly(pending, other);
+
+        book.setLastNotifDate(new Date());
+        ReflectionTestUtils.invokeMethod(books, "populateReplayEligibility", dto, book, "creator", creator);
+        assertThat(dto.isDisplayNotif()).isFalse();
+        assertThat(dto.getReplayableSignRequests()).isEmpty();
+    }
+
+    @Test
+    void authorizationLoadsRequestAndReadsLazyAssociationsInsideTransaction() {
+        AbstractPlatformTransactionManager transactionManager = new AbstractPlatformTransactionManager() {
+            @Override
+            protected Object doGetTransaction() { return new Object(); }
+            @Override
+            protected void doBegin(Object transaction, TransactionDefinition definition) { }
+            @Override
+            protected void doCommit(DefaultTransactionStatus status) { }
+            @Override
+            protected void doRollback(DefaultTransactionStatus status) { }
+        };
+        TransactionInterceptor interceptor = new TransactionInterceptor();
+        interceptor.setTransactionManager(transactionManager);
+        interceptor.setTransactionAttributeSource(new AnnotationTransactionAttributeSource());
+        ProxyFactory factory = new ProxyFactory(service);
+        factory.setProxyTargetClass(true);
+        factory.addAdvice(interceptor);
+        SignRequestService proxy = (SignRequestService) factory.getProxy();
+        doAnswer(invocation -> {
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isTrue();
+            return request;
+        }).when(service).getById(1L);
+        SignBook lazyBook = mock(SignBook.class);
+        request.setParentSignBook(lazyBook);
+        when(lazyBook.getLiveWorkflow()).thenAnswer(invocation -> {
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isTrue();
+            return book.getLiveWorkflow();
+        });
+
+        assertThat(proxy.canReplayNotifById(1L, "creator")).isTrue();
+        assertThat(proxy.canReplayNotifById(1L, "other")).isFalse();
+        verify(lazyBook, atLeastOnce()).getLiveWorkflow();
+        assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+    }
+
+    @Test
+    void restorationBypassesManualDelayAndDeduplicatesRecipients() throws Exception {
+        book.setLastNotifDate(new Date());
+        Recipient duplicate = new Recipient();
+        duplicate.setUser(creator);
+        step.getRecipients().add(duplicate);
+        assertThat(isDisplayNotif("creator")).isFalse();
+        service.sendReplayNotifications(request);
+        verify(mailService, times(1)).sendSignRequestReplayAlert(List.of(creator.getEmail()), request);
+    }
+
+    @Test
+    void restorationReusesOtpReminderForExternalRecipients() throws Exception {
+        creator.setUserType(UserType.external);
+        creator.setId(7L);
+        book.setId(42L);
+        OtpService otps = mock(OtpService.class);
+        ReflectionTestUtils.setField(service, "otpService", otps);
+        Otp otp = new Otp();
+        when(otps.generateOtpForReplay(42L, 7L, creator.getPhone())).thenReturn(otp);
+        service.sendReplayNotifications(request);
+        verify(mailService).sendSignRequestReplayAlertOtp(otp, book);
+        verify(mailService, never()).sendSignRequestReplayAlert(anyList(), any());
+    }
+
+    @Test
+    void recentReminderOnlyBlocksInternalRecipientsOfCurrentStep() throws Exception {
+        book.setLastNotifDate(new Date());
+        book.setId(42L);
+        User external = new User();
+        external.setId(7L);
+        external.setEmail("external@example.org");
+        external.setUserType(UserType.external);
+        Recipient recipient = new Recipient();
+        recipient.setUser(external);
+        LiveWorkflowStep future = new LiveWorkflowStep();
+        future.getRecipients().add(recipient);
+        book.getLiveWorkflow().getLiveWorkflowSteps().add(future);
+        OtpService otpService = mock(OtpService.class);
+        ReflectionTestUtils.setField(service, "otpService", otpService);
+
+        assertUnavailable();
+        verifyNoInteractions(otpService);
+
+        future.getRecipients().clear();
+        step.getRecipients().add(recipient);
+        Otp otp = new Otp();
+        when(otpService.generateOtpForReplay(42L, 7L, null)).thenReturn(otp);
+
+        assertThat(isDisplayNotif("creator")).isTrue();
+        assertThat(service.replayNotif(1L, "creator")).isTrue();
+        verify(mailService).sendSignRequestReplayAlertOtp(otp, book);
+        verify(mailService, never()).sendSignRequestReplayAlert(anyList(), any());
+    }
+
+    @Test
+    void internalConfirmationLeavesExternalLinksForTheirOwnForms() throws Exception {
+        User external = new User();
+        external.setEmail("external@example.org");
+        external.setUserType(UserType.external);
+        Recipient recipient = new Recipient();
+        recipient.setUser(external);
+        step.getRecipients().add(recipient);
+        OtpService otpService = mock(OtpService.class);
+        ReflectionTestUtils.setField(service, "otpService", otpService);
+
+        assertThat(service.replayNotif(1L, "creator", true)).isTrue();
+        verify(mailService).sendSignRequestReplayAlert(List.of(creator.getEmail()), request);
+        verifyNoInteractions(otpService);
+    }
+
+    @Test
+    void externalLinkFromReplayRequiresAnAuthorizedPendingRequestFromTheSameBook() {
+        book.setId(42L);
+        assertThat(service.canReplayNotifForSignBook(1L, 42L, "creator")).isTrue();
+        assertThat(service.canReplayNotifForSignBook(1L, 43L, "creator")).isFalse();
+        assertThat(service.canReplayNotifForSignBook(1L, 42L, "other")).isFalse();
+        request.setStatus(SignRequestStatus.completed);
+        assertThat(service.canReplayNotifForSignBook(1L, 42L, "creator")).isFalse();
+    }
+
+    private boolean isDisplayNotif(String userEppn) {
+        return service.isDisplayNotif(book, request.getStatus().name(), creator.getEppn(), userEppn,
+                userService.getByEppn(userEppn));
+    }
+
+    private void assertUnavailable() throws Exception {
+        assertThat(isDisplayNotif("creator")).isFalse();
+        assertThat(service.replayNotif(1L, "creator")).isFalse();
+        verifyNoInteractions(mailService);
+    }
+}

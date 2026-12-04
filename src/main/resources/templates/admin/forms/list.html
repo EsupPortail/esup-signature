@@ -1,368 +1,373 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-authenticated}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <!--/*@thymesVar id="forms" type="java.util.List<org.esupportail.esupsignature.entity.Form>"*/-->
 <!--/*@thymesVar id="preFillTypes" type="java.util.List<org.esupportail.esupsignature.service.interfaces.prefill.PreFill>"*/-->
 <!--/*@thymesVar id="workflowTypes" type="java.util.List<org.esupportail.esupsignature.service.interfaces.workflow.Workflow>"*/-->
-<head th:replace="~{fragments/head :: head}"></head>
+<head></head>
 <body>
-<header th:replace="~{fragments/nav :: nav}"></header>
-<main role="main">
+<main layout:fragment="page-main" role="main">
     <div class="es-wrapper">
-        <nav id="breadcrumb" aria-label="breadcrumb" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase">
+        <nav id="es-id-breadcrumb" th:aria-label="#{common.navigation.breadcrumb}" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase ps-2">
             <ol class="breadcrumb">
-                <li class="breadcrumb-item"><a href="/admin" class="d-flex align-items-center"><i class="fi fi-rr-chess-queen"></i> Administration</a></li>
-                <li class="breadcrumb-item es-breadcrumb-title active"><i class="fi fi-rr-poll-h file-alt-color"></i> Liste des formulaires</li>
+                <li class="breadcrumb-item"><a href="/admin" class="d-flex align-items-center gap-2 lh-1"><i class="fi fi-rr-chess-queen" aria-hidden="true"></i><span th:text="#{common.label.administration}"></span></a></li>
+                <li class="breadcrumb-item active"><span class="es-breadcrumb-title"><i class="fi fi-rr-poll-h es-file-alt-color"></i> <span th:text="#{form.list}"></span></span></li>
             </ol>
         </nav>
-        <div id="content" class="es-content-full">
-            <div class="es-main-content d-flex">
-                <div class="es-sidebar d-flex">
-                    <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
-                    <nav th:replace="~{fragments/sides/side-manager :: side-manager}"></nav>
-                </div>
-                <div class="es-table-list-layout flex-grow-1">
-                    <div class="es-table-list-content p-0 m-2">
-                    <div class="input-group mb-3 admin-list-filters admin-list-filters-loading">
-                        <span class="input-group-text">Filtrer</span>
-                        <select id="tags" name="tags" class="form-control slim-select-simple js-admin-list-filter js-stop-propagation" data-filter-name="selectedTags" data-placeholder="Choisir un ou plusieurs tags" multiple>
+        <th:block layout:replace="~{fragments/layout/content :: workspace(contentClasses='', panelClasses='es-table-list-layout', sidebar=true)}">
+            <div layout:fragment="content-sidebar">
+                <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
+                <nav th:replace="~{fragments/sides/side-manager :: side-manager}"></nav>
+            </div>
+            <div layout:fragment="content-panel">
+                <div id="es-id-forms-list-content" aria-busy="true" class="es-table-list-content p-0 m-2 es-admin-list-loading">
+                <div id="es-forms-filter-card" class="border rounded bg-body flex-shrink-0 position-relative p-2 mb-2">
+                    <div id="es-forms-filters-loader" class="es-admin-list-skeleton position-absolute top-0 start-0 w-100 h-100 p-2">
+                        <div th:replace="~{fragments/widgets/skeleton :: bar('es-forms-filters-skeleton')}"></div>
+                    </div>
+                    <div id="es-id-forms-list-filters" class="input-group admin-list-filters admin-list-filters-loading">
+                        <span class="input-group-text" th:text="#{common.label.filter}"></span>
+                        <select id="es-id-tags" name="tags" th:data-remove-label="#{common.action.delete}" class="form-control es-slim-select-tags js-admin-list-filter js-stop-propagation" data-filter-name="selectedTags" th:data-placeholder="#{adminForm.chooseTags}" multiple>
                             <th:block th:each="tag : ${allTags}">
-                                <option th:style="'color:' + ${tag.color}" th:data-html="'<span class=\'badge\' style=\'background-color:' + ${tag.color} + '\'>' + ${tag.name} + '</span>'" th:value="${tag.id}" th:text="${tag.name}" th:selected="${selectedTagIds.contains(tag.id)}"></option>
+                                <option th:data-color="${tag.color}" th:value="${tag.id}" th:text="${tag.name}" th:selected="${selectedTagIds.contains(tag.id)}"></option>
                             </th:block>
                         </select>
-                        <span class="input-group-text">Actifs</span>
-                        <select id="activeVersion" name="activeVersion" class="form-select js-admin-list-filter js-stop-propagation" data-filter-name="activeVersion" data-placeholder="Tous">
-                            <option data-placeholder="true" readonly="" value="">Tous</option>
-                            <option value="true" th:selected="${activeVersion != null && activeVersion}">Oui</option>
-                            <option value="false" th:selected="${activeVersion != null && !activeVersion}">Non</option>
+                        <span class="input-group-text" th:text="#{adminForm.activeForms}"></span>
+                        <select id="es-id-active-version" name="activeVersion" class="form-select js-admin-list-filter js-stop-propagation" data-filter-name="activeVersion" th:data-placeholder="#{common.value.all}">
+                            <option data-placeholder="true" readonly="" value="" th:text="#{common.value.all}"></option>
+                            <option value="true" th:selected="${activeVersion != null && activeVersion}" th:text="#{common.value.yes}"></option>
+                            <option value="false" th:selected="${activeVersion != null && !activeVersion}" th:text="#{common.value.no}"></option>
                         </select>
                     </div>
-                    <div class="table-fix-head scrollbar-style rounded-3 admin-list-table-wrap">
-                        <table id="formsListTable" class="table table-light table-striped table-hover table-borderless admin-list-table">
-                            <colgroup>
-                                <col style="width: 72px;">
-                                <col style="width: 16%;">
-                                <col style="width: 20%;">
-                                <col style="width: 12%;">
-                                <col style="width: 86px;">
-                                <col style="width: 15%;">
-                                <col style="width: 72px;">
-                                <col style="width: 112px;">
-                                <col style="width: 86px;">
-                                <col style="width: 72px;">
-                                <col style="width: 12%;">
-                                <col style="width: 88px;">
-                            </colgroup>
-                            <thead class="table-secondary">
-                            <tr>
-                                <th>Id</th>
-                                <th>
-                                    <button type="button" class="btn btn-link btn-sm p-0 text-dark text-decoration-none js-sort-name" data-table-id="formsListTable" data-col-index="1">
-                                        Nom&nbsp;<i class="fi fi-rr-sort-alt" aria-hidden="true"></i>
+                </div>
+                <div id="es-id-forms-list-scroll" class="es-table-fix-head scrollbar-style rounded-3 admin-list-table-wrap es-admin-table-container position-relative">
+                    <div id="es-forms-initial-loader" class="es-admin-list-skeleton position-absolute top-0 start-0 w-100 h-100 overflow-hidden">
+                        <div th:replace="~{fragments/widgets/skeleton :: list('es-forms-skeleton')}"></div>
+                    </div>
+                    <table id="es-id-forms-list-table" class="table table-hover es-admin-list-table align-middle">
+                        <thead id="es-id-forms-list-head" class="table-light">
+                        <tr id="es-id-forms-list-headers">
+                            <th id="es-id-forms-header-identifier" class="d-none d-xxl-table-cell" scope="col" aria-sort="none" style="width: 4%;">
+                                <button id="es-id-forms-sort-identifier" type="button" class="btn btn-link btn-sm p-0 text-dark text-decoration-none fw-semibold d-inline-flex align-items-center gap-2 js-sort-column" data-table-id="es-id-forms-list-table" data-col-index="0">
+                                    <span th:text="#{common.label.identifier}"></span><i class="fi fi-rr-sort-alt" aria-hidden="true"></i>
+                                </button>
+                            </th>
+                            <th id="es-id-forms-header-name" scope="col" aria-sort="none">
+                                <div class="d-flex align-items-center gap-1">
+                                    <button id="es-id-forms-sort-name" type="button" class="btn btn-link btn-sm p-0 text-dark text-decoration-none fw-semibold d-inline-flex align-items-center gap-2 js-sort-column" data-table-id="es-id-forms-list-table" data-col-index="1">
+                                        <span th:text="#{common.label.name}"></span><i class="fi fi-rr-sort-alt" aria-hidden="true"></i>
                                     </button>
-                                    <input type="search" class="form-control form-control-sm mt-1 js-search-name" data-table-id="formsListTable" data-col-index="1" placeholder="Rechercher">
-                                </th>
-                                <th>Titre</th>
-                                <th>Tags</th>
-                                <th>À la une</th>
-                                <th>Circuit associé</th>
-                                <th>Actif</th>
-                                <th>Tuile masquée</th>
-                                <th>Supprimé</th>
-                                <th>Public</th>
-                                <th>Rôle</th>
-                                <th class="text-center">Action</th>
-                            </tr>
-                            </thead>
-                            <tbody>
-                            <tr th:each="form : ${forms}" th:data-href="'/' + ${workflowRole} + '/forms/update/' + ${form.id}">
-                                <td><input type="text" th:value="${form.id}" disabled></td>
-                                <td class="clickable-td" th:text="${form.name}"></td>
-                                <td class="clickable-td" th:text="${form.title}"></td>
-                                <td th:class="${form.id != null}? 'clickable-td' : ''">
-                                    <th:block th:each="tag : ${form.tags}">
-                                        <span th:text="${tag.name}" th:style="'background-color: ' + ${tag.color}" class="badge"></span>
-                                    </th:block>
-                                </td>
-                                <td class="clickable-td">
-                                    <i th:if="${form.featured}" class="fi fi-rr-check text-success"></i>
-                                    <i th:unless="${form.featured}" class="fi fi-rr-cross-small text-danger"></i>
-                                </td>
-                                <td>
-                                    <a th:if="${form.workflow != null}" th:href="'/' + ${workflowRole} + '/workflows/update/' + ${form.workflow.id}" th:text="${form.workflow.description}"></a>
-                                </td>
-                                <td class="clickable-td">
-                                    <i th:if="${form.activeVersion}" class="fi fi-rr-check text-success"></i>
-                                    <i th:unless="${form.activeVersion}" class="fi fi-rr-cross-small text-danger"></i>
-                                </td>
-                                <td class="clickable-td">
-                                    <i th:if="${form.hideButton}" class="fi fi-rr-check text-success"></i>
-                                    <i th:unless="${form.hideButton}" class="fi fi-rr-minus text-secondary"></i>
-                                </td>
-                                <td class="clickable-td">
-                                    <i th:if="${form.deleted}" class="fi fi-rr-cross-small text-danger"></i>
-                                </td>
-                                <td class="clickable-td">
-                                    <i th:if="${form.publicUsage}" class="fi fi-rr-check text-success"></i>
-                                    <i th:unless="${form.publicUsage}" class="fi fi-rr-cross-small text-danger"></i>
-                                </td>
-                                <td class="clickable-td" th:text="${form.roles}"></td>
-                                <td class="text-center admin-list-actions-cell">
-                                    <div class="dropdown position-relative">
-                                        <button type="button" th:id="'menu-toggle_' + ${form.id}" class="btn text-dark" th:title="'Actions ' + ${form.title}"
-                                                th:data-bs-target="'#menu-' + ${form.id}" th:aria-controls="'menu-' + ${form.id}" data-bs-toggle="dropdown">
-                                            <i class="fi fi-rr-menu-dots-vertical"></i>
-                                        </button>
-                                        <ul class="dropdown-menu position-absolute ps-2 pe-2" th:id="'menu-' + ${form.id}">
-                                            <li>
-                                                <a class="btn btn-transparent text-dark text-left col-12" title="Consulter" role="button"
-                                                   th:href="'/' + ${workflowRole} + '/forms/update/' + ${form.id}">
-                                                    <i class="fi fi-rr-pencil"></i> Modifier les paramètres
-                                                </a>
-                                            </li>
-                                            <li>
-                                                <a class="btn btn-transparent text-dark text-left col-12" title="Consulter" role="button"
-                                                   th:href="'/' + ${workflowRole} + '/forms/' + ${form.id} + '/fields'">
-                                                    <i class="fi fi-rr-pen-field"></i> Modifier les champs
-                                                </a>
-                                            </li>
-                                            <li>
-                                                <a class="btn btn-transparent text-dark text-left col-12" title="Consulter" role="button"
-                                                   th:href="'/' + ${workflowRole} + '/forms/' + ${form.id} + '/signs'">
-                                                    <i class="fi fi-rr-digital-signature"></i> Configurer les champs signatures
-                                                </a>
-                                            <li>
-                                            </li>
-                                            <a class="btn btn-transparent text-dark text-left col-12" title="Exporter   " role="button"
-                                               th:href="'/' + ${workflowRole} + '/forms/export/' + ${form.id}">
-                                                <i class="fi fi-rr-file-export"></i> Exporter la configuration
+                                    <input id="es-id-forms-search-name" type="search" class="form-control form-control-sm js-search-name" data-table-id="es-id-forms-list-table" data-col-index="1" th:placeholder="#{common.search.placeholder}" th:aria-label="#{common.label.name}">
+                                </div>
+                            </th>
+                            <th id="es-id-forms-header-title" class="d-none d-sm-table-cell" scope="col" aria-sort="none" style="width: 10%;">
+                                <button id="es-id-forms-sort-title" type="button" class="btn btn-link btn-sm p-0 text-dark text-decoration-none fw-semibold d-inline-flex align-items-center gap-2 js-sort-column" data-table-id="es-id-forms-list-table" data-col-index="2">
+                                    <span th:text="#{common.label.title}"></span><i class="fi fi-rr-sort-alt" aria-hidden="true"></i>
+                                </button>
+                            </th>
+                            <th id="es-id-forms-header-associatedWorkflowColumn" class="d-none d-lg-table-cell" scope="col" aria-sort="none" style="width: 11%;">
+                                <button id="es-id-forms-sort-associatedWorkflowColumn" type="button" class="btn btn-link btn-sm p-0 text-dark text-decoration-none fw-semibold d-inline-flex align-items-center gap-2 js-sort-column" data-table-id="es-id-forms-list-table" data-col-index="3">
+                                    <span th:text="#{adminForm.associatedWorkflowColumn}"></span><i class="fi fi-rr-sort-alt" aria-hidden="true"></i>
+                                </button>
+                            </th>
+                            <th id="es-id-forms-header-tags" class="d-none d-xl-table-cell" scope="col" aria-sort="none" style="width: 6%;">
+                                <button id="es-id-forms-sort-tags" type="button" class="btn btn-link btn-sm p-0 text-dark text-decoration-none fw-semibold d-inline-flex align-items-center gap-2 js-sort-column" data-table-id="es-id-forms-list-table" data-col-index="4">
+                                    <span th:text="#{sidebar.admin.tags}"></span><i class="fi fi-rr-sort-alt" aria-hidden="true"></i>
+                                </button>
+                            </th>
+                            <th id="es-id-forms-header-featured" class="d-none d-xxl-table-cell" scope="col" aria-sort="none" style="width: 5%;">
+                                <button id="es-id-forms-sort-featured" type="button" class="btn btn-link btn-sm p-0 text-dark text-decoration-none fw-semibold d-inline-flex align-items-center gap-2 js-sort-column" data-table-id="es-id-forms-list-table" data-col-index="5">
+                                    <span th:text="#{adminForm.featured}"></span><i class="fi fi-rr-sort-alt" aria-hidden="true"></i>
+                                </button>
+                            </th>
+                            <th id="es-id-forms-header-active" class="d-none d-md-table-cell" scope="col" aria-sort="none" style="width: 5%;">
+                                <button id="es-id-forms-sort-active" type="button" class="btn btn-link btn-sm p-0 text-dark text-decoration-none fw-semibold d-inline-flex align-items-center gap-2 js-sort-column" data-table-id="es-id-forms-list-table" data-col-index="6">
+                                    <span th:text="#{common.label.active}"></span><i class="fi fi-rr-sort-alt" aria-hidden="true"></i>
+                                </button>
+                            </th>
+                            <th id="es-id-forms-header-hiddenTile" class="d-none d-xxl-table-cell" scope="col" aria-sort="none" style="width: 7%;">
+                                <button id="es-id-forms-sort-hiddenTile" type="button" class="btn btn-link btn-sm p-0 text-dark text-decoration-none fw-semibold d-inline-flex align-items-center gap-2 js-sort-column" data-table-id="es-id-forms-list-table" data-col-index="7">
+                                    <span th:text="#{adminForm.hiddenTile}"></span><i class="fi fi-rr-sort-alt" aria-hidden="true"></i>
+                                </button>
+                            </th>
+                            <th id="es-id-forms-header-deleted" class="d-none d-xxl-table-cell" scope="col" aria-sort="none" style="width: 6%;">
+                                <button id="es-id-forms-sort-deleted" type="button" class="btn btn-link btn-sm p-0 text-dark text-decoration-none fw-semibold d-inline-flex align-items-center gap-2 js-sort-column" data-table-id="es-id-forms-list-table" data-col-index="8">
+                                    <span th:text="#{adminForm.trash.status}"></span><i class="fi fi-rr-sort-alt" aria-hidden="true"></i>
+                                </button>
+                            </th>
+                            <th id="es-id-forms-header-publicColumn" class="d-none d-xl-table-cell" scope="col" aria-sort="none" style="width: 5%;">
+                                <button id="es-id-forms-sort-publicColumn" type="button" class="btn btn-link btn-sm p-0 text-dark text-decoration-none fw-semibold d-inline-flex align-items-center gap-2 js-sort-column" data-table-id="es-id-forms-list-table" data-col-index="9">
+                                    <span th:text="#{adminForm.publicColumn}"></span><i class="fi fi-rr-sort-alt" aria-hidden="true"></i>
+                                </button>
+                            </th>
+                            <th id="es-id-forms-header-role" class="d-none d-xxl-table-cell" scope="col" aria-sort="none" style="width: 7%;">
+                                <button id="es-id-forms-sort-role" type="button" class="btn btn-link btn-sm p-0 text-dark text-decoration-none fw-semibold d-inline-flex align-items-center gap-2 js-sort-column" data-table-id="es-id-forms-list-table" data-col-index="10">
+                                    <span th:text="#{common.label.role}"></span><i class="fi fi-rr-sort-alt" aria-hidden="true"></i>
+                                </button>
+                            </th>
+                            <th id="es-id-forms-header-action" scope="col" class="text-end text-nowrap ps-3" th:text="#{common.label.actions}" style="width: 64px;"></th>
+                        </tr>
+                    </thead>
+                        <tbody id="es-id-forms-list-body">
+                        <tr th:each="form, formRow : ${forms}" th:id="'es-id-forms-row-' + ${formRow.index}" th:data-href="'/' + ${workflowRole} + '/forms/update/' + ${form.id}">
+                            <td class="d-none d-xxl-table-cell"><input type="text" th:value="${form.id}" disabled style="width: 60px;" /></td>
+                            <td class="es-clickable-td" th:title="${form.name}" th:data-sort-value="${form.name}">
+                                <div th:id="'es-id-forms-name-' + ${formRow.index}" class="d-flex align-items-center gap-2 overflow-hidden">
+                                    <i class="fi fi-rr-poll-h es-file-alt-color flex-shrink-0 fs-5 lh-1" aria-hidden="true"></i>
+                                    <span class="text-truncate" th:text="${form.name}"></span>
+                                </div>
+                            </td>
+                            <td class="d-none d-sm-table-cell es-clickable-td" th:text="${form.title}" th:title="${form.title}"></td>
+                            <td class="d-none d-lg-table-cell">
+                                <i class="fi fi-rr-diagram-project es-project-diagram-color"></i> <a th:if="${form.workflow != null}" th:href="'/' + ${workflowRole} + '/workflows/update/' + ${form.workflow.id}" th:text="${form.workflow.description}" th:title="${form.workflow.description}"></a>
+                            </td>
+                            <td th:classappend="${form.id != null}? 'es-clickable-td' : ''" class="d-none d-xl-table-cell">
+                                <th:block th:each="tag : ${form.tags}">
+                                    <span th:text="${tag.name}" th:style="'background-color: ' + ${tag.color}" class="badge"></span>
+                                </th:block>
+                            </td>
+                            <td class="d-none d-xxl-table-cell es-clickable-td" th:data-sort-value="${form.featured}">
+                                <i th:if="${form.featured}" class="fi fi-rr-check text-success"></i>
+                                <i th:unless="${form.featured}" class="fi fi-rr-cross-small text-danger"></i>
+                            </td>
+
+                            <td class="d-none d-md-table-cell es-clickable-td" th:data-sort-value="${form.activeVersion}">
+                                <i th:if="${form.activeVersion}" class="fi fi-rr-check text-success"></i>
+                                <i th:unless="${form.activeVersion}" class="fi fi-rr-cross-small text-danger"></i>
+                            </td>
+                            <td class="d-none d-xxl-table-cell es-clickable-td" th:data-sort-value="${form.hideButton}">
+                                <i th:if="${form.hideButton}" class="fi fi-rr-check text-success"></i>
+                                <i th:unless="${form.hideButton}" class="fi fi-rr-minus text-secondary"></i>
+                            </td>
+                            <td class="d-none d-xxl-table-cell es-clickable-td" th:data-sort-value="${form.deleted}">
+                                <span th:if="${form.deleted}" class="badge text-bg-danger text-wrap" th:text="#{adminForm.trash.inTrash}"></span>
+                            </td>
+                            <td class="d-none d-xl-table-cell es-clickable-td" th:data-sort-value="${form.publicUsage}">
+                                <i th:if="${form.publicUsage}" class="fi fi-rr-check text-success"></i>
+                                <i th:unless="${form.publicUsage}" class="fi fi-rr-cross-small text-danger"></i>
+                            </td>
+                            <td class="d-none d-xxl-table-cell es-clickable-td" th:text="${form.roles}"></td>
+                            <td class="admin-list-actions-cell text-end text-nowrap ps-3">
+                                <div th:id="'es-id-forms-actions-' + ${formRow.index}" class="dropdown position-relative d-inline-block">
+                                    <button type="button" th:id="'menu-toggle_' + ${form.id}" class="btn btn-sm es-btn-transparent text-dark" th:title="#{adminForm.actionsFor(${form.title})}"
+                                            th:data-bs-target="'#menu-' + ${form.id}" th:aria-controls="'menu-' + ${form.id}" data-bs-toggle="dropdown" th:aria-label="#{common.label.actions}">
+                                        <i aria-hidden="true" class="fi fi-rr-menu-dots-vertical"></i>
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-end position-absolute ps-2 pe-2 text-start" th:id="'menu-' + ${form.id}">
+                                        <li>
+                                            <a class="btn btn-sm es-btn-transparent text-dark text-left col-12" th:aria-label="#{adminForm.editSettings}" th:title="#{adminForm.editSettings}" role="button"
+                                               th:href="'/' + ${workflowRole} + '/forms/update/' + ${form.id}">
+                                                <i aria-hidden="true" class="fi fi-rr-pencil"></i> <span th:text="#{adminForm.editSettings}"></span>
                                             </a>
-                                            </li>
-                                            <li>
-                                                <a class="btn btn-transparent text-dark text-left col-12" title="Télécharger" role="button"
-                                                   th:href="'/' + ${workflowRole} + '/forms/' + ${form.id} + '/datas/csv'">
-                                                    <i class="fi fi-rr-file-csv"></i> Exporter les données saisies
-                                                </a>
-                                            </li>
-                                            <li>
-                                                <a class="btn btn-transparent text-danger text-left col-12" th:href="'#modal-warning-' + ${form.id}" role="button" title="Supprimer"
-                                                   data-bs-toggle="modal" th:data-bs-target="'#modal-warning-' + ${form.id}">
-                                                    <i class="fi fi-rr-trash"></i> Supprimer
-                                                </a>
-                                            </li>
-                                        </ul>
-                                    </div>
+                                        </li>
+                                        <li>
+                                            <a class="btn btn-sm es-btn-transparent text-dark text-left col-12" th:aria-label="#{adminForm.editFields}" th:title="#{adminForm.editFields}" role="button"
+                                               th:href="'/' + ${workflowRole} + '/forms/' + ${form.id} + '/fields'">
+                                                <i aria-hidden="true" class="fi fi-rr-pen-field"></i> <span th:text="#{adminForm.editFields}"></span>
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <a class="btn btn-sm es-btn-transparent text-dark text-left col-12" th:aria-label="#{adminForm.configureSignatureFields}" th:title="#{adminForm.configureSignatureFields}" role="button"
+                                               th:href="'/' + ${workflowRole} + '/forms/' + ${form.id} + '/signs'">
+                                                <i aria-hidden="true" class="fi fi-rr-digital-signature"></i> <span th:text="#{adminForm.configureSignatureFields}"></span>
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <a class="btn btn-sm es-btn-transparent text-dark text-left col-12" th:aria-label="#{adminForm.exportConfiguration}" th:title="#{adminForm.exportConfiguration}" role="button"
+                                               th:href="'/' + ${workflowRole} + '/forms/export/' + ${form.id}">
+                                                <i aria-hidden="true" class="fi fi-rr-file-export"></i> <span th:text="#{adminForm.exportConfiguration}"></span>
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <a class="btn btn-sm es-btn-transparent text-dark text-left col-12" th:aria-label="#{common.action.download}" th:title="#{common.action.download}" role="button"
+                                               th:href="'/' + ${workflowRole} + '/forms/' + ${form.id} + '/datas/csv'">
+                                                <i aria-hidden="true" class="fi fi-rr-file-csv"></i> <span th:text="#{adminForm.exportEnteredData}"></span>
+                                            </a>
+                                        </li>
+                                        <li th:if="${workflowRole == 'admin'}">
+                                            <a class="btn btn-sm es-btn-transparent text-dark text-left col-12"
+                                               th:href="@{~/admin/export/form/{name}/datas/csv(name=${form.name})}" download>
+                                                <i class="fi fi-rr-file-csv" aria-hidden="true"></i> <span th:text="#{adminForm.exportActiveDataCsv}"></span>
+                                            </a>
+                                        </li>
+                                        <li th:if="${workflowRole == 'admin'}">
+                                            <a class="btn btn-sm es-btn-transparent text-dark text-left col-12"
+                                               th:href="@{~/admin/export/form/{name}/datas/json(name=${form.name})}" target="_blank" rel="noopener">
+                                                <i class="fi fi-rr-file-code" aria-hidden="true"></i> <span th:text="#{adminForm.exportAllDataJson}"></span>
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <a class="btn btn-sm es-btn-transparent text-danger text-left col-12" th:href="'#modal-warning-' + ${form.id}" role="button"
+                                               data-bs-toggle="modal" th:data-bs-target="'#modal-warning-' + ${form.id}">
+                                                <i aria-hidden="true" class="fi fi-rr-trash"></i>
+                                                <span th:unless="${form.deleted}" th:text="#{adminForm.trash.move}"></span>
+                                                <span th:if="${form.deleted}" th:text="#{adminForm.trash.delete}"></span>
+                                            </a>
+                                        </li>
+                                    </ul>
+                                </div>
 
-                                    <div data-bs-focus="false" class="modal modal-warning fade in" th:id="'modal-warning-' + ${form.id}">
-                                        <div class="modal-dialog">
-                                            <div class="modal-content">
-                                                <form id="command" th:action="'/' + ${workflowRole} + '/forms/' + ${form.id}" th:method="delete">
-                                                    <div class="modal-header">
-                                                        <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal"
-                                                                aria-label="Close">
-
-                                                        </button>
+                                <div class="modal modal-warning fade text-start text-wrap es-modal-confirmation" th:id="'modal-warning-' + ${form.id}" tabindex="-1" aria-hidden="true"
+                                     th:aria-labelledby="${'es-id-delete-form-title-' + form.id}">
+                                    <div th:id="'es-id-forms-modal-dialog-' + ${formRow.index}" class="modal-dialog modal-lg">
+                                        <div th:id="'es-id-forms-modal-content-' + ${formRow.index}" class="modal-content">
+                                            <form th:id="'es-id-forms-delete-form-' + ${formRow.index}" th:action="'/' + ${workflowRole} + '/forms/' + ${form.id}" th:method="delete">
+                                                <div th:id="'es-id-forms-modal-body-' + ${formRow.index}" class="modal-body text-wrap text-break">
+                                                    <div th:id="'es-id-forms-modal-header-' + ${formRow.index}" th:insert="~{fragments/widgets/delete-dialog :: heading(${'es-id-delete-form-title-' + form.id})}"></div>
+                                                    <div th:id="'es-id-alert-delete-form-confirm-' + ${form.id}" class="text-body-secondary text-break">
+                                                        <span th:unless="${form.deleted}" th:text="#{adminForm.trash.confirmMove(${form.title})}"></span>
+                                                        <span th:if="${form.deleted}" th:text="#{adminForm.trash.confirmDelete(${form.title})}"></span>
                                                     </div>
-                                                    <div class="modal-body">
-                                                        <div class="alert alert-danger text-center">Confirmez-vous la
-                                                            suppression du formulaire ?
-                                                        </div>
-                                                    </div>
-                                                    <div class="modal-footer">
-                                                        <button type="button" class="btn btn-outline pull-left"
-                                                                data-bs-dismiss="modal">Non
-                                                        </button>
-                                                        <button type="submit"
-                                                                class="btn btn-outline pull-left btn-danger">
-                                                            Oui
-                                                        </button>
-                                                    </div>
-                                                </form>
-                                            </div>
+                                                </div>
+                                                <div th:id="'es-id-forms-modal-footer-' + ${formRow.index}" class="modal-footer flex-nowrap gap-2 border-0">
+                                                    <button type="button" class="btn btn-outline-secondary m-0 text-break"
+                                                            data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
+                                                    <button type="submit"
+                                                            class="btn btn-danger m-0 text-break">
+                                                        <span th:unless="${form.deleted}" th:text="#{adminForm.trash.move}"></span>
+                                                        <span th:if="${form.deleted}" th:text="#{adminForm.trash.delete}"></span>
+                                                    </button>
+                                                </div>
+                                            </form>
                                         </div>
                                     </div>
+                                </div>
 
-                                </td>
-                            </tr>
-                            </tbody>
-                        </table>
-                        <div class="alert alert-secondary" th:unless="${forms.size() > 0}">
-                            Aucun formulaire actif pour le moment
-                        </div>
-                    </div>
-                    </div>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                    <div id="es-id-alert-no-active-form" class="alert alert-secondary" th:unless="${forms.size() > 0}" th:text="#{adminForm.noActiveForm}"></div>
                 </div>
-                <div class="es-sign-buttons es-fixed-action-btns active">
-                    <ul class="list-unstyled">
-                        <li>
-                            <a title="Créer un formulaire depuis un formulaire PDF" data-bs-toggle="modal" data-bs-target="#newForm" class="btn btn-transparent text-dark">
-                                <i class="fi fi-rr-apps-add"></i>
-                            </a>
-                        </li>
-                    </ul>
                 </div>
             </div>
-        </div>
+        <th:block layout:fragment="content-actions">
+            <div class="es-sign-buttons es-fixed-action-btns active">
+                <ul class="list-unstyled">
+                    <li>
+                        <a th:title="#{adminForm.createFromPdf}" data-bs-toggle="modal" data-bs-target="#newForm" class="btn es-btn-transparent text-dark">
+                            <i class="fi fi-rr-apps-add"></i>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+                </th:block>
+</th:block>
     </div>
 </main>
-<script type="module" th:src="'/js/modules/bootstrap/FormListBootstrap.js?version=' + ${versionApp}"></script>
-<style>
-    .admin-list-table-wrap {
-        overflow-x: auto;
-    }
+<th:block layout:fragment="page-modals">
 
-    .admin-list-filters select.slim-select-simple[multiple] {
-        height: 38px;
-        min-height: 38px;
-        overflow: hidden;
-    }
-
-    .admin-list-filters .ss-main {
-        min-height: 38px;
-    }
-
-    .admin-list-filters-loading {
-        visibility: hidden;
-    }
-
-    .admin-list-table {
-        min-width: 1080px;
-        table-layout: fixed;
-    }
-
-    .admin-list-table th,
-    .admin-list-table td {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        vertical-align: middle;
-    }
-
-    .admin-list-table td {
-        white-space: nowrap;
-    }
-
-    .admin-list-table .badge,
-    .admin-list-table .list-group-item {
-        white-space: normal;
-    }
-
-    @media (max-width: 1199.98px) {
-        .admin-list-table {
-            min-width: 960px;
-        }
-    }
-</style>
-<div data-bs-focus="false" class="modal fade" id="newManualForm"  role="dialog" aria-hidden="true">
+<div id="es-id-new-manual-form" class="modal fade es-modal-form"  role="dialog" aria-hidden="true">
     <div class="modal-dialog modal-xl" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Nouveau formulaire sans modèle</h5>
-                <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close"></button>
+                <h5 class="modal-title h4"><i class="fi fi-rr-plus" aria-hidden="true"></i>&nbsp;<span th:text="#{adminForm.newWithoutTemplate}"></span></h5>
+                <button type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal" th:aria-label="#{common.action.close}"></button>
             </div>
             <div class="modal-body">
                 <form th:action="'/' + ${workflowRole} + '/forms'" method="post">
                     <div class="form-group mb-3">
-                        <label for="titleManual" class="form-label">Titre (affiché aux utilisateurs)</label>
-                        <input type="text" id="titleManual" name="title" class="form-control" required>
+                        <label for="es-id-title-manual" class="form-label" th:text="#{adminForm.displayTitle}"></label>
+                        <input id="es-id-title-manual" type="text" name="title" class="form-control" required>
                     </div>
                     <div class="form-group mb-3">
-                        <label for="nameManual" class="form-label">Nom (nom technique sans espace ni accents)</label>
-                        <input type="text" id="nameManual" name="name" class="form-control" required>
+                        <label for="es-id-name-manual" class="form-label" th:text="#{adminForm.technicalName}"></label>
+                        <input id="es-id-name-manual" type="text" name="name" class="form-control" required>
                     </div>
                     <div class="form-check mb-3" th:if="${#authorization.expression('hasRole(''ROLE_ADMIN'')')}">
-                        <label for="publicUsage" class="form-check-label">Visibilité publique (diffusion immédiate)</label>
-                        <input type="checkbox" class="form-check-input" id="publicUsage" name="publicUsage">
+                        <label for="publicUsage" class="form-check-label" th:text="#{adminForm.publicVisibility}"></label>
+                        <input id="publicUsage" type="checkbox" class="form-check-input" name="publicUsage">
                     </div>
                     <div class="form-group mb-3" th:if="${#authorization.expression('hasRole(''ROLE_ADMIN'')')}" >
-                        <label for="roleNames" class="form-label">Nom du role autorisé à accéder au formulaire</label>
-                        <select id="roleNames" class="slim-select" type="text" name="roleNames" multiple>
+                        <label for="es-id-role-names" class="form-label" th:text="#{adminForm.authorizedRole}"></label>
+                        <select id="es-id-role-names" class="es-slim-select" type="text" name="roleNames" multiple>
                             <th:block th:each="newRole : ${roles}">
                                 <option th:text="${newRole}" th:value="${newRole}"></option>
                             </th:block>
                         </select>
                     </div>
                     <div class="form-group mb-3">
-                        <label for="workflowIdManual" class="form-label">Circuit associé</label>
-                        <select class="slim-select-simple" id="workflowIdManual" name="workflowId">
+                        <label for="es-id-workflow-id-manual" class="form-label" th:text="#{adminForm.associatedWorkflowColumn}"></label>
+                        <select id="es-id-workflow-id-manual" class="es-slim-select-simple" name="workflowId">
                             <th:block th:each="workflowType : ${workflowTypes}">
                                 <option th:value="${workflowType.id}" th:text="${workflowType.description}"></option>
                             </th:block>
                         </select>
                     </div>
                     <hr>
-                    <h2>Champs</h2>
-                    <div id="repeatingInputFields">
-                        <div class="entry inline-form col-xs-12">
-                            <input class="form-control" name="fieldNames[]" type="text" placeholder="Nom"/>
+                    <h2 th:text="#{adminForm.fields}"></h2>
+                    <div id="es-id-repeating-input-fields">
+                        <div class="es-entry inline-form col-xs-12">
+                            <input class="form-control" name="fieldNames[]" type="text" th:placeholder="#{common.label.name}"/>
                             <select name="fieldTypes[]" class="form-select">
                                 <th:block th:each="fieldType : ${T(org.esupportail.esupsignature.entity.enums.FieldType).values()}">
                                     <option th:value="${fieldType}" th:text="${fieldType.name()}"></option>
                                 </th:block>
                             </select>
-                            <button id="btn-add-field" type="button" class="btn btn-success">
+                            <button id="es-id-btn-add-field" type="button" class="btn btn-success">
                                 <span class="fi fi-rr-plus" aria-hidden="true"></span>
                             </button>
                         </div>
                     </div>
-                    <input class="btn btn-success float-end" type="submit" value="Valider"/>
+                    <input class="btn btn-success float-end" type="submit" th:value="#{common.action.validate}"/>
                 </form>
             </div>
         </div>
     </div>
 </div>
-<div data-bs-focus="false" class="modal fade" id="newForm"  role="dialog" aria-hidden="true">
+<div id="newForm" class="modal fade es-modal-form"  role="dialog" aria-hidden="true">
     <div class="modal-dialog modal-xl" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Nouveau formulaire</h5>
-                <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close"></button>
+                <h5 class="modal-title h4"><i class="fi fi-rr-apps-add" aria-hidden="true"></i>&nbsp;<span th:text="#{adminForm.newForm}"></span></h5>
+                <button type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal" th:aria-label="#{common.action.close}"></button>
             </div>
-            <form id="addModel" th:action="'/' + ${workflowRole} + '/forms/generate?' + ${_csrf.parameterName} + '=' + ${_csrf.token}" method="post" enctype="multipart/form-data">
+            <form id="es-id-add-model" th:action="'/' + ${workflowRole} + '/forms/generate?' + ${_csrf.parameterName} + '=' + ${_csrf.token}" method="post" enctype="multipart/form-data">
                 <div class="modal-body">
                     <div class="form-group mb-3">
-                        <label for="title" class="form-label">Titre (affiché aux utilisateurs)</label>
-                        <input type="text" id="title" name="title" class="form-control" required>
+                        <label for="es-id-title" class="form-label" th:text="#{adminForm.displayTitle}"></label>
+                        <input id="es-id-title" type="text" name="title" class="form-control" required>
                     </div>
                     <div class="form-group mb-3">
-                        <label for="name" class="form-label">Nom (nom technique sans espace ni accents)</label>
-                        <input type="text" id="name" name="name" class="form-control" required>
+                        <label for="name" class="form-label" th:text="#{adminForm.technicalName}"></label>
+                        <input id="name" type="text" name="name" class="form-control" required>
                     </div>
                     <div class="form-group mb-3">
-                        <label class="form-label">Modèle PDF Form</label>
+                        <label class="form-label" th:text="#{adminForm.pdfFormTemplate}"></label>
                         <div class="custom-file">
-                            <input aria-describedby="inputGroupFileAddon01" class="form-control" data-buttonText="Choisir fichier" id="modelFile" name="multipartFile" type="file" required/>
+                            <input id="es-id-model-file" aria-describedby="inputGroupFileAddon01" class="form-control" th:data-buttonText="#{adminForm.chooseFile}" name="multipartFile" type="file"/>
                         </div>
                     </div>
                     <div class="form-group mb-3" th:unless="${#authorization.expression('hasRole(''ROLE_ADMIN'')')}">
-                        <label for="managerRole">Pour quel rôle ce formulaire pourra être diffusé</label>
-                        <select id="managerRole" name="managerRole" class="form-select" required>
+                        <label for="es-id-manager-role" th:text="#{adminForm.distributionRole}"></label>
+                        <select id="es-id-manager-role" name="managerRole" class="form-select" required>
                             <th:block th:each="role : ${roles}">
                                 <option th:value="${role}" th:text="${role}"></option>
                             </th:block>
                         </select>
                     </div>
                     <div class="form-check mb-3" th:if="${#authorization.expression('hasRole(''ROLE_ADMIN'')')}">
-                        <label for="publicUsage" class="form-check-label">Visibilité publique (diffusion immédiate)</label>
-                        <input type="checkbox" class="form-check-input" id="publicUsage" name="publicUsage">
+                        <label for="publicUsage" class="form-check-label" th:text="#{adminForm.publicVisibility}"></label>
+                        <input id="publicUsage" type="checkbox" class="form-check-input" name="publicUsage">
                     </div>
                     <div class="form-group mb-3" th:if="${#authorization.expression('hasRole(''ROLE_ADMIN'')')}" >
-                        <label for="roleNames2" class="form-label">Nom du role autorisé à accéder au formulaire</label>
-                        <select id="roleNames2" class="slim-select" type="text" name="roleNames" multiple>
+                        <label for="es-id-role-names2" class="form-label" th:text="#{adminForm.authorizedRole}"></label>
+                        <select id="es-id-role-names2" class="es-slim-select" type="text" name="roleNames" multiple>
                             <th:block th:each="newRole : ${roles}">
                                 <option th:text="${newRole}" th:value="${newRole}"></option>
                             </th:block>
                         </select>
                     </div>
                     <div class="form-group mb-3">
-                        <label for="workflowId" class="form-label">Circuit associé</label>
-                        <select class="slim-select-simple" id="workflowId" name="workflowId">
+                        <label for="es-id-workflow-id" class="form-label" th:text="#{adminForm.associatedWorkflowColumn}"></label>
+                        <select id="es-id-workflow-id" class="es-slim-select-simple" name="workflowId">
                             <th:block th:each="workflowType : ${workflowTypes}">
                                 <option th:value="${workflowType.id}" th:text="${workflowType.description}"></option>
                             </th:block>
                         </select>
                     </div>
                     <div class="form-group mb-3">
-                        <label for="prefillType" class="form-label">Type de pré-remplissage</label>
-                        <select class="slim-select-simple" id="prefillType" name="prefillType">
+                        <label for="es-id-prefill-type" class="form-label" th:text="#{adminForm.prefillType}"></label>
+                        <select id="es-id-prefill-type" class="es-slim-select-simple" name="prefillType">
                             <th:block th:each="preFillType : ${preFillTypes}">
                                 <option th:selected="${preFillType.name == 'default'}" th:value="${preFillType.name}"
                                         th:text="${preFillType.description}"></option>
@@ -370,14 +375,17 @@
                         </select>
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
-                    <input type="submit" class="btn btn-success" value="Valider">
+                <div class="modal-footer gap-2">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
+                    <input type="submit" class="btn btn-success" th:value="#{common.action.validate}">
                 </div>
             </form>
         </div>
     </div>
 </div>
-<footer th:replace="~{fragments/footer :: footer}"></footer>
+</th:block>
+<th:block layout:fragment="page-scripts">
+<script type="module" th:src="'/js/modules/bootstrap/FormListBootstrap.js?version=' + ${versionApp}"></script>
+</th:block>
 </body>
 </html>

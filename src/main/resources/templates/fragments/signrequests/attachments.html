@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+    <th:block th:each="attachment : ${attachments}" th:fragment="rows(attachments, signRequestId, profile, creatorEppn, signRequestStatus, userEppn)">
+        <tr th:id="'attachment-row-' + ${attachment.id}">
+            <td th:text="${attachment.fileName}">
+            </td>
+            <td>
+                <span th:if="${attachment.createBy != null}" th:text="${attachment.createBy.firstname} + ' ' + ${attachment.createBy.name}">
+                </span>
+            </td>
+            <td>
+                <button class="btn btn-info float-end js-open-attachment-preview" data-ui-tooltip="false" th:attr="data-attachment-id=${attachment.id},data-file-name=${attachment.fileName}" th:title="#{common.action.view}" type="button">
+                    <i class="fi fi-rr-eye">
+                    </i>
+                </button>
+            </td>
+            <td>
+                <a class="btn btn-primary float-end" data-ui-tooltip="false" target="_blank" th:href="'/' + ${profile} + '/signrequests/get-attachment/' + ${signRequestId} + '/' + ${attachment.id}" th:title="#{common.action.download}">
+                    <i class="fi fi-rr-download">
+                    </i>
+                </a>
+            </td>
+            <td th:if="${(attachment != null &amp;&amp; attachment.createBy != null &amp;&amp; attachment.createBy.eppn == userEppn &amp;&amp; #strings.equalsIgnoreCase(signRequestStatus, 'pending')) || creatorEppn == userEppn}">
+                <form class="js-remove-attachment-form" method="post" th:action="'/' + ${profile} + '/signrequests/remove-attachment/' + ${signRequestId} + '/' + ${attachment.id}" th:attr="data-attachment-id=${attachment.id}">
+                    <input name="_method" type="hidden" value="delete"/>
+                    <input th:name="${_csrf.parameterName}" th:value="${_csrf.token}" type="hidden"/>
+                    <button class="btn btn-danger float-end" data-ui-tooltip="false" style="bottom: 10px;" th:title="#{common.action.delete}" type="submit">
+                        <i class="fi fi-rr-trash">
+                        </i>
+                    </button>
+                </form>
+            </td>
+            <td th:unless="${(attachment != null &amp;&amp; attachment.createBy != null &amp;&amp; attachment.createBy.eppn == userEppn &amp;&amp; #strings.equalsIgnoreCase(signRequestStatus, 'pending')) || creatorEppn == userEppn}">
+            </td>
+        </tr>
+    </th:block>
+    <th:block th:each="link, iterator : ${links}" th:fragment="links(links, signRequestId, profile)">
+        <tr th:id="'link-row-' + ${iterator.index}">
+            <td>
+                <a target="_blank" th:href="${link}" th:text="${link}">
+                </a>
+            </td>
+            <td>
+                <form class="js-remove-link-form" method="post" th:action="'/' + ${profile} + '/signrequests/remove-link/' + ${signRequestId} + '/' + ${iterator.index}" th:attr="data-link-index=${iterator.index}">
+                    <input name="_method" type="hidden" value="delete"/>
+                    <input th:name="${_csrf.parameterName}" th:value="${_csrf.token}" type="hidden"/>
+                    <button class="btn btn-danger float-end" style="bottom: 10px;" th:title="#{common.action.delete}" type="submit">
+                        <i class="fi fi-rr-trash">
+                        </i>
+                    </button>
+                </form>
+            </td>
+        </tr>
+    </th:block>
+</html>

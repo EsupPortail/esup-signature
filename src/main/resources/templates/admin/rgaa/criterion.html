@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"><body>
+<section th:fragment="editor" th:if="${audit != null && audit.reportAvailable}" th:with="prefix=${'es-rgaa-' + #strings.replace(audit.criterion.id, '.', '-')}" th:id="${prefix + '-editor'}" class="p-3 border bg-body">
+    <p th:id="${prefix + '-error'}" class="alert alert-danger" role="alert" th:if="${rgaaInline == true && rgaaError != null}" th:text="${#messages.msg(rgaaError)}"></p>
+    <p th:id="${prefix + '-saved'}" class="alert alert-success" role="status" th:if="${rgaaInline == true && rgaaSaved == true && rgaaError == null}" th:text="#{rgaa.admin.saved}"></p>
+    <h2 class="h5" lang="fr" th:text="${audit.criterion.id + ' — ' + #messages.msg('rgaa.simple.criterion.' + audit.criterion.id)}"></h2>
+    <a th:id="${prefix + '-reference'}" th:href="${'https://accessibilite.numerique.gouv.fr/methode/criteres-et-tests/#crit-' + #strings.replace(audit.criterion.id, '.', '-')}" target="_blank" rel="noopener noreferrer" th:text="#{rgaa.admin.reference}"></a>
+    <section th:replace="~{admin/rgaa/components :: components}"></section>
+    <p class="alert alert-warning" th:if="${audit.review.stale}" th:text="#{rgaa.admin.stale}"></p>
+    <p th:if="${!#strings.isEmpty(audit.review.updatedAt)}" th:text="#{rgaa.admin.modified(${audit.review.reviewer}, ${audit.review.updatedAt})}"></p>
+    <form th:id="${prefix + '-quick-form'}" method="post" th:action="@{/admin/rgaa}" th:attr="hx-post=@{/admin/rgaa},hx-target=${'#' + prefix + '-editor'}" hx-swap="outerHTML">
+        <input type="hidden" name="mode" value="quick">
+        <th:block th:replace="~{admin/rgaa/criterion :: hidden(${audit}, ${submitted})}"></th:block>
+        <input type="hidden" name="scope" value="pages">
+        <label class="form-label" th:for="${prefix + '-pages'}" th:text="#{rgaa.admin.pages}"></label>
+        <select th:id="${prefix + '-pages'}" name="pages" multiple required class="es-rgaa-pages" th:data-placeholder="#{rgaa.admin.pages}">
+            <option value="*" th:text="#{rgaa.admin.allPages}" th:selected="${submitted != null && submitted.get('selectedPages') != null && #strings.contains(submitted.get('selectedPages'), '&quot;*&quot;')}"></option>
+            <option th:each="page : ${audit.pages}" th:value="${page}" th:text="${#messages.msg('rgaa.page.' + page)}" th:selected="${submitted == null && page == audit.currentPage || submitted != null && submitted.get('selectedPages') != null && #strings.contains(submitted.get('selectedPages'), '&quot;' + page + '&quot;')}"></option>
+        </select>
+        <p class="small" th:text="#{rgaa.admin.criterionScope}"></p>
+        <fieldset class="my-3"><legend class="h6" th:text="#{rgaa.admin.quickDecision}"></legend>
+            <div th:id="${prefix + '-quick-options'}" class="d-flex flex-wrap gap-3">
+                <div th:each="status : ${ {'conform', 'nonconform', 'inapplicable'} }" th:id="${prefix + '-quick-option-' + status}" class="form-check">
+                    <input type="radio" name="quickStatus" class="form-check-input" th:id="${prefix + '-quick-' + status}" th:value="${status}" th:checked="${submitted != null && submitted.get('quickStatus') == status}">
+                    <label class="form-check-label" th:for="${prefix + '-quick-' + status}" th:text="${#messages.msg('rgaa.admin.status.' + status)}"></label>
+                </div>
+            </div>
+        </fieldset>
+        <label class="form-label" th:for="${prefix + '-quick-env'}" th:text="#{rgaa.admin.environment}"></label>
+        <textarea th:id="${prefix + '-quick-env'}" name="environment" class="form-control mb-3" rows="2" maxlength="2000" th:text="${audit.review.environment}" th:if="${submitted == null}"></textarea>
+        <textarea th:id="${prefix + '-quick-env'}" name="environment" class="form-control mb-3" rows="2" maxlength="2000" th:text="${submitted.get('environment')}" th:if="${submitted != null}"></textarea>
+        <label class="form-label" th:for="${prefix + '-quick-proof'}" th:text="#{rgaa.admin.commonEvidence}"></label>
+        <textarea th:id="${prefix + '-quick-proof'}" name="quickEvidence" class="form-control mb-3" rows="3" maxlength="10000" th:text="${submitted.get('quickEvidence')}" th:if="${submitted != null}"></textarea>
+        <textarea th:id="${prefix + '-quick-proof'}" name="quickEvidence" class="form-control mb-3" rows="3" maxlength="10000" th:if="${submitted == null}"></textarea>
+        <details th:id="${prefix + '-tests'}" class="my-3">
+            <summary th:text="#{rgaa.admin.testsAndFailure}"></summary>
+            <p th:text="#{rgaa.admin.failedTestHelp}"></p>
+            <div th:each="test, index : ${audit.criterion.tests}" th:id="${prefix + '-test-' + index.index}" class="border-top py-2">
+                <div th:id="${prefix + '-failed-choice-' + index.index}" class="form-check">
+                    <input class="form-check-input" type="radio" name="failedTest" th:id="${prefix + '-failed-' + index.index}" th:value="${test}" th:checked="${submitted != null && submitted.get('failedTest') == test}">
+                    <label class="form-check-label" th:for="${prefix + '-failed-' + index.index}" th:text="${test}"></label>
+                </div>
+                <th:block th:replace="~{fragments/rgaa/test-description :: description(${test})}"></th:block>
+                <p class="small" th:if="${audit.review.tests.get(test).get('equivalentStates') != null && #lists.size(audit.review.tests.get(test).equivalentStates) > 1}" th:text="#{rgaa.automation.sharedFormats(${audit.review.tests.get(test).equivalentStates})}"></p>
+                <p class="small" th:if="${audit.review.tests.get(test).get('automation') != null}" th:text="${#messages.msg('rgaa.automation.' + audit.review.tests.get(test).automation.coverage)}"></p>
+                <p class="small mb-1" th:text="#{rgaa.admin.savedDecision(${#messages.msg('rgaa.admin.status.' + audit.review.tests.get(test).status)}, ${#messages.msg('rgaa.admin.status.' + audit.review.tests.get(test).automaticStatus)})}"></p>
+                <p class="small text-break mb-1" th:text="${audit.review.tests.get(test).evidence}"></p>
+            </div>
+        </details>
+        <div th:id="${prefix + '-confirm-field'}" class="form-check mb-3">
+            <input type="checkbox" name="confirmed" value="true" class="form-check-input" th:id="${prefix + '-confirm'}" th:checked="${submitted != null && submitted.get('confirmed') == 'true'}">
+            <label class="form-check-label" th:for="${prefix + '-confirm'}" th:text="#{rgaa.admin.confirmReview}"></label>
+        </div>
+        <button th:id="${prefix + '-save'}" type="submit" class="btn btn-primary" th:text="#{rgaa.admin.saveScope}"></button>
+    </form>
+    <details th:id="${prefix + '-diagnostics'}" class="my-3">
+        <summary th:text="#{rgaa.technical.title}"></summary>
+        <ul th:if="${audit.scan.get('observations') != null}"><li th:each="observation : ${audit.scan.observations}" th:if="${observation.criterion == audit.criterion.id}"><code th:text="${observation.id}"></code><span th:text="#{rgaa.admin.observation(${observation.observed}, ${observation.suspect})}"></span></li></ul>
+        <ul th:if="${audit.scan.get('criterionSignals') != null}"><li th:each="signal : ${audit.scan.criterionSignals}" th:if="${signal.criterion == audit.criterion.id}"><code th:text="${signal.rule}"></code><span th:text="${#messages.msg('rgaa.report.category.' + signal.category)}"></span></li></ul>
+    </details>
+    <details th:id="${prefix + '-state-progress'}" class="my-3">
+        <summary th:text="#{rgaa.admin.stateProgress}"></summary>
+        <div th:each="item : ${audit.summary.criteria}" th:if="${item.id == audit.criterion.id && item.get('states') != null}" th:id="${prefix + '-state-table-wrapper'}" class="table-responsive es-admin-table-container scrollbar-style rounded-3" role="region" tabindex="0" th:attr="aria-labelledby=${prefix + '-state-caption'}">
+            <table th:id="${prefix + '-state-table'}" class="table table-sm table-hover align-middle">
+                <caption th:id="${prefix + '-state-caption'}" class="caption-top" th:text="#{rgaa.admin.stateProgressHelp}"></caption>
+                <thead><tr><th scope="col" th:text="#{rgaa.admin.state}"></th><th scope="col" th:text="#{rgaa.admin.result}"></th><th scope="col" th:text="#{rgaa.admin.remainingStates}"></th></tr></thead>
+                <tbody><tr th:each="state : ${item.states}"><th scope="row"><span th:text="${state.state}"></span></th><td><span th:if="${state.failed}" th:text="#{rgaa.admin.status.nonconform}"></span><span th:if="${!state.failed && state.pending == 0}" th:text="#{rgaa.admin.stateDecided}"></span><span th:if="${!state.failed && state.pending > 0}" th:text="#{rgaa.admin.status.pending}"></span></td><td th:text="${state.pending}"></td></tr></tbody>
+            </table>
+        </div>
+    </details>
+    <details th:id="${prefix + '-advanced'}" class="my-3">
+        <summary th:text="#{rgaa.admin.advanced}"></summary>
+        <form th:id="${prefix + '-advanced-form'}" method="post" th:action="@{/admin/rgaa}" th:attr="hx-post=@{/admin/rgaa},hx-target=${'#' + prefix + '-editor'}" hx-swap="outerHTML">
+            <th:block th:replace="~{admin/rgaa/criterion :: hidden(${audit}, ${submitted})}"></th:block>
+            <label th:for="${prefix + '-advanced-env'}" th:text="#{rgaa.admin.environment}"></label>
+            <textarea th:id="${prefix + '-advanced-env'}" name="environment" rows="2" maxlength="2000" class="form-control" th:text="${audit.review.environment}" th:if="${submitted == null || submitted.get('mode') == 'quick'}"></textarea>
+            <textarea th:id="${prefix + '-advanced-env'}" name="environment" rows="2" maxlength="2000" class="form-control" th:text="${submitted.get('environment')}" th:if="${submitted != null && submitted.get('mode') != 'quick'}"></textarea>
+            <fieldset th:each="test, index : ${audit.criterion.tests}" class="border rounded p-2 my-2">
+                <legend class="float-none w-auto h6" th:text="${test}"></legend>
+                <th:block th:replace="~{fragments/rgaa/test-description :: description(${test})}"></th:block>
+                <div th:each="status : ${ {'pending', 'conform', 'nonconform', 'inapplicable'} }" th:id="${prefix + '-advanced-choice-' + index.index + '-' + status}" class="form-check">
+                    <input type="radio" th:name="${'status.' + test}" th:value="${status}" class="form-check-input" th:id="${prefix + '-advanced-status-' + index.index + '-' + status}" th:checked="${(submitted == null || submitted.get('mode') == 'quick') && audit.review.tests.get(test).status == status || submitted != null && submitted.get('mode') != 'quick' && submitted.get('status.' + test) == status}">
+                    <label class="form-check-label" th:for="${prefix + '-advanced-status-' + index.index + '-' + status}" th:text="${#messages.msg('rgaa.admin.status.' + status)}"></label>
+                </div>
+                <label th:for="${prefix + '-advanced-proof-' + index.index}" th:text="#{rgaa.admin.evidence}"></label>
+                <textarea th:id="${prefix + '-advanced-proof-' + index.index}" th:name="${'evidence.' + test}" rows="3" maxlength="10000" class="form-control" th:text="${audit.review.tests.get(test).evidence}" th:if="${submitted == null || submitted.get('mode') == 'quick'}"></textarea>
+                <textarea th:id="${prefix + '-advanced-proof-' + index.index}" th:name="${'evidence.' + test}" rows="3" maxlength="10000" class="form-control" th:text="${submitted.get('evidence.' + test)}" th:if="${submitted != null && submitted.get('mode') != 'quick'}"></textarea>
+            </fieldset>
+            <button th:id="${prefix + '-advanced-save'}" type="submit" class="btn btn-secondary" th:text="#{rgaa.admin.save}"></button>
+        </form>
+    </details>
+</section>
+<th:block th:fragment="hidden(audit, submitted)">
+    <input type="hidden" name="state" th:value="${audit.state}"><input type="hidden" name="criterion" th:value="${audit.criterion.id}">
+    <input type="hidden" name="revision" th:value="${audit.revision}" th:if="${submitted == null}"><input type="hidden" name="revision" th:value="${submitted.get('revision')}" th:if="${submitted != null}">
+    <input type="hidden" name="observationRevision" th:value="${audit.observationRevision}" th:if="${submitted == null}"><input type="hidden" name="observationRevision" th:value="${submitted.get('observationRevision')}" th:if="${submitted != null}">
+    <input type="hidden" name="scopeRevision" th:value="${audit.scopeRevision}" th:if="${submitted == null}"><input type="hidden" name="scopeRevision" th:value="${submitted.get('scopeRevision')}" th:if="${submitted != null}">
+</th:block>
+</body></html>

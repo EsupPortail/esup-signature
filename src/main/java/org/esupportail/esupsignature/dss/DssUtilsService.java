@@ -1,20 +1,10 @@
 package org.esupportail.esupsignature.dss;
 
 import eu.europa.esig.dss.model.DSSDocument;
-import eu.europa.esig.dss.model.DSSException;
-import eu.europa.esig.dss.model.DigestDocument;
 import eu.europa.esig.dss.model.InMemoryDocument;
-import eu.europa.esig.dss.model.x509.CertificateToken;
-import eu.europa.esig.dss.spi.DSSUtils;
-import eu.europa.esig.dss.spi.x509.CertificateSource;
-import eu.europa.esig.dss.spi.x509.CommonCertificateSource;
-import eu.europa.esig.dss.spi.x509.tsp.TimestampToken;
 import eu.europa.esig.dss.utils.Utils;
-import eu.europa.esig.dss.ws.dto.TimestampDTO;
-import eu.europa.esig.dss.ws.signature.common.TimestampTokenConverter;
 import org.esupportail.esupsignature.config.GlobalProperties;
 import org.esupportail.esupsignature.dss.model.DssMultipartFile;
-import org.esupportail.esupsignature.dss.model.OriginalFile;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -63,35 +53,6 @@ public final class DssUtilsService {
 		return dssDocuments;
 	}
 
-	public static TimestampDTO fromTimestampToken(TimestampToken token) {
-		return TimestampTokenConverter.toTimestampDTO(token);
-	}
-
-	public static TimestampToken toTimestampToken(TimestampDTO dto) {
-		return TimestampTokenConverter.toTimestampToken(dto);
-	}
-
-	public List<DSSDocument> originalFilesToDSSDocuments(List<OriginalFile> originalFiles) {
-		List<DSSDocument> dssDocuments = new ArrayList<>();
-		if (Utils.isCollectionNotEmpty(originalFiles)) {
-			for (OriginalFile originalDocument : originalFiles) {
-				if (originalDocument.isNotEmpty()) {
-					DSSDocument dssDocument;
-					if (originalDocument.getCompleteFile() != null) {
-						dssDocument = toDSSDocument(originalDocument.getCompleteFile());
-					} else {
-						dssDocument = new DigestDocument(originalDocument.getDigestAlgorithm(),
-								originalDocument.getBase64Digest(), originalDocument.getFilename());
-					}
-					dssDocuments.add(dssDocument);
-					LOG.debug("OriginalDocument with name {} added", originalDocument.getFilename());
-				}
-			}
-		}
-		LOG.debug("OriginalDocumentsLoaded : {}", dssDocuments.size());
-		return dssDocuments;
-	}
-
 	public static boolean isCollectionNotEmpty(List<DssMultipartFile> documents) {
 		if (Utils.isCollectionNotEmpty(documents)) {
 			for (MultipartFile multipartFile : documents) {
@@ -102,32 +63,6 @@ public final class DssUtilsService {
 			}
 		}
 		return false;
-	}
-
-	public static CertificateToken toCertificateToken(byte[] certificate) {
-		try {
-			if (certificate != null && certificate.length > 0) {
-				return DSSUtils.loadCertificate(certificate);
-			}
-		} catch (DSSException e) {
-			LOG.warn("Cannot convert file to X509 Certificate", e);
-			throw new DSSException("Unsupported certificate or file format!");
-		}
-		return null;
-	}
-
-	public static CertificateSource toCertificateSource(List<MultipartFile> certificateFiles) throws IOException {
-		CertificateSource certSource = null;
-		if (Utils.isCollectionNotEmpty(certificateFiles)) {
-			certSource = new CommonCertificateSource();
-			for (MultipartFile file : certificateFiles) {
-				CertificateToken certificateChainItem = DssUtilsService.toCertificateToken(file.getBytes());
-				if (certificateChainItem != null) {
-					certSource.addCertificate(certificateChainItem);
-				}
-			}
-		}
-		return certSource;
 	}
 
 }

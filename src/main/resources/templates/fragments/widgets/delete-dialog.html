@@ -1,0 +1,6 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<th:block th:fragment="heading(titleId)">
+    <th:block th:replace="~{fragments/widgets/dialog-heading :: heading(${titleId}, 'requestModal.warning', 'danger', 'trash')}"></th:block>
+</th:block>
+</html>

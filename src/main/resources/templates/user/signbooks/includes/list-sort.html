@@ -1,0 +1,10 @@
+<a xmlns:th="http://www.thymeleaf.org" xmlns:sd="http://www.w3.org/1999/xhtml"
+   th:fragment="link(sortField, label)"
+   th:with="order=${(signBooks ?: page).sort.getOrderFor(sortField)}" sd:pagination-sort="${sortField}"
+   th:aria-label="${label}" th:title="${label}"
+   class="sorted flex-shrink-0 text-decoration-none"
+   th:classappend="${order == null ? 'text-body-secondary' : 'text-primary'}">
+    <i th:if="${order != null && order.direction.name() == 'ASC'}" class="fi fi-rr-sort-amount-down" aria-hidden="true"></i>
+    <i th:if="${order != null && order.direction.name() == 'DESC'}" class="fi fi-rr-sort-amount-up" aria-hidden="true"></i>
+    <i th:if="${order == null}" class="fi fi-rr-sort-alt" aria-hidden="true"></i>
+</a>

@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+    <th:block th:fragment="forms(ids, userType)">
+        <form method="post" th:action="'/' + ${userType} + '/users/delete-sign/' + ${imageId}" th:each="imageId : ${ids}" th:id="'deleteForm-' + ${imageId}">
+            <input name="_method" type="hidden" value="delete"/>
+            <input th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" type="hidden"/>
+        </form>
+    </th:block>
+</html>

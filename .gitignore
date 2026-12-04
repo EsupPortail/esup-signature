@@ -17,3 +17,12 @@ src/main/resources/static/images/watermark.png
 !.github/**
 !docs
 !docs/**
+!documentation/
+!documentation/**
+!seda-exporter/
+!seda-exporter/**
+/seda-exporter/target/
+/seda-exporter/config/
+
+!package.json
+!package-lock.json

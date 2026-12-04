@@ -1,0 +1,67 @@
+#es-id-navbar {
+    --es-navbar-color: #475569;
+}
+
+#es-id-navbar {
+    --es-navbar-bg: var(--bs-white);
+    --es-navbar-hover-bg: var(--es-navbar-active-bg);
+    --es-navbar-active-bg: #e5eaf1;
+    --es-navbar-border-color: var(--es-border);
+    --es-navbar-focus-color: rgb(0 0 0 / 60%);
+}
+
+#es-id-navbar #link-disconnect2,
+#es-id-navbar #es-id-language-selector-button {
+    border: 0;
+}
+
+#es-id-navbar {
+    background-color: var(--es-navbar-bg);
+}
+
+#es-id-navbar .es-btn-transparent,
+#es-id-navbar .es-language-selector-button {
+    color: var(--es-navbar-color);
+}
+
+#es-id-navbar .es-btn-transparent:hover,
+#es-id-navbar .es-btn-transparent:focus-visible,
+#es-id-navbar .es-language-selector-button:hover,
+#es-id-navbar .es-language-selector-button:focus,
+#es-id-navbar .es-language-selector-button.show {
+    color: var(--es-navbar-color);
+    background-color: var(--es-navbar-hover-bg);
+}
+
+#es-id-navbar .es-language-selector-button {
+    border-color: var(--es-navbar-border-color);
+}
+
+#es-id-navbar .btn-outline-secondary {
+    --bs-btn-color: var(--es-navbar-color);
+    --bs-btn-border-color: var(--es-navbar-border-color);
+}
+
+#es-id-navbar .es-navbar-active {
+    background-color: var(--es-navbar-active-bg);
+    border-color: var(--es-navbar-border-color);
+}
+
+#es-id-navbar .btn:focus-visible {
+    box-shadow: 0 0 0 2px var(--es-navbar-focus-color);
+}
+
+#es-id-navbar .es-language-selector-language:hover,
+#es-id-navbar .es-language-selector-language:focus,
+#es-id-navbar .es-language-selector-language.active,
+#es-id-navbar .es-language-selector-language.active:hover,
+#es-id-navbar .es-language-selector-language.active:focus {
+    color: var(--es-navbar-color);
+    background-color: var(--es-navbar-active-bg);
+}
+
+@media (max-width: 575.98px) {
+    #es-id-navbar .navbar-collapse {
+        background-color: var(--es-navbar-bg);
+    }
+}

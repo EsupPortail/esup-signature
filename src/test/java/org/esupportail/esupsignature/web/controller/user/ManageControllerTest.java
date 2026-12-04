@@ -1,0 +1,110 @@
+package org.esupportail.esupsignature.web.controller.user;
+
+import org.esupportail.esupsignature.dto.page.user.signbook.SignBookDateFilters;
+import org.esupportail.esupsignature.dto.projection.jpa.SignRequestWorkflowProjectionDto;
+import org.esupportail.esupsignature.dto.page.user.signbook.SignBookTagColumnDto;
+import org.esupportail.esupsignature.entity.Form;
+import org.esupportail.esupsignature.entity.Workflow;
+import org.esupportail.esupsignature.entity.enums.SignRequestStatus;
+import org.esupportail.esupsignature.service.*;
+import org.esupportail.esupsignature.service.export.DataExportService;
+import org.esupportail.esupsignature.service.export.WorkflowExportService;
+import org.esupportail.esupsignature.service.security.PreAuthorizeService;
+import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.ui.ExtendedModelMap;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class ManageControllerTest {
+
+    @Test
+    void indexIdentifiesFormWorkflowsAcrossSeparateEntityInstances() {
+        FormService formService = mock(FormService.class);
+        WorkflowService workflowService = mock(WorkflowService.class);
+        ChartsService chartsService = mock(ChartsService.class);
+        ManageController controller = new ManageController(mock(DataExportService.class), mock(DataService.class),
+                mock(SignBookService.class), formService, mock(UserService.class), workflowService,
+                mock(WorkflowExportService.class), mock(SignRequestService.class), chartsService,
+                mock(PreAuthorizeService.class), mock(TagService.class));
+        Workflow formWorkflow = new Workflow();
+        formWorkflow.setId(42L);
+        Form form = new Form();
+        form.setWorkflow(formWorkflow);
+        Workflow listedWorkflow = new Workflow();
+        listedWorkflow.setId(42L);
+        Workflow standaloneWorkflow = new Workflow();
+        standaloneWorkflow.setId(43L);
+        when(formService.getFormByManagersContains("manager@example.org")).thenReturn(List.of(form));
+        when(workflowService.getWorkflowsForManagement("manager@example.org", Set.of(42L)))
+                .thenReturn(List.of(listedWorkflow, standaloneWorkflow));
+        when(chartsService.getWorkflowSignBooksCounts(42L)).thenReturn(Map.of());
+        when(chartsService.getWorkflowSignBooksCounts(43L)).thenReturn(Map.of());
+        ExtendedModelMap model = new ExtendedModelMap();
+
+        assertThat(controller.index("manager@example.org", model)).isEqualTo("user/manage/list");
+        assertThat(model.get("managedFormWorkflowIds")).isEqualTo(Set.of(listedWorkflow.getId()));
+    }
+
+    @Test
+    void subsequentRowsKeepTheWorkflowAndTheAuthenticatedSupervisor() {
+        SignBookService signBookService = mock(SignBookService.class);
+        WorkflowService workflowService = mock(WorkflowService.class);
+        TagService tagService = mock(TagService.class);
+        ManageController controller = new ManageController(null, null, signBookService, null, null,
+                workflowService, null, null, null, null, tagService);
+        Workflow workflow = new Workflow();
+        workflow.setId(42L);
+        when(workflowService.getById(42L)).thenReturn(workflow);
+        Map<String, String> requestParams = Map.of("tagFilter.1", "2");
+        Map<Long, Long> tagFilters = Map.of(1L, 2L);
+        List<List<Long>> tagBranches = List.of(List.of(2L));
+        SignBookTagColumnDto column = new SignBookTagColumnDto();
+        when(tagService.getColumnFilters(requestParams)).thenReturn(tagFilters);
+        when(tagService.getSignBookTagColumns(tagFilters)).thenReturn(List.of(column));
+        when(tagService.getTagFilterBranches(tagFilters)).thenReturn(tagBranches);
+        PageRequest pageable = PageRequest.of(1, 15);
+        when(signBookService.getSignBooksForManagersListItems(SignRequestStatus.pending, null, 42L,
+                null, "%", "2026-11-02", "before", SignBookDateFilters.NONE, pageable, "manager@example.org", true, tagBranches))
+                .thenReturn(Page.empty(pageable));
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setServletPath("/user/manage/workflow/42/signbooks/list-ws");
+        ExtendedModelMap model = new ExtendedModelMap();
+
+        assertThat(controller.list("shared@example.org", "manager@example.org", "pending", null, null,
+                null, "2026-11-02", "before", true, true, pageable, 42L, requestParams, request, model))
+                .isEqualTo("user/signbooks/includes/list-elem");
+        assertThat(model.get("signbooksPath")).isEqualTo("/user/manage/workflow/42/signbooks");
+        assertThat(model.get("hided")).isEqualTo(true);
+        assertThat(model.get("tagColumns")).isEqualTo(List.of(column));
+        verify(signBookService).getSignBooksForManagersListItems(SignRequestStatus.pending, null, 42L,
+                null, "%", "2026-11-02", "before", SignBookDateFilters.NONE, pageable, "manager@example.org", true, tagBranches);
+    }
+
+    @Test
+    void downloadRejectsRequestsFromAnotherWorkflow() {
+        SignRequestService signRequestService = mock(SignRequestService.class);
+        ManageController controller = new ManageController(null, null, null, null, null,
+                null, null, signRequestService, null, null, null);
+        SignRequestWorkflowProjectionDto context = mock(SignRequestWorkflowProjectionDto.class);
+        when(context.getWorkflowId()).thenReturn(43L);
+        when(signRequestService.getWorkflowContext(7L)).thenReturn(context);
+
+        assertThat(controller.getLastFile("manager@example.org", "manager@example.org", 42L, 7L,
+                new MockHttpServletResponse()).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        verify(signRequestService).getWorkflowContext(7L);
+        verifyNoMoreInteractions(signRequestService);
+    }
+}

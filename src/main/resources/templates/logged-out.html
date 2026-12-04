@@ -1,39 +1,40 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-public}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <!--/*@thymesVar id="securityServices" type="java.util.List<org.esupportail.esupsignature.service.security.SecurityService>"*/-->
-<head th:replace="~{fragments/head-lite :: head}"></head>
-<body>
-<header th:replace="~{fragments/nav-empty :: nav-empty}"></header>
-<main role="main">
+<head></head>
+<body class="es-signin-page logged-out-page">
+<main layout:fragment="page-main" role="main">
     <div class="es-wrapper">
-        <div id="content" class="es-content-full">
-            <div class="es-auth-page">
-                <div class="alert alert-light es-auth-card">
-                    <div class="es-auth-illustration es-auth-illustration--timeout"></div>
+        <th:block layout:replace="~{fragments/layout/content :: authentication}">
+<div layout:fragment="content">
+            <div class="es-auth-page es-auth-feedback-page">
+                <section class="es-auth-portal bg-transparent w-100 p-3" aria-labelledby="es-id-logged-out-title">
+                    <div class="es-auth-card es-auth-feedback">
+                        <div class="es-auth-card-header">
+                            <th:block th:replace="~{fragments/widgets/message-icon :: icon('es-id-logged-out-message-icon', 'primary', 'plug-connection')}"></th:block>
+                            <h2 id="es-id-logged-out-title" class="es-auth-card__title" th:text="#{footer.sessionExpired}"></h2>
 
-                    <h4>Vous êtes bien déconnecté(e)</h4>
+                            <p class="es-auth-description" th:if="${otpLoggedOut}" th:text="#{loggedOut.otpDescription}"></p>
+                            <p class="es-auth-description" th:unless="${otpLoggedOut}" th:text="#{loggedOut.description}"></p>
 
-                    <p class="es-auth-description" th:if="${otpLoggedOut}">
-                        Votre session a été fermée. Pour signer un autre document, utilisez le lien d'accès reçu par email.
-                    </p>
-                    <p class="es-auth-description" th:unless="${otpLoggedOut}">
-                        Votre session a été fermée. Vous pouvez vous reconnecter pour reprendre votre activité.
-                    </p>
+                        </div>
 
-                    <div class="es-auth-form" th:unless="${otpLoggedOut}">
-                        <a href="/" class="es-auth-button">
-                            Se reconnecter
-                        </a>
+                        <div class="es-auth-form" th:unless="${otpLoggedOut}">
+                            <a href="/" class="es-auth-button">
+                                <span class="es-auth-button-icon" aria-hidden="true"><i class="fi fi-rr-plug-connection"></i></span>
+                                <span th:text="#{loggedOut.signInAgain}"></span>
+                            </a>
+                        </div>
+
+                        <div class="es-auth-panel es-auth-panel--primary">
+                            <p th:text="#{loggedOut.closeTab}"></p>
+                        </div>
                     </div>
-
-                    <div class="es-auth-panel es-auth-panel--primary">
-                        <p>Si vous n’avez plus besoin de cette session, vous pouvez aussi fermer cet onglet.</p>
-                    </div>
-                </div>
+                </section>
             </div>
         </div>
+</th:block>
     </div>
 </main>
-<footer th:replace="~{fragments/footer-light :: footer}"></footer>
 </body>
 </html>

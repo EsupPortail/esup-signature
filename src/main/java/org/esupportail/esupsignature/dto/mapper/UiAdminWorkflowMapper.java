@@ -2,19 +2,25 @@ package org.esupportail.esupsignature.dto.mapper;
 
 import org.esupportail.esupsignature.dto.page.admin.AdminWorkflowListViewDto;
 import org.esupportail.esupsignature.dto.page.admin.AdminWorkflowUpdateViewDto;
-import org.esupportail.esupsignature.entity.Certificat;
-import org.esupportail.esupsignature.entity.Tag;
-import org.esupportail.esupsignature.entity.Target;
-import org.esupportail.esupsignature.entity.User;
-import org.esupportail.esupsignature.entity.Workflow;
-import org.esupportail.esupsignature.entity.WorkflowStep;
+import org.esupportail.esupsignature.entity.*;
+import org.esupportail.esupsignature.dto.ui.global.UiGlobalPropertiesDto.ExternalSignatureParamsDto;
 import org.springframework.stereotype.Component;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import org.esupportail.esupsignature.dto.ui.global.WorkflowStepUserDto;
+
+import org.esupportail.esupsignature.service.TagService;
 
 @Component
 public class UiAdminWorkflowMapper {
+
+    private final TagService tagService;
+
+    public UiAdminWorkflowMapper(TagService tagService) {
+        this.tagService = tagService;
+    }
 
     public AdminWorkflowListViewDto toAdminWorkflowListViewDto(String workflowRole, String displayWorkflowType, List<Long> selectedTagIds, List<AdminWorkflowListViewDto.TagDto> allTags, List<String> roles, List<AdminWorkflowListViewDto.RowDto> workflows) {
         AdminWorkflowListViewDto dto = new AdminWorkflowListViewDto();
@@ -27,7 +33,7 @@ public class UiAdminWorkflowMapper {
         return dto;
     }
 
-    public AdminWorkflowListViewDto.RowDto toAdminWorkflowRowDto(Workflow workflow) {
+    public AdminWorkflowListViewDto.RowDto toAdminWorkflowRowDto(Workflow workflow, Map<WorkflowStep, List<WorkflowStepUserDto>> usersByStep) {
         AdminWorkflowListViewDto.RowDto dto = new AdminWorkflowListViewDto.RowDto();
         dto.setId(workflow.getId());
         dto.setDescription(workflow.getDescription());
@@ -35,23 +41,26 @@ public class UiAdminWorkflowMapper {
         dto.setFeatured(Boolean.TRUE.equals(workflow.getIsFeatured()));
         dto.setPublicUsage(Boolean.TRUE.equals(workflow.getPublicUsage()));
         dto.setRoles(workflow.getRoles() == null ? List.of() : workflow.getRoles().stream().sorted().toList());
-        dto.setCreateByEppn(workflow.getCreateBy() != null ? workflow.getCreateBy().getEppn() : null);
-        dto.setWorkflowSteps(workflow.getWorkflowSteps() == null ? List.of() : mapWorkflowSteps(workflow.getWorkflowSteps()));
+        dto.setCreateDate(workflow.getCreateDate());
+        if (workflow.getCreateBy() != null) {
+            dto.setCreateByEppn(workflow.getCreateBy().getEppn());
+        }
+        dto.setWorkflowSteps(workflow.getWorkflowSteps() == null ? List.of() : mapWorkflowSteps(workflow.getWorkflowSteps(), usersByStep));
         dto.setDocumentsSourceUriPresent(workflow.getDocumentsSourceUri() != null);
         dto.setFromCode(Boolean.TRUE.equals(workflow.getFromCode()));
         return dto;
     }
 
-    public AdminWorkflowListViewDto.StepDto toAdminWorkflowStepDto(WorkflowStep workflowStep, int index) {
+    public AdminWorkflowListViewDto.StepDto toAdminWorkflowStepDto(WorkflowStep workflowStep, int index, List<WorkflowStepUserDto> users) {
         AdminWorkflowListViewDto.StepDto dto = new AdminWorkflowListViewDto.StepDto();
         dto.setIndex(index);
-        dto.setUsers(workflowStep.getUsers() == null ? List.of() : workflowStep.getUsers().stream().map(this::toAdminWorkflowUserDto).toList());
+        dto.setUsers(users.stream().map(this::toAdminWorkflowUserDto).toList());
         dto.setChangeable(Boolean.TRUE.equals(workflowStep.getChangeable()));
         dto.setAutoSign(Boolean.TRUE.equals(workflowStep.getAutoSign()));
         return dto;
     }
 
-    public AdminWorkflowListViewDto.UserDto toAdminWorkflowUserDto(User user) {
+    public AdminWorkflowListViewDto.UserDto toAdminWorkflowUserDto(WorkflowStepUserDto user) {
         AdminWorkflowListViewDto.UserDto dto = new AdminWorkflowListViewDto.UserDto();
         dto.setFirstname(user.getFirstname());
         dto.setName(user.getName());
@@ -61,15 +70,15 @@ public class UiAdminWorkflowMapper {
     public AdminWorkflowListViewDto.TagDto toAdminWorkflowTagDto(Tag tag) {
         AdminWorkflowListViewDto.TagDto dto = new AdminWorkflowListViewDto.TagDto();
         dto.setId(tag.getId());
-        dto.setName(tag.getName());
-        dto.setColor(tag.getColor());
+        dto.setName(tagService.getDisplayName(tag));
+        dto.setColor(tag.getDisplayColor());
         return dto;
     }
 
-    public AdminWorkflowUpdateViewDto toAdminWorkflowUpdateViewDto(String workflowRole, Workflow workflow, Long nbWorkflowSignRequests, List<String> roles, List<AdminWorkflowUpdateViewDto.TagDto> allTags, List<Long> selectedTagIds) {
+    public AdminWorkflowUpdateViewDto toAdminWorkflowUpdateViewDto(String workflowRole, Workflow workflow, Long nbWorkflowSignRequests, List<String> roles, List<AdminWorkflowUpdateViewDto.TagDto> allTags, List<Long> selectedTagIds, Map<WorkflowStep, List<WorkflowStepUserDto>> usersByStep) {
         AdminWorkflowUpdateViewDto dto = new AdminWorkflowUpdateViewDto();
         dto.setWorkflowRole(workflowRole);
-        dto.setWorkflow(toAdminWorkflowUpdateWorkflowDto(workflow));
+        dto.setWorkflow(toAdminWorkflowUpdateWorkflowDto(workflow, usersByStep));
         dto.setNbWorkflowSignRequests(nbWorkflowSignRequests);
         dto.setRoles(roles);
         dto.setAllTags(allTags);
@@ -77,7 +86,7 @@ public class UiAdminWorkflowMapper {
         return dto;
     }
 
-    public AdminWorkflowUpdateViewDto.WorkflowDto toAdminWorkflowUpdateWorkflowDto(Workflow workflow) {
+    public AdminWorkflowUpdateViewDto.WorkflowDto toAdminWorkflowUpdateWorkflowDto(Workflow workflow, Map<WorkflowStep, List<WorkflowStepUserDto>> usersByStep) {
         if (workflow == null) {
             return null;
         }
@@ -103,6 +112,7 @@ public class UiAdminWorkflowMapper {
         dto.setAuthorizeReplayByCreator(workflow.getAuthorizeReplayByCreator());
         dto.setDisableEmailAlerts(workflow.getDisableEmailAlerts());
         dto.setForbidDownloadsBeforeEnd(workflow.getForbidDownloadsBeforeEnd());
+        dto.setNbDaysBeforeExpire(workflow.getNbDaysBeforeExpire());
         dto.setAuthorizeClone(workflow.getAuthorizeClone());
         dto.setExternalCanReaderAnnotations(workflow.getExternalCanReaderAnnotations());
         dto.setExternalCanEdit(workflow.getExternalCanEdit());
@@ -121,7 +131,7 @@ public class UiAdminWorkflowMapper {
                 .sorted(Comparator.comparing(Target::getId, Comparator.nullsLast(Comparator.naturalOrder())))
                 .map(this::toAdminWorkflowTargetDto)
                 .toList());
-        dto.setWorkflowSteps(workflow.getWorkflowSteps() == null ? List.of() : workflow.getWorkflowSteps().stream().map(this::toAdminWorkflowStepDetailDto).toList());
+        dto.setWorkflowSteps(workflow.getWorkflowSteps() == null ? List.of() : workflow.getWorkflowSteps().stream().map(step -> toAdminWorkflowStepDetailDto(step, WorkflowStepUserDto.forStep(step, usersByStep))).toList());
         dto.setFromCode(workflow.getFromCode());
         dto.setMessage(workflow.getMessage());
         return dto;
@@ -141,7 +151,7 @@ public class UiAdminWorkflowMapper {
         return dto;
     }
 
-    public AdminWorkflowUpdateViewDto.WorkflowStepDto toAdminWorkflowStepDetailDto(WorkflowStep workflowStep) {
+    public AdminWorkflowUpdateViewDto.WorkflowStepDto toAdminWorkflowStepDetailDto(WorkflowStep workflowStep, List<WorkflowStepUserDto> users) {
         if (workflowStep == null) {
             return null;
         }
@@ -162,8 +172,9 @@ public class UiAdminWorkflowMapper {
         dto.setAllSignToComplete(workflowStep.getAllSignToComplete());
         dto.setAttachmentAlert(workflowStep.getAttachmentAlert());
         dto.setAttachmentRequire(workflowStep.getAttachmentRequire());
-        dto.setUsers(workflowStep.getUsers() == null ? List.of() : workflowStep.getUsers().stream().map(this::toAdminWorkflowStepUserDto).toList());
+        dto.setUsers(users.stream().map(this::toAdminWorkflowStepUserDto).toList());
         dto.setCertificat(toAdminWorkflowStepCertificatDto(workflowStep.getCertificat()));
+        dto.setForceSignRequestParams(ExternalSignatureParamsDto.fromSignRequestParams(workflowStep.getForceSignRequestParams()));
         return dto;
     }
 
@@ -176,7 +187,7 @@ public class UiAdminWorkflowMapper {
         return dto;
     }
 
-    public AdminWorkflowUpdateViewDto.UserDto toAdminWorkflowStepUserDto(User user) {
+    public AdminWorkflowUpdateViewDto.UserDto toAdminWorkflowStepUserDto(WorkflowStepUserDto user) {
         if (user == null) {
             return null;
         }
@@ -205,15 +216,15 @@ public class UiAdminWorkflowMapper {
         }
         AdminWorkflowUpdateViewDto.TagDto dto = new AdminWorkflowUpdateViewDto.TagDto();
         dto.setId(tag.getId());
-        dto.setName(tag.getName());
-        dto.setColor(tag.getColor());
+        dto.setName(tagService.getDisplayName(tag));
+        dto.setColor(tag.getDisplayColor());
         return dto;
     }
 
-    private List<AdminWorkflowListViewDto.StepDto> mapWorkflowSteps(List<WorkflowStep> workflowSteps) {
+    private List<AdminWorkflowListViewDto.StepDto> mapWorkflowSteps(List<WorkflowStep> workflowSteps, Map<WorkflowStep, List<WorkflowStepUserDto>> usersByStep) {
         List<AdminWorkflowListViewDto.StepDto> steps = new java.util.ArrayList<>();
         for (int i = 0; i < workflowSteps.size(); i++) {
-            steps.add(toAdminWorkflowStepDto(workflowSteps.get(i), i + 1));
+            steps.add(toAdminWorkflowStepDto(workflowSteps.get(i), i + 1, WorkflowStepUserDto.forStep(workflowSteps.get(i), usersByStep)));
         }
         return steps;
     }

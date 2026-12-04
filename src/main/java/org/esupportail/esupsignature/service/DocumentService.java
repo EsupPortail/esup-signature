@@ -90,16 +90,26 @@ public class DocumentService {
 	}
 
 	public String getSignedName(String originalName) {
-		String suffix = globalProperties.getSignedSuffix();
-		String name = "";
-		name += fileService.getNameOnly(originalName).replaceAll(" ", globalProperties.getFileNameSpacesReplaceBy());
-		if(name.endsWith(suffix)) {
-			name = name.replace(suffix, "");
-		}
-		name += suffix;
-		name += "." + fileService.getExtension(originalName);
-		return name;
-	}
+        return getSignedName(originalName, globalProperties.getSignedSuffix(), globalProperties.getFileNameSpacesReplaceBy());
+    }
+
+    public String previewSignedName(String originalName, String suffix, String spaceReplacement) {
+        if(suffix == null) {
+            suffix = globalProperties.getSignedSuffix();
+        }
+        if(spaceReplacement == null) {
+            spaceReplacement = globalProperties.getFileNameSpacesReplaceBy();
+        }
+        return getSignedName(originalName, suffix, spaceReplacement);
+    }
+
+    private String getSignedName(String originalName, String suffix, String spaceReplacement) {
+        String name = fileService.getNameOnly(originalName).replace(" ", spaceReplacement);
+        if(name.endsWith(suffix)) {
+            name = name.replace(suffix, "");
+        }
+        return name + suffix + "." + fileService.getExtension(originalName);
+    }
 
 	public String archiveDocument(Document signedFile, String path, String subPath, String name) throws EsupSignatureFsException {
 		try {
@@ -114,35 +124,29 @@ public class DocumentService {
 
 	public String exportDocument(String targetUrl, InputStream inputStream, String fileName, String name) throws EsupSignatureRuntimeException {
 		String documentUri;
-		FsAccessService fsAccessService = fsAccessFactoryService.getFsAccessService(targetUrl);
-		if(fsAccessService != null) {
-			try {
-				fsAccessService.createURITree(targetUrl);
-				if(name == null) {
-					name = fileName;
-				} else {
-					String extension = fileService.getExtension(name);
-					if(!StringUtils.hasText(extension) || !extension.equals(fileService.getExtension(fileName))) {
-						name = name + "." + fileService.getExtension(fileName);
-					}
+		try (FsAccessService fsAccessService = fsAccessFactoryService.getFsAccessService(targetUrl)) {
+			fsAccessService.createURITree(targetUrl);
+			if(name == null) {
+				name = fileName;
+			} else {
+				String extension = fileService.getExtension(name);
+				if(!StringUtils.hasText(extension) || !extension.equals(fileService.getExtension(fileName))) {
+					name = name + "." + fileService.getExtension(fileName);
 				}
-				name = sanitizeFileName(name);
-				logger.info("sending to : " + targetUrl + "/" + name);
-				if (fsAccessService.putFile(targetUrl, name, inputStream, UploadActionType.OVERRIDE)) {
-					if(!targetUrl.endsWith("/")) {
-						targetUrl += "/";
-					}
-					documentUri = targetUrl + name;
-					return documentUri;
-				} else {
-
-					throw new EsupSignatureRuntimeException("file is not exported");
-				}
-			} catch (EsupSignatureFsException  e) {
-				throw new EsupSignatureRuntimeException("write fsaccess error : ", e);
 			}
-		} else {
-			throw new EsupSignatureRuntimeException("aucun fsService configuré");
+			name = sanitizeFileName(name);
+			logger.info("sending to : " + targetUrl + "/" + name);
+			if (fsAccessService.putFile(targetUrl, name, inputStream, UploadActionType.OVERRIDE)) {
+				if(!targetUrl.endsWith("/")) {
+					targetUrl += "/";
+				}
+				documentUri = targetUrl + name;
+				return documentUri;
+			} else {
+				throw new EsupSignatureRuntimeException("file is not exported");
+			}
+		} catch (EsupSignatureFsException e) {
+			throw new EsupSignatureRuntimeException("write fsaccess error : ", e);
 		}
 	}
 

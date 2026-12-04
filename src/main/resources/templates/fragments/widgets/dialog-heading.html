@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<th:block th:fragment="heading(titleId, titleKey, color, icon)">
+    <th:block th:replace="~{fragments/widgets/dialog-heading :: header(${titleId}, ${titleKey}, ${'bg-' + color + '-subtle text-' + color + '-emphasis'}, ${icon}, true, 'message')}"></th:block>
+</th:block>
+<th:block th:fragment="actionHeading(titleId, titleKey, color, icon)">
+    <th:block th:replace="~{fragments/widgets/dialog-heading :: header(${titleId}, ${titleKey}, ${'bg-' + color + '-subtle text-' + color + '-emphasis'}, ${icon}, true, 'action')}"></th:block>
+</th:block>
+<th:block th:fragment="headingWithoutClose(titleId, titleKey, color, icon)">
+    <th:block th:replace="~{fragments/widgets/dialog-heading :: header(${titleId}, ${titleKey}, ${'bg-' + color + '-subtle text-' + color + '-emphasis'}, ${icon}, false, 'message')}"></th:block>
+</th:block>
+<div th:fragment="header(titleId, titleKey, iconClasses, icon, closeButton, variant)"
+     th:id="${titleId + '-header'}" th:data-es-dialog-variant="${variant}" class="es-dialog-heading d-flex align-items-center gap-2 mb-2">
+    <span class="bootbox-title-icon d-inline-flex align-items-center justify-content-center rounded-3 flex-shrink-0 lh-1"
+          th:classappend="${iconClasses}" aria-hidden="true">
+        <i class="fi" th:classappend="${'fi-rr-' + icon}"></i>
+    </span>
+    <h2 th:id="${titleId}" class="bootbox-title d-flex align-items-center fw-semibold mb-0 text-body text-break flex-grow-1"
+        th:text="${#messages.msg(titleKey)}"></h2>
+    <button th:if="${closeButton}" th:id="${titleId + '-close'}" type="button"
+            class="bootbox-close-button close btn-close d-block ms-auto flex-shrink-0" data-bs-dismiss="modal"
+            th:title="#{common.action.close}" th:aria-label="#{common.action.close}"></button>
+</div>
+</html>

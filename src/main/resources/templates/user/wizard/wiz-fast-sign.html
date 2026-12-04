@@ -1,183 +1,144 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <!--/*@thymesVar id="workflow" type="org.esupportail.esupsignature.entity.Workflow"*/-->
 <div class="modal-header">
-    <h4 class="modal-title" id="sendSignRequestLabel"><i class="fi fi-rr-paper-plane-launch"></i> Envoyer une demande de signature</h4>
-    <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close"></button>
+    <h4 id="es-id-send-sign-request-label" class="modal-title"><i class="fi fi-rr-paper-plane-launch"></i> <span th:text="#{fastSign.title}"></span></h4>
+    <button type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal" th:aria-label="#{common.action.close}"></button>
+</div>
+<div class="px-3 pt-3 pb-2 flex-shrink-0">
+    <div id="es-id-wiz-fast-sign-progress" class="es-steps-horizontal-v2 es-steps-horizontal-v2--progress es-wizard-progress w-100 d-flex justify-content-center" th:aria-label="#{wizard.progressLabel}">
+        <div id="es-id-fast-sign-progress-1" class="es-step-horizontal-v2 d-flex gap-1 align-items-center active" aria-current="step">
+            <div class="es-step-horizontal-v2-icon"><i class="fi fi-rr-cloud-upload-alt" aria-hidden="true"></i></div>
+            <div class="es-step-horizontal-v2-content"><span class="text-xs font-bold" th:text="#{fastSign.step.request}"></span></div>
+        </div>
+        <div id="es-id-fast-sign-progress-2" class="es-step-horizontal-v2 d-flex gap-1 align-items-center disabled">
+            <div class="es-step-horizontal-v2-icon"><i class="fi fi-rr-settings" aria-hidden="true"></i></div>
+            <div class="es-step-horizontal-v2-content"><span class="text-xs font-bold" th:text="#{fastSign.step.options}"></span></div>
+        </div>
+        <div id="es-id-fast-sign-progress-3" class="es-step-horizontal-v2 d-flex gap-1 align-items-center disabled">
+            <div class="es-step-horizontal-v2-icon"><i class="fi fi-rr-check" aria-hidden="true"></i></div>
+            <div class="es-step-horizontal-v2-content"><span class="text-xs font-bold" th:text="#{wizard.step.validation}"></span></div>
+        </div>
+    </div>
 </div>
 <div class="modal-body">
-    <form id="update-fast-sign">
-        <div class="form-group mb-3">
-            <label class="form-label" for="title" >Titre (facultatif)</label>
-            <input type="text" id="title" maxlength="128" class="form-control" name="title" placeholder="Vous pouvez saisir un titre pour retrouver votre demande" autofocus>
-        </div>
-        <div class="form-group mb-3">
-            <label class="form-label" for="multipartFiles">Choix des fichiers à signer *</label>
-            <input tabindex="500" id="multipartFiles" name="multipartFiles" type="file" multiple="multiple" th:accept="${globalProperties.pdfOnly} ? 'application/pdf,.zip,application/zip' : ''" required>
-        </div>
-        <div class="form-check d-none mb-3" data-es-unzip-option-container>
-            <input class="form-check-input" type="checkbox" name="unzip" value="true" id="unzip-fast-sign" data-es-unzip-option>
-            <label class="form-check-label" for="unzip-fast-sign">Décompresser le zip pour générer une demande par fichier</label>
-        </div>
-        <div id="forceAllSign" class="form-check form-switch form-switch-md d-none">
-            <input id="force-all-sign" class="form-check-input" type="checkbox" name="forceAllSign">
-            <label for="force-all-sign" class="form-check-label">Imposer la signature de tous les documents envoyés (hors pièces jointes)</label>
-        </div>
-        <div class="form-group mb-3">
-            <div class="form-check form-switch form-switch-md">
-                <label class="form-check-label" for="userSignFirst">Je dois signer ce document avant l’envoi</label>
-                <input type="checkbox" class="form-check-input" name="userSignFirst" id="userSignFirst">
+    <form id="es-id-update-fast-sign">
+        <div id="es-id-fast-sign-step-1" role="group" aria-labelledby="es-id-fast-sign-progress-1">
+            <div class="form-group mb-3">
+                <label for="es-id-title" class="form-label"  th:text="#{fastSign.optionalTitle}"></label>
+                <input id="es-id-title" type="text" maxlength="128" class="form-control" name="title" th:placeholder="#{fastSign.titlePlaceholder}" autofocus>
+            </div>
+            <th:block th:replace="~{fragments/widgets/tags :: requestTags(${requestTags}, 'es-wizard-fast-tags')}"></th:block>
+            <div id="es-fast-sign-files-field" class="form-group mb-3">
+                <label for="es-id-multipart-files" class="form-label"><span th:text="#{fastSign.files}"></span> <span class="es-required-marker" aria-hidden="true">*</span></label>
+                <input id="es-id-multipart-files" tabindex="500" name="multipartFiles" type="file" data-es-processing-status="es-wiz-fast-sign-processing-status" multiple="multiple" th:accept="${globalProperties.pdfOnly} ? 'application/pdf,.zip,application/zip' : ''" required>
+            </div>
+            <div id="es-id-wiz-force-all-sign" class="form-check form-switch form-switch-md mb-3 d-none" data-es-file-count-min="2">
+                <input id="es-id-force-all-sign" class="form-check-input" type="checkbox" name="forceAllSign">
+                <label for="es-id-force-all-sign" class="form-check-label" th:text="#{fastSign.requireAllDocuments}"></label>
+            </div>
+            <div class="form-group mb-3">
+                <label for="es-id-recipients-emails-1" class="form-label"><span th:text="#{fastSign.participants}"></span> <span class="es-required-marker" aria-hidden="true">*</span></label>
+                <select id="es-id-recipients-emails-1" class="select-users" data-es-check-cert="true" name="recipientsEmails" data-es-all-sign-to-complete-id="es-id-all-sign-to-complete-div-1" multiple="multiple" required="required">
+                    <option data-placeholder="true"></option>
+                </select>
+                <template th:if="${otpService != null}" data-es-external-auth-template>
+                    <th:block th:replace="~{fragments/users/otp-methods :: select(null, null, ${otpService.workflowExternalAuthOptions(null)}, null)}"></th:block>
+                </template>
+                <div id="es-id-recipients-emails-1-external-users" class="es-id-recipients-emails-external-users"></div>
+            </div>
+            <div class="form-group mb-3">
+                <div class="form-check form-switch form-switch-md">
+                    <label for="es-id-user-sign-first" class="form-check-label" th:text="#{fastSign.signBeforeSend}"></label>
+                    <input id="es-id-user-sign-first" type="checkbox" class="form-check-input" name="userSignFirst">
+                </div>
+            </div>
+            <div id="es-id-all-sign-to-complete-div-1" style="display: none">
+                <div class="form-check form-switch form-switch-md">
+                    <input id="es-id-single-steps-false-1" type="radio" class="form-check-input" name="singleStep" value="false" checked/>
+                    <label for="es-id-single-steps-false-1" class="form-check-label" th:text="#{fastSign.serial}"></label>
+                </div>
+                <div class="form-check form-switch form-switch-md">
+                    <input id="es-id-single-steps-true-1" type="radio" class="form-check-input" name="singleStep" value="true"/>
+                    <label for="es-id-single-steps-true-1" class="form-check-label" th:text="#{fastSign.parallel}"></label>
+                </div>
+                <div class="form-check form-switch form-switch-md">
+                    <input id="es-id-wiz-all-sign-to-complete-1" type="checkbox" class="form-check-input" name="allSignToComplete"/>
+                    <label for="es-id-wiz-all-sign-to-complete-1" class="form-check-label" th:text="#{fastSign.allMustSign}"></label>
+                </div>
             </div>
         </div>
-        <div class="w-100">
-            <div>
-                <div class="form-group mb-3">
-                    <label class="form-label" for="recipientsEmails-1">Choisir les participants *</label>
-                    <select class="select-users" data-es-check-cert="true" name="recipientsEmails" id="recipientsEmails-1" multiple="multiple" required="required">
-                        <option data-placeholder="true"></option>
-                    </select>
-                    <div id="tempUsers-recipientsEmails-1"></div>
-                </div>
-                <div id="all-sign-to-complete-div-1" style="display: none">
-                    <div class="form-check form-switch form-switch-md">
-                        <input type="radio" class="form-check-input" name="singleStep" value="false" id="single-steps-false-1" checked/>
-                        <label  class="form-check-label" for="single-steps-false-1">Les participants signent en série (une étape par participant)</label>
-                    </div>
-                    <div class="form-check form-switch form-switch-md">
-                        <input type="radio" class="form-check-input" name="singleStep" value="true" id="single-steps-true-1"/>
-                        <label  class="form-check-label" for="single-steps-true-1">Les participants peuvent signer en parallèle (une seule étape)</label>
-                    </div>
-                    <div class="form-check form-switch form-switch-md">
-                        <input type="checkbox" class="form-check-input" name="allSignToComplete" id="all-sign-to-complete-1"/>
-                        <label class="form-check-label" for="all-sign-to-complete-1">Tous les participants doivent signer pour valider l'étape</label>
-                    </div>
-                </div>
-                <script>
-                    var singleStepRadios = document.querySelectorAll('input[name="singleStep"]');
-                    var allSignToCompleteCheckbox = document.getElementById('all-sign-to-complete-1');
-                    function updateAllSignToComplete() {
-                        const isSingleStepTrue = document.getElementById('single-steps-true-1').checked;
-
-                        if (!isSingleStepTrue) {
-                            allSignToCompleteCheckbox.disabled = true;
-                            allSignToCompleteCheckbox.setAttribute('disabled', 'disabled');
-                            allSignToCompleteCheckbox.checked = false;
-                        } else {
-                            allSignToCompleteCheckbox.disabled = false;
-                            allSignToCompleteCheckbox.removeAttribute('disabled');
-                        }
-                    }
-                    singleStepRadios.forEach(radio => {
-                        radio.addEventListener('change', updateAllSignToComplete);
-                    });
-                    updateAllSignToComplete();
-                </script>
+        <div id="es-id-fast-sign-step-2" class="d-none" role="group" aria-labelledby="es-id-fast-sign-progress-2">
+            <div class="form-check d-none mb-3" data-es-unzip-option-container>
+                <input id="es-id-unzip-fast-sign" class="form-check-input" type="checkbox" name="unzip" value="true" data-es-unzip-option>
+                <label for="es-id-unzip-fast-sign" class="form-check-label" th:text="#{fastSign.unzip}"></label>
             </div>
-            <div class="align-self-start">
-                <div class="d-flex flex-column gap-2 mb-2">
-                    <div class="form-group w-100">
-                        <label class="form-label" for="signType-1">Choisir un type de signature *</label>
-                        <button data-bs-target="#collapseHelpSignType" data-bs-toggle="collapse" title="Aide sur les types de signature"
-                                type="button" class="btn btn-sm btn-transparent">
-                            <span class="fi fi-rr-info text-info"></span>
-                        </button>
-                        <div class="collapse" id="collapseHelpSignType">
-                            <div class="alert alert-info mb-1">
-                                <small>
-                                    <ul>
-                                        <li><b>Signature :</b> La signature modifie le document en ajoutant une image et/ou en verrouillant le document, en fonction du niveau choisi.</li>
-                                        <li><b>Visa :</b> Le visa est une version simplifiée de la signature simple, l’utilisateur ne peut pas modifier le visuel de son visa. Le visa ne permet pas la signature avancée, mais il est possible de vérrouiller le document via le certificat cachet si votre plateforme en possède un.</li>
-                                        <li><b>Vérification :</b> La vérification permet juste de valider un document sans l’altérer</li>
-                                    </ul>
-                                    <ul>
-                                        <li>
-                                            <b><i class="fi fi-rr-attribution-pen"></i> Signature simple :</b> adaptée aux documents internes ou aux échanges ne présentant pas de risque particulier, lorsqu’il n’existe pas d’obligation légale imposant un niveau supérieur. (apposition d’une image + traces)
-                                        </li>
-                                        <li>
-                                            <b><i class="fi fi-rr-attribution-pen"></i>
-                                                <i class="fi fi-rr-seal"></i> Signature avancée :</b> recommandée pour les documents nécessitant de pouvoir identifier le signataire et disposer d’un élément de preuve supplémentaire, par exemple pour des contrats ou des engagements comportant un risque juridique modéré. (nécessite un certificat électronique)
-                                        </li>
-                                        <li>
-                                            <b><i class="fi fi-rr-attribution-pen"></i>
-                                                <i class="fi fi-rr-badge-check"></i> Signature qualifiée :</b> à privilégier pour les actes à portée européenne ou pour les situations à fort enjeu (importance juridique ou financière), car elle bénéficie d’une reconnaissance mutuelle dans l’Union européenne et d’une présomption de fiabilité équivalente à une signature manuscrite. (nécessite un certificat eIDas)
-                                        </li>
-                                    </ul>
-                                </small>
-                            </div>
-                        </div>
-                        <select class="form-select" name="signType" id="signType-1" onchange="toggleSignLevel()">
-                            <th:block th:each="signType : ${signTypes}">
-                                <option th:value="${signType}"
-                                        th:text="#{'signbook.signtype.' + ${signType}}"></option>
+            <th:block th:replace="~{fragments/signatures/sign-type-help :: choices('es-id-fast-sign-type', null, null)}"></th:block>
+            <div id="es-id-wiz-sign-levels" class="form-group mb-3" th:title="#{fastSign.certificateHelp}">
+                <div class="d-flex align-items-center flex-wrap">
+                    <label for="es-id-wiz-sign-levels" class="form-label mb-0" th:text="#{fastSign.levels}"></label>
+                    <th:block th:replace="~{fragments/signatures/sign-type-help :: levels('collapseHelpSignLevelFast')}"></th:block>
+                </div>
+                <div class="d-flex flex-column flex-sm-row gap-3">
+                    <div class="w-100 position-relative es-sign-level-field">
+                        <label for="es-id-wiz-min-sign-level-1" th:text="#{fastSign.minimumLevel}" class="small"></label>
+                        <select id="es-id-wiz-min-sign-level-1" class="es-slim-select-simple es-sign-level-select" name="minSignLevel" data-es-max-level-id="es-id-wiz-max-sign-level-1">
+                            <th:block th:each="signLevel : ${signLevels}">
+                                <option th:replace="~{fragments/signatures/sign-level :: option(${signLevel}, false)}"></option>
                             </th:block>
                         </select>
                     </div>
-                    <div class="form-group w-10" id="minSignLevel" title="Avancée et qualifiée nécessitent un certificat">
-                        <label class="form-label">Niveaux de signature autorisés :</label>
-                        <div class="d-flex gap-5">
-                            <div>
-                                <small>Niveau minimum</small>
-                                <select class="form-select" name="minSignLevel" id="minSignLevel-1">
-                                    <th:block th:each="signLevel : ${signLevels}">
-                                        <option th:value="${signLevel}" th:text="#{'signlevel.' + ${signLevel}}"></option>
-                                    </th:block>
-                                </select>
-                            </div>
-                            <div>
-                                <small>Niveau maximum</small>
-                                <select class="form-select" name="maxSignLevel" id="maxSignLevel-1">
-                                    <th:block th:each="signLevel : ${signLevels}">
-                                        <option th:value="${signLevel}" th:text="#{'signlevel.' + ${signLevel}}" th:selected="${signLevel == T(org.esupportail.esupsignature.entity.enums.SignLevel).qualified}"></option>
-                                    </th:block>
-                                </select>
-                            </div>
-                        </div>
+                    <div class="w-100 position-relative es-sign-level-field">
+                        <label for="es-id-wiz-max-sign-level-1" th:text="#{fastSign.maximumLevel}" class="small"></label>
+                        <select id="es-id-wiz-max-sign-level-1" class="es-slim-select-simple es-sign-level-select" name="maxSignLevel">
+                            <th:block th:each="signLevel : ${signLevels}">
+                                <option th:replace="~{fragments/signatures/sign-level :: option(${signLevel}, ${signLevel.toString() == 'qualified'})}"></option>
+                            </th:block>
+                        </select>
                     </div>
-                    <div th:if="${#authorization.expression('hasRole(''ROLE_SEAL'')')}" class="form-check form-switch form-switch-md mt-5" id="seal-options" style="display: none;">
-                        <label class="form-check-label">
-                            Utiliser le cachet de l’établissement pour verrouiller le visa
-                        </label>
-                        <input type="checkbox" class="form-check-input" id="sealVisa-1"/>
-                    </div>
-                </div>
-                <div class="form-check form-switch form-switch-md " id="sign-options">
-                    <label class="form-check-label">
-                        Les signataires peuvent apposer plusieurs signatures
-                    </label>
-                    <input type="checkbox" class="form-check-input" id="multiSign" checked/>
-                </div>
-                <div class="form-check form-switch form-switch-md mb-3">
-                    <label class="form-check-label">
-                        Si signature unique, autoriser les annotations (coches, croix...)
-                    </label>
-                    <input type="checkbox" class="form-check-input" checked id="singleSignWithAnnotation" disabled/>
                 </div>
             </div>
+            <div id="es-id-wiz-seal-options" th:if="${#authorization.expression('hasRole(''ROLE_SEAL'')')}" class="form-check form-switch form-switch-md" style="display: none;">
+                <label for="es-id-wiz-seal-visa-1" class="form-check-label" th:text="#{fastSign.useSeal}"></label>
+                <input id="es-id-wiz-seal-visa-1" type="checkbox" class="form-check-input"/>
+            </div>
+            <div id="es-id-sign-options" class="form-check form-switch form-switch-md ">
+                <label for="es-id-wiz-multi-sign-1" class="form-check-label" th:text="#{fastSign.multiple}"></label>
+                <input id="es-id-wiz-multi-sign-1" type="checkbox" class="form-check-input" data-es-annotation-id="es-id-wiz-single-sign-with-annotation-1" checked/>
+            </div>
+            <div class="form-check form-switch form-switch-md mb-3">
+                <label for="es-id-wiz-single-sign-with-annotation-1" class="form-check-label" th:text="#{fastSign.annotations}"></label>
+                <input id="es-id-wiz-single-sign-with-annotation-1" type="checkbox" class="form-check-input" checked disabled/>
+            </div>
+            <div class="form-group mb-3">
+                <label for="es-id-recipients-cc-emails" class="form-label" th:text="#{fastSign.viewers}"></label>
+                <select id="es-id-recipients-cc-emails" class="select-users" data-es-check-cert="true" name="recipientsCCEmails" data-es-check-external="false" multiple="multiple">
+                    <option data-placeholder="true"></option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="es-id-wiz-comment-1" class="form-label" th:text="#{fastSign.comment}"></label>
+                <textarea id="es-id-wiz-comment-1" th:placeholder="#{fastSign.commentPlaceholder}" class="form-control" name="comment"></textarea>
+            </div>
+            <div th:replace="~{user/wizard/includes/expiration :: expiration('es-id-fast')}"></div>
         </div>
-        <div class="form-group mb-3">
-            <label class="form-label" for="recipientsCCEmails">Choisir les observateurs en copie (facultatif)</label>
-            <select class="select-users" data-es-check-cert="true" name="recipientsCCEmails" id="recipientsCCEmails" multiple="multiple">
-                <option data-placeholder="true"></option>
-            </select>
-        </div>
-        <div class="form-group">
-            <label class="form-label" for="comment" >Commentaire (facultatif)</label>
-            <textarea id="comment" placeholder="Vous pouvez saisir un commentaire ici. Celui-ci sera visible par tous les participants."  onfocus="this.placeholder = ''" class="form-control" name="comment"></textarea>
-        </div>
-        <button type="submit" id="update-fast-sign-submit" class="btn btn-success d-none"></button>
+        <button id="es-id-update-fast-sign-submit" type="submit" class="btn btn-success d-none"></button>
     </form>
 </div>
 <div class="modal-footer">
-    <button id="fast-form-close" type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
-    <button type="button" id="send-draft-button" class="btn btn-success">
-        <div class="send-form-spinner spinner-border d-none" style="width: 1rem; height: 1rem;">
+    <button id="es-id-fast-form-close" type="button" class="btn btn-secondary" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
+    <button id="es-id-fast-sign-previous" type="button" class="btn btn-outline-secondary d-none" th:text="#{common.navigation.previous}"></button>
+    <button id="es-id-fast-sign-next" type="button" class="btn btn-success" th:text="#{common.navigation.next}"></button>
+    <button id="es-id-send-draft-button" type="button" class="btn btn-success d-none">
+        <div class="send-form-spinner es-spinner es-spinner-sm d-none" aria-hidden="true">
         </div>
-        <i class="fi fi-rr-disk"></i> Placer des champs signature ou annoter
+        <i class="fi fi-rr-disk"></i> <span th:text="#{fastSign.placeFields}"></span>
     </button>
-    <button type="button" id="send-pending-button" class="btn btn-success">
-        <div class="send-form-spinner spinner-border d-none" style="width: 1rem; height: 1rem;">
+    <button id="es-id-send-pending-button" type="button" class="btn btn-success d-none">
+        <div class="send-form-spinner es-spinner es-spinner-sm d-none" aria-hidden="true">
         </div>
-        <i class="fi fi-rr-paper-plane"></i> Envoyer immédiatement la demande
+        <i class="fi fi-rr-paper-plane"></i> <span th:text="#{fastSign.sendNow}"></span>
     </button>
+    <p th:replace="~{fragments/widgets/file-preview :: processingStatus('es-wiz-fast-sign-processing-status')}"></p>
 </div>
 </html>

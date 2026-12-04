@@ -20,10 +20,7 @@ import java.util.stream.Collectors;
 @Service
 public class SpelGroupService implements GroupService {
 
-    private static final Logger logger = LoggerFactory.getLogger(SpelGroupService.class);
-
     private final Map<String, String> groups4eppnSpel = new HashMap<>();
-
     private final GlobalProperties globalProperties;
     private final WebSecurityProperties webSecurityProperties;
     private final ConfigRepository configRepository;
@@ -35,7 +32,7 @@ public class SpelGroupService implements GroupService {
     }
 
     @Transactional
-    public void initGroupMappingSpel() {
+    public synchronized void initGroupMappingSpel() {
         groups4eppnSpel.clear();
         Optional.ofNullable(webSecurityProperties.getGroupMappingSpel())
                 .ifPresent(groups4eppnSpel::putAll);
@@ -45,6 +42,10 @@ public class SpelGroupService implements GroupService {
                     .map(Config::getGroupMappingSpel)
                     .ifPresent(groups4eppnSpel::putAll);
         }
+    }
+
+    public synchronized Map<String, String> getGroups4eppnSpel() {
+        return new HashMap<>(groups4eppnSpel);
     }
 
     @Override

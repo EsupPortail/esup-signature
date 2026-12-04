@@ -5,7 +5,7 @@ import jakarta.servlet.http.HttpServletRequest;
 public class SkippingUrlFilter {
 
     private static final String[] SKIP_URLS = {
-            "/webjars",
+            "/vendor",
             "/css/",
             "/js/",
             "/images/",

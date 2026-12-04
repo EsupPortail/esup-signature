@@ -3,25 +3,27 @@ package org.esupportail.esupsignature.dto.mapper;
 import org.esupportail.esupsignature.dto.page.admin.AdminFormDetailViewDto;
 import org.esupportail.esupsignature.dto.page.admin.AdminFormListViewDto;
 import org.esupportail.esupsignature.dto.page.user.signrequest.SignRequestParamsFrontDto;
-import org.esupportail.esupsignature.entity.Document;
-import org.esupportail.esupsignature.entity.Field;
-import org.esupportail.esupsignature.entity.Form;
-import org.esupportail.esupsignature.entity.SignRequestParams;
-import org.esupportail.esupsignature.entity.Tag;
-import org.esupportail.esupsignature.entity.User;
-import org.esupportail.esupsignature.entity.Workflow;
-import org.esupportail.esupsignature.entity.WorkflowStep;
+import org.esupportail.esupsignature.entity.*;
 import org.esupportail.esupsignature.service.interfaces.prefill.PreFill;
 import org.springframework.stereotype.Component;
 
 import java.util.Comparator;
 import java.util.List;
+import org.esupportail.esupsignature.dto.ui.global.WorkflowStepUserDto;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.esupportail.esupsignature.service.TagService;
+
 @Component
 public class UiAdminFormMapper {
+
+    private final TagService tagService;
+
+    public UiAdminFormMapper(TagService tagService) {
+        this.tagService = tagService;
+    }
 
     public AdminFormListViewDto toAdminFormListViewDto(String workflowRole, Boolean activeVersion, List<Long> selectedTagIds, List<AdminFormListViewDto.TagDto> allTags, List<String> roles, List<AdminFormListViewDto.WorkflowOptionDto> workflowTypes, List<AdminFormListViewDto.PreFillOptionDto> preFillTypes, List<AdminFormListViewDto.RowDto> forms) {
         AdminFormListViewDto dto = new AdminFormListViewDto();
@@ -69,16 +71,16 @@ public class UiAdminFormMapper {
     public AdminFormListViewDto.TagDto toAdminFormTagDto(Tag tag) {
         AdminFormListViewDto.TagDto dto = new AdminFormListViewDto.TagDto();
         dto.setId(tag.getId());
-        dto.setName(tag.getName());
-        dto.setColor(tag.getColor());
+        dto.setName(tagService.getDisplayName(tag));
+        dto.setColor(tag.getDisplayColor());
         return dto;
     }
 
-    public AdminFormDetailViewDto toAdminFormDetailViewDto(String workflowRole, Form form, List<String> roles, List<AdminFormDetailViewDto.WorkflowOptionDto> workflowTypes, List<AdminFormDetailViewDto.PreFillOptionDto> preFillTypes, List<AdminFormDetailViewDto.TagDto> allTags, List<Long> selectedTagIds, Map<String, List<String>> preFillTypeOptions, List<SignRequestParamsFrontDto> spots, Map<Integer, Long> srpMap, Integer defaultSignImageNumber) {
+    public AdminFormDetailViewDto toAdminFormDetailViewDto(String workflowRole, Form form, List<String> roles, List<AdminFormDetailViewDto.WorkflowOptionDto> workflowTypes, List<AdminFormDetailViewDto.PreFillOptionDto> preFillTypes, List<AdminFormDetailViewDto.TagDto> allTags, List<Long> selectedTagIds, Map<String, List<String>> preFillTypeOptions, List<SignRequestParamsFrontDto> spots, Map<Integer, Long> srpMap, Integer defaultSignImageNumber, Map<WorkflowStep, List<WorkflowStepUserDto>> usersByStep) {
         AdminFormDetailViewDto dto = new AdminFormDetailViewDto();
         dto.setWorkflowRole(workflowRole);
-        dto.setForm(toAdminFormDto(form));
-        dto.setWorkflow(form != null ? toAdminFormWorkflowSummaryDto(form.getWorkflow()) : null);
+        dto.setForm(toAdminFormDto(form, usersByStep));
+        dto.setWorkflow(form != null ? toAdminFormWorkflowSummaryDto(form.getWorkflow(), usersByStep) : null);
         dto.setRoles(roles);
         dto.setWorkflowTypes(workflowTypes);
         dto.setPreFillTypes(preFillTypes);
@@ -92,7 +94,7 @@ public class UiAdminFormMapper {
         return dto;
     }
 
-    public AdminFormDetailViewDto.FormDto toAdminFormDto(Form form) {
+    public AdminFormDetailViewDto.FormDto toAdminFormDto(Form form, Map<WorkflowStep, List<WorkflowStepUserDto>> usersByStep) {
         if (form == null) {
             return null;
         }
@@ -109,9 +111,10 @@ public class UiAdminFormMapper {
         dto.setHideButton(form.getHideButton());
         dto.setPreFillType(form.getPreFillType());
         dto.setPdfDisplay(form.getPdfDisplay());
+        dto.setRequireDocumentUpload(form.getRequireDocumentUpload());
         dto.setAction(form.getAction());
         dto.setMessage(form.getMessage());
-        dto.setWorkflow(toAdminFormWorkflowSummaryDto(form.getWorkflow()));
+        dto.setWorkflow(toAdminFormWorkflowSummaryDto(form.getWorkflow(), usersByStep));
         dto.setDocument(toAdminFormDocumentDto(form.getDocument()));
         dto.setFields(form.getFields() == null ? List.of() : form.getFields().stream().map(field -> toAdminFormFieldDto(field, form.getWorkflow())).toList());
         dto.setSignRequestParams(form.getWorkflow() == null ? List.of() : toSignRequestParamsFrontDtos(form.getSignRequestParams()));
@@ -119,7 +122,7 @@ public class UiAdminFormMapper {
         return dto;
     }
 
-    public AdminFormDetailViewDto.WorkflowSummaryDto toAdminFormWorkflowSummaryDto(Workflow workflow) {
+    public AdminFormDetailViewDto.WorkflowSummaryDto toAdminFormWorkflowSummaryDto(Workflow workflow, Map<WorkflowStep, List<WorkflowStepUserDto>> usersByStep) {
         if (workflow == null) {
             return null;
         }
@@ -127,11 +130,11 @@ public class UiAdminFormMapper {
         dto.setId(workflow.getId());
         dto.setDescription(workflow.getDescription());
         dto.setMailFrom(workflow.getMailFrom());
-        dto.setWorkflowSteps(workflow.getWorkflowSteps() == null ? List.of() : workflow.getWorkflowSteps().stream().map(this::toAdminFormWorkflowStepDto).toList());
+        dto.setWorkflowSteps(workflow.getWorkflowSteps() == null ? List.of() : workflow.getWorkflowSteps().stream().map(step -> toAdminFormWorkflowStepDto(step, WorkflowStepUserDto.forStep(step, usersByStep))).toList());
         return dto;
     }
 
-    public AdminFormDetailViewDto.WorkflowStepDto toAdminFormWorkflowStepDto(WorkflowStep workflowStep) {
+    public AdminFormDetailViewDto.WorkflowStepDto toAdminFormWorkflowStepDto(WorkflowStep workflowStep, List<WorkflowStepUserDto> users) {
         if (workflowStep == null) {
             return null;
         }
@@ -141,11 +144,11 @@ public class UiAdminFormMapper {
         dto.setAllSignToComplete(workflowStep.getAllSignToComplete());
         dto.setMultiSign(workflowStep.getMultiSign());
         dto.setName(workflowStep.getName());
-        dto.setUsers(workflowStep.getUsers() == null ? List.of() : workflowStep.getUsers().stream().map(this::toAdminFormUserDto).toList());
+        dto.setUsers(users.stream().map(this::toAdminFormUserDto).toList());
         return dto;
     }
 
-    public AdminFormDetailViewDto.UserDto toAdminFormUserDto(User user) {
+    public AdminFormDetailViewDto.UserDto toAdminFormUserDto(WorkflowStepUserDto user) {
         if (user == null) {
             return null;
         }
@@ -181,8 +184,8 @@ public class UiAdminFormMapper {
         }
         AdminFormDetailViewDto.TagDto dto = new AdminFormDetailViewDto.TagDto();
         dto.setId(tag.getId());
-        dto.setName(tag.getName());
-        dto.setColor(tag.getColor());
+        dto.setName(tagService.getDisplayName(tag));
+        dto.setColor(tag.getDisplayColor());
         return dto;
     }
 
@@ -251,6 +254,7 @@ public class UiAdminFormMapper {
                     dto.setGreen(signRequestParams.getGreen());
                     dto.setBlue(signRequestParams.getBlue());
                     dto.setFontSize(signRequestParams.getFontSize());
+                    dto.setStrokeWidth(signRequestParams.getStrokeWidth());
                     dto.setRecipientId(signRequestParams.getRecipient() != null ? signRequestParams.getRecipient().getId() : null);
                     return dto;
                 })

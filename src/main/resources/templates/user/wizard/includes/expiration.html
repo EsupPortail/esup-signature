@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<div th:fragment="expiration(prefix)" class="mb-3">
+    <label th:for="${prefix + '-expiration-mode'}" class="form-label" th:text="#{wizard.expiration.label}"></label>
+    <select th:id="${prefix + '-expiration-mode'}" class="form-select" name="expirationMode">
+        <option value="none" th:text="#{wizard.expiration.none}"></option>
+        <option value="date" th:text="#{wizard.expiration.fixed}"></option>
+        <option value="days" th:text="#{wizard.expiration.days}"></option>
+    </select>
+    <div th:id="${prefix + '-expiration-date-group'}" class="mt-2 d-none">
+        <label th:for="${prefix + '-expiration-date'}" class="form-label" th:text="#{signbook.expiration.date}"></label>
+        <input th:id="${prefix + '-expiration-date'}" type="datetime-local" name="expireDate" class="form-control" disabled/>
+    </div>
+    <div th:id="${prefix + '-expiration-days-group'}" class="mt-2 d-none">
+        <label th:for="${prefix + '-expiration-days'}" class="form-label" th:text="#{wizard.expiration.days}"></label>
+        <input th:id="${prefix + '-expiration-days'}" type="number" name="nbDaysBeforeExpire" min="-1" step="1" class="form-control"
+               th:aria-describedby="${prefix + '-expiration-days-help'}" disabled/>
+        <div th:id="${prefix + '-expiration-days-help'}" class="form-text" th:text="#{wizard.expiration.daysHelp}"></div>
+    </div>
+</div>
+</html>

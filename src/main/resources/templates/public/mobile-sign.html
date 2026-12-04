@@ -1,364 +1,102 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/head-lite :: head}"></head>
-<script th:src="@{/webjars/signature_pad/dist/signature_pad.umd.js}"></script>
-<script th:src="@{/webjars/jquery/dist/jquery.min.js}"></script>
-<style>
-    .mobile-sign-shell {
-        max-width: 960px;
-    }
-
-    #signPad.mobile-sign-pad {
-        margin: 0 auto 1rem;
-    }
-
-    #signPad.mobile-sign-pad .signature-pad-background {
-        text-align: center;
-        padding: 1rem;
-    }
-
-    #signPad.mobile-sign-pad #canvas {
-        touch-action: none;
-    }
-
-    @media (max-width: 576px) {
-        #signPad.mobile-sign-pad .signature-pad-background {
-            font-size: 32px;
-        }
-    }
-</style>
-<body>
-<header th:replace="~{fragments/nav-empty :: nav-empty}"></header>
-<main role="main">
-    <div class="es-content-full-fixed d-flex flex-column align-content-center gap-1 gap-xxl-3">
-        <div class="mobile-sign-shell mx-auto p-2 w-100">
-            <div class="alert alert-light es-status-card es-status-card--primary mb-2" th:if="${!expired && !used}">
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-public}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+<link rel="stylesheet" th:href="'/css/mobile-sign.css?version=' + ${versionApp}">
+</head>
+<body class="es-public-page">
+<main layout:fragment="page-main" id="es-id-mobile-sign-page" role="main" th:data-token="${token}" th:data-expires-at-epoch-millis="${expiresAtEpochMillis}">
+    <th:block layout:replace="~{fragments/layout/content :: document(contentClasses='es-layout-header-only flex-column align-content-center gap-1 gap-xxl-3')}">
+<div layout:fragment="content">
+        <div class="es-mobile-sign-shell mx-auto p-1 w-100">
+            <div id="es-id-alert-mobile-sign-link-validity" class="alert alert-light es-status-card es-status-card--primary mb-2" th:if="${!expired && !used}">
                 <div class="es-status-card__body">
-                    <h5 class="es-status-card__title mb-1">Dessiner votre signature</h5>
-                    <p class="es-status-card__description mb-0">Utilisez votre doigt ou un stylet pour dessiner votre signature, puis envoyez-la à votre ordinateur pour vérification.</p>
-                    <div id="statusContainer" class="alert alert-info text-center" role="status">
-                        <i class="fi fi-rr-clock me-1"></i>
-                        <span>Ce lien est valide pendant encore <strong id="countdown">05:00</strong>.</span>
+                    <h1 class="h4 es-status-card__title mb-2" th:text="#{mobileSign.title}"></h1>
+                    <div id="es-id-status-container" class="small text-body-secondary">
+                        <i class="fi fi-rr-clock me-1" aria-hidden="true"></i>
+                        <span><span th:text="#{mobileSign.linkRemaining}"></span> <strong id="es-id-countdown">05:00</strong></span>
                     </div>
                 </div>
             </div>
 
-            <div class="alert alert-light es-status-card es-status-card--neutral mb-2" th:if="${!expired && !used}">
+            <div id="es-id-alert-mobile-sign-capture-help" class="alert alert-light es-status-card es-status-card--neutral mb-2" th:if="${!expired && !used}">
                 <div class="es-status-card__body">
-                    <div id="signPad" class="mobile-sign-pad mb-3 border border-dark-subtle rounded bg-white">
-                        <div id="signPadTip" class="signature-pad-background">Dessinez votre signature ici</div>
-                        <canvas id="canvas"></canvas>
-                    </div>
-
-                    <div class="d-flex flex-column flex-sm-row justify-content-center gap-2">
-                        <button id="validate" type="button" class="btn btn-primary">
-                            <i class="fi fi-rr-monitor me-1"></i>Envoyer vers mon ordinateur
+                    <div id="es-id-signature-mode-controls" class="d-flex gap-2 mb-3" role="group" th:aria-label="#{mobileSign.mode.label}">
+                        <button id="es-id-draw-mode" type="button" class="btn btn-primary flex-fill" aria-pressed="true" aria-controls="es-id-draw-panel">
+                            <i class="fi fi-rr-pen-swirl me-1" aria-hidden="true"></i><span th:text="#{mobileSign.mode.draw}"></span>
                         </button>
-                        <div class="d-flex flex-column gap-2">
-                            <button id="erase" type="button" class="btn btn-outline-secondary">
-                                <i class="fi fi-rr-eraser me-1"></i>Effacer
-                            </button>
-                            <button id="finish" type="button" class="btn btn-outline-success d-none">
-                                <i class="fi fi-rr-check me-1"></i>Terminer
-                            </button>
+                        <button id="es-id-photo-mode" type="button" class="btn btn-outline-primary flex-fill" aria-pressed="false" aria-controls="es-id-signature-upload-container">
+                            <i class="fi fi-rr-camera me-1" aria-hidden="true"></i><span th:text="#{mobileSign.mode.photo}"></span>
+                        </button>
+                    </div>
+                    <div id="es-id-draw-panel">
+                        <p id="es-id-draw-help" class="small text-body-secondary mb-2" th:text="#{mobileSign.draw.help}"></p>
+                        <div id="es-id-sign-pad" class="es-mobile-sign-pad mb-3 border border-dark-subtle rounded bg-white">
+                            <div id="es-id-sign-pad-tip" class="es-signature-pad-background" th:text="#{mobileSign.draw.tip}"></div>
+                            <canvas id="es-id-canvas" th:aria-label="#{mobileSign.draw.area}" aria-describedby="es-id-draw-help"></canvas>
                         </div>
                     </div>
 
-                    <div id="messageContainer" class="alert d-none mt-3 mb-0" role="alert"></div>
+                    <div id="es-id-signature-upload-container" class="es-mobile-sign-upload d-none">
+                        <p id="es-id-signature-image-help" class="small text-body-secondary mb-2" th:text="#{mobileSign.photo.help}"></p>
+                        <div class="d-flex flex-column gap-2">
+                            <button id="es-id-take-photo" type="button" class="btn btn-outline-primary">
+                                <i class="fi fi-rr-camera me-1" aria-hidden="true"></i><span th:text="#{mobileSign.photo.take}"></span>
+                            </button>
+                            <input id="es-id-signature-camera-input" type="file" class="d-none" accept="image/*" th:aria-label="#{mobileSign.photo.take}"
+                                   capture="environment" aria-describedby="es-id-signature-image-help">
+                            <button id="es-id-choose-photo" type="button" class="btn btn-outline-secondary">
+                                <i class="fi fi-rr-picture me-1" aria-hidden="true"></i><span th:text="#{mobileSign.photo.choose}"></span>
+                            </button>
+                            <input id="es-id-signature-image-input" type="file" class="d-none" accept="image/*" th:aria-label="#{mobileSign.photo.choose}"
+                                   aria-describedby="es-id-signature-image-help">
+                        </div>
+                        <div id="es-id-signature-image-preview-container" class="d-none mt-3 border border-dark-subtle rounded overflow-hidden bg-white">
+                            <img id="es-id-signature-image-preview" class="es-mobile-sign-upload-preview" th:alt="#{mobileSign.photo.preview}">
+                        </div>
+                    </div>
+
+                    <div id="es-id-signature-actions" class="d-flex flex-column gap-2">
+                        <button id="es-id-erase" type="button" class="btn btn-outline-secondary align-self-end">
+                            <i class="fi fi-rr-eraser me-1" aria-hidden="true"></i><span id="es-id-erase-label" th:text="#{mobileSign.erase}"></span>
+                        </button>
+                        <button id="es-id-validate" type="button" class="btn btn-primary" disabled>
+                            <i class="fi fi-rr-monitor me-1" aria-hidden="true"></i><span id="es-id-send-label" th:text="#{mobileSign.send}"></span>
+                        </button>
+                    </div>
+
+                    <div id="es-id-message-container" class="alert d-none mt-3 mb-0" role="status" aria-live="polite"></div>
+                    <button id="es-id-finish" type="button" class="btn btn-outline-success w-100 mt-3 d-none">
+                        <i class="fi fi-rr-check me-1" aria-hidden="true"></i><span th:text="#{mobileSign.finish}"></span>
+                    </button>
                 </div>
             </div>
 
-            <div class="alert alert-light es-status-card es-status-card--success mb-2" th:if="${used}">
+            <div id="es-id-alert-mobile-sign-link-used" class="alert alert-light es-status-card es-status-card--success mb-2" th:if="${used}">
                 <div class="es-status-card__icon">
                     <i class="fi fi-rr-check-circle"></i>
                 </div>
                 <div class="es-status-card__body">
-                    <h5 class="es-status-card__title mb-1">Signature déjà enregistrée</h5>
-                    <p class="es-status-card__description mb-0">Ce lien a déjà été utilisé. Vous pouvez retourner à votre espace utilisateur pour vérifier la signature enregistrée.</p>
+                    <h5 class="es-status-card__title mb-1" th:text="#{mobileSign.used.title}"></h5>
+                    <p class="es-status-card__description mb-0" th:text="#{mobileSign.used.description}"></p>
                 </div>
             </div>
 
-            <div class="alert alert-light es-status-card es-status-card--warning mb-2" th:if="${expired && !used}">
+            <div id="es-id-alert-mobile-sign-link-expired" class="alert alert-light es-status-card es-status-card--warning mb-2" th:if="${expired && !used}">
                 <div class="es-status-card__icon">
                     <i class="fi fi-rr-clock"></i>
                 </div>
                 <div class="es-status-card__body">
-                    <h5 class="es-status-card__title mb-1">Lien expiré</h5>
-                    <p class="es-status-card__description mb-0">Le lien pour dessiner votre signature a expiré. Veuillez générer un nouveau QR code depuis votre espace utilisateur.</p>
+                    <h5 class="es-status-card__title mb-1" th:text="#{mobileSign.expired.title}"></h5>
+                    <p class="es-status-card__description mb-0" th:text="#{mobileSign.expired.description}"></p>
                 </div>
             </div>
         </div>
     </div>
+</th:block>
 </main>
-
-<script type="text/javascript" th:inline="javascript">
-    //<![CDATA[
-    var token = /*[[${token}]]*/ '';
-    var expiresAtEpochMillis = /*[[${expiresAtEpochMillis}]]*/ 0;
-
-    document.addEventListener('DOMContentLoaded', function() {
-        var canvas = document.getElementById('canvas');
-        if (!canvas) {
-            return;
-        }
-
-        var signPadTip = document.getElementById('signPadTip');
-        var signPadContainer = document.getElementById('signPad');
-        var validateButton = document.getElementById('validate');
-        var eraseButton = document.getElementById('erase');
-        var finishButton = document.getElementById('finish');
-        var countdownElement = document.getElementById('countdown');
-        var messageContainer = document.getElementById('messageContainer');
-        var signaturePad = new SignaturePad(canvas, {
-            minWidth: 1,
-            maxWidth: 4
-        });
-        var cachedWidth = null;
-        var cachedData = [];
-        var tokenConsumed = false;
-
-        function showPlaceholder() {
-            if (signaturePad.isEmpty()) {
-                signPadTip.style.display = 'flex';
-            }
-        }
-
-        function hidePlaceholder() {
-            signPadTip.style.display = 'none';
-        }
-
-        function showMessage(message, type) {
-            var alertClass = type === 'success' ? 'alert-success' : (type === 'error' ? 'alert-danger' : 'alert-info');
-            messageContainer.className = 'alert mt-3 mb-0 ' + alertClass;
-            messageContainer.textContent = message;
-            messageContainer.classList.remove('d-none');
-        }
-
-        function setButtonsDisabled(disabled) {
-            validateButton.disabled = disabled;
-            eraseButton.disabled = disabled;
-            finishButton.disabled = disabled;
-        }
-
-        function showFinishButton() {
-            finishButton.classList.remove('d-none');
-        }
-
-        function finishSignatureFlow() {
-            signPadContainer.classList.add('d-none');
-            validateButton.classList.add('d-none');
-            eraseButton.classList.add('d-none');
-            finishButton.classList.add('d-none');
-            eraseButton.disabled = true;
-            finishButton.disabled = true;
-            showMessage('Signature transmise. Vous pouvez fermer l’onglet.', 'success');
-        }
-
-        function resizeCanvas() {
-            if (canvas.offsetWidth === 0 || canvas.offsetWidth === cachedWidth) {
-                return;
-            }
-
-            cachedData = signaturePad.toData();
-            cachedWidth = canvas.offsetWidth;
-            var ratio = Math.max(window.devicePixelRatio || 1, 1);
-            canvas.width = canvas.offsetWidth * ratio;
-            canvas.height = canvas.offsetHeight * ratio;
-            canvas.getContext('2d').scale(ratio, ratio);
-            signaturePad.clear();
-
-            if (Array.isArray(cachedData) && cachedData.length > 0) {
-                signaturePad.fromData(cachedData);
-                hidePlaceholder();
-            } else {
-                showPlaceholder();
-            }
-        }
-
-        function notifyParentContexts() {
-            try {
-                window.localStorage.setItem('esup-mobile-sign-saved', String(Date.now()));
-            } catch (e) {
-                console.debug('Unable to notify localStorage listeners', e);
-            }
-
-            if (window.opener && !window.opener.closed) {
-                try {
-                    window.opener.postMessage({type: 'esup-mobile-sign-saved'}, window.location.origin);
-                } catch (e) {
-                    console.debug('Unable to notify opener with postMessage', e);
-                }
-                try {
-                    window.opener.location.reload();
-                } catch (e) {
-                    console.debug('Unable to reload opener directly', e);
-                }
-            }
-        }
-
-        function tryCloseWindow() {
-            window.close();
-            window.setTimeout(function() {
-                if (!window.closed) {
-                    showMessage('Signature enregistrée. Vous pouvez fermer cette fenêtre et revenir à votre espace utilisateur.', 'success');
-                }
-            }, 800);
-        }
-
-        function updateCountdownDisplay() {
-            if (!countdownElement || !expiresAtEpochMillis) {
-                return;
-            }
-
-            var remainingMs = Math.max(expiresAtEpochMillis - Date.now(), 0);
-            var remainingSeconds = Math.floor(remainingMs / 1000);
-            var minutes = Math.floor(remainingSeconds / 60);
-            var seconds = remainingSeconds % 60;
-            countdownElement.textContent = String(minutes).padStart(2, '0') + ':' + String(seconds).padStart(2, '0');
-
-            if (remainingMs === 0 && !tokenConsumed) {
-                window.location.reload();
-            }
-        }
-
-        function refreshStatus() {
-            $.ajax({
-                url: '/public/mobile-sign/' + encodeURIComponent(token) + '/status',
-                type: 'GET',
-                success: function(response) {
-                    if (response.expiresAtEpochMillis) {
-                        expiresAtEpochMillis = response.expiresAtEpochMillis;
-                        updateCountdownDisplay();
-                    }
-                    if (response.used) {
-                        tokenConsumed = true;
-                        setButtonsDisabled(true);
-                        showMessage('Signature déjà enregistrée.', 'success');
-                        tryCloseWindow();
-                        return;
-                    }
-                    if (!response.valid) {
-                        window.location.reload();
-                    }
-                }
-            });
-        }
-
-        function ensureSignatureDrawn() {
-            if (signaturePad.isEmpty()) {
-                showMessage('Veuillez dessiner votre signature avant de continuer.', 'error');
-                return false;
-            }
-            return true;
-        }
-
-        function submitSignature(url, pendingMessage, successType, onSuccess) {
-            if (!ensureSignatureDrawn()) {
-                return;
-            }
-
-            setButtonsDisabled(true);
-            showMessage(pendingMessage, 'info');
-
-            $.ajax({
-                url: url,
-                type: 'POST',
-                data: {
-                    signImageBase64: signaturePad.toDataURL('image/png')
-                },
-                success: function(response) {
-                    if (response.success) {
-                        if (typeof onSuccess === 'function') {
-                            onSuccess(response);
-                        }
-                        showMessage(response.message, successType);
-                        return;
-                    }
-
-                    setButtonsDisabled(false);
-                    showMessage(response.message || 'Erreur lors de l\'enregistrement.', 'error');
-                },
-                error: function(xhr) {
-                    setButtonsDisabled(false);
-                    var errorMsg = 'Erreur lors de l\'enregistrement.';
-                    if (xhr.responseJSON && xhr.responseJSON.message) {
-                        errorMsg = xhr.responseJSON.message;
-                    }
-                    showMessage(errorMsg, 'error');
-                }
-            });
-        }
-
-        canvas.addEventListener('pointerdown', function() {
-            hidePlaceholder();
-        });
-        canvas.addEventListener('pointerup', function() {
-            cachedData = signaturePad.toData();
-            if (signaturePad.isEmpty()) {
-                showPlaceholder();
-            }
-        });
-        canvas.addEventListener('pointerleave', function() {
-            cachedData = signaturePad.toData();
-        });
-        canvas.addEventListener('pointercancel', function() {
-            cachedData = signaturePad.toData();
-        });
-
-        eraseButton.addEventListener('click', function() {
-            signaturePad.clear();
-            cachedData = [];
-            showPlaceholder();
-            messageContainer.classList.add('d-none');
-        });
-
-        validateButton.addEventListener('click', function() {
-            submitSignature(
-                '/public/mobile-sign/' + encodeURIComponent(token) + '/preview',
-                'Transmission vers votre ordinateur en cours...',
-                'success',
-                function() {
-                    setButtonsDisabled(false);
-                    showFinishButton();
-                }
-            );
-        });
-
-        finishButton.addEventListener('click', function() {
-            setButtonsDisabled(true);
-            showMessage('Confirmation en cours...', 'info');
-            $.ajax({
-                url: '/public/mobile-sign/' + encodeURIComponent(token) + '/finish',
-                type: 'POST',
-                success: function(response) {
-                    if (response.success) {
-                        finishSignatureFlow();
-                        return;
-                    }
-                    setButtonsDisabled(false);
-                    showMessage(response.message || 'Erreur lors de la confirmation.', 'error');
-                },
-                error: function(xhr) {
-                    setButtonsDisabled(false);
-                    var errorMsg = 'Erreur lors de la confirmation.';
-                    if (xhr.responseJSON && xhr.responseJSON.message) {
-                        errorMsg = xhr.responseJSON.message;
-                    }
-                    showMessage(errorMsg, 'error');
-                }
-            });
-        });
-
-        window.addEventListener('resize', resizeCanvas);
-        resizeCanvas();
-        updateCountdownDisplay();
-        window.setInterval(updateCountdownDisplay, 1000);
-        window.setInterval(refreshStatus, 30000);
-        refreshStatus();
-    });
-    //]]>
-</script>
-
-<footer th:replace="~{fragments/footer-light :: footer}"></footer>
+<th:block layout:fragment="page-scripts">
+<script th:src="@{/vendor/signature_pad/dist/signature_pad.umd.js(version=${versionApp})}"></script>
+<script th:src="'/js/mobile-sign.js?version=' + ${versionApp}"></script>
+</th:block>
 </body>
 </html>

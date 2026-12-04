@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div id="es-settings-operation-result" th:fragment="result" data-settings-result
+     th:data-settings-success="${settingsSuccess}"
+     th:data-settings-custom="${settingsMessage != null && settingsMessage.type == 'custom'}"
+     th:data-settings-summary="${#messages.msg(settingsMessageKey)}" th:data-settings-access-token="${settingsAccessToken}"
+     class="text-body-secondary small" role="status">
+    <span th:if="${settingsMessage == null || (settingsMessage.type != 'error' && settingsMessage.type != 'custom')}" th:text="${#messages.msg(settingsMessageKey)}"></span>
+    <span th:if="${settingsMessage != null && settingsMessage.type == 'error'}" th:text="${settingsMessage.text}"></span>
+    <th:block th:if="${settingsMessage != null && settingsMessage.type == 'custom'}">
+        <span th:each="line : ${#strings.arraySplit(settingsMessage.text, '&#10;')}" class="d-block text-break" th:text="${line}"></span>
+    </th:block>
+</div>
+</body>
+</html>

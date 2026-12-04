@@ -1,0 +1,12 @@
+[
+  {"name":"manual and trailing empty lines","text":"First\r\n\rSecond\n","fontSize":16,"width":160,"lines":["First","","Second",""]},
+  {"name":"word boundary","text":"alpha beta gamma","fontSize":16,"width":85,"lines":["alpha beta ","gamma"]},
+  {"name":"long word","text":"WWWW","fontSize":16,"width":33,"lines":["WW","WW"]},
+  {"name":"just below threshold","text":"ii","fontSize":16,"width":9.1039,"lines":["i","i"]},
+  {"name":"exact threshold","text":"ii","fontSize":16,"width":9.104,"lines":["ii"]},
+  {"name":"just above threshold","text":"ii","fontSize":16,"width":9.1041,"lines":["ii"]},
+  {"name":"spaces preserved","text":"a  b ","fontSize":16,"width":160,"lines":["a  b "]},
+  {"name":"tab preserved","text":"a\tb","fontSize":16,"width":160,"lines":["a\tb"]},
+  {"name":"accents and nonbreaking space","text":"Été à Noël !","fontSize":16,"width":160,"lines":["Été à Noël !"]},
+  {"name":"empty","text":"","fontSize":16,"width":160,"lines":[""]}
+]

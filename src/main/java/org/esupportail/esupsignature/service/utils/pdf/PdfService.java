@@ -1,5 +1,7 @@
 package org.esupportail.esupsignature.service.utils.pdf;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.zxing.BarcodeFormat;
 import com.google.zxing.MultiFormatWriter;
 import com.google.zxing.WriterException;
@@ -7,13 +9,16 @@ import com.google.zxing.client.j2se.MatrixToImageWriter;
 import com.google.zxing.common.BitMatrix;
 import eu.europa.esig.dss.model.InMemoryDocument;
 import eu.europa.esig.dss.pades.SignatureFieldParameters;
+import eu.europa.esig.dss.pades.exception.InvalidPasswordException;
 import eu.europa.esig.dss.pades.exception.ProtectedDocumentException;
 import eu.europa.esig.dss.pdf.PdfPermissionsChecker;
 import eu.europa.esig.dss.pdf.pdfbox.PdfBoxDocumentReader;
 import eu.europa.esig.dss.validation.reports.Reports;
 import org.apache.commons.io.IOUtils;
+import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.SystemUtils;
+import org.apache.batik.parser.AWTPathProducer;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.cos.COSArray;
 import org.apache.pdfbox.cos.COSBase;
@@ -25,11 +30,14 @@ import org.apache.pdfbox.pdmodel.common.PDMetadata;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDFont;
 import org.apache.pdfbox.pdmodel.font.PDType0Font;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.apache.pdfbox.pdmodel.graphics.PDXObject;
 import org.apache.pdfbox.pdmodel.graphics.color.PDColor;
 import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceRGB;
 import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
+import org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory;
 import org.apache.pdfbox.pdmodel.graphics.optionalcontent.PDOptionalContentGroup;
 import org.apache.pdfbox.pdmodel.graphics.optionalcontent.PDOptionalContentProperties;
 import org.apache.pdfbox.pdmodel.interactive.action.PDActionURI;
@@ -51,18 +59,22 @@ import org.apache.xmpbox.type.Attribute;
 import org.apache.xmpbox.type.BadFieldValueException;
 import org.apache.xmpbox.xml.DomXmpParser;
 import org.apache.xmpbox.xml.XmpSerializer;
+import org.esupportail.esupsignature.service.validation.DssSignatureValidationService;
 import org.esupportail.esupsignature.config.GlobalProperties;
 import org.esupportail.esupsignature.config.pdf.PdfConfig;
+import org.esupportail.esupsignature.dto.validation.SimpleSignatureIdentity;
+import org.esupportail.esupsignature.dto.validation.SimpleSignatureProof;
+import org.esupportail.esupsignature.dss.model.DssMultipartFile;
 import org.esupportail.esupsignature.entity.*;
 import org.esupportail.esupsignature.entity.enums.FieldType;
 import org.esupportail.esupsignature.entity.enums.SignType;
 import org.esupportail.esupsignature.exception.EsupSignatureRuntimeException;
 import org.esupportail.esupsignature.service.LogService;
 import org.esupportail.esupsignature.service.utils.file.FileService;
-import org.esupportail.esupsignature.service.utils.sign.ValidationService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
@@ -70,24 +82,35 @@ import org.verapdf.gf.foundry.VeraGreenfieldFoundryProvider;
 import org.verapdf.pdfa.Foundries;
 import org.verapdf.pdfa.PDFAParser;
 import org.verapdf.pdfa.PDFAValidator;
+import org.verapdf.pdfa.flavours.PDFAFlavour;
 import org.verapdf.pdfa.results.TestAssertion;
 import org.verapdf.pdfa.results.ValidationResult;
 
 import javax.imageio.ImageIO;
 import javax.xml.transform.TransformerException;
+import javax.xml.parsers.DocumentBuilderFactory;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
 import java.awt.*;
+import java.awt.geom.Point2D;
+import java.awt.geom.AffineTransform;
+import java.awt.geom.Area;
+import java.awt.geom.PathIterator;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.StringReader;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.text.DateFormat;
+import java.text.MessageFormat;
 import java.text.SimpleDateFormat;
 import java.util.*;
 import java.util.List;
+import java.util.stream.Collectors;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -106,14 +129,28 @@ public class PdfService {
 
     private static final Logger logger = LoggerFactory.getLogger(PdfService.class);
     private static final float SIGNATURE_PAGE_MARGIN = 2f;
+    private static final COSName LEGACY_ESUP_SIGNATURE_PROOFS = COSName.getPDFName("ESUPSignatureProofs");
+    private static final COSName ESUP_SIGNATURE_PROOFS = COSName.getPDFName("ESUP_SignatureProofs");
+    private static final COSName ESUP_PROOF_VERSION = COSName.getPDFName("ProofVersion");
+    private static final COSName ESUP_PROOF_ID = COSName.getPDFName("ProofId");
+    private static final COSName ESUP_ISSUER = COSName.getPDFName("Issuer");
+    private static final COSName ESUP_DIGEST_ALGORITHM = COSName.getPDFName("DigestAlgorithm");
+    private static final COSName ESUP_DIGEST_SCOPE = COSName.getPDFName("DigestScope");
+    private static final COSName ESUP_REVISION_LENGTH = COSName.getPDFName("RevisionLength");
+    private static final COSName ESUP_DOCUMENT_DIGEST = COSName.getPDFName("DocumentDigest");
+    private static final COSName ESUP_CREATED_AT = COSName.getPDFName("CreatedAt");
+    private static final byte[] PDF_END_MARKER = "%%EOF".getBytes(StandardCharsets.US_ASCII);
+    private static final int MAX_PREVIOUS_REVISIONS_TO_SCAN = 128;
+    private static final ObjectMapper SIMPLE_SIGNATURE_METADATA_MAPPER = new ObjectMapper();
+    private static final Map<Integer, Shape> VECTOR_ANNOTATION_PATHS = loadVectorAnnotationPaths();
 
     private final PdfConfig pdfConfig;
     private final FileService fileService;
     private final GlobalProperties globalProperties;
     private final LogService logService;
-    private final ValidationService validationService;
+    private final DssSignatureValidationService validationService;
 
-    public PdfService(PdfConfig pdfConfig, FileService fileService, GlobalProperties globalProperties, LogService logService, ValidationService validationService) {
+    public PdfService(PdfConfig pdfConfig, FileService fileService, GlobalProperties globalProperties, LogService logService, DssSignatureValidationService validationService) {
         this.pdfConfig = pdfConfig;
         this.fileService = fileService;
         this.globalProperties = globalProperties;
@@ -136,20 +173,43 @@ public class PdfService {
      */
 
     public byte[] stampImage(byte[] inputStream, SignRequest signRequest, SignRequestParams signRequestParams, int j, User user, Date date, Boolean otp, Boolean endingWithCert, String ocgName) {
+        return stampImages(inputStream, signRequest, Collections.singletonList(signRequestParams), j, user, date,
+                otp, endingWithCert, ocgName, null, null, Map.of(), null, false);
+    }
+
+    public byte[] stampImageIncrementally(byte[] inputStream, SignRequest signRequest,
+                                          SignRequestParams signRequestParams, int j, User user, Date date,
+                                          Boolean otp, Boolean endingWithCert, String ocgName) {
+        return stampImages(inputStream, signRequest, Collections.singletonList(signRequestParams), j, user, date,
+                otp, endingWithCert, ocgName, null, null, Map.of(), null, true);
+    }
+
+    public byte[] stampImagesIncrementally(byte[] inputStream, SignRequest signRequest,
+                                           List<SignRequestParams> signRequestParamses, User user, Date date,
+                                           Boolean otp, String ocgName, String proofId, String issuer) {
+        return stampImages(inputStream, signRequest, signRequestParamses, 1, user, date, otp, false, ocgName,
+                proofId, issuer, Map.of(), null, true);
+    }
+
+    public byte[] stampImagesAndFillFormIncrementally(byte[] inputStream, SignRequest signRequest,
+                                                      List<SignRequestParams> signRequestParamses, User user,
+                                                      Date date, Boolean otp, String ocgName, String proofId,
+                                                      String issuer, Map<String, String> formDatas, Form form) {
+        return stampImages(inputStream, signRequest, signRequestParamses, 1, user, date, otp, false, ocgName,
+                proofId, issuer, formDatas, form, true);
+    }
+
+    private byte[] stampImages(byte[] inputStream, SignRequest signRequest,
+                               List<SignRequestParams> signRequestParamses, int j, User user, Date date,
+                               Boolean otp, Boolean endingWithCert, String ocgName, String proofId, String issuer,
+                               Map<String, String> formDatas, Form form, boolean incremental) {
         LiveWorkflowStep liveWorkflowStep = signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep();
-        if(liveWorkflowStep.getRecipients().size() == 1 && !liveWorkflowStep.getRecipients().get(0).getUser().equals(user)) {
-            signRequestParams.setSignScale(.5f);
-            signRequestParams.setAddWatermark(true);
-            signRequestParams.setAddExtra(true);
-            signRequestParams.setIsExtraText(true);
-            signRequestParams.setExtraText(liveWorkflowStep.getRecipients().get(0).getUser().getFirstname() + " " + liveWorkflowStep.getRecipients().get(0).getUser().getName() + " P.O. " + user.getFirstname() + " " + user.getName());
-        }
         SignType signType = signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getSignType();
-        PdfParameters pdfParameters;
-        try {
-            PDDocument pdDocument = Loader.loadPDF(inputStream);
+        try (PDDocument pdDocument = Loader.loadPDF(inputStream)) {
+            if (incremental && pdDocument.isEncrypted()) {
+                throw new EsupSignatureRuntimeException("La sauvegarde incrémentale d'un PDF chiffré n'est pas prise en charge");
+            }
             pdDocument.setAllSecurityToBeRemoved(true);
-            pdfParameters = getPdfParameters(pdDocument, signRequestParams.getSignPageNumber());
             PDOptionalContentGroup ocg = new PDOptionalContentGroup(ocgName);
             PDOptionalContentProperties ocProperties = pdDocument.getDocumentCatalog().getOCProperties();
             if (ocProperties == null) {
@@ -162,42 +222,430 @@ public class PdfService {
             } else {
                 ocProperties.addGroup(ocg);
             }
-            if(signRequestParams.getAllPages() != null && signRequestParams.getAllPages() && signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getMultiSign()) {
-                int i = 1;
-                for(PDPage pdPage : pdDocument.getPages()) {
-                    if(i != signRequestParams.getSignPageNumber()
-                            || signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getSignType().equals(SignType.signature)
-                            || Objects.equals(signRequestParams.getSignImageNumber(), 999997)) {
-                        stampImageToPage(signRequest, signRequestParams, user, signType, pdfParameters, pdDocument, pdPage, i, date, otp, endingWithCert, ocg);
-                    }
-                    i++;
+            Set<PDPage> updatedPages = new LinkedHashSet<>();
+            fillFormFieldsIncrementally(pdDocument, formDatas, form, ocg, updatedPages);
+            for (SignRequestParams signRequestParams : signRequestParamses) {
+                if(liveWorkflowStep.getRecipients().size() == 1 && !liveWorkflowStep.getRecipients().get(0).getUser().equals(user)) {
+                    signRequestParams.setSignScale(.5f);
+                    signRequestParams.setAddWatermark(true);
+                    signRequestParams.setAddExtra(true);
+                    signRequestParams.setIsExtraText(true);
+                    signRequestParams.setExtraText(liveWorkflowStep.getRecipients().get(0).getUser().getFirstname() + " " + liveWorkflowStep.getRecipients().get(0).getUser().getName() + " P.O. " + user.getFirstname() + " " + user.getName());
                 }
-            } else {
-                if(j > 0) {
+                PdfParameters pdfParameters = getPdfParameters(pdDocument, signRequestParams.getSignPageNumber());
+                if(signRequestParams.getAllPages() != null && signRequestParams.getAllPages() && liveWorkflowStep.allowsMultipleSignatureImages()) {
+                    int i = 1;
+                    for(PDPage pdPage : pdDocument.getPages()) {
+                        if(i != signRequestParams.getSignPageNumber()
+                                || signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getSignType().equals(SignType.signature)
+                                || Objects.equals(signRequestParams.getSignImageNumber(), 999997)) {
+                            stampImageToPage(signRequest, signRequestParams, user, signType, pdfParameters, pdDocument,
+                                    pdPage, i, date, otp, endingWithCert, ocg, proofId, issuer);
+                            updatedPages.add(pdPage);
+                        }
+                        i++;
+                    }
+                } else if(j > 0) {
                     PDPage pdPage = pdDocument.getPage(signRequestParams.getSignPageNumber() - 1);
-                    stampImageToPage(signRequest, signRequestParams, user, signType, pdfParameters, pdDocument, pdPage, signRequestParams.getSignPageNumber(), date, otp, endingWithCert, ocg);
+                    stampImageToPage(signRequest, signRequestParams, user, signType, pdfParameters, pdDocument,
+                            pdPage, signRequestParams.getSignPageNumber(), date, otp, endingWithCert, ocg,
+                            proofId, issuer);
+                    updatedPages.add(pdPage);
                 }
             }
             ByteArrayOutputStream out = new ByteArrayOutputStream();
-            pdDocument.save(out);
-            byte[] in = out.toByteArray();
-            pdDocument.close();
-            return in;
+            if (incremental) {
+                markIncrementalUpdate(pdDocument, ocProperties, updatedPages);
+                pdDocument.saveIncremental(out);
+            } else {
+                pdDocument.save(out);
+            }
+            return out.toByteArray();
         } catch (IOException e) {
             logger.error("error to add image", e);
+            throw new EsupSignatureRuntimeException("Impossible d'ajouter les éléments au PDF", e);
+        }
+    }
+
+    private void fillFormFieldsIncrementally(PDDocument document, Map<String, String> formDatas, Form form,
+                                             PDOptionalContentGroup ocg, Set<PDPage> updatedPages) throws IOException {
+        if (formDatas == null || formDatas.isEmpty()) {
+            return;
+        }
+        PDAcroForm acroForm = document.getDocumentCatalog().getAcroForm();
+        if (acroForm == null) {
+            throw new EsupSignatureRuntimeException("Le PDF ne contient pas l'AcroForm attendu");
+        }
+        PDResources resources = acroForm.getDefaultResources();
+        if (resources == null) {
+            resources = new PDResources();
+            acroForm.setDefaultResources(resources);
+        }
+        COSName fontName = COSName.getPDFName("LiberationSans");
+        if (resources.getFont(fontName) == null) {
+            PDFont font = PDType0Font.load(document,
+                    new ClassPathResource("/static/fonts/LiberationSans-Regular.ttf").getInputStream(), false);
+            resources.put(fontName, font);
+        }
+        acroForm.setDefaultAppearance("/LiberationSans 10 Tf 0 g");
+        acroForm.setNeedAppearances(false);
+        Map<String, Integer> pageNumbersByField = getPageNumberByAnnotDict(document);
+        Map<String, List<PDField>> fieldsByName = new LinkedHashMap<>();
+        for (PDField field : acroForm.getFieldTree()) {
+            if (!(field instanceof PDSignatureField)) {
+                fieldsByName.computeIfAbsent(normalizeFormFieldName(field.getPartialName()), key -> new ArrayList<>())
+                        .add(field);
+            }
+        }
+        List<PDField> updatedFields = new ArrayList<>();
+        for (Map.Entry<String, String> entry : formDatas.entrySet()) {
+            List<PDField> matchingFields = fieldsByName.get(entry.getKey());
+            if (matchingFields == null || matchingFields.isEmpty()) {
+                throw new EsupSignatureRuntimeException("Champ AcroForm introuvable : " + entry.getKey());
+            }
+            for (PDField field : matchingFields) {
+                updateFormFieldValue(field, entry.getValue());
+                updatedFields.add(field);
+                for (PDAnnotationWidget widget : field.getWidgets()) {
+                    PDPage page = resolveWidgetPage(document, field, widget, pageNumbersByField);
+                    widget.setOptionalContent(ocg);
+                    widget.setPrinted(true);
+                    widget.getCOSObject().setNeedToBeUpdated(true);
+                    if (page != null) {
+                        updatedPages.add(page);
+                    }
+                }
+            }
+        }
+        acroForm.refreshAppearances(updatedFields);
+        for (PDField field : updatedFields) {
+            markFormFieldForIncrementalUpdate(field);
+            for (PDAnnotationWidget widget : field.getWidgets()) {
+                PDAppearanceStream appearanceStream = widget.getNormalAppearanceStream();
+                if (appearanceStream != null) {
+                    appearanceStream.getCOSObject().setNeedToBeUpdated(true);
+                }
+                addFormLinkAnnotation(document, field, widget, form, ocg, updatedPages);
+            }
+        }
+        acroForm.getCOSObject().setNeedToBeUpdated(true);
+        resources.getCOSObject().setNeedToBeUpdated(true);
+        document.getDocumentCatalog().getCOSObject().setNeedToBeUpdated(true);
+    }
+
+    private String normalizeFormFieldName(String fieldName) {
+        return fieldName == null ? "" : fieldName.split("\\$|#|!")[0];
+    }
+
+    private void updateFormFieldValue(PDField field, String value) throws IOException {
+        String resolvedValue;
+        if (value == null) {
+            resolvedValue = "";
+        } else {
+            resolvedValue = value;
+        }
+        field.setReadOnly(false);
+        field.getCOSObject().removeItem(COSName.AA);
+        if (field instanceof PDCheckBox checkBox) {
+            if ("on".equals(resolvedValue)) {
+                checkBox.check();
+            } else {
+                checkBox.unCheck();
+            }
+        } else if (field instanceof PDRadioButton radioButton) {
+            radioButton.setValue(resolvedValue.isEmpty() ? "Off" : resolvedValue);
+        } else {
+            field.getCOSObject().removeItem(COSName.AP);
+            field.setValue(resolvedValue);
+        }
+        field.setReadOnly(true);
+    }
+
+    private PDPage resolveWidgetPage(PDDocument document, PDField field, PDAnnotationWidget widget,
+                                     Map<String, Integer> pageNumbersByField) {
+        PDPage page = widget.getPage();
+        if (page != null) {
+            return page;
+        }
+        Integer pageNumber = pageNumbersByField.get(field.getPartialName());
+        if (pageNumber != null && pageNumber >= 0 && pageNumber < document.getNumberOfPages()) {
+            page = document.getPage(pageNumber);
+            widget.setPage(page);
+        }
+        return page;
+    }
+
+    private void markFormFieldForIncrementalUpdate(PDField field) {
+        PDField currentField = field;
+        while (currentField != null) {
+            currentField.getCOSObject().setNeedToBeUpdated(true);
+            currentField = currentField.getParent();
+        }
+    }
+
+    private void addFormLinkAnnotation(PDDocument document, PDField field, PDAnnotationWidget widget, Form form,
+                                       PDOptionalContentGroup ocg, Set<PDPage> updatedPages) throws IOException {
+        if (form == null || !StringUtils.hasText(field.getValueAsString())) {
+            return;
+        }
+        Field configuredField = form.getFields().stream()
+                .filter(candidate -> Objects.equals(candidate.getName(), normalizeFormFieldName(field.getPartialName())))
+                .findFirst().orElse(null);
+        if (configuredField == null || !FieldType.link.equals(configuredField.getType())) {
+            return;
+        }
+        PDPage page = widget.getPage();
+        if (page == null) {
+            return;
+        }
+        PDAnnotationLink link = new PDAnnotationLink();
+        link.setRectangle(widget.getRectangle());
+        link.setPrinted(true);
+        link.setOptionalContent(ocg);
+        PDActionURI action = new PDActionURI();
+        action.setURI(field.getValueAsString());
+        link.setAction(action);
+        page.getAnnotations().add(link);
+        link.getCOSObject().setNeedToBeUpdated(true);
+        updatedPages.add(page);
+    }
+
+    private void markIncrementalUpdate(PDDocument document, PDOptionalContentProperties ocProperties,
+                                       Set<PDPage> updatedPages) {
+        document.getDocumentCatalog().getCOSObject().setNeedToBeUpdated(true);
+        ocProperties.getCOSObject().setNeedToBeUpdated(true);
+        for (PDPage page : updatedPages) {
+            COSDictionary dictionary = page.getCOSObject();
+            while (dictionary != null) {
+                dictionary.setNeedToBeUpdated(true);
+                dictionary = dictionary.getCOSDictionary(COSName.PARENT);
+            }
+        }
+    }
+
+    public byte[] appendSimpleSignatureProof(byte[] signedRevision, SimpleSignatureProof proof) {
+        try (PDDocument document = Loader.loadPDF(signedRevision)) {
+            COSDictionary catalog = document.getDocumentCatalog().getCOSObject();
+            COSArray proofs = new COSArray();
+            Set<String> proofIds = new HashSet<>();
+            copyProofDictionaries(catalog.getDictionaryObject(ESUP_SIGNATURE_PROOFS), proofs, proofIds);
+            copyProofDictionaries(catalog.getDictionaryObject(LEGACY_ESUP_SIGNATURE_PROOFS), proofs, proofIds);
+            COSDictionary proofDictionary = new COSDictionary();
+            proofDictionary.setInt(ESUP_PROOF_VERSION, proof.getProofVersion());
+            proofDictionary.setString(ESUP_PROOF_ID, proof.getProofId());
+            proofDictionary.setString(ESUP_ISSUER, proof.getIssuer());
+            proofDictionary.setString(ESUP_DIGEST_ALGORITHM, proof.getDigestAlgorithm());
+            proofDictionary.setString(ESUP_DIGEST_SCOPE, proof.getDigestScope());
+            proofDictionary.setLong(ESUP_REVISION_LENGTH, proof.getRevisionLength());
+            proofDictionary.setString(ESUP_DOCUMENT_DIGEST, proof.getDocumentDigest());
+            // PDF/A limite les entiers PDF à 32 bits ; conserver les millisecondes sans perte en texte.
+            proofDictionary.setString(ESUP_CREATED_AT, Long.toString(proof.getCreatedAt().getTime()));
+            proofs.add(proofDictionary);
+            catalog.setItem(ESUP_SIGNATURE_PROOFS, proofs);
+            catalog.removeItem(LEGACY_ESUP_SIGNATURE_PROOFS);
+            catalog.setNeedToBeUpdated(true);
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            document.saveIncremental(output);
+            return output.toByteArray();
+        } catch (IOException e) {
+            throw new EsupSignatureRuntimeException("Impossible d'ajouter la preuve de signature simple au PDF", e);
+        }
+    }
+
+    public List<SimpleSignatureProof> readSimpleSignatureProofs(byte[] pdfBytes) {
+        try (PDDocument document = Loader.loadPDF(pdfBytes)) {
+            List<SimpleSignatureProof> currentProofs = readSimpleSignatureProofs(document);
+            if (!currentProofs.isEmpty()) {
+                logger.debug("{} preuve(s) de signature simple trouvée(s) dans le catalogue PDF courant",
+                        currentProofs.size());
+                return currentProofs;
+            }
+            logger.debug("Aucune preuve de signature simple dans le catalogue PDF courant ; recherche dans les révisions incrémentales");
+        } catch (IOException e) {
+            throw new EsupSignatureRuntimeException("Impossible de lire les preuves de signature simple du PDF", e);
+        }
+        return readSimpleSignatureProofsFromPreviousRevisions(pdfBytes);
+    }
+
+    private List<SimpleSignatureProof> readSimpleSignatureProofs(PDDocument document) {
+        COSDictionary catalog = document.getDocumentCatalog().getCOSObject();
+        List<SimpleSignatureProof> result = new ArrayList<>();
+        Set<String> proofIds = new HashSet<>();
+        readSimpleSignatureProofs(catalog.getDictionaryObject(ESUP_SIGNATURE_PROOFS), result, proofIds);
+        readSimpleSignatureProofs(catalog.getDictionaryObject(LEGACY_ESUP_SIGNATURE_PROOFS), result, proofIds);
+        return result;
+    }
+
+    private void readSimpleSignatureProofs(COSBase proofBase, List<SimpleSignatureProof> result,
+                                           Set<String> proofIds) {
+        if (!(proofBase instanceof COSArray proofs)) {
+            return;
+        }
+        for (int index = 0; index < proofs.size(); index++) {
+            COSBase item = proofs.getObject(index);
+            if (!(item instanceof COSDictionary dictionary)) {
+                continue;
+            }
+            String proofId = dictionary.getString(ESUP_PROOF_ID);
+            if (proofId != null && !proofIds.add(proofId)) {
+                continue;
+            }
+            SimpleSignatureProof proof = new SimpleSignatureProof();
+            proof.setProofVersion(dictionary.getInt(ESUP_PROOF_VERSION));
+            proof.setProofId(proofId);
+            proof.setIssuer(dictionary.getString(ESUP_ISSUER));
+            proof.setDigestAlgorithm(dictionary.getString(ESUP_DIGEST_ALGORITHM));
+            proof.setDigestScope(dictionary.getString(ESUP_DIGEST_SCOPE));
+            proof.setRevisionLength(dictionary.getLong(ESUP_REVISION_LENGTH));
+            proof.setDocumentDigest(dictionary.getString(ESUP_DOCUMENT_DIGEST));
+            String createdAt = dictionary.getString(ESUP_CREATED_AT);
+            proof.setCreatedAt(new Date(createdAt != null ? Long.parseLong(createdAt) : dictionary.getLong(ESUP_CREATED_AT)));
+            result.add(proof);
+        }
+    }
+
+    private void copyProofDictionaries(COSBase proofBase, COSArray target, Set<String> proofIds) {
+        if (!(proofBase instanceof COSArray proofs)) {
+            return;
+        }
+        for (int index = 0; index < proofs.size(); index++) {
+            COSBase item = proofs.getObject(index);
+            if (!(item instanceof COSDictionary dictionary)) {
+                continue;
+            }
+            String proofId = dictionary.getString(ESUP_PROOF_ID);
+            if (proofId == null || proofIds.add(proofId)) {
+                target.add(proofs.get(index));
+            }
+        }
+    }
+
+    private List<SimpleSignatureProof> readSimpleSignatureProofsFromPreviousRevisions(byte[] pdfBytes) {
+        int searchBefore = pdfBytes.length;
+        int scannedRevisions = 0;
+        while (searchBefore > 0 && scannedRevisions < MAX_PREVIOUS_REVISIONS_TO_SCAN) {
+            int markerStart = lastIndexOf(pdfBytes, PDF_END_MARKER, searchBefore);
+            if (markerStart < 0) {
+                logger.debug("Aucun marqueur de fin PDF supplémentaire trouvé avant l'offset {}", searchBefore);
+                break;
+            }
+            int revisionLength = markerStart + PDF_END_MARKER.length;
+            while (revisionLength < pdfBytes.length && isPdfWhitespace(pdfBytes[revisionLength])) {
+                revisionLength++;
+            }
+            searchBefore = markerStart;
+            scannedRevisions++;
+            if (revisionLength >= pdfBytes.length) {
+                logger.debug("Révision PDF courante ignorée lors de la recherche historique : longueur {}",
+                        revisionLength);
+                continue;
+            }
+            try (PDDocument revision = Loader.loadPDF(Arrays.copyOf(pdfBytes, revisionLength))) {
+                List<SimpleSignatureProof> proofs = readSimpleSignatureProofs(revision);
+                if (!proofs.isEmpty()) {
+                    logger.info("{} preuve(s) de signature simple retrouvée(s) dans la révision PDF historique {} de longueur {}",
+                            proofs.size(), scannedRevisions, revisionLength);
+                    return proofs;
+                }
+                logger.debug("Aucune preuve de signature simple dans la révision PDF historique {} de longueur {}",
+                        scannedRevisions, revisionLength);
+            } catch (IOException e) {
+                logger.debug("La révision PDF historique {} de longueur {} ne peut pas être lue : {}",
+                        scannedRevisions, revisionLength, e.getMessage());
+            }
+        }
+        logger.debug("Aucune preuve de signature simple trouvée après analyse de {} révision(s) PDF historique(s)",
+                scannedRevisions);
+        return List.of();
+    }
+
+    private int lastIndexOf(byte[] source, byte[] target, int searchBefore) {
+        int start = Math.min(searchBefore - target.length, source.length - target.length);
+        for (int index = start; index >= 0; index--) {
+            boolean matches = true;
+            for (int targetIndex = 0; targetIndex < target.length; targetIndex++) {
+                if (source[index + targetIndex] != target[targetIndex]) {
+                    matches = false;
+                    break;
+                }
+            }
+            if (matches) {
+                return index;
+            }
+        }
+        return -1;
+    }
+
+    private boolean isPdfWhitespace(byte value) {
+        return value == 0 || value == 9 || value == 10 || value == 12 || value == 13 || value == 32;
+    }
+
+    public boolean containsSimpleSignatureToken(byte[] pdfBytes, String proofId) {
+        if (!StringUtils.hasText(proofId)) {
+            return false;
+        }
+        try (PDDocument document = Loader.loadPDF(pdfBytes)) {
+            String marker = "\"proof_id\": \"" + proofId + "\"";
+            for (PDPage page : document.getPages()) {
+                for (PDAnnotation annotation : page.getAnnotations()) {
+                    if (annotation.getContents() != null && annotation.getContents().contains(marker)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    public SimpleSignatureIdentity readSimpleSignatureIdentity(byte[] signedRevision, String proofId) {
+        if (!StringUtils.hasText(proofId)) {
+            return null;
+        }
+        try (PDDocument document = Loader.loadPDF(signedRevision)) {
+            for (PDPage page : document.getPages()) {
+                for (PDAnnotation annotation : page.getAnnotations()) {
+                    String contents = annotation.getContents();
+                    if (!StringUtils.hasText(contents)) {
+                        continue;
+                    }
+                    try {
+                        JsonNode metadata = SIMPLE_SIGNATURE_METADATA_MAPPER.readTree(contents);
+                        if (metadata != null && proofId.equals(metadata.path("proof_id").asText())) {
+                            SimpleSignatureIdentity identity = new SimpleSignatureIdentity();
+                            identity.setSigner(metadata.path("person").asText(null));
+                            identity.setEmail(metadata.path("email").asText(null));
+                            return identity;
+                        }
+                    } catch (IOException ignored) {
+                        // Les autres annotations PDF ne contiennent pas nécessairement du JSON.
+                    }
+                }
+            }
+        } catch (IOException e) {
+            logger.warn("Impossible de lire le signataire de la preuve simple {} : {}", proofId, e.getMessage());
         }
         return null;
     }
 
-    private void stampImageToPage(SignRequest signRequest, SignRequestParams signRequestParams, User user, SignType signType, PdfParameters pdfParameters, PDDocument pdDocument, PDPage pdPage, int pageNumber, Date newDate, Boolean otp, Boolean endingWithCert, PDOptionalContentGroup ocg) throws IOException {
+    private void stampImageToPage(SignRequest signRequest, SignRequestParams signRequestParams, User user, SignType signType, PdfParameters pdfParameters, PDDocument pdDocument, PDPage pdPage, int pageNumber, Date newDate, Boolean otp, Boolean endingWithCert, PDOptionalContentGroup ocg, String proofId, String issuer) throws IOException {
         DateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale.FRENCH);
         InputStream signImage = null;
         Float fixFactor = globalProperties.getFixFactor();
         float maxRenderedSignWidth = signRequestParams.getSignWidth() * signRequestParams.getSignScale() * fixFactor;
         float maxRenderedSignHeight = signRequestParams.getSignHeight() * signRequestParams.getSignScale() * fixFactor;
-        if (signRequestParams.getSignImageNumber() < 0) {
-            signImage = fileService.getFaImageByIndex(signRequestParams.getSignImageNumber());
-        } else {
+        PDFont textFont = null;
+        List<String> textLines = Collections.emptyList();
+        if (StringUtils.hasText(signRequestParams.getTextPart())) {
+            textFont = PDType0Font.load(pdDocument, new ClassPathResource("/static/fonts/LiberationSans-Regular.ttf").getInputStream(), true);
+            double textWidth = signRequestParams.getSignWidth() * Double.parseDouble(signRequestParams.getSignScale().toString());
+            textLines = TextAnnotationLayout.wrap(signRequestParams.getTextPart(), signRequestParams.getFontSize(), textWidth, textFont);
+            maxRenderedSignHeight = (float) TextAnnotationLayout.height(textLines.size(), signRequestParams.getFontSize()) * fixFactor;
+        }
+        int signImageNumber = signRequestParams.getSignImageNumber();
+        boolean vectorAnnotation = signImageNumber < 0;
+        if (!vectorAnnotation) {
             boolean isParaph = Objects.equals(signRequestParams.getSignImageNumber(), 999997);
             if (((signType.equals(SignType.visa) || signType.equals(SignType.hiddenVisa) || !signRequestParams.getAddImage()) && !isParaph)
                     && (!StringUtils.hasText(signRequestParams.getTextPart()) || signRequestParams.getAddExtra()) ) {
@@ -230,10 +678,24 @@ public class PdfService {
             }
         }
 
-        BufferedImage bufferedSignImage = signImage != null ? ImageIO.read(signImage) : null;
+        BufferedImage bufferedSignImage;
+        if (signImage != null) {
+            bufferedSignImage = ImageIO.read(signImage);
+        } else {
+            bufferedSignImage = null;
+        }
         float tx = 0;
         float ty = 0;
         PDRectangle pageBox = pdPage.getCropBox();
+        Matrix annotationTransform = null;
+        if (vectorAnnotation) {
+            annotationTransform = getVectorAnnotationTransform(pageBox, pdPage.getRotation());
+            if (pdPage.getRotation() == 90 || pdPage.getRotation() == 270) {
+                pageBox = new PDRectangle(pageBox.getHeight(), pageBox.getWidth());
+            } else {
+                pageBox = new PDRectangle(pageBox.getWidth(), pageBox.getHeight());
+            }
+        }
         if(BooleanUtils.isTrue(signRequestParams.getConstrainToSignatureField()) && StringUtils.hasText(signRequestParams.getPdSignatureFieldName())) {
             PDRectangle signatureFieldRectangle = getSignatureFieldRectangle(pdDocument, signRequestParams.getPdSignatureFieldName());
             if (signatureFieldRectangle != null) {
@@ -243,7 +705,10 @@ public class PdfService {
         }
         float renderedSignWidth = maxRenderedSignWidth;
         float renderedSignHeight = maxRenderedSignHeight;
-        if (bufferedSignImage != null && maxRenderedSignWidth > 0 && maxRenderedSignHeight > 0
+        if (vectorAnnotation && signImageNumber != -4) {
+            renderedSignWidth = Math.min(maxRenderedSignWidth, maxRenderedSignHeight);
+            renderedSignHeight = renderedSignWidth;
+        } else if (bufferedSignImage != null && maxRenderedSignWidth > 0 && maxRenderedSignHeight > 0
                 && bufferedSignImage.getWidth() > 0 && bufferedSignImage.getHeight() > 0) {
             float imageRatio = (float) bufferedSignImage.getWidth() / bufferedSignImage.getHeight();
             renderedSignWidth = maxRenderedSignWidth;
@@ -267,7 +732,9 @@ public class PdfService {
         }
         float yAdjusted;
 
-        if (pdfParameters.getRotation() == 0) {
+        if (vectorAnnotation) {
+            yAdjusted = pageBox.getHeight() - signRequestParams.getyPos() * fixFactor - renderedSignHeight;
+        } else if (pdfParameters.getRotation() == 0) {
             yAdjusted = pageBox.getLowerLeftY() + pageBox.getHeight() - signRequestParams.getyPos() * fixFactor - renderedSignHeight;
             tx = 0;
             ty = 0;
@@ -294,14 +761,19 @@ public class PdfService {
 
         Matrix rotation = null;
         PDPageContentStream contentStream = new PDPageContentStream(pdDocument, pdPage, AppendMode.APPEND, true, true);
-        if (pdfParameters.getRotation() != 0 && pdfParameters.getRotation() != 360) {
+        if (vectorAnnotation) {
+            contentStream.transform(annotationTransform);
+        } else if (pdfParameters.getRotation() != 0 && pdfParameters.getRotation() != 360) {
             rotation = Matrix.getRotateInstance(Math.toRadians(pdfParameters.getRotation()), tx, ty);
             contentStream.transform(rotation);
         }
 
         contentStream.beginMarkedContent(COSName.OC, ocg);
 
-        if (bufferedSignImage != null) {
+        if (vectorAnnotation) {
+            validateSignatureBounds(pageBox, xAdjusted, yAdjusted, renderedSignWidth, renderedSignHeight, pageNumber);
+            drawVectorAnnotation(contentStream, signImageNumber, xAdjusted, yAdjusted, renderedSignWidth, renderedSignHeight, fixFactor, signRequestParams.getStrokeWidth());
+        } else if (bufferedSignImage != null) {
             validateSignatureBounds(pageBox, xAdjusted, yAdjusted, renderedSignWidth, renderedSignHeight, pageNumber);
             logger.info("stamp image to " + Math.round(xAdjusted) + ", " + Math.round(yAdjusted) + " on page : " + pageNumber);
             ByteArrayOutputStream signImageByteArrayOutputStream = new ByteArrayOutputStream();
@@ -310,28 +782,24 @@ public class PdfService {
             contentStream.drawImage(pdImage, xAdjusted, yAdjusted, renderedSignWidth, renderedSignHeight);
         } else if (StringUtils.hasText(signRequestParams.getTextPart())) {
             float fontSize = signRequestParams.getFontSize() * fixFactor;
-            PDFont pdFont = PDType0Font.load(pdDocument, new ClassPathResource("/static/fonts/LiberationSans-Regular.ttf").getInputStream(), true);
-            String[] lines = signRequestParams.getTextPart().split("\n", -1);
             float lineHeight = fontSize * 1.2f;
             float maxWidth = 0;
-            for (String line : lines) {
-                float w = pdFont.getStringWidth(line) / 1000 * fontSize;
-                if (w > maxWidth) {
-                    maxWidth = w;
-                }
+            for (String line : textLines) {
+                float lineWidth = textFont.getStringWidth(line.replace("\t", "    ")) / 1000 * fontSize;
+                maxWidth = Math.max(maxWidth, lineWidth);
             }
             yAdjusted = pageBox.getLowerLeftY() + pageBox.getHeight() - (signRequestParams.getyPos() * fixFactor + fontSize);
-            float ascent = Math.max(0, pdFont.getFontDescriptor().getAscent() / 1000 * fontSize);
-            float descent = Math.abs(pdFont.getFontDescriptor().getDescent() / 1000 * fontSize);
-            float textHeight = (lines.length - 1) * lineHeight + ascent + descent;
-            float textBottomY = yAdjusted - 1 - (lines.length - 1) * lineHeight - descent;
-            validateSignatureBounds(pageBox, xAdjusted + 1, textBottomY, maxWidth, textHeight, pageNumber);
+            float ascent = Math.max(0, textFont.getFontDescriptor().getAscent() / 1000 * fontSize);
+            float descent = Math.abs(textFont.getFontDescriptor().getDescent() / 1000 * fontSize);
+            float textHeight = (textLines.size() - 1) * lineHeight + ascent + descent;
+            float textBottomY = yAdjusted - fixFactor - (textLines.size() - 1) * lineHeight - descent;
+            validateSignatureBounds(pageBox, xAdjusted + fixFactor, textBottomY, maxWidth, textHeight, pageNumber);
             contentStream.beginText();
-            contentStream.setFont(pdFont, fontSize);
-            contentStream.newLineAtOffset(xAdjusted + 1, yAdjusted - 1);
-            for (String line : lines) {
-                contentStream.showText(line);
-                contentStream.newLineAtOffset(0, -fontSize * 1.2f);
+            contentStream.setFont(textFont, fontSize);
+            contentStream.newLineAtOffset(xAdjusted + fixFactor, yAdjusted - fixFactor);
+            for (String line : textLines) {
+                contentStream.showText(line.replace("\t", "    "));
+                contentStream.newLineAtOffset(0, -lineHeight);
             }
             contentStream.endText();
         }
@@ -339,33 +807,162 @@ public class PdfService {
         contentStream.endMarkedContent();
         contentStream.close();
         if (!StringUtils.hasText(signRequestParams.getTextPart()) && signRequestParams.getSignImageNumber() >= 0 && !endingWithCert) {
-            addLinkInLayer(signRequest, renderedSignWidth, renderedSignHeight, user, fixFactor, pdDocument, pdPage, newDate, dateFormat, xAdjusted, yAdjusted, rotation, pdfParameters, ocg);
+            addLinkInLayer(signRequest, renderedSignWidth, renderedSignHeight, user, fixFactor, pdDocument, pdPage, newDate, dateFormat, xAdjusted, yAdjusted, rotation, pdfParameters, ocg, proofId, issuer);
         } else {
             float signWidth = renderedSignWidth;
             float signHeight = renderedSignHeight;
             if (StringUtils.hasText(signRequestParams.getTextPart())) {
-                float fontSize = signRequestParams.getFontSize() * fixFactor;
-                PDFont pdFont = PDType0Font.load(pdDocument,
-                        new ClassPathResource("/static/fonts/LiberationSans-Regular.ttf").getInputStream(),
-                        true);
-                String[] lines = signRequestParams.getTextPart().split("\n", -1);
-                float lineHeight = fontSize * 1.2f;
-                float textHeight = lines.length * lineHeight;
-                float maxWidth = 0;
-                for (String line : lines) {
-                    float w = pdFont.getStringWidth(line) / 1000 * fontSize;
-                    if (w > maxWidth) maxWidth = w;
-                }
-                float realY = yAdjusted - textHeight + fontSize;
-                float padding = fontSize * 0.2f;
-                float descent = Math.abs(pdFont.getFontDescriptor().getDescent() / 1000 * fontSize);
-                    signWidth = maxWidth + padding * 2;
-                signHeight = textHeight + padding * 2 + descent;
-                xAdjusted = xAdjusted - padding;
-                yAdjusted = realY - padding;
+                signWidth = maxRenderedSignWidth;
+                signHeight = maxRenderedSignHeight;
+                xAdjusted = signRequestParams.getxPos() * fixFactor;
+                yAdjusted = pageBox.getLowerLeftY() + pageBox.getHeight()
+                        - signRequestParams.getyPos() * fixFactor - signHeight;
             }
-            addMetadataAnnotation(signRequest, signWidth, signHeight, user, fixFactor, pdDocument, pdPage, newDate, dateFormat, xAdjusted, yAdjusted, rotation, pdfParameters, ocg);
+            PDRectangle annotationRectangle;
+            if (annotationTransform != null) {
+                Point2D.Float start = annotationTransform.transformPoint(xAdjusted, yAdjusted);
+                Point2D.Float end = annotationTransform.transformPoint(xAdjusted + signWidth, yAdjusted + signHeight);
+                annotationRectangle = new PDRectangle(Math.min(start.x, end.x), Math.min(start.y, end.y),
+                        Math.abs(end.x - start.x), Math.abs(end.y - start.y));
+            } else {
+                annotationRectangle = getMetadataAnnotationPosition(signWidth, signHeight, xAdjusted, yAdjusted, pdfParameters);
+            }
+            addMetadataAnnotation(signRequest, user, pdDocument, pdPage, newDate, dateFormat, annotationRectangle, ocg, proofId, issuer);
         }
+    }
+
+    private Matrix getVectorAnnotationTransform(PDRectangle cropBox, int rotation) {
+        switch (rotation) {
+            case 90:
+                return new Matrix(0, 1, -1, 0, cropBox.getUpperRightX(), cropBox.getLowerLeftY());
+            case 180:
+                return new Matrix(-1, 0, 0, -1, cropBox.getUpperRightX(), cropBox.getUpperRightY());
+            case 270:
+                return new Matrix(0, -1, 1, 0, cropBox.getLowerLeftX(), cropBox.getUpperRightY());
+            default:
+                return Matrix.getTranslateInstance(cropBox.getLowerLeftX(), cropBox.getLowerLeftY());
+        }
+    }
+
+    private static Map<Integer, Shape> loadVectorAnnotationPaths() {
+        try (InputStream input = new ClassPathResource("/static/images/icons/vector-annotations.svg").getInputStream()) {
+            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+            NodeList symbols = factory.newDocumentBuilder().parse(input).getElementsByTagName("symbol");
+            Map<Integer, Shape> paths = new HashMap<>();
+            for (int index = 0; index < symbols.getLength(); index++) {
+                Element symbol = (Element) symbols.item(index);
+                Element path = (Element) symbol.getElementsByTagName("path").item(0);
+                int imageNumber = Integer.parseInt(symbol.getAttribute("data-sign-image-number"));
+                paths.put(imageNumber, AWTPathProducer.createShape(new StringReader(path.getAttribute("d")), PathIterator.WIND_NON_ZERO));
+            }
+            return Map.copyOf(paths);
+        } catch (Exception exception) {
+            throw new ExceptionInInitializerError(exception);
+        }
+    }
+
+    private void drawVectorAnnotation(PDPageContentStream contentStream, int signImageNumber,
+                                      float x, float y, float width, float height, float fixFactor, Float strokeWidth) throws IOException {
+        Shape shape = VECTOR_ANNOTATION_PATHS.get(signImageNumber);
+        if (shape == null) throw new IOException("Unknown annotation image number: " + signImageNumber);
+        Rectangle2D bounds = shape.getBounds2D();
+        double margin = 2 * fixFactor;
+        double availableWidth = width - margin * 2;
+        double availableHeight = height - margin * 2;
+        if (availableWidth <= 0 || availableHeight <= 0) return;
+        // Match the SVG limit before expanded Flaticon corners merge.
+        double maximumThickness = Math.min(64 * fixFactor,
+                37.5 * Math.min(availableWidth / (bounds.getWidth() + 12.5), availableHeight / (bounds.getHeight() + 12.5)));
+        if (signImageNumber == -4) maximumThickness = Math.min(64 * fixFactor, Math.min(availableWidth / 2, availableHeight));
+        double thickness = 2 * fixFactor;
+        if (strokeWidth != null) thickness = strokeWidth * fixFactor;
+        thickness = Math.max(Math.min(0.25 * fixFactor, maximumThickness), Math.min(thickness, maximumThickness));
+        double scale = Math.min(availableWidth / bounds.getWidth(), availableHeight / bounds.getHeight());
+        if (signImageNumber != -4 && strokeWidth != null) {
+            scale = Math.min((availableWidth - thickness) / (bounds.getWidth() - 25),
+                    (availableHeight - thickness) / (bounds.getHeight() - 25));
+            if (scale <= 0) return;
+            double stroke = thickness / scale - 25;
+            if (Math.abs(stroke) > 0.000001) {
+                Area area = new Area(shape);
+                Area border = new Area(new BasicStroke((float) Math.abs(stroke), BasicStroke.CAP_ROUND,
+                        BasicStroke.JOIN_ROUND).createStrokedShape(shape));
+                if (stroke > 0) area.add(border);
+                else area.subtract(border);
+                shape = area;
+            }
+        }
+        double left = x + (width - bounds.getWidth() * scale) / 2 - bounds.getX() * scale;
+        double top = y + (height + bounds.getHeight() * scale) / 2 + bounds.getY() * scale;
+        AffineTransform transform = new AffineTransform(scale, 0, 0, -scale, left, top);
+        PathIterator iterator = shape.getPathIterator(transform);
+        if (signImageNumber == -4) iterator = shape.getPathIterator(null);
+        float[] coordinates = new float[6];
+        float currentX = 0;
+        float currentY = 0;
+        float startX = 0;
+        float startY = 0;
+        contentStream.saveGraphicsState();
+        contentStream.setNonStrokingColor(0f);
+        while (!iterator.isDone()) {
+            int segment = iterator.currentSegment(coordinates);
+            if (signImageNumber == -4) {
+                int points = 0;
+                if (segment == PathIterator.SEG_MOVETO || segment == PathIterator.SEG_LINETO) points = 1;
+                if (segment == PathIterator.SEG_QUADTO) points = 2;
+                if (segment == PathIterator.SEG_CUBICTO) points = 3;
+                for (int index = 0; index < points * 2; index += 2) {
+                    coordinates[index] = stretchMinusX(coordinates[index], x + (float) margin,
+                            (float) availableWidth, (float) thickness / 26);
+                    coordinates[index + 1] = y + height / 2 + (13 - coordinates[index + 1]) * (float) thickness / 26;
+                }
+            }
+            switch (segment) {
+                case PathIterator.SEG_MOVETO:
+                    contentStream.moveTo(coordinates[0], coordinates[1]);
+                    currentX = coordinates[0];
+                    currentY = coordinates[1];
+                    startX = currentX;
+                    startY = currentY;
+                    break;
+                case PathIterator.SEG_LINETO:
+                    contentStream.lineTo(coordinates[0], coordinates[1]);
+                    currentX = coordinates[0];
+                    currentY = coordinates[1];
+                    break;
+                case PathIterator.SEG_QUADTO:
+                    contentStream.curveTo(currentX + (coordinates[0] - currentX) * 2 / 3,
+                            currentY + (coordinates[1] - currentY) * 2 / 3,
+                            coordinates[2] + (coordinates[0] - coordinates[2]) * 2 / 3,
+                            coordinates[3] + (coordinates[1] - coordinates[3]) * 2 / 3,
+                            coordinates[2], coordinates[3]);
+                    currentX = coordinates[2];
+                    currentY = coordinates[3];
+                    break;
+                case PathIterator.SEG_CUBICTO:
+                    contentStream.curveTo(coordinates[0], coordinates[1], coordinates[2], coordinates[3], coordinates[4], coordinates[5]);
+                    currentX = coordinates[4];
+                    currentY = coordinates[5];
+                    break;
+                case PathIterator.SEG_CLOSE:
+                    contentStream.closePath();
+                    currentX = startX;
+                    currentY = startY;
+                    break;
+                default:
+                    throw new IOException("Unknown vector path segment");
+            }
+            iterator.next();
+        }
+        contentStream.fill();
+        contentStream.restoreGraphicsState();
+    }
+
+    private float stretchMinusX(float coordinate, float left, float width, float scale) {
+        if (coordinate <= 13) return left + coordinate * scale;
+        if (coordinate >= 288) return left + width - (300 - coordinate) * scale;
+        return left + 13 * scale + (coordinate - 13) * (width - 25 * scale) / 275;
     }
 
     private void validateSignatureBounds(PDRectangle pageBox, float x, float y, float width, float height, int pageNumber) {
@@ -434,16 +1031,9 @@ public class PdfService {
                 .orElse(null);
     }
 
-    private void addLinkInLayer(SignRequest signRequest, float signWidth, float signHeight, User user, double fixFactor, PDDocument pdDocument, PDPage pdPage, Date newDate, DateFormat dateFormat, float xAdjusted, float yAdjusted, Matrix rotation, PdfParameters pdfParameters, PDOptionalContentGroup ocg) throws IOException {
+    private void addLinkInLayer(SignRequest signRequest, float signWidth, float signHeight, User user, double fixFactor, PDDocument pdDocument, PDPage pdPage, Date newDate, DateFormat dateFormat, float xAdjusted, float yAdjusted, Matrix rotation, PdfParameters pdfParameters, PDOptionalContentGroup ocg, String proofId, String issuer) throws IOException {
 
-        String contentJson = "{\n" +
-                "  \"type\": \"Signature calligraphique\",\n" +
-                "  \"person\": \"" + user.getFirstname() + " " + user.getName() + "\",\n" +
-                "  \"date\": \"" + dateFormat.format(newDate) + "\",\n" +
-                "  \"depuis\": \"" + logService.getIp() + "\",\n" +
-                "  \"control\": \"" + globalProperties.getRootUrl() + "/public/control/" + signRequest.getToken() + "\",\n" +
-                "  \"layer_id\": \"" + ocg.getName() + "\"\n" +
-                "}";
+        String contentJson = buildSignatureMetadata(signRequest, user, newDate, dateFormat, ocg, proofId, issuer);
 
         PDAnnotationLink pdAnnotationLink = new PDAnnotationLink();
 
@@ -494,6 +1084,7 @@ public class PdfService {
         action.setURI(globalProperties.getRootUrl() + "/public/control/" + signRequest.getToken());
         pdAnnotationLink.setAction(action);
         pdAnnotationLink.setPage(pdPage);
+        pdAnnotationLink.setPrinted(true);
         pdAnnotationLink.setContents(contentJson);
         pdAnnotationLink.setOptionalContent(ocg);
         pdAnnotationLink.setAnnotationName(ocg.getName());
@@ -509,19 +1100,7 @@ public class PdfService {
         pdDocument.getDocumentCatalog().getDocumentOutline().addLast(pdOutlineItem);
     }
 
-    private void addMetadataAnnotation(SignRequest signRequest, float signWidth, float signHeight, User user, double fixFactor, PDDocument pdDocument, PDPage pdPage, Date newDate, DateFormat dateFormat, float xAdjusted, float yAdjusted, Matrix rotation, PdfParameters pdfParameters, PDOptionalContentGroup ocg) throws IOException {
-        String contentJson = "{\n" +
-                "  \"type\": \"Signature calligraphique\",\n" +
-                "  \"person\": \"" + user.getFirstname() + " " + user.getName() + "\",\n" +
-                "  \"date\": \"" + dateFormat.format(newDate) + "\",\n" +
-                "  \"depuis\": \"" + logService.getIp() + "\",\n" +
-                "  \"control\": \"" + globalProperties.getRootUrl() + "/public/control/" + signRequest.getToken() + "\",\n" +
-                "  \"layer_id\": \"" + ocg.getName() + "\"\n" +
-                "}";
-
-        PDAnnotationSquare annotation = new PDAnnotationSquare();
-
-        // Position
+    private PDRectangle getMetadataAnnotationPosition(float signWidth, float signHeight, float xAdjusted, float yAdjusted, PdfParameters pdfParameters) {
         float linkX, linkY, linkWidth, linkHeight;
         float pageW = pdfParameters.getWidth();
         float pageH = pdfParameters.getHeight();
@@ -553,12 +1132,26 @@ public class PdfService {
             linkY = yAdjusted;
         }
 
-        PDRectangle position = new PDRectangle(linkX, linkY, linkWidth, linkHeight);
+        return new PDRectangle(linkX, linkY, linkWidth, linkHeight);
+    }
+
+    private void addMetadataAnnotation(SignRequest signRequest, User user, PDDocument pdDocument, PDPage pdPage, Date newDate,
+                                       DateFormat dateFormat, PDRectangle position, PDOptionalContentGroup ocg, String proofId,
+                                       String issuer) throws IOException {
+        String contentJson = buildSignatureMetadata(signRequest, user, newDate, dateFormat, ocg, proofId, issuer);
+
+        PDAnnotationSquare annotation = new PDAnnotationSquare();
+
         annotation.setRectangle(position);
 
-        // ⚠️ Invisible mais présent
-        annotation.setColor(new PDColor(new float[]{1,1,1}, PDDeviceRGB.INSTANCE));
-        annotation.setConstantOpacity(0f); // totalement transparent
+        // The stamp is already drawn in the page. Keep a blank appearance for PDF/A compliance.
+        PDAppearanceStream appearanceStream = new PDAppearanceStream(pdDocument);
+        appearanceStream.setBBox(new PDRectangle(position.getWidth(), position.getHeight()));
+        appearanceStream.setResources(new PDResources());
+        appearanceStream.getCOSObject().createOutputStream().close();
+        PDAppearanceDictionary appearance = new PDAppearanceDictionary();
+        appearance.setNormalAppearance(appearanceStream);
+        annotation.setAppearance(appearance);
 
         // Border = none
         PDBorderStyleDictionary border = new PDBorderStyleDictionary();
@@ -577,6 +1170,35 @@ public class PdfService {
         annotation.setNoView(false);
 
         pdPage.getAnnotations().add(annotation);
+    }
+
+    private String buildSignatureMetadata(SignRequest signRequest, User user, Date date, DateFormat dateFormat,
+                                          PDOptionalContentGroup ocg, String proofId, String issuer) {
+        StringBuilder contentJson = new StringBuilder("{\n")
+                .append("  \"type\": \"Signature calligraphique\",\n")
+                .append("  \"person\": \"").append(escapeJson(user.getFirstname() + " " + user.getName())).append("\",\n")
+                .append("  \"email\": \"").append(escapeJson(user.getEmail())).append("\",\n")
+                .append("  \"date\": \"").append(escapeJson(dateFormat.format(date))).append("\",\n")
+                .append("  \"depuis\": \"").append(escapeJson(logService.getIp())).append("\",\n")
+                .append("  \"control\": \"").append(escapeJson(globalProperties.getRootUrl() + "/public/control/" + signRequest.getToken())).append("\",\n")
+                .append("  \"layer_id\": \"").append(escapeJson(ocg.getName())).append("\"");
+        if (StringUtils.hasText(proofId)) {
+            contentJson.append(",\n  \"proof_id\": \"").append(escapeJson(proofId)).append("\"");
+        }
+        if (StringUtils.hasText(issuer)) {
+            contentJson.append(",\n  \"issuer\": \"").append(escapeJson(issuer)).append("\"");
+        }
+        return contentJson.append("\n}").toString();
+    }
+
+    private String escapeJson(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value.replace("\\", "\\\\")
+                .replace("\"", "\\\"")
+                .replace("\r", "\\r")
+                .replace("\n", "\\n");
     }
 
     public byte[] flattenOcg(byte[] pdfWithOcg) throws IOException {
@@ -617,6 +1239,44 @@ public class PdfService {
         ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
         MatrixToImageWriter.writeToStream(matrix, "png", outputStream);
         return outputStream;
+    }
+
+    /** Creates a visual printing copy without interactive objects or signature revisions. */
+    public byte[] flattenForPrinting(byte[] pdfBytes) throws IOException {
+        ResourceBundle messages = ResourceBundle.getBundle("i18n.messages", LocaleContextHolder.getLocale(),
+                ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_DEFAULT));
+        try (PDDocument source = Loader.loadPDF(pdfBytes);
+             PDDocument copy = new PDDocument();
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            PDFRenderer renderer = new PDFRenderer(source);
+            for (int index = 0; index < source.getNumberOfPages(); index++) {
+                BufferedImage image = renderer.renderImageWithDPI(index, 200, ImageType.RGB);
+                float width = source.getPage(index).getCropBox().getWidth();
+                float height = source.getPage(index).getCropBox().getHeight();
+                int rotation = Math.floorMod(source.getPage(index).getRotation(), 360);
+                if (rotation == 90 || rotation == 270) {
+                    float previousWidth = width;
+                    width = height;
+                    height = previousWidth;
+                }
+                // A separate footer keeps the copy marking clear of the document content.
+                PDPage page = new PDPage(new PDRectangle(width, height + 20));
+                copy.addPage(page);
+                PDImageXObject pageImage = LosslessFactory.createFromImage(copy, image);
+                try (PDPageContentStream content = new PDPageContentStream(copy, page)) {
+                    content.drawImage(pageImage, 0, 20, width, height);
+                    content.beginText();
+                    content.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 8);
+                    content.newLineAtOffset(8, 7);
+                    content.showText(messages.getString("printCopy.marking"));
+                    content.endText();
+                }
+                image.flush();
+            }
+            copy.getDocumentInformation().setTitle(messages.getString("signButtons.printCopy"));
+            copy.save(output);
+            return output.toByteArray();
+        }
     }
 
     /**
@@ -813,7 +1473,7 @@ public class PdfService {
 
             PDFAIdentificationSchema pdfaIdentificationSchema = xmpMetadata.createAndAddPDFAIdentificationSchema();
             pdfaIdentificationSchema.setConformance("B");
-            pdfaIdentificationSchema.setPart(2);
+            pdfaIdentificationSchema.setPart(pdfConfig.getPdfProperties().getPdfALevel());
 
             PDFTextStripper pdfTextStripper = new PDFTextStripper();
             DateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale.FRENCH);
@@ -913,14 +1573,18 @@ public class PdfService {
     public byte[] convertToPDFA(byte[] originalBytes) throws EsupSignatureRuntimeException {
         if (!isPdfAComplient(originalBytes) && pdfConfig.getPdfProperties().isConvertToPdfA()) {
             String params = pdfConfig.getPdfProperties().getGsCommandParams();
-            String cmd = pdfConfig.getPdfProperties().getPathToGS() + " -dAutoRotatePages=/None -sstdout=%stderr -dPDFA=3 -dNOPAUSE -dNOSAFER -dBATCH -sFONTPATH=" + pdfConfig.getPdfProperties().getPathToFonts() + " " + params + " -sOutputFile=- '" + pdfConfig.getPdfADefPath() + "' - 2>/dev/null";
+            String cmd = pdfConfig.getPdfProperties().getPathToGS() + " -dAutoRotatePages=/None -sstdout=%stderr -dNOPAUSE -dSAFER -dBATCH -sFONTPATH=" + pdfConfig.getPdfProperties().getPathToFonts() + " " + params + " -dPDFA=" + pdfConfig.getPdfProperties().getPdfALevel() + " -sOutputFile=-";
             logger.info("GhostScript PDF/A conversion : " + cmd);
             ProcessBuilder processBuilder = new ProcessBuilder();
             if(SystemUtils.IS_OS_WINDOWS) {
-                processBuilder.command("cmd", "/C", cmd);
+                processBuilder.command("cmd", "/C", cmd
+                        + " --permit-file-read=\"%ESUP_GS_ICC_PROFILE%\" \"%ESUP_GS_PDFA_DEF%\" - 2>NUL");
             } else {
-                processBuilder.command("bash", "-c", cmd);
+                processBuilder.command("bash", "-c", cmd
+                        + " --permit-file-read=\"$ESUP_GS_ICC_PROFILE\" \"$ESUP_GS_PDFA_DEF\" - 2>/dev/null");
             }
+            processBuilder.environment().put("ESUP_GS_ICC_PROFILE", pdfConfig.getIccProfilePath().toString());
+            processBuilder.environment().put("ESUP_GS_PDFA_DEF", pdfConfig.getPdfADefPath().toString());
             ByteArrayOutputStream convertedOutputStream = new ByteArrayOutputStream();
             byte[] result;
             Process process = null;
@@ -1017,9 +1681,9 @@ public class PdfService {
             }
             String cmd;
             if (containsJpxDecodeImage) {
-                cmd = pdfConfig.getPdfProperties().getPathToGS() + " -dPDFSTOPONERROR -sstdout=%stderr -dBATCH -dNOPAUSE -dNOSAFER -sDEVICE=pdfwrite" + params + " -dPassThroughJPXImages=false -dAutoFilterColorImages=false -dAutoFilterGrayImages=false -dColorImageFilter=/FlateEncode -dGrayImageFilter=/FlateEncode -dDownsampleColorImages=false -dDownsampleGrayImages=false -dDownsampleMonoImages=false -sOutputFile=- - 2>/dev/null";
+                cmd = pdfConfig.getPdfProperties().getPathToGS() + " -dPDFSTOPONERROR -sstdout=%stderr -dBATCH -dNOPAUSE -dSAFER -sDEVICE=pdfwrite" + params + " -dPassThroughJPXImages=false -dAutoFilterColorImages=false -dAutoFilterGrayImages=false -dColorImageFilter=/FlateEncode -dGrayImageFilter=/FlateEncode -dDownsampleColorImages=false -dDownsampleGrayImages=false -dDownsampleMonoImages=false -sOutputFile=- - 2>/dev/null";
             } else {
-                cmd = pdfConfig.getPdfProperties().getPathToGS() + " -dPDFSTOPONERROR -sstdout=%stderr -dBATCH -dNOPAUSE -dPassThroughJPEGImages=true -dNOSAFER -sDEVICE=pdfwrite" + params + " -d -sOutputFile=- - 2>/dev/null";
+                cmd = pdfConfig.getPdfProperties().getPathToGS() + " -dPDFSTOPONERROR -sstdout=%stderr -dBATCH -dNOPAUSE -dPassThroughJPEGImages=true -dSAFER -sDEVICE=pdfwrite" + params + " -d -sOutputFile=- - 2>/dev/null";
             }
             logger.info("GhostScript normalize : " + cmd);
             ProcessBuilder processBuilder = new ProcessBuilder();
@@ -1197,25 +1861,31 @@ public class PdfService {
     public List<String> checkPDFA(byte[] pdfFile, boolean fillResults) throws EsupSignatureRuntimeException {
         List<String> result = new ArrayList<>();
         VeraGreenfieldFoundryProvider.initialise();
-        try {
-            PDFAParser parser = Foundries.defaultInstance().createParser(new ByteArrayInputStream(pdfFile));
-            PDFAValidator validator = Foundries.defaultInstance().createValidator(parser.getFlavour(), false);
+        PDFAFlavour flavour = PDFAFlavour.fromString(pdfConfig.getPdfProperties().getPdfALevel() + "b");
+        try (PDFAParser parser = Foundries.defaultInstance().createParser(new ByteArrayInputStream(pdfFile),
+                flavour);
+             PDFAValidator validator = Foundries.defaultInstance().createValidator(parser.getFlavour(), false)) {
             ValidationResult validationResult = validator.validate(parser);
+            ResourceBundle messages = ResourceBundle.getBundle("i18n.messages", LocaleContextHolder.getLocale(),
+                    ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_DEFAULT));
             if (validationResult.isCompliant()) {
                 result.add("success");
-                result.add("Le document est conforme PDF/A-" + validationResult.getPDFAFlavour().getId() + " !");
+                result.add(MessageFormat.format(messages.getString("validation.pdfa.compliant"), validationResult.getPDFAFlavour().getId()));
             } else {
                 result.add("secondary");
-                result.add("Le document n'est pas conforme PDF/A-" + validationResult.getPDFAFlavour().getId() + " !");
+                int failedRuleCount = validationResult.getFailedChecks().size();
+                String messageKey = failedRuleCount == 1 ? "validation.pdfa.nonCompliant.single" : "validation.pdfa.nonCompliant";
+                result.add(MessageFormat.format(messages.getString(messageKey), validationResult.getPDFAFlavour().getId(), failedRuleCount));
                 if (fillResults) {
+                    Set<String> details = new LinkedHashSet<>();
                     for (TestAssertion test : validationResult.getTestAssertions()) {
-                        result.add(test.getRuleId().getClause() + " : " + test.getMessage());
+                        details.add(test.getRuleId().getClause() + " : " + test.getMessage());
                     }
+                    result.addAll(details);
                 }
             }
-            validator.close();
-            parser.close();
         } catch (Exception e) {
+            result.clear();
             logger.warn("check error " + e.getMessage());
             logger.debug("check error", e);
         }
@@ -1358,6 +2028,33 @@ public class PdfService {
             logger.error("file read error", e);
         }
         return null;
+    }
+
+    public List<Field> getAcroFormFields(byte[] pdfBytes) throws IOException {
+        List<Field> fields = new ArrayList<>();
+        try (PDDocument document = Loader.loadPDF(pdfBytes)) {
+            PDFieldTree pdfFields = getFields(document);
+            if (pdfFields == null) {
+                return fields;
+            }
+            for (PDField pdfField : pdfFields) {
+                if (pdfField instanceof PDSignatureField || pdfField instanceof PDNonTerminalField) {
+                    continue;
+                }
+                Field field = new Field();
+                field.setName(pdfField.getFullyQualifiedName());
+                field.setRequired(pdfField.isRequired());
+                field.setReadOnly(pdfField.isReadOnly());
+                field.setEditable(!pdfField.isReadOnly());
+                field.setType(pdfField instanceof PDCheckBox ? FieldType.checkbox
+                        : pdfField instanceof PDRadioButton ? FieldType.radio
+                        : pdfField instanceof PDChoice ? FieldType.select : FieldType.text);
+                field.setDefaultValue(pdfField instanceof PDCheckBox checkBox
+                        ? (checkBox.isChecked() ? "on" : "off") : pdfField.getValueAsString());
+                fields.add(field);
+            }
+        }
+        return fields;
     }
 
     /**
@@ -1660,6 +2357,83 @@ public class PdfService {
     }
 
     /**
+     * Détecte le chiffrement, y compris lorsque le mot de passe d'ouverture est inconnu.
+     *
+     * @param pdfBytes Le contenu du PDF
+     * @return true si le PDF est chiffré
+     * @throws IOException Si le PDF est illisible
+     */
+    public boolean isPdfProtected(byte[] pdfBytes) throws IOException {
+        try (PDDocument document = Loader.loadPDF(pdfBytes)) {
+            return document.isEncrypted();
+        } catch (org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException e) {
+            return true;
+        }
+    }
+
+    /**
+     * Supprime le chiffrement et les restrictions d'un PDF avec son mot de passe d'ouverture.
+     * Un mot de passe vide suffit pour les PDF protégés uniquement contre la modification.
+     * La réécriture du document invalide les éventuelles signatures certificat existantes.
+     */
+    public byte[] removePdfProtection(byte[] pdfBytes, String password) throws IOException {
+        try (PDDocument document = Loader.loadPDF(pdfBytes, password)) {
+            if (!document.isEncrypted()) {
+                return pdfBytes;
+            }
+            if (!document.getSignatureDictionaries().isEmpty()) {
+                logger.warn("Removing PDF protection invalidates existing certificate signatures");
+            }
+            document.setAllSecurityToBeRemoved(true);
+            try (ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+                document.save(output);
+                return output.toByteArray();
+            }
+        }
+    }
+
+    /**
+     * Supprime automatiquement les restrictions des PDF ouvrables sans mot de passe.
+     * Le fichier d'origine reste intact ; seul le résultat est transmis à l'import.
+     */
+    public MultipartFile removePdfProtectionIfNeeded(MultipartFile multipartFile) {
+        return removePdfProtectionIfNeeded(multipartFile, "");
+    }
+
+    public MultipartFile removePdfProtectionIfNeeded(MultipartFile multipartFile, String password) {
+        if (!Objects.equals(multipartFile.getContentType(), "application/pdf")) {
+            return multipartFile;
+        }
+        ResourceBundle messages = ResourceBundle.getBundle("i18n.messages", LocaleContextHolder.getLocale(),
+                ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_DEFAULT));
+        try {
+            byte[] pdfBytes = multipartFile.getBytes();
+            if (!isPdfProtected(pdfBytes)) {
+                return multipartFile;
+            }
+            logger.info("Attempting to remove protection from uploaded PDF {}", multipartFile.getOriginalFilename());
+            byte[] unlockedBytes;
+            try {
+                unlockedBytes = removePdfProtection(pdfBytes, "");
+            } catch (org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException e) {
+                if (password == null || password.isEmpty()) {
+                    throw e;
+                }
+                unlockedBytes = removePdfProtection(pdfBytes, password);
+            }
+            logger.info("Removed protection from uploaded PDF {}", multipartFile.getOriginalFilename());
+            return new DssMultipartFile(multipartFile.getName(), multipartFile.getOriginalFilename(),
+                    multipartFile.getContentType(), unlockedBytes);
+        } catch (org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException e) {
+            String key = password == null || password.isEmpty()
+                    ? "filepond.password.required" : "filepond.password.incorrect";
+            throw new EsupSignatureRuntimeException(messages.getString(key), e);
+        } catch (IOException e) {
+            throw new EsupSignatureRuntimeException(messages.getString("filepond.error.removeProtection"), e);
+        }
+    }
+
+    /**
      * Vérifie les permissions et les restrictions d'un fichier PDF fourni.
      *
      * @param multipartFile Le fichier PDF en tant que MultipartFile
@@ -1682,6 +2456,10 @@ public class PdfService {
             SignatureFieldParameters signatureFieldParameters = new SignatureFieldParameters();
             pdfPermissionsChecker.checkSignatureRestrictionDictionaries(pdfBoxDocumentReader, signatureFieldParameters);
             pdfPermissionsChecker.checkDocumentPermissions(pdfBoxDocumentReader, signatureFieldParameters);
+        } catch (InvalidPasswordException e) {
+            ResourceBundle messages = ResourceBundle.getBundle("i18n.messages", LocaleContextHolder.getLocale(),
+                    ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_DEFAULT));
+            throw new EsupSignatureRuntimeException(messages.getString("filepond.error.passwordProtectedPdf"));
         } catch (IOException e) {
             logger.warn("invalid PDF file {}: {}", multipartFile.getOriginalFilename(), e.getMessage());
             throw new EsupSignatureRuntimeException("Le fichier PDF est invalide, corrompu ou incomplet. Merci de vérifier le document puis de le téléverser à nouveau.", e);
@@ -1716,7 +2494,85 @@ public class PdfService {
         return null;
     }
 
-    public byte[] removeOptionalContentAfterStep(byte[] pdfWithOcg, int stepNumber) throws IOException {
+    public boolean hasCertificateSignature(byte[] pdfBytes) throws IOException {
+        try (PDDocument document = Loader.loadPDF(pdfBytes)) {
+            return !document.getSignatureDictionaries().isEmpty();
+        }
+    }
+
+    public Set<String> getApplicationLayerNames(byte[] pdfBytes) throws IOException {
+        try (PDDocument document = Loader.loadPDF(pdfBytes)) {
+            return document.getDocumentCatalog().getOCProperties() == null ? Set.of()
+                    : new LinkedHashSet<>(getApplicationLayerNamesInOrder(document));
+        }
+    }
+
+    /** Restore an existing revision, without rewriting signed bytes or merely hiding layers. */
+    public byte[] getRevisionBeforeLayers(byte[] pdfBytes, Set<String> retainedLayers, Set<String> discardedLayers) throws IOException {
+        int searchBefore = pdfBytes.length;
+        while (searchBefore > 0) {
+            int markerStart = lastIndexOf(pdfBytes, PDF_END_MARKER, searchBefore);
+            if (markerStart < 0) {
+                break;
+            }
+            searchBefore = markerStart;
+            String trailer = new String(pdfBytes, Math.max(0, markerStart - 64), Math.min(64, markerStart), StandardCharsets.US_ASCII);
+            if (!Pattern.compile("startxref\\s+\\d+\\s*$").matcher(trailer).find()) {
+                continue;
+            }
+            int revisionLength = markerStart + PDF_END_MARKER.length;
+            while (revisionLength < pdfBytes.length && isPdfWhitespace(pdfBytes[revisionLength])) {
+                revisionLength++;
+            }
+            byte[] revisionBytes = Arrays.copyOf(pdfBytes, revisionLength);
+            try (PDDocument document = Loader.loadPDF(revisionBytes)) {
+                Set<String> layers;
+                if (document.getDocumentCatalog().getOCProperties() == null) {
+                    layers = Set.of();
+                } else {
+                    layers = new HashSet<>(getApplicationLayerNamesInOrder(document));
+                }
+                if (document.getSignatureDictionaries().isEmpty() && layers.containsAll(retainedLayers)
+                        && Collections.disjoint(layers, discardedLayers) && hasIntactProofRevisions(document, revisionBytes)) {
+                    return revisionBytes;
+                }
+            } catch (IOException e) {
+                // A marker may occur inside a stream; only readable PDF revisions are candidates.
+                logger.debug("Skipping invalid PDF revision at offset {}", revisionLength);
+            }
+        }
+        return null;
+    }
+
+    private boolean hasIntactProofRevisions(PDDocument document, byte[] bytes) throws IOException {
+        for (SimpleSignatureProof proof : readSimpleSignatureProofs(document)) {
+            Long length = proof.getRevisionLength();
+            if (length == null || length <= 0 || length > bytes.length || !"SHA3-256".equalsIgnoreCase(proof.getDigestAlgorithm())
+                    || !"SIGNED_REVISION".equals(proof.getDigestScope())) {
+                return false;
+            }
+            String digest = DigestUtils.sha3_256Hex(new ByteArrayInputStream(bytes, 0, length.intValue()));
+            if (!digest.equalsIgnoreCase(proof.getDocumentDigest())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public boolean isLayerForStep(String layerName, Long stepId) {
+        return layerName.equals("layer_" + stepId)
+                || layerName.startsWith("layer_" + stepId + "_recipients_")
+                || layerName.startsWith("sign_" + stepId + "_");
+    }
+
+    public byte[] removeOptionalContentAfterSteps(byte[] pdfWithOcg, Set<Long> stepIds) throws IOException {
+        Set<String> visibleLayers = getApplicationLayerNames(pdfWithOcg).stream()
+                .filter(layer -> stepIds.stream().anyMatch(stepId -> isLayerForStep(layer, stepId)))
+                .collect(Collectors.toSet());
+        return filterOptionalContent(pdfWithOcg, visibleLayers);
+    }
+
+    private byte[] filterOptionalContent(byte[] pdfWithOcg, Set<String> visibleLayers) throws IOException {
         try (PDDocument doc = Loader.loadPDF(pdfWithOcg)) {
             PDOptionalContentProperties ocProperties = doc.getDocumentCatalog().getOCProperties();
             if (ocProperties == null) {
@@ -1728,7 +2584,7 @@ public class PdfService {
             List<String> applicationLayerNames = getApplicationLayerNamesInOrder(doc);
             Set<String> hiddenLayerNames = new HashSet<>();
             for (int i = 0; i < applicationLayerNames.size(); i++) {
-                boolean displayLayer = i < stepNumber;
+                boolean displayLayer = visibleLayers.contains(applicationLayerNames.get(i));
                 ocProperties.setGroupEnabled(applicationLayerNames.get(i), displayLayer);
                 if (!displayLayer) {
                     hiddenLayerNames.add(applicationLayerNames.get(i));
@@ -1774,7 +2630,7 @@ public class PdfService {
         if (!StringUtils.hasText(layerName)) {
             return false;
         }
-        return layerName.matches("layer_\\d+")
+        return layerName.matches("layer_\\d+(_recipients_[0-9-]*_action_[0-9a-f-]+)?")
                 || layerName.matches("sign_\\d+_.*")
                 || layerName.matches("SignStep_\\d+_.*");
     }

@@ -1,3 +1,5 @@
+import {templateHtml} from "../utils/DomTemplates.js?version=@version@";
+import {createHelpTour} from "./HelpTour.js?version=@version@";
 import {markIntroAsRead} from "./HelpState.js?version=@version@";
 
 export class UserParamsHelp {
@@ -6,18 +8,15 @@ export class UserParamsHelp {
         this.doneTour = doneTour;
         this.isOtp = isOtp;
         this.introReadMarked = false;
-        this.intro = introJs();
-        this.intro.setOptions({nextLabel: 'Suivant', prevLabel: 'Précédent', doneLabel: 'Terminer', skipLabel: '<i class="fi fi-rr-cross"></i>', showStepNumbers: 'false', overlayOpacity: 0.8, disableInteraction: true})
+        this.steps = [];
         this.initListeners();
         this.initStep();
+        this.driver = createHelpTour(() => this.markAsRead(), 0.8, true);
+        this.driver.setSteps(this.steps);
     }
 
     initListeners() {
-        this.intro.onbeforechange(() => this.scrollTop());
-        this.intro.onafterchange(() => this.modButtons());
-        this.intro.onexit(() => this.markAsRead());
-        this.intro.oncomplete(() => this.markAsRead());
-        $("#helpStartButton").on('click', () => this.start());
+        document.getElementById("es-id-help-start-button")?.addEventListener('click', () => this.start());
     }
 
     markAsRead() {
@@ -27,82 +26,41 @@ export class UserParamsHelp {
 
         this.introReadMarked = true;
         this.doneTour = true;
-        markIntroAsRead('userParamsHelp', this.isOtp);
+        markIntroAsRead('userSettingsHelp', this.isOtp);
     }
 
     initStep() {
 
-        this.intro.addStep({
-            intro: "Sur cette page, vous pouvez modifier vos paramètres de signature :" +
-                "<ul>" +
-                "<li>Ajouter / supprimer des images de votre signature</li>" +
-                "<li>Ajouter un certificat pour effectuer des signatures électroniques</li>" +
-                "<li>Ajuster vos paramètres d'alerte</li>" +
-                "</ul>"
+        this.steps.push({popover: {description: templateHtml('es-id-help-userparamshelp-1-template')}});
+        const sections = ['preferences', 'delegations', 'remplacement', 'saisies', 'appareils'];
+        sections.forEach((section, index) => {
+            const element = document.getElementById('es-settings-nav-' + section);
+            if (element) {
+                const step = {
+                    popover: {description: templateHtml('es-id-help-userparamshelp-' + (index + 2) + '-template')}
+                };
+                const bounds = element.getBoundingClientRect();
+                if (bounds.width > 0 && bounds.right > 0 && bounds.left < window.innerWidth) {
+                    step.element = element;
+                }
+                this.steps.push(step);
+            }
         });
-
-        this.intro.addStep({
-            element: '#mySigns',
-            intro: "La liste des signatures déjà enregistrées." +
-                "<br>" +
-                "Vous avez aussi la possibilité d’en supprimer.",
-            position: 'auto'
-        });
-        this.intro.addStep({
-            element: '#vanilla-upload',
-            intro: "Pour ajouter une signature, vous pouvez parcourir votre ordinateur pour choisir une image/scan de votre signature.",
-            position: 'bottom'
-        });
-        this.intro.addStep({
-            element: '#canvas',
-            intro: "Vous pouvez aussi dessiner une signature directement à la souris.",
-            position: 'bottom'
-        });
-        this.intro.addStep({
-            element: '#keyForm',
-            intro: "Vous avez la possibilité (si besoin) de stocker un magasin de certificat dans votre profil." +
-                "<br>" +
-                "Cela ne sera utile que si une signature électronique avec certificat est exigée." +
-                "<br>" +
-                "Dans la plupart des cas cette étape peut être ignorée.",
-            position: 'bottom'
-        });
-        this.intro.addStep({
-            element: '#emailAlertFrequency',
-            intro: "Enfin, vous pouvez ajuster la fréquence d’envoi de alerte mail.",
-            position: 'top'
-        });
-        this.intro.addStep({
-            intro: "Attention à bien enregistrer vos modifications avec le bouton en bas à droite.",
-            position: 'top'
-        });
+        this.steps.push({popover: {description: templateHtml('es-id-help-userparamshelp-7-template')}});
     }
 
     autoStart() {
         if (!this.doneTour) {
-            this.intro.start();
+            this.driver.drive();
         }
     }
 
     start() {
-        $('#helpModal').modal('hide');
-        this.intro.start();
-    }
-
-    scrollTop() {
-        window.scrollTo(0, 0);
-    }
-
-    modButtons() {
-        $('.introjs-button').each(function(){
-            if($(this).hasClass('introjs-disabled')) {
-                $(this).removeClass('introjs-disabled');
-                $(this).addClass('disabled');
-            }
-            $(this).removeClass('introjs-button');
-            $(this).addClass('btn btn-sm btn-light ms-1 btn-outline-dark');
-
-        });
+        const modal = document.getElementById('es-id-help-modal');
+        if (modal != null) {
+            bootstrap.Modal.getOrCreateInstance(modal).hide();
+        }
+        this.driver.drive();
     }
 
 }

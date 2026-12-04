@@ -1,48 +1,19 @@
 package org.esupportail.esupsignature.dto.mapper;
 
 import org.esupportail.esupsignature.dto.page.admin.AdminSignRequestShowViewDto;
-import org.esupportail.esupsignature.dto.projection.jpa.AttachmentProjectionDto;
-import org.esupportail.esupsignature.dto.projection.jpa.AdminCommentProjectionDto;
-import org.esupportail.esupsignature.dto.projection.jpa.AdminLogProjectionDto;
-import org.esupportail.esupsignature.dto.projection.jpa.DocumentProjectionDto;
-import org.esupportail.esupsignature.dto.projection.jpa.LiveWorkflowStepProjectionDto;
-import org.esupportail.esupsignature.dto.projection.jpa.LiveWorkflowStepRecipientProjectionDto;
-import org.esupportail.esupsignature.dto.projection.jpa.LiveWorkflowTargetProjectionDto;
-import org.esupportail.esupsignature.dto.projection.jpa.SignBookViewerProjectionDto;
-import org.esupportail.esupsignature.dto.projection.jpa.SignRequestLightProjectionDto;
-import org.esupportail.esupsignature.dto.projection.jpa.SignRequestTabProjectionDto;
 import org.esupportail.esupsignature.dto.page.user.signbook.SignBookLightDto;
-import org.esupportail.esupsignature.dto.page.user.signrequest.CommentFrontDto;
-import org.esupportail.esupsignature.dto.page.user.signrequest.FieldFrontDto;
-import org.esupportail.esupsignature.dto.page.user.signrequest.ShowSignRequestContextDto;
-import org.esupportail.esupsignature.dto.page.user.signrequest.ShowSignRequestDto;
-import org.esupportail.esupsignature.dto.page.user.signrequest.SignRequestFullDto;
-import org.esupportail.esupsignature.dto.page.user.signrequest.SignRequestParamsFrontDto;
-import org.esupportail.esupsignature.entity.Comment;
-import org.esupportail.esupsignature.entity.Document;
-import org.esupportail.esupsignature.entity.Field;
-import org.esupportail.esupsignature.entity.LiveWorkflow;
-import org.esupportail.esupsignature.entity.LiveWorkflowStep;
-import org.esupportail.esupsignature.entity.Log;
-import org.esupportail.esupsignature.entity.SignBook;
-import org.esupportail.esupsignature.entity.SignRequest;
-import org.esupportail.esupsignature.entity.SignRequestParams;
-import org.esupportail.esupsignature.entity.Target;
-import org.esupportail.esupsignature.entity.User;
+import org.esupportail.esupsignature.dto.page.user.signrequest.*;
+import org.esupportail.esupsignature.dto.projection.jpa.*;
+import org.esupportail.esupsignature.entity.*;
+import org.esupportail.esupsignature.entity.enums.BusinessActionType;
 import org.esupportail.esupsignature.entity.enums.SignLevel;
-import org.esupportail.esupsignature.entity.Workflow;
-import org.esupportail.esupsignature.entity.WorkflowStep;
 import org.esupportail.esupsignature.entity.enums.SignRequestStatus;
 import org.springframework.stereotype.Component;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.stream.Collectors;
+import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 @Component
 public class UiFetchSignRequestMapper {
@@ -69,6 +40,13 @@ public class UiFetchSignRequestMapper {
         dto.setLogDate(log.getLogDate());
         dto.setEppn(log.getEppn());
         dto.setAction(log.getAction());
+        if (log.getEventType() != null) {
+            try {
+                dto.setEventTypeMessageKey(BusinessActionType.valueOf(log.getEventType()).getMessageKey());
+            } catch (IllegalArgumentException exception) {
+                dto.setEventTypeMessageKey(null);
+            }
+        }
         dto.setInitialStatus(log.getInitialStatus());
         dto.setFinalStatus(log.getFinalStatus());
         dto.setComment(log.getComment());
@@ -94,11 +72,12 @@ public class UiFetchSignRequestMapper {
         dto.setStatus(signRequest.getStatus());
         dto.setDeleted(signRequest.getDeleted());
         dto.setToken(signRequest.getToken());
-        if (signRequest.getCreateById() != null || signRequest.getCreateByEppn() != null
+        if (signRequest.getCreateById() != null || signRequest.getCreateByEmail() != null || signRequest.getCreateByEppn() != null
                 || signRequest.getCreateByFirstname() != null || signRequest.getCreateByName() != null) {
             ShowSignRequestDto.SignRequestUserDto createBy = new ShowSignRequestDto.SignRequestUserDto();
             createBy.setId(signRequest.getCreateById());
             createBy.setEppn(signRequest.getCreateByEppn());
+            createBy.setEmail(signRequest.getCreateByEmail());
             createBy.setFirstname(signRequest.getCreateByFirstname());
             createBy.setName(signRequest.getCreateByName());
             dto.setCreateBy(createBy);
@@ -124,6 +103,7 @@ public class UiFetchSignRequestMapper {
         dto.setEditable(signBook.isEditable());
         dto.setArchiveStatus(signBook.getArchiveStatus());
         dto.setCreateDate(signBook.getCreateDate());
+        dto.setExpireDate(signBook.getExpireDate());
         dto.setViewers(viewers == null ? List.of() : viewers);
         return dto;
     }
@@ -160,7 +140,7 @@ public class UiFetchSignRequestMapper {
         dto.setSpots(List.of());
         dto.setPdf(false);
         dto.setCurrentStepNumber(liveWorkflow != null ? liveWorkflow.getCurrentStepNumber() : null);
-        dto.setCurrentStepMultiSign(currentStep != null && Boolean.TRUE.equals(currentStep.getMultiSign()));
+        dto.setCurrentStepMultiSign(currentStep != null && currentStep.allowsMultipleSignatureImages());
         dto.setCurrentStepSingleSignWithAnnotation(currentStep != null && Boolean.TRUE.equals(currentStep.getSingleSignWithAnnotation()));
         dto.setCurrentStepMinSignLevel(currentStep != null ? currentStep.getMinSignLevel() : null);
         dto.setSignImages(List.of());
@@ -180,6 +160,7 @@ public class UiFetchSignRequestMapper {
         dto.setAttachmentRequire(false);
         dto.setAttachmentAddAllowed(false);
         dto.setManager(true);
+        dto.setSpotAddAllowed(false);
         dto.setUpdateAllowed(false);
         dto.setCommentDeleteAllowed(false);
         dto.setHasDocumentsHistory(signRequest.getDocumentsHistory() != null);
@@ -193,6 +174,7 @@ public class UiFetchSignRequestMapper {
         dto.setChangeable(step.getWorkflowStep() != null ? step.getWorkflowStep().getChangeable() : false);
         dto.setSignType(step.getSignType());
         dto.setMinSignLevel(step.getMinSignLevel() != null ? step.getMinSignLevel() : SignLevel.simple);
+        dto.setMaxSignLevel(step.getMaxSignLevel() != null ? step.getMaxSignLevel() : SignLevel.qualified);
         dto.setAutoSign(step.getAutoSign());
         dto.setAutoSignStatus(step.getAutoSignStatus());
         dto.setAllSignToComplete(step.getAllSignToComplete());
@@ -251,6 +233,7 @@ public class UiFetchSignRequestMapper {
             dto.setChangeable(Boolean.TRUE.equals(step.getChangeable()));
             dto.setSignType(step.getSignType());
             dto.setMinSignLevel(step.getMinSignLevel() != null ? step.getMinSignLevel() : SignLevel.simple);
+            dto.setMaxSignLevel(step.getMaxSignLevel() != null ? step.getMaxSignLevel() : SignLevel.qualified);
             dto.setAutoSign(Boolean.TRUE.equals(step.getAutoSign()));
             dto.setAutoSignStatus(step.getAutoSignStatus());
             dto.setAllSignToComplete(Boolean.TRUE.equals(step.getAllSignToComplete()));
@@ -326,9 +309,35 @@ public class UiFetchSignRequestMapper {
         dto.setAttachmentRequire(context.isAttachmentRequire());
         dto.setAttachmentAddAllowed(context.isAttachmentAddAllowed());
         dto.setManager(context.isManager());
+        dto.setSpotAddAllowed(context.isSpotAddAllowed());
         dto.setUpdateAllowed(updateAllowed);
         dto.setCommentDeleteAllowed(context.isManager() && isCommentDeleteStatusAllowed(context));
         dto.setHasDocumentsHistory(context.isHasDocumentsHistory());
+        return dto;
+    }
+
+    public DocumentMessageViewDto toDocumentMessage(Comment comment, String userEppn, boolean writable) {
+        DocumentMessageViewDto dto = new DocumentMessageViewDto();
+        dto.setViewId("comment-" + comment.getId());
+        dto.setCommentId(comment.getId());
+        dto.setText(comment.getText());
+        dto.setAuthorName(toDisplayName(comment.getCreateBy()));
+        dto.setCreatedAt(comment.getCreateDate());
+        dto.setOwn(comment.getCreateBy() != null && Objects.equals(comment.getCreateBy().getEppn(), userEppn));
+        dto.setEditable(writable && dto.isOwn() && !Boolean.TRUE.equals(comment.getRefuse()));
+        dto.setDeletable(dto.isEditable());
+        dto.setType("note");
+        dto.setContext("request");
+        if (Boolean.TRUE.equals(comment.getRefuse())) {
+            dto.setType("refusal");
+            dto.setContext("refusal");
+        } else if (!Boolean.TRUE.equals(comment.getPostit()) && comment.getPageNumber() != null && comment.getPageNumber() > 0
+                && comment.getPosX() != null && comment.getPosY() != null) {
+            dto.setType("annotation");
+            dto.setPageNumber(comment.getPageNumber());
+            dto.setPosX(comment.getPosX());
+            dto.setPosY(comment.getPosY());
+        }
         return dto;
     }
 
@@ -403,6 +412,7 @@ public class UiFetchSignRequestMapper {
                     dto.setGreen(signRequestParams.getGreen());
                     dto.setBlue(signRequestParams.getBlue());
                     dto.setFontSize(signRequestParams.getFontSize());
+                    dto.setStrokeWidth(signRequestParams.getStrokeWidth());
                     dto.setRecipientId(signRequestParams.getRecipient() != null ? signRequestParams.getRecipient().getId() : null);
                     return dto;
                 })
@@ -439,6 +449,7 @@ public class UiFetchSignRequestMapper {
         ShowSignRequestDto.SignRequestUserDto dto = new ShowSignRequestDto.SignRequestUserDto();
         dto.setId(user.getId());
         dto.setEppn(user.getEppn());
+        dto.setEmail(user.getEmail());
         dto.setFirstname(user.getFirstname());
         dto.setName(user.getName());
         return dto;
@@ -467,6 +478,7 @@ public class UiFetchSignRequestMapper {
         dto.setId(recipient.getId());
         dto.setUser(recipient.getUser() != null ? toStepUserDto(recipient.getUser()) : null);
         dto.setSigned(recipient.getSigned());
+        dto.setAllowedExternalAuths(recipient.getAllowedExternalAuths());
         return dto;
     }
 
@@ -493,6 +505,7 @@ public class UiFetchSignRequestMapper {
         dto.setId(recipient.getRecipientId());
         dto.setUser(toStepUserDto(recipient));
         dto.setSigned(recipient.getSigned());
+        dto.setAllowedExternalAuths(recipient.getAllowedExternalAuths());
         return dto;
     }
 

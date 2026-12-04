@@ -59,7 +59,7 @@ public class WsControllerAdvice implements ResponseBodyAdvice<Object> {
             }
             return headerValue;
         }
-        return request.getParameter("XApiKey");
+        return null;
     }
 
 }

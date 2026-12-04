@@ -1,331 +1,242 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-authenticated}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <!--/*@thymesVar id="field" type="org.esupportail.esupsignature.entity.Field"*/-->
 <!--/*@thymesVar id="form" type="org.esupportail.esupsignature.entity.Form"*/-->
 <!--/*@thymesVar id="preFillTypes" type="java.util.Map<String, java.util.List<String>>"*/-->
-<head th:replace="~{fragments/head :: head}"></head>
-<script th:inline="javascript" type="module">
-    import {FormFieldsUi} from '/js/modules/ui/forms/FormFieldsUi.js?version=@[(${versionApp})]@';
-    new FormFieldsUi([[${workflowRole}]], [[${form.id}]], [[${preFillTypes}]]);
-
-    const toggleCheckboxes = (selector, checked) => {
-        document.querySelectorAll(selector).forEach((checkbox) => {
-            if (checkbox.disabled) {
-                return;
-            }
-
-            if (checkbox.checked !== checked) {
-                checkbox.click();
-            }
-        });
-    };
-
-    const syncHeaderCheckboxState = (headerSelector, itemSelector) => {
-        const headerCheckbox = document.querySelector(headerSelector);
-        if (!headerCheckbox) {
-            return;
-        }
-
-        const enabledCheckboxes = [...document.querySelectorAll(itemSelector)].filter((checkbox) => !checkbox.disabled);
-        if (enabledCheckboxes.length === 0) {
-            headerCheckbox.checked = false;
-            headerCheckbox.indeterminate = false;
-            headerCheckbox.disabled = true;
-            return;
-        }
-
-        const checkedCount = enabledCheckboxes.filter((checkbox) => checkbox.checked).length;
-        headerCheckbox.disabled = false;
-        headerCheckbox.checked = checkedCount === enabledCheckboxes.length;
-        headerCheckbox.indeterminate = checkedCount > 0 && checkedCount < enabledCheckboxes.length;
-    };
-
-    const getSelectedValues = (select) => Array.from(select?.selectedOptions || [], (option) => option.value);
-
-    const applyWorkflowStepsToAll = (selectedValues) => {
-        document.querySelectorAll('.js-workflow-steps-select').forEach((select) => {
-            const normalizedSelectedValues = Array.from(new Set(selectedValues));
-
-            if (select.slim && typeof select.slim.setSelected === 'function') {
-                select.slim.setSelected(normalizedSelectedValues);
-                return;
-            }
-
-            Array.from(select.options || []).forEach((option) => {
-                option.selected = normalizedSelectedValues.includes(option.value);
-            });
-
-            select.dispatchEvent(new Event('change', {bubbles: true}));
-        });
-    };
-
-    document.addEventListener('DOMContentLoaded', () => {
-        const checkboxMappings = [
-            {header: '#toggleAllFavorisable', items: '.js-field-favorisable'},
-            {header: '#toggleAllRequired', items: '.js-field-required'},
-            {header: '#toggleAllReadOnly', items: '.js-field-readonly'},
-            {header: '#toggleAllPrefill', items: '.js-field-prefill'},
-            {header: '#toggleAllSearch', items: '.js-field-search'}
-        ];
-
-        checkboxMappings.forEach(({header, items}) => {
-            const headerCheckbox = document.querySelector(header);
-            if (!headerCheckbox) {
-                return;
-            }
-
-            headerCheckbox.addEventListener('change', () => {
-                toggleCheckboxes(items, headerCheckbox.checked);
-                syncHeaderCheckboxState(header, items);
-            });
-
-            document.querySelectorAll(items).forEach((checkbox) => {
-                checkbox.addEventListener('change', () => syncHeaderCheckboxState(header, items));
-            });
-
-            syncHeaderCheckboxState(header, items);
-        });
-
-        const workflowStepsBulkSelect = document.querySelector('#workflowStepsBulkInput');
-        if (workflowStepsBulkSelect) {
-            workflowStepsBulkSelect.addEventListener('change', (event) => applyWorkflowStepsToAll(getSelectedValues(event.target)));
-        }
-    });
-</script>
-<body style="overflow: hidden;">
-<header th:replace="~{fragments/nav :: nav}"></header>
-<main role="main">
+<head></head>
+<body th:data-esup-workflow-role="${workflowRole}"
+      th:data-esup-form-id="${form.id}"
+      th:data-esup-save-success="#{data.saved}"
+      th:data-esup-save-error="#{adminForm.fieldsSaveError}">
+<main layout:fragment="page-main" role="main">
     <div class="es-wrapper">
-        <nav id="breadcrumb" aria-label="breadcrumb" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase">
+        <nav id="es-id-breadcrumb" th:aria-label="#{common.navigation.breadcrumb}" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase ps-2">
             <ol class="breadcrumb">
-                <li class="breadcrumb-item"><a href="/admin" class="d-flex align-items-center"><i class="fi fi-rr-chess-queen"></i> Administration</a></li>
-                <li class="breadcrumb-item"><a href="/admin/forms"><i class="fi fi-rr-poll-h file-alt-color"></i> Liste des formulaires</a></li>
-                <li class="breadcrumb-item es-breadcrumb-title active" th:text="'Liste des champs du formulaire : ' + ${form.name}"></li>
+                <li class="breadcrumb-item"><a href="/admin" class="d-flex align-items-center gap-2 lh-1"><i class="fi fi-rr-chess-queen" aria-hidden="true"></i><span th:text="#{common.label.administration}"></span></a></li>
+                <li class="breadcrumb-item"><a href="/admin/forms"><i class="fi fi-rr-poll-h es-file-alt-color"></i> <span th:text="#{form.list}"></span></a></li>
+                <li class="breadcrumb-item active"><span class="es-breadcrumb-title" th:text="'Liste des champs du formulaire : ' + ${form.name}"></span></li>
             </ol>
         </nav>
-        <div id="content" class="es-content-full">
-            <div class="es-main-content d-flex">
-                <div class="es-sidebar d-flex">
-                    <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
-                    <nav th:replace="~{fragments/sides/side-manager :: side-manager}"></nav>
-                </div>
-                <div class="es-table-list-layout flex-grow-1">
-                    <div class="es-table-list-content p-0 m-2">
-                        <ul class="nav nav-tabs">
-                            <li class="nav-item">
-                                <a class="nav-link" th:href="'/' + ${workflowRole} + '/forms/update/' + ${form.id}"><i class="fi fi-rr-settings-sliders"></i> Paramètres</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link active" th:href="'/' + ${workflowRole} + '/forms/' + ${form.id} + '/fields'"><i class="fi fi-rr-pen-field"></i> Configuration des champs</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link" th:href="'/' + ${workflowRole} + '/forms/' + ${form.id} + '/signs'"><i class="fi fi-rr-digital-signature"></i> Configuration des signatures</a>
-                            </li>
-                        </ul>
-                        <div th:if="${form.workflow == null}" class="alert alert-warning mt-1">
-                            Merci de configurer un circuit pour ce formulaire
-                        </div>
-                        <div th:unless="${form.fields.size() > 0}" class="alert alert-warning">
-                            Ce formulaire ne contient pas de modèle
-                        </div>
-                        <div class="table-fix-head scrollbar-style rounded-3 p-0 m-2">
-                            <table class="table table-borderless table-striped table-hover table-light">
-                                <thead class="table-secondary">
-                                <tr>
-                                    <th class="align-middle th-fixed">Nom</th>
-                                    <th class="align-middle th-fixed">Description</th>
-                                    <th class="align-middle th-fixed">Type</th>
-                                    <th class="align-middle th-fixed text-nowrap">
-                                        <label class="d-flex flex-column gap-1 mb-0" for="toggleAllFavorisable">
-                                            <span>Favorisable</span>
-                                            <input id="toggleAllFavorisable" type="checkbox" class="form-check-input m-0" title="Cocher ou décocher toute la colonne"/>
-                                        </label>
-                                    </th>
-                                    <th class="align-middle th-fixed text-nowrap">
-                                        <label class="d-flex flex-column gap-1 mb-0" for="toggleAllRequired">
-                                            <span>Requis</span>
-                                            <input id="toggleAllRequired" type="checkbox" class="form-check-input m-0" title="Cocher ou décocher toute la colonne"/>
-                                        </label>
-                                    </th>
-                                    <th class="align-middle th-fixed text-nowrap">
-                                        <label class="d-flex flex-column gap-1 mb-0" for="toggleAllReadOnly">
-                                            <span>Lecture seule</span>
-                                            <input id="toggleAllReadOnly" type="checkbox" class="form-check-input m-0" title="Cocher ou décocher toute la colonne"/>
-                                        </label>
-                                    </th>
-                                    <th class="align-middle th-fixed text-nowrap">
-                                        <label class="d-flex flex-column gap-1 mb-0" for="toggleAllPrefill">
-                                            <span>Pré-remplissage</span>
-                                            <input id="toggleAllPrefill" type="checkbox" class="form-check-input m-0" title="Cocher ou décocher toute la colonne"/>
-                                        </label>
-                                    </th>
-                                    <th class="align-middle th-fixed text-nowrap">
-                                        <label class="d-flex flex-column gap-1 mb-0" for="toggleAllSearch">
-                                            <span>Auto-completion</span>
-                                            <input id="toggleAllSearch" type="checkbox" class="form-check-input m-0" title="Cocher ou décocher toute la colonne"/>
-                                        </label>
-                                    </th>
-                                    <th class="align-middle th-fixed">Nom du service</th>
-                                    <th class="align-middle th-fixed">Type de données</th>
-                                    <th class="align-middle th-fixed">Attribut retourné</th>
-                                    <th class="align-middle th-fixed">
-                                        <label class="d-flex flex-column gap-1 mb-0" for="workflowStepsBulkInput">
-                                            <span>Étapes autorisées</span>
-                                            <select th:if="${workflow != null}" id="workflowStepsBulkInput" class="slim-select-simple slim-select-no-hack" multiple size="3" data-placeholder="Choisir des étapes" title="Choisir les étapes à appliquer à toutes les lignes">
-                                                <th:block th:each="workflowStep, iterator : ${workflow.workflowSteps}">
-                                                    <option th:value="${workflowStep.id}" th:text="${iterator.index + 1}"></option>
-                                                </th:block>
-                                            </select>
-                                        </label>
-                                    </th>
-                                    <th class="align-middle th-fixed"></th>
-                                </tr>
-                                </thead>
-                                <tbody>
-                                <th:block th:each="field : ${form.fields}">
-                                    <tr>
-                                        <form th:name="field-update" th:id="${field.id}" th:action="'/' + ${workflowRole} + '/forms/' + ${form.id} + '/fields/' + ${field.id} + '/update'" th:method="'post'">
-                                            <td><span th:text="${field.name}"></span></td>
-                                            <td><input type="text" class="form-control" name="description" th:value="${field.description}"/></td>
-                                            <td>
-                                                <select name="fieldType" class="form-select">
-                                                    <th:block th:each="fieldType : ${T(org.esupportail.esupsignature.entity.enums.FieldType).values()}">
-                                                        <option th:value="${fieldType}" th:text="${fieldType.name()}" th:selected="${fieldType == field.type}"></option>
-                                                    </th:block>
-                                                </select>
-                                            </td>
-                                            <td><input th:disabled="${field.type.name != 'text'}" type="checkbox" class="form-check-input js-field-favorisable" name="favorisable" th:value="true" th:checked="${field.favorisable}"/></td>
-                                            <td><input type="checkbox" class="form-check-input js-field-required" name="required" th:value="true" th:checked="${field.required}"/></td>
-                                            <td><input type="checkbox" class="form-check-input js-field-readonly" name="readOnly" th:value="true" th:checked="${field.readOnly}"/></td>
-                                            <td><input th:id="'prefillCheckbox_' + ${field.id}" type="checkbox" class="form-check-input js-field-prefill" name="prefill" th:value="true" th:checked="${field.extValueServiceName != null && field.extValueServiceName != ''}"/></td>
-                                            <td><input th:id="'searchCheckbox_' + ${field.id}" type="checkbox" class="form-check-input js-field-search" name="search" th:value="true" th:checked="${field.searchServiceName != null && field.searchServiceName != ''}"/></td>
-                                            <td>
-                                                <select class="slim-select-simple slim-select-no-hack" th:id="'valueServiceName_' + ${field.id}" name="valueServiceName" th:disabled="${(field.extValueServiceName == null && field.searchServiceName == null) || (field.extValueServiceName == '' && field.searchServiceName == '')}">
-                                                    <option value=""></option>
-                                                    <th:block th:each="service : ${preFillTypes}">
-                                                        <option th:selected="${field.extValueServiceName == service.key || field.searchServiceName == service.key}" th:value="${service.key}" th:text="${service.key}"></option>
-                                                    </th:block>
-                                                </select>
-                                            </td>
-                                            <td>
-                                                <select class="slim-select-simple slim-select-no-hack" th:id="'valueType_' + ${field.id}" name="valueType" th:disabled="${(field.extValueServiceName == null && field.searchServiceName == null) || (field.extValueServiceName == '' && field.searchServiceName == '')}">
-                                                    <th:block th:if="${field.extValueType != ''}">
-                                                        <option th:value="${field.extValueType}" th:text="${field.extValueType}" selected></option>
-                                                    </th:block>
-                                                    <th:block th:if="${field.extValueType == '' && field.searchType != ''}">
-                                                        <option th:value="${field.searchType}" th:text="${field.searchType}" selected></option>
-                                                    </th:block>
-                                                </select>
-                                            </td>
-                                            <td>
-                                                <th:block th:if="${field.extValueType != ''}">
-                                                    <input type="text" class="form-control" name="valueReturn" th:value="${field.extValueReturn}" size="7"/>
-                                                </th:block>
-                                                <th:block th:if="${field.extValueType == '' && field.searchType != ''}">
-                                                    <input type="text" class="form-control" name="valueReturn" th:value="${field.searchReturn}" size="7"/>
-                                                </th:block>
-                                                <th:block th:if="${field.extValueType == '' && field.searchType == ''}">
-                                                    <input type="text" class="form-control" name="valueReturn" size="7"/>
-                                                </th:block>
-                                            </td>
-                                            <td>
-                                                <select th:if="${workflow != null}" th:id="'workflowStepsIds_' + ${field.id}"  name="workflowStepsIds" class="slim-select-simple slim-select-no-hack js-workflow-steps-select" multiple size="3" data-placeholder="Choisir des étapes">
-                                                    <th:block th:each="workflowStep, iterator : ${workflow.workflowSteps}">
-                                                        <option th:value="${workflowStep.id}" th:text="${iterator.index + 1}" th:selected="${#lists.contains(field.workflowStepIds, workflowStep.id)}"></option>
-                                                    </th:block>
-                                                </select>
-                                            </td>
-                                        </form>
-                                        <td>
-                                            <button type="button" data-bs-toggle="modal" data-bs-target="#modal-warning" th:attr="data-bs-target='#modal-warning' + ${field.id}" class="btn btn-sm btn-danger">
-                                                <i class="fi fi-rr-trash"></i>
-                                            </button>
-                                            <div data-bs-focus="false" class="modal modal-warning fade in" th:id="'modal-warning' + ${field.id}">
-                                                <div class="modal-dialog">
-                                                    <div class="modal-content">
-                                                        <form id="command" th:action="'/' + ${workflowRole} + '/forms/' + ${form.id} + '/fields/' + ${field.id} + '/delete'" th:method="delete">
-                                                            <div class="modal-header">
-                                                                <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal"
-                                                                        aria-label="Close">
-
-                                                                </button>
-                                                            </div>
-                                                            <div class="modal-body">
-                                                                <div class="alert alert-danger text-center">
-                                                                    Attention la suppression d'un champ entraine la suppression definitive des données qui lui sont associées !
-                                                                    <br>
-                                                                    Confirmez-vous la suppression ?
-                                                                </div>
-                                                            </div>
-                                                            <div class="modal-footer">
-                                                                <button type="button" class="btn btn-outline pull-left"
-                                                                        data-bs-dismiss="modal">Non
-                                                                </button>
-                                                                <button type="submit"
-                                                                        class="btn btn-outline pull-left btn-danger">
-                                                                    Oui
-                                                                </button>
-                                                            </div>
-                                                        </form>
-                                                    </div>
-                                                </div>
-                                            </div>
-
-                                        </td>
-                                    </tr>
-                                </th:block>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-                <div class="es-sign-buttons es-fixed-action-btns active">
-                    <ul class="list-unstyled">
-                        <li>
-                            <a th:if="${form.document == null}" title="Ajouter un champ" data-bs-toggle="modal" data-bs-target="#newManualForm" class="btn btn-transparent text-dark"><i class="fi fi-rr-plus"></i></a></li>
-                        <li>
-                            <a id="saveButton" title="Enregistrer les modifications" type="button" class="btn btn-transparent text-dark">
-                                <i class="fi fi-rr-disk"></i>
-                            </a>
+        <th:block layout:replace="~{fragments/layout/content :: workspace(contentClasses='overflow-hidden', panelClasses='', sidebar=true)}">
+            <div layout:fragment="content-sidebar">
+                <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
+                <nav th:replace="~{fragments/sides/side-manager :: side-manager}"></nav>
+            </div>
+            <div id="es-id-form-fields-panel" layout:fragment="content-panel" class="flex-grow-1 d-flex flex-column overflow-hidden p-2">
+                <div id="es-id-form-fields-content" class="es-main-content-admin d-flex flex-column gap-2">
+                    <ul class="nav nav-tabs es-signrequest-workspace-header es-admin-signrequest-tabs es-workflow-tabs gap-1 border-0 flex-grow-0 flex-shrink-0">
+                        <li class="nav-item es-ws-tab">
+                            <a class="nav-link bg-light text-dark" th:href="'/' + ${workflowRole} + '/forms/update/' + ${form.id}"><i class="fi fi-rr-settings-sliders"></i> <span th:text="#{common.label.settings}"></span></a>
+                        </li>
+                        <li class="nav-item es-ws-tab active">
+                            <a class="nav-link active current bg-light-subtle text-dark-emphasis" aria-current="page" th:href="'/' + ${workflowRole} + '/forms/' + ${form.id} + '/fields'"><i class="fi fi-rr-pen-field"></i> <span th:text="#{adminForm.fieldsConfiguration}"></span></a>
+                        </li>
+                        <li class="nav-item es-ws-tab">
+                            <a class="nav-link bg-light text-dark" th:href="'/' + ${workflowRole} + '/forms/' + ${form.id} + '/signs'"><i class="fi fi-rr-digital-signature"></i> <span th:text="#{adminForm.signaturesConfiguration}"></span></a>
                         </li>
                     </ul>
+                    <div id="es-id-alert-form-fields-workflow-required" th:if="${form.workflow == null}" class="alert alert-warning mb-0 flex-shrink-0" th:text="#{adminForm.configureWorkflow}"></div>
+                    <div id="es-id-form-fields-container" class="es-main-content-admin es-table-fix-head scrollbar-style rounded-3 es-admin-table-container">
+                        <table class="table table-hover align-middle">
+                            <thead >
+                            <tr>
+                                <th class="align-middle es-th-fixed" th:text="#{common.label.name}"></th>
+                                <th class="align-middle es-th-fixed" th:text="#{common.label.description}"></th>
+                                <th class="align-middle es-th-fixed" th:text="#{common.label.type}"></th>
+                                <th class="align-middle es-th-fixed text-nowrap">
+                                    <label for="es-id-toggle-all-favorisable" class="d-flex flex-column gap-1 mb-0">
+                                        <span th:text="#{adminForm.favoritable}"></span>
+                                        <input id="es-id-toggle-all-favorisable" type="checkbox" class="form-check-input m-0" th:title="#{adminForm.toggleColumn}"/>
+                                    </label>
+                                </th>
+                                <th class="align-middle es-th-fixed text-nowrap">
+                                    <label for="es-id-toggle-all-required" class="d-flex flex-column gap-1 mb-0">
+                                        <span th:text="#{adminForm.required}"></span>
+                                        <input id="es-id-toggle-all-required" type="checkbox" class="form-check-input m-0" th:title="#{adminForm.toggleColumn}"/>
+                                    </label>
+                                </th>
+                                <th class="align-middle es-th-fixed text-nowrap">
+                                    <label for="es-id-toggle-all-read-only" class="d-flex flex-column gap-1 mb-0">
+                                        <span th:text="#{adminForm.readOnly}"></span>
+                                        <input id="es-id-toggle-all-read-only" type="checkbox" class="form-check-input m-0" th:title="#{adminForm.toggleColumn}"/>
+                                    </label>
+                                </th>
+                                <th class="align-middle es-th-fixed text-nowrap">
+                                    <label for="es-id-toggle-all-prefill" class="d-flex flex-column gap-1 mb-0">
+                                        <span th:text="#{adminForm.prefill}"></span>
+                                        <input id="es-id-toggle-all-prefill" type="checkbox" class="form-check-input m-0" th:title="#{adminForm.toggleColumn}"/>
+                                    </label>
+                                </th>
+                                <th class="align-middle es-th-fixed text-nowrap">
+                                    <label for="es-id-toggle-all-search" class="d-flex flex-column gap-1 mb-0">
+                                        <span th:text="#{adminForm.autocomplete}"></span>
+                                        <input id="es-id-toggle-all-search" type="checkbox" class="form-check-input m-0" th:title="#{adminForm.toggleColumn}"/>
+                                    </label>
+                                </th>
+                                <th class="align-middle es-th-fixed" th:text="#{adminForm.serviceName}"></th>
+                                <th class="align-middle es-th-fixed" th:text="#{adminForm.dataType}"></th>
+                                <th class="align-middle es-th-fixed" th:text="#{adminForm.returnedAttribute}"></th>
+                                <th class="align-middle es-th-fixed">
+                                    <label for="es-id-workflow-steps-bulk-input" class="d-flex flex-column gap-1 mb-0">
+                                        <span th:text="#{adminForm.allowedSteps}"></span>
+                                        <select id="es-id-workflow-steps-bulk-input" th:if="${workflow != null}" class="es-slim-select-simple slim-select-no-hack" multiple size="3" data-th:placeholder="#{adminForm.chooseSteps}" th:title="#{adminForm.applySteps}">
+                                            <th:block th:each="workflowStep, iterator : ${workflow.workflowSteps}">
+                                                <option th:value="${workflowStep.id}" th:text="${iterator.index + 1}"></option>
+                                            </th:block>
+                                        </select>
+                                    </label>
+                                </th>
+                                <th scope="col" class="text-end text-nowrap ps-3" th:text="#{common.label.actions}"></th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <th:block th:each="field : ${form.fields}">
+                                <tr>
+                                    <form th:name="field-update" th:id="${field.id}" th:action="'/' + ${workflowRole} + '/forms/' + ${form.id} + '/fields/' + ${field.id} + '/update'" th:method="'post'">
+                                        <td><span th:text="${field.name}"></span></td>
+                                        <td><input type="text" class="form-control" name="description" th:value="${field.description}"/></td>
+                                        <td>
+                                            <select name="fieldType" class="form-select">
+                                                <th:block th:each="fieldType : ${T(org.esupportail.esupsignature.entity.enums.FieldType).values()}">
+                                                    <option th:value="${fieldType}" th:text="${fieldType.name()}" th:selected="${fieldType == field.type}"></option>
+                                                </th:block>
+                                            </select>
+                                        </td>
+                                        <td><input th:disabled="${field.type.name != 'text'}" type="checkbox" class="form-check-input js-field-favorisable" name="favorisable" th:value="true" th:checked="${field.favorisable}"/></td>
+                                        <td><input type="checkbox" class="form-check-input js-field-required" name="required" th:value="true" th:checked="${field.required}"/></td>
+                                        <td><input type="checkbox" class="form-check-input js-field-readonly" name="readOnly" th:value="true" th:checked="${field.readOnly}"/></td>
+                                        <td><input th:id="'prefillCheckbox_' + ${field.id}" type="checkbox" class="form-check-input js-field-prefill" name="prefill" th:value="true" th:checked="${field.extValueServiceName != null && field.extValueServiceName != ''}"/></td>
+                                        <td><input th:id="'searchCheckbox_' + ${field.id}" type="checkbox" class="form-check-input js-field-search" name="search" th:value="true" th:checked="${field.searchServiceName != null && field.searchServiceName != ''}"/></td>
+                                        <td>
+                                            <select class="es-slim-select-simple slim-select-no-hack" th:id="'valueServiceName_' + ${field.id}" name="valueServiceName" th:disabled="${(field.extValueServiceName == null && field.searchServiceName == null) || (field.extValueServiceName == '' && field.searchServiceName == '')}">
+                                                <option value=""></option>
+                                                <th:block th:each="service : ${preFillTypes}">
+                                                    <option th:selected="${field.extValueServiceName == service.key || field.searchServiceName == service.key}" th:value="${service.key}" th:text="${service.key}"></option>
+                                                </th:block>
+                                            </select>
+                                        </td>
+                                        <td>
+                                            <select class="es-slim-select-simple slim-select-no-hack" th:id="'valueType_' + ${field.id}" name="valueType" th:disabled="${(field.extValueServiceName == null && field.searchServiceName == null) || (field.extValueServiceName == '' && field.searchServiceName == '')}">
+                                                <th:block th:if="${field.extValueType != ''}">
+                                                    <option th:value="${field.extValueType}" th:text="${field.extValueType}" selected></option>
+                                                </th:block>
+                                                <th:block th:if="${field.extValueType == '' && field.searchType != ''}">
+                                                    <option th:value="${field.searchType}" th:text="${field.searchType}" selected></option>
+                                                </th:block>
+                                            </select>
+                                        </td>
+                                        <td>
+                                            <th:block th:if="${field.extValueType != ''}">
+                                                <input type="text" class="form-control" name="valueReturn" th:id="'es-value-return-' + ${field.id}" th:list="'es-value-return-suggestions-' + ${field.id}" th:value="${field.extValueReturn}" size="7"/>
+                                            </th:block>
+                                            <th:block th:if="${field.extValueType == '' && field.searchType != ''}">
+                                                <input type="text" class="form-control" name="valueReturn" th:id="'es-value-return-' + ${field.id}" th:list="'es-value-return-suggestions-' + ${field.id}" th:value="${field.searchReturn}" size="7"/>
+                                            </th:block>
+                                            <th:block th:if="${field.extValueType == '' && field.searchType == ''}">
+                                                <input type="text" class="form-control" name="valueReturn" th:id="'es-value-return-' + ${field.id}" th:list="'es-value-return-suggestions-' + ${field.id}" size="7"/>
+                                            </th:block>
+                                            <datalist th:id="'es-value-return-suggestions-' + ${field.id}"></datalist>
+                                        </td>
+                                        <td>
+                                            <select th:if="${workflow != null}" th:id="'es-id-workflow-steps-ids-' + ${field.id}" name="workflowStepsIds" class="es-slim-select-tags slim-select-no-hack js-workflow-steps-select" multiple size="3" th:data-placeholder="#{adminForm.chooseSteps}" th:data-remove-label="#{common.action.delete}">
+                                                <th:block th:each="workflowStep, iterator : ${workflow.workflowSteps}">
+                                                    <option th:value="${workflowStep.id}" th:text="${iterator.index + 1}" th:selected="${#lists.contains(field.workflowStepIds, workflowStep.id)}" data-color="var(--bs-secondary)"></option>
+                                                </th:block>
+                                            </select>
+                                        </td>
+                                    </form>
+                                    <td class="text-end text-nowrap ps-3">
+                                        <button type="button" data-bs-toggle="modal" data-bs-target="#modal-warning" th:attr="data-bs-target='#modal-warning' + ${field.id}" class="btn btn-sm es-btn-transparent text-danger">
+                                            <i aria-hidden="true" class="fi fi-rr-trash"></i>
+                                        </button>
+                                        <div class="modal modal-warning fade text-start text-wrap es-modal-confirmation" th:id="'modal-warning' + ${field.id}" tabindex="-1" aria-hidden="true"
+                                             th:aria-labelledby="${'es-id-delete-form-field-title-' + field.id}">
+                                            <div class="modal-dialog modal-lg">
+                                                <div class="modal-content">
+                                                    <form id="command" th:action="'/' + ${workflowRole} + '/forms/' + ${form.id} + '/fields/' + ${field.id} + '/delete'" th:method="delete">
+                                                        <div class="modal-body">
+                                                            <th:block th:replace="~{fragments/widgets/delete-dialog :: heading(${'es-id-delete-form-field-title-' + field.id})}"></th:block>
+                                                            <div th:id="'es-id-alert-delete-form-field-confirm-' + ${field.id}" class="text-body-secondary text-break"><span th:text="#{adminForm.deleteFieldWarning}"></span><br><span th:text="#{adminForm.deleteConfirm}"></span></div>
+                                                        </div>
+                                                        <div class="modal-footer flex-nowrap gap-2 border-0">
+                                                            <button type="button" class="btn btn-outline-secondary m-0 text-break" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
+                                                            <button type="submit"
+                                                                    class="btn btn-danger m-0 text-break" th:text="#{common.action.delete}"></button>
+                                                        </div>
+                                                    </form>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                    </td>
+                                </tr>
+                            </th:block>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
-        </div>
+        <th:block layout:fragment="content-actions">
+            <div class="es-sign-buttons es-fixed-action-btns active">
+                <ul class="list-unstyled">
+                    <li>
+                        <a th:if="${form.document == null}" th:title="#{adminForm.addField}" data-bs-toggle="modal" data-bs-target="#es-id-new-manual-form" class="btn es-btn-transparent text-dark"><i class="fi fi-rr-plus"></i></a></li>
+                    <li>
+                        <a id="es-id-save-button" th:title="#{adminForm.saveChanges}" role="button" class="btn es-btn-transparent text-dark">
+                            <i class="fi fi-rr-disk"></i>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+                </th:block>
+</th:block>
     </div>
 </main>
-<div data-bs-focus="false" class="modal fade" id="newManualForm"  role="dialog" aria-hidden="true">
+<th:block layout:fragment="page-modals">
+<div id="es-id-form-fields-prefill-types" class="d-none" aria-hidden="true">
+    <div class="js-prefill-service" th:each="service : ${preFillTypes}" th:data-service-name="${service.key}">
+        <span class="js-prefill-type" th:each="type : ${service.value}" th:data-type-name="${type}"></span>
+    </div>
+</div>
+
+<div id="es-id-new-manual-form" class="modal fade es-modal-form"  role="dialog" aria-hidden="true">
     <div class="modal-dialog modal-xl" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Nouveau formulaire sans modèle</h5>
-                <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close"></button>
+                <h5 class="modal-title h4"><i class="fi fi-rr-plus" aria-hidden="true"></i>&nbsp;<span th:text="#{adminForm.newWithoutTemplate}"></span></h5>
+                <button type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal" th:aria-label="#{common.action.close}"></button>
             </div>
             <div class="modal-body">
-                <script th:inline="javascript" type="module">
-                    import {FormManualAdd} from '/js/modules/ui/forms/FormManualAdd.js?version=@[(${versionApp})]@';
-                    new FormManualAdd();
-                </script>
                 <form th:action="'/' + ${workflowRole} + '/forms/add-field/' + ${form.id}" method="post">
-                    <div id="repeatingInputFields">
-                        <div class="entry inline-form col-xs-12">
-                            <input class="form-control" name="fieldNames[]" type="text" placeholder="Nom"/>
+                    <div id="es-id-repeating-input-fields">
+                        <div class="es-entry inline-form col-xs-12">
+                            <input class="form-control" name="fieldNames[]" type="text" th:placeholder="#{common.label.name}"/>
                             <select name="fieldTypes[]" class="form-select">
                                 <th:block th:each="fieldType : ${T(org.esupportail.esupsignature.entity.enums.FieldType).values()}">
                                     <option th:value="${fieldType}" th:text="${fieldType.name()}"></option>
                                 </th:block>
                             </select>
-                            <button id="btn-add-field" type="button" class="btn btn-success">
+                            <button id="es-id-btn-add-field" type="button" class="btn btn-success">
                                 <span class="fi fi-rr-plus" aria-hidden="true"></span>
                             </button>
                         </div>
                     </div>
-                    <input class="btn btn-success float-end" type="submit" value="Valider"/>
+                    <input class="btn btn-success float-end" type="submit" th:value="#{common.action.validate}"/>
                 </form>
             </div>
         </div>
     </div>
 </div>
-<footer th:replace="~{fragments/footer :: footer}"></footer>
+
+<datalist id="es-field-attribute-suggestions">
+    <th:block th:each="service : ${fieldAttributeSuggestions}">
+        <option th:each="attribute : ${service.value}" th:data-service="${service.key}" th:value="${attribute}"></option>
+    </th:block>
+</datalist>
+
+</th:block>
+<th:block layout:fragment="page-scripts">
+<script type="module" th:src="'/js/modules/bootstrap/AdminFormFieldsBootstrap.js?version=' + ${versionApp}"></script>
+</th:block>
 </body>
 </html>

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+    <th:block th:fragment="templates">
+        <template id="es-id-pdf-link-test-template">
+            <button class="pdf-link-test-btn" disabled="" th:text="#{client.pdf.test}" type="button">
+            </button>
+        </template>
+        <template id="es-id-pdf-link-display-template">
+            <a class="pdf-link-display-btn" rel="noopener noreferrer" target="_blank">
+            </a>
+        </template>
+        <template id="es-id-pdf-autocomplete-template">
+            <div class="es-custom-autocompletion">
+            </div>
+        </template>
+        <template id="es-id-pdf-required-template">
+            <div>
+                <p th:text="#{client.pdf.required}">
+                </p>
+                <ul>
+                </ul>
+            </div>
+        </template>
+        <template id="es-id-pdf-field-error-template">
+            <li th:data-checking-link="#{client.pdf.checkingLink}" th:data-invalid-link="#{client.pdf.invalidLink}" th:data-page-label="#{client.pdf.page}" th:data-unreachable-link="#{client.pdf.unreachableLink}">
+            </li>
+        </template>
+    </th:block>
+</html>

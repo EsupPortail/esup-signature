@@ -5,15 +5,16 @@ export class UserSignatureCrop extends EventFactory {
     constructor() {
         super();
         console.info("Starting user signature crop tool");
-        this.cropDiv = document.getElementById('crop-div');
+        this.cropDiv = document.getElementById('es-id-crop-div');
         this.zoomLevel = 1;
-        this.signPad = document.getElementById('signPad');
-        this.signPadLabel = document.getElementById('signPadLabel');
-        this.zoomInButton = document.getElementById('crop-zoomin');
-        this.zoomOutButton = document.getElementById('crop-zoomout');
-        this.vanillaUpload = document.getElementById('vanilla-upload');
+        this.previewGeneration = 0;
+        this.signPad = document.getElementById('es-id-sign-pad');
+        this.signPadLabel = document.getElementById('es-id-sign-pad-label');
+        this.zoomInButton = document.getElementById('es-id-crop-zoomin');
+        this.zoomOutButton = document.getElementById('es-id-crop-zoomout');
+        this.vanillaUpload = document.getElementById('es-id-vanilla-upload');
         this.vanillaRotate = document.getElementsByClassName('vanilla-rotate');
-        this.vanillaCrop = document.getElementById('vanilla-crop');
+        this.vanillaCrop = document.getElementById('es-id-vanilla-crop');
         this.vanillaCroppie = new Croppie(this.vanillaCrop, {
             viewport: {
                 width: 600,
@@ -40,7 +41,7 @@ export class UserSignatureCrop extends EventFactory {
         this.zoomOutButton.addEventListener('click', () => this.zoomOut());
         this.vanillaUpload.addEventListener('change', () => this.readFile(this.vanillaUpload));
         this.vanillaCrop.addEventListener('update', () => this.update());
-        $('#erase').click(() => this.reset());
+        document.getElementById('es-id-erase')?.addEventListener('click', () => this.reset());
 
     }
 
@@ -49,13 +50,20 @@ export class UserSignatureCrop extends EventFactory {
     }
 
     update() {
-        let result = this.getResult();
-        result.then(e => this.saveVanilla(e));
+        if (!this.vanillaCrop.classList.contains('good')) {
+            return;
+        }
+        const generation = this.previewGeneration;
+        this.getResult().then(result => {
+            if (generation === this.previewGeneration && this.vanillaCrop.classList.contains('good')) {
+                this.saveVanilla(result);
+            }
+        });
     }
 
     rotate(elem) {
         console.log(elem);
-        let rotation = parseInt($(elem).data('deg'));
+        const rotation = parseInt(elem.dataset.deg);
         console.info('rotate ' + rotation)
         this.vanillaCroppie.rotate(rotation);
     }
@@ -77,6 +85,7 @@ export class UserSignatureCrop extends EventFactory {
     saveVanilla(result) {
         this.signImageBase64 = result;
         this.updateSignImageField(result);
+        this.fireEvent("updated", [result]);
     }
 
     getResult() {
@@ -84,12 +93,28 @@ export class UserSignatureCrop extends EventFactory {
     }
 
     bind(e) {
+        this.loadImage(e.target.result);
+    }
+
+    loadImage(imageBase64) {
+        if (!imageBase64) {
+            return;
+        }
+
+        this.cropDiv.style.display = "block";
+        this.previewGeneration++;
+        if (this.signPad.closest('#es-id-sign-tabs-content') == null) {
+            this.signPad.style.display = 'none';
+            this.signPadLabel.style.display = 'none';
+        }
+        this.zoomLevel = 1;
         this.vanillaCrop.classList.add('good');
         this.vanillaCroppie.bind({
-            url: e.target.result,
+            url: imageBase64,
             orientation: 1,
             currentZoom: 1
         });
+        this.fireEvent("started", ['ok']);
     }
 
     readFile(input) {
@@ -99,14 +124,12 @@ export class UserSignatureCrop extends EventFactory {
                 let reader = new FileReader();
                 reader.addEventListener('load', e => this.bind(e));
                 reader.readAsDataURL(input.files[0]);
-                this.signPad.style.display = 'none';
-                this.signPadLabel.style.display = 'none';
-                this.fireEvent("started", ['ok']);
             }
         }
     }
 
     reset() {
+        this.previewGeneration++;
         this.signImageBase64 = null;
         this.updateSignImageField('');
         this.cropDiv.style.display = "none";
@@ -131,10 +154,11 @@ export class UserSignatureCrop extends EventFactory {
             enforceBoundary: false,
             mouseWheelZoom: true
         });
+        this.fireEvent("updated", [null]);
     }
 
     updateSignImageField(value) {
-        const signImageBase64Element = document.getElementById('signImageBase64');
+        const signImageBase64Element = document.getElementById('es-id-sign-image-base64');
         if (signImageBase64Element == null) {
             return;
         }

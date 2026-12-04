@@ -10,13 +10,22 @@ function parseNumber(value) {
 }
 
 function toggleSource() {
-    const useExisting = $("#docSourceExisting").is(":checked");
-    $("#existingBlock").toggle(useExisting);
-    $("#uploadBlock").toggle(!useExisting);
-    $("#multipartFiles1").prop("required", !useExisting);
+    const useExisting = document.getElementById('es-id-doc-source-existing')?.checked === true;
+    const existing = document.getElementById('es-id-existing-block');
+    const upload = document.getElementById('es-id-upload-block');
+    const input = document.getElementById('es-id-multipart-files1');
+    if (existing) {
+        existing.style.display = 'none';
+        if (useExisting) existing.style.display = '';
+    }
+    if (upload) {
+        upload.style.display = '';
+        if (useExisting) upload.style.display = 'none';
+    }
+    if (input) input.required = !useExisting;
 }
 
-$('input[name="documentSource"]').on("change", toggleSource);
+document.querySelectorAll('input[name="documentSource"]').forEach(input => input.addEventListener('change', toggleSource));
 toggleSource();
 
 const csrf = {
@@ -25,7 +34,7 @@ const csrf = {
     token: metaContent("_csrf")
 };
 const maxUploadSize = parseNumber(metaContent("esup-max-upload-size"));
-const multipartFilesInput = $("#multipartFiles1");
-if (multipartFilesInput.length) {
+const multipartFilesInput = document.getElementById("es-id-multipart-files1");
+if (multipartFilesInput != null) {
     new FilesInput(multipartFilesInput, maxUploadSize, csrf, null, false, null);
 }

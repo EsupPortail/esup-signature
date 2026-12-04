@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"><body>
+<th:block th:fragment="description(test)">
+    <details class="small mb-2 fw-normal" lang="fr">
+        <summary th:text="#{rgaa.simple.official}"></summary>
+        <p class="mb-1 fw-normal" th:each="line : ${#strings.arraySplit(#messages.msg('rgaa.reference.test.' + test), '&#10;')}" th:text="${line}"></p>
+    </details>
+</th:block>
+</body></html>

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"><body>
+<section th:fragment="content" id="es-rgaa-cell-editor">
+    <h5 th:text="${cell.test + ' — ' + #messages.msg('rgaa.simple.test.' + cell.test)}"></h5>
+    <th:block th:replace="~{fragments/rgaa/test-description :: description(${cell.test})}"></th:block>
+    <p id="es-rgaa-cell-error" class="alert alert-danger" role="alert" th:if="${rgaaError != null}" th:text="${#messages.msg(rgaaError)}"></p>
+    <p id="es-rgaa-cell-saved" class="alert alert-success" role="status" th:if="${rgaaSaved == true}" th:text="#{rgaa.admin.saved}"></p>
+    <details id="es-rgaa-cell-causes" class="mb-3" th:if="${cell.status == 'pending'}" open>
+        <summary th:text="#{rgaa.cause.title}"></summary>
+        <h6 th:text="${#messages.msg('rgaa.page.' + cell.page)}"></h6>
+        <th:block th:each="state : ${cell.states}">
+            <div th:if="${state.get('causes') != null}" th:id="${'es-rgaa-cell-causes-' + state.state}" class="mt-2">
+                <code th:text="${state.state}"></code>
+                <ul class="mb-2"><li th:each="cause : ${state.causes}">
+                    <span th:text="${#messages.msg(cause.messageKey)}"></span>
+                    <code th:if="${cause.get('rule') != null}" th:text="${cause.rule}"></code>
+                    <code th:if="${cause.get('selector') != null}" th:text="${cause.selector}"></code>
+                    <span th:if="${cause.get('observed') != null}" th:text="${#messages.msg('rgaa.cause.count', cause.observed)}"></span>
+                    <span th:if="${cause.get('outcome') != null}" th:text="${#messages.msg('rgaa.report.category.' + cause.outcome)}"></span>
+                    <ul th:if="${cause.get('targets') != null}"><li th:each="target : ${cause.targets}"><code class="text-break user-select-all" th:text="${target}"></code></li></ul>
+                </li></ul>
+            </div>
+        </th:block>
+    </details>
+    <p id="es-rgaa-cell-review" class="alert alert-info" th:if="${cell.get('manualApplied') == true}"><strong th:text="#{rgaa.review.override}"></strong><br><span class="text-break" th:text="${cell.get('reviewReason')}"></span></p>
+    <form th:unless="${cell.get('readOnly') == true}" id="es-rgaa-cell-form" method="post" th:action="@{/admin/rgaa/cell}" th:attr="hx-post=@{/admin/rgaa/cell}" hx-target="#es-rgaa-cell-content" hx-swap="innerHTML">
+        <input type="hidden" name="page" th:value="${cell.page}"><input type="hidden" name="test" th:value="${cell.test}">
+        <input type="hidden" name="revision" th:value="${cell.revision}">
+        <fieldset class="mb-3"><legend class="h6" th:text="#{rgaa.matrix.result}"></legend>
+            <div id="es-rgaa-cell-options" class="btn-group d-flex flex-wrap" role="group" th:aria-label="#{rgaa.matrix.result}">
+                <th:block th:each="option : ${ {'inapplicable':'secondary','pending':'warning','nonconform':'danger','conform':'success'} }" th:with="status=${option.key}">
+                    <input type="radio" name="status" class="btn-check" th:id="${'es-rgaa-cell-status-' + status}" th:value="${status}" th:checked="${submitted == null && cell.status == status || submitted != null && submitted.get('status') == status}">
+                    <label th:for="${'es-rgaa-cell-status-' + status}" class="btn" th:classappend="${'btn-outline-' + option.value}" th:text="${#messages.msg('rgaa.admin.status.' + status)}"></label>
+                </th:block>
+            </div>
+        </fieldset>
+        <label for="es-rgaa-cell-environment" class="form-label" th:text="#{rgaa.admin.environment}"></label>
+        <textarea id="es-rgaa-cell-environment" name="environment" class="form-control mb-2" rows="2" maxlength="2000" th:text="${cell.environment}" th:if="${submitted == null}"></textarea>
+        <textarea id="es-rgaa-cell-environment" name="environment" class="form-control mb-2" rows="2" maxlength="2000" th:text="${submitted.get('environment')}" th:if="${submitted != null}"></textarea>
+        <label for="es-rgaa-cell-evidence" class="form-label" th:text="#{rgaa.admin.evidence}"></label>
+        <textarea id="es-rgaa-cell-evidence" name="evidence" class="form-control mb-2" rows="3" maxlength="10000" th:text="${cell.evidence}" th:if="${submitted == null}"></textarea>
+        <textarea id="es-rgaa-cell-evidence" name="evidence" class="form-control mb-2" rows="3" maxlength="10000" th:text="${submitted.get('evidence')}" th:if="${submitted != null}"></textarea>
+        <div id="es-rgaa-cell-confirmation" class="form-check mb-2"><input id="es-rgaa-cell-confirmed" class="form-check-input" type="checkbox" name="confirmed" value="true" checked th:checked="${submitted == null or submitted.get('confirmed') == 'true'}"><label for="es-rgaa-cell-confirmed" class="form-check-label" th:text="#{rgaa.matrix.confirm}"></label></div>
+        <button id="es-rgaa-cell-save" type="submit" class="btn btn-primary" th:text="#{rgaa.admin.save}"></button>
+    </form>
+    <details class="mt-3"><summary th:text="#{rgaa.matrix.versions}"></summary><ul><li th:each="state : ${cell.states}"><code th:text="${state.state}"></code> : <span th:text="${#messages.msg('rgaa.admin.status.' + state.status)}"></span><span th:if="${state.get('requiredTests') != null}" class="small"> · <span th:text="#{rgaa.rules.dependencies}"></span> <code th:text="${#strings.listJoin(state.requiredTests, ', ')}"></code></span><span th:if="${state.get('prerequisite') != null}" class="small"> · <span th:text="#{rgaa.rules.prerequisite}"></span> <code th:text="${state.prerequisite}"></code></span></li></ul></details>
+    <details th:each="finding : ${cell.diagnostics}" class="mt-2"><summary><code th:text="${finding.rule}"></code> · <span th:text="${#messages.msg('rgaa.report.category.' + finding.category)}"></span></summary><p th:if="${#messages.msgOrNull('rgaa.fix.' + finding.rule) != null}" th:text="${#messages.msg('rgaa.fix.' + finding.rule)}"></p><ul><li th:each="target : ${finding.targets}"><code class="text-break user-select-all" th:text="${target}"></code></li></ul><ul><li th:each="state : ${finding.states}" th:text="${state}"></li></ul></details>
+</section>
+</body></html>

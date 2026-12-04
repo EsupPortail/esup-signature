@@ -1,5 +1,6 @@
 package org.esupportail.esupsignature.dto.page.admin;
 
+import org.esupportail.esupsignature.dto.ui.global.UiGlobalPropertiesDto.ExternalSignatureParamsDto;
 import org.esupportail.esupsignature.entity.enums.ExternalAuth;
 import org.esupportail.esupsignature.entity.enums.ShareType;
 import org.esupportail.esupsignature.entity.enums.SignLevel;
@@ -87,6 +88,7 @@ public class AdminWorkflowUpdateViewDto {
         private Boolean authorizeReplayByCreator;
         private Boolean disableEmailAlerts;
         private Boolean forbidDownloadsBeforeEnd;
+        private Integer nbDaysBeforeExpire;
         private Boolean authorizeClone;
         private Boolean externalCanReaderAnnotations;
         private Boolean externalCanEdit;
@@ -231,6 +233,8 @@ public class AdminWorkflowUpdateViewDto {
         public void setDisableEmailAlerts(Boolean disableEmailAlerts) { this.disableEmailAlerts = disableEmailAlerts; }
         public Boolean getForbidDownloadsBeforeEnd() { return forbidDownloadsBeforeEnd; }
         public void setForbidDownloadsBeforeEnd(Boolean forbidDownloadsBeforeEnd) { this.forbidDownloadsBeforeEnd = forbidDownloadsBeforeEnd; }
+        public Integer getNbDaysBeforeExpire() { return nbDaysBeforeExpire; }
+        public void setNbDaysBeforeExpire(Integer nbDaysBeforeExpire) { this.nbDaysBeforeExpire = nbDaysBeforeExpire; }
         public Boolean getAuthorizeClone() { return authorizeClone; }
         public void setAuthorizeClone(Boolean authorizeClone) { this.authorizeClone = authorizeClone; }
         public Boolean getExternalCanReaderAnnotations() { return externalCanReaderAnnotations; }
@@ -327,6 +331,7 @@ public class AdminWorkflowUpdateViewDto {
         private Boolean attachmentRequire;
         private List<UserDto> users;
         private CertificatDto certificat;
+        private ExternalSignatureParamsDto forceSignRequestParams;
 
         public WorkflowStepDto() {
         }
@@ -401,6 +406,8 @@ public class AdminWorkflowUpdateViewDto {
         public void setAttachmentRequire(Boolean attachmentRequire) { this.attachmentRequire = attachmentRequire; }
         public List<UserDto> getUsers() { return users; }
         public void setUsers(List<UserDto> users) { this.users = users; }
+        public ExternalSignatureParamsDto getForceSignRequestParams() { return forceSignRequestParams; }
+        public void setForceSignRequestParams(ExternalSignatureParamsDto forceSignRequestParams) { this.forceSignRequestParams = forceSignRequestParams; }
         public CertificatDto getCertificat() { return certificat; }
         public void setCertificat(CertificatDto certificat) { this.certificat = certificat; }
     }

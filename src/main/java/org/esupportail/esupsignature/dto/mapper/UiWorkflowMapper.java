@@ -2,16 +2,14 @@ package org.esupportail.esupsignature.dto.mapper;
 
 import org.esupportail.esupsignature.dto.page.user.wiz.StartFormViewDto;
 import org.esupportail.esupsignature.dto.page.user.wiz.WorkflowViewDto;
-import org.esupportail.esupsignature.entity.Certificat;
-import org.esupportail.esupsignature.entity.Form;
-import org.esupportail.esupsignature.entity.Target;
-import org.esupportail.esupsignature.entity.User;
-import org.esupportail.esupsignature.entity.Workflow;
-import org.esupportail.esupsignature.entity.WorkflowStep;
+import org.esupportail.esupsignature.entity.*;
 import org.esupportail.esupsignature.service.WorkflowService;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Map;
+import org.esupportail.esupsignature.dto.ui.global.WorkflowStepUserDto;
+import org.esupportail.esupsignature.dto.ws.ComputedWorkflowDto;
 
 @Component
 public class UiWorkflowMapper {
@@ -26,8 +24,12 @@ public class UiWorkflowMapper {
         if (workflow == null) {
             return null;
         }
-        if (workflow.getFromCode()) {
-            workflow = workflowService.computeWorkflow(workflow, null, userEppn, true);
+        List<WorkflowViewDto.WorkflowStepDto> steps;
+        if (Boolean.TRUE.equals(workflow.getFromCode())) {
+            steps = workflowService.computeWorkflow(workflow, null, userEppn, true).getWorkflowSteps().stream().map(this::toComputedStepViewDto).toList();
+        } else {
+            Map<WorkflowStep, List<WorkflowStepUserDto>> users = workflowService.getStepUsers(workflow.getWorkflowSteps());
+            steps = workflow.getWorkflowSteps().stream().map(step -> toWorkflowStepViewDto(step, WorkflowStepUserDto.forStep(step, users))).toList();
         }
         WorkflowViewDto dto = new WorkflowViewDto();
         dto.setId(workflow.getId());
@@ -41,7 +43,7 @@ public class UiWorkflowMapper {
         dto.setTargets(workflow.getTargets() == null ? List.of() : workflow.getTargets().stream().map(this::toWorkflowTargetViewDto).toList());
         dto.setViewers(workflow.getViewers() == null ? List.of() : workflow.getViewers().stream().map(this::toWorkflowUserDto).toList());
         dto.setSharedToUsers(workflow.getSharedToUsers() == null ? List.of() : workflow.getSharedToUsers().stream().map(this::toWorkflowUserDto).toList());
-        dto.setWorkflowSteps(workflow.getWorkflowSteps() == null ? List.of() : workflow.getWorkflowSteps().stream().map(this::toWorkflowStepViewDto).toList());
+        dto.setWorkflowSteps(steps);
         return dto;
     }
 
@@ -53,6 +55,7 @@ public class UiWorkflowMapper {
         dto.setId(form.getId());
         dto.setTitle(form.getTitle());
         dto.setMessageToDisplay(messageToDisplay);
+        dto.setRequireDocumentUpload(form.getRequireDocumentUpload());
         dto.setWorkflow(toWorkflowViewDto(form.getWorkflow(), null, userEppn));
         return dto;
     }
@@ -78,7 +81,7 @@ public class UiWorkflowMapper {
         return dto;
     }
 
-    public WorkflowViewDto.WorkflowStepDto toWorkflowStepViewDto(WorkflowStep workflowStep) {
+    public WorkflowViewDto.WorkflowStepDto toWorkflowStepViewDto(WorkflowStep workflowStep, List<WorkflowStepUserDto> users) {
         if (workflowStep == null) {
             return null;
         }
@@ -99,15 +102,13 @@ public class UiWorkflowMapper {
         dto.setAllSignToComplete(workflowStep.getAllSignToComplete());
         dto.setAttachmentAlert(workflowStep.getAttachmentAlert());
         dto.setAttachmentRequire(workflowStep.getAttachmentRequire());
-        dto.setUsers(workflowStep.getUsers() == null ? List.of() : workflowStep.getUsers().stream().map(this::toWorkflowStepUserViewDto).toList());
+        dto.setUsers(users.stream().map(this::toWorkflowStepUserViewDto).toList());
         dto.setCertificat(toWorkflowStepCertificatViewDto(workflowStep.getCertificat()));
         return dto;
     }
 
-    public WorkflowViewDto.UserDto toWorkflowStepUserViewDto(User user) {
-        if (user == null) {
-            return null;
-        }
+    public WorkflowViewDto.UserDto toWorkflowStepUserViewDto(WorkflowStepUserDto user) {
+        if (user == null) return null;
         WorkflowViewDto.UserDto dto = new WorkflowViewDto.UserDto();
         dto.setEppn(user.getEppn());
         dto.setEmail(user.getEmail());
@@ -115,22 +116,34 @@ public class UiWorkflowMapper {
         dto.setName(user.getName());
         dto.setHidedPhone(user.getHidedPhone());
         dto.setUserType(user.getUserType());
-        dto.setCurrentReplaceByUser(toWorkflowReplacementUserViewDto(user.getCurrentReplaceByUser()));
+        dto.setCurrentReplaceByUser(toWorkflowStepUserViewDto(user.getCurrentReplaceByUser()));
         return dto;
     }
 
-    public WorkflowViewDto.UserDto toWorkflowReplacementUserViewDto(User user) {
-        if (user == null) {
-            return null;
+    private WorkflowViewDto.WorkflowStepDto toComputedStepViewDto(ComputedWorkflowDto.StepDto step) {
+        WorkflowViewDto.WorkflowStepDto dto = new WorkflowViewDto.WorkflowStepDto();
+        dto.setId(step.getId());
+        dto.setDescription(step.getDescription());
+        dto.setAutoSign(step.getAutoSign());
+        dto.setSealCertificatName(step.getSealCertificatName());
+        dto.setSignType(step.getSignType());
+        dto.setMinSignLevel(step.getMinSignLevel());
+        dto.setMaxSignLevel(step.getMaxSignLevel());
+        dto.setSealVisa(step.getSealVisa());
+        dto.setMaxRecipients(step.getMaxRecipients());
+        dto.setChangeable(step.getChangeable());
+        dto.setRepeatable(step.getRepeatable());
+        dto.setMultiSign(step.getMultiSign());
+        dto.setSingleSignWithAnnotation(step.getSingleSignWithAnnotation());
+        dto.setAllSignToComplete(step.getAllSignToComplete());
+        dto.setAttachmentAlert(step.getAttachmentAlert());
+        dto.setAttachmentRequire(step.getAttachmentRequire());
+        dto.setUsers(step.getUsers().stream().map(this::toWorkflowStepUserViewDto).toList());
+        if (step.getCertificatId() != null) {
+            WorkflowViewDto.CertificatDto certificat = new WorkflowViewDto.CertificatDto();
+            certificat.setId(step.getCertificatId());
+            dto.setCertificat(certificat);
         }
-        WorkflowViewDto.UserDto dto = new WorkflowViewDto.UserDto();
-        dto.setEppn(user.getEppn());
-        dto.setEmail(user.getEmail());
-        dto.setFirstname(user.getFirstname());
-        dto.setName(user.getName());
-        dto.setHidedPhone(user.getHidedPhone());
-        dto.setUserType(user.getUserType());
-        dto.setCurrentReplaceByUser(null);
         return dto;
     }
 

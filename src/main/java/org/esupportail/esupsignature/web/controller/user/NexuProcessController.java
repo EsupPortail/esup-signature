@@ -1,15 +1,18 @@
 package org.esupportail.esupsignature.web.controller.user;
 
+import eu.europa.esig.dss.alert.exception.AlertException;
 import eu.europa.esig.dss.model.ToBeSigned;
 import jakarta.validation.Valid;
 import org.esupportail.esupsignature.config.GlobalProperties;
 import org.esupportail.esupsignature.dss.model.*;
+import org.esupportail.esupsignature.dssclient.dto.DssClientDeviceDto;
+import org.esupportail.esupsignature.dssclient.exception.DssClientSignatureException;
+import org.esupportail.esupsignature.dssclient.service.DssClientConnectionRegistry;
+import org.esupportail.esupsignature.dssclient.service.DssClientDeviceService;
+import org.esupportail.esupsignature.dssclient.service.DssClientSignatureService;
 import org.esupportail.esupsignature.entity.Report;
 import org.esupportail.esupsignature.entity.User;
-import org.esupportail.esupsignature.entity.enums.ReportStatus;
-import org.esupportail.esupsignature.entity.enums.SignRequestStatus;
-import org.esupportail.esupsignature.entity.enums.SignType;
-import org.esupportail.esupsignature.entity.enums.UserType;
+import org.esupportail.esupsignature.entity.enums.*;
 import org.esupportail.esupsignature.exception.EsupSignatureException;
 import org.esupportail.esupsignature.exception.EsupSignatureRuntimeException;
 import org.esupportail.esupsignature.service.ReportService;
@@ -21,24 +24,23 @@ import org.esupportail.esupsignature.service.utils.StepStatus;
 import org.esupportail.esupsignature.service.utils.sign.NexuService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.ResponseEntity;
 import org.springframework.http.HttpStatus;
-import eu.europa.esig.dss.alert.exception.AlertException;
-import java.io.PrintWriter;
-import java.io.StringWriter;
-import java.util.HashMap;
-import java.util.Map;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
+import java.io.PrintWriter;
 import java.io.Serializable;
+import java.io.StringWriter;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
-@CrossOrigin(allowedHeaders = "Content-Type", origins = "*")
 @Controller
 @RequestMapping("/nexu-sign")
 public class NexuProcessController implements Serializable {
@@ -57,8 +59,11 @@ public class NexuProcessController implements Serializable {
 	private final SignRequestService signRequestService;
 	private final ReportService reportService;
 	private final GlobalProperties globalProperties;
+	private final DssClientDeviceService dssClientDeviceService;
+	private final DssClientConnectionRegistry dssClientConnectionRegistry;
+	private final DssClientSignatureService dssClientSignatureService;
 
-    public NexuProcessController(PreAuthorizeService preAuthorizeService, NexuService nexuService, UserService userService, SignBookService signBookService, SignRequestService signRequestService, ReportService reportService, GlobalProperties globalProperties) {
+    public NexuProcessController(PreAuthorizeService preAuthorizeService, NexuService nexuService, UserService userService, SignBookService signBookService, SignRequestService signRequestService, ReportService reportService, GlobalProperties globalProperties, DssClientDeviceService dssClientDeviceService, DssClientConnectionRegistry dssClientConnectionRegistry, DssClientSignatureService dssClientSignatureService) {
         this.preAuthorizeService = preAuthorizeService;
         this.nexuService = nexuService;
         this.userService = userService;
@@ -66,6 +71,9 @@ public class NexuProcessController implements Serializable {
         this.signRequestService = signRequestService;
         this.reportService = reportService;
         this.globalProperties = globalProperties;
+        this.dssClientDeviceService = dssClientDeviceService;
+        this.dssClientConnectionRegistry = dssClientConnectionRegistry;
+        this.dssClientSignatureService = dssClientSignatureService;
     }
 
 	@GetMapping(value = "/start", produces = "text/html")
@@ -106,6 +114,79 @@ public class NexuProcessController implements Serializable {
 		}
 		model.addAttribute("rootUrl", globalProperties.getRootUrl());
 		model.addAttribute("addExtra", false);
+		model.addAttribute("legacyNexuEnabled", globalProperties.isNexuEnabled());
+		boolean hasRegisteredDssClient = dssClientDeviceService.hasRegisteredDevice(userEppn);
+		List<String> connectedDeviceIds = dssClientConnectionRegistry.findConnectedDevices(userEppn);
+		List<DssClientDeviceDto> dssClientDevices = dssClientDeviceService.listDevices(userEppn).stream()
+				.map(device -> DssClientDeviceDto.from(device, connectedDeviceIds.contains(device.getDeviceId())))
+				.toList();
+		model.addAttribute("hasRegisteredDssClient", hasRegisteredDssClient);
+		model.addAttribute("dssClientDevices", dssClientDevices);
+		model.addAttribute("connectedDssClientDeviceIds", connectedDeviceIds);
+	}
+
+	@GetMapping(value = "/dss-client-status")
+	@ResponseBody
+	public Map<String, Object> dssClientStatus(@ModelAttribute("userEppn") String userEppn) {
+		return buildDssClientStatus(userEppn);
+	}
+
+	@GetMapping(value = "/dss-client-sign-progress")
+	@ResponseBody
+	public ResponseEntity<Map<String, Object>> dssClientSignProgress(
+			@ModelAttribute("userEppn") String userEppn,
+			@RequestParam("deviceId") String deviceId) {
+		if (dssClientDeviceService.findActiveDevice(userEppn, deviceId).isEmpty()) {
+			return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+		}
+		return ResponseEntity.ok(dssClientConnectionRegistry.getSignatureProgress(deviceId));
+	}
+
+	private Map<String, Object> buildDssClientStatus(String userEppn) {
+		boolean hasRegisteredDssClient = dssClientDeviceService.hasRegisteredDevice(userEppn);
+		List<String> connectedDeviceIds = dssClientConnectionRegistry.findConnectedDevices(userEppn);
+		List<DssClientDeviceDto> dssClientDevices = dssClientDeviceService.listDevices(userEppn).stream()
+				.map(device -> DssClientDeviceDto.from(device, connectedDeviceIds.contains(device.getDeviceId())))
+				.toList();
+		Map<String, Object> status = new HashMap<>();
+		status.put("hasRegisteredDssClient", hasRegisteredDssClient);
+		status.put("hasConnectedDssClient", !connectedDeviceIds.isEmpty());
+		status.put("connectedDeviceIds", connectedDeviceIds);
+		status.put("devices", dssClientDevices);
+		return status;
+	}
+
+	@PostMapping(value = "/dss-client-sign")
+	@ResponseBody
+	public ResponseEntity<?> dssClientSign(@ModelAttribute("userEppn") String userEppn,
+										   @ModelAttribute("authUserEppn") String authUserEppn,
+										   @RequestParam("ids") List<Long> ids,
+										   @RequestParam("deviceId") String deviceId,
+										   @RequestParam(value = "massSignReportId", required = false) Long massSignReportId) {
+		try {
+			dssClientSignatureService.sign(userEppn, authUserEppn, ids, deviceId, massSignReportId);
+			return ResponseEntity.ok(Map.of("status", "signed"));
+		} catch (DssClientSignatureException e) {
+			Map<String, Object> body = new HashMap<>();
+			body.put("errorCode", e.getErrorCode());
+			body.put("userMessage", e.getMessage());
+			body.put("errorMessage", e.getMessage());
+			if (e.getTechnicalDetail() != null && !e.getTechnicalDetail().isBlank()) {
+				body.put("technicalDetail", e.getTechnicalDetail());
+			}
+			if (e.getFailedIndex() != null) {
+				body.put("failedIndex", e.getFailedIndex());
+			}
+			if (e.getFailedDocumentName() != null && !e.getFailedDocumentName().isBlank()) {
+				body.put("failedDocumentName", e.getFailedDocumentName());
+			}
+			return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
+		} catch (AccessDeniedException e) {
+			throw e;
+		} catch (Exception e) {
+			logger.error("DSS client signature failed: {}", e.getMessage(), e);
+			return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("errorMessage", e.getMessage()));
+		}
 	}
 
 	@PreAuthorize("@preAuthorizeService.signRequestSign(#id, #userEppn, #authUserEppn)")
@@ -116,9 +197,10 @@ public class NexuProcessController implements Serializable {
 										   @RequestBody @Valid DataToSignParams dataToSignParams,
 										   @RequestParam(value = "massSignReportId", required = false) Long massSignReportId,
 										   @RequestParam("id") Long id) throws IOException {
+		reportService.checkReportOwner(massSignReportId, authUserEppn);
 		logger.info("get data to sign for signRequest: " + id);
 		try {
-			SignatureDocumentForm abstractSignatureForm = nexuService.getSignatureForm(id, userEppn, new Date());
+			AbstractSignatureForm abstractSignatureForm = nexuService.getSignatureForm(id, userEppn, new Date());
 			abstractSignatureForm.setCertificate(dataToSignParams.getSigningCertificate());
 			abstractSignatureForm.setCertificateChain(dataToSignParams.getCertificateChain());
 			abstractSignatureForm.setEncryptionAlgorithm(dataToSignParams.getEncryptionAlgorithm());
@@ -141,7 +223,7 @@ public class NexuProcessController implements Serializable {
 			}
 
 			if(massSignReportId != null) {
-				reportService.addSignRequestToReport(massSignReportId, id, ReportStatus.nexuError);
+				reportService.addSignRequestToReport(massSignReportId, id, ReportStatus.nexuError, authUserEppn);
 			}
 			signRequestService.cleanSignRequestParams(id);
 
@@ -160,10 +242,11 @@ public class NexuProcessController implements Serializable {
 										  @RequestBody @Valid SignResponse signatureValue,
 										  @RequestParam(value = "massSignReportId", required = false) Long massSignReportId,
 									  @RequestParam("id") Long id) throws EsupSignatureRuntimeException, EsupSignatureException {
+		reportService.checkReportOwner(massSignReportId, authUserEppn);
 		AbstractSignatureForm abstractSignatureForm = nexuService.getAbstractSignatureForm(id);
 		abstractSignatureForm.setSignatureValue(signatureValue.getSignatureValue());
         SignDocumentResponse responseJson = nexuService.getSignDocumentResponse(id, signatureValue, abstractSignatureForm, userEppn);
-		signRequestService.updateStatus(id, SignRequestStatus.signed, "Signature", null, "SUCCESS", null,null,null,null, userEppn, authUserEppn);
+		signRequestService.updateStatus(id, SignRequestStatus.signed, BusinessActionType.SIGNATURE_APPLIED, "Signature", null, "SUCCESS", null,null,null,null, userEppn, authUserEppn);
 		StepStatus stepStatus = signRequestService.applyEndOfSignRules(id, userEppn, authUserEppn, SignType.signature, "");
 		if(stepStatus.equals(StepStatus.last_end)) {
 			signBookService.completeSignRequest(id, authUserEppn, "Tous les documents sont signés");
@@ -171,7 +254,7 @@ public class NexuProcessController implements Serializable {
 			signBookService.pendingSignRequest(id, null, userEppn, authUserEppn, false);
 		}
 		if(massSignReportId != null) {
-			reportService.addSignRequestToReport(massSignReportId, id, ReportStatus.signed);
+			reportService.addSignRequestToReport(massSignReportId, id, ReportStatus.signed, authUserEppn);
 		}
 		signRequestService.deleteNexu(id);
 		return ResponseEntity.ok().body(responseJson);
@@ -180,12 +263,13 @@ public class NexuProcessController implements Serializable {
 	@PostMapping(value = "/error")
 	@ResponseBody
 	public void error(@ModelAttribute("userEppn") String userEppn, @ModelAttribute("authUserEppn") String authUserEppn, @RequestParam List<Long> ids, @RequestParam(value = "massSignReportId", required = false) Long massSignReportId) throws EsupSignatureRuntimeException, IOException {
+		reportService.checkReportOwner(massSignReportId, authUserEppn);
 		for(Long id : ids) {
 			if(preAuthorizeService.signRequestSign(id, userEppn, authUserEppn)) {
 				signRequestService.cleanSignRequestParams(id);
 				signRequestService.deleteNexu(id);
 				if(massSignReportId != null) {
-					reportService.addSignRequestToReport(massSignReportId, id, ReportStatus.nexuError);
+					reportService.addSignRequestToReport(massSignReportId, id, ReportStatus.nexuError, authUserEppn);
 				}
 			}
 		}

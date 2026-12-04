@@ -1,5 +1,6 @@
 import {Home2Help} from "../help/Home2Help.js?version=@version@";
 import {HomeUi} from "../ui/HomeUi.js?version=@version@";
+import {syncSignLevelControls} from "../ui/SignLevelUi.js?version=@version@";
 
 function readUiMe() {
     try {
@@ -36,20 +37,26 @@ function waitForFreshUiMe(callback) {
 }
 
 window.toggleSignLevel = function() {
-    const signType = document.getElementById("signType-1")?.value;
-    const minSignLevelDiv = $("#minSignLevel");
-    const sealOptions = $("#seal-options");
-    if (signType === "visa") {
-        minSignLevelDiv.hide();
-        sealOptions.show();
-    } else if (signType === "signature") {
-        minSignLevelDiv.show();
-        sealOptions.hide();
-    } else {
-        minSignLevelDiv.hide();
-        sealOptions.hide();
+    const signTypeSelect = document.getElementById("es-id-wiz-sign-type-1");
+    const signType = signTypeSelect?.value;
+    const minSignLevelDiv = document.getElementById("es-id-wiz-sign-levels");
+    const sealOptions = document.getElementById("es-id-wiz-seal-options");
+    syncSignLevelControls(
+        signTypeSelect,
+        minSignLevelDiv,
+        document.getElementById("es-id-wiz-min-sign-level-1"),
+        document.getElementById("es-id-wiz-max-sign-level-1")
+    );
+    if (sealOptions != null) {
+        if (signType === "visa") {
+            sealOptions.style.display = '';
+        } else {
+            sealOptions.style.display = 'none';
+        }
     }
 };
+
+queueMicrotask(() => window.toggleSignLevel());
 
 new HomeUi();
 

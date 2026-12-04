@@ -1,0 +1,17 @@
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="signatureStatus(signature)">
+    <span th:if="${signature.statusDetail == 'AUDIT_ONLY'}" class="badge text-bg-warning text-wrap" th:text="#{validation.signature.unavailable}"></span>
+    <th:block th:unless="${signature.statusDetail == 'AUDIT_ONLY'}">
+        <span th:if="${signature.type == 'ADVANCED' && signature.status == 'SUCCESS'}" class="badge text-bg-success" th:text="#{validation.signature.digital.valid}"></span>
+        <span th:if="${signature.type == 'ADVANCED' && signature.status == 'WARNING'}" class="badge text-bg-warning" th:text="#{validation.signature.digital.indeterminate}"></span>
+        <span th:if="${signature.type == 'ADVANCED' && signature.status == 'DANGER'}" class="badge text-bg-danger" th:text="#{validation.signature.digital.invalid}"></span>
+        <th:block th:if="${signature.type == 'SIMPLE'}" th:switch="${signature.statusDetail}">
+            <span th:case="'VERIFIED'" class="badge text-bg-success" th:text="#{validation.simpleProof.verified}"></span>
+            <span th:case="'EMBEDDED_ONLY'" class="badge text-bg-warning" th:text="#{validation.simpleProof.embeddedOnly}"></span>
+            <span th:case="'ALTERED'" class="badge text-bg-danger" th:text="#{validation.simpleProof.altered}"></span>
+            <span th:case="'HISTORY_UNAVAILABLE'" class="badge text-bg-danger" th:text="#{validation.simpleProof.historyUnavailable}"></span>
+            <span th:case="'UNKNOWN_PROOF'" class="badge text-bg-danger" th:text="#{validation.simpleProof.unknown}"></span>
+            <span th:case="'AUDIT_ONLY'" class="badge text-bg-warning" th:text="#{validation.simpleProof.auditOnly}"></span>
+            <span th:case="*" class="badge text-bg-danger" th:text="#{validation.simpleProof.unsupported}"></span>
+        </th:block>
+    </th:block>
+</th:block>

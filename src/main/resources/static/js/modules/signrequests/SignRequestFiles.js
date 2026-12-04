@@ -28,15 +28,17 @@ const csrf = {
     token: metaContent("_csrf")
 };
 const maxUploadSize = parseNumber(metaContent("esup-max-upload-size"));
-const originalDocuments = parseJsonTextarea("signrequest-original-documents-json", []);
-const signedDocuments = parseJsonTextarea("signrequest-signed-documents-json", []);
+const originalDocuments = parseJsonTextarea("es-id-signrequest-original-documents-json", []);
+const signedDocuments = parseJsonTextarea("es-id-signrequest-signed-documents-json", []);
+const documentsHistory = parseJsonTextarea("es-id-signrequest-documents-history-json", []);
 
 [
-    ["#multipartFiles", originalDocuments],
-    ["#signedFiles", signedDocuments]
+    ["#es-id-multipart-files", originalDocuments],
+    ["#es-id-signed-files", signedDocuments],
+    ["#es-id-documents-history", documentsHistory]
 ].forEach(([selector, documents]) => {
-    const input = $(selector);
-    if (input.length) {
+    const input = document.querySelector(selector);
+    if (input != null) {
         new FilesInput(input, maxUploadSize, csrf, documents, true);
     }
 });

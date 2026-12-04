@@ -1,528 +1,531 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-authenticated}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <!--/*@thymesVar id="workflow" type="org.esupportail.esupsignature.entity.Workflow"*/-->
 <!--/*@thymesVar id="globalProperties" type="org.esupportail.esupsignature.dto.ui.global.UiGlobalPropertiesDto"*/-->
-<head th:replace="~{fragments/head :: head}"></head>
-<link rel="stylesheet" th:href="@{/webjars/summernote/dist/summernote-lite.css}" />
-<script th:src="@{/webjars/summernote/dist/summernote-lite.js}"></script>
-<script type="module" th:src="'/js/modules/bootstrap/WorkflowBootstrap.js?version=' + ${versionApp}"></script>
+<head>
+<link rel="stylesheet" th:href="@{/css/rich-text-editor.css}" />
+</head>
 <body>
-<header th:replace="~{fragments/nav :: nav}"></header>
-<main role="main">
+<main layout:fragment="page-main" role="main">
     <div class="es-wrapper">
-        <nav id="breadcrumb" aria-label="breadcrumb" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase text-uppercase">
+        <nav id="es-id-breadcrumb" th:aria-label="#{common.navigation.breadcrumb}" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase ps-2">
             <ol class="breadcrumb">
-                <li class="breadcrumb-item"><a href="/admin" class="d-flex align-items-center"><i class="fi fi-rr-chess-queen"></i> Administration</a></li>
-                <li class="breadcrumb-item"><a href="/admin/workflows"><i class="fi fi-rr-diagram-project project-diagram-color"></i> Liste des circuits</a></li>
-                <li aria-current="page" class="breadcrumb-item es-breadcrumb-title active">Modifier le circuit : <span th:text="${workflow.description}"></span></li>
+                <li class="breadcrumb-item"><a href="/admin" class="d-flex align-items-center gap-2 lh-1"><i class="fi fi-rr-chess-queen" aria-hidden="true"></i><span th:text="#{common.label.administration}"></span></a></li>
+                <li class="breadcrumb-item"><a href="/admin/workflows"><i class="fi fi-rr-diagram-project es-project-diagram-color"></i> <span th:text="#{workflow.list}"></span></a></li>
+                <li aria-current="page" class="breadcrumb-item active"><span class="es-breadcrumb-title"><span th:text="#{adminWorkflow.edit}"></span> <span th:text="${workflow.description}"></span></span></li>
             </ol>
         </nav>
-        <div id="content" class="es-content-full">
-            <div class="es-main-content d-flex">
-                <div class="es-sidebar d-flex">
-                    <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
-                    <nav th:replace="~{fragments/sides/side-manager :: side-manager}"></nav>
-                </div>
-                <div class="flex-grow-1">
-                    <div class="p-0 m-2">
-                        <ul class="nav nav-tabs">
-                            <li class="nav-item">
-                                <a class="nav-link active" aria-current="page"><i class="fi fi-rr-settings-sliders"></i> Paramètres</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link" th:href="'/' + ${workflowRole} + '/workflows/targets/' + ${workflow.id}"><i class="fi fi-rr-location-crosshairs"></i> Destinations</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link" th:href="'/' + ${workflowRole} + '/workflows/steps/' + ${workflow.id}"><i class="fi fi-rr-shoe-prints"></i> Étapes</a>
-                            </li>
-                        </ul>
-                        <div class="es-main-content-admin overflow-scroll p-2">
-                            <form th:object="${workflow}" th:action="@{'/' + ${workflowRole} + '/workflows/update'}" th:method="'put'" id="updateSignBook">
-                                <input type="hidden" th:field="*{id}">
-                                <div class="accordion" id="accordionExample">
-                                    <div class="accordion-item">
-                                        <h2 class="accordion-header">
-                                            <button class="accordion-button d-flex align-items-center gap-2" type="button" data-bs-toggle="collapse" data-bs-target="#collapseOne" aria-expanded="false" aria-controls="collapseOne">
-                                                <h5>Généralités</h5>
-                                                <span class="d-inline-flex align-items-center small bg-body-tertiary border px-3 py-2 ms-2">Nombre de demandes dans ce circuit : <span class="ms-1" th:text="${nbWorkflowSignRequests}"></span></span>
-                                            </button>
-                                        </h2>
-                                        <div id="collapseOne" class="accordion-collapse collapse show" data-bs-parent="#accordionExample">
-                                            <div class="accordion-body">
-                                                <div class="d-flex align-items-center gap-3 mb-3 text-secondary">
-                                                    <label for="workflowIdReadonly" class="form-label fw-semibold mb-0">Identifiant du circuit :</label>
-                                                    <input id="workflowIdReadonly" type="text" class="form-control w-auto bg-body-tertiary" readonly disabled th:value="${workflow.id}">
-                                                </div>
+        <th:block layout:replace="~{fragments/layout/content :: workspace(contentClasses='overflow-hidden', panelClasses='d-flex flex-column overflow-hidden p-2 gap-2', sidebar=true)}">
+            <div layout:fragment="content-sidebar">
+                <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
+                <nav th:replace="~{fragments/sides/side-manager :: side-manager}"></nav>
+            </div>
+            <div layout:fragment="content-panel">
+                <ul class="nav nav-tabs es-signrequest-workspace-header es-admin-signrequest-tabs es-workflow-tabs gap-1 border-0 flex-grow-0 flex-shrink-0">
+                    <li class="nav-item es-ws-tab active">
+                        <a class="nav-link active current bg-light-subtle text-dark-emphasis" aria-current="page"><i class="fi fi-rr-settings-sliders"></i> <span th:text="#{common.label.settings}"></span></a>
+                    </li>
+                    <li class="nav-item es-ws-tab">
+                        <a class="nav-link bg-light text-dark" th:href="'/' + ${workflowRole} + '/workflows/targets/' + ${workflow.id}"><i class="fi fi-rr-location-crosshairs"></i> <span th:text="#{workflow.destinations}"></span></a>
+                    </li>
+                    <li class="nav-item es-ws-tab">
+                        <a class="nav-link bg-light text-dark" th:href="'/' + ${workflowRole} + '/workflows/steps/' + ${workflow.id}"><i class="fi fi-rr-shoe-prints"></i> <span th:text="#{workflow.steps}"></span></a>
+                    </li>
+                </ul>
+                <div id="es-id-workflow-update-content" class="es-main-content-admin overflow-auto">
+                        <form id="es-id-update-sign-book" th:object="${workflow}" th:action="@{'/' + ${workflowRole} + '/workflows/update'}" th:method="'put'">
+                            <input type="hidden" th:field="*{id}">
+                            <div class="row g-0">
+                                <nav id="es-id-workflow-update-sidebar" class="col-12 col-xl-3 pe-xl-1 mb-2 mb-xl-0 align-self-start sticky-top" th:aria-label="#{common.label.settings}">
+                                    <div class="d-flex flex-column gap-2">
+                                    <div id="es-id-workflow-update-navigation-card" class="es-section p-3">
+                                        <div id="es-id-workflow-update-section-list" class="list-group list-group-flush es-signature-mode-choices">
+                                        <button class="list-group-item list-group-item-action rounded-3 border text-body fw-semibold text-start py-2" type="button" data-workflow-section="es-id-workflow-section-general" aria-controls="es-id-workflow-section-general" th:text="#{adminForm.general}"></button>
+                                        <button class="list-group-item list-group-item-action rounded-3 border text-body fw-semibold text-start py-2" type="button" data-workflow-section="es-id-workflow-section-permissions" aria-controls="es-id-workflow-section-permissions" th:text="#{nav.permissions}"></button>
+                                        <button class="list-group-item list-group-item-action rounded-3 border text-body fw-semibold text-start py-2" type="button" data-workflow-section="es-id-workflow-section-options" aria-controls="es-id-workflow-section-options" th:text="#{adminForm.options}"></button>
+                                        <button class="list-group-item list-group-item-action rounded-3 border text-body fw-semibold text-start py-2" type="button" data-workflow-section="es-id-workflow-section-archive" aria-controls="es-id-workflow-section-archive" th:text="#{adminWorkflow.sourceArchive}"></button>
+                                        <button class="list-group-item list-group-item-action rounded-3 border text-body fw-semibold text-start py-2" type="button" data-workflow-section="es-id-workflow-section-tags" aria-controls="es-id-workflow-section-tags" th:text="#{sidebar.admin.tags}"></button>
+                                        <button class="list-group-item list-group-item-action rounded-3 border text-body fw-semibold text-start py-2" type="button" data-workflow-section="es-id-workflow-section-communication" aria-controls="es-id-workflow-section-communication" th:text="#{adminForm.communication}"></button>
+                                        </div>
+                                    </div>
+                                    <section class="es-section p-3" aria-labelledby="es-id-workflow-stats-title">
+                                        <h2 id="es-id-workflow-stats-title" class="h5 mb-2" th:text="#{sidebar.admin.statistics}"></h2>
+                                        <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                                            <span class="text-body-secondary small" th:text="#{adminWorkflow.requestCount}"></span>
+                                            <span class="h4 mb-0" th:text="${nbWorkflowSignRequests}"></span>
+                                        </div>
+                                        <div id="es-id-workflow-status-chart" class="w-100" style="aspect-ratio: 4 / 3;" th:if="${chartWorkflowSignBooksStatus != null}"
+                                                th:data-chart-config="${chartWorkflowSignBooksStatus}" role="img"
+                                                th:aria-label="#{adminWorkflow.stats.statusDistribution}"></div>
+                                        <p th:unless="${chartWorkflowSignBooksStatus != null}" class="text-body-secondary small mb-0"
+                                           th:text="#{adminWorkflow.stats.empty}"></p>
+                                    </section>
+                                    </div>
+                                </nav>
+                                <div class="col-12 col-xl-9 ps-xl-1">
+                                    <div class="d-flex flex-column gap-2">
+                                <section id="es-id-workflow-section-general" class="es-section">
+                                    <div class="d-flex flex-wrap align-items-center gap-2 px-3 pt-3">
+                                        <h2 class="h5 fw-semibold mb-0" th:text="#{adminForm.general}"></h2>
+                                    </div>
+                                    <div class="p-3">
+                                            <div class="d-flex align-items-center gap-3 mb-3 text-secondary">
+                                                <label for="es-id-workflow-id-readonly" class="form-label fw-semibold mb-0" th:text="#{adminWorkflow.identifier}"></label>
+                                                <input id="es-id-workflow-id-readonly" type="text" class="form-control w-auto" readonly disabled th:value="${workflow.id}">
+                                            </div>
 
-                                                <div class="form-group mb-3">
-                                                    <label for="description" class="form-label fw-semibold"><strong>Titre</strong></label>
-                                                    <input id="description" class="form-control" type="text" th:field="*{description}" value="" autocomplete="on">
+                                            <div class="form-group mb-3">
+                                                <label for="es-id-description" class="form-label fw-semibold"><strong th:text="#{common.label.title}"></strong></label>
+                                                <input id="es-id-description" class="form-control form-control-lg fw-bold" type="text" th:field="*{description}" value="" autocomplete="on">
+                                            </div>
+                                            <div class="form-group mb-3">
+                                                <label for="es-id-token"><strong th:text="#{adminWorkflow.identifierHelp}"></strong> (<span th:text="#{adminWorkflow.identifierManual}"></span>)</label>
+                                                <div class="input-group">
+                                                    <input id="es-id-token" class="form-control" type="text" th:field="*{token}" autocomplete="on">
+                                                    <button id="es-id-generate-token-button" class="btn btn-outline-secondary" type="button" th:text="#{adminWorkflow.generate}"></button>
                                                 </div>
-                                                <div class="form-group mb-3">
-                                                    <label for="token"><strong>Référence unique à passer dans {id} pour les appels web service</strong> (à saisir manuellement ou générer)</label>
-                                                    <div class="input-group">
-                                                        <input id="token" class="form-control" type="text" th:field="*{token}" autocomplete="on">
-                                                        <button id="generateTokenButton" class="btn btn-outline-secondary" type="button">
-                                                            Générer
-                                                        </button>
+                                            </div>
+                                            <div class="form-group mb-3">
+                                                <label for="es-id-mail-from"><strong th:text="#{adminWorkflow.fromEmail}"></strong> (<span th:text="#{adminWorkflow.fromEmailHelp}"></span>)</label>
+                                                <input id="es-id-mail-from" class="form-control" type="text" th:field="*{mailFrom}" value="">
+                                            </div>
+                                            <div class="form-group mb-3">
+                                                <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                                                    <label for="es-id-naming-template" class="form-label fw-semibold mb-0">
+                                                        <strong th:text="#{adminWorkflow.requestNaming}"></strong> (<span th:text="#{adminWorkflow.generatedOnCreation}"></span>)
+                                                    </label>
+                                                    <button class="btn btn-sm es-btn-transparent flex-shrink-0 py-0" data-bs-target="#es-id-help-naming-template" data-bs-toggle="collapse"
+                                                            th:aria-label="#{adminWorkflow.namingHelp}"
+                                                            type="button">
+                                                        <span class="fi fi-rr-info text-info"></span>
+                                                    </button>
+                                                </div>
+                                                <div id="es-id-help-naming-template" class="collapse">
+                                                    <div id="es-id-alert-workflow-document-naming-help" class="alert alert-info mb-3">
+                                                        <span th:text="#{adminWorkflow.namingDescription}"></span>
+                                                        <ul class="mb-0 ps-3">
+                                                            <li>[originalFileName] : <span th:text="#{adminWorkflow.naming.originalFileName}"></span></li>
+                                                            <li>[signedFileName] : <span th:text="#{adminWorkflow.naming.signedFileName}"></span></li>
+                                                            <li>[fileNameOnly] : <span th:text="#{adminWorkflow.naming.fileNameOnly}"></span></li>
+                                                            <li>[fileExtension] : <span th:text="#{adminWorkflow.naming.fileExtension}"></span></li>
+                                                            <li>[title] : <span th:text="#{adminWorkflow.naming.title}"></span></li>
+                                                            <li>[id] : <span th:text="#{adminWorkflow.naming.id}"></span></li>
+                                                            <li>[worflowName] : <span th:text="#{adminWorkflow.naming.workflowName}"></span></li>
+                                                            <li>[user.name] : <span th:text="#{adminWorkflow.naming.userName}"></span></li>
+                                                            <li>[user.eppn] : <span th:text="#{adminWorkflow.naming.userEppn}"></span></li>
+                                                            <li>[user.initials] : <span th:text="#{adminWorkflow.naming.userInitials}"></span></li>
+                                                            <li>[UUID] : <span th:text="#{adminWorkflow.naming.uuid}"></span></li>
+                                                            <li>[order] : <span th:text="#{adminWorkflow.naming.order}"></span></li>
+                                                            <li>[timestamp] : <span th:text="#{adminWorkflow.naming.timestamp}"></span></li>
+                                                            <li>[date-fr] : <span th:text="#{adminWorkflow.naming.dateFr}"></span></li>
+                                                            <li>[date-en] : <span th:text="#{adminWorkflow.naming.dateEn}"></span></li>
+                                                        </ul>
                                                     </div>
                                                 </div>
-                                                <div class="form-group mb-3">
-                                                    <label for="mailFrom"><strong>Adresse email from</strong> (from qui apparaitra dans les mails envoyés dans le cadre de ce circuit)</label>
-                                                    <input id="mailFrom" class="form-control" type="text" th:field="*{mailFrom}" value="">
+                                                <input id="es-id-naming-template" class="form-control" type="text" th:field="*{namingTemplate}" value="" autocomplete="off">
+                                            </div>
+                                            <div class="form-group mb-3">
+                                                <div class="form-check">
+                                                    <input id="es-id-is-featured" type="checkbox" class="form-check-input" th:field="*{isFeatured}"/>
+                                                    <label for="es-id-is-featured" class="form-check-label" th:text="#{adminForm.featured}"></label>
                                                 </div>
-                                                <div class="form-group mb-3">
-                                                    <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
-                                                        <label for="namingTemplate" class="form-label fw-semibold mb-0">
-                                                            <strong>Modèle de nommage des demandes</strong> (généré au moment de la création)
-                                                        </label>
-                                                        <button class="btn btn-sm btn-transparent flex-shrink-0 py-0" data-bs-target="#help-naming-template" data-bs-toggle="collapse"
-                                                                aria-label="Afficher l’aide sur le modèle de nommage des demandes"
-                                                                type="button">
-                                                            <span class="fi fi-rr-info text-info"></span>
-                                                        </button>
-                                                    </div>
-                                                    <div class="collapse" id="help-naming-template">
-                                                        <div class="alert alert-info mb-3">
-                                                            Le modèle est construit à l'aide d'attributs entre crochets.
-                                                            Si vide, se réfere à l'attribut namingTemplate de la configuration générale
-                                                            Les attributs disponibles sont :
-                                                            <ul class="mb-0 ps-3">
-                                                                <li>[originalFileName] : nom original du document</li>
-                                                                <li>[signedFileName] : nom original du document</li>
-                                                                <li>[fileNameOnly] : nom document sans extension</li>
-                                                                <li>[fileExtension] : extension du document</li>
-                                                                <li>[title] : titre du parapheur</li>
-                                                                <li>[id] : identifiant du parapheur</li>
-                                                                <li>[worflowName] : nom du circuit</li>
-                                                                <li>[user.name] : nom prénom de l'utilisateur courant</li>
-                                                                <li>[user.eppn] : eppn de l'utilisateur courant</li>
-                                                                <li>[user.initials] : initiales de l'utilisateur courant</li>
-                                                                <li>[UUID] : un identifiant unique</li>
-                                                                <li>[order] : le numéro d'ordre de création pour un même circuit</li>
-                                                                <li>[timestamp] : timestamp sous forme de long</li>
-                                                                <li>[date-fr] : date dd/MM/yyyy hh:mm</li>
-                                                                <li>[date-en] : date yyyy-MM-dd hh:mm</li>
-                                                            </ul>
+                                            </div>
+                                    </div>
+                                </section>
+                                <section id="es-id-workflow-section-permissions" class="es-section">
+                                    <div class="px-3 pt-3"><h2 class="h5 fw-semibold mb-0" th:text="#{nav.permissions}"></h2></div>
+                                    <div class="p-3">
+                                            <div class="form-group mb-2">
+                                                <h5 class="fs-6 fw-semibold text-body text-uppercase border-bottom pb-2 mb-3 " th:text="#{adminWorkflow.distribution}"></h5>
+                                                <div class="form-check" th:if="${#authorization.expression('hasRole(''ROLE_ADMIN'')')}">
+                                                    <input id="publicUsage" type="checkbox" class="form-check-input" th:field="*{publicUsage}"/>
+                                                    <label for="publicUsage" class="form-check-label" th:text="#{adminWorkflow.publicVisibility}"></label>
+                                                    <div id="es-id-alert-workflow-role-help" class="alert alert-info d-none"><small th:text="#{adminWorkflow.roleHelp}"></small></div>
+                                                </div>
+                                                <div class="form-group mt-2">
+                                                    <label for="es-id-roles" class="form-label fw-semibold" th:text="#{adminWorkflow.roles}"></label>
+                                                    <select id="es-id-roles" class="es-slim-select-filter" data-th:placeholder="#{adminWorkflow.chooseRoles}" type="text" th:field="*{roles}" multiple>
+                                                        <th:block th:each="newRole : ${roles}">
+                                                            <option th:text="${newRole}" th:value="${newRole}" th:selected="${#lists.contains(workflow.roles, newRole)}"></option>
+                                                        </th:block>
+                                                    </select>
+                                                    <th:block th:each="missingRole : ${missingRoles}">
+                                                        <input type="hidden" name="missingRoles" th:value="${missingRole}">
+                                                    </th:block>
+                                                    <div id="es-id-alert-workflow-missing-roles" class="alert alert-warning mt-2" th:if="${!missingRoles.isEmpty()}">
+                                                        <div><strong th:text="#{adminWorkflow.missingRoles}"></strong></div>
+                                                        <div th:text="#{adminWorkflow.keepMissingRoles}"></div>
+                                                        <ul class="mb-2">
+                                                            <li th:each="missingRole : ${missingRoles}" th:text="${missingRole}"></li>
+                                                        </ul>
+                                                        <div class="form-check">
+                                                            <input id="es-id-remove-missing-roles" class="form-check-input" type="checkbox" name="removeMissingRoles" value="true"/>
+                                                            <label for="es-id-remove-missing-roles" class="form-check-label" th:text="#{adminWorkflow.deleteMissingRoles}"></label>
                                                         </div>
-                                                    </div>
-                                                    <input id="namingTemplate" class="form-control" type="text" th:field="*{namingTemplate}" value="" autocomplete="off">
-                                                </div>
-                                                <div class="form-group mb-3">
-                                                    <div class="form-check">
-                                                        <input id="isFeatured" type="checkbox" class="form-check-input" th:field="*{isFeatured}"/>
-                                                        <label for="isFeatured" class="form-check-label">À la une !</label>
                                                     </div>
                                                 </div>
                                             </div>
-                                        </div>
-                                    </div>
-                                    <div class="accordion-item border-top-0">
-                                        <h2 class="accordion-header">
-                                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseTwo" aria-expanded="false" aria-controls="collapseTwo">
-                                                <h5>Autorisations</h5>
-                                            </button>
-                                        </h2>
-                                        <div id="collapseTwo" class="accordion-collapse collapse" data-bs-parent="#accordionExample">
-                                            <div class="accordion-body">
-                                                <div class="form-group mb-2">
-                                                    <h5 class="fs-6 text-secondary text-uppercase border-bottom pb-2 mb-3 ">Diffusion</h5>
-                                                    <div class="form-check" th:if="${#authorization.expression('hasRole(''ROLE_ADMIN'')')}">
-                                                        <input id="publicUsage" type="checkbox" class="form-check-input" th:field="*{publicUsage}"/>
-                                                        <label for="publicUsage" class="form-check-label">Visibilité publique ?</label>
-                                                        <div class="alert alert-info d-none"><small>Le rôle correspond au groupe autorisé à accéder à ce formulaire</small></div>
-                                                    </div>
-                                                    <div class="form-group mt-2">
-                                                        <label for="roles" class="form-label fw-semibold">Diffusion du workflow pour les rôles</label>
-                                                        <select id="roles" class="slim-select-filter" data-placeholder="Choisir des roles" type="text" th:field="*{roles}" multiple>
-                                                            <th:block th:each="newRole : ${roles}">
-                                                                <option th:text="${newRole}" th:value="${newRole}" th:selected="${#lists.contains(workflow.roles, newRole)}"></option>
-                                                            </th:block>
-                                                        </select>
-                                                        <th:block th:each="missingRole : ${missingRoles}">
-                                                            <input type="hidden" name="missingRoles" th:value="${missingRole}">
-                                                        </th:block>
-                                                        <div class="alert alert-warning mt-2" th:if="${!missingRoles.isEmpty()}">
-                                                            <div><strong>Des rôles déjà enregistrés ne sont plus proposés dans la liste.</strong></div>
-                                                            <div>Ils seront conservés lors de l'enregistrement sauf si vous confirmez leur suppression :</div>
-                                                            <ul class="mb-2">
-                                                                <li th:each="missingRole : ${missingRoles}" th:text="${missingRole}"></li>
-                                                            </ul>
-                                                            <div class="form-check">
-                                                                <input id="removeMissingRoles" class="form-check-input" type="checkbox" name="removeMissingRoles" value="true"/>
-                                                                <label for="removeMissingRoles" class="form-check-label">Supprimer aussi ces rôles indisponibles</label>
-                                                            </div>
-                                                        </div>
-                                                    </div>
+                                            <div id="es-id-managers" class="form-group mb-3">
+                                                <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                                                    <div class="fs-6 fw-semibold text-body text-uppercase border-bottom pb-2 mb-0 flex-grow-1" th:text="#{adminWorkflow.supervisors}"></div>
+                                                    <button class="btn btn-sm es-btn-transparent flex-shrink-0 py-0" data-bs-target="#es-id-collapse-help1" data-bs-toggle="collapse"
+                                                            th:aria-label="#{adminWorkflow.supervisorHelp}"
+                                                            type="button">
+                                                        <span class="fi fi-rr-info text-info"></span>
+                                                    </button>
                                                 </div>
-                                                <div class="form-group mb-3" id="managers">
-                                                    <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
-                                                        <div class="fs-6 text-secondary text-uppercase border-bottom pb-2 mb-0 flex-grow-1">Superviseur(s) du circuit</div>
-                                                        <button class="btn btn-sm btn-transparent flex-shrink-0 py-0" data-bs-target="#collapseHelp1" data-bs-toggle="collapse"
-                                                                aria-label="Afficher l’aide sur les superviseurs du circuit"
-                                                                type="button">
-                                                            <span class="fi fi-rr-info text-info"></span>
-                                                        </button>
-                                                    </div>
-                                                    <div class="collapse" id="collapseHelp1">
-                                                        <div class="alert alert-info mb-3">
-                                                            Les superviseurs ont accès à l’espace supervision du circuit. Cela permet de consulter et supprimer les demandes associées et d’exporter les données
-                                                        </div>
-                                                    </div>
-                                                    <div class="form-group mb-3">
-                                                        <label for="managersSelect" class="form-label fw-semibold">Accès superviseur nominatif</label>
-                                                        <select id="managersSelect" class="auto-select-users" multiple="multiple" name="managers">
+                                                <div id="es-id-collapse-help1" class="collapse">
+                                                    <div id="es-id-alert-workflow-supervisor-help" class="alert alert-info mb-3" th:text="#{adminWorkflow.supervisorsHelp}"></div>
+                                                </div>
+                                                <div class="form-group mb-3">
+                                                    <label for="es-id-managers-select" class="form-label fw-semibold" th:text="#{adminWorkflow.namedSupervisors}"></label>
+                                                    <div id="es-id-managers-select-loading" class="es-user-select-loading position-relative w-100" aria-busy="true">
+                                                        <select id="es-id-managers-select" class="auto-select-users" multiple="multiple" name="managers">
                                                             <option data-placeholder="true"></option>
                                                             <th:block th:each="manager : ${workflow.managers}">
                                                                 <option selected="selected" th:value="${manager}" th:text="${manager}"></option>
                                                             </th:block>
                                                         </select>
+                                                        <div th:replace="~{fragments/widgets/skeleton :: userSelect('es-id-managers-select' + '-skeleton')}"></div>
                                                     </div>
-                                                    <div class="form-group mb-3">
-                                                        <label for="dashboardRoles" class="form-label fw-semibold">Accès superviseur par rôles</label>
-                                                        <select id="dashboardRoles" class="slim-select-filter" data-placeholder="Choisir des roles" type="text" th:field="*{dashboardRoles}" multiple="multiple">
-                                                            <th:block th:each="newRole : ${roles}">
-                                                                <option th:text="${newRole}" th:value="${newRole}" th:selected="${#lists.contains(workflow.dashboardRoles, newRole)}"></option>
-                                                            </th:block>
-                                                        </select>
-                                                        <th:block th:each="missingDashboardRole : ${missingDashboardRoles}">
-                                                            <input type="hidden" name="missingDashboardRoles" th:value="${missingDashboardRole}">
+                                                </div>
+                                                <div class="form-group mb-3">
+                                                    <label for="es-id-dashboard-roles" class="form-label fw-semibold" th:text="#{adminWorkflow.roleSupervisors}"></label>
+                                                    <select id="es-id-dashboard-roles" class="es-slim-select-filter" data-th:placeholder="#{adminWorkflow.chooseRoles}" type="text" th:field="*{dashboardRoles}" multiple="multiple">
+                                                        <th:block th:each="newRole : ${roles}">
+                                                            <option th:text="${newRole}" th:value="${newRole}" th:selected="${#lists.contains(workflow.dashboardRoles, newRole)}"></option>
                                                         </th:block>
-                                                        <div class="alert alert-warning mt-2" th:if="${!missingDashboardRoles.isEmpty()}">
-                                                            <div><strong>Des rôles superviseur déjà enregistrés ne sont plus proposés dans la liste.</strong></div>
-                                                            <div>Ils seront conservés lors de l'enregistrement sauf si vous confirmez leur suppression :</div>
-                                                            <ul class="mb-2">
-                                                                <li th:each="missingDashboardRole : ${missingDashboardRoles}" th:text="${missingDashboardRole}"></li>
-                                                            </ul>
-                                                            <div class="form-check">
-                                                                <input id="removeMissingDashboardRoles" class="form-check-input" type="checkbox" name="removeMissingDashboardRoles" value="true"/>
-                                                                <label for="removeMissingDashboardRoles" class="form-check-label">Supprimer aussi ces rôles superviseur indisponibles</label>
-                                                            </div>
+                                                    </select>
+                                                    <th:block th:each="missingDashboardRole : ${missingDashboardRoles}">
+                                                        <input type="hidden" name="missingDashboardRoles" th:value="${missingDashboardRole}">
+                                                    </th:block>
+                                                    <div id="es-id-alert-workflow-missing-supervisor-roles" class="alert alert-warning mt-2" th:if="${!missingDashboardRoles.isEmpty()}">
+                                                        <div><strong th:text="#{adminWorkflow.missingSupervisorRoles}"></strong></div>
+                                                        <div th:text="#{adminWorkflow.keepMissingRoles}"></div>
+                                                        <ul class="mb-2">
+                                                            <li th:each="missingDashboardRole : ${missingDashboardRoles}" th:text="${missingDashboardRole}"></li>
+                                                        </ul>
+                                                        <div class="form-check">
+                                                            <input id="es-id-remove-missing-dashboard-roles" class="form-check-input" type="checkbox" name="removeMissingDashboardRoles" value="true"/>
+                                                            <label for="es-id-remove-missing-dashboard-roles" class="form-check-label" th:text="#{adminWorkflow.deleteMissingSupervisorRoles}"></label>
                                                         </div>
                                                     </div>
                                                 </div>
-                                                <div class="fs-6 text-secondary text-uppercase border-bottom pb-2 mb-3 ">Autre</div>
-                                                <div class="form-group mb-3">
-                                                    <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
-                                                        <label for="viewersSelect" class="form-label fw-semibold mb-0"><strong>Observateurs par défaut</strong></label>
-                                                        <button class="btn btn-sm btn-transparent flex-shrink-0 py-0" data-bs-target="#collapseHelp2" data-bs-toggle="collapse"
-                                                                aria-label="Afficher l’aide sur les observateurs par défaut"
-                                                                type="button">
-                                                            <span class="fi fi-rr-info text-info"></span>
-                                                        </button>
-                                                    </div>
-                                                    <div class="collapse" id="collapseHelp2">
-                                                        <div class="alert alert-info mb-3">
-                                                            Les observateurs sont alertés à la fin d’un circuit et ont un accès en lecture. (Modifiable à la création du circuit)
-                                                        </div>
-                                                    </div>
-                                                    <select id="viewersSelect" class="auto-select-users" multiple="multiple" name="viewersEmails">
+                                            </div>
+                                            <div class="fs-6 fw-semibold text-body text-uppercase border-bottom pb-2 mb-3 " th:text="#{adminWorkflow.other}"></div>
+                                            <div class="form-group mb-3">
+                                                <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                                                    <label for="es-id-viewers-select" class="form-label fw-semibold mb-0"><strong th:text="#{adminWorkflow.defaultViewers}"></strong></label>
+                                                    <button class="btn btn-sm es-btn-transparent flex-shrink-0 py-0" data-bs-target="#es-id-collapse-help2" data-bs-toggle="collapse"
+                                                            th:aria-label="#{adminWorkflow.viewerHelp}"
+                                                            type="button">
+                                                        <span class="fi fi-rr-info text-info"></span>
+                                                    </button>
+                                                </div>
+                                                <div id="es-id-collapse-help2" class="collapse">
+                                                    <div id="es-id-alert-workflow-default-viewers-help" class="alert alert-info mb-3" th:text="#{adminWorkflow.defaultViewersHelp}"></div>
+                                                </div>
+                                                <div id="es-id-viewers-select-loading" class="es-user-select-loading position-relative w-100" aria-busy="true">
+                                                    <select id="es-id-viewers-select" class="auto-select-users" multiple="multiple" name="viewersEmails">
                                                         <option data-placeholder="true"></option>
                                                         <th:block th:each="viewer : ${workflow.viewers}">
                                                             <option selected="selected" th:value="${viewer.email}" th:text="${viewer.firstname} + ' ' + ${viewer.name} + ' (' + ${viewer.email} + ')'"></option>
                                                         </th:block>
                                                     </select>
+                                                    <div th:replace="~{fragments/widgets/skeleton :: userSelect('es-id-viewers-select' + '-skeleton')}"></div>
                                                 </div>
-                                                <div class="form-group mb-2">
-                                                    <label class="form-label fw-semibold" for="externalAuth">Authentification des externes</label>
-                                                    <select id="externalAuth" class="form-select" data-placeholder="Choisir des modes" type="text" th:field="*{externalAuths}" multiple>
-                                                        <th:block th:each="externalAuth : ${externalAuths}">
-                                                            <option th:text="${externalAuth}" th:value="${externalAuth}" th:selected="${#lists.contains(workflow.externalAuths, externalAuth)}"></option>
-                                                        </th:block>
-                                                    </select>
-                                                </div>
-                                                <div class="form-group mb-3">
-                                                    <label class="form-label fw-semibold">Types de délégation autorisés</label>
-                                                    <th:block th:each="shareType : ${T(org.esupportail.esupsignature.entity.enums.ShareType).values()}">
-                                                        <div class="form-check text-left">
-                                                            <input th:checked="${workflow.authorizedShareTypes.contains(shareType)}" th:id="'check-' + ${shareType.name()}" type="checkbox" class="form-check-input" name="types" th:value="${shareType.name()}"/>
-                                                            <label class="form-check-label" th:for="'check-' + ${shareType.name()}" th:text="#{'usershare.sharetype.' + ${shareType.name()}}"></label>
-                                                        </div>
+                                            </div>
+                                            <div class="form-group mb-2">
+                                                <label for="es-id-external-auth" class="form-label fw-semibold" th:text="#{adminWorkflow.externalAuthentication}"></label>
+                                                <select id="es-id-external-auth" class="form-select" data-th:placeholder="#{adminWorkflow.chooseModes}" type="text" th:field="*{externalAuths}" multiple>
+                                                    <th:block th:each="externalAuth : ${externalAuths}">
+                                                        <option th:text="${externalAuth}" th:value="${externalAuth}" th:selected="${#lists.contains(workflow.externalAuths, externalAuth)}"></option>
                                                     </th:block>
-                                                </div>
+                                                </select>
                                             </div>
-                                        </div>
-                                    </div>
-                                    <div class="accordion-item border-top-0">
-                                        <h2 class="accordion-header">
-                                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseFour" aria-expanded="false" aria-controls="collapseThree">
-                                                <h5>Options</h5>
-                                            </button>
-                                        </h2>
-                                        <div id="collapseFour" class="accordion-collapse collapse" data-bs-parent="#accordionExample">
-                                            <div class="accordion-body">
-                                                <div class="form-group mb-2">
-                                                    <h5 class="fs-6 text-secondary text-uppercase border-bottom pb-2 mb-3 ">Options de fin de circuit</h5>
-                                                    <div class="form-check mb-2" th:if="${globalProperties.sealDriverConfigured}">
-                                                        <input id="sealAtEnd" type="checkbox" class="form-check-input" th:field="*{sealAtEnd}"/>
-                                                        <label for="sealAtEnd" class="form-check-label">Signature avec cachet en fin de circuit</label>
+                                            <div class="form-group mb-3">
+                                                <label class="form-label fw-semibold" th:text="#{adminForm.allowedDelegations}"></label>
+                                                <th:block th:each="shareType : ${T(org.esupportail.esupsignature.entity.enums.ShareType).values()}">
+                                                    <div class="form-check text-left">
+                                                        <input th:checked="${workflow.authorizedShareTypes.contains(shareType)}" th:id="'check-' + ${shareType.name()}" type="checkbox" class="form-check-input" name="types" th:value="${shareType.name()}"/>
+                                                        <label class="form-check-label" th:for="'check-' + ${shareType.name()}" th:text="#{'usershare.sharetype.' + ${shareType.name()}}"></label>
                                                     </div>
-                                                    <div class="form-check mb-2">
-                                                        <input id="sendAlertToAllRecipients" type="checkbox" class="form-check-input" th:field="*{sendAlertToAllRecipients}"/>
-                                                        <label for="sendAlertToAllRecipients" class="form-check-label">Avertir tous les participants à la fin du circuit</label>
-                                                    </div>
-                                                    <h5 class="fs-6 text-secondary text-uppercase border-bottom pb-2 mb-3  mt-4">Restrictions</h5>
-                                                    <div class="form-check mb-2">
-                                                        <input id="ownerSystem" type="checkbox" class="form-check-input" th:field="*{ownerSystem}"/>
-                                                        <label for="ownerSystem" class="form-check-label">Le compte système est propriétaire des demandes de ce circuit (les créateurs ne pourront pas supprimer les demandes)</label>
-                                                    </div>
-                                                    <div class="form-check mb-2">
-                                                        <input id="disableDeleteByCreator" type="checkbox" class="form-check-input" th:field="*{disableDeleteByCreator}"/>
-                                                        <label for="disableDeleteByCreator" class="form-check-label">Le propriétaire ne peut pas supprimer la demande</label>
-                                                    </div>
-                                                    <div class="form-check mb-2">
-                                                        <input id="disableUpdateByCreator" type="checkbox" class="form-check-input" th:field="*{disableUpdateByCreator}"/>
-                                                        <label for="disableUpdateByCreator" class="form-check-label">Le propriétaire ne peut pas modifier la demande</label>
-                                                    </div>
-                                                    <div class="form-check mb-2">
-                                                        <input id="authorizeReplayByCreator" type="checkbox" class="form-check-input" th:field="*{authorizeReplayByCreator}"/>
-                                                        <label for="authorizeReplayByCreator" class="form-check-label">Autoriser le créateur d’une demande à relancer les notifications</label>
-                                                    </div>
-                                                    <div class="form-check mb-2">
-                                                        <input id="disableEmailAlerts" type="checkbox" class="form-check-input" th:field="*{disableEmailAlerts}"/>
-                                                        <label for="disableEmailAlerts" class="form-check-label">Désactiver toutes les alertes mail pour ce circuit</label>
-                                                    </div>
-                                                    <div class="form-check mb-2">
-                                                        <input id="forbidDownloadsBeforeEnd" type="checkbox" class="form-check-input" th:field="*{forbidDownloadsBeforeEnd}"/>
-                                                        <label for="forbidDownloadsBeforeEnd" class="form-check-label">Bloquer les téléchargements jusqu’à la fin du circuit</label>
-                                                    </div>
-                                                    <div class="form-check mb-2">
-                                                        <input id="authorizeClone" type="checkbox" class="form-check-input" th:field="*{authorizeClone}"/>
-                                                        <label for="authorizeClone" class="form-check-label">Autoriser le propriétaire à relancer une nouvelle demande (clonage)</label>
-                                                    </div>
-                                                    <h5 class="fs-6 text-secondary text-uppercase border-bottom pb-2 mb-3  mt-4">Droits des extérieurs</h5>
-                                                    <div class="form-check mb-2">
-                                                        <input id="externalCanReaderAnnotations" type="checkbox" class="form-check-input" th:field="*{externalCanReaderAnnotations}"/>
-                                                        <label for="externalCanReaderAnnotations" class="form-check-label">Les extérieurs peuvent consulter les annotations</label>
-                                                    </div>
-                                                    <div class="form-check mb-2">
-                                                        <input type="hidden" name="externalCanEdit" value="false" th:if="${workflow.externalCanReaderAnnotations == false}">
-                                                        <input id="externalCanEdit" type="checkbox" class="form-check-input" th:field="*{externalCanEdit}" th:disabled="${workflow.externalCanReaderAnnotations == false}"/>
-                                                        <label for="externalCanEdit" class="form-check-label">Les extérieurs peuvent mettre des annotations</label>
-                                                    </div>
-                                                    <div class="form-check mb-2">
-                                                        <input id="externalCanReaderAttachments" type="checkbox" class="form-check-input" th:field="*{externalCanReaderAttachments}"/>
-                                                        <label for="externalCanReaderAttachments" class="form-check-label">Les extérieurs peuvent consulter les pièces jointes</label>
-                                                    </div>
-                                                    <div class="form-check mb-2">
-                                                        <input type="hidden" name="externalCanEditAttachments" value="false" th:if="${workflow.externalCanReaderAttachments == false}">
-                                                        <input id="externalCanEditAttachments" type="checkbox" class="form-check-input" th:field="*{externalCanEditAttachments}" th:disabled="${workflow.externalCanReaderAttachments == false}"/>
-                                                        <label for="externalCanEditAttachments" class="form-check-label">Les extérieurs peuvent modifier les pièces jointes</label>
-                                                    </div>
-                                                    <div class="form-check mb-2">
-                                                        <input id="disableSidebarForExternal" type="checkbox" class="form-check-input" th:field="*{disableSidebarForExternal}"/>
-                                                        <label for="disableSidebarForExternal" class="form-check-label">Désactiver la barre latérale pour les extérieurs</label>
-                                                    </div>
-                                                    <h5 class="fs-6 text-secondary text-uppercase border-bottom pb-2 mb-3  mt-4">Paramètres d'importation</h5>
-                                                    <div class="form-group mb-3" id="signRequestParamsDetectionPatternDiv">
-                                                        <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
-                                                            <label for="signRequestParamsDetectionPattern" class="form-label fw-semibold mb-0"><strong>Pattern de détection des champs signature</strong></label>
-                                                            <button class="btn btn-sm btn-transparent flex-shrink-0 py-0" data-bs-target="#help-detection-pattern" data-bs-toggle="collapse"
-                                                                    aria-label="Afficher l’aide sur le pattern de détection des champs signature"
-                                                                    type="button">
-                                                                <span class="fi fi-rr-info text-info"></span>
-                                                            </button>
-                                                        </div>
-                                                        <div class="collapse" id="help-detection-pattern">
-                                                            <div class="alert alert-info mb-3">
-                                                                Le modèle est construit à l’aide du type d’élément entre crochets suivi d’une regex pour le nom de l’attribut.
-                                                                Voici la liste des éléments pris en charge :
-                                                                <ul class="mb-0 ps-3">
-                                                                    <li>[TextField]</li>
-                                                                    <li>[PushButton]</li>
-                                                                    <li>[AnnotationLink]</li>
-                                                                    <li>[Image]</li>
-                                                                </ul>
-                                                                Exemples :
-                                                                <ul class="mb-0 ps-3">
-                                                                    <li>[TextField]^(SIG_SIGNATURE|SIG_CACHET)$ : pour détecter les champs de type TextField avec les attributs SIG_SIGNATURE ou SIG_CACHET</li>
-                                                                    <li>[AnnotationLink]^signature : pour détecter les champs de type AnnotationLink commençant par "signature"</li>
-                                                                </ul>
-
-                                                            </div>
-                                                        </div>
-                                                        <input id="signRequestParamsDetectionPattern" name="signRequestParamsDetectionPattern"
-                                                               class="form-control" type="text" th:value="${workflow.signRequestParamsDetectionPattern}" autocomplete="on">
-                                                    </div>
-                                                    <div class="form-check mb-2">
-                                                        <input id="scanPdfMetadatas" type="checkbox" class="form-check-input" th:field="*{scanPdfMetadatas}"/>
-                                                        <label for="scanPdfMetadatas" class="form-check-label">Construction du circuit à partir des métadonnées des pdf importés (obsolète)</label>
-                                                        <button class="btn btn-sm btn-transparent" data-bs-target="#help-scan-meta" data-bs-toggle="collapse"
-                                                                aria-label="Afficher l’aide sur l’analyse des métadonnées PDF"
-                                                                type="button">
-                                                            <span class="fi fi-rr-info text-info"></span>
-                                                        </button>
-                                                        <div class="collapse" id="help-scan-meta">
-                                                            <div class="alert alert-info mb-3">
-                                                                Attention cette fonction est à utiliser dans le cas où les PDF contiennent la description du workflow.
-                                                                Voir <a href="https://www.esup-portail.org/wiki/display/SIGN/Gestion+des+circuits#Gestiondescircuits-D%C3%A9finirlesparticipants%C3%A0uncircuit%C3%A0posteriori" target="_blank">https://www.esup-portail.org/wiki/display/SIGN/Gestion+des+circuits#Gestiondescircuits-D%C3%A9finirlesparticipants%C3%A0uncircuit%C3%A0posteriori</a>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                </div>
+                                                </th:block>
                                             </div>
-                                        </div>
                                     </div>
-                                    <div class="accordion-item border-top-0">
-                                        <h2 class="accordion-header">
-                                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseThree" aria-expanded="false" aria-controls="collapseThree">
-                                                <h5>Source et archivage</h5>
-                                            </button>
-                                        </h2>
-                                        <div id="collapseThree" class="accordion-collapse collapse" data-bs-parent="#accordionExample">
-                                            <div class="accordion-body">
-                                                <div class="form-group mb-3" id="documentsSourceUriDiv">
-                                                    <label for="documentsSourceUri" class="form-label fw-semibold"><strong>Lien pour l’import automatique des documents</strong></label>
-                                                    <input id="documentsSourceUri" name="documentsSourceUri"
-                                                           class="form-control" type="text"
-                                                           th:value="${workflow.documentsSourceUri}"
-                                                           autocomplete="on">
+                                </section>
+                                <section id="es-id-workflow-section-options" class="es-section">
+                                    <div class="px-3 pt-3"><h2 class="h5 fw-semibold mb-0" th:text="#{adminForm.options}"></h2></div>
+                                    <div class="p-3">
+                                            <div class="form-group mb-2">
+                                                <h5 class="fs-6 fw-semibold text-body text-uppercase border-bottom pb-2 mb-3 " th:text="#{adminWorkflow.endOptions}"></h5>
+                                                <div class="form-check mb-2" th:if="${globalProperties.sealDriverConfigured}">
+                                                    <input id="es-id-seal-at-end" type="checkbox" class="form-check-input" th:field="*{sealAtEnd}"/>
+                                                    <label for="es-id-seal-at-end" class="form-check-label" th:text="#{adminWorkflow.finalSeal}"></label>
                                                 </div>
-                                                <div class="form-group mb-3">
+                                                <div class="form-check mb-2">
+                                                    <input id="es-id-send-alert-to-all-recipients" type="checkbox" class="form-check-input" th:field="*{sendAlertToAllRecipients}"/>
+                                                    <label for="es-id-send-alert-to-all-recipients" class="form-check-label" th:text="#{adminWorkflow.notifyAll}"></label>
+                                                </div>
+                                                <h5 class="fs-6 fw-semibold text-body text-uppercase border-bottom pb-2 mb-3  mt-4" th:text="#{adminWorkflow.restrictions}"></h5>
+                                                <div class="form-check mb-2">
+                                                    <input id="es-id-owner-system" type="checkbox" class="form-check-input" th:field="*{ownerSystem}"/>
+                                                    <label for="es-id-owner-system" class="form-check-label" th:text="#{adminWorkflow.systemOwner}"></label>
+                                                </div>
+                                                <div class="form-check mb-2">
+                                                    <input id="es-id-disable-delete-by-creator" type="checkbox" class="form-check-input" th:field="*{disableDeleteByCreator}"/>
+                                                    <label for="es-id-disable-delete-by-creator" class="form-check-label" th:text="#{adminWorkflow.ownerCannotDelete}"></label>
+                                                </div>
+                                                <div class="form-check mb-2">
+                                                    <input id="es-id-disable-update-by-creator" type="checkbox" class="form-check-input" th:field="*{disableUpdateByCreator}"/>
+                                                    <label for="es-id-disable-update-by-creator" class="form-check-label" th:text="#{adminWorkflow.ownerCannotUpdate}"></label>
+                                                </div>
+                                                <div class="form-check mb-2">
+                                                    <input id="es-id-authorize-replay-by-creator" type="checkbox" class="form-check-input" th:field="*{authorizeReplayByCreator}"/>
+                                                    <label for="es-id-authorize-replay-by-creator" class="form-check-label" th:text="#{adminWorkflow.allowReminder}"></label>
+                                                </div>
+                                                <div class="form-check mb-2">
+                                                    <input id="es-id-disable-email-alerts" type="checkbox" class="form-check-input" th:field="*{disableEmailAlerts}"/>
+                                                    <label for="es-id-disable-email-alerts" class="form-check-label" th:text="#{adminWorkflow.disableEmails}"></label>
+                                                </div>
+                                                <div class="form-check mb-2">
+                                                    <input id="es-id-forbid-downloads-before-end" type="checkbox" class="form-check-input" th:field="*{forbidDownloadsBeforeEnd}"/>
+                                                    <label for="es-id-forbid-downloads-before-end" class="form-check-label" th:text="#{adminWorkflow.blockDownloads}"></label>
+                                                </div>
+                                                <div class="form-check mb-2">
+                                                    <input id="es-id-authorize-clone" type="checkbox" class="form-check-input" th:field="*{authorizeClone}"/>
+                                                    <label for="es-id-authorize-clone" class="form-check-label" th:text="#{adminWorkflow.allowClone}"></label>
+                                                </div>
+                                                <div class="mb-3">
+                                                    <label for="es-id-workflow-nb-days-before-expire" class="form-label" th:text="#{adminWorkflow.nbDaysBeforeExpire}"></label>
+                                                    <input id="es-id-workflow-nb-days-before-expire" type="number" min="-1" step="1" class="form-control"
+                                                           th:field="*{nbDaysBeforeExpire}" aria-describedby="es-id-workflow-nb-days-before-expire-help"/>
+                                                    <div id="es-id-workflow-nb-days-before-expire-help" class="form-text" th:text="#{adminWorkflow.nbDaysBeforeExpire.help}"></div>
+                                                </div>
+                                                <h5 class="fs-6 fw-semibold text-body text-uppercase border-bottom pb-2 mb-3  mt-4" th:text="#{adminWorkflow.externalRights}"></h5>
+                                                <div class="form-check mb-2">
+                                                    <input id="es-id-external-can-reader-annotations" type="checkbox" class="form-check-input" th:field="*{externalCanReaderAnnotations}"/>
+                                                    <label for="es-id-external-can-reader-annotations" class="form-check-label" th:text="#{adminWorkflow.externalViewAnnotations}"></label>
+                                                </div>
+                                                <div class="form-check mb-2">
+                                                    <input type="hidden" name="externalCanEdit" value="false" th:if="${workflow.externalCanReaderAnnotations == false}">
+                                                    <input id="es-id-external-can-edit" type="checkbox" class="form-check-input" th:field="*{externalCanEdit}" th:disabled="${workflow.externalCanReaderAnnotations == false}"/>
+                                                    <label for="es-id-external-can-edit" class="form-check-label" th:text="#{adminWorkflow.externalAddAnnotations}"></label>
+                                                </div>
+                                                <div class="form-check mb-2">
+                                                    <input id="es-id-external-can-reader-attachments" type="checkbox" class="form-check-input" th:field="*{externalCanReaderAttachments}"/>
+                                                    <label for="es-id-external-can-reader-attachments" class="form-check-label" th:text="#{adminWorkflow.externalViewAttachments}"></label>
+                                                </div>
+                                                <div class="form-check mb-2">
+                                                    <input type="hidden" name="externalCanEditAttachments" value="false" th:if="${workflow.externalCanReaderAttachments == false}">
+                                                    <input id="es-id-external-can-edit-attachments" type="checkbox" class="form-check-input" th:field="*{externalCanEditAttachments}" th:disabled="${workflow.externalCanReaderAttachments == false}"/>
+                                                    <label for="es-id-external-can-edit-attachments" class="form-check-label" th:text="#{adminWorkflow.externalEditAttachments}"></label>
+                                                </div>
+                                                <div class="form-check mb-2">
+                                                    <input id="es-id-disable-sidebar-for-external" type="checkbox" class="form-check-input" th:field="*{disableSidebarForExternal}"/>
+                                                    <label for="es-id-disable-sidebar-for-external" class="form-check-label" th:text="#{adminWorkflow.disableExternalSidebar}"></label>
+                                                </div>
+                                                <h5 class="fs-6 fw-semibold text-body text-uppercase border-bottom pb-2 mb-3  mt-4" th:text="#{adminWorkflow.importSettings}"></h5>
+                                                <div id="es-id-sign-request-params-detection-pattern-div" class="form-group mb-3">
                                                     <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
-                                                        <label for="targetNamingTemplate" class="form-label fw-semibold mb-0">
-                                                            <strong>Modèle de nommage pour l’export des documents</strong>
-                                                        </label>
-                                                        <button class="btn btn-sm btn-transparent flex-shrink-0 py-0" data-bs-target="#help-naming-template2" data-bs-toggle="collapse"
-                                                                aria-label="Afficher l’aide sur le modèle de nommage pour l’export"
+                                                        <label for="es-id-sign-request-params-detection-pattern" class="form-label fw-semibold mb-0"><strong th:text="#{adminWorkflow.signaturePattern}"></strong></label>
+                                                        <button class="btn btn-sm es-btn-transparent flex-shrink-0 py-0" data-bs-target="#es-id-help-detection-pattern" data-bs-toggle="collapse"
+                                                                th:aria-label="#{adminWorkflow.patternHelp}"
                                                                 type="button">
                                                             <span class="fi fi-rr-info text-info"></span>
                                                         </button>
                                                     </div>
-                                                    <div class="collapse" id="help-naming-template2">
-                                                        <div class="alert alert-info mb-3">
-                                                            Le modèle est construit à l'aide d'attributs entre crochets.
-                                                            Si vide, se réfere à l'attribut namingTemplate de la configuration générale
-                                                            Les attributs disponibles sont :
+                                                    <div id="es-id-help-detection-pattern" class="collapse">
+                                                        <div id="es-id-alert-workflow-field-detection-help" class="alert alert-info mb-3">
+                                                            <span th:text="#{adminWorkflow.patternDescription}"></span>
                                                             <ul class="mb-0 ps-3">
-                                                                <li>[originalFileName] : nom original du document</li>
-                                                                <li>[signedFileName] : nom original du document</li>
-                                                                <li>[fileNameOnly] : nom document sans extension</li>
-                                                                <li>[fileExtension] : extension du document</li>
-                                                                <li>[title] : titre du parapheur</li>
-                                                                <li>[id] : identifiant du parapheur</li>
-                                                                <li>[worflowName] : nom du circuit</li>
-                                                                <li>[user.name] : nom prénom de l'utilisateur courant</li>
-                                                                <li>[user.eppn] : eppn de l'utilisateur courant</li>
-                                                                <li>[user.initials] : initiales de l'utilisateur courant</li>
-                                                                <li>[UUID] : un identifiant unique</li>
-                                                                <li>[order] : le numéro d'ordre de création pour un même circuit</li>
-                                                                <li>[timestamp] : timestamp sous forme de long</li>
-                                                                <li>[date-fr] : date dd/MM/yyyy hh:mm</li>
-                                                                <li>[date-en] : date yyyy-MM-dd hh:mm</li>
+                                                                <li>[TextField]</li>
+                                                                <li>[PushButton]</li>
+                                                                <li>[AnnotationLink]</li>
+                                                                <li>[Image]</li>
                                                             </ul>
+                                                            <span th:text="#{adminWorkflow.examples}"></span>
+                                                            <ul class="mb-0 ps-3">
+                                                                <li><span th:text="#{adminWorkflow.patternTextField}"></span></li>
+                                                                <li><span th:text="#{adminWorkflow.patternAnnotation}"></span></li>
+                                                            </ul>
+
                                                         </div>
                                                     </div>
-                                                    <input id="targetNamingTemplate" class="form-control" type="text" th:field="*{targetNamingTemplate}" value="" autocomplete="off">
-                                                    <div class="form-check mt-3">
-                                                        <label class="form-check-label" for="unzip">En cas de zip, dézipper le contenu pour recréer une demande par fichier</label>
-                                                        <input id="unzip" type="checkbox" class="form-check-input" th:field="*{unzip}">
+                                                    <input id="es-id-sign-request-params-detection-pattern" name="signRequestParamsDetectionPattern"
+                                                           class="form-control" type="text" th:value="${workflow.signRequestParamsDetectionPattern}" autocomplete="on">
+                                                </div>
+                                                <div class="form-check mb-2">
+                                                    <input id="es-id-scan-pdf-metadatas" type="checkbox" class="form-check-input" th:field="*{scanPdfMetadatas}"/>
+                                                    <label for="es-id-scan-pdf-metadatas" class="form-check-label" th:text="#{adminWorkflow.pdfMetadata}"></label>
+                                                    <button class="btn btn-sm es-btn-transparent" data-bs-target="#es-id-help-scan-meta" data-bs-toggle="collapse"
+                                                            th:aria-label="#{adminWorkflow.metadataHelp}"
+                                                            type="button">
+                                                        <span class="fi fi-rr-info text-info"></span>
+                                                    </button>
+                                                    <div id="es-id-help-scan-meta" class="collapse">
+                                                        <div id="es-id-alert-workflow-metadata-warning" class="alert alert-info mb-3">
+                                                            <span th:text="#{adminWorkflow.metadataWarning}"></span> <a href="https://www.esup-portail.org/wiki/display/SIGN/Gestion+des+circuits#Gestiondescircuits-D%C3%A9finirlesparticipants%C3%A0uncircuit%C3%A0posteriori" target="_blank">https://www.esup-portail.org/wiki/display/SIGN/Gestion+des+circuits#Gestiondescircuits-D%C3%A9finirlesparticipants%C3%A0uncircuit%C3%A0posteriori</a>
+                                                        </div>
                                                     </div>
                                                 </div>
-                                                <div class="form-group mb-3">
-                                                    <div class="fs-6 text-secondary text-uppercase border-bottom pb-2 mb-3 ">Paramètre d'archivage (indépendant de l'export)</div>
-                                                    <label for="startArchiveDate" class="form-label fw-semibold">Date à partir de laquelle on archive les demandes de ce circuit</label>
-                                                    <input id="startArchiveDate" class="form-control mb-3" type="datetime-local" th:value="${#dates.format(workflow.startArchiveDate, 'yyyy-MM-dd''T''HH:mm')}" name="startArchiveDate" autocomplete="off">
-                                                    <label for="archiveTarget" class="form-label fw-semibold">Emplacement d’archivage (nécessaire pour activer l’archivage de ce circuit)</label>
-                                                    <input id="archiveTarget" class="form-control" type="text" th:field="*{archiveTarget}" value="" autocomplete="off">
+                                            </div>
+                                    </div>
+                                </section>
+                                <section id="es-id-workflow-section-archive" class="es-section">
+                                    <div class="px-3 pt-3"><h2 class="h5 fw-semibold mb-0" th:text="#{adminWorkflow.sourceArchive}"></h2></div>
+                                    <div class="p-3">
+                                            <div id="es-id-documents-source-uri-div" class="form-group mb-3">
+                                                <label for="es-id-documents-source-uri" class="form-label fw-semibold"><strong th:text="#{adminWorkflow.autoImportLink}"></strong></label>
+                                                <input id="es-id-documents-source-uri" name="documentsSourceUri"
+                                                       class="form-control" type="text"
+                                                       th:value="${workflow.documentsSourceUri}"
+                                                       autocomplete="on">
+                                            </div>
+                                            <div class="form-group mb-3">
+                                                <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                                                    <label for="es-id-target-naming-template" class="form-label fw-semibold mb-0">
+                                                        <strong th:text="#{adminWorkflow.exportNaming}"></strong>
+                                                    </label>
+                                                    <button class="btn btn-sm es-btn-transparent flex-shrink-0 py-0" data-bs-target="#es-id-help-naming-template2" data-bs-toggle="collapse"
+                                                            th:aria-label="#{adminWorkflow.exportNamingHelp}"
+                                                            type="button">
+                                                        <span class="fi fi-rr-info text-info"></span>
+                                                    </button>
+                                                </div>
+                                                <div id="es-id-help-naming-template2" class="collapse">
+                                                    <div id="es-id-alert-workflow-archive-naming-help" class="alert alert-info mb-3">
+                                                        <span th:text="#{adminWorkflow.namingDescription}"></span>
+                                                        <ul class="mb-0 ps-3">
+                                                            <li>[originalFileName] : <span th:text="#{adminWorkflow.naming.originalFileName}"></span></li>
+                                                            <li>[signedFileName] : <span th:text="#{adminWorkflow.naming.signedFileName}"></span></li>
+                                                            <li>[fileNameOnly] : <span th:text="#{adminWorkflow.naming.fileNameOnly}"></span></li>
+                                                            <li>[fileExtension] : <span th:text="#{adminWorkflow.naming.fileExtension}"></span></li>
+                                                            <li>[title] : <span th:text="#{adminWorkflow.naming.title}"></span></li>
+                                                            <li>[id] : <span th:text="#{adminWorkflow.naming.id}"></span></li>
+                                                            <li>[worflowName] : <span th:text="#{adminWorkflow.naming.workflowName}"></span></li>
+                                                            <li>[user.name] : <span th:text="#{adminWorkflow.naming.userName}"></span></li>
+                                                            <li>[user.eppn] : <span th:text="#{adminWorkflow.naming.userEppn}"></span></li>
+                                                            <li>[user.initials] : <span th:text="#{adminWorkflow.naming.userInitials}"></span></li>
+                                                            <li>[UUID] : <span th:text="#{adminWorkflow.naming.uuid}"></span></li>
+                                                            <li>[order] : <span th:text="#{adminWorkflow.naming.order}"></span></li>
+                                                            <li>[timestamp] : <span th:text="#{adminWorkflow.naming.timestamp}"></span></li>
+                                                            <li>[date-fr] : <span th:text="#{adminWorkflow.naming.dateFr}"></span></li>
+                                                            <li>[date-en] : <span th:text="#{adminWorkflow.naming.dateEn}"></span></li>
+                                                        </ul>
+                                                    </div>
+                                                </div>
+                                                <input id="es-id-target-naming-template" class="form-control" type="text" th:field="*{targetNamingTemplate}" value="" autocomplete="off">
+                                                <div class="form-check mt-3">
+                                                    <label for="es-id-unzip" class="form-check-label" th:text="#{adminWorkflow.unzip}"></label>
+                                                    <input id="es-id-unzip" type="checkbox" class="form-check-input" th:field="*{unzip}">
                                                 </div>
                                             </div>
-                                        </div>
-                                    </div>
-                                    <div class="accordion-item border-top-0">
-                                        <h2 class="accordion-header">
-                                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseFive" aria-expanded="false" aria-controls="collapseThree">
-                                                <h5>Tags</h5>
-                                            </button>
-                                        </h2>
-                                        <div id="collapseFive" class="accordion-collapse collapse" data-bs-parent="#accordionExample">
-                                            <div class="accordion-body">
-                                                <div class="d-inline-flex justify-content-around w-100">
-                                                    <label for="tags" class="visually-hidden">Tags</label>
-                                                    <select id="tags" name="tags" class="slim-select-simple" data-placeholder="Choisir un ou plusieurs tags" multiple>
-                                                        <th:block th:each="tag : ${allTags}">
-                                                            <option th:style="'color:' + ${tag.color}" th:data-html="'<span class=\'badge\' style=\'background-color:' + ${tag.color} + '\'>' + ${tag.name} + '</span>'" th:value="${tag.id}" th:text="${tag.name}" th:selected="${#lists.contains(selectedTagIds, tag.id)}"></option>
-                                                        </th:block>
-                                                    </select>
-                                                </div>
+                                            <div class="form-group mb-3">
+                                                <div class="fs-6 fw-semibold text-body text-uppercase border-bottom pb-2 mb-3 " th:text="#{adminWorkflow.archiveSetting}"></div>
+                                                <label for="es-id-start-archive-date" class="form-label fw-semibold" th:text="#{adminWorkflow.archiveDate}"></label>
+                                                <input id="es-id-start-archive-date" class="form-control mb-3" type="datetime-local" th:value="${#dates.format(workflow.startArchiveDate, 'yyyy-MM-dd''T''HH:mm')}" name="startArchiveDate" autocomplete="off">
+                                                <label for="es-id-archive-target" class="form-label fw-semibold" th:text="#{adminWorkflow.archiveLocation}"></label>
+                                                <input id="es-id-archive-target" class="form-control" type="text" th:field="*{archiveTarget}" value="" autocomplete="off">
                                             </div>
-                                        </div>
                                     </div>
-                                    <div class="accordion-item border-top-0">
-                                        <h2 class="accordion-header">
-                                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseSix" aria-expanded="false" aria-controls="collapseThree">
-                                                <h5>Communication</h5>
-                                            </button>
-                                        </h2>
-                                        <div id="collapseSix" class="accordion-collapse collapse" data-bs-parent="#accordionExample">
-                                            <div class="accordion-body">
-                                                <div class="form-group mb-3">
-                                                    <label for="message" class="form-label fw-semibold"><strong>Message d’accueil</strong></label>
-                                                    <textarea id="message" class="summer-note" th:field="*{message}"></textarea>
-                                                </div>
+                                </section>
+                                <section id="es-id-workflow-section-tags" class="es-section">
+                                    <div class="px-3 pt-3"><h2 class="h5 fw-semibold mb-0" th:text="#{sidebar.admin.tags}"></h2></div>
+                                    <div class="p-3">
+                                        <th:block th:each="tag : ${allTags}">
+                                            <p th:if="${parentTagIds != null and #sets.contains(parentTagIds, tag.id) and #lists.contains(selectedTagIds, tag.id)}"
+                                               class="alert alert-warning" role="status">
+                                                <strong th:text="${tag.name}"></strong>
+                                                <span th:text="#{admin.tags.workflowParentWarning}"></span>
+                                            </p>
+                                        </th:block>
+                                            <div class="d-inline-flex justify-content-around w-100">
+                                                <label for="es-id-tags" class="visually-hidden" th:text="#{sidebar.admin.tags}"></label>
+                                                <select id="es-id-tags" name="tags" th:data-remove-label="#{common.action.delete}" class="es-slim-select-tags" th:data-placeholder="#{adminWorkflow.chooseTags}" multiple>
+                                                    <th:block th:each="tag : ${allTags}">
+                                                        <option th:data-color="${tag.color}" th:value="${tag.id}" th:text="${tag.name}" th:selected="${#lists.contains(selectedTagIds, tag.id)}"></option>
+                                                    </th:block>
+                                                </select>
                                             </div>
-                                        </div>
                                     </div>
-
+                                </section>
+                                <section id="es-id-workflow-section-communication" class="es-section">
+                                    <div class="px-3 pt-3"><h2 class="h5 fw-semibold mb-0" th:text="#{adminForm.communication}"></h2></div>
+                                    <div class="p-3">
+                                            <div class="form-group mb-3">
+                                                <label for="es-id-message" class="form-label fw-semibold"><strong th:text="#{adminForm.welcomeMessage}"></strong></label>
+                                                <th:block th:replace="~{fragments/widgets/rich-text-editor :: toolbar('es-id-message')}"></th:block>
+                                                <textarea id="es-id-message" class="es-rich-text" th:field="*{message}"></textarea>
+                                            </div>
+                                    </div>
+                                </section>
+                                    </div>
                                 </div>
 
+                            </div>
 
-                            </form>
-                        </div>
-                    </div>
-                </div>
-                <div class="es-sign-buttons es-fixed-action-btns active">
-                    <ul class="list-unstyled">
-                        <li>
-                            <button id="saveButton" type="button" title="Enregistrer" class="btn btn-transparent text-dark">
-                                <i class="fi fi-rr-disk"></i>
-                            </button>
-                        </li>
-                        <li>
-                            <a class="btn btn-transparent text-dark" title="Exporter le circuit" role="button" th:href="'/' + ${workflowRole} + '/workflows/export/' + ${workflow.id}">
-                                <i class="fi fi-rr-file-export"></i>
-                            </a>
-                        </li>
-                        <li>
-                            <a role="button" title="Importer la configuration d'un circuit" type="button" class="btn btn-transparent text-dark" data-bs-toggle="modal" data-bs-target="#importWorkflow">
-                                <i class="fi fi-rr-file-import"></i>
-                            </a>
-                        </li>
-                        <li>
-                            <a class="btn btn-transparent text-dark text-left col-12" th:if="${workflow.documentsSourceUri != null}" title="Scanner la source" type="button" th:href="'/' + ${workflowRole} + '/workflows/get-files-from-source/' + ${workflow.id}">
-                                <i class="fi fi-rr-folder-times"></i>
-                            </a>
-                        </li>
-                    </ul>
+
+                        </form>
                 </div>
             </div>
-        </div>
+        <th:block layout:fragment="content-actions">
+            <div class="es-sign-buttons es-fixed-action-btns active">
+                <ul class="list-unstyled">
+                    <li>
+                        <button id="saveButton" type="button" th:title="#{common.action.save}" class="btn es-btn-transparent text-dark">
+                            <i class="fi fi-rr-disk"></i>
+                        </button>
+                    </li>
+                    <li>
+                        <a class="btn es-btn-transparent text-dark" th:title="#{adminWorkflow.export}" role="button" th:href="'/' + ${workflowRole} + '/workflows/export/' + ${workflow.id}">
+                            <i class="fi fi-rr-file-export"></i>
+                        </a>
+                    </li>
+                    <li>
+                        <a role="button" th:title="#{adminWorkflow.import}" type="button" class="btn es-btn-transparent text-dark" data-bs-toggle="modal" data-bs-target="#es-id-import-workflow">
+                            <i class="fi fi-rr-file-import"></i>
+                        </a>
+                    </li>
+                    <li>
+                        <form method="post" th:action="'/' + ${workflowRole} + '/workflows/get-files-from-source/' + ${workflow.id}" class="d-inline" th:if="${workflow.documentsSourceUri != null}"><button type="submit" class="btn es-btn-transparent text-dark text-left col-12" th:title="#{adminWorkflow.scanSource}" >
+                            <i class="fi fi-rr-folder-times"></i>
+                        </button></form>
+                    </li>
+                </ul>
+            </div>
+                </th:block>
+</th:block>
     </div>
 </main>
-
-<div data-bs-focus="false" class="modal fade" id="importWorkflow"  role="dialog" aria-hidden="true">
-    <div class="modal-dialog modal-lg" role="document">
+<th:block layout:fragment="page-modals">
+<div id="es-id-import-workflow" class="modal fade es-modal-form"  role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-xl" role="document">
         <div class="modal-content">
-            <form id="importFormSetup" th:action="'/' + ${workflowRole} + '/workflows/import/' + ${workflow.id} + '?' + ${_csrf.parameterName} + '=' + ${_csrf.token}" th:method="'post'" enctype="multipart/form-data">
+            <form id="es-id-import-form-setup" th:action="'/' + ${workflowRole} + '/workflows/import/' + ${workflow.id} + '?' + ${_csrf.parameterName} + '=' + ${_csrf.token}" th:method="'post'" enctype="multipart/form-data">
                 <div class="modal-header">
-                    <h3 class="modal-title">Importer une configuration</h3><button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <h3 class="modal-title h4"><i class="fi fi-rr-file-import" aria-hidden="true"></i>&nbsp;<span th:text="#{adminForm.importConfiguration}"></span></h3><button type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal" th:aria-label="#{common.action.close}"></button>
                 </div>
                 <div class="modal-body">
                     <div class="form-group mb-3">
                         <div class="custom-file">
-                            <label for="multipartFormSetup" class="custom-file-label"> Choisir un fichier de configuration au format JSON</label>
-                            <input id="multipartFormSetup" type="file" class="form-control" name="multipartFormSetup" value="Choisir un fichier" aria-describedby="multipartFormSetup"/>
+                            <label for="es-id-multipart-form-setup" class="custom-file-label" th:text="#{adminWorkflow.chooseJson}"></label>
+                            <input id="es-id-multipart-form-setup" type="file" class="form-control" name="multipartFormSetup" th:data-buttontext="#{publicControl.upload.choose}" aria-describedby="es-id-multipart-form-setup"/>
                         </div>
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button id="submitFormSetup" type="submit" class="btn btn-primary">Importer le circuit</button>
+                <div class="modal-footer gap-2">
+                    <button id="submitFormSetup" type="submit" class="btn btn-primary" th:text="#{adminForm.importWorkflow}"></button>
                 </div>
             </form>
         </div>
     </div>
 </div>
-
-<footer th:replace="~{fragments/footer :: footer}"></footer>
+</th:block>
+<th:block layout:fragment="page-scripts">
+<script th:src="@{/vendor/echarts/dist/echarts.min.js(version=${versionApp})}"></script>
+<script type="module" th:src="'/js/modules/bootstrap/AdminChartsBootstrap.js?version=' + ${versionApp}"></script>
+<script type="module" th:src="'/js/modules/bootstrap/WorkflowBootstrap.js?version=' + ${versionApp}"></script>
+</th:block>
 </body>
 </html>

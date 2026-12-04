@@ -26,8 +26,17 @@ export class UiParams extends EventFactory {
         };
     }
 
-    getParamsFromServer() {
-        $.get("/ws-secure/ui/ui-data", data => this.assignParams(data?.preferences || {}));
+    async getParamsFromServer() {
+        try {
+            const response = await fetch('/ws-secure/ui/ui-data', {
+                headers: {Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest'}
+            });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await response.json();
+            this.assignParams(data?.preferences || {});
+        } catch (error) {
+            console.debug('Unable to load UI preferences', error);
+        }
     }
 
     assignParams(data) {
@@ -36,21 +45,15 @@ export class UiParams extends EventFactory {
         this.fireEvent("ready", ['ok']);
     }
 
-    set(key, value) {
-        const headers = this.getCsrfConfig();
-        return new Promise(function(resolve, reject) {
-            $.ajax({
-                url: "/ws-secure/ui/ui-data/preferences/" + encodeURIComponent(key) + "/" + encodeURIComponent(value),
-                type: 'PUT',
-                headers,
-                success: function(data) {
-                    resolve(data)
-                },
-                error: function(err) {
-                    reject(err)
-                }
-            });
+    async set(key, value) {
+        const response = await fetch('/ws-secure/ui/ui-data/preferences/' + encodeURIComponent(key) + '/' + encodeURIComponent(value), {
+            method: 'PUT',
+            headers: {...this.getCsrfConfig(), Accept: 'application/json'}
         });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        if (response.status === 204) return null;
+        return response.headers.get('content-type')?.includes('application/json')
+            ? await response.json() : await response.text();
     }
 
     get(name) {

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org" xmlns:hx="http://htmx.org">
+<!--/*@thymesVar id="workflow" type="org.esupportail.esupsignature.entity.Workflow"*/-->
+<!--/*@thymesVar id="forms" type="java.util.List<org.esupportail.esupsignature.entity.Form>"*/-->
+<div id="es-id-new-tools" th:fragment="new-tools" class="clear" th:with="isUserOnSu = ${userEppn != authUserEppn}">
+    <div class="w-100 d-flex flex-row flex-wrap justify-content-center justify-content-lg-between gap-2">
+        <a id="es-id-new-self-sign" tabindex="0" th:if="${userEppn == authUserEppn}" th:unless="${globalProperties.hideAutoSign}" role="button"
+           class="es-global-button btn es-btn-material border border-dark-subtle btn-light text-center overflow-hidden p-4 d-flex align-items-center gap-3 flex-fill"
+           style="height: auto; margin: 0;"
+           data-bs-toggle="modal"
+           data-bs-target="#es-id-wiz-self-sign-modal" hx:get="'/user/wizard/wiz-start-sign/self'" hx-target="#es-id-wiz-self-sign-div" hx-swap="innerHTML" data-es-wizard-start="self">
+            <div class="d-flex align-items-center w-100 gap-3 text-secondary-emphasis">
+                <div style="height: clamp(40px, 7vw, 50px);width: clamp(40px, 7vw, 50px);" class="d-flex justify-content-center align-items-center flex-shrink-0 rounded-4 bg-primary-subtle text-primary-emphasis">
+                    <i class="fi fi-tr-attribution-pencil" style="font-size: clamp(20px, 4vw, 30px);"></i>
+                </div>
+                <div id="es-id-action-self-sign-text" class="d-flex flex-column text-start gap-1">
+                    <h5 class="mb-1" th:text="#{quickAction.selfSign.title}"></h5>
+                    <small style="font-size: clamp(0.8rem, 1.1vw, 0.875rem); text-align: start;" class="d-block w-100" th:text="#{quickAction.selfSign.description}"></small>
+                </div>
+            </div>
+            <div class="d-flex align-items-center justify-content-center"><i class="fi fi-rr-arrow-up-right small"></i></div>
+        </a>
+        <a id="es-id-new-fast-sign" tabindex="0" th:if="${!isUserOnSu}" th:unless="${globalProperties.hideSendSignRequest}" role="button" data-bs-dismiss="modal"
+           class="es-global-button btn es-btn-material border border-dark-subtle btn-light text-center overflow-hidden p-4 d-flex align-items-center gap-3 flex-fill"
+           style="height: auto; margin: 0;"
+           data-bs-toggle="modal"
+           data-bs-target="#es-id-wiz-fast-sign-modal" hx:get="'/user/wizard/wiz-start-sign/fast'" hx-target="#es-id-wiz-fast-sign-div" hx-swap="innerHTML" data-es-wizard-start="fast">
+            <div class="d-flex align-items-center w-100 gap-3 text-secondary-emphasis">
+                <div style="height: clamp(40px, 7vw, 50px);width: clamp(40px, 7vw, 50px);" class="d-flex justify-content-center align-items-center flex-shrink-0 rounded-4 bg-primary-subtle text-primary-emphasis">
+                    <i class="fi fi-tr-paper-plane-launch" style="font-size: clamp(20px, 4vw, 30px);"></i>
+                </div>
+                <div id="es-id-action-fast-sign-text" class="d-flex flex-column text-start gap-1">
+                    <h5 class="mb-1" th:text="#{quickAction.request.title}"></h5>
+                    <small style="font-size: clamp(0.8rem, 1.1vw, 0.875rem); text-align: start;" class="d-block w-100" th:text="#{quickAction.request.description}"></small>
+                </div>
+            </div>
+            <div class="d-flex align-items-center justify-content-center"><i class="fi fi-rr-arrow-up-right small"></i></div>
+        </a>
+        <a id="es-id-start-wizard-custom-button" tabindex="0" th:if="${!isUserOnSu}"
+           th:unless="${globalProperties.hideWizard}" role="button"
+           class="es-global-button btn es-btn-material border border-dark-subtle btn-light text-center overflow-hidden p-4 d-flex align-items-center gap-3 flex-fill"
+           style="height: auto; margin: 0;"
+           data-bs-toggle="modal" data-bs-target="#es-id-wiz-custom-sign-modal" hx:get="'/user/wizard/wiz-start-sign/workflow'" hx-target="#es-id-wiz-custom-sign-div" hx-swap="innerHTML" data-es-wizard-start="workflow">
+            <div class="d-flex align-items-center w-100 gap-3 text-secondary-emphasis">
+                <div style="height: clamp(40px, 7vw, 50px);width: clamp(40px, 7vw, 50px);" class="d-flex justify-content-center align-items-center flex-shrink-0 rounded-4 bg-primary-subtle text-primary-emphasis">
+                    <i class="fi fi-tr-plan" style="font-size: clamp(20px, 4vw, 30px);"></i>
+                </div>
+                <div id="es-id-action-custom-sign-text" class="d-flex flex-column text-start gap-1">
+                    <h5 class="mb-1" th:text="#{quickAction.custom.title}"></h5>
+                    <small style="font-size: clamp(0.8rem, 1.1vw, 0.875rem); text-align: start;" class="d-block w-100" th:text="#{quickAction.custom.description}"></small>
+                </div>
+            </div>
+            <div class="d-flex align-items-center justify-content-center"><i class="fi fi-rr-arrow-up-right small"></i></div>
+        </a>
+        <a id="es-id-all-modal-button" tabindex="0" th:if="${!isUserOnSu && (workflows.size() > 0 || forms.size() > 0)}"
+           class="es-global-button btn es-btn-material border border-dark-subtle btn-light text-center overflow-hidden p-4 d-flex align-items-center gap-3 flex-fill"
+           style="height: auto; margin: 0;"
+           data-bs-toggle="modal" data-bs-target="#es-id-all-modal">
+            <div class="d-flex align-items-center w-100 gap-3 text-secondary-emphasis">
+                <div style="height: clamp(40px, 7vw, 50px);width: clamp(40px, 7vw, 50px);" class="d-flex justify-content-center align-items-center flex-shrink-0 rounded-4 bg-success-subtle text-success-emphasis">
+                    <i class="fi fi-tr-category" style="font-size: clamp(20px, 4vw, 30px);"></i>
+                </div>
+                <div id="es-id-action-catalog-text" class="d-flex flex-column text-start gap-1">
+                    <h5 class="mb-1" th:text="#{quickAction.catalog.title}"></h5>
+                    <small style="font-size: clamp(0.8rem, 1.1vw, 0.875rem); text-align: start;" class="d-block w-100" th:text="#{quickAction.catalog.description}"></small>
+                </div>
+            </div>
+            <div class="d-flex align-items-center justify-content-center"><i class="fi fi-rr-arrow-up-right small"></i></div>
+        </a>
+    </div>
+</div>
+</html>

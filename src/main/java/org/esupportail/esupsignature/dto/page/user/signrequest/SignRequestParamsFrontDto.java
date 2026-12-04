@@ -30,6 +30,7 @@ public class SignRequestParamsFrontDto {
     private Integer green;
     private Integer blue;
     private Integer fontSize;
+    private Float strokeWidth;
     private Long recipientId;
 
     public Long getId() { return id; }
@@ -86,6 +87,8 @@ public class SignRequestParamsFrontDto {
     public void setGreen(Integer green) { this.green = green; }
     public Integer getBlue() { return blue; }
     public void setBlue(Integer blue) { this.blue = blue; }
+    public Float getStrokeWidth() { return strokeWidth; }
+    public void setStrokeWidth(Float strokeWidth) { this.strokeWidth = strokeWidth; }
     public Integer getFontSize() { return fontSize; }
     public void setFontSize(Integer fontSize) { this.fontSize = fontSize; }
     public Long getRecipientId() { return recipientId; }
@@ -117,5 +120,6 @@ public class SignRequestParamsFrontDto {
     public Integer green() { return green; }
     public Integer blue() { return blue; }
     public Integer fontSize() { return fontSize; }
+    public Float strokeWidth() { return strokeWidth; }
     public Long recipientId() { return recipientId; }
 }

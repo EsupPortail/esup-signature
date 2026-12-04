@@ -1,5 +1,5 @@
 function initSidebarModals() {
-    const sidebar = document.getElementById("sidebar");
+    const sidebar = document.getElementById("es-id-sidebar");
     if (!sidebar) {
         return;
     }
@@ -32,7 +32,7 @@ function openAttachmentModalIfRequested() {
     if (urlParams.get("attachment") !== "true") {
         return;
     }
-    const attachmentModal = document.getElementById("attachment");
+    const attachmentModal = document.getElementById("es-id-attachment");
     if (!attachmentModal) {
         return;
     }
@@ -45,10 +45,8 @@ function openAttachmentModalIfRequested() {
     attachmentModal.addEventListener("hidden.bs.modal", cleanUrlParameter);
 }
 
-document.addEventListener("click", event => {
-    if (event.target.closest(".js-reload-page")) {
-        window.location.reload();
-    }
+document.getElementById("es-id-sign-request-reload")?.addEventListener("click", () => {
+    window.location.reload();
 });
 
 if (document.readyState === "loading") {

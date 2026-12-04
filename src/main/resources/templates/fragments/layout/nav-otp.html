@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<!--/*@thymesVar id="suUsers" type="java.util.List<org.esupportail.esupsignature.entity.User>"*/-->
+<header id="es-id-header" th:fragment="nav-otp" class="fixed-top">
+    <nav id="es-id-navbar" th:data-bs-theme="${navbarDark} ? 'dark' : 'light'" class="nav nav-pills navbar navbar-expand-sm border-bottom justify-content-between flex-nowrap">
+        <img id="logo" alt="Logo Esup-Signature" th:src="${navbarDark} ? @{/images/logo.svg} : @{/images/logo-alt.png}" class="ms-2 pe-2 flex-shrink-0"/>
+        <div id="es-id-otp-breadcrumb" th:if="${showSignRequest != null}" class="es-document-subnav-content d-flex flex-grow-1 mx-2">
+            <th:block th:replace="~{user/signrequests/includes/show-sections :: breadcrumb-content('ws-tabs')}"></th:block>
+        </div>
+        <ul class="navbar-nav flex-row flex-shrink-0">
+        <li class="nav-item d-flex align-items-center me-1">
+            <div th:replace="~{fragments/layout/language-selector :: language-selector}"></div>
+        </li>
+            <li class="nav-item d-flex align-items-center">
+                <a id="link-help" rel="noreferrer" th:title="#{nav.onlineHelp}" data-bs-toggle="modal"
+                   data-bs-target="#es-id-help-modal" th:aria-label="#{nav.userGuide}" class="btn es-btn-transparent text-nowrap d-none d-md-flex" th:href="${userDocumentationUrl}">
+                    <i class="fi fi-rr-interrogation" style="font-size: 18px;"></i>
+                </a>
+            </li>
+            <li class="nav-item d-none d-lg-flex align-items-center" th:if="${#authorization.expression('hasRole(''ROLE_OTP'')')}">
+                <form
+                        th:action="@{/logout}"
+                        method="post"
+                        class="es-confirm-submit"
+                        th:data-confirm-message="#{nav.logout.confirm}"
+                        style="display:inline;">
+                    <button id="link-disconnect2"
+                            class="d-flex align-items-center btn es-btn-transparent text-nowrap ms-1 me-1"
+                            th:aria-label="#{nav.userSettings}"
+                    >
+                        <i class="fi fi-rr-power" style="font-size: 20px"></i><span th:text="' ' + #{nav.logout}"></span>
+                    </button>
+                </form>
+            </li>
+        </ul>
+    </nav>
+    <script type="module" th:src="'/js/modules/bootstrap/NavBootstrap.js?version=' + ${versionApp}"></script>
+</header>
+
+</html>

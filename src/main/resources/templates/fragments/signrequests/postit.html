@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+    <div class="es-postit-global" th:classappend="${hidden ? 'd-none' : ''} + (${#strings.equalsIgnoreCase(postit.postitColor, '#FF7EB9')} ? ' es-postit-status-comment' : '')" th:fragment="postit(postit, canEdit, hidden, left, top)" th:id="'postit-' + ${postit.id}" th:style="'width: 215px; height: 215px; z-index: ' + ${hidden ? 1000 : 1001} + '; position: absolute; left: ' + ${left} + 'px; top: ' + ${top} + 'px; background-color: ' + ${#strings.defaultString(postit.postitColor, '#FFF740')}">
+        <div class="es-postit-header d-flex align-items-start gap-2 flex-shrink-0" th:id="'es-postit-header-' + ${postit.id}">
+            <div class="flex-grow-1 overflow-hidden" th:id="'es-postit-meta-' + ${postit.id}">
+                <b class="d-block text-truncate" th:if="${postit.createBy != null}" th:text="${#strings.defaultString(postit.createBy.firstname, '') + ' ' + #strings.defaultString(postit.createBy.name, '')}"></b>
+                <small class="d-block text-body-secondary" th:text="${#dates.format(postit.createDate, 'dd/MM/yyyy HH:mm')}"></small>
+            </div>
+            <button class="postit-global-close btn btn-sm es-btn-transparent text-body flex-shrink-0" type="button" aria-expanded="true"
+                    th:title="#{requestModal.postit.collapse}" th:aria-label="#{requestModal.postit.collapse}"
+                    th:attr="data-collapse-label=#{requestModal.postit.collapse},data-expand-label=#{requestModal.postit.expand}">
+                <i class="fi fi-rr-minus" aria-hidden="true"></i>
+            </button>
+        </div>
+        <div class="es-postit-content overflow-hidden d-flex flex-column flex-grow-1 gap-2" th:classappend="${canEdit} ? 'es-postit-edit-form' : ''" th:attr="data-postit-id=${postit.id}" th:id="'es-id-postit-editor-' + ${postit.id}">
+            <textarea class="es-postitarea flex-grow-1 w-100" name="comment" style="resize: none;" th:if="${canEdit}" th:id="'postit-text-' + ${postit.id}" th:text="${postit.text}"></textarea>
+            <p class="es-postitarea flex-grow-1 mb-0" th:id="'postit-text-' + ${postit.id}" th:text="${postit.text}" th:unless="${canEdit}"></p>
+            <div class="d-flex align-items-center gap-1 flex-shrink-0 pe-2" th:id="'es-postit-actions-' + ${postit.id}">
+                <button class="postit-copy btn btn-sm es-btn-transparent text-body" th:attr="data-es-postit-id=${postit.id}" th:title="#{requestModal.postit.copy}" th:aria-label="#{requestModal.postit.copy}" type="button">
+                    <i class="fi fi-rr-copy" aria-hidden="true"></i>
+                </button>
+                <button class="btn btn-sm es-btn-transparent text-body postit-delete-ajax" th:attr="data-postit-id=${postit.id}" th:if="${canEdit}" th:title="#{common.action.delete}" th:aria-label="#{common.action.delete}" type="button">
+                    <i class="fi fi-rr-trash" aria-hidden="true"></i>
+                </button>
+                <button class="btn btn-sm es-btn-transparent text-body ms-auto postit-save-ajax" th:attr="data-postit-id=${postit.id}" th:if="${canEdit}" th:title="#{common.action.save}" th:aria-label="#{common.action.save}" type="button">
+                    <i class="fi fi-rr-disk" aria-hidden="true"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+</html>

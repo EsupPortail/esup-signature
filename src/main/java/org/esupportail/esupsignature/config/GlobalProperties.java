@@ -11,10 +11,39 @@ import org.springframework.util.StringUtils;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.LinkedHashMap;
 
-    @ConfigurationProperties(prefix="global")
+@ConfigurationProperties(prefix="global")
 public class GlobalProperties {
+
+    /**
+     * Langue par défaut des courriels.
+     */
+    private Locale defaultLanguage = Locale.FRENCH;
+
+    public Locale getDefaultLanguage() {
+        return defaultLanguage;
+    }
+
+    public void setDefaultLanguage(Locale defaultLanguage) {
+        this.defaultLanguage = defaultLanguage;
+    }
+
+    private Map<String, SignTextpartPrefillProperties> signTextpartPrefill = new LinkedHashMap<>();
+
+    public Map<String, SignTextpartPrefillProperties> getSignTextpartPrefill() {
+        return signTextpartPrefill;
+    }
+
+    public void setSignTextpartPrefill(Map<String, SignTextpartPrefillProperties> signTextpartPrefill) {
+        this.signTextpartPrefill = new LinkedHashMap<>();
+        if (signTextpartPrefill != null) {
+            this.signTextpartPrefill.putAll(signTextpartPrefill);
+        }
+    }
+
 
     /**
      * Chemin d’accès à l’application
@@ -22,9 +51,30 @@ public class GlobalProperties {
     private String rootUrl;
 
     /**
+     * URL du guide utilisateur
+     */
+    private String userDocumentationUrl = "https://www.esup-portail.org/wiki/spaces/SIGN/pages/1817280530/2.0+Documentation+utilisateur";
+
+    /**
+     * URL du service autonome de génération des exports SEDA.
+     */
+    private String sedaExportUrl;
+
+    /**
+     * Clé d'accès au service autonome de génération des exports SEDA.
+     */
+    @JsonIgnore
+    private String sedaExportApiKey;
+
+    /**
      * Nom de domaine ex : univ-ville.fr
      */
     private String domain;
+
+    /**
+     * Utiliser la navbar noire historique plutôt que la navbar blanche.
+     */
+    private Boolean navbarDark = false;
 
     /**
      * Activer ou non l’archivage et le nettoyage automatique. false par défaut
@@ -39,12 +89,12 @@ public class GlobalProperties {
     /**
      * Masquer la tuile Créer une demande personnalisée
      */
-    private Boolean hideWizard;
+    private volatile Boolean hideWizard;
 
     /**
-     * Masquer la tuile Créer une demande personnalisée
+     * Masquer l’assistant de création de circuit
      */
-    private Boolean hideWizardWorkflow = true;
+    private volatile Boolean hideWizardWorkflow = true;
 
     /**
      * Masquer la tuile Auto-signature
@@ -54,52 +104,52 @@ public class GlobalProperties {
     /**
      * Masquer la tuile Demander une signature
      */
-    private Boolean hideSendSignRequest;
+    private volatile Boolean hideSendSignRequest;
 
     /**
      * Liste des roles faisant exception à la valeur de hideWizard
      */
-    private List<String> hideWizardExceptRoles = new ArrayList<>();
+    private volatile List<String> hideWizardExceptRoles = new ArrayList<>();
 
     /**
      * Liste des roles faisant exception à la valeur de hideAutoSign
      */
-    private List<String> hideAutoSignExceptRoles = new ArrayList<>();
+    private volatile List<String> hideAutoSignExceptRoles = new ArrayList<>();
 
     /**
      * Liste des roles faisant exception à la valeur de hideSendSignRequest
      */
-    private List<String> hideSendSignExceptRoles = new ArrayList<>();
+    private volatile List<String> hideSendSignExceptRoles = new ArrayList<>();
 
     /**
      * Les documents des demandes terminées seront archivées vers ce dossier
      */
-    private String archiveUri;
+    private volatile String archiveUri;
 
     /**
      * Délai en nombre de jours avant que les documents des demandes archivées ne soient effacés de la base (-1 non actif)
      */
-    private Integer delayBeforeCleaning = -1;
+    private volatile Integer delayBeforeCleaning = -1;
+
+    /**
+     * Délai en nombre de jours avant que les utilisateurs non connectés depuis un certain temps soient anonymisés (-1 non actif)
+     */
+    private volatile Integer delayBeforeAnonymization = -1;
 
     /**
      * Délai de conservation dans la corbeille en jours (-1 conservation infinie)
      */
-    private Integer trashKeepDelay = -1;
+    private volatile Integer trashKeepDelay = -1;
 
     /**
      * Durée de conservation des documents originaux et des documents intermediates (-1 conservation infinie)
      */
-    private Integer documentsHistoryDelay= -1;
+    private volatile Integer documentsHistoryDelay= -1;
 
     /**
      * Activer la fonction Switch User pour les administrateurs
      */
     private Boolean enableSu = false;
-
-    /**
-     * Activer le message d’accueil pour les nouveaux utilisateurs
-     */
-    private Boolean enableSplash = false;
 
     /**
      * Géré automatiquement, ne pas modifier !
@@ -109,12 +159,12 @@ public class GlobalProperties {
     /**
      * Adresse email du contact technique de l’application
      */
-    private String applicationEmail = "esup.signature@univ-ville.fr";
+    private volatile String applicationEmail = "esup.signature@univ-ville.fr";
 
     /**
      * Nombre d'heure minimum entre deux relances manuelles
      */
-    private Integer hoursBeforeRefreshNotif = 24;
+    private volatile Integer hoursBeforeRefreshNotif = 24;
 
     /**
      * Activer le scrolling infini sur le tableau de bord (sinon pagination)
@@ -144,7 +194,7 @@ public class GlobalProperties {
      *  <li>[date-en] : date yyyy-MM-dd hh:mm</li>
      *</ul>
      */
-    private String namingTemplate = "[title]";
+    private volatile String namingTemplate = "[title]";
 
     /**
      *Le modèle est construit à l'aide d'attributs entre crochets.
@@ -164,12 +214,12 @@ public class GlobalProperties {
      *  <li>[date-en] : date yyyy-MM-dd hh:mm</li>
      *</ul>
      */
-    private String namingTemplateArchive = "[title]";
+    private volatile String namingTemplateArchive = "[title]";
 
     /**
      * Suffix ajouté aux documents signés
      */
-    private String signedSuffix = "_signed";
+    private volatile String signedSuffix = "_signed";
 
     /**
      * Choisir le fonctionnement des délégations :
@@ -220,7 +270,7 @@ public class GlobalProperties {
     /**
      *  Upload des PDF seuls
      */
-    private Boolean pdfOnly = false;
+    private volatile Boolean pdfOnly = false;
 
     /**
      * Désactiver la normalisation des PDF.
@@ -269,7 +319,7 @@ public class GlobalProperties {
     /**
      *  Appliquer le cachet sur toutes les demandes terminées
      */
-    private Boolean sealAllDocs = false;
+    private volatile Boolean sealAllDocs = false;
 
     /**
      * Autoriser les externes à signer avec le cachet par défaut.
@@ -282,7 +332,7 @@ public class GlobalProperties {
     /**
      * Autoriser automatiquement le certificat cachet pour les demandes internes déjà signés
      */
-    private Boolean sealAuthorizedForSignedFiles = false;
+    private volatile Boolean sealAuthorizedForSignedFiles = false;
 
     /**
      *  Whitelist des domaines authorisés à obtenir le ROLE_USER pour les connexions Shibboleth
@@ -299,6 +349,12 @@ public class GlobalProperties {
      */
     private String restExtValueUrl;
 
+    /** Autoriser la transmission manuelle du document signé par email. */
+    private Boolean enableSendByEmail = true;
+
+    /** Utiliser l’adresse de l’utilisateur pour From et Reply-To lors de la transmission manuelle. */
+    private Boolean sendByEmailFromUser = true;
+
     /**
      *  Envoyer un email au créateur de la demande lors de l’ajout d’un postit
      */
@@ -310,14 +366,15 @@ public class GlobalProperties {
     private Boolean sendCreationMailToViewers = false;
 
     /**
-     *  Imposer la double authentification par SMS pour les externes
+     * Imposer un PIN par SMS et un numéro de mobile pour les externes.
+     * Si false, le PIN reste obligatoire et est envoyé par mail.
      */
-    private Boolean smsRequired = true;
+    private volatile Boolean smsRequired = true;
 
     /**
      * Les utilisateurs externes peuvent modifier leur numéro de mobile
      */
-    private Boolean userCanChangePhone = true;
+    private volatile Boolean userCanChangePhone = true;
 
     /**
      * The org.bouncycastle.rsa.max_mr_tests property check has been added to allow capping of MR tests done on RSA moduli.
@@ -337,12 +394,12 @@ public class GlobalProperties {
     /**
      *  Remplacer les espaces dans les noms de fichiers par le caractère suivant
      */
-    private String fileNameSpacesReplaceBy = "_";
+    private volatile String fileNameSpacesReplaceBy = "_";
 
     /**
      * Durée de validité des liens de OTP en minutes
      */
-    private Integer otpValidity = 10;
+    private volatile Integer otpValidity = 10;
 
     /**
      * Liste des types de signature autorisés (par défaut tous les types).
@@ -401,6 +458,14 @@ public class GlobalProperties {
     @JsonIgnore
     private SignRequestParams externalSignatureParams = null;
 
+    @JsonIgnore
+    private SignRequestParams visaSignatureParams = null;
+
+    @JsonIgnore
+    private SignRequestParams defaultSignatureParams = null;
+
+    private Boolean enableFavoriteSignRequestParams = true;
+
     private int nbSignOtpTries = 3;
 
     private int nbViewOtpTries = 1;
@@ -426,21 +491,21 @@ public class GlobalProperties {
     private Boolean frenchPhoneNumberOnly = false;
 
     /**
-     * Indique si les vérifications (visas cachés) doivent être masqués dans l'interface utilisateur.
-     */
-    private Boolean hideHiddenVisa = false;
-
-    /**
      * Indique si une alerte concernant un problème de polices dans les fichiers PDF doit être désactivée.
      */
     private Boolean disablePdfFontAlert = false;
 
     /** Taille de police par défaut pour le texte des signatures */
-    private Integer defaultFontSize = 14;
+    private volatile Integer defaultFontSize = 14;
 
     /** Interligne des informations ajoutées aux signatures */
-    private Float signatureExtraLineHeightFactor = 1.5f;
+    private volatile Float signatureExtraLineHeightFactor = 1.5f;
 
+    private String sympaUrl;
+
+    private String sympaApp;
+
+    private String sympaToken;
 
     public String newVersion;
 
@@ -470,6 +535,38 @@ public class GlobalProperties {
         this.rootUrl = rootUrl;
     }
 
+    public String getUserDocumentationUrl() {
+        return userDocumentationUrl;
+    }
+
+    public void setUserDocumentationUrl(String userDocumentationUrl) {
+        this.userDocumentationUrl = userDocumentationUrl;
+    }
+
+    public String getSedaExportUrl() {
+        return sedaExportUrl;
+    }
+
+    public void setSedaExportUrl(String sedaExportUrl) {
+        this.sedaExportUrl = sedaExportUrl;
+    }
+
+    public String getSedaExportApiKey() {
+        return sedaExportApiKey;
+    }
+
+    public void setSedaExportApiKey(String sedaExportApiKey) {
+        this.sedaExportApiKey = sedaExportApiKey;
+    }
+
+    public Boolean getNavbarDark() {
+        return navbarDark;
+    }
+
+    public void setNavbarDark(Boolean navbarDark) {
+        this.navbarDark = navbarDark;
+    }
+
     public String getDomain() {
         return domain;
     }
@@ -488,6 +585,10 @@ public class GlobalProperties {
 
     public String getNexuUrl() {
         return nexuUrl;
+    }
+
+    public boolean isNexuEnabled() {
+        return nexuUrl != null && !nexuUrl.isBlank() && !"none".equalsIgnoreCase(nexuUrl.trim());
     }
 
     public void setNexuUrl(String nexuUrl) {
@@ -566,6 +667,14 @@ public class GlobalProperties {
         this.delayBeforeCleaning = delayBeforeCleaning;
     }
 
+    public Integer getDelayBeforeAnonymization() {
+        return delayBeforeAnonymization;
+    }
+
+    public void setDelayBeforeAnonymization(Integer delayBeforeAnonymization) {
+        this.delayBeforeAnonymization = delayBeforeAnonymization;
+    }
+
     public Integer getTrashKeepDelay() {
         return trashKeepDelay;
     }
@@ -588,14 +697,6 @@ public class GlobalProperties {
 
     public void setEnableSu(Boolean enableSu) {
         this.enableSu = enableSu;
-    }
-
-    public Boolean getEnableSplash() {
-        return enableSplash;
-    }
-
-    public void setEnableSplash(Boolean enableSplash) {
-        this.enableSplash = enableSplash;
     }
 
     public String getVersion() {
@@ -840,6 +941,22 @@ public class GlobalProperties {
         this.restExtValueUrl = restExtValueUrl;
     }
 
+    public Boolean getEnableSendByEmail() {
+        return enableSendByEmail;
+    }
+
+    public void setEnableSendByEmail(Boolean enableSendByEmail) {
+        this.enableSendByEmail = enableSendByEmail;
+    }
+
+    public Boolean getSendByEmailFromUser() {
+        return sendByEmailFromUser;
+    }
+
+    public void setSendByEmailFromUser(Boolean sendByEmailFromUser) {
+        this.sendByEmailFromUser = sendByEmailFromUser;
+    }
+
     public Boolean getSendPostitByEmail() {
         return sendPostitByEmail;
     }
@@ -987,6 +1104,30 @@ public class GlobalProperties {
         this.externalSignatureParams = externalSignatureParams;
     }
 
+    public SignRequestParams getVisaSignatureParams() {
+        return visaSignatureParams;
+    }
+
+    public void setVisaSignatureParams(SignRequestParams visaSignatureParams) {
+        this.visaSignatureParams = visaSignatureParams;
+    }
+
+    public SignRequestParams getDefaultSignatureParams() {
+        return defaultSignatureParams;
+    }
+
+    public void setDefaultSignatureParams(SignRequestParams defaultSignatureParams) {
+        this.defaultSignatureParams = defaultSignatureParams;
+    }
+
+    public Boolean getEnableFavoriteSignRequestParams() {
+        return enableFavoriteSignRequestParams;
+    }
+
+    public void setEnableFavoriteSignRequestParams(Boolean enableFavoriteSignRequestParams) {
+        this.enableFavoriteSignRequestParams = enableFavoriteSignRequestParams;
+    }
+
     public Boolean getEnableHelp() {
         return enableHelp;
     }
@@ -1017,14 +1158,6 @@ public class GlobalProperties {
 
     public void setExternalCanEdit(Boolean externalCanEdit) {
         this.externalCanEdit = externalCanEdit;
-    }
-
-    public Boolean getHideHiddenVisa() {
-        return hideHiddenVisa;
-    }
-
-    public void setHideHiddenVisa(Boolean hideHiddenVisa) {
-        this.hideHiddenVisa = hideHiddenVisa;
     }
 
     public Boolean getDisablePdfFontAlert() {
@@ -1077,5 +1210,29 @@ public class GlobalProperties {
 
     public void setSignatureExtraLineHeightFactor(Float signatureExtraLineHeightFactor) {
         this.signatureExtraLineHeightFactor = signatureExtraLineHeightFactor;
+    }
+
+    public String getSympaUrl() {
+        return sympaUrl;
+    }
+
+    public void setSympaUrl(String sympaUrl) {
+        this.sympaUrl = sympaUrl;
+    }
+
+    public String getSympaApp() {
+        return sympaApp;
+    }
+
+    public void setSympaApp(String sympaApp) {
+        this.sympaApp = sympaApp;
+    }
+
+    public String getSympaToken() {
+        return sympaToken;
+    }
+
+    public void setSympaToken(String sympaToken) {
+        this.sympaToken = sympaToken;
     }
 }

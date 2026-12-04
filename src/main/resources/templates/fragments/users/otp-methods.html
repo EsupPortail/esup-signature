@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<div th:fragment="select(id, name, modes, selected)" th:id="${id + '-group'}" data-field="otp-methods-group" class="d-flex flex-column flex-sm-row align-items-sm-center gap-2 mb-2">
+    <label class="col-sm-4 flex-shrink-0 mb-0" th:for="${id}" data-for="otp-methods" th:text="#{otp.methods.label}"></label>
+    <select th:id="${id}" th:name="${name}" class="" data-field="otp-methods"
+            multiple required>
+        <option th:each="mode : ${modes}" th:value="${mode.name()}" th:selected="${#lists.isEmpty(selected) || #lists.contains(selected, mode.name())}"
+                th:text="${#messages.msg('otp.methods.' + mode.name())}"></option>
+    </select>
+</div>
+</html>

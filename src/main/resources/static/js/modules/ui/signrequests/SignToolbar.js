@@ -1,20 +1,11 @@
 export class SignToolbar {
 
     constructor(options = {}) {
-        this.eventNamespace = options.eventNamespace ?? ".esupSignToolbar";
-        this.rootSelector = options.rootSelector ?? "#tools";
-        this.priorityContainers = options.priorityContainers ?? ["#tools", ".es-nav-tools"];
-        this.primaryFocusSelectors = options.primaryFocusSelectors ?? ["#addSignButton2", "#signLaunchButton", "#refuseLaunchButton"];
-        this.focusRetryDelay = options.focusRetryDelay ?? 80;
+        this.abortController = new AbortController();
+        this.rootSelector = options.rootSelector ?? "#es-id-nav-tools";
         this.stepConnectorResizeObserver = null;
-        this.focusableSelector = options.focusableSelector ?? [
-            "a[href]",
-            "button",
-            "input:not([type='hidden'])",
-            "select",
-            "textarea",
-            "[tabindex]"
-        ].join(", ");
+        this.documentToolsResizeObserver = null;
+        this.documentToolsAnimationFrame = null;
         this.callbacks = {
             onAddComment: options.onAddComment ?? (() => {}),
             onAddSpot: options.onAddSpot ?? (() => {}),
@@ -29,7 +20,7 @@ export class SignToolbar {
         };
         this.bindings = [
             {
-                selector: "#addCommentButton",
+                selector: "#es-id-add-comment-button",
                 event: "click",
                 handler: () => {
                     this.callbacks.onAddComment();
@@ -43,38 +34,32 @@ export class SignToolbar {
                 }
             },
             {
-                selector: "#addSpotButton",
+                selector: "#es-id-add-spot-button",
                 event: "click",
                 handler: () => {
                     this.callbacks.onAddSpot();
                 }
             },
             {
-                selector: "#addSpotButton2",
+                selector: "#es-id-add-spot-button2",
                 event: "click",
                 handler: () => {
                     this.callbacks.onAddSpot();
                 }
             },
             {
-                selector: "#addSignButton",
+                selector: "#es-id-add-sign-button",
                 event: "click",
-                handler: () => {
-                    this.callbacks.onAddSign();
+                handler: event => {
+                    if (event.currentTarget.getAttribute('aria-disabled') === 'true') return;
+                    this.callbacks.onAddSign(event);
                 }
             },
             {
-                selector: "#drawSignButton",
+                selector: "#es-id-draw-sign-button",
                 event: "click",
                 handler: () => {
                     this.callbacks.onRequestSignatureStep();
-                    this.callbacks.onAddSign();
-                }
-            },
-            {
-                selector: "#addSignButton2",
-                event: "click",
-                handler: () => {
                     this.callbacks.onAddSign();
                 }
             },
@@ -93,42 +78,42 @@ export class SignToolbar {
                 }
             },
             {
-                selector: "#addParaphButton2",
+                selector: "#es-id-add-paraph-button2",
                 event: "click",
                 handler: () => {
                     this.callbacks.onAddParaph();
                 }
             },
             {
-                selector: "#addCheck",
+                selector: "#es-id-add-check",
                 event: "click",
                 handler: () => {
                     this.callbacks.onAddCheck();
                 }
             },
             {
-                selector: "#addTimes",
+                selector: "#es-id-add-times",
                 event: "click",
                 handler: () => {
                     this.callbacks.onAddTimes();
                 }
             },
             {
-                selector: "#addCircle",
+                selector: "#es-id-add-circle",
                 event: "click",
                 handler: () => {
                     this.callbacks.onAddCircle();
                 }
             },
             {
-                selector: "#addMinus",
+                selector: "#es-id-add-minus",
                 event: "click",
                 handler: () => {
                     this.callbacks.onAddMinus();
                 }
             },
             {
-                selector: "#addText",
+                selector: "#es-id-add-text",
                 event: "click",
                 handler: () => {
                     this.callbacks.onAddText();
@@ -138,18 +123,64 @@ export class SignToolbar {
     }
 
     bind() {
+        if (this.abortController.signal.aborted) this.abortController = new AbortController();
         this.bindings.forEach(binding => {
-            $(binding.selector)
-                .off(binding.event + this.eventNamespace)
-                .on(binding.event + this.eventNamespace, binding.handler);
+            document.querySelectorAll(binding.selector).forEach(element => {
+                element.removeEventListener(binding.event, binding.handler);
+                element.addEventListener(binding.event, binding.handler, {signal: this.abortController.signal});
+            });
         });
         this.bindStepConnector();
+        this.bindDocumentToolsPosition();
+    }
+
+    bindDocumentToolsPosition() {
+        this.documentToolsResizeObserver?.disconnect();
+        window.cancelAnimationFrame(this.documentToolsAnimationFrame);
+        this.documentToolsAnimationFrame = null;
+
+        const overlay = document.getElementById("es-id-document-tools-overlay");
+        const tools = document.getElementById("es-id-tools");
+        const pdf = document.getElementById("es-id-pdf");
+        const workspace = document.getElementById("es-id-workspace-pdf");
+        if (overlay == null || tools == null || pdf == null || workspace == null) {
+            return;
+        }
+
+        let updateVerticalPosition = false;
+        const schedulePosition = (updateTop = false) => {
+            updateVerticalPosition = updateVerticalPosition || updateTop;
+            if (this.documentToolsAnimationFrame != null) {
+                return;
+            }
+            this.documentToolsAnimationFrame = window.requestAnimationFrame(() => {
+                this.documentToolsAnimationFrame = null;
+                const overlayRect = overlay.getBoundingClientRect();
+                const pageRect = (document.getElementById("es-id-page_1") || pdf).getBoundingClientRect();
+                const center = pageRect.left + pageRect.width / 2 - overlayRect.left;
+                overlay.style.setProperty("--es-document-tools-left", `${center}px`);
+                if (updateVerticalPosition) {
+                    const pdfRect = pdf.getBoundingClientRect();
+                    overlay.style.setProperty("--es-document-tools-top", `${pdfRect.top + workspace.scrollTop - overlayRect.top}px`);
+                    updateVerticalPosition = false;
+                }
+            });
+        };
+
+        this.documentToolsResizeObserver = new ResizeObserver(() => schedulePosition(true));
+        [overlay, tools, pdf, workspace].forEach(element => this.documentToolsResizeObserver.observe(element));
+        if (this.documentToolsScrollHandler) {
+            workspace.removeEventListener('scroll', this.documentToolsScrollHandler);
+        }
+        this.documentToolsScrollHandler = () => schedulePosition();
+        workspace.addEventListener('scroll', this.documentToolsScrollHandler, {signal: this.abortController.signal});
+        schedulePosition(true);
     }
 
     bindStepConnector() {
         this.stepConnectorResizeObserver?.disconnect();
 
-        const steps = document.querySelector(`${this.rootSelector} .steps-horizontal-v2`);
+        const steps = document.querySelector(`${this.rootSelector} .es-steps-horizontal-v2`);
         const step1 = steps?.querySelector(":scope > #step-1");
         const step2 = steps?.querySelector(":scope > #step-2");
         if (steps == null || step1 == null || step2 == null) {
@@ -176,147 +207,75 @@ export class SignToolbar {
     }
 
     setToolsDisabled(disabled) {
-        const toolsBar = $(this.rootSelector);
-        if (!toolsBar.length) {
-            return;
-        }
-        toolsBar.toggleClass("tools-disabled", disabled);
-        toolsBar.attr("aria-disabled", disabled ? "true" : "false");
+        const toolsBar = document.querySelector(this.rootSelector);
+        if (!toolsBar) return;
+        toolsBar.classList.toggle('es-tools-disabled', disabled);
+        toolsBar.setAttribute('aria-disabled', String(disabled));
     }
 
-    getPriorityContainers() {
-        return this.priorityContainers
-            .map(selector => document.querySelector(selector))
-            .filter(container => container != null);
-    }
-
-    getFocusableCandidates(container) {
-        if (container == null) {
-            return [];
-        }
-        return Array.from(container.querySelectorAll(this.focusableSelector)).filter(element => {
-            if (element == null) {
-                return false;
-            }
-            if (element.matches("[tabindex='-1']")) {
-                return false;
-            }
-            if (element.closest(".modal") != null) {
-                return false;
-            }
-            return true;
-        });
-    }
-
-    getPriorityElements() {
-        return this.getPriorityContainers().flatMap(container => this.getFocusableCandidates(container));
-    }
-
-    normalizeNonToolbarTabIndexes(priorityElements) {
-        const prioritySet = new Set(priorityElements);
+    refreshAccessibility() {
         document.querySelectorAll("body.es-signrequest-page [tabindex]").forEach(element => {
-            if (prioritySet.has(element) || element.closest(".modal") != null) {
-                return;
-            }
-            const tabIndex = Number.parseInt(element.getAttribute("tabindex"), 10);
-            if (Number.isFinite(tabIndex) && tabIndex > 0) {
+            if (Number.parseInt(element.getAttribute("tabindex"), 10) > 0) {
                 element.setAttribute("tabindex", "0");
             }
         });
     }
 
-    applyPriorityTabOrder() {
-        const priorityElements = this.getPriorityElements();
-        this.normalizeNonToolbarTabIndexes(priorityElements);
-        let tabIndex = 1;
-        priorityElements.forEach(element => {
-            element.setAttribute("tabindex", String(tabIndex));
-            tabIndex += 1;
+    setCommentAddActive(enabled) {
+        this.setAnnotationActionActive(enabled ? "comment" : null);
+    }
+
+    setSpotAddActive(enabled) {
+        this.setAnnotationActionActive(enabled ? "spot" : null);
+    }
+
+    setAnnotationActionActive(action) {
+        const active = action === "spot" || action === "comment";
+        const spotButtons = document.querySelectorAll('#es-id-add-spot-button, #es-id-add-spot-button2');
+        const commentButtons = document.querySelectorAll('#es-id-add-comment-button, #addCommentButton2');
+        const spotActive = action === 'spot';
+        const commentActive = action === 'comment';
+        document.body.classList.toggle('es-annotation-action-mode', active);
+        spotButtons.forEach(button => {
+            button.classList.toggle('es-annotation-action-active', spotActive);
+            button.setAttribute('aria-pressed', String(spotActive));
+            if (active) button.disabled = !spotActive;
+        });
+        commentButtons.forEach(button => {
+            button.classList.toggle('es-annotation-action-active', commentActive);
+            button.setAttribute('aria-pressed', String(commentActive));
+            if (active) button.disabled = !commentActive;
         });
     }
 
-    isElementVisible(element) {
-        if (element == null || element.getClientRects().length === 0) {
-            return false;
-        }
-        const style = window.getComputedStyle(element);
-        return style.display !== "none"
-            && style.visibility !== "hidden"
-            && !element.hasAttribute("hidden")
-            && element.getAttribute("aria-hidden") !== "true";
-    }
-
-    isElementEnabled(element) {
-        return element != null
-            && !element.disabled
-            && element.getAttribute("aria-disabled") !== "true";
-    }
-
-    findPrimaryFocusableElement(selectors = this.primaryFocusSelectors) {
-        for (const selector of selectors) {
-            const element = document.querySelector(selector);
-            if (this.isElementVisible(element) && this.isElementEnabled(element)) {
-                return element;
-            }
-        }
-        return this.getPriorityElements().find(element => this.isElementVisible(element) && this.isElementEnabled(element)) ?? null;
-    }
-
-    focusPrimaryAction(selectors = this.primaryFocusSelectors, options = {}) {
-        const attempts = options.attempts ?? 10;
-        const delay = options.delay ?? this.focusRetryDelay;
-        const tryFocus = remainingAttempts => {
-            const element = this.findPrimaryFocusableElement(selectors);
-            if (element != null) {
-                element.focus({preventScroll: true});
-                return true;
-            }
-            if (remainingAttempts <= 0) {
-                return false;
-            }
-            window.setTimeout(() => tryFocus(remainingAttempts - 1), delay);
-            return false;
-        };
-        return tryFocus(attempts);
-    }
-
-    refreshAccessibility() {
-        this.applyPriorityTabOrder();
-    }
-
-
-    setCommentAddActive(enabled) {
-        $("#addSpotButton, #addSpotButton2").prop("disabled", enabled);
-        $("#addCommentButton").toggleClass("border-dark", enabled);
-        const addCommentButton2 = $("#addCommentButton2");
-        addCommentButton2.toggleClass("bg-danger", enabled);
-        addCommentButton2.children().toggleClass("text-white", enabled);
-        addCommentButton2.attr("title", enabled ? "Annuler l'ajout d'annotation" : "Ajouter une annotation");
-    }
-
     setAnnotationActionButtonsDisabled(spotDisabled, commentDisabled) {
+        this.setAnnotationActionActive(null);
         const allActionsDisabled = spotDisabled && commentDisabled;
-        $("#commentsTools")
-            .toggleClass("tools-disabled", allActionsDisabled)
-            .attr("aria-disabled", allActionsDisabled ? "true" : "false");
-        $("#addSpotButton, #addSpotButton2").prop("disabled", spotDisabled);
-        $("#addCommentButton, #addCommentButton2").prop("disabled", commentDisabled);
+        const tools = document.getElementById('es-id-comments-tools');
+        tools?.classList.toggle('es-tools-disabled', allActionsDisabled);
+        tools?.setAttribute('aria-disabled', String(allActionsDisabled));
+        document.querySelectorAll('#es-id-add-spot-button, #es-id-add-spot-button2').forEach(button => button.disabled = spotDisabled);
+        document.querySelectorAll('#es-id-add-comment-button, #addCommentButton2').forEach(button => button.disabled = commentDisabled);
     }
 
     setInsertActionsDisabled(disabled) {
-        const insertTools = $("#insert-btn-div");
-        insertTools
-            .toggleClass("opacity-50", disabled)
-            .attr("aria-disabled", disabled ? "true" : "false");
-        insertTools.find("button").prop("disabled", disabled);
+        const tools = document.getElementById('es-id-insert-btn-div');
+        tools?.classList.toggle('opacity-50', disabled);
+        tools?.setAttribute('aria-disabled', String(disabled));
+        const buttons = Array.from(tools?.querySelectorAll('button') ?? []);
+        const rotate = document.getElementById('es-id-auto-rotate');
+        if (rotate) buttons.push(rotate);
+        buttons.forEach(button => button.disabled = disabled);
     }
 
     destroy() {
         this.stepConnectorResizeObserver?.disconnect();
         this.stepConnectorResizeObserver = null;
-        this.bindings.forEach(binding => {
-            $(binding.selector).off(binding.event + this.eventNamespace);
-        });
+        this.documentToolsResizeObserver?.disconnect();
+        this.documentToolsResizeObserver = null;
+        window.cancelAnimationFrame(this.documentToolsAnimationFrame);
+        this.documentToolsAnimationFrame = null;
+        this.abortController.abort();
     }
 
 }

@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.servlet.http.HttpServletResponse;
+import org.apache.commons.lang3.StringUtils;
 import org.esupportail.esupsignature.dto.ws.WorkflowStepDto;
 import org.esupportail.esupsignature.entity.SignBook;
 import org.esupportail.esupsignature.entity.SignRequest;
@@ -61,7 +62,6 @@ public class SignRequestJwtController {
         return ResponseEntity.ok(user.getEmail());
     }
 
-    @CrossOrigin
     @PostMapping(value ="/sign", consumes = {MediaType.MULTIPART_FORM_DATA_VALUE, MediaType.APPLICATION_JSON_VALUE})
     @Operation(security = @SecurityRequirement(name = "bearer token"), description = "Création d'une demande de signature et signature du document")
     public ResponseEntity<?> sign(@Parameter(description = "Multipart stream du fichier à signer") @RequestParam MultipartFile[] multipartFiles,
@@ -126,6 +126,7 @@ public class SignRequestJwtController {
                                     @RequestParam(required = false) @Parameter(description = "Commentaire") String comment,
                                     @RequestParam(required = false) @Parameter(description = "Envoyer la demande automatiquement") Boolean pending,
                                     @RequestParam(required = false) @Parameter(description = "Emplacement final", example = "smb://drive.univ-ville.fr/forms-archive/") String targetUrl,
+                                    @RequestParam(required = false) @Parameter(description = "Emplacements finaux", example = "[smb://drive.univ-ville.fr/forms-archive/]") List<String> targetUrls,
                                     @RequestParam(required = false) @Parameter(description = "Retour au format json (facultatif, false par défaut)") Boolean json,
                                     @RequestParam(required = false) @Parameter(deprecated = true, description = "Liste des participants") List<String> recipientsEmails,
                                     @RequestParam(required = false) @Parameter(deprecated = true, description = "Liste des participants (ancien nom)") List<String> recipientEmails,
@@ -146,6 +147,9 @@ public class SignRequestJwtController {
         if(keepSignFields == null) {
             keepSignFields = false;
         }
+        if((targetUrls == null || targetUrls.isEmpty()) && org.springframework.util.StringUtils.hasText(targetUrl)) {
+            targetUrls = List.of(targetUrl);
+        }
         List<WorkflowStepDto> workflowStepDtos;
         if(stepsJsonString == null && recipientEmails != null) {
             workflowStepDtos = recipientService.convertRecipientEmailsToStep(recipientEmails);
@@ -159,7 +163,7 @@ public class SignRequestJwtController {
         } else {
             workflowStepDtos = recipientService.convertStepsJsonStringToWorkflowStepDtos(stepsJsonString);
         }
-        Map<SignBook, String> signBookStringMap = signBookService.createAndSendSignBook(title, multipartFiles, pending, workflowStepDtos, user.getEppn(), false, forceAllSign, targetUrl, signRequestParamsDetectionPattern, keepSignFields);
+        Map<SignBook, String> signBookStringMap = signBookService.createAndSendSignBook(title, multipartFiles, pending, workflowStepDtos, user.getEppn(), false, forceAllSign, targetUrls, signRequestParamsDetectionPattern, keepSignFields);
         List<String> signRequestIds = signBookStringMap.keySet().stream().flatMap(sb -> sb.getSignRequests().stream().map(signRequest -> signRequest.getId().toString())).toList();
         if(signRequestIds.isEmpty()) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("-1");
@@ -182,11 +186,10 @@ public class SignRequestJwtController {
         if(json) {
             return ResponseEntity.ok(signRequestIds);
         } else {
-            return ResponseEntity.ok(org.apache.commons.lang.StringUtils.join(signRequestIds, ","));
+            return ResponseEntity.ok(StringUtils.join(signRequestIds, ","));
         }
     }
 
-    @CrossOrigin
     @GetMapping(value = "/get-last-file/{id}")
     @Operation(security = @SecurityRequirement(name = "bearer token"), description = "Récupérer le dernier fichier signé d'une demande", responses = @ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = byte[].class), mediaType = MediaType.APPLICATION_PDF_VALUE)))
     public ResponseEntity<Void> getLastFileFromSignRequest(@PathVariable("id") Long id, HttpServletResponse httpServletResponse) throws IOException, EsupSignatureException {
@@ -201,7 +204,6 @@ public class SignRequestJwtController {
         }
     }
 
-    @CrossOrigin
     @DeleteMapping("/{id}")
     @Operation(security = @SecurityRequirement(name = "bearer-token"), description = "Supprimer une demande de signature définitivement")
     public ResponseEntity<String> delete(@PathVariable Long id, @ModelAttribute("xApiKey") @Parameter(hidden = true) String xApiKey) {

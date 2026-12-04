@@ -16,7 +16,7 @@ export class MobileSignatureFlow {
     }
 
     getModalElement() {
-        return document.getElementById("signRequestMobileSignModal");
+        return document.getElementById("es-id-sign-request-mobile-sign-modal");
     }
 
     getModal() {
@@ -52,17 +52,19 @@ export class MobileSignatureFlow {
     }
 
     resetStatus() {
-        $("#signRequestMobileSignModalStatus")
-            .addClass("d-none")
-            .removeClass("alert-success alert-danger alert-warning")
-            .empty();
+        [document.getElementById('es-id-sign-request-mobile-sign-modal-status')].filter(Boolean).forEach(element => {
+            element.classList.add('d-none');
+            element.classList.remove('alert-success', 'alert-danger', 'alert-warning');
+            element.replaceChildren();
+        });
     }
 
     showStatus(message, level) {
-        $("#signRequestMobileSignModalStatus")
-            .removeClass("d-none alert-success alert-danger alert-warning")
-            .addClass("alert-" + level)
-            .text(message);
+        [document.getElementById('es-id-sign-request-mobile-sign-modal-status')].filter(Boolean).forEach(element => {
+            element.classList.remove('d-none', 'alert-success', 'alert-danger', 'alert-warning');
+            element.classList.add(...('alert-' + level).split(/\s+/));
+            element.textContent = message;
+        });
     }
 
     stopPolling() {
@@ -134,124 +136,151 @@ export class MobileSignatureFlow {
             data[this.owner.csrf.parameterName] = this.owner.csrf.token;
         }
 
-        this.owner.mobilePersistPromise = new Promise((resolve, reject) => {
-            $.ajax({
-                url: "/ws-secure/ui/profile/signatures/mobile",
-                type: "POST",
-                data: data,
-                success: response => {
-                    const fallbackNumber = Array.isArray(response?.signImageIds) && response.signImageIds.length > 0
-                        ? response.signImageIds.length - 1
-                        : null;
-                    const savedSignImageNumber = Number.parseInt(response?.savedSignImageNumber ?? fallbackNumber, 10);
-                    if (!Number.isFinite(savedSignImageNumber)) {
-                        this.owner.mobilePersistPromise = null;
-                        reject(new Error("Unable to resolve saved mobile signature index"));
-                        return;
+        // Cache the active business operation so concurrent polling cannot save the image twice.
+        this.owner.mobilePersistPromise = (async () => {
+            let response;
+            try {
+                const response = await fetch('/ws-secure/ui/profile/signatures/mobile', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                        Accept: 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: new URLSearchParams(Object.entries(data).map(([key, value]) => [key, value ?? '']))
+                });
+                if (!response.ok) {
+                    const error = new Error(`HTTP ${response.status}`);
+                    if (response.headers.get('content-type')?.includes('application/json')) {
+                        error.responseJSON = await response.json();
                     }
-
-                    this.owner.mobileSignatureSaved = true;
-                    this.owner.mobilePersistedSignImageNumber = savedSignImageNumber;
-                    this.owner.signImageNumber = savedSignImageNumber;
-                    this.owner.signImages = Array.isArray(response?.signImages) ? response.signImages : this.owner.signImages;
-                    localStorage.setItem("signNumber", savedSignImageNumber);
-                    document.dispatchEvent(new CustomEvent("userSignatureUpdated", {detail: response}));
-                    Promise.resolve(this.callbacks.changeSignImage(savedSignImageNumber))
-                        .then(() => {
-                            this.stopPolling();
-                            this.showStatus("Signature mobile enregistree.", "success");
-                            resolve(response);
-                        })
-                        .catch(error => {
-                            this.owner.mobilePersistPromise = null;
-                            reject(error);
-                        });
-                },
-                error: xhr => {
-                    this.owner.mobilePersistPromise = null;
-                    let message = "Erreur lors de l'enregistrement de la signature mobile.";
-                    if (xhr.responseJSON && xhr.responseJSON.message) {
-                        message = xhr.responseJSON.message;
-                    }
-                    this.showStatus(message, "warning");
-                    NotificationCenter.showSnackbar(message, "warning", {delay: 4000});
-                    reject(new Error(message));
+                    throw error;
                 }
-            });
-        });
-
+                response = await response.json();
+            } catch (error) {
+                this.owner.mobilePersistPromise = null;
+                const message = error.responseJSON?.message || "Erreur lors de l'enregistrement de la signature mobile.";
+                this.showStatus(message, 'warning');
+                NotificationCenter.showSnackbar(message, 'warning', {
+                    delay: 4000
+                });
+                throw new Error(message);
+            }
+            try {
+                const fallbackNumber = Array.isArray(response?.signImageIds) && response.signImageIds.length > 0
+                    ? response.signImageIds.length - 1 : null;
+                const savedSignImageNumber = Number.parseInt(response?.savedSignImageNumber ?? fallbackNumber, 10);
+                if (!Number.isFinite(savedSignImageNumber)) {
+                    throw new Error('Unable to resolve saved mobile signature index');
+                }
+                this.owner.mobileSignatureSaved = true;
+                this.owner.mobilePersistedSignImageNumber = savedSignImageNumber;
+                this.owner.signImageNumber = savedSignImageNumber;
+                this.owner.signImages = Array.isArray(response?.signImages) ? response.signImages : this.owner.signImages;
+                if (!this.owner.hasForcedSignatureParams) {
+                    localStorage.setItem('signNumber', savedSignImageNumber);
+                }
+                document.dispatchEvent(new CustomEvent('userSignatureUpdated', {detail: response}));
+                await this.callbacks.changeSignImage(savedSignImageNumber);
+                this.stopPolling();
+                this.showStatus('Signature mobile enregistree.', 'success');
+                return response;
+            } catch (error) {
+                this.owner.mobilePersistPromise = null;
+                throw error;
+            }
+        })();
         return this.owner.mobilePersistPromise;
     }
 
-    fetchPreview() {
+    async fetchPreview() {
         if (!this.owner.mobileSignToken || this.owner.mobilePreviewRequested) {
             return;
         }
 
         this.owner.mobilePreviewRequested = true;
-        $.ajax({
-            url: "/public/mobile-sign/" + encodeURIComponent(this.owner.mobileSignToken) + "/preview",
-            type: "GET",
-            success: response => {
-                this.owner.mobilePreviewRequested = false;
-                if (response && response.success && response.signImageBase64) {
-                    this.applyPreview(response.signImageBase64);
-                    return;
+        try {
+            const response = await fetch("/public/mobile-sign/" + encodeURIComponent(this.owner.mobileSignToken) + "/preview", {
+                method: 'GET',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    Accept: "application/json"
+                },
+                cache: 'no-store'
+            });
+            if (!response.ok) {
+                const error = new Error(`HTTP ${response.status}`);
+                if (response.headers.get('content-type')?.includes('application/json')) {
+                    error.responseJSON = await response.json();
                 }
-                this.showStatus("La signature mobile a ete detectee mais son apercu est indisponible.", "warning");
-            },
-            error: xhr => {
-                this.owner.mobilePreviewRequested = false;
-                let message = "Erreur lors de la recuperation de la signature mobile.";
-                if (xhr.responseJSON && xhr.responseJSON.message) {
-                    message = xhr.responseJSON.message;
-                }
-                this.showStatus(message, "warning");
+                throw error;
             }
-        });
+            const payload = await response.json();
+            this.owner.mobilePreviewRequested = false;
+            if (payload && payload.success && payload.signImageBase64) {
+                this.applyPreview(payload.signImageBase64);
+                return;
+            }
+            this.showStatus("La signature mobile a ete detectee mais son apercu est indisponible.", "warning");
+        } catch (xhr) {
+            this.owner.mobilePreviewRequested = false;
+            let message = "Erreur lors de la recuperation de la signature mobile.";
+            if (xhr.responseJSON && xhr.responseJSON.message) {
+                message = xhr.responseJSON.message;
+            }
+            this.showStatus(message, "warning");
+        }
     }
 
-    pollTokenStatus() {
+    async pollTokenStatus() {
         if (!this.owner.mobileSignToken) {
             return;
         }
 
-        $.ajax({
-            url: "/public/mobile-sign/" + encodeURIComponent(this.owner.mobileSignToken) + "/status",
-            type: "GET",
-            success: response => {
-                if (response.used) {
-                    this.stopPolling();
-                    if (!this.owner.mobileSignatureSaved) {
-                        this.showStatus("Ce lien a deja ete utilise. Generez-en un nouveau si besoin.", "warning");
-                    }
-                    return;
-                }
-                if (response.finished) {
-                    this.owner.mobilePreviewFinished = true;
-                }
-                if (response.previewAvailable && !this.owner.mobilePreviewRequested) {
-                    if (response.previewTimestamp != null && response.previewTimestamp !== this.owner.lastReceivedPreviewTimestamp) {
-                        this.owner.lastReceivedPreviewTimestamp = response.previewTimestamp;
-                        this.fetchPreview();
-                    }
-                }
-                if (response.finished && this.owner.mobilePreviewApplied) {
-                    this.persistPreviewIfNeeded();
-                }
-                if (!response.valid) {
-                    this.stopPolling();
-                    this.showStatus(response.message || "Ce lien n'est plus valide. Veuillez en generer un nouveau.", "warning");
-                }
-            },
-            error: () => {
-                this.stopPolling();
-                this.showStatus("Erreur lors de la verification du lien mobile.", "warning");
+        try {
+            const response = await fetch("/public/mobile-sign/" + encodeURIComponent(this.owner.mobileSignToken) + "/status", {
+                method: 'GET',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    Accept: "application/json"
+                },
+                cache: 'no-store'
+            });
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
             }
-        });
+            const payload = await response.json();
+            if (payload.used) {
+                this.stopPolling();
+                if (!this.owner.mobileSignatureSaved) {
+                    this.showStatus("Ce lien a deja ete utilise. Generez-en un nouveau si besoin.", "warning");
+                }
+                return;
+            }
+            if (payload.finished) {
+                this.owner.mobilePreviewFinished = true;
+            }
+            if (payload.previewAvailable && !this.owner.mobilePreviewRequested) {
+                if (payload.previewTimestamp != null && payload.previewTimestamp !== this.owner.lastReceivedPreviewTimestamp) {
+                    this.owner.lastReceivedPreviewTimestamp = payload.previewTimestamp;
+                    this.fetchPreview();
+                }
+            }
+            if (payload.finished && this.owner.mobilePreviewApplied) {
+                this.persistPreviewIfNeeded();
+            }
+            if (!payload.valid) {
+                this.stopPolling();
+                this.showStatus(payload.message || "Ce lien n'est plus valide. Veuillez en generer un nouveau.", "warning");
+            }
+        } catch (error) {
+            this.stopPolling();
+            this.showStatus("Erreur lors de la verification du lien mobile.", "warning");
+        }
     }
 
     destroyLocalSignaturePad() {
+        this.localAbortController?.abort();
         if (this.owner.localSignaturePad && typeof this.owner.localSignaturePad.destroy === 'function') {
             this.owner.localSignaturePad.destroy();
         }
@@ -259,7 +288,7 @@ export class MobileSignatureFlow {
     }
 
     initLocalSignaturePad() {
-        const canvas = document.getElementById("canvasMobile");
+        const canvas = document.getElementById("es-id-canvas-mobile");
         if (!canvas) return;
 
         const ratio = Math.max(window.devicePixelRatio || 1, 1);
@@ -269,19 +298,20 @@ export class MobileSignatureFlow {
 
         this.destroyLocalSignaturePad();
 
+        this.localAbortController = new AbortController();
         this.owner.localSignaturePad = new SignaturePad(canvas);
 
-        const eraseButton = document.getElementById("eraseMobile");
-        const validateButton = document.getElementById("validateMobile");
+        const eraseButton = document.getElementById("es-id-erase-mobile");
+        const validateButton = document.getElementById("es-id-validate-mobile");
 
         if (eraseButton) {
-            $(eraseButton).off("click").on("click", () => {
+            eraseButton.addEventListener("click", () => {
                 this.owner.localSignaturePad.clear();
-            });
+            }, {signal: this.localAbortController.signal});
         }
 
         if (validateButton) {
-            $(validateButton).off("click").on("click", () => {
+            validateButton.addEventListener("click", () => {
                 if (this.owner.localSignaturePad.isEmpty()) {
                     alert("Veuillez dessiner votre signature.");
                     return;
@@ -289,11 +319,11 @@ export class MobileSignatureFlow {
                 const signImageBase64 = this.owner.localSignaturePad.toDataURL("image/png");
                 this.applyPreview(signImageBase64);
                 this.getModal()?.hide();
-            });
+            }, {signal: this.localAbortController.signal});
         }
     }
 
-    start() {
+    async start() {
         if (activeMobileSignatureFlow != null && activeMobileSignatureFlow !== this) {
             activeMobileSignatureFlow.reset({clearToken: true});
         }
@@ -301,34 +331,49 @@ export class MobileSignatureFlow {
         this.reset({clearToken: true});
 
         if (this.callbacks.isTouchDevice()) {
-            $("#signRequestMobileSignModalLocal").removeClass("d-none");
-            $("#signRequestMobileSignModalQR").addClass("d-none");
+            [document.getElementById('es-id-sign-request-mobile-sign-modal-local')].filter(Boolean).forEach(element => {
+                element.classList.remove('d-none');
+            });
+            [document.getElementById('es-id-sign-request-mobile-sign-modal-qr')].filter(Boolean).forEach(element => {
+                element.classList.add('d-none');
+            });
             this.getModal()?.show();
             return;
         }
 
         let url = (this.owner.isOtp ? "/otp" : "/user") + "/signrequests/" + this.owner.signRequestId + "/generate-mobile-token";
-        $.ajax({
-            url: url,
-            type: "GET",
-            success: response => {
-                if (!(response && response.qrcodeUrl && response.token)) {
-                    this.showStatus("Erreur lors de la generation du lien mobile. Veuillez reessayer.", "danger");
-                    return;
+        try {
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    [document.querySelector('meta[name="_csrf_header"]').content]: document.querySelector('meta[name="_csrf"]').content,
+                    'X-Requested-With': 'XMLHttpRequest',
+                    Accept: "application/json"
                 }
-
-                this.owner.mobileSignToken = response.token;
-                $("#signRequestQrcodeImage").attr("src", response.qrcodeUrl);
-                $("#signRequestMobileSignUrl").attr("href", response.url).text(response.url);
-                this.resetStatus();
-                this.getModal()?.show();
-                this.startPolling();
-                this.pollTokenStatus();
-            },
-            error: () => {
-                this.showStatus("Erreur lors de la generation du lien mobile. Veuillez reessayer.", "danger");
-                this.getModal()?.show();
+            });
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
             }
-        });
+            const payload = await response.json();
+            if (!(payload && payload.qrcodeUrl && payload.token)) {
+                this.showStatus("Erreur lors de la generation du lien mobile. Veuillez reessayer.", "danger");
+                return;
+            }
+            this.owner.mobileSignToken = payload.token;
+            [document.getElementById('es-id-sign-request-qrcode-image')].filter(Boolean).forEach(element => {
+                element.setAttribute('src', payload.qrcodeUrl);
+            });
+            [document.getElementById('es-id-sign-request-mobile-sign-url')].filter(Boolean).forEach(element => {
+                element.setAttribute('href', payload.url);
+                element.textContent = payload.url;
+            });
+            this.resetStatus();
+            this.getModal()?.show();
+            this.startPolling();
+            this.pollTokenStatus();
+        } catch (error) {
+            this.showStatus("Erreur lors de la generation du lien mobile. Veuillez reessayer.", "danger");
+            this.getModal()?.show();
+        }
     }
 }

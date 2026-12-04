@@ -6,7 +6,7 @@ export class Step {
         this.workflowId = "";
         this.stepNumber = "";
         this.allSignToComplete = "";
-        this.multiSign = "";
+        this.multiSign = null;
         this.singleSignWithAnnotation = "";
         this.autoSign = false;
         this.signType = null;

@@ -1,15 +1,45 @@
 package org.esupportail.esupsignature.dto.ui.global;
 
+import org.esupportail.esupsignature.entity.Tag;
+
 import java.util.Date;
+import java.util.List;
 
 public class UiSearchResult {
 
     String icon;
     String title;
     String url;
-    String tags = "";
+    List<Tag> tags = List.of();
     String status;
     Date date;
+    String type;
+    String relatedTitle;
+    String createBy;
+
+    public String getCreateBy() {
+        return createBy;
+    }
+
+    public void setCreateBy(String createBy) {
+        this.createBy = createBy;
+    }
+
+    public String getType() {
+        return type;
+    }
+
+    public void setType(String type) {
+        this.type = type;
+    }
+
+    public String getRelatedTitle() {
+        return relatedTitle;
+    }
+
+    public void setRelatedTitle(String relatedTitle) {
+        this.relatedTitle = relatedTitle;
+    }
 
     public String getIcon() {
         return icon;
@@ -35,11 +65,11 @@ public class UiSearchResult {
         this.url = url;
     }
 
-    public String getTags() {
+    public List<Tag> getTags() {
         return tags;
     }
 
-    public void setTags(String tags) {
+    public void setTags(List<Tag> tags) {
         this.tags = tags;
     }
 

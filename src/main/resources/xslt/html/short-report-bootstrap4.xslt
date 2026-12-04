@@ -121,7 +121,7 @@
                     <xsl:value-of select="@Id" />
                 </span>
                 <i>
-                    <xsl:attribute name="class">id-copy fa fa-clipboard btn btn-outline-light cursor-pointer text-<xsl:value-of select="$copyIdBtnColor"/> border-0 p-2 ml-1 mr-1</xsl:attribute>
+                    <xsl:attribute name="class">id-copy fi fi-rr-clipboard btn btn-outline-light cursor-pointer text-<xsl:value-of select="$copyIdBtnColor"/> border-0 p-2 ml-1 mr-1</xsl:attribute>
                     <xsl:attribute name="data-id"><xsl:value-of select="@Id"/></xsl:attribute>
                     <xsl:attribute name="data-toggle">tooltip</xsl:attribute>
                     <xsl:attribute name="data-placement">right</xsl:attribute>
@@ -189,7 +189,7 @@
                                 <xsl:value-of select="dss:AttestationLevel" />
                             </xsl:if>
                             <i>
-                                <xsl:attribute name="class">fa fa-info-circle text-info ml-2</xsl:attribute>
+                                <xsl:attribute name="class">fi fi-rr-info text-info ml-2</xsl:attribute>
                                 <xsl:attribute name="data-toggle">tooltip</xsl:attribute>
                                 <xsl:attribute name="data-placement">right</xsl:attribute>
 
@@ -251,16 +251,16 @@
 
                         <xsl:variable name="indication-icon-class">
                             <xsl:choose>
-                                <xsl:when test="$indicationText='TOTAL_PASSED'">fa-check-circle</xsl:when>
-                                <xsl:when test="$indicationText='PASSED'">fa-check-circle</xsl:when>
-                                <xsl:when test="$indicationText='INDETERMINATE'">fa-exclamation-circle</xsl:when>
-                                <xsl:when test="$indicationText='FAILED'">fa-times-circle</xsl:when>
-                                <xsl:when test="$indicationText='TOTAL_FAILED'">fa-times-circle</xsl:when>
+                                <xsl:when test="$indicationText='TOTAL_PASSED'">fi-rr-check-circle</xsl:when>
+                                <xsl:when test="$indicationText='PASSED'">fi-rr-check-circle</xsl:when>
+                                <xsl:when test="$indicationText='INDETERMINATE'">fi-rr-exclamation</xsl:when>
+                                <xsl:when test="$indicationText='FAILED'">fi-rr-cross-circle</xsl:when>
+                                <xsl:when test="$indicationText='TOTAL_FAILED'">fi-rr-cross-circle</xsl:when>
                             </xsl:choose>
                         </xsl:variable>
 
                         <i>
-                            <xsl:attribute name="class">fa <xsl:value-of select="$indication-icon-class" /> align-middle</xsl:attribute>
+                            <xsl:attribute name="class">fi <xsl:value-of select="$indication-icon-class" /> align-middle</xsl:attribute>
                             <xsl:attribute name="data-toggle">tooltip</xsl:attribute>
                             <xsl:attribute name="data-placement">right</xsl:attribute>
                             <xsl:choose>
@@ -306,7 +306,7 @@
                                                 </xsl:if>
 
                                                 <i>
-                                                    <xsl:attribute name="class">fa fa-link mr-2</xsl:attribute>
+                                                    <xsl:attribute name="class">fi fi-rr-link mr-2</xsl:attribute>
                                                     <xsl:attribute name="data-toggle">tooltip</xsl:attribute>
                                                     <xsl:attribute name="data-placement">left</xsl:attribute>
                                                     <xsl:attribute name="title">Chain item</xsl:attribute>
@@ -324,7 +324,7 @@
                                                 <xsl:if test="@trusted = 'true'">
                                                     <xsl:if test="not(dss:TrustAnchors)">
                                                         <i>
-                                                            <xsl:attribute name="class">fa fa-certificate ml-2</xsl:attribute>
+                                                            <xsl:attribute name="class">fi fi-rr-badge ml-2</xsl:attribute>
                                                             <xsl:attribute name="data-toggle">tooltip</xsl:attribute>
                                                             <xsl:attribute name="data-placement">right</xsl:attribute>
                                                             <xsl:attribute name="title">Trust anchor</xsl:attribute>
@@ -333,7 +333,7 @@
                                                     <xsl:apply-templates select="dss:TrustAnchors"/>
                                                     <xsl:if test="@sunsetDate">
                                                         <i>
-                                                            <xsl:attribute name="class">fa fa-clock-o mr-2</xsl:attribute>
+                                                            <xsl:attribute name="class">fi fi-rr-clock mr-2</xsl:attribute>
                                                             <xsl:attribute name="data-toggle">tooltip</xsl:attribute>
                                                             <xsl:attribute name="data-placement">right</xsl:attribute>
                                                             <xsl:attribute name="title">Sunset at <xsl:call-template name="formatdate"><xsl:with-param name="DateTimeStr" select="@sunsetDate"/></xsl:call-template></xsl:attribute>
@@ -390,7 +390,7 @@
                             </xsl:call-template>
 
                             <i>
-                                <xsl:attribute name="class">fa fa-info-circle text-info ml-2</xsl:attribute>
+                                <xsl:attribute name="class">fi fi-rr-info text-info ml-2</xsl:attribute>
                                 <xsl:attribute name="data-toggle">tooltip</xsl:attribute>
                                 <xsl:attribute name="data-placement">right</xsl:attribute>
                                 <xsl:attribute name="title">Lowest time at which there exists a proof of existence for the signature</xsl:attribute>
@@ -451,7 +451,7 @@
                                     </xsl:call-template>
 
                                     <i>
-                                        <xsl:attribute name="class">fa fa-info-circle text-info ml-2</xsl:attribute>
+                                        <xsl:attribute name="class">fi fi-rr-info text-info ml-2</xsl:attribute>
                                         <xsl:attribute name="data-toggle">tooltip</xsl:attribute>
                                         <xsl:attribute name="data-placement">right</xsl:attribute>
                                         <xsl:attribute name="title">Indicates the maximum validity period before expiration, subject to external factors</xsl:attribute>
@@ -461,7 +461,7 @@
                                     N/A
 
                                     <i>
-                                        <xsl:attribute name="class">fa fa-info-circle text-info ml-2</xsl:attribute>
+                                        <xsl:attribute name="class">fi fi-rr-info text-info ml-2</xsl:attribute>
                                         <xsl:attribute name="data-toggle">tooltip</xsl:attribute>
                                         <xsl:attribute name="data-placement">right</xsl:attribute>
                                         <xsl:attribute name="title">Not applicable</xsl:attribute>
@@ -816,7 +816,7 @@
             </span>
         </a>
         <i>
-            <xsl:attribute name="class">fa fa-arrow-circle-right ml-2 mr-2</xsl:attribute>
+            <xsl:attribute name="class">fi fi-rr-arrow-circle-right ml-2 mr-2</xsl:attribute>
         </i>
         <a>
             <xsl:attribute name="href">
@@ -828,7 +828,7 @@
             <xsl:value-of select="dss:TrustServiceProvider" />
         </a>
         <i>
-            <xsl:attribute name="class">fa fa-info-circle text-info ml-2 mr-2</xsl:attribute>
+            <xsl:attribute name="class">fi fi-rr-info text-info ml-2 mr-2</xsl:attribute>
             <xsl:attribute name="data-toggle">tooltip</xsl:attribute>
             <xsl:attribute name="data-placement">bottom</xsl:attribute>
             <xsl:attribute name="title">
@@ -977,13 +977,13 @@
                             <i>
                                 <xsl:choose>
                                     <xsl:when test="dss:PDFAInfo/@valid='true'">
-                                        <xsl:attribute name="class">fa fa-check-circle text-success</xsl:attribute>
+                                        <xsl:attribute name="class">fi fi-rr-check-circle text-success</xsl:attribute>
                                         <xsl:attribute name="data-toggle">tooltip</xsl:attribute>
                                         <xsl:attribute name="data-placement">right</xsl:attribute>
                                         <xsl:attribute name="title">Valid</xsl:attribute>
                                     </xsl:when>
                                     <xsl:otherwise>
-                                        <xsl:attribute name="class">fa fa-times-circle text-danger</xsl:attribute>
+                                        <xsl:attribute name="class">fi fi-rr-cross-circle text-danger</xsl:attribute>
                                         <xsl:attribute name="data-toggle">tooltip</xsl:attribute>
                                         <xsl:attribute name="data-placement">right</xsl:attribute>
                                         <xsl:if test="dss:PDFAInfo/dss:ValidationMessages">

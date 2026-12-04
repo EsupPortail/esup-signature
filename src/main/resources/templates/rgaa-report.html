@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-public}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head></head>
+<body>
+<main id="es-rgaa-report-main" layout:fragment="page-main" role="main">
+    <div id="es-rgaa-report-card" class="card mt-5">
+        <div id="es-rgaa-report-body" class="card-body d-flex flex-column gap-4">
+            <h1 th:text="#{rgaa.report.title}"></h1>
+            <div id="es-rgaa-assessment-container" th:with="rgaaCompact=true"><section th:replace="~{fragments/rgaa/assessment :: assessment(${rgaaAssessment})}"></section></div>
+            <p th:if="${rgaaAssessmentUnavailable == true}" class="alert alert-warning" th:text="#{rgaa.assessment.unavailable}"></p>
+            <p th:text="#{rgaa.report.explanation}"></p>
+            <p id="es-rgaa-report-outdated" th:if="${rgaaReportOutdated == true}" class="alert alert-warning" th:text="#{rgaa.audit.outdated}"></p>
+            <p id="es-rgaa-report-missing" th:if="${rgaaReport == null && rgaaReportOutdated != true}" th:text="#{rgaa.audit.missing}"></p>
+            <section id="es-rgaa-report-results" th:if="${rgaaReport != null}" aria-labelledby="es-rgaa-report-date-title">
+                <h5 th:text="#{rgaa.audit.pages}"></h5>
+                <ul id="es-rgaa-report-pages"><li th:each="page : ${rgaaReport.get('pages')}" th:text="${#messages.msg('rgaa.page.' + page)}"></li></ul>
+            </section>
+            <section id="es-rgaa-report-issues" th:if="${rgaaReport != null && rgaaReport.get('findings') != null}" th:with="issues=${rgaaReport.findings.?[category == 'violations']}" aria-labelledby="es-rgaa-report-issues-title">
+                <h5 id="es-rgaa-report-issues-title" th:text="#{rgaa.report.issues}"></h5>
+                <p th:if="${#lists.isEmpty(issues)}" th:text="#{rgaa.report.noIssues}"></p>
+                <div id="es-rgaa-report-issues-wrapper" th:unless="${#lists.isEmpty(issues)}" class="table-responsive" role="region" tabindex="0" aria-labelledby="es-rgaa-report-issues-title">
+                    <table id="es-rgaa-report-issues-table" class="table align-middle">
+                        <thead><tr><th scope="col" th:text="#{rgaa.matrix.page}"></th><th scope="col" th:text="#{rgaa.report.difficulty}"></th><th scope="col" th:text="#{rgaa.admin.result}"></th></tr></thead>
+                        <tbody><tr th:each="finding : ${issues}" th:with="label=${#messages.msgOrNull('rgaa.finding.' + finding.rule)}">
+                            <th scope="row" th:text="${#messages.msg('rgaa.page.' + finding.page)}"></th>
+                            <td><span th:if="${label != null}" th:text="${label}"></span><span th:unless="${label != null}" th:text="#{rgaa.report.unknownIssue}"></span></td>
+                            <td><span th:replace="~{fragments/rgaa/status :: status('nonconform')}"></span></td>
+                        </tr></tbody>
+                    </table>
+                </div>
+            </section>
+            <section id="es-rgaa-public-assessment" th:if="${rgaaAssessment != null}" aria-labelledby="es-rgaa-public-assessment-title">
+                <h5 id="es-rgaa-public-assessment-title" th:text="#{rgaa.assessment.grid}"></h5>
+                <div id="es-rgaa-public-criteria-wrapper" class="table-responsive" role="region" tabindex="0" aria-labelledby="es-rgaa-public-assessment-title">
+                    <table id="es-rgaa-public-criteria" class="table table-bordered align-middle">
+                        <thead><tr><th scope="col" th:text="#{rgaa.admin.criterion}"></th><th scope="col" th:text="#{rgaa.admin.result}"></th></tr></thead>
+                        <tbody><tr th:each="item : ${rgaaAssessment.criteria}"><th scope="row" lang="fr" th:text="${item.id + ' — ' + #messages.msg('rgaa.reference.criterion.' + item.id)}"></th><td><span th:title="${item.get('reviewReason')}" tabindex="0"><span th:replace="~{fragments/rgaa/status :: status(${item.status})}"></span></span> <span class="small text-nowrap" th:if="${item.get('okTests') != null && item.get('testCount') != null}" th:text="#{rgaa.report.testsOk(${item.okTests}, ${item.testCount})}"></span></td></tr></tbody>
+                    </table>
+                </div>
+            </section>
+            <a id="es-rgaa-report-back" th:href="@{/rgaa}" th:text="#{rgaa.report.back}"></a>
+        </div>
+    </div>
+</main>
+</body>
+</html>

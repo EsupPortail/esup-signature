@@ -31,9 +31,9 @@ const formId = Number.parseInt(bodyData.esupFormId, 10);
 new FormSignsUi(workflowRole, formId, csrf);
 
 if (bodyData.esupWorkflowAvailable === "true") {
-    const rawSpots = parseJsonTextarea("admin-form-signs-spots-json", []);
-    const rawSrpMap = parseJsonTextarea("admin-form-signs-srp-map-json", {});
-    const signatureUiConfig = parseJsonTextarea("admin-form-signs-signature-ui-config-json", null);
+    const rawSpots = parseJsonTextarea("es-id-admin-form-signs-spots-json", []);
+    const rawSrpMap = parseJsonTextarea("es-id-admin-form-signs-srp-map-json", {});
+    const signatureUiConfig = parseJsonTextarea("es-id-admin-form-signs-signature-ui-config-json", null);
     const idToStepMap = {};
 
     Object.entries(rawSrpMap).forEach(([step, srpId]) => {
@@ -66,7 +66,7 @@ if (bodyData.esupWorkflowAvailable === "true") {
         spots: spotsWithStepNumber,
         pdf: bodyData.esupPdf === "true",
         currentStepNumber: 1,
-        currentStepMultiSign: false,
+        currentStepMultiSign: true,
         currentStepSingleSignWithAnnotation: false,
         currentStepMinSignLevel: null,
         workflowAvailable: false,

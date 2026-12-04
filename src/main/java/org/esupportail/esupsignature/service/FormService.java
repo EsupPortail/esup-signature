@@ -1,5 +1,6 @@
 package org.esupportail.esupsignature.service;
 
+import org.esupportail.esupsignature.dto.projection.jpa.FormProjectionDto;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
@@ -18,7 +19,6 @@ import org.apache.pdfbox.pdmodel.interactive.form.*;
 import org.esupportail.esupsignature.entity.*;
 import org.esupportail.esupsignature.entity.enums.FieldType;
 import org.esupportail.esupsignature.entity.enums.ShareType;
-import org.esupportail.esupsignature.entity.enums.UiParams;
 import org.esupportail.esupsignature.exception.EsupSignatureIOException;
 import org.esupportail.esupsignature.exception.EsupSignatureRuntimeException;
 import org.esupportail.esupsignature.repository.DataRepository;
@@ -34,6 +34,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -86,7 +87,7 @@ public class FormService {
 	}
 
     public Form getById(Long formId) {
-        Form form = formRepository.findById(formId).orElseThrow();
+        Form form = formRepository.findByIdWithWorkflow(formId).orElseThrow();
         if(form.getWorkflow() != null && BooleanUtils.isTrue(form.getWorkflow().getFromCode())) {
             Class<?> clazz = null;
             try {
@@ -104,9 +105,7 @@ public class FormService {
 	public List<Form> getFormsByUser(String userEppn, String authUserEppn){
 		Set<Long> formIds = new HashSet<>();
 		if(userEppn.equals(authUserEppn)) {
-	            formIds.addAll(formRepository.findAuthorizedFormsByRoles(userService.getRoles(userEppn)).stream()
-	                    .map(Form::getId)
-	                    .collect(Collectors.toSet()));
+	            formIds.addAll(formRepository.findAuthorizedIdsByRoles(userService.getRoles(userEppn)));
 		} else {
 			List<UserShare> userShares = userShareService.getUserShares(userEppn, Collections.singletonList(authUserEppn), ShareType.create);
 			for(UserShare userShare : userShares) {
@@ -127,6 +126,9 @@ public class FormService {
 
 	@Transactional
 	public Form generateForm(MultipartFile multipartFile, String name, String title, Long workflowId, String prefillType, List<String> roleNames, Boolean publicUsage, String authUserEppn, String managerRole) throws IOException, EsupSignatureRuntimeException {
+		if (multipartFile == null || multipartFile.isEmpty()) {
+			return createForm(null, name, title, workflowId, prefillType, roleNames, publicUsage, null, null, authUserEppn, managerRole);
+		}
 		byte[] bytes = multipartFile.getInputStream().readAllBytes();
 		Document document = documentService.createDocument(new ByteArrayInputStream(bytes), userService.getSystemUser(), multipartFile.getOriginalFilename(), multipartFile.getContentType());
 		Form form = createForm(document, name, title, workflowId, prefillType, roleNames, publicUsage, null, null, authUserEppn, managerRole);
@@ -148,7 +150,7 @@ public class FormService {
         }
         if(selectedTags != null && !selectedTags.isEmpty()) {
             List<Long> selectedTagIds = selectedTags.stream().map(Tag::getId).toList();
-            list = list.stream().filter(f -> f.getTags().stream().map(Tag::getId).collect(Collectors.toSet()).containsAll(selectedTagIds)).toList();
+            list = list.stream().filter(f -> TagService.matchesTags(f.getTags(), selectedTagIds)).toList();
         }
 		return list;
 	}
@@ -175,6 +177,7 @@ public class FormService {
 			form.getRoles().addAll(updateForm.getRoles());
 		}
 		form.setPdfDisplay(updateForm.getPdfDisplay());
+        form.setRequireDocumentUpload(Boolean.TRUE.equals(updateForm.getRequireDocumentUpload()));
 		form.setName(updateForm.getName());
 		form.setTitle(updateForm.getTitle());
 
@@ -258,9 +261,10 @@ public class FormService {
 				for (FieldPropertie fieldPropertie : fieldProperties) {
 					fieldPropertieService.delete(fieldPropertie.getId());
 				}
-				List<Form> forms = formRepository.findByFieldsContaining(fieldService.getById(fieldId));
+				Field field = fieldService.getById(fieldId);
+				List<Form> forms = formRepository.findByFieldsContaining(field);
 				if(forms.size() == 0) {
-					fieldService.deleteField(fieldId, formId);
+					fieldService.deleteField(field);
 				}
 			}
 			formRepository.delete(form);
@@ -293,9 +297,16 @@ public class FormService {
 		}
 		form.setDocument(document);
 		User manager = userService.getByEppn(authUserEppn);
-		if(!manager.getRoles().contains("ROLE_ADMIN") && form.getManagerRole() != null && manager.getManagersRoles().contains(form.getManagerRole())) {
+		boolean admin = manager.getRoles().contains("ROLE_ADMIN");
+		if(!admin && !userService.canManageRole(authUserEppn, managerRole)) {
+			throw new AccessDeniedException("managerRole");
+		}
+		if(managerRole != null) {
+			form.setManagerRole(managerRole);
+		}
+		if(!admin) {
 			form.getRoles().clear();
-			form.getRoles().add(form.getManagerRole());
+			form.getRoles().add(managerRole);
 			form.setPublicUsage(false);
 		} else {
 			form.getRoles().clear();
@@ -311,9 +322,6 @@ public class FormService {
 		}
 		if(fieldTypes != null) {
 			form.setPdfDisplay(false);
-		}
-		if(managerRole != null) {
-			form.setManagerRole(managerRole);
 		}
 		formRepository.save(form);
 		return form;
@@ -483,12 +491,12 @@ public class FormService {
 	@Transactional
 	public List<Form> getFormByManagersContains(String eppn) {
 		User user = userService.getByEppn(eppn);
-		List<Workflow> workflows = workflowRepository.findWorkflowByManagersIn(user.getEmail(), user.getRoles());
+		List<Long> workflowIds = workflowRepository.findIdsByManagersIn(user.getEmail(), user.getRoles());
 		List<Form> managerForms = new ArrayList<>();
-		for(Workflow workflow : workflows) {
-			List<Form> form = formRepository.findByWorkflowIdEquals(workflow.getId());
-			if(form != null && !form.isEmpty()) {
-				managerForms.add(form.get(0));
+		for(Long workflowId : workflowIds) {
+			Form form = getActiveFormByWorkflowId(workflowId);
+			if (form != null) {
+				managerForms.add(form);
 			}
 		}
 		return managerForms;
@@ -534,7 +542,7 @@ public class FormService {
         }
         if(selectedTags != null && !selectedTags.isEmpty()) {
             List<Long> selectedTagIds = selectedTags.stream().map(Tag::getId).toList();
-            resultForms = formsManaged.stream().filter(f -> f.getTags().stream().map(Tag::getId).collect(Collectors.toSet()).containsAll(selectedTagIds)).toList();
+            resultForms = formsManaged.stream().filter(f -> TagService.matchesTags(f.getTags(), selectedTagIds)).toList();
         }
 		return resultForms;
 	}
@@ -564,12 +572,21 @@ public class FormService {
 	@Transactional
 	public void setSignRequestParamsSteps(Long formId, Map<Long, Integer> signRequestParamsSteps) {
 		Form form = getById(formId);
-		for(WorkflowStep workflowStep : form.getWorkflow().getWorkflowSteps()) {
+		List<WorkflowStep> workflowSteps = form.getWorkflow().getWorkflowSteps();
+		Map<Long, SignRequestParams> formParams = new HashMap<>();
+		for (WorkflowStep workflowStep : workflowSteps) {
+			for (SignRequestParams signRequestParams : workflowStep.getSignRequestParams()) {
+				formParams.put(signRequestParams.getId(), signRequestParams);
+			}
+		}
+		if (!formParams.keySet().containsAll(signRequestParamsSteps.keySet())) {
+			throw new AccessDeniedException("signRequestParamsId");
+		}
+		for (WorkflowStep workflowStep : workflowSteps) {
 			workflowStep.getSignRequestParams().clear();
 		}
 		for (Map.Entry<Long, Integer> entry : signRequestParamsSteps.entrySet()) {
-			SignRequestParams signRequestParams = signRequestParamsService.getById(entry.getKey());
-			form.getWorkflow().getWorkflowSteps().get(entry.getValue() - 1).getSignRequestParams().add(signRequestParams);
+			workflowSteps.get(entry.getValue() - 1).getSignRequestParams().add(formParams.get(entry.getKey()));
 		}
 	}
 
@@ -593,10 +610,30 @@ public class FormService {
 			return;
 		}
 		int resolvedPageNumber = pageNumber == null || pageNumber < 1 ? 1 : pageNumber;
-		int resolvedX = posX == null ? 0 : posX;
-		int resolvedY = posY == null ? 0 : posY;
-		int resolvedWidth = signWidth == null ? 200 : signWidth;
-		int resolvedHeight = signHeight == null ? 100 : signHeight;
+		int resolvedX;
+		if (posX == null) {
+			resolvedX = 0;
+		} else {
+			resolvedX = posX;
+		}
+		int resolvedY;
+		if (posY == null) {
+			resolvedY = 0;
+		} else {
+			resolvedY = posY;
+		}
+		int resolvedWidth;
+		if (signWidth == null) {
+			resolvedWidth = 200;
+		} else {
+			resolvedWidth = signWidth;
+		}
+		int resolvedHeight;
+		if (signHeight == null) {
+			resolvedHeight = 100;
+		} else {
+			resolvedHeight = signHeight;
+		}
 		PdfParameters pdfParameters = pdfService.getPdfParameters(form.getDocument().getInputStream(), resolvedPageNumber);
 		if(pdfParameters == null) {
 			return;
@@ -615,7 +652,11 @@ public class FormService {
 	@Transactional
 	public void removeSignRequestParamsSteps(Long formId, Long signRequestParamsId) {
 		Form form = getById(formId);
-		SignRequestParams signRequestParams = signRequestParamsService.getById(signRequestParamsId);
+		SignRequestParams signRequestParams = form.getWorkflow().getWorkflowSteps().stream()
+				.flatMap(workflowStep -> workflowStep.getSignRequestParams().stream())
+				.filter(params -> params.getId().equals(signRequestParamsId))
+				.findFirst()
+				.orElseThrow(() -> new AccessDeniedException("signRequestParamsId"));
 		long nbLiveWorkflowStepContainingParams = 0;
 		for(WorkflowStep workflowStep : form.getWorkflow().getWorkflowSteps()) {
 			workflowStep.getSignRequestParams().remove(signRequestParams);
@@ -631,6 +672,10 @@ public class FormService {
     public InputStream getJsonFormSetup(Long id) throws IOException {
 		Form form = getById(id);
 		ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        if (form.getWorkflow() != null) {
+            workflowRepository.findStepsWithUsersForExport(Set.of(form.getWorkflow().getId()));
+            workflowRepository.findUsersForExport(Set.of(form.getWorkflow().getId()));
+        }
 		objectMapper.writer().writeValue(outputStream, form);
 		return new ByteArrayInputStream(outputStream.toByteArray());
     }
@@ -671,7 +716,12 @@ public class FormService {
 
 	@Transactional
 	public String getByIdJson(Long id) throws JsonProcessingException {
-		return objectMapper.writeValueAsString(formRepository.getByIdJson(id));
+        FormProjectionDto view = formRepository.getByIdJson(id);
+        if (view != null && view.getWorkflow() != null) {
+            workflowRepository.findStepsWithUsersForExport(Set.of(view.getWorkflow().getId()));
+            workflowRepository.findUsersForExport(Set.of(view.getWorkflow().getId()));
+        }
+		return objectMapper.writeValueAsString(view);
 	}
 
 	public List<SignRequestParams> getSpots(Long id) {
@@ -703,13 +753,14 @@ public class FormService {
 
 	@Transactional
     public String getAllFormsJson() throws JsonProcessingException {
-		return objectMapper.writeValueAsString(formRepository.findAllJson());
+        List<FormProjectionDto> views = formRepository.findAllJson();
+        Set<Long> ids = views.stream().map(FormProjectionDto::getWorkflow)
+                .filter(Objects::nonNull).map(Workflow::getId).collect(Collectors.toSet());
+        if (!ids.isEmpty()) {
+            workflowRepository.findStepsWithUsersForExport(ids);
+            workflowRepository.findUsersForExport(ids);
+        }
+		return objectMapper.writeValueAsString(views);
 	}
 
-    @Transactional
-    public List<Form> getByIds(String userEppn, String authUserEppn) {
-        List<Long> favoriteFormsIds =  userService.getFavoriteIds(userEppn, UiParams.favoriteForms);
-        List<Form> forms = getFormsByUser(userEppn, authUserEppn);
-        return forms.stream().filter(f -> favoriteFormsIds.contains(f.getId())).toList();
-    }
 }

@@ -8,6 +8,8 @@ public class SignatureUiConfigDto {
     private Float signatureExtraLineHeightFactor;
     private UiGlobalPropertiesDto.ExternalSignatureParamsDto externalSignatureParams;
     private Boolean returnToHomeAfterSign;
+    private VisaSignatureParamsDto visaSignatureParams;
+    private UiGlobalPropertiesDto.ExternalSignatureParamsDto forceSignRequestParams;
 
     public SignatureUiConfigDto() {
     }
@@ -46,6 +48,12 @@ public class SignatureUiConfigDto {
         this.externalSignatureParams = externalSignatureParams;
     }
 
+    public VisaSignatureParamsDto getVisaSignatureParams() { return visaSignatureParams; }
+    public void setVisaSignatureParams(VisaSignatureParamsDto visaSignatureParams) { this.visaSignatureParams = visaSignatureParams; }
+
+    public UiGlobalPropertiesDto.ExternalSignatureParamsDto getForceSignRequestParams() { return forceSignRequestParams; }
+    public void setForceSignRequestParams(UiGlobalPropertiesDto.ExternalSignatureParamsDto forceSignRequestParams) { this.forceSignRequestParams = forceSignRequestParams; }
+
     public Boolean getReturnToHomeAfterSign() {
         return returnToHomeAfterSign;
     }
@@ -63,11 +71,13 @@ public class SignatureUiConfigDto {
         if (props == null) {
             return null;
         }
-        return new SignatureUiConfigDto(
+        SignatureUiConfigDto dto = new SignatureUiConfigDto(
                 props.getDefaultFontSize(),
                 props.getSignatureExtraLineHeightFactor(),
                 UiGlobalPropertiesDto.ExternalSignatureParamsDto.fromSignRequestParams(props.getExternalSignatureParams()),
                 props.getReturnToHomeAfterSign()
         );
+        dto.setVisaSignatureParams(VisaSignatureParamsDto.fromSignRequestParams(props.getVisaSignatureParams()));
+        return dto;
     }
 }

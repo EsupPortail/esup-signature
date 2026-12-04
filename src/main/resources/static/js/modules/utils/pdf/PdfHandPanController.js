@@ -9,7 +9,7 @@ export class PdfHandPanController {
     }
 
     initHandPan() {
-        const workspace = this.viewer.getWorkspaceElement();
+        const workspace = this.viewer.navigationController.getWorkspaceElement();
         if (!this.isEnabled() || !workspace || workspace.dataset.esHandPanBound === 'true') {
             return;
         }
@@ -22,9 +22,9 @@ export class PdfHandPanController {
             document.body.classList.toggle('es-hand-pan-grabbing', cursor === 'grabbing');
             workspace.classList.toggle('es-hand-pan-grab', cursor === 'grab');
             workspace.classList.toggle('es-hand-pan-grabbing', cursor === 'grabbing');
-            if (this.viewer.pdfDiv?.length) {
-                this.viewer.pdfDiv.toggleClass('es-hand-pan-grab', cursor === 'grab');
-                this.viewer.pdfDiv.toggleClass('es-hand-pan-grabbing', cursor === 'grabbing');
+            if (this.viewer.pdfDiv != null) {
+                this.viewer.pdfDiv.classList.toggle('es-hand-pan-grab', cursor === 'grab');
+                this.viewer.pdfDiv.classList.toggle('es-hand-pan-grabbing', cursor === 'grabbing');
             }
             workspace.style.cursor = cursor;
             const previousTarget = workspace._esHandPanCursorTarget;
@@ -47,7 +47,7 @@ export class PdfHandPanController {
             if (this.viewer.handPanState) {
                 const draggingTarget = workspace._esHandPanCursorTarget instanceof Element
                     ? workspace._esHandPanCursorTarget
-                    : this.viewer.pdfDiv?.get?.(0);
+                    : this.viewer.pdfDiv;
                 setHandPanCursor('grabbing', draggingTarget);
                 return;
             }
@@ -57,7 +57,7 @@ export class PdfHandPanController {
                 defaultPrevented: false,
                 target: target,
             })) {
-                const pannableTarget = target.closest('.pdf-page, .page, .canvasWrapper, canvas');
+                const pannableTarget = target.closest('.es-pdf-page, .page, .canvasWrapper, canvas');
                 setHandPanCursor('grab', pannableTarget);
                 return;
             }
@@ -71,12 +71,12 @@ export class PdfHandPanController {
             this.viewer.handPanState = {
                 startClientX: event.clientX,
                 startClientY: event.clientY,
-                startScrollLeft: this.viewer.getScrollLeft(),
-                startScrollTop: this.viewer.getScrollTop(),
+                startScrollLeft: this.viewer.navigationController.getScrollLeft(),
+                startScrollTop: this.viewer.navigationController.getScrollTop(),
                 dragging: false,
             };
             const pannableTarget = event.target instanceof Element
-                ? event.target.closest('.pdf-page, .page, .canvasWrapper, canvas')
+                ? event.target.closest('.es-pdf-page, .page, .canvasWrapper, canvas')
                 : null;
             setHandPanCursor('grabbing', pannableTarget);
         });
@@ -132,7 +132,7 @@ export class PdfHandPanController {
     }
 
     stopHandPan() {
-        const workspace = this.viewer.getWorkspaceElement();
+        const workspace = this.viewer.navigationController.getWorkspaceElement();
         this.viewer.handPanState = null;
         document.body.classList.remove('user-select-none', 'es-hand-pan-grab', 'es-hand-pan-grabbing');
         if (workspace != null) {
@@ -143,36 +143,36 @@ export class PdfHandPanController {
             }
             workspace._esHandPanCursorTarget = null;
         }
-        if (this.viewer.pdfDiv?.length) {
-            this.viewer.pdfDiv.removeClass('es-hand-pan-grab es-hand-pan-grabbing');
+        if (this.viewer.pdfDiv != null) {
+            this.viewer.pdfDiv.classList.remove('es-hand-pan-grab', 'es-hand-pan-grabbing');
         }
     }
 
     ensureHandPanStyles() {
-        if (document.getElementById('pdf-hand-pan-style')) {
+        if (document.getElementById('es-id-pdf-hand-pan-style')) {
             return;
         }
         const style = document.createElement('style');
-        style.id = 'pdf-hand-pan-style';
+        style.id = 'es-id-pdf-hand-pan-style';
         style.appendChild(document.createTextNode(`
-            #workspace.es-hand-pan-grab,
-            #workspace.es-hand-pan-grab #pdf,
-            #workspace.es-hand-pan-grab .pdf-page,
-            #workspace.es-hand-pan-grab .page,
-            #workspace.es-hand-pan-grab .canvasWrapper,
-            #workspace.es-hand-pan-grab canvas {
+            #es-id-workspace-pdf.es-hand-pan-grab,
+            #es-id-workspace-pdf.es-hand-pan-grab #es-id-pdf,
+            #es-id-workspace-pdf.es-hand-pan-grab .es-pdf-page,
+            #es-id-workspace-pdf.es-hand-pan-grab .page,
+            #es-id-workspace-pdf.es-hand-pan-grab .canvasWrapper,
+            #es-id-workspace-pdf.es-hand-pan-grab canvas {
                 cursor: grab !important;
             }
             body.es-hand-pan-grabbing,
-            body.es-hand-pan-grabbing #workspace,
-            body.es-hand-pan-grabbing #workspace *,
-            #workspace.es-hand-pan-grabbing,
-            #workspace.es-hand-pan-grabbing *,
-            #pdf.es-hand-pan-grabbing,
-            #pdf.es-hand-pan-grabbing * {
+            body.es-hand-pan-grabbing #es-id-workspace-pdf,
+            body.es-hand-pan-grabbing #es-id-workspace-pdf *,
+            #es-id-workspace-pdf.es-hand-pan-grabbing,
+            #es-id-workspace-pdf.es-hand-pan-grabbing *,
+            #es-id-pdf.es-hand-pan-grabbing,
+            #es-id-pdf.es-hand-pan-grabbing * {
                 cursor: grabbing !important;
             }
-            #pdf-hand-pan-overlay {
+            #es-id-pdf-hand-pan-overlay {
                 position: fixed;
                 inset: 0;
                 display: none;
@@ -180,7 +180,7 @@ export class PdfHandPanController {
                 cursor: grabbing !important;
                 z-index: 2147483647;
             }
-            body.es-hand-pan-grabbing #pdf-hand-pan-overlay {
+            body.es-hand-pan-grabbing #es-id-pdf-hand-pan-overlay {
                 display: block;
             }
         `));
@@ -188,10 +188,10 @@ export class PdfHandPanController {
     }
 
     ensureHandPanOverlay() {
-        let overlay = document.getElementById('pdf-hand-pan-overlay');
+        let overlay = document.getElementById('es-id-pdf-hand-pan-overlay');
         if (overlay == null) {
             overlay = document.createElement('div');
-            overlay.id = 'pdf-hand-pan-overlay';
+            overlay.id = 'es-id-pdf-hand-pan-overlay';
             overlay.setAttribute('aria-hidden', 'true');
             document.body.appendChild(overlay);
         }
@@ -229,28 +229,28 @@ export class PdfHandPanController {
             '.linkAnnotation *',
             '.textLayer span',
             '.textLayer br',
-            '.ui-draggable',
-            '.ui-resizable-handle',
-            '.sign-space',
-            '.sign-space *',
-            '.spot',
-            '.spot *',
-            '.postit',
-            '.postit *',
+            '.es-placement-draggable',
+            '.es-placement-resizable-handle',
+            '.es-sign-space',
+            '.es-sign-space *',
+            '.es-spot',
+            '.es-spot *',
+            '.es-postit',
+            '.es-postit *',
             '.toggle-layer-btn',
             '.display-layer-btn',
             '.pdf-link-test-btn',
             '.pdf-link-display-btn',
             '.search-completion',
-            '.custom-autocompletion',
-            '.custom-autocompletion *'
+            '.es-custom-autocompletion',
+            '.es-custom-autocompletion *'
         ].join(', ');
 
         if (target.closest(interactiveSelector)) {
             return false;
         }
 
-        const pageContainer = target.closest('.pdf-page, .page, .canvasWrapper, canvas, .textLayer');
+        const pageContainer = target.closest('.es-pdf-page, .page, .canvasWrapper, canvas, .textLayer');
         return pageContainer != null;
     }
 }

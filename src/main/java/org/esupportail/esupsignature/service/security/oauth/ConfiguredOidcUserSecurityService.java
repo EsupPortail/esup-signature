@@ -109,6 +109,11 @@ public class ConfiguredOidcUserSecurityService implements OidcUserSecurityServic
     }
 
     @Override
+    public String getFullNameClaim() {
+        return properties.getFullNameClaim();
+    }
+
+    @Override
     public String getPrincipalClaim() {
         return properties.getPrincipalClaim();
     }

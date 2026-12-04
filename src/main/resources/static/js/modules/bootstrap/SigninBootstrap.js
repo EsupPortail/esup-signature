@@ -1,3 +1,23 @@
+const skipLink = document.getElementById("es-skip-link");
+const loginBlock = document.getElementById("es-id-login-block");
+
+if (skipLink != null && loginBlock != null) {
+    skipLink.setAttribute("href", window.location.pathname + window.location.search + "#es-id-login-block");
+    skipLink.addEventListener("click", event => {
+        if (event.defaultPrevented || event.button > 0 || event.ctrlKey || event.metaKey
+                || event.altKey || event.shiftKey) return;
+        let target = Array.from(loginBlock.querySelectorAll("button")).find(button =>
+            !button.disabled && button.getClientRects().length > 0);
+        if (target == null) {
+            target = document.getElementById("es-id-captcha-input");
+        }
+        if (target != null && !target.disabled && target.getClientRects().length > 0) {
+            event.preventDefault();
+            target.focus();
+        }
+    });
+}
+
 document.addEventListener("click", event => {
     const button = event.target.closest(".es-auth-button[data-url]");
     if (!button) {
@@ -7,48 +27,58 @@ document.addEventListener("click", event => {
     window.location.href = button.dataset.url;
 });
 
-const jquery = window.jQuery ?? window.$;
-const Captcha = window.jCaptcha;
-const captchaForm = jquery?.("#captchaForm");
+const captchaForm = document.querySelector("#es-id-captcha-form");
 
-if (captchaForm?.length && typeof Captcha === "function") {
-    const captchaFillStyle = getComputedStyle(document.documentElement).getPropertyValue("--bs-dark").trim();
-    const myCaptcha = new Captcha({
-        el: ".jCaptcha",
-        canvasClass: "jCaptchaCanvas",
-        canvasStyle: {
-            width: 150,
-            height: 15,
-            textBaseline: "top",
-            font: "15px Arial",
-            textAlign: "left",
-            fillStyle: captchaFillStyle
-        },
-        callback: (response, $captchaInputElement, numberOfTries) => {
-            if (response === "success") {
-                jquery("#loginBlock").removeClass("d-none");
-                captchaForm.addClass("d-none");
-            }
-            if (response === "error") {
-                const captchaInput = jquery("#captchaInput");
-                captchaInput.removeClass("success");
-                captchaInput.addClass("error");
-                captchaInput.attr("placeholder", "Please try again!");
+if (captchaForm) {
+    const captchaChallenge = captchaForm.querySelector("#es-id-captcha-challenge");
+    const captchaInput = captchaForm.querySelector("#es-id-captcha-input");
+    const captchaButton = captchaForm.querySelector("#es-id-captcha-button");
+    const captchaMessage = captchaForm.querySelector("#es-id-captcha-message");
+    let expectedResult;
+    let numberOfTries = 0;
 
-                if (numberOfTries === 3) {
-                    captchaForm.off("submit", formSubmit);
-                    captchaInput.attr("placeholder", "Maximum attempts reached!");
-                    captchaInput.attr("disabled", "true");
-                    jquery("#captchaButton").attr("disabled", "true");
-                }
-            }
-        }
-    });
-
-    function formSubmit(event) {
-        event.preventDefault();
-        myCaptcha.validate();
+    function randomInteger(minimum, maximum) {
+        return Math.floor(Math.random() * (maximum - minimum + 1)) + minimum;
     }
 
-    captchaForm.on("submit", formSubmit);
+    function refreshChallenge() {
+        const firstNumber = randomInteger(1, 9);
+        const secondNumber = randomInteger(1, 9);
+        expectedResult = firstNumber + secondNumber;
+        captchaChallenge.textContent = `${firstNumber} + ${secondNumber} =`;
+    }
+
+    function showCaptchaError(message) {
+        captchaInput.classList.add("is-invalid");
+        captchaInput.setAttribute("aria-invalid", "true");
+        captchaMessage.classList.add("text-danger");
+        captchaMessage.textContent = message;
+    }
+
+    captchaForm.addEventListener("submit", event => {
+        event.preventDefault();
+
+        if (Number(captchaInput.value.trim()) === expectedResult) {
+            captchaForm.classList.add("d-none");
+            loginBlock.classList.remove("d-none");
+            loginBlock.querySelector(".es-auth-button")?.focus();
+            return;
+        }
+
+        numberOfTries++;
+        captchaInput.value = "";
+
+        if (numberOfTries >= 3) {
+            showCaptchaError("Nombre maximal de tentatives atteint. Rechargez la page pour réessayer.");
+            captchaInput.disabled = true;
+            captchaButton.disabled = true;
+            return;
+        }
+
+        showCaptchaError("Résultat incorrect, veuillez réessayer.");
+        refreshChallenge();
+        captchaInput.focus();
+    });
+
+    refreshChallenge();
 }

@@ -1,189 +1,159 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-authenticated}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <!--/*@thymesVar id="workflow" type="org.esupportail.esupsignature.entity.Workflow"*/-->
 <!--/*@thymesVar id="certificats" type="java.util.List<org.esupportail.esupsignature.entity.Certificat>"*/-->
-<head th:replace="~{fragments/head :: head}"></head>
+<head></head>
 <body>
-<script th:inline="javascript" type="module">
-    import {WorkflowUi} from '/js/modules/ui/workflows/WorkflowUi.js?version=@[(${versionApp})]@';
-    new WorkflowUi();
-</script>
-<header th:replace="~{fragments/nav :: nav}"></header>
-<main role="main">
-    <div class="es-wrapper">
-        <nav id="breadcrumb" aria-label="breadcrumb" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase">
+<main layout:fragment="page-main" role="main">
+    <div id="es-is-workflow-wrapper" class="es-wrapper">
+        <nav id="es-id-breadcrumb" th:aria-label="#{common.navigation.breadcrumb}" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase ps-2">
             <ol class="breadcrumb">
-                <li class="breadcrumb-item"><a href="/admin" class="d-flex align-items-center"><i class="fi fi-rr-chess-queen"></i> Administration</a></li>
-                <li class="breadcrumb-item"><a href="/admin/workflows"><i class="fi fi-rr-diagram-project project-diagram-color"></i> Liste des circuits</a></li>
-                <li aria-current="page" class="breadcrumb-item es-breadcrumb-title active">Étapes du circuit : <span th:text="${workflow.description}"></span>
-                </li>
+                <li class="breadcrumb-item"><a href="/admin" class="d-flex align-items-center gap-2 lh-1"><i class="fi fi-rr-chess-queen" aria-hidden="true"></i><span th:text="#{common.label.administration}"></span></a></li>
+                <li class="breadcrumb-item"><a href="/admin/workflows"><i class="fi fi-rr-diagram-project es-project-diagram-color"></i> <span th:text="#{workflow.list}"></span></a></li>
+                <li aria-current="page" class="breadcrumb-item active"><span class="es-breadcrumb-title"><span th:text="#{workflow.steps}"></span> : <span th:text="${workflow.description}"></span>
+                </span></li>
             </ol>
         </nav>
-        <div id="content" class="es-content-full">
-            <div class="es-main-content d-flex">
-                <div class="es-sidebar d-flex">
-                    <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
-                    <nav th:replace="~{fragments/sides/side-manager :: side-manager}"></nav>
-                </div>
-                <div class="flex-grow-1 overflow-auto">
-                    <div class="p-0 m-2">
-            <ul class="nav nav-tabs">
-                <li class="nav-item">
-                    <a class="nav-link" th:href="'/' + ${workflowRole} + '/workflows/update/' + ${workflow.id}"><i class="<fi fi-rr-settings-sliders"></i> Paramètres</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link" th:href="'/' + ${workflowRole} + '/workflows/targets/' + ${workflow.id}"><i class="fi fi-rr-location-crosshairs"></i> Destinations</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link active" th:href="'/' + ${workflowRole} + '/workflows/steps/' + ${workflow.id}"><i class="fi fi-rr-shoe-prints"></i> Étapes</a>
-                </li>
-            </ul>
-            <div class="card text-bg-light m-2">
-                <div class="card-body text-center">
-                    <div th:if="${workflow.workflowSteps.size() > 0}" th:replace="~{admin/workflows/cards/stepscard}"></div>
-                    <div th:unless="${workflow.workflowSteps.size() > 0}" class="alert alert-secondary">
-                        Vous pouvez ajouter des étapes ou laisser le circuit vide pour initialiser les étapes via le web service
+        <th:block layout:replace="~{fragments/layout/content :: workspace(contentClasses='overflow-hidden', panelClasses='d-flex flex-column overflow-hidden p-2 gap-2', sidebar=true)}">
+            <div layout:fragment="content-sidebar">
+                <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
+                <nav th:replace="~{fragments/sides/side-manager :: side-manager}"></nav>
+            </div>
+            <div layout:fragment="content-panel">
+                <ul id="es-is-workflow-tabs-container" class="nav nav-tabs es-signrequest-workspace-header es-admin-signrequest-tabs es-workflow-tabs gap-1 border-0 flex-grow-0 flex-shrink-0">
+                    <li class="nav-item es-ws-tab">
+                        <a class="nav-link bg-light text-dark" th:href="'/' + ${workflowRole} + '/workflows/update/' + ${workflow.id}"><i class="fi fi-rr-settings-sliders"></i> <span th:text="#{common.label.settings}"></span></a>
+                    </li>
+                    <li class="nav-item es-ws-tab">
+                        <a class="nav-link bg-light text-dark" th:href="'/' + ${workflowRole} + '/workflows/targets/' + ${workflow.id}"><i class="fi fi-rr-location-crosshairs"></i> <span th:text="#{workflow.destinations}"></span></a>
+                    </li>
+                    <li class="nav-item es-ws-tab active">
+                        <a class="nav-link active current bg-light-subtle text-dark-emphasis" aria-current="page" th:href="'/' + ${workflowRole} + '/workflows/steps/' + ${workflow.id}"><i class="fi fi-rr-shoe-prints"></i> <span th:text="#{workflow.steps}"></span></a>
+                    </li>
+                </ul>
+                <div id="es-id-workflow-step-content" class="es-main-content-admin overflow-auto">
+                    <div id="es-is-workflow-step-cards" th:if="${workflow.workflowSteps.size() > 0}" th:replace="~{admin/workflows/cards/stepscard :: stepscard(true)}"></div>
+                    <div id="es-is-workflow-empty-steps" th:unless="${workflow.workflowSteps.size() > 0}" class="alert alert-light es-section p-3 mb-0">
+                        <span th:text="#{workflow.step.empty}"></span>
                     </div>
                 </div>
-            </div>
-            <div data-bs-focus="false" class="modal fade" id="addStep"  role="dialog" aria-labelledby="addStepLabel" aria-hidden="true">
-                <div class="modal-dialog modal-lg" role="document">
-                    <div class="modal-content">
-                        <form th:action="'/' + ${workflowRole} + '/workflows/add-step/' + ${workflow.id}" method="post">
-                            <div class="modal-header">
-                                <h5 class="modal-title" id="addStepLabel">Ajouter une étape</h5>
-                            </div>
-                            <div class="modal-body">
-                                <div class="form-group mb-3">
-                                    <label class="form-label">Description de l’étape :</label>
-                                    <input name="description" type="text" class="form-control" />
+                <div id="es-id-add-workflow-step-modal" class="modal fade es-modal-form"  role="dialog" aria-labelledby="es-id-add-step-label" aria-hidden="true">
+                    <div id="es-is-add-step-dialog" class="modal-dialog modal-xl" role="document">
+                        <div id="es-is-add-step-content" class="modal-content">
+                            <form th:action="'/' + ${workflowRole} + '/workflows/add-step/' + ${workflow.id}" method="post">
+                                <div id="es-is-add-step-header" class="modal-header">
+                                    <h5 id="es-id-add-step-label" class="modal-title h4"><i class="fi fi-rr-shoe-prints" aria-hidden="true"></i>&nbsp;<span th:text="#{workflow.addStep}"></span></h5>
                                 </div>
-                                <div class="form-group mb-3">
-                                    <label class="form-label" for="stepNumber">Ajouter cette étape :</label>
-                                    <select class="slim-select-simple" name="stepNumber" id="stepNumber" required="required">
-                                        <option th:value="0" th:text="${'Au début'}"></option>
-                                        <option th:each="step, status : ${allSteps}" th:value="${status.index + 1}" th:text="${'avant l''étape ' + #conversions.convert(status.index + 2, 'java.lang.Integer')}"></option>
-                                        <option th:value="-1" th:text="${'A la fin'}"></option>
-                                    </select>
-                                </div>
-                                <div class="form-check form-switch form-switch-md">
-                                    <label class="form-check-label" title="Le créateur pourra changer les noms des participants au moment de valider sa demande de signature">
-                                        <strong>Le créateur peut modifier les participants</strong>
-                                    </label>
-                                    <input type="checkbox" class="form-check-input" name="changeable"/>
-                                </div>
-                                <div class="form-group mb-3">
-                                    <label>
-                                        <strong>Choix des participants</strong>
-                                    </label>
-                                    <select data-es-check-list="false" class="auto-select-users" name="recipientsEmails" id="stepRecipientsEmails" multiple="multiple"></select>
-                                    <div id="tempUsers-recipientsEmails"></div>
-                                </div>
-                                <div class="form-group mb-3 d-flex">
-                                    <div class="form-check form-switch form-switch-md" id="all-sign-to-complete-div-1">
-                                        <input type="checkbox" class="form-check-input" name="allSignToComplete" id="all-sign-to-complete"/>
-                                        <label class="form-check-label" for="all-sign-to-complete">
-                                            <strong> Tous les participants doivent signer pour valider l'étape </strong>
+                                <div id="es-is-add-step-body" class="modal-body">
+                                    <div id="es-is-add-step-description-field" class="form-group mb-3">
+                                        <label for="es-id-add-step-description" class="form-label" th:text="#{common.label.description}"></label>
+                                        <input id="es-id-add-step-description" name="description" type="text" class="form-control" />
+                                    </div>
+                                    <div id="es-is-add-step-position-field" class="form-group mb-3">
+                                        <label for="es-id-add-step-position" class="form-label" th:text="#{workflow.step.position}"></label>
+                                        <select id="es-id-add-step-position" class="es-slim-select-simple" name="stepNumber" required="required">
+                                            <option th:value="0" th:text="#{workflow.step.atBeginning}"></option>
+                                            <option th:each="step, status : ${allSteps}" th:value="${status.index + 1}" th:text="${#messages.msg('workflow.step.beforeStep', status.index + 2)}"></option>
+                                            <option th:value="-1" th:text="#{workflow.step.atEnd}"></option>
+                                        </select>
+                                    </div>
+                                    <div id="es-is-add-step-changeable-option" class="form-check form-switch form-switch-md mb-3">
+                                        <label for="es-id-add-step-changeable" class="form-check-label" th:title="#{workflow.step.changeable}">
+                                            <span th:text="#{workflow.step.changeable}"></span>
                                         </label>
+                                        <input id="es-id-add-step-changeable" type="checkbox" class="form-check-input" name="changeable"/>
                                     </div>
-                                    <button data-bs-target="#collapseHelpAllSign" data-bs-toggle="collapse" type="button" class="btn btn-sm btn-transparent">
-                                        <span class="fi fi-rr-info text-info"></span>
-                                    </button>
-                                    <div class="collapse" id="collapseHelpAllSign">
-                                        <div class="alert alert-info">
-                                            <ul>
-                                                <li>
-                                                    Oui : Tous les participants doivent signer pour que la demande passe au status "Signé"
-                                                </li>
-                                                <li>
-                                                    Non : Une seule signature suffit
-                                                </li>
-                                            </ul>
+                                    <div id="es-is-add-step-recipients-field" class="form-group mb-3">
+                                        <label for="es-id-step-recipients-emails" class="form-label" th:text="#{workflow.step.participantsTitle}"></label>
+                                        <div id="es-id-step-recipients-emails-loading" class="es-user-select-loading position-relative w-100" aria-busy="true">
+                                            <select id="es-id-step-recipients-emails" data-es-check-list="false" class="auto-select-users" name="recipientsEmails" multiple="multiple"></select>
+                                            <div th:replace="~{fragments/widgets/skeleton :: userSelect('es-id-step-recipients-emails' + '-skeleton')}"></div>
                                         </div>
+                                        <div id="es-id-step-recipients-emails-external-users"></div>
                                     </div>
+                                    <div id="es-is-add-step-all-sign-option" class="form-check form-switch form-switch-md mb-3">
+                                        <input id="es-id-add-step-all-sign" type="checkbox" class="form-check-input" name="allSignToComplete"/>
+                                        <label for="es-id-add-step-all-sign" class="form-check-label" th:text="#{signModal.allMustSign}"></label>
+                                        <div id="es-is-add-step-all-sign-help" class="form-text" th:text="#{workflow.step.allSignHelp}"></div>
+                                    </div>
+                                    <fieldset th:replace="~{admin/workflows/cards/sign-type-choice :: choices('es-id-add-step-sign-type', ${null}, ${null})}"></fieldset>
                                 </div>
-                                <div class="form-group mb-3" id="_signType_div_id">
-                                    <label for="signType_id">
-                                        <strong> Type de signature par défaut</strong>
-                                    </label>
-                                    <div class="col-lg-10">
-                                        <select class="slim-select-simple" id="signType_id" name="signType" size="1">
-                                            <th:block th:each="signType : ${signTypes}">
-                                                <option th:value="${signType}" th:text="#{'signbook.signtype.' + ${signType}}"></option>
+                                <div id="es-is-add-step-footer" class="modal-footer gap-2">
+                                    <button id="es-is-add-step-cancel" type="button" class="btn btn-secondary" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
+                                    <button id="es-is-add-step-submit" type="submit" class="btn btn-success" th:text="#{common.action.add}"></button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                <div id="es-id-add-auto-step" class="modal fade es-modal-form"  role="dialog" aria-labelledby="es-id-add-auto-step-label" aria-hidden="true">
+                    <div id="es-is-add-auto-step-dialog" class="modal-dialog modal-xl" role="document">
+                        <div id="es-is-add-auto-step-content" class="modal-content">
+                            <form th:action="'/' + ${workflowRole} + '/workflows/add-auto-step/' + ${workflow.id}" method="post">
+                                <div id="es-is-add-auto-step-header" class="modal-header">
+                                    <h5 id="es-id-add-auto-step-label" class="modal-title h4"><i class="fi fi-rr-cloud-gear-automation" aria-hidden="true"></i>&nbsp;<span th:text="#{signButtons.addAutomaticStep}"></span></h5>
+                                </div>
+                                <div id="es-is-add-auto-step-body" class="modal-body">
+                                    <div id="es-is-add-auto-step-description-field" class="form-group mb-3">
+                                        <label for="es-id-description" class="form-label" th:text="#{common.label.description}"></label>
+                                        <input id="es-id-description" name="description" type="text" class="form-control" />
+                                    </div>
+                                    <div id="es-is-add-auto-step-certificate-field" class="form-group mb-3">
+                                        <label for="es-id-certificat-id" class="form-label" th:text="#{workflow.step.chooseCertificate}"></label>
+                                        <select id="es-id-certificat-id" class="es-slim-select-simple" name="certificatId">
+                                            <th:block th:each="sealCertificatProperties : ${sealCertificatPropertieses}">
+                                                <option class="text-break"
+                                                        style="overflow: hidden;text-overflow: ellipsis;"
+                                                        th:value="${'seal:' + sealCertificatProperties.sealCertificatName}"
+                                                        th:text="${sealCertificatProperties.sealCertificatTitle != null && !#strings.isEmpty(sealCertificatProperties.sealCertificatTitle) ? sealCertificatProperties.sealCertificatTitle : sealCertificatProperties.sealCertificatName}"></option>
+                                            </th:block>
+                                            <th:block th:each="certificat : ${certificats}">
+                                                <option th:text="${certificat.fileName}" th:value="${'cert:' + certificat.id}"></option>
                                             </th:block>
                                         </select>
                                     </div>
                                 </div>
-                            </div>
-                            <div class="modal-footer">
-                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
-                                <button type="submit" class="btn btn-success">Ajouter</button>
-                            </div>
-                        </form>
+                                <div id="es-is-add-auto-step-footer" class="modal-footer gap-2">
+                                    <button id="es-is-add-auto-step-cancel" type="button" class="btn btn-secondary" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
+                                    <button id="es-is-add-auto-step-submit" type="submit" class="btn btn-success" th:text="#{common.action.add}"></button>
+                                </div>
+                            </form>
+                        </div>
                     </div>
                 </div>
             </div>
-            <div data-bs-focus="false" class="modal fade" id="addAutoStep"  role="dialog" aria-labelledby="addAutoStepLabel" aria-hidden="true">
-                <div class="modal-dialog modal-lg" role="document">
-                    <div class="modal-content">
-                        <form th:action="'/' + ${workflowRole} + '/workflows/add-auto-step/' + ${workflow.id}" method="post">
-                            <div class="modal-header">
-                                <h5 class="modal-title" id="addAutoStepLabel">Ajouter une étape Automatique</h5>
-                            </div>
-                            <div class="modal-body">
-                                <div class="form-group mb-3">
-                                    <label for="description" class="form-label">Description de l’étape:</label>
-                                    <input id="description" name="description" type="text" class="form-control" />
-                                </div>
-                                <div class="form-group mb-3">
-                                    <label for="certificatId" class="form-label">Choix du certificat</label>
-                                    <select class="slim-select-simple" name="certificatId" id="certificatId">
-                                        <th:block th:each="sealCertificatProperties : ${sealCertificatPropertieses}">
-                                            <option class="text-break"
-                                                    style="overflow: hidden;text-overflow: ellipsis;"
-                                                    th:value="${'seal:' + sealCertificatProperties.sealCertificatName}"
-                                                    th:text="${sealCertificatProperties.sealCertificatTitle != null && !#strings.isEmpty(sealCertificatProperties.sealCertificatTitle) ? sealCertificatProperties.sealCertificatTitle : sealCertificatProperties.sealCertificatName}"></option>
-                                        </th:block>
-                                        <th:block th:each="certificat : ${certificats}">
-                                            <option th:text="${certificat.fileName}" th:value="${'cert:' + certificat.id}"></option>
-                                        </th:block>
-                                    </select>
-                                </div>
-                            </div>
-                            <div class="modal-footer">
-                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
-                                <button type="submit" class="btn btn-success">Ajouter</button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            </div>
-                    </div>
-                </div>
-            <div class="es-sign-buttons es-fixed-action-btns active">
-                <ul id="buttonList" class="list-unstyled">
+        <th:block layout:fragment="content-actions">
+            <div id="es-is-workflow-step-actions" class="es-sign-buttons es-fixed-action-btns active">
+                <ul id="es-id-button-list" class="list-unstyled">
+                    <li th:if="${(workflow.fromCode == null || !workflow.fromCode) && !#lists.isEmpty(workflow.workflowSteps)}">
+                        <button id="saveButton" type="button" th:title="#{common.action.save}" th:aria-label="#{common.action.save}" class="btn es-btn-transparent text-dark">
+                            <i class="fi fi-rr-disk" aria-hidden="true"></i>
+                        </button>
+                    </li>
                     <li>
-                        <a th:if="${workflow.fromCode == null || !workflow.fromCode}" role="button" title="Ajouter une étape" class="btn btn-transparent text-dark" data-bs-toggle="modal" data-bs-target="#addStep">
-                            <span class="fa-stack fa-1x">
-                                <i class="fi fi-rr-shoe-prints fa-stack-2x" style="margin-left: -6px"></i>
-                                <i class="fi fi-rr-plus-small fa-stack-2x" style="margin-left: 10px"></i>
-                            </span>
+                        <a id="es-is-workflow-add-step-action" th:if="${workflow.fromCode == null || !workflow.fromCode}" role="button" th:title="#{workflow.addStep}" class="btn es-btn-transparent text-dark" data-bs-toggle="modal" data-bs-target="#es-id-add-workflow-step-modal">
+                        <span class="d-inline-flex align-items-center fs-4">
+                            <i class="fi fi-rr-shoe-prints"></i>
+                            <i class="fi fi-rr-plus-small"></i>
+                        </span>
                         </a>
                     </li>
                     <li>
-                        <a th:if="${workflow.fromCode == null || !workflow.fromCode}" role="button" title="Ajouter une étape automatique" class="btn btn-transparent text-dark" data-bs-toggle="modal" data-bs-target="#addAutoStep">
-                            <span class="fa-stack fa-1x">
-                                <i class="fi fi-rr-cloud-gear-automation fa-stack-2x" style="margin-left: -6px"></i>
-                                <i class="fi fi-rr-plus-small fa-stack-2x" style="margin-left: 10px"></i>
-                            </span>
+                        <a id="es-is-workflow-add-auto-step-action" th:if="${workflow.fromCode == null || !workflow.fromCode}" role="button" th:title="#{signButtons.addAutomaticStep}" class="btn es-btn-transparent text-dark" data-bs-toggle="modal" data-bs-target="#es-id-add-auto-step">
+                        <span class="d-inline-flex align-items-center fs-4">
+                            <i class="fi fi-rr-cloud-gear-automation"></i>
+                            <i class="fi fi-rr-plus-small"></i>
+                        </span>
                         </a>
                     </li>
                 </ul>
             </div>
-            </div>
-        </div>
+                </th:block>
+</th:block>
     </div>
 </main>
-<footer th:replace="~{fragments/footer :: footer}"></footer>
+<th:block layout:fragment="page-scripts">
+<script type="module" th:src="'/js/modules/bootstrap/WorkflowBootstrap.js?version=' + ${versionApp}"></script>
+</th:block>
 </body>
 </html>

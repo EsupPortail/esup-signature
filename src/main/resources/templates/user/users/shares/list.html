@@ -1,245 +1,250 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
-<!--/*@thymesVar id="userShare" type="org.esupportail.esupsignature.dto.page.user.share.UserShareViewDto"*/-->
-<!--/*@thymesVar id="forms" type="java.util.List<org.esupportail.esupsignature.entity.Form>"*/-->
-<head th:replace="~{fragments/head:: head}"></head>
-<script type="module" th:src="'/js/modules/bootstrap/ShareBootstrap.js?version=' + ${versionApp}"></script>
-<body class="user-settings-page user-shares-list-page">
-<header th:replace="~{fragments/nav :: nav}"></header>
-<main role="main">
-    <div class="es-wrapper">
-        <nav id="breadcrumb" aria-label="breadcrumb" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase">
-            <button type="button" th:unless="${user.userType.name() == 'external'}" class="user-settings-sidebar-toggle btn btn-sm btn-light d-xl-none ms-2" data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-controls="sidebar" aria-label="Ouvrir le menu des paramètres">
-                <i class="fi fi-rr-sidebar"></i>
-            </button>
-            <ol id="breadcrumb-ol" class="breadcrumb">
-                <li class="breadcrumb-item"><i class="fi fi-rr-user"></i> <span th:text="${authUser.firstname} + ' ' + ${authUser.name}"></span></li>
-                <li class="breadcrumb-item es-breadcrumb-title active">Délégations</li>
-            </ol>
-            <button type="button" title="Ajouter une nouvelle délégation" aria-label="Ajouter une nouvelle délégation" data-bs-toggle="modal" data-bs-target="#newShareModal" class="btn btn-sm btn-light d-xl-none ms-auto me-2">
-                <i class="fi fi-rr-plus"></i>
-            </button>
-        </nav>
-        <div id="content" class="es-content-full">
-            <div class="es-main-content es-main-content-user-settings d-flex">
-                <div class="es-sidebar d-flex">
-                    <nav th:replace="~{fragments/sides/side-user :: side-user}"></nav>
-                </div>
-                <div class="es-table-list-layout flex-grow-1 user-shares-list-panel">
-                    <div class="user-shares-list-container table-fix-head scrollbar-style rounded-3 p-0 m-2">
-                <table class="user-shares-table table table-borderless table-striped">
-                    <thead class="table-secondary">
-                    <tr>
-                        <th>Elément délégué</th>
-                        <th>Type de délégation</th>
-                        <th>Modalité de signature</th>
-                        <th>Forcer l’envoi de mail au délégué</th>
-                        <th>Délégataire</th>
-                        <th>Date de création</th>
-                        <th>Date de début</th>
-                        <th>Date de fin</th>
-                        <th>Actions</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    <th:block th:each="userShare : ${userShares}">
-                        <tr>
-                            <td data-label="Élément délégué">
-                                <span th:if="${userShare.form}" class="text-left" th:text="'Formulaire : ' + ${userShare.form.title}"></span>
-                                <span th:if="${userShare.workflow}" class="text-left" th:text="'Circuit : ' + ${userShare.workflow.description}"></span>
-                                <span th:if="${userShare.allSignRequests}" class="text-left">Toutes les demandes</span>
-                            </td>
-                            <td data-label="Type de délégation">
-                                <ul class="text-left">
-                                    <th:block th:each="shareType : ${userShare.shareTypes}">
-                                        <li th:text="#{'usershare.sharetype.' + ${shareType}}"></li>
-                                    </th:block>
-                                </ul>
-                            </td>
-                            <td data-label="Modalité de signature">
-                                <div th:if="${userShare.shareTypes.contains(T(org.esupportail.esupsignature.entity.enums.ShareType).sign)}">
-                                    <span th:if="${userShare.signWithOwnSign}" class="text-left">Le délégué signe avec sa propre signature</span>
-                                    <span th:unless="${userShare.signWithOwnSign}" class="text-left">Le délégué signe avec votre signature</span>
-                                </div>
-                            </td>
-                            <td data-label="Envoi de mail forcé">
-                                <div>
-                                    <span th:if="${userShare.forceTransmitEmails}" class="text-left">Oui</span>
-                                    <span th:unless="${userShare.forceTransmitEmails}" class="text-left">Non</span>
-                                </div>
-                            </td>
-                            <td data-label="Délégataire">
-                                <ul class="text-left">
-                                <th:block th:each="toUser : ${userShare.toUsers}">
-                                    <li th:text="${toUser.firstname} + ' ' + ${toUser.name}"></li>
-                                </th:block>
-                                </ul>
-                            </td>
-                            <td data-label="Création">
-                                <span th:text="${#dates.format(userShare.createDate, 'dd/MM/yyyy HH:mm')}"></span>
-                            </td>
-                            <td data-label="Début">
-                                <span th:text="${#dates.format(userShare.beginDate, 'dd/MM/yyyy HH:mm')}"></span>
-                            </td>
-                            <td data-label="Fin">
-                                <span th:text="${#dates.format(userShare.endDate, 'dd/MM/yyyy HH:mm')}"></span>
-                            </td>
-                            <td data-label="Actions">
-                                <div class="d-flex gap-2">
-                                <a type="button" title="Modifier" th:href="'/user/users/shares/update/' + ${userShare.id}"
-                                        class="btn btn-warning">
-                                    <i class="fi fi-rr-pencil"></i>
-                                </a>
-                                <button type="button" title="Supprimer"
-                                        data-bs-toggle="modal" data-bs-target="#modal-warning"
-                                        th:attr="data-bs-target='#modal-warning'+${userShare.id }"
-                                        class="btn btn-danger">
-                                    <i class="fi fi-rr-trash"></i>
-                                </button>
-                                </div>
-                                <div data-bs-focus="false" class="modal modal-warning fade in"
-                                    th:id="modal-warning+${userShare.id}">
-                                    <div class="modal-dialog">
-                                        <div class="modal-content">
-                                            <form id="command"
-                                                th:action="'/user/users/shares/del/' + ${userShare.id}"
-                                                th:method="delete">
-                                                <div class="modal-header">
-                                                    <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal"
-                                                            aria-label="Close">
-                                                        <span aria-hidden="true">&times;</span>
-                                                    </button>
-                                                </div>
-                                                <div class="modal-body">
-                                                    <div class="alert alert-danger text-center">Confirmez-vous la
-                                                        suppression ?
-                                                    </div>
-                                                </div>
-                                                <div class="modal-footer">
-                                                    <button type="button" class="btn btn-outline pull-left"
-                                                            data-bs-dismiss="modal">Fermer
-                                                    </button>
-                                                    <button type="submit"
-                                                            class="btn btn-outline pull-left btn-danger">Valider
-                                                    </button>
-                                                </div>
-                                            </form>
-                                        </div>
-                                    </div>
-                                </div>
-                            </td>
-                        </tr>
-                    </th:block>
-                    </tbody>
-                </table>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<section th:fragment="panel" id="es-settings-panel-delegations" data-settings-panel="delegations" class="h-100 overflow-x-auto overflow-y-scroll p-2">
+<header th:replace="~{fragments/users/settings-header :: header('delegations', 'sidebar.user.delegations', 'settings.workspace.shares.description')}"></header>
+
+<div id="es-settings-add-delegation-row" class="d-flex justify-content-end mb-3">
+    <button id="es-settings-add-delegation" type="button" data-settings-action="delegations" class="btn btn-primary">
+        <i class="fi fi-rr-refer me-2" aria-hidden="true"></i><span th:text="#{signButtons.addDelegation}"></span>
+    </button>
+</div>
+
+                <div id="es-settings-delegations-list">
+                    <div id="es-id-no-user-shares" class="es-section p-4 text-center" th:if="${userShares.isEmpty()}">
+                        <i class="fi fi-rr-refer fs-2 text-body-secondary" aria-hidden="true"></i>
+                        <h2 class="h5 mt-3" th:text="#{settings.workspace.shares.none}"></h2>
+                        <p class="text-body-secondary mb-0" th:text="#{settings.workspace.shares.empty}"></p>
+                    </div>
+                    <div class="es-section table-responsive p-3" th:unless="${userShares.isEmpty()}">
+            <table class="table table-sm table-hover mb-0 es-home-documents-table es-user-shares-table" th:fragment="delegationsTable">
+<thead class="table-light">
+<tr>
+<th scope="col" th:text="#{settings.workspace.shares.scope}">
+</th>
+<th scope="col" th:text="#{settings.workspace.shares.rights}">
+</th>
+<th scope="col" th:text="#{settings.workspace.shares.recipient}">
+</th>
+<th scope="col" th:text="#{settings.workspace.shares.period}">
+</th>
+<th class="text-end text-nowrap ps-3" scope="col" th:text="#{common.label.actions}">
+</th>
+</tr>
+</thead>
+<tbody>
+<th:block th:each="userShare : ${userShares}">
+<tr>
+<td th:attr="data-label=#{settings.workspace.shares.scope}">
+<span class="text-left" th:if="${userShare.form}" th:text="#{settings.workspace.shares.form(${userShare.form.title})}">
+</span>
+<span class="text-left" th:if="${userShare.workflow}" th:text="#{settings.workspace.shares.workflow(${userShare.workflow.description})}">
+</span>
+<span class="text-left" th:if="${userShare.allSignRequests}" th:text="#{sidebar.admin.allRequests}">
+</span>
+<details class="mt-2 small text-body-secondary">
+<summary th:text="#{settings.workspace.shares.details}">
+</summary>
+<span class="d-block fw-semibold mt-2" th:text="#{settings.workspace.shares.forceEmail}">
+</span>
+<div th:id="'es-settings-shares-list-container-3-' + ${userShare.id}">
+<span class="text-left" th:if="${userShare.forceTransmitEmails}" th:text="#{common.value.yes}">
+</span>
+<span class="text-left" th:text="#{common.value.no}" th:unless="${userShare.forceTransmitEmails}">
+</span>
+</div>
+<span class="d-block fw-semibold mt-2" th:text="#{common.label.createdAt}">
+</span>
+<span th:text="${#dates.format(userShare.createDate, 'dd/MM/yyyy HH:mm')}">
+</span>
+</details>
+</td>
+<td th:attr="data-label=#{settings.workspace.shares.rights}">
+<ul class="list-unstyled mb-2">
+<th:block th:each="shareType : ${userShare.shareTypes}">
+<li th:text="#{'usershare.sharetype.' + ${shareType}}">
+</li>
+</th:block>
+</ul>
+<div th:id="'es-settings-shares-list-container-2-' + ${userShare.id}" th:if="${userShare.shareTypes.contains(T(org.esupportail.esupsignature.entity.enums.ShareType).sign)}">
+<span class="text-left" th:if="${userShare.signWithOwnSign}">
+<span th:text="#{settings.workspace.shares.ownSignature}">
+</span>
+</span>
+<span class="text-left" th:unless="${userShare.signWithOwnSign}">
+<span th:text="#{settings.workspace.shares.yourSignature}">
+</span>
+</span>
+</div>
+</td>
+<td th:attr="data-label=#{settings.workspace.shares.recipient}">
+<ul class="list-unstyled mb-2">
+<th:block th:each="toUser : ${userShare.toUsers}">
+<li th:text="${toUser.firstname} + ' ' + ${toUser.name}">
+</li>
+</th:block>
+</ul>
+</td>
+<td th:attr="data-label=#{settings.workspace.shares.period}">
+<span class="d-block small text-body-secondary" th:text="#{label.tsp.start.date}">
+</span>
+<span th:text="${#dates.format(userShare.beginDate, 'dd/MM/yyyy HH:mm')}">
+</span>
+<span class="d-block small text-body-secondary" th:text="#{label.tsp.end.date}">
+</span>
+<span th:text="${#dates.format(userShare.endDate, 'dd/MM/yyyy HH:mm')}">
+</span>
+</td>
+<td class="text-end text-nowrap ps-3" th:attr="data-label=#{common.label.actions}">
+<div class="d-flex justify-content-end gap-1" th:id="'es-settings-shares-list-container-4-' + ${userShare.id}">
+<button class="btn btn-sm es-btn-transparent text-primary" hx-swap="innerHTML" hx-sync="#es-share-edit-content:replace" hx-target="#es-share-edit-content" hx:get="${'/user/users/shares/update/' + userShare.id}" th:aria-label="#{common.action.edit}" th:id="'es-share-edit-' + ${userShare.id}" th:title="#{common.action.edit}" type="button">
+<i aria-hidden="true" class="fi fi-rr-pencil">
+</i>
+</button>
+<button class="btn btn-sm es-btn-transparent text-danger" data-bs-target="#modal-warning" data-bs-toggle="modal" th:attr="data-bs-target='#modal-warning'+${userShare.id }" th:title="#{common.action.delete}" type="button">
+<i class="fi fi-rr-trash">
+</i>
+</button>
+</div>
+<div class="modal modal-warning fade text-start text-wrap es-modal-confirmation" th:id="modal-warning+${userShare.id}" tabindex="-1" aria-hidden="true"
+     th:aria-labelledby="${'es-id-delete-user-delegation-title-' + userShare.id}">
+<div class="modal-dialog modal-lg" th:id="'es-settings-shares-list-container-5-' + ${userShare.id}">
+<div class="modal-content" th:id="'es-settings-shares-list-container-6-' + ${userShare.id}">
+<form th:action="'/user/users/shares/del/' + ${userShare.id}" th:id="'es-share-delete-form-' + ${userShare.id}" th:method="delete">
+<div class="modal-body" th:id="'es-settings-shares-list-container-8-' + ${userShare.id}">
+    <div th:id="'es-settings-shares-list-container-7-' + ${userShare.id}" th:insert="~{fragments/widgets/delete-dialog :: heading(${'es-id-delete-user-delegation-title-' + userShare.id})}"></div>
+<div class="text-body-secondary text-break" th:id="'es-id-alert-delete-user-delegation-confirm-' + ${userShare.id}" th:text="#{adminForm.deleteConfirm}">
+</div>
+</div>
+<div class="modal-footer flex-nowrap gap-2 border-0" th:id="'es-settings-shares-list-container-9-' + ${userShare.id}">
+<button class="btn btn-outline-secondary m-0 text-break" data-bs-dismiss="modal" th:text="#{common.action.cancel}" type="button">
+</button>
+<button class="btn btn-danger m-0 text-break" th:text="#{common.action.delete}" type="submit">
+</button>
+</div>
+</form>
+</div>
+</div>
+</div>
+</td>
+</tr>
+</th:block>
+</tbody>
+</table>
             </div>
-                </div>
-            <div class="es-sign-buttons es-fixed-action-btns active">
-                <ul class="list-unstyled">
-                    <li>
-                        <a title="Ajouter une nouvelle délégation" data-bs-toggle="modal" data-bs-target="#newShareModal" type="button"
-                            class="btn btn-transparent text-dark">
-                            <i class="fi fi-rr-plus"></i>
-                        </a>
-                    </li>
-                </ul>
-            </div>
+        </div>
+
+
+
+
+    <div id="es-share-edit-modal" class="modal fade es-modal-form" tabindex="-1" aria-labelledby="es-share-edit-title" aria-hidden="true">
+        <div id="es-share-edit-dialog" class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div id="es-share-edit-content" class="modal-content">
+                <div id="es-share-edit-autoload" th:if="${shareEditId != null}"
+                     hx:get="${'/user/users/shares/update/' + shareEditId}"
+                     hx-trigger="load" hx-target="#es-share-edit-content" hx-swap="innerHTML"></div>
             </div>
         </div>
     </div>
-    <div data-bs-focus="false" class="modal fade" id="newShareModal"  role="dialog"
-        aria-labelledby="exampleModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-lg" role="document">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="exampleModalLabel">Ajouter une délégation</h5>
-                    <button type="button" class="btn-close" title="Fermer" data-bs-dismiss="modal" aria-label="Close"></button>
+    <div id="es-id-new-share-modal" class="modal fade es-modal-form"  role="dialog"
+        aria-labelledby="es-settings-modal-title-delegations" aria-hidden="true">
+        <div id="es-settings-shares-list-container-10" class="modal-dialog modal-xl" role="document">
+            <div id="es-settings-shares-list-container-11" class="modal-content">
+                <div id="es-settings-shares-list-container-12" class="modal-header">
+                    <h5 id="es-settings-modal-title-delegations" class="modal-title h4"><span th:text="#{settings.workspace.shares.add}"></span></h5>
+                    <button type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal" th:aria-label="#{common.action.close}"></button>
                 </div>
-                <form id="shareForm" th:action="'/user/users/shares/add'" method="post">
-                    <div class="modal-body">
+                <form th:data-type-required-message="#{settings.workspace.shares.typeRequired}" id="es-id-share-form" th:action="'/user/users/shares/add'" method="post">
+                    <div id="es-settings-shares-list-container-13" class="modal-body">
 
-                        <div class="form-group mb-3">
-                            <label class="form-label" for="selectTarget">Type d’élément à déléguer (un circuit, un formulaire ou toutes mes demandes)</label>
-                            <select class="form-select" id="selectTarget" name="target" required="required">
-                                <option value="" data-placeholder="true">Choisir un type</option>
-                                <option value="all">Toutes les demandes</option>
-                                <option value="workflow">Circuit</option>
-                                <option value="form">Formulaire</option>
+                        <div id="es-settings-shares-list-container-14" class="form-group mb-3">
+                            <label for="es-id-select-target" class="form-label"><span th:text="#{settings.workspace.shares.target}"></span></label>
+                            <select id="es-id-select-target" class="form-select" name="target" required="required">
+                                <option value="" data-placeholder="true" th:text="#{settings.workspace.shares.chooseType}"></option>
+                                <option value="all" th:text="#{sidebar.admin.allRequests}"></option>
+                                <option value="workflow" th:text="#{common.label.workflow}"></option>
+                                <option value="form" th:text="#{common.label.form}"></option>
                             </select>
                         </div>
 
-                        <div id="forceTransmitEmailsDiv" class="form-group mb-3">
-                            <div class="form-check form-switch form-switch-md">
-                                <input id="forceTransmitEmails" type="checkbox" class="form-check-input" name="forceTransmitEmails" />
-                                <label class="form-check-label">Forcer l’envoi de mail au délégué</label>
+                        <div id="es-id-force-transmit-emails-div" class="form-group mb-3">
+                            <div id="es-settings-shares-list-container-15" class="form-check form-switch form-switch-md">
+                                <input id="es-id-force-transmit-emails" type="checkbox" class="form-check-input" name="forceTransmitEmails" />
+                                <label class="form-check-label"><span th:text="#{settings.workspace.shares.forceEmail}"></span></label>
                             </div>
                         </div>
-
-                        <div id="selectFormDiv" class="form-group d-none">
-                            <label class="form-label" for="selectForm">Formulaires à déléguer</label>
-                            <select class="form-select" id="selectForm" name="form">
-                                <option value="" data-placeholder="true">Choisir un formulaire</option>
+                        <div id="es-id-select-workflow-div" class="form-group d-none">
+                            <label for="es-id-select-workflow" class="form-label"><span th:text="#{settings.workspace.shares.workflowLabel}"></span></label>
+                            <select id="es-id-select-workflow" class="form-select" name="workflow">
+                                <option value="" data-placeholder="true" th:text="#{settings.workspace.shares.chooseWorkflow}"></option>
+                                <th:block th:each="workflow : ${workflows}">
+                                    <option th:data="${workflow.authorizedShareTypes}" th:value="${workflow.id}" th:text="${workflow.description}"></option>
+                                </th:block>
+                            </select>
+                        </div>
+                        <div id="es-id-select-form-div" class="form-group d-none">
+                            <label for="es-id-select-form" class="form-label"><span th:text="#{settings.workspace.shares.forms}"></span></label>
+                            <select id="es-id-select-form" class="form-select" name="form">
+                                <option value="" data-placeholder="true" th:text="#{settings.workspace.shares.chooseForm}"></option>
                                 <th:block th:each="form : ${forms}">
                                     <option th:data="${form.authorizedShareTypes}" th:value="${form.id}" th:text="${form.title}"></option>
                                 </th:block>
                             </select>
                         </div>
 
-                        <div id="selectWorkflowDiv" class="form-group d-none">
-                            <label class="form-label" for="selectWorkflow">Circuits à déléguer</label>
-                            <select class="form-select" id="selectWorkflow" name="workflow">
-                                <option value="" data-placeholder="true">Choisir un circuit</option>
-                                <th:block th:each="workflow : ${workflows}">
-                                    <option th:data="${workflow.authorizedShareTypes}" th:value="${workflow.id}" th:text="${workflow.description}"></option>
-                                </th:block>
-                            </select>
-                        </div>
 
-                        <div class="form-group mb-3">
-                            <label class="form-label">Type de délégation</label>
+
+                        <div id="es-settings-shares-list-container-16" class="form-group mb-3">
+                            <label class="form-label"><span th:text="#{settings.workspace.shares.type}"></span></label>
                             <th:block th:each="shareType : ${T(org.esupportail.esupsignature.entity.enums.ShareType).values()}">
-                                <div class="form-check text-left required">
+                                <div th:id="'es-settings-share-type-' + ${shareType.name()}" class="form-check text-left required">
                                     <input th:id="'check-' + ${shareType.name()}" type="checkbox" class="form-check-input" name="types" th:value="${shareType.name()}" disabled/>
                                     <label class="form-check-label" th:for="'check-' + ${shareType.name()}" th:text="#{'usershare.sharetype.' + ${shareType.name()}}"></label>
                                 </div>
                             </th:block>
                         </div>
 
-                        <div id="sign-mod" class="form-group d-none mb-3" th:if="${globalProperties.shareMode > 2}">
-                            <label class="form-label" for="signWithOwnSign">Modalité de signature</label>
-                            <select class="slim-select-simple" id="signWithOwnSign" name="signWithOwnSign">
-                                <option value="" data-placeholder="true">Choisir un type</option>
-                                <option value="true" selected>Le délégué signe avec sa propre signature</option>
-                                <option value="false">Le délégué signe avec votre signature</option>
+                        <div id="es-id-sign-mod" class="form-group d-none mb-3" th:if="${globalProperties.shareMode > 2}">
+                            <label for="es-id-sign-with-own-sign" class="form-label"><span th:text="#{settings.workspace.shares.signature}"></span></label>
+                            <select id="es-id-sign-with-own-sign" class="es-slim-select-simple" name="signWithOwnSign">
+                                <option value="" data-placeholder="true" th:text="#{settings.workspace.shares.chooseType}"></option>
+                                <option value="true" selected th:text="#{settings.workspace.shares.ownSignature}"></option>
+                                <option value="false" th:text="#{settings.workspace.shares.yourSignature}"></option>
                             </select>
                         </div>
 
-                        <div class="form-group mb-3">
-                            <label class="form-label"for="selectUsers">Choix des délégués</label>
-                            <select id="selectUsers" class="auto-select-users" name="userIds" multiple="multiple"
-                                    required="required">
-                                <option data-placeholder="true"></option>
-                            </select>
+                        <div id="es-settings-shares-list-container-18" class="form-group mb-3">
+                            <label for="es-id-select-users" class="form-label"><span th:text="#{settings.workspace.shares.chooseRecipients}"></span></label>
+                            <div id="es-id-select-users-loading" class="es-user-select-loading position-relative w-100" aria-busy="true">
+                                <select id="es-id-select-users" class="auto-select-users" name="userIds" multiple="multiple"
+                                        required="required">
+                                    <option data-placeholder="true"></option>
+                                </select>
+                                <div th:replace="~{fragments/widgets/skeleton :: userSelect('es-id-select-users' + '-skeleton')}"></div>
+                            </div>
                         </div>
-                        <div class="form-group mb-3">
-                            <label class="form-label"for="beginDate">Date de début</label>
-                            <input type="datetime-local" id="beginDate" name="beginDate" class="form-control">
+                        <div id="es-share-previous-signbooks-option" class="form-check mb-3">
+                            <input id="es-share-include-previous-signbooks" type="checkbox" class="form-check-input" name="includePreviousSignBooks" />
+                            <label for="es-share-include-previous-signbooks" class="form-check-label" th:text="#{usershare.includePreviousSignBooks}"></label>
                         </div>
-                        <div class="form-group mb-3">
-                            <label class="form-label"for="endDate">Date de fin</label>
-                            <input type="datetime-local" id="endDate" name="endDate" class="form-control">
+                        <div id="es-settings-shares-list-container-19" class="form-group mb-3">
+                            <label for="es-id-begin-date" class="form-label" th:text="#{label.tsp.start.date}"></label>
+                            <input id="es-id-begin-date" type="datetime-local" name="beginDate" class="form-control">
+                        </div>
+                        <div id="es-settings-shares-list-container-20" class="form-group mb-3">
+                            <label for="es-id-end-date" class="form-label" th:text="#{label.tsp.end.date}"></label>
+                            <input id="es-id-end-date" type="datetime-local" name="endDate" class="form-control">
                         </div>
                     </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-danger" data-bs-dismiss="modal">Annuler</button>
-                        <input id="submitShare" type="button" class="btn btn-success" value="Valider">
-                        <input id="sendShare" type="submit" class="d-none">
+                    <div id="es-settings-shares-list-container-21" class="modal-footer gap-2">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
+                        <input id="es-id-submit-share" type="button" class="btn btn-success" th:value="#{common.action.validate}">
+                        <input id="es-id-send-share" type="submit" class="d-none">
                     </div>
                 </form>
             </div>
         </div>
     </div>
-</main>
-<footer th:replace="~{fragments/footer :: footer}"></footer>
+</section>
 </body>
 </html>

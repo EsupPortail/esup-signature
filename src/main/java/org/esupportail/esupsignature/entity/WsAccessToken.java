@@ -21,7 +21,7 @@ public class WsAccessToken {
 
     private Boolean publicAccess = false;
 
-    @ManyToMany(fetch = FetchType.EAGER)
+    @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
             name = "ws_access_token_workflows",
             joinColumns = @JoinColumn(name = "ws_access_token_id"),
@@ -76,6 +76,12 @@ public class WsAccessToken {
 
     public void setWorkflows(Set<Workflow> workflows) {
         this.workflows = workflows;
+    }
+
+    public boolean containsWorkflowId(Long workflowId) {
+        return workflows.stream()
+                .map(Workflow::getId)
+                .anyMatch(id -> Objects.equals(id, workflowId));
     }
 
     public Boolean getCreateSignrequest() {

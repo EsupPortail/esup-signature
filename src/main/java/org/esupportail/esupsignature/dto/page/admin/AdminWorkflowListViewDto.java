@@ -1,5 +1,6 @@
 package org.esupportail.esupsignature.dto.page.admin;
 
+import java.util.Date;
 import java.util.List;
 
 public class AdminWorkflowListViewDto {
@@ -39,6 +40,7 @@ public class AdminWorkflowListViewDto {
         private boolean publicUsage;
         private List<String> roles;
         private String createByEppn;
+        private Date createDate;
         private List<StepDto> workflowSteps;
         private boolean documentsSourceUriPresent;
         private boolean fromCode;
@@ -55,6 +57,8 @@ public class AdminWorkflowListViewDto {
         public void setPublicUsage(boolean publicUsage) { this.publicUsage = publicUsage; }
         public List<String> getRoles() { return roles; }
         public void setRoles(List<String> roles) { this.roles = roles; }
+        public Date getCreateDate() { return createDate; }
+        public void setCreateDate(Date createDate) { this.createDate = createDate; }
         public String getCreateByEppn() { return createByEppn; }
         public void setCreateByEppn(String createByEppn) { this.createByEppn = createByEppn; }
         public List<StepDto> getWorkflowSteps() { return workflowSteps; }

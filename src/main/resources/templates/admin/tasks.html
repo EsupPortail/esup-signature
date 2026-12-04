@@ -1,86 +1,142 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/head :: head}"></head>
-<meta http-equiv="refresh" content="10">
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-authenticated}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <body>
-<header th:replace="~{fragments/nav :: nav}"></header>
-<main role="main">
-    <div class="es-wrapper">
-        <nav id="breadcrumb" aria-label="breadcrumb" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase">
-            <ol id="breadcrumb-ol" class="breadcrumb">
-                <li class="breadcrumb-item"><a href="/admin" class="d-flex align-items-center"><i class="fi fi-rr-chess-queen"></i> Administration</a></li>
-                <li class="breadcrumb-item es-breadcrumb-title active">Tâches planifiées</li>
+<main layout:fragment="page-main" role="main">
+    <div id="es-tasks-wrapper" class="es-wrapper">
+        <nav id="es-id-breadcrumb" th:aria-label="#{common.navigation.breadcrumb}" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase ps-2">
+            <ol id="es-id-breadcrumb-ol" class="breadcrumb">
+                <li class="breadcrumb-item"><a href="/admin" class="d-flex align-items-center gap-2 lh-1"><i class="fi fi-rr-chess-queen" aria-hidden="true"></i><span th:text="#{common.label.administration}"></span></a></li>
+                <li class="breadcrumb-item active" aria-current="page"><span class="es-breadcrumb-title" th:text="#{sidebar.admin.scheduledTasks}"></span></li>
             </ol>
         </nav>
-        <div id="content" class="es-content-full">
-            <div class="es-main-content d-flex">
-                <div class="es-sidebar d-flex">
-                    <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
-                </div>
-                <div class="flex-grow-1">
-                    <div class="p-0 m-2 d-flex flex-column gap-2">
-                        <div class="card col-lg-12">
-                            <div class="card-body">
-                                <form th:action="@{/admin/tasks/run-archive}" method="POST">
-                                    <button class="btn btn-lg btn-primary btn-block" type="submit">
-                                        <div th:if="${isEnableArchiveTask}" class="justify-content-center">
-                                            Stopper l'archivage
-                                            <div class="spinner-border" role="status" style="width: 1rem; height: 1rem;">
-                                            </div>
-                                        </div>
-                                        <span th:unless="${isEnableArchiveTask}">Lancer l'archivage</span>
-                                    </button>
-                                </form>
+        <th:block layout:replace="~{fragments/layout/content :: workspace(contentClasses='', panelClasses='d-flex flex-column overflow-hidden', sidebar=true)}">
+            <div id="es-tasks-sidebar" layout:fragment="content-sidebar">
+                <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
+            </div>
+            <div id="es-tasks-panel" layout:fragment="content-panel">
+                <div id="es-tasks-content" class="es-main-content-admin overflow-auto scrollbar-style d-flex flex-column gap-2 p-2">
+                    <header class="d-flex flex-wrap align-items-center justify-content-between gap-3 flex-shrink-0">
+                        <h1 class="h3 fw-semibold d-flex align-items-center gap-3 mb-0">
+                            <span class="d-inline-flex align-items-center justify-content-center rounded-4 p-2 fs-5 lh-1 bg-primary-subtle text-primary-emphasis">
+                                <i class="fi fi-rr-completed" aria-hidden="true"></i>
+                            </span>
+                            <span th:text="#{sidebar.admin.scheduledTasks}"></span>
+                        </h1>
+                        <form method="get" th:action="@{/admin/tasks}">
+                            <button id="es-tasks-refresh" type="submit" class="btn btn-outline-primary d-inline-flex align-items-center gap-2">
+                                <i class="fi fi-rr-refresh" aria-hidden="true"></i>
+                                <span th:text="#{monitoring.refresh}"></span>
+                            </button>
+                        </form>
+                    </header>
+
+                    <section id="es-tasks-overview" class="es-section p-3" aria-labelledby="es-tasks-overview-title">
+                        <h2 id="es-tasks-overview-title" class="h5 mb-3" th:text="#{admin.tasks.overview}"></h2>
+                        <dl class="d-flex flex-wrap gap-2 mb-2">
+                            <div id="es-tasks-active" class="flex-fill rounded-2 p-3 bg-primary-subtle text-primary-emphasis">
+                                <dt class="small" th:text="#{admin.tasks.activeCount}"></dt>
+                                <dd class="fs-4 fw-semibold mb-0" th:text="${activeCount}"></dd>
                             </div>
-                        </div>
-                        <div class="card col-lg-12">
-                            <div class="card-body">
-                                <form th:action="@{/admin/tasks/run-clean}" method="POST">
-                                    <button class="btn btn-lg btn-primary btn-block" type="submit">
-                                        <div th:if="${isEnableCleanTask}" class="justify-content-center">
-                                            Stopper le nettoyage
-                                            <div class="spinner-border" role="status" style="width: 1rem; height: 1rem;">
-                                            </div>
-                                        </div>
-                                        <span th:unless="${isEnableCleanTask}">Lancer le nettoyage des demandes archivées et des corbeilles</span>
-                                    </button>
-                                </form>
+                            <div id="es-tasks-failed" class="flex-fill rounded-2 p-3 bg-danger-subtle text-danger-emphasis">
+                                <dt class="small" th:text="#{admin.tasks.failedCount}"></dt>
+                                <dd class="fs-4 fw-semibold mb-0" th:text="${failedCount}"></dd>
                             </div>
-                        </div>
-                        <div class="card col-lg-12">
-                            <div class="card-body">
-                                <form th:action="@{/admin/tasks/run-clean-uploading-sign-books}" method="POST">
-                                    <button class="btn btn-lg btn-primary btn-block" type="submit">
-                                        <div th:if="${isEnableCleanUploadingSignBookTask}" class="justify-content-center">
-                                            Stopper le nettoyage
-                                            <div class="spinner-border" role="status" style="width: 1rem; height: 1rem;">
-                                            </div>
-                                        </div>
-                                        <span th:unless="${isEnableCleanUploadingSignBookTask}">Lancer le nettoyage des brouillons</span>
-                                    </button>
-                                </form>
+                            <div id="es-tasks-planned" class="flex-fill rounded-2 p-3 bg-body-tertiary">
+                                <dt class="small" th:text="#{admin.tasks.enabledCount}"></dt>
+                                <dd class="fs-4 fw-semibold mb-0" th:text="${scheduledTasks.size() - disabledSchedules.size()}"></dd>
                             </div>
+                        </dl>
+                        <p class="small text-body-secondary mb-0" th:text="#{admin.tasks.localActivity}"></p>
+                    </section>
+
+                    <section id="es-tasks-workers" class="es-section p-3" aria-labelledby="es-tasks-workers-title">
+                        <h2 id="es-tasks-workers-title" class="h5 mb-3" th:text="#{admin.tasks.workers}"></h2>
+                        <div id="es-tasks-workers-table" class="table-responsive" tabindex="0" role="region" aria-labelledby="es-tasks-workers-title">
+                            <table class="table table-hover align-middle mb-0" aria-labelledby="es-tasks-workers-title">
+                                <thead>
+                                    <tr>
+                                        <th scope="col" th:text="#{admin.tasks.task}"></th>
+                                        <th scope="col" th:text="#{admin.tasks.status}"></th>
+                                        <th scope="col" th:text="#{admin.tasks.startedAt}"></th>
+                                        <th scope="col" th:text="#{admin.tasks.duration}"></th>
+                                        <th scope="col" th:text="#{common.label.actions}" class="text-end text-nowrap ps-3"></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="entry : ${tasks}" th:with="task=${entry.key}, activity=${entry.value}, disabled=${unavailableTasks.contains(task)}, status=${activity.status.name()}, label=${#messages.msg('admin.tasks.worker.' + task.name())}">
+                                        <th scope="row" class="fw-semibold" th:text="${label}"></th>
+                                        <td><span th:replace="~{admin/tasks :: statusBadge(${status}, ${disabled})}"></span></td>
+                                        <th:block th:replace="~{admin/tasks :: executionCells(${activity})}"></th:block>
+                                        <td class="text-end text-nowrap ps-3">
+                                            <form th:if="${task.action != null && !disabled && status != 'running' && status != 'stopping'}"
+                                                  th:action="@{/admin/tasks/run-{action}(action=${task.action})}" method="post">
+                                                <button th:id="|es-tasks-run-${task.action}|" type="submit" class="btn btn-sm btn-outline-primary"
+                                                        th:aria-label="#{admin.tasks.runLabel(${label})}" th:text="#{admin.tasks.run}"></button>
+                                            </form>
+                                            <form th:if="${task.stoppable && status == 'running'}"
+                                                  th:action="@{/admin/tasks/stop-{action}(action=${task.action})}" method="post">
+                                                <button th:id="|es-tasks-stop-${task.action}|" type="submit" class="btn btn-sm btn-outline-danger"
+                                                        th:aria-label="#{admin.tasks.stopLabel(${label})}" th:text="#{admin.tasks.stop}"></button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
                         </div>
-                        <div class="card col-lg-12">
-                            <div class="card-body">
-                                <form th:action="@{/admin/tasks/run-dss-refresh}" method="POST">
-                                    <button class="btn btn-lg btn-primary btn-block" type="submit">
-                                        <div th:if="${isEnableDssRefreshTask}" class="justify-content-center">
-                                            Stopper la synchronisation DSS
-                                            <div class="spinner-border" role="status" style="width: 1rem; height: 1rem;">
-                                            </div>
-                                        </div>
-                                        <span th:unless="${isEnableDssRefreshTask}">Lancer la synchronisation DSS</span>
-                                    </button>
-                                </form>
-                            </div>
+                    </section>
+
+                    <section id="es-tasks-scheduled" class="es-section p-3 mb-2" aria-labelledby="es-tasks-scheduled-title">
+                        <h2 id="es-tasks-scheduled-title" class="h5 mb-2" th:text="#{admin.tasks.schedules}"></h2>
+                        <p class="small text-body-secondary mb-3" th:text="#{admin.tasks.scheduleHelp}"></p>
+                        <div id="es-tasks-scheduled-table" class="table-responsive" tabindex="0" role="region" aria-labelledby="es-tasks-scheduled-title">
+                            <table class="table table-hover align-middle mb-0" aria-labelledby="es-tasks-scheduled-title">
+                                <thead>
+                                    <tr>
+                                        <th scope="col" th:text="#{admin.tasks.task}"></th>
+                                        <th scope="col" th:text="#{admin.tasks.frequency}"></th>
+                                        <th scope="col" th:text="#{admin.tasks.status}"></th>
+                                        <th scope="col" th:text="#{admin.tasks.startedAt}"></th>
+                                        <th scope="col" th:text="#{admin.tasks.duration}"></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="entry : ${scheduledTasks}" th:with="name=${entry.key}, activity=${entry.value}, schedule=${schedules.get(name)}">
+                                        <th scope="row" class="fw-semibold" th:text="#{${'admin.tasks.schedule.' + name}}"></th>
+                                        <td class="small">
+                                            <span th:if="${schedule.fixedRate() > 0}" th:text="#{admin.tasks.fixedRate(${schedule.fixedRate() / 1000})}"></span>
+                                            <span th:if="${schedule.fixedDelay() > 0}" th:text="#{admin.tasks.fixedDelay(${schedule.fixedDelay() / 1000})}"></span>
+                                            <code th:unless="${schedule.cron().isEmpty()}" th:text="${schedule.cron()}"></code>
+                                        </td>
+                                        <td><span th:replace="~{admin/tasks :: statusBadge(${activity.status.name()}, ${disabledSchedules.contains(name)})}"></span></td>
+                                        <th:block th:replace="~{admin/tasks :: executionCells(${activity})}"></th:block>
+                                    </tr>
+                                </tbody>
+                            </table>
                         </div>
-                    </div>
+                    </section>
                 </div>
             </div>
-        </div>
+        </th:block>
     </div>
+    <th:block th:remove="all">
+        <th:block th:fragment="statusBadge(status, disabled)">
+            <span th:if="${disabled}" class="badge rounded-pill text-bg-secondary" th:text="#{admin.tasks.status.disabled}"></span>
+            <span th:if="${!disabled || status == 'running' || status == 'stopping' || status == 'failed'}"
+                  class="badge rounded-pill text-nowrap" th:classappend="${statusColors.getOrDefault(status, 'text-bg-secondary')}"
+                  th:text="#{${'admin.tasks.status.' + status}}"></span>
+        </th:block>
+        <th:block th:fragment="executionCells(activity)">
+            <td class="text-nowrap">
+                <time th:if="${activity.startedAt != null}" th:datetime="${activity.startedAt.toOffsetDateTime()}"
+                      th:text="${#temporals.format(activity.startedAt, 'dd/MM/yyyy HH:mm:ss')}"></time>
+                <span th:unless="${activity.startedAt != null}" th:text="#{admin.tasks.noValue}"></span>
+            </td>
+            <td class="text-nowrap">
+                <span th:if="${activity.durationMillis != null}" th:text="#{admin.tasks.elapsed(${activity.durationMillis})}"></span>
+                <span th:unless="${activity.durationMillis != null}" th:text="#{admin.tasks.noValue}"></span>
+            </td>
+        </th:block>
+    </th:block>
 </main>
-<footer th:replace="~{fragments/footer :: footer}"></footer>
 </body>
 </html>

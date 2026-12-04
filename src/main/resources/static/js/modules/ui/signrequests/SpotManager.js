@@ -1,22 +1,25 @@
+import {cloneTemplate} from "../../utils/DomTemplates.js?version=@version@";
+import {setStyles} from "../../utils/DomGeometry.js?version=@version@";
 export class SpotManager {
+
+    static addControllers = new Map();
 
     constructor(state, options = {}) {
         this.state = state;
         this.spotAddEnabled = false;
         this.stepDefinitions = this.buildStepDefinitions();
-        this.activeWorkspaceScope = $();
-        this.preservedWorkspaceVisualScope = $();
-        this.preservedSidebarScope = $();
+        this.activeWorkspaceScope = [];
+        this.preservedWorkspaceVisualScope = [];
+        this.preservedSidebarScope = [];
         this.options = {
-            signSpaceNamespace: options.signSpaceNamespace ?? ".spotManagerSignSpace",
             spotAddNamespace: options.spotAddNamespace ?? ".spotManagerAdd",
+            canAddSpot: options.canAddSpot ?? (() => false),
             getSpots: options.getSpots ?? (() => []),
             setSpots: options.setSpots ?? (() => {}),
             getCurrentSignRequestParamses: options.getCurrentSignRequestParamses ?? (() => []),
             setCurrentSignRequestParamses: options.setCurrentSignRequestParamses ?? (() => {}),
             getCurrentStepNumber: options.getCurrentStepNumber ?? (() => null),
             isSignable: options.isSignable ?? (() => false),
-            isManager: options.isManager ?? (() => false),
             getCurrentSignType: options.getCurrentSignType ?? (() => null),
             getUserName: options.getUserName ?? (() => null),
             getFormId: options.getFormId ?? (() => null),
@@ -40,74 +43,61 @@ export class SpotManager {
     activateSpotAddMode() {
         this.spotAddEnabled = true;
         const pdfViewer = this.options.getPdfViewer();
-        const workspace = $("#workspace");
-        const signrequestScope = $(".es-signrequest-main-content *");
-        const navigationToolsSelector = "#fullheight, #fullheight *, #fullwidth, #fullwidth *, #zoomout, #zoomout *, #zoomin, #zoomin *, #prev, #prev *, #next, #next *, #end-button, #end-button *, #page_num";
-        const sidebarRoots = $(".es-signrequest-main-content #sidebar, .es-signrequest-main-content > .es-sidebar");
-        this.preservedSidebarScope = sidebarRoots.length
-            ? sidebarRoots.parentsUntil(".es-signrequest-main-content").addBack()
-            : $();
-        const mainContent = workspace.closest(".es-main-content");
-        const workspaceElement = workspace.get(0);
-        this.activeWorkspaceScope = mainContent.length && workspaceElement != null ? mainContent.children().has(workspaceElement) : $();
-        this.preservedWorkspaceVisualScope = workspace.length
-            ? workspace.parentsUntil(".es-main-content").addBack()
-            : $();
-        this.activeWorkspaceScope.addClass("es-spot-add-scope");
-        $("body").addClass("es-spot-add-mode");
-        signrequestScope.css('pointer-events', 'none');
-        $(navigationToolsSelector).css('pointer-events', 'auto');
-        $('#workspace, #workspace *').css('pointer-events', 'auto');
-        this.preservedSidebarScope.css({
-            opacity: 1,
-            filter: 'none',
-            'pointer-events': 'auto'
-        });
-        this.preservedSidebarScope.find('*').css('pointer-events', 'auto');
-        this.preservedWorkspaceVisualScope.css({
-            opacity: 1,
-            filter: 'none'
-        });
-        $("#cross_999999, #cross_999999 *").css('pointer-events', 'auto');
-        $("#spot-modal, #spot-modal *").css('pointer-events', 'auto');
-        $("#spot-modal .ss-main, #spot-modal .ss-main *, .ss-content, .ss-content *").css('pointer-events', 'auto');
-        $(".textLayer").each(function () {
-            $(this).addClass("text-disable-selection");
-        });
+        const workspace = document.getElementById("es-id-workspace-pdf");
+        const sidebarRoots = document.querySelectorAll(".es-signrequest-main-content #es-id-sidebar, .es-signrequest-main-content > .es-sidebar");
+        this.preservedSidebarScope = [];
+        for (const root of sidebarRoots) {
+            for (let element = root; element != null && !element.matches(".es-signrequest-main-content"); element = element.parentElement) {
+                if (!this.preservedSidebarScope.includes(element)) this.preservedSidebarScope.push(element);
+            }
+        }
+        const mainContent = workspace?.closest("#es-id-content");
+        this.activeWorkspaceScope = [];
+        if (mainContent != null && workspace != null) {
+            this.activeWorkspaceScope = [...mainContent.children].filter(element => element !== workspace && element.contains(workspace));
+        }
+        this.preservedWorkspaceVisualScope = [];
+        for (let element = workspace; element != null && element.id !== "es-id-content"; element = element.parentElement) {
+            this.preservedWorkspaceVisualScope.push(element);
+        }
+        for (const element of this.activeWorkspaceScope) element.classList.add("es-spot-add-scope");
+        document.body.classList.add("es-spot-add-mode");
+        for (const element of document.querySelectorAll('.es-signrequest-main-content *')) element.style.pointerEvents = 'none';
+        for (const element of document.querySelectorAll('#es-id-tools, #es-id-tools *')) element.style.pointerEvents = 'auto';
+        for (const element of document.querySelectorAll('#es-id-workspace-pdf, #es-id-workspace-pdf *')) element.style.pointerEvents = 'auto';
+        for (const element of this.preservedSidebarScope) {
+            setStyles(element, {opacity: 1, filter: 'none', pointerEvents: 'auto'});
+            for (const child of element.querySelectorAll('*')) child.style.pointerEvents = 'auto';
+        }
+        for (const element of this.preservedWorkspaceVisualScope) setStyles(element, {opacity: 1, filter: 'none'});
+        for (const element of document.querySelectorAll("#es-id-cross_999999, #es-id-cross_999999 *")) element.style.pointerEvents = "auto";
+        for (const element of document.querySelectorAll("#es-id-spot-modal, #es-id-spot-modal *")) element.style.pointerEvents = "auto";
+        for (const element of document.querySelectorAll("#es-id-spot-modal .ss-main, #es-id-spot-modal .ss-main *, .ss-content, .ss-content *")) element.style.pointerEvents = "auto";
+        for (const element of document.querySelectorAll(".textLayer")) element.classList.add("es-text-disable-selection");
     }
 
     deactivateSpotAddMode() {
         this.spotAddEnabled = false;
         const pdfViewer = this.options.getPdfViewer();
-        const signrequestScope = $(".es-signrequest-main-content *");
-        $("body").removeClass("es-spot-add-mode");
-        this.activeWorkspaceScope.removeClass("es-spot-add-scope");
-        this.activeWorkspaceScope = $();
-        this.preservedWorkspaceVisualScope.css({
-            opacity: '',
-            filter: ''
-        });
-        this.preservedWorkspaceVisualScope = $();
-        this.preservedSidebarScope.css({
-            opacity: '',
-            filter: '',
-            'pointer-events': ''
-        });
-        this.preservedSidebarScope.find('*').css('pointer-events', '');
-        this.preservedSidebarScope = $();
-        if (pdfViewer?.pdfDiv != null) {
-            pdfViewer.pdfDiv.css('cursor', 'default');
+        document.body.classList.remove("es-spot-add-mode");
+        for (const element of this.activeWorkspaceScope) element.classList.remove("es-spot-add-scope");
+        this.activeWorkspaceScope = [];
+        for (const element of this.preservedWorkspaceVisualScope) setStyles(element, {opacity: '', filter: ''});
+        this.preservedWorkspaceVisualScope = [];
+        for (const element of this.preservedSidebarScope) {
+            setStyles(element, {opacity: '', filter: '', pointerEvents: ''});
+            for (const child of element.querySelectorAll('*')) child.style.pointerEvents = '';
         }
-        signrequestScope.css('pointer-events', '');
-        $(".textLayer").each(function () {
-            $(this).removeClass("text-disable-selection");
-        });
+        this.preservedSidebarScope = [];
+        if (pdfViewer?.pdfDiv != null) {
+            pdfViewer.pdfDiv.style.cursor = 'default';
+        }
+        for (const element of document.querySelectorAll('.es-signrequest-main-content *')) element.style.pointerEvents = '';
+        for (const element of document.querySelectorAll(".textLayer")) element.classList.remove("es-text-disable-selection");
     }
 
     exitSpotAddMode() {
-        $(document).off("click" + this.options.spotAddNamespace);
-        $(document).off("keydown" + this.options.spotAddNamespace);
-        $("#spot-modal").off("hidden.bs.modal" + this.options.spotAddNamespace);
+        this.addController?.abort();
         this.options.setToolsDisabled(false);
         this.options.setInsertActionsDisabled(false);
         this.options.setSignSpacesDroppableEnabled(true);
@@ -116,34 +106,33 @@ export class SpotManager {
     }
 
     cancelSpotAddMode() {
-        const deleteBtn = $("#delete-add-spot");
-        if (deleteBtn.length) {
-            deleteBtn.trigger("click");
+        const deleteBtn = document.getElementById("es-id-delete-add-spot");
+        if (deleteBtn != null) {
+            deleteBtn.click();
             return;
         }
         this.exitSpotAddMode();
     }
 
     changeSpotStep() {
-        let stepNumber = this.getSpotStepField().val();
-        $('[id^="liveStep-"]').each(function () {
-            $(this).find(".step-vertical-content")
-                .removeClass("bg-success bg-secondary-subtle")
-                .addClass("bg-light");
-        });
-        let liveStep = $("#liveStep-" + stepNumber);
-        liveStep.find(".step-vertical-content")
-            .removeClass("bg-light bg-secondary-subtle")
-            .addClass("bg-secondary");
+        const stepNumber = this.getSpotStepField()?.value;
+        for (const element of document.querySelectorAll('[id^="liveStep-"] .es-step-vertical-content')) {
+            element.classList.remove("bg-success", "bg-secondary-subtle");
+            element.classList.add("bg-light");
+        }
+        for (const element of document.getElementById("liveStep-" + stepNumber)?.querySelectorAll(".es-step-vertical-content") ?? []) {
+            element.classList.remove("bg-light", "bg-secondary-subtle");
+            element.classList.add("bg-secondary");
+        }
         this.refreshSpotRecipientOptions();
     }
 
     getSpotStepField() {
-        return $("[name='spotStepNumber']").first();
+        return document.querySelector("[name='spotStepNumber']");
     }
 
     getSpotRecipientField() {
-        return $("[name='recipientId']").first();
+        return document.querySelector("[name='recipientId']");
     }
 
     buildStepDefinitions() {
@@ -169,12 +158,11 @@ export class SpotManager {
             }));
         }
 
-        const recipientOptions = this.getSpotRecipientField().find("option[data-step-number]");
+        const recipientOptions = this.getSpotRecipientField()?.querySelectorAll("option[data-step-number]") ?? [];
         const recipientsByStep = new Map();
-        recipientOptions.each((_, optionElement) => {
-            const option = $(optionElement);
-            const stepNumber = option.attr("data-step-number");
-            const value = option.attr("value");
+        recipientOptions.forEach(option => {
+            const stepNumber = option.getAttribute("data-step-number");
+            const value = option.getAttribute("value");
             if (stepNumber == null || value == null || value === "") {
                 return;
             }
@@ -183,27 +171,26 @@ export class SpotManager {
             }
             recipientsByStep.get(stepNumber).push({
                 id: String(value),
-                label: option.text()
+                label: option.textContent
             });
         });
 
         const stepField = this.getSpotStepField();
-        if (!stepField.length) {
+        if (stepField == null) {
             return [];
         }
 
         const definitions = [];
-        if (stepField.is("select")) {
-            stepField.find("option[value]").each((_, optionElement) => {
-                const option = $(optionElement);
-                const value = option.attr("value") ?? "";
+        if (stepField.matches("select")) {
+            stepField.querySelectorAll("option[value]").forEach(option => {
+                const value = option.getAttribute("value") ?? "";
                 if (value === "") {
                     return;
                 }
                 definitions.push({
                     stepNumber: String(value),
-                    allSignToComplete: option.attr("data-es-all-sign-to-complete") === "true",
-                    multiSign: option.attr("data-es-multi-sign") !== "false",
+                    allSignToComplete: option.getAttribute("data-es-all-sign-to-complete") === "true",
+                    multiSign: option.getAttribute("data-es-multi-sign") !== "false",
                     recipients: recipientsByStep.get(String(value)) ?? []
                 });
             });
@@ -211,10 +198,10 @@ export class SpotManager {
         }
 
         return [{
-            stepNumber: String(stepField.val() ?? stepField.attr("value") ?? "1"),
-            allSignToComplete: stepField.attr("data-es-all-sign-to-complete") === "true",
-            multiSign: stepField.attr("data-es-multi-sign") !== "false",
-            recipients: recipientsByStep.get(String(stepField.val() ?? stepField.attr("value") ?? "1")) ?? []
+            stepNumber: String(stepField.value ?? stepField.getAttribute("value") ?? "1"),
+            allSignToComplete: stepField.getAttribute("data-es-all-sign-to-complete") === "true",
+            multiSign: stepField.getAttribute("data-es-multi-sign") !== "false",
+            recipients: recipientsByStep.get(String(stepField.value ?? stepField.getAttribute("value") ?? "1")) ?? []
         }];
     }
 
@@ -311,26 +298,24 @@ export class SpotManager {
         }
 
         const spotStepNumber = this.getSpotStepField();
-        if (!spotStepNumber.length) {
+        if (spotStepNumber == null) {
             return {allSignToComplete: false, multiSign: true, recipientCount: 0};
         }
 
         let source = spotStepNumber;
-        if (spotStepNumber.is("select")) {
-            source = spotStepNumber.find(`option[value='${stepNumber}']`).first();
-            if (!source.length) {
+        if (spotStepNumber.matches("select")) {
+            source = [...spotStepNumber.options].find(option => option.value === String(stepNumber));
+            if (source == null) {
                 return {allSignToComplete: false, multiSign: true, recipientCount: 0};
             }
         }
 
-        const fallbackRecipients = this.getSpotRecipientField()
-            .find(`option[data-step-number='${stepNumber}']`)
-            .filter((_, optionElement) => ($(optionElement).attr("value") ?? "") !== "")
-            .length;
-        const recipientCount = parseInt(source.attr("data-es-recipient-count"), 10);
+        const fallbackRecipients = [...(this.getSpotRecipientField()?.querySelectorAll("option[data-step-number]") ?? [])]
+            .filter(option => option.dataset.stepNumber === String(stepNumber) && (option.getAttribute("value") ?? "") !== "").length;
+        const recipientCount = parseInt(source.getAttribute("data-es-recipient-count"), 10);
         return {
-            allSignToComplete: source.attr("data-es-all-sign-to-complete") === "true",
-            multiSign: source.attr("data-es-multi-sign") !== "false",
+            allSignToComplete: source.getAttribute("data-es-all-sign-to-complete") === "true",
+            multiSign: source.getAttribute("data-es-multi-sign") !== "false",
             recipientCount: Number.isFinite(recipientCount) ? recipientCount : fallbackRecipients
         };
     }
@@ -364,49 +349,38 @@ export class SpotManager {
 
     hasAvailableSpotTarget() {
         const spotStepNumber = this.getSpotStepField();
-        if (!spotStepNumber.length) {
+        if (spotStepNumber == null) {
             return true;
         }
-        if (!spotStepNumber.is("select")) {
-            return this.isStepAvailableForSpot(spotStepNumber.val() ?? spotStepNumber.attr("value") ?? "1");
+        if (!spotStepNumber.matches("select")) {
+            return this.isStepAvailableForSpot(spotStepNumber.value ?? spotStepNumber.getAttribute("value") ?? "1");
         }
-        return spotStepNumber.find("option[value]")
-            .toArray()
-            .some(optionElement => {
-                const option = $(optionElement);
-                const value = option.attr("value") ?? "";
+        return [...spotStepNumber.querySelectorAll("option[value]")]
+            .some(option => {
+                const value = option.getAttribute("value") ?? "";
                 return value !== ""
-                    && !option.is("[data-placeholder='true']")
+                    && !option.matches("[data-placeholder='true']")
                     && this.isStepAvailableForSpot(value);
             });
     }
 
     syncSlimSelect(selectField, items, selectedValue) {
-        const slim = selectField.get(0)?.slim;
+        const slim = selectField?.slim;
         if (slim != null && typeof slim.setData === "function") {
             items.forEach(item => {
                 item.selected = item.value === selectedValue;
             });
             slim.setData(items);
             if (typeof slim.setSelected === "function") {
-                slim.setSelected(selectedValue === "" ? "" : selectedValue);
+                slim.setSelected(selectedValue);
             }
         }
     }
 
-    escapeHtml(value) {
-        return String(value ?? "")
-            .replaceAll("&", "&amp;")
-            .replaceAll("<", "&lt;")
-            .replaceAll(">", "&gt;")
-            .replaceAll('"', "&quot;")
-            .replaceAll("'", "&#39;");
-    }
-
     rebuildRecipientFieldOptions(recipientField, recipients, selectedValue, occupiedRecipientIds, hasGenericSpot, multiSign) {
-        const optionHtml = ["<option data-placeholder='true' readonly='' value=''>Choisir un destinataire</option>"];
+        const options = cloneTemplate('es-id-spot-recipient-template');
         const slimData = [{
-            text: "Choisir un destinataire",
+            text: options.firstElementChild.textContent,
             value: "",
             disabled: false,
             placeholder: true,
@@ -416,7 +390,11 @@ export class SpotManager {
         recipients.forEach(recipient => {
             const value = String(recipient.id);
             const disabled = multiSign === false && (hasGenericSpot || occupiedRecipientIds.has(value));
-            optionHtml.push(`<option value='${this.escapeHtml(value)}'${disabled ? " disabled='disabled'" : ""}>${this.escapeHtml(recipient.label)}</option>`);
+            const option = cloneTemplate('es-id-spot-recipient-option-template').firstElementChild;
+            option.value = value;
+            option.disabled = disabled;
+            option.textContent = recipient.label;
+            options.append(option);
             slimData.push({
                 text: recipient.label,
                 value,
@@ -426,24 +404,24 @@ export class SpotManager {
             });
         });
 
-        recipientField.html(optionHtml.join(""));
+        recipientField.replaceChildren(options);
         const nextValue = slimData.some(item => item.value === selectedValue && item.disabled !== true) ? selectedValue : "";
-        recipientField.val(nextValue);
+        recipientField.value = nextValue;
         this.syncSlimSelect(recipientField, slimData, nextValue);
         return nextValue;
     }
 
     refreshSpotRecipientOptions() {
         const recipientField = this.getSpotRecipientField();
-        const recipientWrapper = $("#divSpotRecipientId");
+        const recipientWrapper = document.getElementById("es-id-div-spot-recipient-id");
         const spotStepNumber = this.getSpotStepField();
-        if (!recipientField.length || !recipientWrapper.length || !spotStepNumber.length) {
+        if (recipientField == null || recipientWrapper == null || spotStepNumber == null) {
             return;
         }
 
-        const stepValue = spotStepNumber.val() ?? "";
+        const stepValue = spotStepNumber.value ?? "";
         const requiresRecipient = stepValue !== "" && this.stepRequiresRecipientSelection(stepValue);
-        let nextValue = recipientField.val() ?? "";
+        let nextValue = recipientField.value ?? "";
         const spots = Array.isArray(this.options.getSpots()) ? this.options.getSpots() : [];
         const stepSpots = spots.filter(spot => String(spot?.stepNumber ?? "") === String(stepValue));
         const hasGenericSpot = stepSpots.some(spot => spot?.recipientId == null);
@@ -454,15 +432,15 @@ export class SpotManager {
                 .map(recipientId => String(recipientId))
         );
         const recipients = requiresRecipient ? this.getStepRecipients(stepValue) : [];
-        recipientField.prop("required", requiresRecipient);
-        recipientField.prop("disabled", !requiresRecipient);
-        recipientWrapper.toggleClass("d-none", !requiresRecipient);
+        recipientField.required = requiresRecipient;
+        recipientField.disabled = !requiresRecipient;
+        recipientWrapper.classList.toggle("d-none", !requiresRecipient);
         if (!requiresRecipient) {
             nextValue = "";
-            recipientField.html("<option data-placeholder='true' readonly='' value=''>Choisir un destinataire</option>");
-            recipientField.val("");
+            recipientField.replaceChildren(cloneTemplate('es-id-spot-recipient-template'));
+            recipientField.value = "";
             this.syncSlimSelect(recipientField, [{
-                text: "Choisir un destinataire",
+                text: recipientField.querySelector("option").textContent,
                 value: "",
                 disabled: false,
                 placeholder: true,
@@ -473,25 +451,24 @@ export class SpotManager {
 
         const metadata = this.getStepMetadata(stepValue);
         nextValue = this.rebuildRecipientFieldOptions(recipientField, recipients, nextValue, occupiedRecipientIds, hasGenericSpot, metadata.multiSign);
-        recipientField.val(nextValue);
+        recipientField.value = nextValue;
     }
 
     refreshSpotStepOptions() {
         const spotStepNumber = this.getSpotStepField();
-        if (!spotStepNumber.length || spotStepNumber.attr("type") === "hidden") {
+        if (spotStepNumber == null || spotStepNumber.getAttribute("type") === "hidden") {
             this.refreshSpotRecipientOptions();
             return;
         }
 
         const spots = Array.isArray(this.options.getSpots()) ? this.options.getSpots() : [];
 
-        let nextValue = spotStepNumber.val() ?? "";
+        let nextValue = spotStepNumber.value ?? "";
         const slimData = [];
 
-        spotStepNumber.find("option").each((_, optionElement) => {
-            const option = $(optionElement);
-            const value = option.attr("value") ?? "";
-            const isPlaceholder = option.is("[data-placeholder='true']");
+        spotStepNumber.querySelectorAll("option").forEach(option => {
+            const value = option.getAttribute("value") ?? "";
+            const isPlaceholder = option.matches("[data-placeholder='true']");
             const stepSpots = spots.filter(spot => String(spot?.stepNumber ?? "") === value);
             let shouldDisable = false;
             if (!isPlaceholder && value !== "") {
@@ -509,9 +486,9 @@ export class SpotManager {
                     shouldDisable = stepSpots.length > 0;
                 }
             }
-            option.prop("disabled", shouldDisable);
+            option.disabled = shouldDisable;
             slimData.push({
-                text: option.text(),
+                text: option.textContent,
                 value: value,
                 disabled: shouldDisable,
                 placeholder: isPlaceholder,
@@ -522,7 +499,7 @@ export class SpotManager {
             }
         });
 
-        spotStepNumber.val(nextValue);
+        spotStepNumber.value = nextValue;
         this.syncSlimSelect(spotStepNumber, slimData, nextValue);
         this.refreshSpotRecipientOptions();
     }
@@ -571,9 +548,10 @@ export class SpotManager {
             return;
         }
         const spots = Array.isArray(this.options.getSpots()) ? [...this.options.getSpots()] : [];
-        $(".step-vertical-content")
-            .removeClass("bg-success bg-secondary-subtle")
-            .addClass("bg-light");
+        for (const element of document.querySelectorAll(".es-step-vertical-content")) {
+            element.classList.remove("bg-success", "bg-secondary-subtle");
+            element.classList.add("bg-light");
+        }
         this.exitSpotAddMode();
 
         const spotId = parseInt(spotData.id, 10);
@@ -608,13 +586,11 @@ export class SpotManager {
                 : [];
             const alreadyCurrent = currentParams.some(param => parseInt(param?.id, 10) === spotId);
             if (!alreadyCurrent) {
-                currentParams.push({...normalizedSpot, ready: false});
+                currentParams.push({...normalizedSpot, ready: false, documentOverlayZIndex: spotData.documentOverlayZIndex});
                 this.options.setCurrentSignRequestParamses(currentParams);
             }
-            this.options.refreshSignFields();
-        } else if (this.options.isManager()) {
-            this.options.refreshSignFields();
         }
+        this.options.refreshSignFields();
     }
 
     onSpotDeleted(spotId) {
@@ -634,63 +610,76 @@ export class SpotManager {
         this.options.refreshSpotActionAvailability();
     }
 
-    bindSignSpaceDelete(signSpaceDiv) {
-        const spotId = parseInt(signSpaceDiv.attr("data-es-spot-id"), 10);
-        const deleteBtn = signSpaceDiv.find(".slot-delete-btn");
-        if (!Number.isFinite(spotId) || !deleteBtn.length) {
+    bindSignSpaceDelete(signSpaceDiv, signal) {
+        const spotId = parseInt(signSpaceDiv.getAttribute("data-es-spot-id"), 10);
+        const deleteBtn = signSpaceDiv.querySelector(".es-slot-delete-btn");
+        if (!Number.isFinite(spotId) || deleteBtn == null) {
             return;
         }
-        deleteBtn.off("click" + this.options.signSpaceNamespace).on("click" + this.options.signSpaceNamespace, e => {
+        deleteBtn.addEventListener('click', e => {
             e.stopPropagation();
-            bootbox.confirm("Supprimer cet emplacement de signature ?", result => {
-                if (!result) {
-                    return;
-                }
-                const csrf = this.options.getCsrf();
-                let url = "/ws-secure/global/delete-spot/" + this.options.getSignRequestId() + "/" + spotId + "?" + csrf.parameterName + "=" + csrf.token;
-                if (this.options.getCurrentSignType() === "form") {
-                    url = "/" + this.options.getUserName() + "/forms/delete-spot/" + this.options.getFormId() + "/" + spotId + "?" + csrf.parameterName + "=" + csrf.token;
-                }
-                $.ajax({
-                    method: 'DELETE',
-                    url: url,
-                    success: () => {
+            esupDialog.confirm({
+                dialogType: 'delete',
+                message: globalThis.esupMessage('dialog.message.deleteSpot'),
+                callback: async result => {
+                    if (!result) {
+                        return;
+                    }
+                    const csrf = this.options.getCsrf();
+                    let url = "/ws-secure/global/delete-spot/" + this.options.getSignRequestId() + "/" + spotId + "?" + csrf.parameterName + "=" + csrf.token;
+                    if (this.options.getCurrentSignType() === "form") {
+                        url = "/" + this.options.getUserName() + "/forms/delete-spot/" + this.options.getFormId() + "/" + spotId + "?" + csrf.parameterName + "=" + csrf.token;
+                    }
+                    try {
+                        const response = await fetch(url, {
+                            method: 'DELETE',
+                            headers: {
+                                'X-Requested-With': 'XMLHttpRequest',
+                            }
+                        });
+                        if (!response.ok) {
+                            throw new Error(`HTTP ${response.status}`);
+                        }
                         signSpaceDiv.remove();
                         this.onSpotDeleted(spotId);
+                    } catch (error) {
+                        console.debug('Request failed', error);
                     }
-                });
+                }
             });
-        });
+        }, {signal});
     }
 
     enableSpotAdd() {
+        if (!this.options.canAddSpot()) {
+            return;
+        }
         this.options.exitCommentAddMode();
         this.exitSpotAddMode();
         this.refreshSpotStepOptions();
         this.options.setInsertActionsDisabled(true);
         this.options.setSignSpacesDroppableEnabled(false);
         this.activateSpotAddMode();
-        $(document).off("click" + this.options.spotAddNamespace);
-        $(document).on("click" + this.options.spotAddNamespace, "#delete-add-spot", () => {
-            this.exitSpotAddMode();
-        });
-        $(document).off("keydown" + this.options.spotAddNamespace);
-        $(document).on("keydown" + this.options.spotAddNamespace, e => {
-            if (e.key === "Escape") {
-                e.preventDefault();
+        SpotManager.addControllers.get(this.options.spotAddNamespace)?.abort();
+        this.addController = new AbortController();
+        SpotManager.addControllers.set(this.options.spotAddNamespace, this.addController);
+        const signal = this.addController.signal;
+        document.addEventListener("click", event => {
+            if (event.target.closest("#es-id-delete-add-spot") != null) this.exitSpotAddMode();
+        }, {signal});
+        document.addEventListener("keydown", event => {
+            if (event.key === "Escape") {
+                event.preventDefault();
                 this.cancelSpotAddMode();
             }
-        });
-        $("#spot-modal").off("hidden.bs.modal" + this.options.spotAddNamespace);
-        $("#commentHelp").remove();
+        }, {signal});
+        document.getElementById("commentHelp")?.remove();
         this.options.setSpotActionButtonsDisabled(true);
         this.options.startSpotPlacement();
     }
 
     destroy() {
-        $(document).off("click" + this.options.spotAddNamespace);
-        $(document).off("keydown" + this.options.spotAddNamespace);
-        $("#spot-modal").off("hidden.bs.modal" + this.options.spotAddNamespace);
+        this.addController?.abort();
         this.deactivateSpotAddMode();
     }
 

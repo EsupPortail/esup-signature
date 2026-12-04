@@ -1,5 +1,7 @@
 package org.esupportail.esupsignature.dto.page.user.signrequest;
 
+import org.esupportail.esupsignature.dto.page.user.signbook.ResumeStepDto;
+
 import org.esupportail.esupsignature.entity.Comment;
 import org.esupportail.esupsignature.entity.Field;
 import org.esupportail.esupsignature.entity.SignRequestParams;
@@ -10,6 +12,12 @@ import org.esupportail.esupsignature.entity.enums.SignType;
 import java.util.List;
 
 public class SignRequestFullDto {
+
+    private List<ResumeStepDto> resumeSteps = List.of();
+
+    public List<ResumeStepDto> getResumeSteps() { return resumeSteps; }
+    public void setResumeSteps(List<ResumeStepDto> resumeSteps) { this.resumeSteps = resumeSteps; }
+    public boolean isResumeAvailable() { return resumeSteps.stream().anyMatch(ResumeStepDto::isAvailable); }
 
     private Long signRequestId;
     private Long dataId;
@@ -38,6 +46,7 @@ public class SignRequestFullDto {
     private Boolean attachmentRequire;
     private Boolean attachmentAddAllowed;
     private Boolean manager;
+    private Boolean spotAddAllowed;
     private Boolean updateAllowed;
     private Boolean commentDeleteAllowed;
     private Boolean hasDocumentsHistory;
@@ -96,6 +105,8 @@ public class SignRequestFullDto {
     public void setAttachmentAddAllowed(Boolean attachmentAddAllowed) { this.attachmentAddAllowed = attachmentAddAllowed; }
     public Boolean getManager() { return manager; }
     public void setManager(Boolean manager) { this.manager = manager; }
+    public Boolean getSpotAddAllowed() { return spotAddAllowed; }
+    public void setSpotAddAllowed(Boolean spotAddAllowed) { this.spotAddAllowed = spotAddAllowed; }
     public Boolean getUpdateAllowed() { return updateAllowed; }
     public void setUpdateAllowed(Boolean updateAllowed) { this.updateAllowed = updateAllowed; }
     public Boolean getCommentDeleteAllowed() { return commentDeleteAllowed; }
