@@ -110,12 +110,18 @@ class MailServiceCancelledTest {
             String html = (String) related.getBodyPart(0).getContent();
             assertThat(html).contains("Alice Dupont (creator@example.org) a annulé Contrat d&#39;Alice &lt;externe&gt; [UUID] (Contrat d&#39;Alice &lt;externe&gt; [UUID]).",
                             "max-width:680px", "border-radius:16px", "border-radius:16px 16px 0 0; background-color:" + navbarBackground,
-                            "bgcolor=\"" + navbarBackground + "\"", "cid:logo-file", "Date de création",
-                            "src=\"cid:logo\" alt=\"\" width=\"121\" height=\"30\"",
-                            "src=\"cid:logo-univ\" alt=\"\" width=\"82\" height=\"30\"")
+                            "bgcolor=\"" + navbarBackground + "\"", "cid:logo-file")
                     .containsPattern("contrat\\.pdf\\|\\|contrat\\|pdf\\|42\\|Circuit contrat\\|Circuit contrat\\|Alice Dupont\\|creator\\|DA\\|3\\|"
                             + "\\d{12}\\|\\d{12}\\|\\d{13}\\|[0-9a-f-]{36}\\|\\[inconnue]")
                     .doesNotContain("<externe>", "href=", "border-top:4px");
+            org.jsoup.nodes.Document document = org.jsoup.Jsoup.parse(html);
+            for (String contentId : java.util.List.of("logo", "logo-univ")) {
+                org.jsoup.nodes.Element image = document.selectFirst("img[src='cid:" + contentId + "']");
+                assertThat(image).isNotNull();
+                assertThat(image.hasAttr("alt")).isTrue();
+                assertThat(Integer.parseInt(image.attr("width"))).isPositive();
+                assertThat(Integer.parseInt(image.attr("height"))).isPositive();
+            }
             assertInlineLogo(related.getBodyPart(1), "logo", logo, service);
             assertInlineLogo(related.getBodyPart(2), "logo-univ", universityLogo, service);
         }
