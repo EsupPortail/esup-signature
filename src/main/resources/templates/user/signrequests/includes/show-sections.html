@@ -18,7 +18,7 @@
         <i class="fi fi-rr-sidebar"></i>
     </button>
     <div th:id="'es-id-workflow-name-' + ${tabsId}" class="es-breadcrumb-title es-document-folder d-none d-xl-flex"
-         th:title="'Dossier en cours : ' + ${showSignRequest.signBookLight.workflowName}">
+         th:title="#{signRequestSidebar.currentFolder(${showSignRequest.signBookLight.workflowName})}">
         <i class="fi fi-rr-folder" aria-hidden="true"></i>
         <p class="text-uppercase m-0 text-truncate" th:text="${showSignRequest.signBookLight.workflowName}"></p>
     </div>

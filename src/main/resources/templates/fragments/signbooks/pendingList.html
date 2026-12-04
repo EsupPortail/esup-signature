@@ -17,21 +17,21 @@
                     <tr th:if="${signBook.signRequests.size() > 0}" th:title="${signBook.description}" th:data-href="'/user/signrequests/' + ${signBook.signRequests.get(0).id}" th:class="${signBook.signRequests.size() < 2} ? 'es-clickable-row'" data-bs-toggle="collapse" th:data-bs-target="'#row_' + ${signBook.id}" th:with="signRequest = ${signBook.signRequests.get(0)}" style="font-size: clamp(0.875rem, 1.2vw, 1rem);">
                         <td>
                             <div class="d-flex flex-row align-items-center justify-content-between gap-1">
-                                <i th:unless="${signRequest.attachments.isEmpty()}" class="fi fi-rr-clip" title="La demande contient des pièces jointes"></i>
+                                <i th:unless="${signRequest.attachments.isEmpty()}" class="fi fi-rr-clip" th:title="#{home.documents.hasAttachments}"></i>
                                 <i th:if="${signRequest.attachments.isEmpty()}" class="fi fi-rr-clip text-transparent"></i>
                                 <button th:if="${signBook.postits.isEmpty() && signBook.description == null}" type="button" class="badge bg-light text-light border-0 opacity-0">0</button>
-                                <button onclick="event.stopPropagation();" title="Afficher la discussion" th:if="${!signBook.postits.isEmpty() && signBook.description == null}" type="button"
+                                <button onclick="event.stopPropagation();" th:title="#{home.documents.showPostits}" th:aria-label="#{home.documents.showPostits}" th:if="${!signBook.postits.isEmpty() && signBook.description == null}" type="button"
                                         class="badge es-bg-postit rounded-pill bg-success-subtle text-success-emphasis d-inline-flex align-items-center gap-1 border-0" th:id="commentButton- + ${signBook.id}" data-bs-toggle="dropdown">
                                     <i class="fi fi-rr-comments small d-inline-flex lh-1" aria-hidden="true"></i>
                                     <span th:text="${signBook.postits.size()}"></span>
                                 </button>
-                                <button onclick="event.stopPropagation();" title="Afficher la discussion" th:if="${signBook.postits.isEmpty() && signBook.description != null && signBook.description != ''}"
+                                <button onclick="event.stopPropagation();" th:title="#{home.documents.showPostits}" th:aria-label="#{home.documents.showPostits}" th:if="${signBook.postits.isEmpty() && signBook.description != null && signBook.description != ''}"
                                         type="button"
                                         class="badge es-bg-postit rounded-pill bg-success-subtle text-success-emphasis d-inline-flex align-items-center gap-1 border-0" th:id="commentButton- + ${signBook.id}" data-bs-toggle="dropdown">
                                     <i class="fi fi-rr-comments small d-inline-flex lh-1" aria-hidden="true"></i>
                                     <span>1</span>
                                 </button>
-                                <button onclick="event.stopPropagation();" title="Afficher la discussion" th:if="${!signBook.postits.isEmpty() && signBook.description != null && signBook.description != ''}" type="button"
+                                <button onclick="event.stopPropagation();" th:title="#{home.documents.showPostits}" th:aria-label="#{home.documents.showPostits}" th:if="${!signBook.postits.isEmpty() && signBook.description != null && signBook.description != ''}" type="button"
                                         class="badge es-bg-postit rounded-pill bg-success-subtle text-success-emphasis d-inline-flex align-items-center gap-1 border-0" th:id="commentButton- + ${signBook.id}" data-bs-toggle="dropdown">
                                     <i class="fi fi-rr-comments small d-inline-flex lh-1" aria-hidden="true"></i>
                                     <span th:text="${signBook.postits.size() + 1}"></span>

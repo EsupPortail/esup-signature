@@ -21,10 +21,10 @@
                                 + ${(isCurrent  && isPending) ? ' active' : ''}
                                 + ${(stepNumber > signBook.liveWorkflowCurrentStepNumber) ? ' disabled' : ''}">
                             <div class="es-step-horizontal-v2-icon mt-1">
-                                <i th:if="${isCurrent  && isPending}" class="fi fi-rr-duration-alt" title="Etape en cours"></i>
-                                <i th:if="${stepNumber > signBook.liveWorkflowCurrentStepNumber}" class="fi fi-rr-pause" title="Etape a venir"></i>
-                                <i th:if="${isCurrent  && isRefused}" class="fi fi-rr-cross-small" title="Etape refusee"></i>
-                                <i th:if="${isCompleted  || (isCurrent  && !isPending  && !isRefused)}" class="fi fi-rr-check" title="Etape terminee"></i>
+                                <i th:if="${isCurrent  && isPending}" class="fi fi-rr-duration-alt" th:title="#{stepsCard.currentStep}"></i>
+                                <i th:if="${stepNumber > signBook.liveWorkflowCurrentStepNumber}" class="fi fi-rr-pause" th:title="#{stepsCard.upcomingStep}"></i>
+                                <i th:if="${isCurrent  && isRefused}" class="fi fi-rr-cross-small" th:title="#{stepsCard.refusedStep}"></i>
+                                <i th:if="${isCompleted  || (isCurrent  && !isPending  && !isRefused)}" class="fi fi-rr-check" th:title="#{stepsCard.completedStep}"></i>
                             </div>
                             <div class="es-step-horizontal-v2-content bg-white border p-1 rounded w-100">
                                 <span th:text="'Etape ' + ${stepNumber}"></span>
@@ -34,7 +34,7 @@
                                             <td th:if="${!#strings.isEmpty(recipient.user.firstname) && !#strings.isEmpty(recipient.user.name)}" th:title="${recipient.user.email}" th:text="${recipient.user.firstname + ' ' + recipient.user.name}"></td>
                                             <td th:if="${#strings.isEmpty(recipient.user.firstname) && #strings.isEmpty(recipient.user.name)}" th:title="${recipient.user.email}" th:text="${recipient.user.email}"></td>
                                             <td th:if="${stepNumber >= signBook.liveWorkflowCurrentStepNumber  && signBook.status == 'pending'}" th:switch="${recipient.signed}">
-                                                <i title="a signe le document" th:case="true" class="fi fi-rr-check-circle text-success"></i>
+                                                <i th:title="#{signbook.participant.status.title.signed}" th:case="true" class="fi fi-rr-check-circle text-success"></i>
                                                 <i th:title="#{signbook.participant.status.title.pending}" th:case="false" class="fi fi-rr-clock text-warning"></i>
                                             </td>
                                         </tr>

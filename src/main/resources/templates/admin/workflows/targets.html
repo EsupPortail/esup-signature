@@ -79,8 +79,8 @@
                                             <i aria-hidden="true" class="fi fi-rr-trash"></i>
                                         </button>
                                         <div class="form-check d-inline" >
-                                            <input type="checkbox" class="form-check-input" name="cascade" th:id="'cascade_' + ${target.id}" title="Supprime aussi de toutes les demandes non encore archivées">
-                                            <label class="form-check-label" th:for="'cascade_' + ${target.id}" title="Supprime aussi de toutes les demandes non encore archivées">En cascade</label>
+                                            <input type="checkbox" class="form-check-input" name="cascade" th:id="'cascade_' + ${target.id}" th:title="#{adminWorkflow.removeDestinationCascade}" th:aria-label="#{adminWorkflow.removeDestinationCascade}">
+                                            <label class="form-check-label" th:for="'cascade_' + ${target.id}" th:title="#{adminWorkflow.removeDestinationCascade}">En cascade</label>
                                         </div>
 
                                     </form>

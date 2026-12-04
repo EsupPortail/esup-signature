@@ -35,7 +35,7 @@
                                 </th:block>
                                 <h3 th:if="${tlInfo.parsingCacheInfo == null}" class="card-title mb-0" th:text="Country Not Found"></h3>
                                 <span th:class="${'badge rounded-pill ms-auto bg-light text-dark'}" th:if="${tlInfo.parsingCacheInfo != null and tlInfo.parsingCacheInfo.trustServiceProviders != null}"
-                                      th:text="${#lists.size(tlInfo.parsingCacheInfo.trustServiceProviders)}" title="Number of Trust Service Providers"></span>
+                                      th:text="${#lists.size(tlInfo.parsingCacheInfo.trustServiceProviders)}" th:title="#{label.summary.tl.info.tsp.title}"></span>
                             </div>
                             <div class="card-body">
                                 <!-- TL-Info body -->

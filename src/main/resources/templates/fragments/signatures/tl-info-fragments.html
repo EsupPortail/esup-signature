@@ -24,8 +24,8 @@
 
 <!-- Generic result -->
 <span th:fragment="result-status(result)">
-	<i th:if="${result == null or (!result.resultExist and !result.isError())}" class="fi fi-rr-ban text-muted" title="Not performed"></i>
-	<i th:if="${result != null and result.isSynchronized()}" class="fi fi-rr-check-circle text-success" title="OK"></i>
+	<i th:if="${result == null or (!result.resultExist and !result.isError())}" class="fi fi-rr-ban text-muted" th:title="#{label.summary.tl.info.notPerformed}"></i>
+	<i th:if="${result != null and result.isSynchronized()}" class="fi fi-rr-check-circle text-success" th:title="#{label.summary.tl.info.ok}"></i>
 	<i th:if="${result != null and result.isError()}" class="fi fi-rr-cross-circle text-danger"
 	   th:title="${result.exceptionMessage}?:'-'"></i>
 </span>
@@ -39,8 +39,8 @@
 
 <!-- Parsing result -->
 <span th:fragment="parsing-status(result)" class="position-relative">
-	<i th:if="${result == null or (!result.resultExist and !result.isError())}" class="fi fi-rr-ban text-muted" title="Not performed"></i>
-	<i th:if="${result != null and result.isSynchronized() and (result.structureValidationMessages == null or result.structureValidationMessages.isEmpty())}" class="fi fi-rr-check-circle text-success" title="OK"></i>
+	<i th:if="${result == null or (!result.resultExist and !result.isError())}" class="fi fi-rr-ban text-muted" th:title="#{label.summary.tl.info.notPerformed}"></i>
+	<i th:if="${result != null and result.isSynchronized() and (result.structureValidationMessages == null or result.structureValidationMessages.isEmpty())}" class="fi fi-rr-check-circle text-success" th:title="#{label.summary.tl.info.ok}"></i>
 	<i th:if="${result != null and result.isSynchronized() and result.structureValidationMessages != null and !result.structureValidationMessages.isEmpty()}" class="fi fi-rr-exclamation text-warning"
 	   th:title="${result.structureValidationMessages[0]}?:'-'"></i>
 	<i th:if="${result != null and result.isError()}" class="fi fi-rr-cross-circle text-danger"
@@ -57,7 +57,7 @@
 </span>
 
 <span th:fragment="validation-status(validationResult)">
-	<i th:if="${validationResult == null or (!validationResult.resultExist and !validationResult.isError())}" class="fi fi-rr-ban text-muted" title="Not performed"></i>
+	<i th:if="${validationResult == null or (!validationResult.resultExist and !validationResult.isError())}" class="fi fi-rr-ban text-muted" th:title="#{label.summary.tl.info.notPerformed}"></i>
 	<i th:if="${validationResult != null and validationResult.isValid()}" class="fi fi-rr-check-circle text-success"
 	   th:title="${validationResult.indication}?:'-'"></i>
 	<i th:if="${validationResult != null and validationResult.isIndeterminate()}" class="fi fi-rr-exclamation text-warning"

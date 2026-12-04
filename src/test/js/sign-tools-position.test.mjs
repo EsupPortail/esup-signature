@@ -16,10 +16,14 @@ test('opening and closing extra tools preserves active resizing handles', () => 
     const method = source.slice(start, end).replace('#displayMoreTools', 'displayMoreTools');
     let resizeCalls = 0;
     const extraTools = nativeElement();
+    const moreTools = nativeElement();
     extraTools.classList.add('d-none');
     const toggle = vm.runInNewContext('({' + method + '}).displayMoreTools', {
         placementInteractions: {resize() { resizeCalls++; }},
-        document: {querySelector: selector => {
+        document: {getElementById: id => {
+            assert.equal(id, "es-id-display-more-tools_0");
+            return moreTools;
+        }, querySelector: selector => {
             assert.equal(selector, '#es-id-extra-tools_0');
             return extraTools;
         }}
@@ -28,8 +32,10 @@ test('opening and closing extra tools preserves active resizing handles', () => 
 
     toggle.call(placement);
     assert.equal(extraTools.classList.contains('d-none'), false);
+    assert.equal(moreTools.getAttribute('aria-expanded'), 'true');
     toggle.call(placement);
     assert.equal(extraTools.classList.contains('d-none'), true);
+    assert.equal(moreTools.getAttribute('aria-expanded'), 'false');
     assert.equal(resizeCalls, 0);
 });
 

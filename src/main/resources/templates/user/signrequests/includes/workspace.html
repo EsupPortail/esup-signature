@@ -49,7 +49,7 @@
     <div id="es-id-cross-tools_x" class="badge bg-light position-absolute es-cross-tools d-none">
         <div id="es-id-default-tools_x" class="">
             <button id="es-id-sign-drop_x" type="button"
-                    title="Supprimer la signature"
+                    th:title="#{common.action.delete}" th:aria-label="#{common.action.delete}"
                     class="btn btn-sm btn-light"
                     style="z-index: 3;">
                 <i class="fi fi-rr-trash"></i>
@@ -58,17 +58,17 @@
                     th:title="#{signrequest.placement.duplicate}" th:aria-label="#{signrequest.placement.duplicate}">
                 <i class="fi fi-rr-clone"></i>
             </button>
-            <button id="es-id-canvas-btn_x" type='button' class="btn btn-sm btn-light" title='Dessiner ma signature'>
+            <button id="es-id-canvas-btn_x" type='button' class="btn btn-sm btn-light" th:title="#{userSettings.drawSignature}" th:aria-label="#{userSettings.drawSignature}">
                 <i class="fi fi-rr-pen-swirl"></i>
             </button>
             <button id="es-id-text-reduce_x" type="button"
-                    title="Agrandir le text"
+                    th:title="#{signRequestTools.decreaseTextSize}" th:aria-label="#{signRequestTools.decreaseTextSize}"
                     class="btn btn-sm btn-light"
                     style="z-index: 3; display: none">
                 <b style="font-size: 11px;">A</b>
             </button>
             <button id="es-id-text-grow_x" type="button"
-                    title="Reduire le text"
+                    th:title="#{signRequestTools.increaseTextSize}" th:aria-label="#{signRequestTools.increaseTextSize}"
                     class="btn btn-sm btn-light"
                     style="z-index: 3; display: none">
                 <b style="font-size: 15px;">A</b>
@@ -86,19 +86,14 @@
                     </button>
                 </span>
             </span>
-            <button id="es-id-sign-undo_x" type="button"
-                    class="btn btn-sm btn-light d-none"
-                    style="z-index: 3;">
-                <i class="fi fi-rr-refresh"></i>
-            </button>
             <button id="es-id-sign-prev-image_x" type="button"
-                    th:title="#{userSettings.previousSignature}"
+                    th:title="#{userSettings.previousSignature}" th:aria-label="#{userSettings.previousSignature}"
                     class="btn btn-sm btn-light"
                     style="z-index: 3;">
                 <i class="fi fi-rr-left"></i>
             </button>
             <button id="es-id-sign-next-image_x" type="button"
-                    th:title="#{userSettings.nextSignature}"
+                    th:title="#{userSettings.nextSignature}" th:aria-label="#{userSettings.nextSignature}"
                     class="btn btn-sm btn-light"
                     style="z-index: 3;">
                 <i class="fi fi-rr-right"></i>
@@ -106,11 +101,11 @@
             <button id="es-id-mobile-canvas-btn_x" type="button" class="btn btn-sm btn-light" th:title="#{signRequestTools.editAppearance}" th:aria-label="#{signRequestTools.editAppearance}">
                 <i class="fi fi-rr-pen-swirl"></i>
             </button>
-            <button id="es-id-erase-canvas-btn_x" type="button" class="btn btn-sm btn-light d-none" title="Effacer la signature dessinée">
+            <button id="es-id-erase-canvas-btn_x" type="button" class="btn btn-sm btn-light d-none" th:title="#{mobileSign.erase}" th:aria-label="#{mobileSign.erase}">
                 <i class="fi fi-rr-eraser"></i>
             </button>
-            <button id="es-id-display-more-tools_x" type="button"
-                    title="Plus d'outils"
+            <button id="es-id-display-more-tools_x" type="button" aria-expanded="false"
+                    th:title="#{userSettings.moreTools}" th:aria-label="#{userSettings.moreTools}"
                     class="btn btn-sm btn-light"
                     style="z-index: 3;">
                 <i class="fi fi-rr-menu-dots-vertical"></i>
@@ -122,38 +117,38 @@
                     th:title="#{userSettings.watermark}"
                     class="btn btn-sm btn-light text-start"
                     style="z-index: 3;">
-                <i class="fi fi-rr-background"></i> Filigrane
+                <i class="fi fi-rr-background"></i> <span th:text="#{userSettings.watermark}"></span>
             </button>
             <hr th:if="${#authorization.expression('!hasRole(''ROLE_OTP'')')}" style="margin: 1px;">
             <button id="es-id-sign-extra_x" th:if="${#authorization.expression('!hasRole(''ROLE_OTP'')')}" type="button"
-                    title="Ajouter les informations complémentaires (nom, date et heure...)"
+                    th:title="#{userSettings.addDetails}"
                     class="btn btn-sm btn-light text-start d-none"
                     style="z-index: 3;">
-                <i class="fi fi-rr-receipt"></i> Textes complémentaires
+                <i class="fi fi-rr-receipt"></i> <span th:text="#{userSettings.additionalTexts}"></span>
             </button>
             <button id="es-id-extra-type_x" type="button"
-                    title="Afficher/Masquer le type de signature"
+                    th:title="#{userSettings.toggleType}"
                     class="btn btn-sm btn-light text-start"
                     style="z-index: 3;">
-                <i class="fi fi-rr-shield-plus"></i> Type de signature
+                <i class="fi fi-rr-shield-plus"></i> <span th:text="#{workflow.signatureType}"></span>
             </button>
             <button id="es-id-extra-name_x" type="button"
-                    title="Afficher/Masquer le nom"
+                    th:title="#{userSettings.toggleName}"
                     class="btn btn-sm btn-light text-start"
                     style="z-index: 3;">
-                <i class="fi fi-rr-user"></i> Prénom et nom
+                <i class="fi fi-rr-user"></i> <span th:text="#{userSettings.firstnameLastname}"></span>
             </button>
             <button id="es-id-extra-date_x" type="button"
-                    title="Afficher/Masquer la date"
+                    th:title="#{userSettings.toggleDate}"
                     class="btn btn-sm btn-light text-start"
                     style="z-index: 3;">
-                <i class="fi fi-rr-clock"></i> Date de signature
+                <i class="fi fi-rr-clock"></i> <span th:text="#{userSettings.signatureDate}"></span>
             </button>
             <button id="es-id-extra-text_x" type="button"
-                    title="Ajouter/Masquer un texte libre"
+                    th:title="#{userSettings.toggleFreeText}"
                     class="btn btn-sm btn-light text-start"
                     style="z-index: 3;">
-                <i class="fi fi-rr-text"></i> Texte libre
+                <i class="fi fi-rr-text"></i> <span th:text="#{userSettings.freeText}"></span>
             </button>
             <hr style="margin: 1px;">
             <button id="es-id-sign-extra-on-top_x" type="button"
@@ -171,16 +166,16 @@
                 <i class="fi fi-rr-arrow-to-right"></i> <span th:text="#{userSettings.textRight}"></span>
             </button>
             <button id="es-id-all-pages_x" th:if="${#authorization.expression('!hasRole(''ROLE_OTP'')') && signRequestFull.notSigned && signRequestFull.currentStepMultiSign}" type="button"
-                    title="Répéter sur toutes les pages"
+                    th:title="#{signRequestTools.repeatAllPages}"
                     class="btn btn-sm btn-light text-start"
                     style="z-index: 3;">
-                <i class="fi fi-rr-arrows-retweet"></i> Répéter
+                <i class="fi fi-rr-arrows-retweet"></i> <span th:text="#{signRequestTools.repeatAllPages}"></span>
             </button>
             <button id="es-id-sign-image_x" th:if="${#authorization.expression('!hasRole(''ROLE_OTP'')')}" type="button"
-                    title="Masquer l'image de votre signature"
+                    th:title="#{userSettings.hideSignatureImage}"
                     class="btn btn-sm btn-light text-start"
                     style="z-index: 3;">
-                <i class="fi fi-rr-eye-crossed"></i> Masquer l'image
+                <i class="fi fi-rr-eye-crossed"></i> <span th:text="#{userSettings.hideImage}"></span>
             </button>
         </div>
     </div>

@@ -73,13 +73,13 @@
                                         <!-- Indicateurs -->
                                         <div class="step-indicators">
                                             <small th:if="${isAutoSign}" class="badge bg-info">Automatique</small>
-                                            <span th:if="${liveWorkflowStep.recipients.size() > 1}" th:unless="${liveWorkflowStep.allSignToComplete}" title="Une signature suffit" class="step-indicator">
+                                            <span th:if="${liveWorkflowStep.recipients.size() > 1}" th:unless="${liveWorkflowStep.allSignToComplete}" th:title="#{stepsCard.oneSignatureEnough}" class="step-indicator">
                                         <i class="fi fi-rr-users-slash"></i>
                                     </span>
-                                            <span th:if="${liveWorkflowStep.allSignToComplete}" title="Tous les participants doivent signer" class="step-indicator">
+                                            <span th:if="${liveWorkflowStep.allSignToComplete}" th:title="#{stepsCard.allParticipantsMustSign}" class="step-indicator">
                                         <i class="fi fi-rr-users-alt"></i>
                                     </span>
-                                            <span th:if="${liveWorkflowStep.repeatable}" title="Étape infinie" class="step-indicator">
+                                            <span th:if="${liveWorkflowStep.repeatable}" th:title="#{stepsCard.repeatableStep}" class="step-indicator">
                                         <i class="fi fi-rr-infinite-cycle"></i>
                                     </span>
                                         </div>
@@ -109,13 +109,13 @@
                                                     <td class="text-end">
                                                         <i th:if="${recipientAction != null && recipientAction.actionType.name() == 'signed'}"
                                                             class="fi fi-rr-check-circle text-success"
-                                                            th:title="|A signé le ${#dates.format(recipientAction.date, 'dd/MM/YYYY HH:mm')}|"></i>
+                                                            th:title="#{stepsCard.signedAt(${#dates.format(recipientAction.date, 'dd/MM/YYYY HH:mm')})}"></i>
                                                         <i th:if="${recipientAction != null && recipientAction.actionType.name() == 'none' && isPending}"
                                                             class="fi fi-rr-clock text-warning"
                                                             th:title="#{signbook.participant.status.title.pending}"></i>
                                                         <i th:if="${recipientAction != null && recipientAction.actionType.name() == 'none' && !isPending}"
                                                             class="fi fi-rr-minus text-secondary"
-                                                            title="Aucune action"></i>
+                                                            th:title="#{stepsCard.noAction}"></i>
                                                         <i th:if="${recipientAction != null && recipientAction.actionType.name() == 'refused'}"
                                                             class="fi fi-rr-cross-circle text-danger"
                                                             th:title="#{signbook.participant.status.title.refused}"></i>
