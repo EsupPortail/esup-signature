@@ -159,7 +159,8 @@ public class AccessibilityAudit {
         page.waitForFunction("() => document.readyState === 'complete'");
         enableAccessibilityContrast(page);
         org.junit.jupiter.api.Assertions.assertNotEquals(
-                ResourceBundle.getBundle("i18n/messages", Locale.FRENCH).getString("application.title"), page.title());
+                ResourceBundle.getBundle("i18n/messages", Locale.FRENCH,
+                        ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_DEFAULT)).getString("application.title"), page.title());
         page.evaluate("() => document.fonts.ready.then(() => undefined)");
         waitForVisualStability(page);
         if (Boolean.getBoolean("rgaa.review-snapshots")) {

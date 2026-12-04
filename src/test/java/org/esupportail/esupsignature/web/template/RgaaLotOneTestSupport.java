@@ -11,11 +11,17 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 
 import java.util.Locale;
 import java.util.Map;
+import java.util.ResourceBundle;
 import java.util.Set;
 
 final class RgaaLotOneTestSupport {
 
     private RgaaLotOneTestSupport() {
+    }
+
+    static String translatedMessage(String key) {
+        return ResourceBundle.getBundle("i18n/messages", Locale.FRENCH,
+                ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_DEFAULT)).getString(key);
     }
 
     static Document render(String template, String... selectors) {

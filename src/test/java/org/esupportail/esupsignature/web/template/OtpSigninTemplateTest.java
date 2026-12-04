@@ -40,6 +40,7 @@ import java.util.List;
 import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.esupportail.esupsignature.web.template.RgaaLotOneTestSupport.translatedMessage;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -127,7 +128,7 @@ class OtpSigninTemplateTest {
                 org.jsoup.nodes.Document document = org.jsoup.Jsoup.parse(html);
                 assertThat(document.getElementById("es-id-otp-prefix").text()).isEqualTo("000 -");
                 assertThat(document.getElementById("es-id-otp-prefix").hasClass("invisible")).isTrue();
-                assertThat(document.getElementById("es-id-otp-prefix-help").text()).isEqualTo("Les trois premiers chiffres du code reçu doivent correspondre à ceux affichés ci-dessous. Saisissez les six derniers chiffres.");
+                assertThat(document.getElementById("es-id-otp-prefix-help").text()).isEqualTo(translatedMessage("otp.pin.prefixHelp"));
                 assertThat(document.getElementById("es-id-otp-prefix").parent())
                         .isEqualTo(document.getElementById("es-id-otp-password").parent());
                 assertThat(document.getElementById("es-id-otp-password").attr("maxlength")).isEqualTo("6");

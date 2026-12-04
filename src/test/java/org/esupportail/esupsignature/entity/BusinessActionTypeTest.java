@@ -12,7 +12,8 @@ class BusinessActionTypeTest {
 
     @Test
     void everyBusinessActionTypeHasAnI18nLabel() {
-        ResourceBundle messages = ResourceBundle.getBundle("i18n.messages", Locale.FRENCH);
+        ResourceBundle messages = ResourceBundle.getBundle("i18n.messages", Locale.FRENCH,
+                ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_DEFAULT));
 
         for (BusinessActionType type : BusinessActionType.values()) {
             assertThat(messages.getString(type.getMessageKey())).isNotBlank();

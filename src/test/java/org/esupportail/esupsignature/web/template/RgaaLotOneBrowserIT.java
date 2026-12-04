@@ -28,6 +28,7 @@ import java.util.Locale;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.esupportail.esupsignature.web.template.RgaaLotOneTestSupport.translatedMessage;
 import static org.esupportail.esupsignature.web.template    .RgaaLotOneTestSupport.render;
 
 class RgaaLotOneBrowserIT {
@@ -44,7 +45,7 @@ class RgaaLotOneBrowserIT {
         assertThat(toast.selectFirst("#es-id-news-message-content-42 p").text()).isEqualTo("Information");
         message.setTitle(null);
         assertThat(render("fragments/widgets/message", context, "message")
-                .selectFirst("#es-id-news-message-title-42").text()).isEqualTo("Sans titre");
+                .selectFirst("#es-id-news-message-title-42").text()).isEqualTo(translatedMessage("admin.messages.untitled"));
     }
 
     @Test
@@ -448,7 +449,7 @@ class RgaaLotOneBrowserIT {
             assertThat(titleCell.text()).isEqualTo("Maintenance");
             assertThat(titleCell.html()).doesNotContain("Information");
             editableMessage.setTitle(null);
-            assertThat(render("admin/messages", context, ".es-message-title").text()).isEqualTo("Sans titre");
+            assertThat(render("admin/messages", context, ".es-message-title").text()).isEqualTo(translatedMessage("admin.messages.untitled"));
             org.jsoup.nodes.Element createMessageModal = render("admin/messages", context, "#es-id-new-message").selectFirst("#es-id-new-message");
             assertThat(createMessageModal.selectFirst("input[name=title]").id()).isEqualTo("es-new-message-title");
             assertThat(createMessageModal.selectFirst("input[name=title]").hasAttr("required")).isTrue();

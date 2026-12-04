@@ -18,6 +18,8 @@ import java.util.concurrent.TimeUnit;
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import static org.esupportail.esupsignature.web.template.RgaaLotOneTestSupport.translatedMessage;
+
 class FilePondPasswordBrowserIT {
     @BeforeAll
     static void startBrowser() {
@@ -230,7 +232,7 @@ class FilePondPasswordBrowserIT {
     @Test
     void previewUsesLocalizedTemplateAndKeepsUniqueIdsWhenCloned() {
         page.evaluate("() => adapter.getPreviewModal()");
-        assertThat(page.locator("#es-id-esup-filepond-preview-modal .modal-title")).hasText("Aperçu du fichier");
+        assertThat(page.locator("#es-id-esup-filepond-preview-modal .modal-title")).hasText(translatedMessage("filepond.preview.title"));
         assertThat(page.locator("#es-id-esup-filepond-preview-modal .js-esup-filepond-preview-close-icon")).hasAttribute("aria-label", "Fermer");
         page.evaluate("""
                 () => {

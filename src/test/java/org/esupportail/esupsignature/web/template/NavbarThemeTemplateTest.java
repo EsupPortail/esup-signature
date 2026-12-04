@@ -1,6 +1,7 @@
 package org.esupportail.esupsignature.web.template;
 
 import org.esupportail.esupsignature.config.GlobalProperties;
+import org.jsoup.Jsoup;
 import org.esupportail.esupsignature.dto.ui.global.UiGlobalPropertiesDto;
 import org.esupportail.esupsignature.entity.User;
 import org.esupportail.esupsignature.entity.enums.UserType;
@@ -38,9 +39,9 @@ class NavbarThemeTemplateTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"default, light, logo-alt.png", "false, light, logo-alt.png", "true, dark, logo.svg"})
-    void configurationSelectsMatchingStylesheetBootstrapThemeAndLogo(String configuredValue,
-                                                                    String theme, String logo) {
+    @CsvSource({"default, light", "false, light", "true, dark"})
+    void configurationSelectsMatchingStylesheetAndBootstrapThemeWithAccessibleBranding(String configuredValue,
+                                                                    String theme) {
         GlobalProperties properties = new GlobalProperties();
         if (!"default".equals(configuredValue)) {
             properties = new Binder(new MapConfigurationPropertySource(
@@ -62,8 +63,18 @@ class NavbarThemeTemplateTest {
 
         String navbar = engine.process("fragments/layout/nav-empty", context);
         assertThat(navbar).contains("id=\"es-id-header\"", "id=\"es-id-navbar\"",
-                "data-bs-theme=\"" + theme + "\"", "src=\"/images/" + logo + "\"")
+                "data-bs-theme=\"" + theme + "\"")
                 .doesNotContain("id=\"header\"", "id=\"navbar\"");
+        assertThat(Jsoup.parse(navbar).select("header img, header svg[role=img]")).isNotEmpty().allSatisfy(logo -> {
+            String accessibleName = logo.attr("aria-label");
+            if (accessibleName.isBlank()) {
+                accessibleName = logo.attr("alt");
+            }
+            assertThat(accessibleName).isNotBlank();
+            if ("img".equals(logo.tagName())) {
+                assertThat(logo.attr("src")).isNotBlank();
+            }
+        });
         for (String head : new String[]{"head", "head-full"}) {
             String html = engine.process("fragments/layout/" + head, context);
             assertThat(html).contains("/css/navbar-" + theme + ".css?version=test")

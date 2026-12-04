@@ -21,11 +21,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 class InstitutionCustomizationTemplateTest {
 
     @ParameterizedTest
-    @CsvSource({"Campus Alpha, alpha.example", "Institut Beta, beta.example"})
-    void rendersInstitutionMessagesAndContactAddresses(String institution, String domain) {
+    @CsvSource({"Campus Alpha, alpha.example, fr", "Institut Beta, beta.example, fr",
+            "Campus Alpha, alpha.example, en", "Institut Beta, beta.example, en",
+            "Campus Alpha, alpha.example, es", "Institut Beta, beta.example, es"})
+    void rendersInstitutionMessagesAndContactAddresses(String institution, String domain, String language) {
+        Locale locale = Locale.forLanguageTag(language);
         ResourceBundleMessageSource defaults = new ResourceBundleMessageSource();
         defaults.setBasename("i18n/messages");
         defaults.setDefaultEncoding("UTF-8");
+        defaults.setFallbackToSystemLocale(false);
         StaticMessageSource messages = new StaticMessageSource();
         messages.setParentMessageSource(defaults);
         messages.addMessages(Map.of(
@@ -36,14 +40,14 @@ class InstitutionCustomizationTemplateTest {
                 "rgpd.email", "privacy@" + domain,
                 "rgpd.host", institution + " Hosting",
                 "help.guide.prefix", "Guide " + institution,
-                "help.contact", "Assistance " + institution), Locale.FRENCH);
+                "help.contact", "Assistance " + institution), locale);
         ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
         resolver.setPrefix("templates/");
         resolver.setSuffix(".html");
         SpringTemplateEngine engine = new SpringTemplateEngine();
         engine.setTemplateResolver(resolver);
         engine.setTemplateEngineMessageSource(messages);
-        Context context = new Context(Locale.FRENCH);
+        Context context = new Context(locale);
         GlobalProperties globalProperties = new GlobalProperties();
         globalProperties.setApplicationEmail("support@" + domain);
         context.setVariable("globalProperties", globalProperties);
@@ -51,6 +55,8 @@ class InstitutionCustomizationTemplateTest {
         context.setVariable("versionApp", "test");
         context.setVariable("currentUri", "/user");
 
+        Document title = render(engine, context, "fragments/layout/head-lite", "title");
+        assertThat(title.title()).isEqualTo(institution + " Signature");
         Document footer = render(engine, context, "fragments/layout/footer", ".es-footer-light-identity");
         assertThat(footer.text()).contains(institution);
         Document privacy = render(engine, context, "rgpd", "strong");

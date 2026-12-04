@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.esupportail.esupsignature.web.template.RgaaLotOneTestSupport.translatedMessage;
 import static org.mockito.Mockito.*;
 
 class SignatureValidationViewsTest {
@@ -50,8 +51,8 @@ class SignatureValidationViewsTest {
         String modal = engine.process("user/signrequests/includes/details", Set.of("signRequestDetailsSummary"), context);
         String publicControl = engine.process("public/control", Set.of("control"), context);
 
-        assertThat(modal).contains("Alice Martin", "Invalide", "text-bg-danger");
-        assertThat(publicControl).contains("Alice Martin", "Invalide", "text-bg-danger");
+        assertThat(modal).contains("Alice Martin", translatedMessage("validation.signature.digital.invalid"), "text-bg-danger");
+        assertThat(publicControl).contains("Alice Martin", translatedMessage("validation.signature.digital.invalid"), "text-bg-danger");
         assertThat(publicControl).doesNotContain("Document reconnu", "Intégrité confirmée");
     }
 

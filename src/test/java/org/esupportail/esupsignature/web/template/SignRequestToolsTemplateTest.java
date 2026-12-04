@@ -35,6 +35,7 @@ import java.util.Locale;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.esupportail.esupsignature.web.template.RgaaLotOneTestSupport.translatedMessage;
 
 class SignRequestToolsTemplateTest {
 
@@ -67,22 +68,22 @@ class SignRequestToolsTemplateTest {
     @Test
     void completedRequestIdentifiesAUserWhoSigned() {
         assertThat(render(true))
-                .contains("Vous avez signé ce document")
-                .doesNotContain("Ce document a été entièrement signé");
+                .contains(translatedMessage("signRequestTools.signedByCurrentUser"))
+                .doesNotContain(translatedMessage("signRequestTools.fullySigned"));
     }
 
     @Test
     void completedRequestUsesNeutralLabelForAUserWhoDidNotSign() {
         assertThat(render(false))
-                .contains("Ce document a été entièrement signé")
-                .doesNotContain("Vous avez signé ce document");
+                .contains(translatedMessage("signRequestTools.fullySigned"))
+                .doesNotContain(translatedMessage("signRequestTools.signedByCurrentUser"));
     }
 
     @Test
     void expiredRequestUsesExpirationLabelAndRefusalTools() {
         assertThat(render(false, SignRequestStatus.expired))
-                .contains("Signature expirée")
-                .doesNotContain("Ce document a été entièrement signé", "downloadSignedDocument");
+                .contains(translatedMessage("signRequestTools.expiredSignature"))
+                .doesNotContain(translatedMessage("signRequestTools.fullySigned"), "downloadSignedDocument");
     }
 
     @Test
@@ -95,9 +96,9 @@ class SignRequestToolsTemplateTest {
     void expiredParentUsesRefusalAppearanceRegardlessOfDocumentStatus(SignRequestStatus status) {
         String expired = render(true, status, SignRequestStatus.expired);
         String refused = render(true, status, SignRequestStatus.refused);
-        assertThat(expired).contains("Signature expirée", "text-danger-emphasis")
+        assertThat(expired).contains(translatedMessage("signRequestTools.expiredSignature"), "text-danger-emphasis")
                 .doesNotContain("es-tools-completed-status", "text-success-emphasis", "es-tools-download", "pendingSignature", "es-id-signing-toolbar");
-        assertThat(expired.replace("Signature expirée", "Signature refusée")).isEqualTo(refused);
+        assertThat(expired.replace(translatedMessage("signRequestTools.expiredSignature"), translatedMessage("signRequestTools.refusedSignature"))).isEqualTo(refused);
     }
 
     @Test

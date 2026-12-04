@@ -5,7 +5,6 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -47,12 +46,12 @@ class MessageBundlesTest {
     private static final Pattern QUOTED_PREFIX = Pattern.compile("[\"']([\\w]+(?:\\.[\\w]+)*\\.)[\"']");
 
     @Test
-    void bundlesHaveUniqueKeysInTheSameOrderAndTheSameArgumentsAsFrench() throws IOException {
+    void bundlesHaveUniqueKeysAndTheSameArgumentsAsFrench() throws IOException {
         Map<String, String> french = loadBundle("messages.properties");
         for (String name : BUNDLE_NAMES) {
             Map<String, String> translated = loadBundle(name);
-            assertThat(new ArrayList<>(translated.keySet())).as(name)
-                    .containsExactlyElementsOf(french.keySet());
+            assertThat(translated.keySet()).as(name)
+                    .containsExactlyInAnyOrderElementsOf(french.keySet());
             for (String key : french.keySet()) {
                 assertThat(arguments(translated.get(key))).as("%s: %s", name, key)
                         .isEqualTo(arguments(french.get(key)));

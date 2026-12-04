@@ -23,6 +23,8 @@ import static org.esupportail.esupsignature.web.template.RgaaLotOneTestSupport.r
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import static org.esupportail.esupsignature.web.template.RgaaLotOneTestSupport.translatedMessage;
+
 class EmptyTrashBrowserIT {
 
     @ParameterizedTest
@@ -85,16 +87,16 @@ class EmptyTrashBrowserIT {
             Locator trigger = page.locator("#" + triggerId);
             trigger.click();
             Locator dialog = page.locator(".bootbox");
-            assertThat(dialog).hasAccessibleName("Vider la corbeille");
+            assertThat(dialog).hasAccessibleName(translatedMessage("signButtons.emptyTrash"));
             assertThat(dialog).containsText("Voulez-vous vraiment vider la corbeille ?");
-            dialog.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Annuler")).click();
+            dialog.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName(translatedMessage("common.action.cancel"))).click();
             assertThat(dialog).hasCount(0);
             assertTrue(submissions.isEmpty());
 
             trigger.click();
             page.waitForResponse("**/user/signbooks/empty-trash", () -> {
                 Locator confirm = dialog.locator(".bootbox-accept.btn-danger");
-                assertThat(confirm).hasText("Vider la corbeille");
+                assertThat(confirm).hasText(translatedMessage("signButtons.emptyTrash"));
                 confirm.click();
             });
             assertEquals(List.of("POST _method=delete"), submissions);

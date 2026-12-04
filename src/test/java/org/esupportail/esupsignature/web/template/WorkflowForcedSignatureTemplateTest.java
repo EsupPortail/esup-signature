@@ -10,6 +10,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.esupportail.esupsignature.web.template.RgaaLotOneTestSupport.translatedMessage;
 
 class WorkflowForcedSignatureTemplateTest {
     private WorkflowForcedSignatureTestSupport support;
@@ -37,7 +38,7 @@ class WorkflowForcedSignatureTemplateTest {
         assertThat(html.indexOf("name=\"extraName\"")).isLessThan(html.indexOf("name=\"extraDate\""));
         assertThat(html.indexOf("name=\"extraDate\"")).isLessThan(html.indexOf("name=\"extraText\""));
         assertThat(html).contains("fi-rr-background", "fi-rr-shield-plus", "fi-rr-user", "fi-rr-clock", "fi-rr-text");
-        assertThat(html).contains("Informations générales", "Type et niveau de signature", "Règles et permissions", "Aspect de la signature");
+        assertThat(html).contains(translatedMessage("workflow.step.general"), translatedMessage("workflow.step.signatureSettings"), translatedMessage("workflow.step.rules"), translatedMessage("workflow.step.forcedSignature.title"));
         Matcher fieldset = Pattern.compile("<fieldset[^>]*id=\"es-id-step-forced-signature-fields-20\"[^>]*>").matcher(html);
         assertThat(fieldset.find()).isTrue();
         assertThat(fieldset.group().contains("disabled=\"disabled\"")).isEqualTo(!enabled);

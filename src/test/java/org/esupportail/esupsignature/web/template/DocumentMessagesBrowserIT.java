@@ -22,6 +22,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
 
+import static org.esupportail.esupsignature.web.template.RgaaLotOneTestSupport.translatedMessage;
+
 class DocumentMessagesBrowserIT {
     @BeforeAll
     static void startBrowser() {
@@ -449,7 +451,7 @@ class DocumentMessagesBrowserIT {
     @Test
     void createsAnnotationThroughTheSameThreadWithoutReloading() {
         page.evaluate("document.getElementById('es-id-comment-div').style.display = 'block'");
-        assertThat(page.locator("#es-id-comment-title")).hasText("Annotation du document");
+        assertThat(page.locator("#es-id-comment-title")).hasText(translatedMessage("documentMessages.type.annotation"));
         assertThat(page.locator("#es-id-comment-div")).isVisible();
         page.locator("#es-id-postit-comment").fill("Vérifier ce point");
         page.evaluate("""
@@ -461,7 +463,7 @@ class DocumentMessagesBrowserIT {
             }
             """);
         assertThat(page.locator("#es-message-comment-2")).hasAttribute("data-page-number", "2");
-        assertThat(page.locator("#es-message-context-comment-2")).hasText("Annotation du document");
+        assertThat(page.locator("#es-message-context-comment-2")).hasText(translatedMessage("documentMessages.type.annotation"));
         assertThat(page.locator("#es-id-postit-comment")).hasValue("");
         assertThat(page.locator("#es-message-point-2")).hasCount(1);
         assertTrue(postedBody.contains("posX=40"));
@@ -485,7 +487,7 @@ class DocumentMessagesBrowserIT {
             page.locator("#es-id-message-header-toggle").click();
             assertThat(page.locator("#es-id-message-body")).isVisible();
             assertThat(page.locator("#es-id-message-toggle")).hasAttribute("aria-expanded", "true");
-            assertThat(page.locator("#es-message-date-comment-1")).hasText("Aujourd’hui");
+            assertThat(page.locator("#es-message-date-comment-1")).hasText(translatedMessage("documentMessages.today"));
             assertEquals(true, page.evaluate("""
                 () => {
                     const panel = document.getElementById('es-id-message-body').getBoundingClientRect();
@@ -546,7 +548,7 @@ class DocumentMessagesBrowserIT {
     void modalKeepsItsDraftDuringPollingAndAfterAnError() {
         page.locator("#es-id-message-header-toggle").click();
         assertThat(page.locator("#es-message-comment-1 .es-message-anchor")).hasCount(0);
-        assertThat(page.locator("#es-message-comment-1")).containsText("Annotation du document");
+        assertThat(page.locator("#es-message-comment-1")).containsText(translatedMessage("documentMessages.type.annotation"));
         page.locator("#es-message-menu-1").click();
         assertThat(page.locator("#es-id-message-actions-modal")).isVisible();
         assertEquals(null, page.evaluate("() => window.focusTop"));

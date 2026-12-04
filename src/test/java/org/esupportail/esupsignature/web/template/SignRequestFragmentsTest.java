@@ -45,6 +45,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import static org.esupportail.esupsignature.web.template.RgaaLotOneTestSupport.translatedMessage;
+
 class SignRequestFragmentsTest {
     private final SignRequestService requests = mock(SignRequestService.class);
     private final CommentService comments = mock(CommentService.class);
@@ -177,7 +179,7 @@ class SignRequestFragmentsTest {
         for (SignRequestStatus status : List.of(SignRequestStatus.pending, SignRequestStatus.refused, SignRequestStatus.expired)) {
             request.setStatus(status);
             String html = engine.process("user/signrequests/includes/workspace", Set.of("#es-id-document-signature-link"), context);
-            assertEquals(status == SignRequestStatus.pending, html.contains("Passer à la signature"));
+            assertEquals(status == SignRequestStatus.pending, html.contains(translatedMessage("signatureKeyboard.continueToSignature")));
             if (status == SignRequestStatus.pending) {
                 assertTrue(html.contains("/user/signrequests/42?view=document#es-id-add-sign-button"));
             }

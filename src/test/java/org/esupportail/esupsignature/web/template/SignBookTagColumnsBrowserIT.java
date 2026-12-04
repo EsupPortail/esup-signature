@@ -53,6 +53,8 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.*;
 
+import static org.esupportail.esupsignature.web.template.RgaaLotOneTestSupport.translatedMessage;
+
 class SignBookTagColumnsBrowserIT {
     private static Playwright playwright;
     private static Browser browser;
@@ -168,7 +170,7 @@ class SignBookTagColumnsBrowserIT {
                                 && getComputedStyle(reports).textTransform === 'none';
                         }
                         """));
-                assertThat(page.locator("#es-id-breadcrumb [aria-current='page']")).hasText("En cours");
+                assertThat(page.locator("#es-id-breadcrumb [aria-current='page']")).hasText(translatedMessage("sidebar.dashboard.pending"));
                 assertThat(page.locator("#es-id-breadcrumb a[href='/user/signbooks']")).hasAttribute("aria-label", "Tableau de bord");
                 assertThat(page.locator("#es-tag-columns-toggle")).hasAttribute("aria-label", "Configuration des colonnes");
                 Locator navigationTools = page.locator("#es-signbooks-navigation-tools");
@@ -195,7 +197,7 @@ class SignBookTagColumnsBrowserIT {
 
             Locator menu = page.locator("#es-tag-columns-menu");
             Locator title = menu.locator("label[for='es-column-visible-title'] > span");
-            assertThat(title).hasText("Titre du document");
+            assertThat(title).hasText(translatedMessage("signbooks.columns.title"));
             assertEquals("none", title.evaluate("label => getComputedStyle(label).textTransform"));
             Locator parentTag = menu.locator("label[for='es-tag-column-visible-3'] > span");
             assertThat(parentTag).hasText("Type de convention");
@@ -401,10 +403,11 @@ class SignBookTagColumnsBrowserIT {
             assertEquals(page.locator("#docTitleFilter").boundingBox().y, dateFilter.boundingBox().y, 1.0);
             org.assertj.core.api.Assertions.assertThat(page.locator("thead tr").boundingBox().height).isLessThan(64);
             Locator dateLabel = page.locator("label[for='es-signbooks-date-filter']");
-            assertThat(dateLabel).hasText("Date de création");
+            assertThat(dateLabel).hasText(translatedMessage("signbooks.columns.created"));
             org.assertj.core.api.Assertions.assertThat(dateLabel.boundingBox().y).isLessThan(dateFilter.boundingBox().y);
             assertThat(page.locator("#es-column-header-created .es-signbooks-column-label a.sorted"))
-                    .hasAttribute("aria-label", "Trier par « Date de création »");
+                    .hasAttribute("aria-label", java.text.MessageFormat.format(translatedMessage("signbooks.dateFilter.sort"),
+                            translatedMessage("signbooks.columns.created")));
             page.locator("#es-tag-columns-toggle").click();
             page.locator("#es-column-visible-title").uncheck();
             assertThat(page.locator("#signbook-7 [data-es-column='title']")).isHidden();
@@ -450,10 +453,10 @@ class SignBookTagColumnsBrowserIT {
             Locator options = page.locator(".ss-content.ss-open .ss-option");
             assertThat(options.filter(new Locator.FilterOptions().setHasText("Tout")).locator(".badge")).hasCount(0);
             assertThat(options.locator(".badge.bg-danger.text-white").filter(new Locator.FilterOptions().setHasText("À la corbeille"))).isVisible();
-            Locator pending = options.locator(".badge.text-warning-emphasis").filter(new Locator.FilterOptions().setHasText("En cours"));
+            Locator pending = options.locator(".badge.text-warning-emphasis").filter(new Locator.FilterOptions().setHasText(translatedMessage("signbook.status.pending")));
             assertThat(pending.locator(".fi-rr-pending")).hasCount(1);
             pending.click();
-            assertThat(statusSelection.locator(".badge.text-warning-emphasis")).hasText("En cours");
+            assertThat(statusSelection.locator(".badge.text-warning-emphasis")).hasText(translatedMessage("signbook.status.pending"));
             assertThat(page.locator("#es-signbooks-status-filter")).hasValue("pending");
             page.evaluate("() => window.esTagColumnsUi.buildUrlFilter()");
             page.waitForURL("**statusFilter=pending**");
@@ -524,7 +527,7 @@ class SignBookTagColumnsBrowserIT {
             deleted.addStyleTag(new Page.AddStyleTagOptions().setContent(resource("static/css/overrides.css")));
             Locator deletionDate = deleted.locator("#es-signbooks-deleted-date-filter");
             Locator deletionLabel = deleted.locator("label[for='es-signbooks-deleted-date-filter']");
-            assertThat(deletionLabel).hasText("Date de suppression");
+            assertThat(deletionLabel).hasText(translatedMessage("signbooks.columns.deleted"));
             assertThat(deletionLabel).isVisible();
             deletionDate.focus();
             assertThat(deletionLabel).isVisible();
