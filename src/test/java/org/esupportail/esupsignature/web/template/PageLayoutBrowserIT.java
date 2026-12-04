@@ -117,6 +117,7 @@ class PageLayoutBrowserIT {
         controls.getElementById("es-id-otp-prefix").text("000 -");
         ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
         messages.setBasename("i18n/messages");
+        messages.setFallbackToSystemLocale(false);
         messages.setDefaultEncoding("UTF-8");
         controls.selectFirst(".es-auth-button-label").text(messages.getMessage("common.action.confirm", null, Locale.FRENCH));
         String html = "<html><head><link rel='stylesheet' href='/bootstrap.css'>"
@@ -686,11 +687,11 @@ class PageLayoutBrowserIT {
             assertThat(monitoringCards.nth(1).boundingBox().width)
                     .isEqualTo(page.locator("#es-monitoring-grid").boundingBox().width);
             page.setContent(flywayCard);
-            assertThat(page.locator("#es-id-instance-migrations").isVisible()).isFalse();
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-instance-migrations")).not().isVisible();
             page.locator("#es-id-instance-flyway details > summary").click();
-            assertThat(page.locator("#es-id-instance-migrations").isVisible()).isTrue();
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-instance-migrations")).isVisible();
             page.locator("#es-id-instance-flyway details > summary").click();
-            assertThat(page.locator("#es-id-instance-migrations").isVisible()).isFalse();
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-instance-migrations")).not().isVisible();
         }
         context.setVariable("flywayStatus", new FlywayStatusDto(true, false, null, 0, "Internal diagnostics", List.of()));
         rendered = Jsoup.parse(ContentLayoutTestSupport.render(status.outerHtml(), context, Map.of(), messages));

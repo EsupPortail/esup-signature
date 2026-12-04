@@ -45,6 +45,7 @@ class SigninKeyboardNavigationBrowserIT {
     void skipFocusesFirstLoginButtonAfterRequiredCaptcha(boolean captcha) throws Exception {
         ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
         messages.setBasename("i18n/messages");
+        messages.setFallbackToSystemLocale(false);
         messages.setDefaultEncoding("UTF-8");
         FileTemplateResolver resolver = new FileTemplateResolver();
         resolver.setPrefix("src/main/resources/templates/");

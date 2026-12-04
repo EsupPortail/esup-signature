@@ -96,7 +96,7 @@ class VisibleFocusIT {
                 assertThat(page.locator("#" + id).evaluate("element => getComputedStyle(element).outlineWidth"))
                         .as(id).isEqualTo("0px");
                 if (id.equals("es-focus-radio")) {
-                    assertThat(page.locator("#es-focus-radio").isChecked()).isTrue();
+                    com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-focus-radio")).isChecked();
                     assertThat(page.locator("#es-focus-mode").evaluate("element => getComputedStyle(element).backgroundColor"))
                             .isEqualTo(selectedBackground);
                 } else {
@@ -107,7 +107,7 @@ class VisibleFocusIT {
             }
             assertThat(page.locator("#es-focus-filter").getAttribute("aria-pressed")).isEqualTo("false");
             assertThat(page.locator("#es-focus-tab").getAttribute("aria-selected")).isEqualTo("true");
-            assertThat(page.locator("#es-focus-radio").isChecked()).isTrue();
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-focus-radio")).isChecked();
             assertThat(page.locator("#es-focus-extra-options").evaluate("element => element.open")).isEqualTo(false);
             assertThat(page.locator("#es-focus-scroll").evaluate("element => getComputedStyle(element).boxShadow"))
                     .asString().contains("inset");

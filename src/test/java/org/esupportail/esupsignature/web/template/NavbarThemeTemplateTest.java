@@ -96,6 +96,7 @@ class NavbarThemeTemplateTest {
         engine.addDialect(new SpringSecurityDialect());
         ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
         messages.setBasename("i18n/messages");
+        messages.setFallbackToSystemLocale(false);
         messages.setDefaultEncoding("UTF-8");
         engine.setTemplateEngineMessageSource(messages);
         MockServletContext servletContext = new MockServletContext();

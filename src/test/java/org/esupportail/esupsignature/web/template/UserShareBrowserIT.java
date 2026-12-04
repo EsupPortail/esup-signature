@@ -36,6 +36,7 @@ class UserShareBrowserIT {
         springTemplateEngine.setTemplateResolver(classLoaderTemplateResolver);
         ResourceBundleMessageSource resourceBundleMessageSource = new ResourceBundleMessageSource();
         resourceBundleMessageSource.setBasename("i18n/messages");
+        resourceBundleMessageSource.setFallbackToSystemLocale(false);
         resourceBundleMessageSource.setDefaultEncoding("UTF-8");
         springTemplateEngine.setTemplateEngineMessageSource(resourceBundleMessageSource);
         Context context = new Context(Locale.FRENCH);

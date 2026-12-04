@@ -66,7 +66,7 @@ class WorkflowForcedSignatureBrowserIT {
             List<?> designs = (List<?>) page.evaluate("() => ['#es-is-workflow-step-select-20', '#es-id-step-form-20 .es-signature-mode-choice.active'].map(selector => { const style = getComputedStyle(document.querySelector(selector)); return ['borderColor', 'borderRadius', 'backgroundColor', 'boxShadow'].map(property => style[property]); })");
             assertThat(designs.get(0)).isEqualTo(designs.get(1));
             String typeChoice = "#es-id-step-form-20 .es-signature-type-choices > .es-signature-mode-choice";
-            assertThat(page.locator(typeChoice + " small").first().isVisible()).isTrue();
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator(typeChoice + " small").first()).isVisible();
             page.setViewportSize(390, 844);
             assertThat(page.locator(typeChoice + " small:visible").count()).isZero();
             assertThat(page.locator(typeChoice + " .es-signature-mode-title").first().boundingBox().y)
@@ -79,7 +79,7 @@ class WorkflowForcedSignatureBrowserIT {
             assertThat(page.locator("#es-is-workflow-step-select-20").getAttribute("class")).contains("active");
             assertThat(page.locator("#es-id-step-form-20 button[type='submit']").count()).isEqualTo(1);
             assertThat(page.locator("#es-id-step-form-20 form").count()).isZero();
-            assertThat(page.locator("#es-id-step-forced-signature-extraName-20").isDisabled()).isTrue();
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-step-forced-signature-extraName-20")).isDisabled();
             assertThat(page.locator("#saveButton").getAttribute("class")).doesNotContain("es-form-dirty-indicator");
             page.locator("#es-id-step-description-20").fill("Updated step");
             assertThat(page.locator("#saveButton").getAttribute("class")).contains("es-form-dirty-indicator");
@@ -97,7 +97,7 @@ class WorkflowForcedSignatureBrowserIT {
             assertThat(submitted.get("extraName")).isEqualTo("true");
             assertThat(submitted.get("extraText")).isEqualTo("Required text");
             page.locator("#es-id-step-forced-signature-enabled-20").uncheck();
-            assertThat(page.locator("#es-id-step-forced-signature-text-20").isDisabled()).isTrue();
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-step-forced-signature-text-20")).isDisabled();
             assertThat(page.evaluate("() => new FormData(document.getElementById('es-id-step-form-20')).has('extraText')")).isEqualTo(false);
             page.locator("#es-is-workflow-step-select-21").click();
             assertThat(page.locator("#es-is-workflow-step-select-21").getAttribute("class")).contains("active");

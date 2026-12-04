@@ -67,6 +67,7 @@ class SelectUserBrowserIT {
                 } else if (path.equals("/i18n.js")) {
                     ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
                     messages.setBasename("i18n/messages");
+                    messages.setFallbackToSystemLocale(false);
                     messages.setDefaultEncoding("UTF-8");
                     I18nController controller = new I18nController(messages, new ObjectMapper());
                     route.fulfill(new Route.FulfillOptions().setContentType("text/javascript")
@@ -1023,6 +1024,7 @@ class SelectUserBrowserIT {
         engine.setTemplateResolver(resolver);
         ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
         messages.setBasename("i18n/messages");
+        messages.setFallbackToSystemLocale(false);
         messages.setDefaultEncoding("UTF-8");
         engine.setTemplateEngineMessageSource(messages);
         org.esupportail.esupsignature.service.security.otp.OtpService otpService =

@@ -125,7 +125,7 @@ class AdminWorkflowChartsBrowserIT {
             assertTrue(csv.contains("Scolarité"), csv);
             assertTrue(csv.contains("2026-09-01"), csv);
             assertTrue(csv.contains("27"), csv);
-            assertTrue(csv.contains("stepsMax") || csv.contains("Max. steps"), csv);
+            assertTrue(csv.contains(RgaaLotOneTestSupport.translatedMessage("charts.workflowDuration.stepsMax")), csv);
             page.locator("#es-admin-workflow-metric-hours").uncheck();
             page.locator("#es-admin-workflow-metric-count").uncheck();
             page.locator("#es-admin-workflow-metric-stepsMax").uncheck();
@@ -194,6 +194,7 @@ class AdminWorkflowChartsBrowserIT {
         engine.setTemplateResolver(resolver);
         ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
         messages.setBasename("i18n/messages");
+        messages.setFallbackToSystemLocale(false);
         messages.setDefaultEncoding("UTF-8");
         engine.setTemplateEngineMessageSource(messages);
         MockServletContext servlet = new MockServletContext();

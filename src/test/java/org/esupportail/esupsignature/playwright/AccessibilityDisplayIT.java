@@ -122,6 +122,7 @@ class AccessibilityDisplayIT {
         resolver.setSuffix(".html");
         ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
         messages.setBasename("i18n/messages");
+        messages.setFallbackToSystemLocale(false);
         messages.setDefaultEncoding("UTF-8");
         SpringTemplateEngine engine = new SpringTemplateEngine();
         engine.setTemplateResolver(resolver);
@@ -295,6 +296,7 @@ class AccessibilityDisplayIT {
         engine.setTemplateResolver(resolver);
         ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
         messages.setBasename("i18n/messages");
+        messages.setFallbackToSystemLocale(false);
         messages.setDefaultEncoding("UTF-8");
         engine.setTemplateEngineMessageSource(messages);
         org.thymeleaf.context.Context context = new org.thymeleaf.context.Context(Locale.FRENCH);

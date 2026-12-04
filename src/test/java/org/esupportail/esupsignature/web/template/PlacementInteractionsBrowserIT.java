@@ -88,7 +88,7 @@ class PlacementInteractionsBrowserIT {
             assertEquals(0, page.locator("[id^='es-placement-scene-']").count());
 
             page.evaluate("placementInteractions.drag(document.getElementById('es-test-item'), 'disable'); placementInteractions.resize(document.getElementById('es-test-item'), 'disable')");
-            assertEquals(true, page.locator("#es-test-item > .es-placement-transformer").isVisible());
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-test-item > .es-placement-transformer")).isVisible();
             assertEquals(4, ((Number) page.evaluate("""
                     () => {
                         const stage = Konva.stages.find(stage => stage.container().classList.contains('es-placement-transformer'));
@@ -467,7 +467,7 @@ class PlacementInteractionsBrowserIT {
                                     start() { resizeEvents++; }});
                             }
                             """, List.of(type, position));
-                    assertTrue(page.locator("#es-test-item > .es-placement-transformer").isVisible());
+                    com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-test-item > .es-placement-transformer")).isVisible();
                     assertEquals("1", page.locator("#es-test-item > .es-placement-transformer").evaluate("element => getComputedStyle(element).opacity"));
                     assertEquals("grayscale(1)", page.locator("#es-test-item > .es-placement-transformer").evaluate("element => getComputedStyle(element).filter"));
                     assertEquals(true, page.evaluate("""
@@ -504,7 +504,7 @@ class PlacementInteractionsBrowserIT {
                             }
                             """));
                     assertFramePixels(page, List.of(173, 181, 189));
-                    assertEquals(false, page.locator("#es-test-item > .es-placement-resizable-e").isVisible());
+                    com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-test-item > .es-placement-resizable-e")).not().isVisible();
                     page.evaluate("""
                             () => {
                                 const element = document.getElementById('es-test-item');
@@ -528,7 +528,7 @@ class PlacementInteractionsBrowserIT {
                             () => Konva.stages.find(stage => stage.container().parentElement?.id === 'es-test-item')
                                 .findOne('Transformer').resizeEnabled()
                             """);
-                    assertTrue(page.locator("#es-test-item > .es-placement-resizable-e").isVisible());
+                    com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-test-item > .es-placement-resizable-e")).isVisible();
                     assertFramePixels(page, List.of(13, 110, 253));
                     assertEquals("1", page.locator("#es-test-item > .es-placement-transformer").evaluate("element => getComputedStyle(element).opacity"));
                 }

@@ -21,9 +21,17 @@ seda_exporter_test:
 # Job pour exécuter les tests d'intégration
 integration_test:
   stage: test
+  resource_group: esup-signature-tests
   script:
     - set -e
     - mvn clean package -Dspring.config.location=/opt/esup-signature-test-work/application.yml -Djava.io.tmpdir=/opt/esup-signature-test-work/tmp
+  artifacts:
+    when: always
+    expire_in: 14 days
+    paths:
+      - target/surefire-reports/
+    reports:
+      junit: target/surefire-reports/TEST-*.xml
   only:
     - test
   tags:
@@ -32,11 +40,23 @@ integration_test:
 # Job pour exécuter les tests playright
 playright_test:
   stage: test
+  resource_group: esup-signature-tests
   variables:
     SPRING_FLYWAY_ENABLED: "true"
+    PLAYWRIGHT_HEADLESS: "true"
   script:
     - set -e
     - mvn verify -Dspring.config.location=src/test/resources/application-test.yml -Djava.io.tmpdir=/opt/esup-signature-test-work/tmp -DskipSurefire=true -DskipDockerCompose=false
+  after_script:
+    - docker-compose -f src/test/resources/docker-compose.yml down -v --remove-orphans
+  artifacts:
+    when: always
+    expire_in: 14 days
+    paths:
+      - target/failsafe-reports/
+      - target/playwright-artifacts/
+    reports:
+      junit: target/failsafe-reports/TEST-*.xml
   only:
     - test
   tags:
