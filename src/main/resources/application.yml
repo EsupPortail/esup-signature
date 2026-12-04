@@ -294,6 +294,7 @@ server:
             tracking-modes: COOKIE
     port: 8080
     tomcat:
+        max-locale-count: 50
         mbeanregistry:
             enabled: true
         remoteip:
