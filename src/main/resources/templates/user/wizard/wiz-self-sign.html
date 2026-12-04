@@ -22,7 +22,7 @@
             <div class="col-lg-12">
                 <div class="form-group mb-1">
                     <label for="es-id-multipart-files" class="form-label"><span th:text="#{fastSign.files}"></span> <span class="es-required-marker" aria-hidden="true">*</span></label>
-                    <input id="es-id-multipart-files" tabindex="500" name="multipartFiles" type="file" data-es-processing-status="es-wiz-self-sign-processing-status" multiple="multiple" th:accept="${globalProperties.pdfOnly} ? 'application/pdf,.zip,application/zip' : ''" required>
+                    <input id="es-id-multipart-files" tabindex="500" name="multipartFiles" type="file" data-es-processing-status="es-wiz-self-sign-processing-status" multiple="multiple" th:accept="${globalProperties.pdfOnly} ? '.pdf,application/pdf,.zip,application/zip' : ''" required>
                 </div>
                 <div class="form-check d-none" data-es-unzip-option-container>
                     <input id="es-id-unzip-self-sign" class="form-check-input" type="checkbox" name="unzip" value="true" data-es-unzip-option>

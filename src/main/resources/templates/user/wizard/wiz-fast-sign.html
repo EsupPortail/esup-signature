@@ -31,7 +31,7 @@
             <th:block th:replace="~{fragments/widgets/tags :: requestTags(${requestTags}, 'es-wizard-fast-tags')}"></th:block>
             <div id="es-fast-sign-files-field" class="form-group mb-3">
                 <label for="es-id-multipart-files" class="form-label"><span th:text="#{fastSign.files}"></span> <span class="es-required-marker" aria-hidden="true">*</span></label>
-                <input id="es-id-multipart-files" tabindex="500" name="multipartFiles" type="file" data-es-processing-status="es-wiz-fast-sign-processing-status" multiple="multiple" th:accept="${globalProperties.pdfOnly} ? 'application/pdf,.zip,application/zip' : ''" required>
+                <input id="es-id-multipart-files" tabindex="500" name="multipartFiles" type="file" data-es-processing-status="es-wiz-fast-sign-processing-status" multiple="multiple" th:accept="${globalProperties.pdfOnly} ? '.pdf,application/pdf,.zip,application/zip' : ''" required>
             </div>
             <div id="es-id-wiz-force-all-sign" class="form-check form-switch form-switch-md mb-3 d-none" data-es-file-count-min="2">
                 <input id="es-id-force-all-sign" class="form-check-input" type="checkbox" name="forceAllSign">
