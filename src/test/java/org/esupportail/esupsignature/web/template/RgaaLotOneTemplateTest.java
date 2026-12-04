@@ -3,6 +3,14 @@ package org.esupportail.esupsignature.web.template;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockServletContext;
+import org.thymeleaf.context.WebContext;
+import org.thymeleaf.web.servlet.JakartaServletWebApplication;
+
+import java.util.Locale;
+import java.util.ResourceBundle;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.esupportail.esupsignature.web.template.RgaaLotOneTestSupport.render;
@@ -10,10 +18,18 @@ import static org.esupportail.esupsignature.web.template.RgaaLotOneTestSupport.r
 class RgaaLotOneTemplateTest {
 
     @Test
-    void signInLogoHasAnAccessibleApplicationName() {
-        Element logo = render("signin", "#logo2").selectFirst("svg");
-        assertThat(logo.attr("role")).isEqualTo("img");
-        assertThat(logo.attr("aria-label")).isEqualTo("Esup Signature");
+    void signInBrandImagesHaveAccessibleNames() {
+        MockServletContext mockServletContext = new MockServletContext();
+        WebContext webContext = new WebContext(JakartaServletWebApplication.buildApplication(mockServletContext)
+                .buildExchange(new MockHttpServletRequest(mockServletContext), new MockHttpServletResponse()), Locale.FRENCH);
+        Document header = render("signin", webContext, ".es-auth-card-header");
+        assertThat(header.select("img, svg[role=img]")).isNotEmpty().allSatisfy(logo -> {
+            String accessibleName = logo.attr("aria-label");
+            if (accessibleName.isBlank()) {
+                accessibleName = logo.attr("alt");
+            }
+            assertThat(accessibleName).as("Accessible name of %s", logo.tagName()).isNotBlank();
+        });
     }
 
     @Test
@@ -30,7 +46,8 @@ class RgaaLotOneTemplateTest {
     void deleteConfirmationHasALocalizedTitle() {
         Element template = render("fragments/signbooks/client-templates", "#es-id-signbook-delete-confirm-template")
                 .selectFirst("template");
-        assertThat(template.attr("data-title")).isEqualTo("Supprimer les demandes sélectionnées");
+        assertThat(template.attr("data-title")).isEqualTo(
+                ResourceBundle.getBundle("i18n/messages", Locale.FRENCH).getString("client.signbooks.deleteTitle"));
     }
 
     @Test

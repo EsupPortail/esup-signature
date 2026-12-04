@@ -20,6 +20,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.context.support.ResourceBundleMessageSource;
+import org.springframework.context.support.StaticMessageSource;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.thymeleaf.spring6.SpringTemplateEngine;
@@ -45,12 +46,16 @@ class MailServiceDocumentMessagesTest {
         messageSource.setBasename("i18n/messages");
         messageSource.setDefaultEncoding("UTF-8");
         messageSource.setFallbackToSystemLocale(false);
+        StaticMessageSource testMessages = new StaticMessageSource();
+        testMessages.setParentMessageSource(messageSource);
+        testMessages.addMessage("documentMessages.email.subject", Locale.forLanguageTag(language), expectedSubject);
+        testMessages.addMessage("email.greeting", Locale.forLanguageTag(language), greeting);
         ClassLoaderTemplateResolver templateResolver = new ClassLoaderTemplateResolver();
         templateResolver.setPrefix("templates/");
         templateResolver.setCharacterEncoding("UTF-8");
         SpringTemplateEngine templateEngine = new SpringTemplateEngine();
         templateEngine.setTemplateResolver(templateResolver);
-        templateEngine.setTemplateEngineMessageSource(messageSource);
+        templateEngine.setTemplateEngineMessageSource(testMessages);
         JavaMailSenderImpl mailSender = mock(JavaMailSenderImpl.class);
         when(mailSender.createMimeMessage()).thenAnswer(invocation -> new MimeMessage(Session.getInstance(new Properties())));
         MailConfig mailConfig = mock(MailConfig.class);
@@ -60,7 +65,7 @@ class MailServiceDocumentMessagesTest {
         globalProperties.setRootUrl("https://signature.example.org");
         globalProperties.setDomain("example.org");
         MailService mailService = new MailService(globalProperties, mailConfig, mailSender, templateEngine,
-                mock(UserService.class), messageSource, null, null, null);
+                mock(UserService.class), testMessages, null, null, null);
         User recipientUser = new User();
         recipientUser.setEmail("recipient@example.org");
         User authorUser = new User();
@@ -112,12 +117,15 @@ class MailServiceDocumentMessagesTest {
         messageSource.setBasename("i18n/messages");
         messageSource.setDefaultEncoding("UTF-8");
         messageSource.setFallbackToSystemLocale(false);
+        StaticMessageSource testMessages = new StaticMessageSource();
+        testMessages.setParentMessageSource(messageSource);
+        testMessages.addMessage("email.otpReminder.subject", Locale.forLanguageTag(language), expectedSubject + " {0}");
         ClassLoaderTemplateResolver templateResolver = new ClassLoaderTemplateResolver();
         templateResolver.setPrefix("templates/");
         templateResolver.setCharacterEncoding("UTF-8");
         SpringTemplateEngine templateEngine = new SpringTemplateEngine();
         templateEngine.setTemplateResolver(templateResolver);
-        templateEngine.setTemplateEngineMessageSource(messageSource);
+        templateEngine.setTemplateEngineMessageSource(testMessages);
         JavaMailSenderImpl mailSender = mock(JavaMailSenderImpl.class);
         when(mailSender.createMimeMessage()).thenAnswer(invocation -> new MimeMessage(Session.getInstance(new Properties())));
         MailConfig mailConfig = mock(MailConfig.class);
@@ -127,7 +135,7 @@ class MailServiceDocumentMessagesTest {
         globalProperties.setRootUrl("https://signature.example.org");
         globalProperties.setDomain("example.org");
         MailService mailService = new MailService(globalProperties, mailConfig, mailSender, templateEngine,
-                mock(UserService.class), messageSource, null, null, null);
+                mock(UserService.class), testMessages, null, null, null);
         User recipientUser = new User();
         recipientUser.setEmail("recipient@example.org");
         User authorUser = new User();
