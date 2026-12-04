@@ -1028,6 +1028,8 @@ class SignaturePanelBrowserIT {
     @Test
     void keyboardModeFocusOpensResponsivePanelBeforeValidation() throws Exception {
         page.setViewportSize(1024, 900);
+        assertThat(page.locator("#es-id-signature-panel-host")).hasAttribute("aria-hidden", "true");
+        assertThat(page.locator("#es-id-signature-panel-host")).hasJSProperty("hidden", true);
         assertThat(page.locator("#es-id-signature-panel-host")).isHidden();
         String globalUi = Files.readString(Path.of("src/main/resources/static/js/modules/ui/GlobalUi.js"));
         int classStart = globalUi.indexOf("export class GlobalUi");
