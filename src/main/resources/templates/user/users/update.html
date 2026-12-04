@@ -174,10 +174,10 @@
                 </div>
                             <div id="es-id-cross-tools_x" class="badge bg-light position-absolute es-cross-tools d-none">
                     <div id="es-id-default-tools_x">
-                        <button id="es-id-canvas-btn_x" type='button' class="btn btn-sm btn-light" th:title="#{userSettings.drawSignature}"><i class="fi fi-rr-pen-swirl"></i></button>
-                        <button id="es-id-sign-prev-image_x" type="button" th:title="#{userSettings.previousSignature}" class="btn btn-sm btn-light" style="z-index: 3;"><i class="fi fi-rr-left"></i></button>
-                        <button id="es-id-sign-next-image_x" type="button" th:title="#{userSettings.nextSignature}" class="btn btn-sm btn-light" style="z-index: 3;"><i class="fi fi-rr-right"></i></button>
-                        <button id="es-id-display-more-tools_x" type="button" th:title="#{userSettings.moreTools}" class="btn btn-sm btn-light" style="z-index: 3;"><i class="fi fi-rr-menu-dots-vertical"></i></button>
+                        <button id="es-id-canvas-btn_x" type='button' class="btn btn-sm btn-light" th:title="#{userSettings.drawSignature}" th:aria-label="#{userSettings.drawSignature}"><i class="fi fi-rr-pen-swirl"></i></button>
+                        <button id="es-id-sign-prev-image_x" type="button" th:title="#{userSettings.previousSignature}" th:aria-label="#{userSettings.previousSignature}" class="btn btn-sm btn-light" style="z-index: 3;"><i class="fi fi-rr-left"></i></button>
+                        <button id="es-id-sign-next-image_x" type="button" th:title="#{userSettings.nextSignature}" th:aria-label="#{userSettings.nextSignature}" class="btn btn-sm btn-light" style="z-index: 3;"><i class="fi fi-rr-right"></i></button>
+                        <button id="es-id-display-more-tools_x" type="button" aria-expanded="false" th:title="#{userSettings.moreTools}" th:aria-label="#{userSettings.moreTools}" class="btn btn-sm btn-light" style="z-index: 3;"><i class="fi fi-rr-menu-dots-vertical"></i></button>
                     </div>
                     <div id="es-id-extra-tools_x" class="alert p-2 opacity-100 bg-light border-secondary-subtle es-extra-tools d-flex flex-column d-none text-start gap-1 js-stop-propagation">
                         <input id="es-id-sign-color-picker_x" value='#000000' class="d-none"/>

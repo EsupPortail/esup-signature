@@ -177,10 +177,13 @@ class SignTextpartPrefillBrowserIT {
             assertThat(page.locator("#es-sign-textpart-prefill-32-select")).isHidden();
             page.locator("#es-id-text-extra_32").click();
             assertThat(page.locator("#es-id-extra-tools_32")).isHidden();
+            assertThat(page.locator("#es-id-display-more-tools_32")).hasAttribute("aria-expanded", "false");
             page.locator("#es-id-display-more-tools_32").click();
             assertThat(page.locator("#es-id-extra-tools_32")).isVisible();
+            assertThat(page.locator("#es-id-display-more-tools_32")).hasAttribute("aria-expanded", "true");
             page.locator("#es-id-text-extra_32").click();
             assertThat(page.locator("#es-id-extra-tools_32")).isHidden();
+            assertThat(page.locator("#es-id-display-more-tools_32")).hasAttribute("aria-expanded", "false");
             page.locator("#es-sign-textpart-prefill-32-select").selectOption("title");
             assertThat(page.locator("#es-id-text-extra_32")).hasValue("Director");
             page.locator("#es-sign-textpart-prefill-32-select").selectOption("department");

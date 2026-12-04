@@ -7,11 +7,11 @@
         <h5 class="text-center"><b>Management</b></h5>
 
         <a th:classappend="${activeMenu == 'workflows'} ? 'bg-dark-subtle' : 'text-dark es-btn-transparent'"
-           title="Circuits de signature" href="/manager/workflows" class="btn col-12 mb-1 text-left border-light-subtle">
+           th:title="#{sidebar.admin.workflows}" th:aria-label="#{sidebar.admin.workflows}" href="/manager/workflows" class="btn col-12 mb-1 text-left border-light-subtle">
             <i class="fi fi-rr-diagram-project es-project-diagram-color"></i> <span class="sidebar-label" th:text="#{common.label.workflows}"></span>
         </a>
         <a th:classappend="${activeMenu == 'forms'} ? 'bg-dark-subtle' : 'text-dark es-btn-transparent'"
-           title="Formulaires" href="/manager/forms" class="btn col-12 mb-1 text-left border-light-subtle">
+           th:title="#{common.label.forms}" th:aria-label="#{common.label.forms}" href="/manager/forms" class="btn col-12 mb-1 text-left border-light-subtle">
             <i class="fi fi-rr-poll-h es-file-alt-color"></i> <span class="sidebar-label" th:text="#{common.label.forms}"></span>
         </a>
         <a th:classappend="${activeMenu == 'rolesManagers'} ? 'bg-dark-subtle' : 'text-dark es-btn-transparent'"

@@ -82,7 +82,7 @@
                             <span class="bold" th:text="#{label.summary.pivot.found.lotl.location}"></span>
                             <a class="lotl-url h6 font-weight-bold" th:href="${lotlLocation}" th:text="'(' + ${lotlLocation} + ')'" target="_blank"></a>
                             <span class="lotl-change-warning" th:if="${lotl.url != lotlLocation}">
-                                <i class="fi fi-rr-exclamation text-warning" title="Updated LOTL location"></i>
+                                <i class="fi fi-rr-exclamation text-warning" th:title="#{label.summary.tl.info.updatedLotlLocation}"></i>
                                 <span class="badge rounded-pill bg-warning" th:text="#{label.summary.pivot.found.new.lotl}"></span>
                             </span>
                         </div>

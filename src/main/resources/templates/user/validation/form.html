@@ -28,7 +28,7 @@
                                     <button id="es-id-clear-file-btn" type="button"
                                             class="btn btn-sm btn-light position-absolute top-0 end-0 me-1 mt-1 border js-clear-file-input"
                                             data-clear-target="es-id-multipart-signed-doc"
-                                            title="Effacer le fichier">
+                                            th:title="#{validation.clearFile}" th:aria-label="#{validation.clearFile}">
                                         ✕
                                     </button>
                                 </div>
@@ -43,14 +43,14 @@
                                         <button id="es-id-clear-signature-btn" type="button"
                                                 class="btn btn-sm btn-light position-absolute top-0 end-0 me-1 mt-1 border js-clear-file-input"
                                                 data-clear-target="es-id-multipart-signature"
-                                                title="Effacer le fichier">
+                                                th:title="#{validation.clearFile}" th:aria-label="#{validation.clearFile}">
                                             ✕
                                         </button>
                                     </div>
                                 </div>
                             </div>
                             <div class="form-group w-100 text-end">
-                                <input id="es-id-upload" alt="Upload" class="btn btn-success end" title="Upload" type="submit" value="Envoyer"/>
+                                <input id="es-id-upload" class="btn btn-success end" th:title="#{common.action.send}" th:aria-label="#{common.action.send}" type="submit" th:value="#{common.action.send}"/>
                             </div>
                         </form>
                     </div>

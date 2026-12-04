@@ -12,42 +12,37 @@
     <div id="es-id-cross-tools_x" class="badge bg-light position-absolute es-cross-tools d-none">
         <div id="es-id-default-tools_x" class="">
             <button id="es-id-sign-drop_x" type="button"
-                    title="Supprimer la signature"
+                    th:title="#{common.action.delete}" th:aria-label="#{common.action.delete}"
                     class="btn btn-sm btn-light"
                     style="z-index: 3;">
                 <i class="fi fi-rr-trash"></i>
             </button>
             <button id="es-id-text-reduce_x" type="button"
-                    title="Agrandir le text"
+                    th:title="#{signRequestTools.decreaseTextSize}" th:aria-label="#{signRequestTools.decreaseTextSize}"
                     class="btn btn-sm btn-light"
                     style="z-index: 3; display: none">
                 <b style="font-size: 11px;">A</b>
             </button>
             <button id="es-id-text-grow_x" type="button"
-                    title="Reduire le text"
+                    th:title="#{signRequestTools.increaseTextSize}" th:aria-label="#{signRequestTools.increaseTextSize}"
                     class="btn btn-sm btn-light"
                     style="z-index: 3; display: none">
                 <b style="font-size: 15px;">A</b>
             </button>
-            <button id="es-id-sign-undo_x" type="button"
-                    class="btn btn-sm btn-light d-none"
-                    style="z-index: 3;">
-                <i class="fi fi-rr-refresh"></i>
-            </button>
             <button id="es-id-sign-prev-image_x" type="button"
-                    th:title="#{userSettings.previousSignature}"
+                    th:title="#{userSettings.previousSignature}" th:aria-label="#{userSettings.previousSignature}"
                     class="btn btn-sm btn-light"
                     style="z-index: 3;">
                 <i class="fi fi-rr-left"></i>
             </button>
             <button id="es-id-sign-next-image_x" type="button"
-                    th:title="#{userSettings.nextSignature}"
+                    th:title="#{userSettings.nextSignature}" th:aria-label="#{userSettings.nextSignature}"
                     class="btn btn-sm btn-light"
                     style="z-index: 3;">
                 <i class="fi fi-rr-right"></i>
             </button>
-            <button id="es-id-display-more-tools_x" type="button"
-                    title="Plus d'outils"
+            <button id="es-id-display-more-tools_x" type="button" aria-expanded="false"
+                    th:title="#{userSettings.moreTools}" th:aria-label="#{userSettings.moreTools}"
                     class="btn btn-sm btn-light"
                     style="z-index: 3;">
                 <i class="fi fi-rr-menu-dots-vertical"></i>
@@ -56,28 +51,28 @@
         <div id="es-id-extra-tools_x" class="alert p-2 opacity-100 bg-light border-secondary-subtle es-extra-tools d-flex flex-column d-none text-start gap-1" onclick="event.stopPropagation();">
             <input id="es-id-sign-color-picker_x" value="#000000" class="d-none"/>
             <button id="es-id-extra-type_x" type="button"
-                    title="Afficher/Masquer le type de signature"
+                    th:title="#{userSettings.toggleType}"
                     class="btn btn-sm btn-light text-start"
                     style="z-index: 3;">
-                <i class="fi fi-rr-shield-plus"></i> Type de signature
+                <i class="fi fi-rr-shield-plus"></i> <span th:text="#{workflow.signatureType}"></span>
             </button>
             <button id="es-id-extra-name_x" type="button"
-                    title="Afficher/Masquer le nom"
+                    th:title="#{userSettings.toggleName}"
                     class="btn btn-sm btn-light text-start"
                     style="z-index: 3;">
-                <i class="fi fi-rr-user"></i> Prenom et nom
+                <i class="fi fi-rr-user"></i> <span th:text="#{userSettings.firstnameLastname}"></span>
             </button>
             <button id="es-id-extra-date_x" type="button"
-                    title="Afficher/Masquer la date"
+                    th:title="#{userSettings.toggleDate}"
                     class="btn btn-sm btn-light text-start"
                     style="z-index: 3;">
-                <i class="fi fi-rr-clock"></i> Date de signature
+                <i class="fi fi-rr-clock"></i> <span th:text="#{userSettings.signatureDate}"></span>
             </button>
             <button id="es-id-extra-text_x" type="button"
-                    title="Ajouter/Masquer un texte libre"
+                    th:title="#{userSettings.toggleFreeText}"
                     class="btn btn-sm btn-light text-start"
                     style="z-index: 3;">
-                <i class="fi fi-rr-text"></i> Texte libre
+                <i class="fi fi-rr-text"></i> <span th:text="#{userSettings.freeText}"></span>
             </button>
             <hr style="margin: 1px;">
             <button id="es-id-sign-extra-on-top_x" type="button"

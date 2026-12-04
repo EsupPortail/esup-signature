@@ -7,7 +7,7 @@
     </th:block>
     <span th:if="${liveWorkflowStep.signType == T(org.esupportail.esupsignature.entity.enums.SignType).visa}">
         <span class="text-secondary-emphasis" th:title="#{signbook.signtype.visa}">
-            <i class="fi fi-rr-check" th:title="#{signbook.signtype.visa}"></i><i th:if="${liveWorkflowStep.sealVisa}" class="fi fi-rr-seal"  title="avec cachet établissement"></i>
+            <i class="fi fi-rr-check" th:title="#{signbook.signtype.visa}"></i><i th:if="${liveWorkflowStep.sealVisa}" class="fi fi-rr-seal"  th:title="#{stepsCard.withSeal}"></i>
         </span>
     </span>
     <span th:if="${liveWorkflowStep.signType == T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa}">

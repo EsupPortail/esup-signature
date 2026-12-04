@@ -10,7 +10,7 @@
         </td>
         <td th:unless="${manageSignBooks == true}" data-es-column="annotations" class="d-none d-lg-table-cell">
             <div class="d-lg-inline-flex align-items-center gap-1">
-                <i th:if="${signRequest.hasAttachments}" class="fi fi-rr-clip" title="La demande contient des pièces jointes"></i>
+                <i th:if="${signRequest.hasAttachments}" class="fi fi-rr-clip" th:title="#{home.documents.hasAttachments}"></i>
                 <i th:unless="${signRequest.hasAttachments}" class="fi fi-rr-clip text-transparent"></i>
                 <button th:if="${signBook.postits.isEmpty() && (signBook.description == null || signBook.description == '')}" type="button" class="badge es-bg-postit rounded-pill bg-success-subtle text-success-emphasis d-inline-flex align-items-center gap-1 border-0 opacity-0">
                     <i class="fi fi-rr-comments small d-inline-flex lh-1" aria-hidden="true"></i>

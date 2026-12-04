@@ -61,13 +61,13 @@
                                             </button>
                                             <ul class="dropdown-menu dropdown-menu-end position-absolute ps-2 pe-2 text-start" th:id="'menu-' + ${wsAccessToken.id}">
                                                 <li>
-                                                    <a class="btn btn-sm es-btn-transparent text-dark text-left col-12" title="Consulter" role="button"
+                                                    <a class="btn btn-sm es-btn-transparent text-dark text-left col-12" th:title="#{adminForm.editSettings}" th:aria-label="#{adminForm.editSettings}" role="button"
                                                        data-bs-toggle="modal" th:data-bs-target="'#modal-update-' + ${wsAccessToken.id}">
                                                         <i aria-hidden="true" class="fi fi-rr-pencil"></i> Modifier les paramètres
                                                     </a>
                                                 </li>
                                                 <li>
-                                                    <a class="btn btn-sm es-btn-transparent text-dark text-left col-12" role="button" title="Régénérer le token"
+                                                    <a class="btn btn-sm es-btn-transparent text-dark text-left col-12" role="button" th:title="#{admin.wsAccessToken.renewTitle}" th:aria-label="#{admin.wsAccessToken.renewTitle}"
                                                        data-bs-toggle="modal" th:data-bs-target="'#modal-renew-' + ${wsAccessToken.id}">
                                                         <i aria-hidden="true" class="fi fi-rr-refresh"></i> Régénérer le token
                                                     </a>

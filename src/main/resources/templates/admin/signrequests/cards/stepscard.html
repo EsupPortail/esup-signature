@@ -62,10 +62,10 @@
                                         </div>
                                         <div class="d-flex align-items-center gap-2">
                                             <small th:if="${isAutoSign}" class="badge bg-info">Automatique</small>
-                                            <span title="Tous les participants doivent signer" th:if="${liveWorkflowStep.allSignToComplete}" class="text-danger">
+                                            <span th:title="#{stepsCard.allParticipantsMustSign}" th:if="${liveWorkflowStep.allSignToComplete}" class="text-danger">
                                                 <i class="fi fi-rr-users-alt"></i>
                                             </span>
-                                            <span title="Une signature suffit" th:unless="${liveWorkflowStep.allSignToComplete}">
+                                            <span th:title="#{stepsCard.oneSignatureEnough}" th:unless="${liveWorkflowStep.allSignToComplete}">
                                                 <i class="fi fi-rr-user"></i>
                                             </span>
                                         </div>
@@ -81,12 +81,12 @@
                                                           th:text="${recipient.user.email}"></span>
                                                 </td>
                                                 <td th:if="${(isFuture  || isCurrent)  && isPending}" th:switch="${recipient.signed}">
-                                                    <i title="a signé le document" th:case="true" class="fi fi-rr-check-circle text-success"></i>
+                                                    <i th:title="#{signbook.participant.status.title.signed}" th:case="true" class="fi fi-rr-check-circle text-success"></i>
                                                     <i th:title="#{signbook.participant.status.title.pending}" th:case="false" class="fi fi-rr-clock text-warning"></i>
                                                 </td>
                                                 <td>
                                                     <button class="btn btn-sm es-btn-transparent text-dark"
-                                                            title="Envoyer un nouveau lien d'accès"
+                                                            th:title="#{requestModal.link.resend}" th:aria-label="#{requestModal.link.resend}"
                                                             th:onclick="|event.stopPropagation(); const menu = document.getElementById('menu-${recipient.id}'); if (getComputedStyle(menu).display === 'none') { menu.style.display = 'block'; } else { menu.style.display = 'none'; }|"
                                                             th:if="${canResendLink}">
                                                         <i aria-hidden="true" class="fi fi-rr-key"></i>
@@ -106,7 +106,7 @@
                                                                     <input type="text" name="phone" class="form-control" th:placeholder="#{otp.phone.placeholder}" th:id="'phone-' + ${recipient.id}" th:value="${recipient.user.phone}">
                                                                 </th:block>
                                                                 <br>
-                                                                <button type="submit" class="btn btn-success float-end mb-2" title="Envoyer un nouveau lien d'accès" th:text="#{common.action.confirm}"></button>
+                                                                <button type="submit" class="btn btn-success float-end mb-2" th:title="#{requestModal.link.resend}" th:aria-label="#{requestModal.link.resend}" th:text="#{common.action.confirm}"></button>
                                                             </form>
                                                             <button class="btn btn-secondary float-start" th:title="#{common.action.close}" th:onclick="|document.getElementById('menu-${recipient.id}').style.display = 'none';|" th:text="#{common.action.cancel}"></button>
                                                         </div>

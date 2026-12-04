@@ -152,19 +152,19 @@
                             </td>
                             <td class="admin-list-actions-cell text-end text-nowrap ps-3">
                                 <div th:id="'es-id-workflows-actions-' + ${workflowRow.index}" class="dropdown position-relative d-inline-block" th:if="${workflow.id != null}">
-                                    <button type="button" th:id="'menu-toggle_' + ${workflow.id}" class="btn btn-sm es-btn-transparent text-dark" th:title="'Actions ' + ${workflow.description}"
-                                            th:data-bs-target="'#menu-' + ${workflow.id}" th:aria-controls="'menu-' + ${workflow.id}" data-bs-toggle="dropdown" th:aria-label="#{common.label.actions}">
+                                    <button type="button" th:id="'menu-toggle_' + ${workflow.id}" class="btn btn-sm es-btn-transparent text-dark" th:title="#{adminForm.actionsFor(${workflow.description})}" th:aria-label="#{adminForm.actionsFor(${workflow.description})}"
+                                            th:data-bs-target="'#menu-' + ${workflow.id}" th:aria-controls="'menu-' + ${workflow.id}" data-bs-toggle="dropdown">
                                         <i aria-hidden="true" class="fi fi-rr-menu-dots-vertical"></i>
                                     </button>
                                     <ul class="dropdown-menu dropdown-menu-end position-absolute ps-2 pe-2 text-start" th:id="'menu-' + ${workflow.id}">
                                         <li>
-                                            <a class="btn btn-sm es-btn-transparent text-dark text-left col-12" title="Consulter" role="button"
+                                            <a class="btn btn-sm es-btn-transparent text-dark text-left col-12" th:title="#{adminForm.editSettings}" th:aria-label="#{adminForm.editSettings}" role="button"
                                                 th:href="'/' + ${workflowRole} + '/workflows/update/' + ${workflow.id}">
                                                 <i aria-hidden="true" class="fi fi-rr-pencil"></i> Modifier les paramètres
                                             </a>
                                         </li>
                                         <li>
-                                            <a class="btn btn-sm es-btn-transparent text-dark text-left col-12" title="Consulter" role="button"
+                                            <a class="btn btn-sm es-btn-transparent text-dark text-left col-12" th:title="#{adminWorkflow.editSteps}" th:aria-label="#{adminWorkflow.editSteps}" role="button"
                                                 th:href="'/' + ${workflowRole} + '/workflows/steps/' + ${workflow.id}">
                                                 <i aria-hidden="true" class="fi fi-rr-shoe-prints"></i> Modifier les étapes
                                             </a>
@@ -176,7 +176,7 @@
                                             </a>
                                         </li>
                                         <li>
-                                            <form method="post" th:action="'/' + ${workflowRole} + '/workflows/get-files-from-source/' + ${workflow.id}" class="d-inline" th:if="${workflow.documentsSourceUriPresent}"><button type="submit" class="btn btn-sm es-btn-transparent text-dark text-left col-12" title="Scanner la source" >
+                                            <form method="post" th:action="'/' + ${workflowRole} + '/workflows/get-files-from-source/' + ${workflow.id}" class="d-inline" th:if="${workflow.documentsSourceUriPresent}"><button type="submit" class="btn btn-sm es-btn-transparent text-dark text-left col-12" th:title="#{adminWorkflow.scanSource}" th:aria-label="#{adminWorkflow.scanSource}" >
                                                 <i aria-hidden="true" class="fi fi-rr-folder-times"></i> Scanner la source
                                             </button></form>
                                         </li>

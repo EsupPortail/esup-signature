@@ -280,6 +280,7 @@ export class SignRequestParams extends EventFactory {
                 self.#wantUnlock();
                 if (e.type === "click" && e.target?.closest(".es-extra-tools") == null) {
                     document.getElementById("es-id-extra-tools_" + self.id)?.classList.add("d-none");
+                    document.getElementById("es-id-display-more-tools_" + self.id)?.setAttribute("aria-expanded", "false");
                 }
                 self.#refreshToolsPosition();
                 if (e.target?.closest("input, textarea, select, button, [contenteditable], .es-placement-resizable-handle") == null
@@ -2236,7 +2237,11 @@ export class SignRequestParams extends EventFactory {
     }
 
     #displayMoreTools() {
-        document.querySelector("#es-id-extra-tools_" + this.id)?.classList.toggle("d-none");
+        const extraTools = document.querySelector("#es-id-extra-tools_" + this.id);
+        if (extraTools != null) {
+            extraTools.classList.toggle("d-none");
+            document.getElementById("es-id-display-more-tools_" + this.id)?.setAttribute("aria-expanded", String(!extraTools.classList.contains("d-none")));
+        }
     }
 
     #deleteAllPagesSigns() {
@@ -3111,6 +3116,7 @@ setStyles(this.textareaPart, {pointerEvents: "none"});
             this.#enableCrossResizable();
         }
         document.querySelector("#es-id-extra-tools_" + this.id)?.classList.add("d-none");
+        document.getElementById("es-id-display-more-tools_" + this.id)?.setAttribute("aria-expanded", "false");
         if (this.cross?.classList.contains("es-placement-draggable")) {
             placementInteractions.drag(this.cross, "enable");
         }

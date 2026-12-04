@@ -58,7 +58,7 @@
                     <div class="dropdown-menu border-secondary-subtle align-items-center" aria-labelledby="es-id-link-rigths" >
                         <div id="es-id-navbar-su-users-list">
                             <th:block th:each="suUser : ${suUsers}">
-                                <form th:method="'post'" th:action="'/user/users/shares/change?eppn=' + ${suUser.eppn} + '&userShareId=' + ${suUser.userShareId}" class="d-inline" th:unless="${suUser.eppn == user.eppn}"><button type="submit" th:title="'Entrer en mode délégation pour ' + ${suUser.firstname} + ' ' + ${suUser.name}"    class="btn text-nowrap d-flex es-btn-transparent text-left m-1 gap-2" style="width: 250px;">
+                                <form th:method="'post'" th:action="'/user/users/shares/change?eppn=' + ${suUser.eppn} + '&userShareId=' + ${suUser.userShareId}" class="d-inline" th:unless="${suUser.eppn == user.eppn}"><button type="submit" th:title="#{nav.delegateTo(${suUser.firstname}, ${suUser.name})}" th:aria-label="#{nav.delegateTo(${suUser.firstname}, ${suUser.name})}"    class="btn text-nowrap d-flex es-btn-transparent text-left m-1 gap-2" style="width: 250px;">
                                     <i class="fi fi-rr-users"></i><span class="es-nav-item-label" th:text="${suUser.firstname} + ' ' + ${suUser.name} "></span>
                                 </button></form>
                             </th:block>
@@ -71,9 +71,9 @@
                         <span class="es-nav-item-label d-none d-xl-inline" th:text="#{nav.leaveDelegation}"></span>
                     </button></form>
                 </li>
-                <li class="nav-item" th:if="${isRoleManager && userEppn == authUserEppn}" title="Menu gestionnaire">
+                <li class="nav-item" th:if="${isRoleManager && userEppn == authUserEppn}" th:title="#{nav.manager}">
                     <a
-                        id="es-id-link-manager-space" href="/manager/workflows" class="btn text-nowrap es-btn-transparent d-flex align-items-center gap-2"
+                        id="es-id-link-manager-space" th:aria-label="#{nav.manager}" href="/manager/workflows" class="btn text-nowrap es-btn-transparent d-flex align-items-center gap-2"
                         th:classappend="${ {true: 'es-navbar-active', false: null}[managerMenu == 'active']}"
                         th:aria-current="${currentPage[managerMenu == 'active']}">
                         <i class= "fi fi-rr-practice"></i>
@@ -91,9 +91,9 @@
                 </li>
             </ul>
             <ul id="es-id-user-buttons" class="navbar-nav">
-                <li class="d-flex align-items-center" th:if="${#authorization.expression('hasAuthority(''ROLE_PREVIOUS_ADMINISTRATOR'')')}" title="Logout SU">
+                <li class="d-flex align-items-center" th:if="${#authorization.expression('hasAuthority(''ROLE_PREVIOUS_ADMINISTRATOR'')')}" th:title="#{nav.leaveImpersonation}">
                     <form th:action="'/su-logout'" method="POST">
-                        <button id="es-id-link-su" type="submit" class="btn text-nowrap btn-outline-secondary"><i class="fi fi-rr-spy"></i></button>
+                        <button id="es-id-link-su" th:title="#{nav.leaveImpersonation}" th:aria-label="#{nav.leaveImpersonation}" type="submit" class="btn text-nowrap btn-outline-secondary"><i class="fi fi-rr-spy"></i></button>
                     </form>
                 </li>
                 <li class="nav-item d-flex align-items-center justify-content-between gap-2">

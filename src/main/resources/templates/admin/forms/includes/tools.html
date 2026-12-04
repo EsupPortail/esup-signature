@@ -3,28 +3,28 @@
 <!--/*@thymesVar id="globalProperties" type="org.esupportail.esupsignature.config.GlobalProperties"*/-->
 <!--/*@thymesVar id="form" type="org.esupportail.esupsignature.entity.Form"*/-->
 <div id="es-id-tools" th:fragment="tools" class="es-tools es-tools-admin es-nav-tools d-flex flex-wrap gap-2 align-items-center justify-content-start flex-shrink-0 mt-0 border rounded bg-body p-2" th:if="${document != null && workflow != null && document.contentType == 'application/pdf'}">
-	<button id="es-id-fullheight" title="Pleine hauteur" class="d-none d-xl-flex ms-2 align-items-center btn es-btn-transparent text-dark">
+	<button id="es-id-fullheight" th:title="#{signRequestTools.fullHeight}" th:aria-label="#{signRequestTools.fullHeight}" class="d-none d-xl-flex ms-2 align-items-center btn es-btn-transparent text-dark">
 		<i class="fi fi-rr-compress-alt"></i>
 	</button>
-	<button id="es-id-fullwidth" title="Pleine largeur" class="d-none d-xl-flex align-items-center btn es-btn-transparent text-dark">
+	<button id="es-id-fullwidth" th:title="#{signRequestTools.fitWidth}" th:aria-label="#{signRequestTools.fitWidth}" class="d-none d-xl-flex align-items-center btn es-btn-transparent text-dark">
 		<i class="fi fi-rr-expand-arrows-alt"></i>
 	</button>
-	<button id="es-id-zoomout" title="Zoom arrière" class="d-flex justify-content-center btn es-btn-transparent text-dark">
+	<button id="es-id-zoomout" th:title="#{signRequestTools.zoomOut}" th:aria-label="#{signRequestTools.zoomOut}" class="d-flex justify-content-center btn es-btn-transparent text-dark">
 		<i class="fi fi-rr-zoom-out"></i>
 	</button>
 	<div class="es-zoom me-1 p-1 pt-2 d-none d-xxl-inline"><span id="es-id-zoom"></span> %</div>
-	<button id="es-id-zoomin" title="Zoom avant" class="d-flex justify-content-center btn es-btn-transparent text-dark">
+	<button id="es-id-zoomin" th:title="#{signRequestTools.zoomIn}" th:aria-label="#{signRequestTools.zoomIn}" class="d-flex justify-content-center btn es-btn-transparent text-dark">
 		<i class="fi fi-rr-zoom-in"></i>
 	</button>
 	<div class="border border-secondary-subtle ms-2 me-2 d-none d-lg-block" style="height: 25px;"></div>
-	<button id="es-id-prev" title="Page précédente" class="d-flex justify-content-center btn es-btn-transparent text-dark" th:aria-label="#{common.navigation.previous}">
+	<button id="es-id-prev" th:title="#{signRequestTools.previousPage}" th:aria-label="#{signRequestTools.previousPage}" class="d-flex justify-content-center btn es-btn-transparent text-dark">
 		<i class="fi fi-rr-angle-small-up" style="font-size: 20px;"></i>
 	</button>
 	<div class="d-none d-sm-flex me-1 p-1 pt-2" style="width: 128px;">
 		<span th:text="#{common.label.page}"></span>
-		<input id="es-id-page-num" type="text" aria-label="Numero de page" class="form-control es-form-control-xs ms-1 border-1 border-dark text-center" style="width: 40px;"/> <span> / </span> <span id="es-id-page-count"></span>
+		<input id="es-id-page-num" type="text" th:aria-label="#{common.label.page}" class="form-control es-form-control-xs ms-1 border-1 border-dark text-center" style="width: 40px;"/> <span> / </span> <span id="es-id-page-count"></span>
 	</div>
-	<button id="es-id-next" title="Page suivante" class="d-flex justify-content-center btn es-btn-transparent text-dark me-1" aria-label="Prochain">
+	<button id="es-id-next" th:title="#{signRequestTools.nextPage}" th:aria-label="#{signRequestTools.nextPage}" class="d-flex justify-content-center btn es-btn-transparent text-dark me-1">
 		<i class="fi fi-rr-angle-small-down" style="font-size: 20px;"></i>
 	</button>
 	<th:block th:if="${form.workflow != null}">
