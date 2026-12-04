@@ -47,6 +47,7 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.esupportail.esupsignature.web.template.RgaaLotOneTestSupport.translatedMessage;
 
 /** Tests the page shells independently of included fragments and application data. */
 class PageLayoutBrowserIT {
@@ -616,10 +617,10 @@ class PageLayoutBrowserIT {
         assertThat(rendered.select("#es-monitoring-heap").attr("aria-valuenow")).isEqualTo("25");
         assertThat(rendered.select("#es-monitoring-heapUsed dd").text()).isEqualTo("1,0 Mio");
         assertThat(rendered.select("#es-monitoring-pool-active dd").text()).isEqualTo("1");
-        assertThat(rendered.select("#es-monitoring-integration-ldap dd").text()).isEqualTo("Disponible");
-        assertThat(rendered.select("#es-monitoring-integration-smsu dd").text()).isEqualTo("Hors service");
-        assertThat(rendered.select("#es-monitoring-integration-sympa dd").text()).isEqualTo("En échec");
-        assertThat(rendered.select("#es-monitoring-integration-smb dd").text()).isEqualTo("Non configuré");
+        assertThat(rendered.select("#es-monitoring-integration-ldap dd").text()).isEqualTo(translatedMessage("monitoring.status.up"));
+        assertThat(rendered.select("#es-monitoring-integration-smsu dd").text()).isEqualTo(translatedMessage("monitoring.status.outOfService"));
+        assertThat(rendered.select("#es-monitoring-integration-sympa dd").text()).isEqualTo(translatedMessage("monitoring.status.down"));
+        assertThat(rendered.select("#es-monitoring-integration-smb dd").text()).isEqualTo(translatedMessage("monitoring.status.notConfigured"));
         assertThat(rendered.select("#es-monitoring-integrations").text()).doesNotContain("spring-boot-starter-actuator");
         assertThat(rendered.select("#es-id-instance-flyway-pending dd").text()).isEqualTo("2");
         assertThat(rendered.select("#es-id-instance-flyway details:not([open]) > #es-id-instance-migrations")).hasSize(1);
@@ -641,7 +642,7 @@ class PageLayoutBrowserIT {
                 "spring-boot-starter-actuator");
         assertThat(rendered.select("#es-monitoring-integrations dt").eachText())
                 .containsExactlyInAnyOrder("LDAP", "SMSU", "Sympa", "SMB", "VFS", "CMIS");
-        assertThat(rendered.select("#es-monitoring-integration-ldap dd").text()).isEqualTo("État inconnu");
+        assertThat(rendered.select("#es-monitoring-integration-ldap dd").text()).isEqualTo(translatedMessage("monitoring.status.unknown"));
         assertThat(rendered.select("#es-id-instance-flyway").text()).contains("spring.flyway.enabled");
 
         String html = "<!doctype html><html><head><link rel='stylesheet' href='/bootstrap.css'>"
@@ -693,7 +694,7 @@ class PageLayoutBrowserIT {
         }
         context.setVariable("flywayStatus", new FlywayStatusDto(true, false, null, 0, "Internal diagnostics", List.of()));
         rendered = Jsoup.parse(ContentLayoutTestSupport.render(status.outerHtml(), context, Map.of(), messages));
-        assertThat(rendered.select("[role=alert]").text()).isEqualTo("Impossible de lire l’état de Flyway.");
+        assertThat(rendered.select("[role=alert]").text()).isEqualTo(translatedMessage("adminConfig.flywayUnavailable"));
         assertThat(rendered.text()).doesNotContain("Internal diagnostics");
     }
 

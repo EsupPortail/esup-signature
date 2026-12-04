@@ -19,6 +19,8 @@ import java.util.*;
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
 
+import static org.esupportail.esupsignature.web.template.RgaaLotOneTestSupport.translatedMessage;
+
 class SignBookResumeBrowserIT {
     @BeforeAll
     static void startBrowser() {
@@ -79,7 +81,7 @@ class SignBookResumeBrowserIT {
 
     @Test
     void opensModalExplainsUnavailableStepsAndSubmitsWithoutAComment() {
-        assertThat(page.locator("#es-id-nav-tools-actions #es-id-resume-signbook-button")).hasText("Reprendre à une étape");
+        assertThat(page.locator("#es-id-nav-tools-actions #es-id-resume-signbook-button")).hasText(translatedMessage("signbook.resume.title"));
         assertThat(page.locator("#es-id-nav-tools-actions > #es-id-resume-signbook-button:first-child")).hasCount(1);
         assertTrue(page.locator("#es-id-resume-signbook-button").getAttribute("class").contains("btn-primary"));
         page.locator("#es-id-nav-tools-actions #es-id-resume-signbook-button").click();

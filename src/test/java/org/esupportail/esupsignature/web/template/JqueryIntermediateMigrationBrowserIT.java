@@ -32,6 +32,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import static org.esupportail.esupsignature.web.template.RgaaLotOneTestSupport.translatedMessage;
+
 class JqueryIntermediateMigrationBrowserIT {
 
     private Playwright playwright;
@@ -209,7 +211,7 @@ class JqueryIntermediateMigrationBrowserIT {
         createTour("Home2Help", false, false);
         page.evaluate("tour.autoStart()");
         assertThat(page.locator(".driver-popover-next-btn")).hasText("Suivant");
-        assertThat(page.locator(".driver-popover-prev-btn")).hasText("Précédent");
+        assertThat(page.locator(".driver-popover-prev-btn")).hasText(translatedMessage("client.help.UserSettingsHelp.prev"));
         assertThat(page.locator(".driver-popover-close-btn")).hasAttribute("aria-label", "Fermer");
         assertThat(page.locator("#es-help-tour-steps")).hasAttribute("aria-label", "Étapes du parcours d’aide");
         assertFalse(page.locator(".driver-popover-description").textContent().contains("??"));

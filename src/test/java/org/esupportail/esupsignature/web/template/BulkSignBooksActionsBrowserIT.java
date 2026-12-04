@@ -31,7 +31,8 @@ class BulkSignBooksActionsBrowserIT {
     void bulkActionsReloadOnSuccessAndShowADismissibleErrorOnFailure(String action, String outcome) throws Exception {
         String templates = render("fragments/signbooks/client-templates", "#es-id-signbook-delete-confirm-template",
                 "#es-id-signbook-delete-progress-template", "#es-id-signbook-restore-progress-template").select("template").outerHtml();
-        ResourceBundle bundle = ResourceBundle.getBundle("i18n/messages", Locale.FRENCH);
+        ResourceBundle bundle = ResourceBundle.getBundle("i18n/messages", Locale.FRENCH,
+                ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_DEFAULT));
         Map<String, String> messages = new LinkedHashMap<>();
         for (String key : List.of("common.action.close", "common.action.cancel", "common.action.confirm",
                 "common.action.delete", "dialog.title.error", "dialog.action.restore", "dialog.message.restoreSelection",

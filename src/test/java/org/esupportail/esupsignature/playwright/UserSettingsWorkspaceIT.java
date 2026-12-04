@@ -61,6 +61,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class UserSettingsWorkspaceIT {
+    private ResourceBundleMessageSource messages;
     private static Playwright playwright;
     private static Browser browser;
     private Page page;
@@ -97,7 +98,7 @@ class UserSettingsWorkspaceIT {
         resolver.setSuffix(".html");
         resolver.setCharacterEncoding("UTF-8");
         resolver.setOrder(1);
-        ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
+        messages = new ResourceBundleMessageSource();
         messages.setBasename("i18n/messages");
         messages.setDefaultEncoding("UTF-8");
         messages.setFallbackToSystemLocale(false);
@@ -441,7 +442,7 @@ class UserSettingsWorkspaceIT {
         page.locator("#es-id-generate-signature-qrcode-btn").click();
         assertThat(page.locator("#es-id-generate-signature-qrcode-btn")).isHidden();
         assertThat(page.locator("#es-id-draw-on-mobile-btn")).isVisible();
-        assertThat(page.locator("#es-id-draw-on-mobile-btn")).hasText("Générer un nouveau QRCode");
+        assertThat(page.locator("#es-id-draw-on-mobile-btn")).hasText(messages.getMessage("userSettings.regenerateSignatureQrcode", null, Locale.FRENCH));
         page.locator("#es-id-draw-on-mobile-btn").click();
         assertThat(page.locator("#es-id-sign-request-qrcode-image")).hasAttribute("src", "/qr-test.png");
         assertThat(page.locator("#es-id-mobile-sign-modal")).hasCount(0);
@@ -467,7 +468,7 @@ class UserSettingsWorkspaceIT {
         assertThat(page.locator("#es-id-alert-user-signature-images-settings #es-settings-signature-save")).isVisible();
         failOperation = true;
         page.locator("#es-settings-signature-save").click();
-        assertThat(page.locator("#es-settings-feedback")).hasText("Le chargement de la rubrique a échoué. Veuillez réessayer.");
+        assertThat(page.locator("#es-settings-feedback")).hasText(messages.getMessage("settings.workspace.error", null, Locale.FRENCH));
         assertThat(page.locator("#es-id-sign-image-base64")).hasValue(image);
         assertThat(page.locator("#es-id-mobile-sign-token")).hasValue("mobile-test");
         assertThat(page.locator("#es-settings-signature-save")).isVisible();
@@ -540,7 +541,7 @@ class UserSettingsWorkspaceIT {
         pages.remove("/user/users/sections/delegations");
         open();
         page.locator("#es-settings-nav-delegations").click();
-        assertThat(page.locator("#es-settings-feedback")).hasText("Le chargement de la rubrique a échoué. Veuillez réessayer.");
+        assertThat(page.locator("#es-settings-feedback")).hasText(messages.getMessage("settings.workspace.error", null, Locale.FRENCH));
         assertThat(page.locator("#es-settings-actions-container > #es-settings-feedback")).hasCount(1);
         assertTrue(errors.isEmpty(), errors.toString());
     }
@@ -550,19 +551,19 @@ class UserSettingsWorkspaceIT {
         open();
 
         select("delegations");
-        assertThat(page.locator("#es-settings-add-delegation")).hasText("Ajouter une nouvelle délégation");
+        assertThat(page.locator("#es-settings-add-delegation")).hasText(messages.getMessage("signButtons.addDelegation", null, Locale.FRENCH));
         page.locator("#es-settings-add-delegation").click();
         assertThat(page.locator("#es-id-new-share-modal")).isVisible();
         page.locator("#es-id-new-share-modal .btn-close").click();
 
         select("remplacement");
-        assertThat(page.locator("#es-settings-add-replacement")).hasText("Configurer un remplacement");
+        assertThat(page.locator("#es-settings-add-replacement")).hasText(messages.getMessage("settings.workspace.configureReplacement", null, Locale.FRENCH));
         page.locator("#es-settings-add-replacement").click();
         assertThat(page.locator("#es-id-new-replace-modal")).isVisible();
         page.locator("#es-id-new-replace-modal .btn-close").click();
 
         select("appareils");
-        assertThat(page.locator("#es-settings-add-device")).hasText("Associer un client");
+        assertThat(page.locator("#es-settings-add-device")).hasText(messages.getMessage("dssClientSettings.pairClient", null, Locale.FRENCH));
         page.locator("#es-settings-add-device").click();
         assertThat(page.locator("#es-id-dss-client-pairing-modal")).isVisible();
         page.locator("#es-id-dss-client-pairing-modal .btn-close").click();
@@ -658,7 +659,7 @@ class UserSettingsWorkspaceIT {
             assertEquals(5L, accessible.lines().filter(line -> line.contains("listitem:")).count());
             page.locator("#es-settings-nav-delegations").focus();
             page.keyboard().press("Enter");
-            assertThat(page.locator("#es-settings-heading-delegations h1")).hasText("Délégations");
+            assertThat(page.locator("#es-settings-heading-delegations h1")).hasText(messages.getMessage("sidebar.user.delegations", null, Locale.FRENCH));
             assertThat(page.locator("#es-settings-nav-delegations")).hasAttribute("aria-current", "page");
             if (width < 1200) {
                 assertThat(page.locator("#es-id-sidebar")).isHidden();
@@ -697,7 +698,7 @@ class UserSettingsWorkspaceIT {
         assertThat(page.locator("#es-settings-signature-save")).isHidden();
         failOperation = true;
         page.locator("#es-settings-general-save").click();
-        assertThat(page.locator("#es-settings-feedback")).hasText("Le chargement de la rubrique a échoué. Veuillez réessayer.");
+        assertThat(page.locator("#es-settings-feedback")).hasText(messages.getMessage("settings.workspace.error", null, Locale.FRENCH));
         assertThat(page.locator("#es-settings-dirty-status")).isVisible();
         assertThat(page.locator("#es-id-return-to-home-after-sign")).not().isChecked();
         failOperation = false;
@@ -849,14 +850,14 @@ class UserSettingsWorkspaceIT {
         select("delegations");
         assertThat(page.locator("#es-id-no-user-shares")).hasAttribute("class", "es-section p-4 text-center");
         assertThat(page.locator("#es-id-no-user-shares i")).isVisible();
-        assertThat(page.locator("#es-id-no-user-shares h2")).hasText("Aucune délégation configurée");
-        assertThat(page.locator("#es-id-no-user-shares p")).hasText("Aucune délégation. Ajoutez une délégation pour donner accès à vos demandes.");
+        assertThat(page.locator("#es-id-no-user-shares h2")).hasText(messages.getMessage("settings.workspace.shares.none", null, Locale.FRENCH));
+        assertThat(page.locator("#es-id-no-user-shares p")).hasText(messages.getMessage("settings.workspace.shares.empty", null, Locale.FRENCH));
         assertThat(page.locator("#es-settings-delegations-list table")).hasCount(0);
 
         select("appareils");
         assertThat(page.locator("#es-id-no-dss-client-devices")).hasAttribute("class", "es-section p-4 text-center");
         assertThat(page.locator("#es-id-no-dss-client-devices i")).isVisible();
-        assertThat(page.locator("#es-id-no-dss-client-devices h2")).hasText("Aucun client associé.");
+        assertThat(page.locator("#es-id-no-dss-client-devices h2")).hasText(messages.getMessage("dssClientSettings.noClient", null, Locale.FRENCH));
         assertThat(page.locator("#es-settings-device-list table")).hasCount(0);
     }
 
@@ -1041,7 +1042,7 @@ class UserSettingsWorkspaceIT {
     void personalInformationHasExplicitAddDeleteAndSaveControls() {
         open();
         select("saisies");
-        assertThat(page.locator("#es-personal-property-add")).hasText("Ajouter une information");
+        assertThat(page.locator("#es-personal-property-add")).hasText(messages.getMessage("user.properties.add", null, Locale.FRENCH));
         page.locator("#es-personal-property-add").click();
         assertThat(page.locator("#es-personal-property-label-new-1")).isFocused();
         page.locator("#es-personal-property-label-new-1").fill("Équipe");

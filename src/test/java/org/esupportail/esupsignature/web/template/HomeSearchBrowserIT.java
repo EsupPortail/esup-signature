@@ -37,6 +37,8 @@ import java.util.Set;
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
 
+import static org.esupportail.esupsignature.web.template.RgaaLotOneTestSupport.translatedMessage;
+
 class HomeSearchBrowserIT {
     @Test
     void controlDocumentIsOneNamedNativeButtonOnDesktopAndMobile() {
@@ -289,7 +291,7 @@ class HomeSearchBrowserIT {
         assertThat(page.locator("#es-id-mega-search-container")).isHidden();
         assertThat(page.locator("#es-id-wiz-workflow-sign-modal")).isHidden();
         assertThat(page.locator("#es-id-mega-search")).hasAttribute("aria-controls", "es-id-mega-search-container");
-        assertThat(page.locator("#es-id-search-help")).hasText("Saisissez un titre ou choisissez une catégorie ou un tag pour rechercher.");
+        assertThat(page.locator("#es-id-search-help")).hasText(translatedMessage("home.search.instructions"));
         assertThat(page.locator("#es-id-search-state")).isHidden();
         double contentTop = page.locator("#es-id-home-test-content").boundingBox().y;
         page.locator("#es-id-mega-search").click();
@@ -411,7 +413,7 @@ class HomeSearchBrowserIT {
     @Test
     void tagsCanBeRemovedAndCategoryChangesPreserveTheText() {
         search("Convention");
-        assertThat(page.locator("#es-id-search-tag-select-selected .ss-placeholder")).hasText("Ajouter un tag");
+        assertThat(page.locator("#es-id-search-tag-select-selected .ss-placeholder")).hasText(translatedMessage("home.search.addTag"));
         page.locator("#es-id-search-tag-select-selected").click();
         assertThat(page.locator("#es-id-search-tag-select-options")).isVisible();
         assertEquals(page.locator("#es-id-search-tag-select-selected").boundingBox().x,
@@ -470,7 +472,7 @@ class HomeSearchBrowserIT {
             page.locator("#es-id-search-tag-select-options .ss-option").first().click();
             assertThat(page.locator("#es-id-search-summary")).containsText("1");
             page.locator("#es-id-search-tag-select-remove-1").click();
-            assertThat(page.locator("#es-id-search-tag-select-selected .ss-placeholder")).hasText("Ajouter un tag");
+            assertThat(page.locator("#es-id-search-tag-select-selected .ss-placeholder")).hasText(translatedMessage("home.search.addTag"));
         }
     }
 
@@ -524,7 +526,7 @@ class HomeSearchBrowserIT {
         assertThat(page.locator("#es-id-mega-result-body article")).hasCount(0);
         assertThat(page.locator("#es-id-search-pagination")).isHidden();
         search("error");
-        assertThat(page.locator("#es-id-search-state")).hasText("Erreur de recherche");
+        assertThat(page.locator("#es-id-search-state")).hasText(translatedMessage("home.search.error"));
         assertThat(page.locator("#es-id-mega-result")).hasAttribute("aria-busy", "false");
         search("Convention");
         assertThat(page.locator("#es-id-mega-result-body article")).hasCount(5);
@@ -589,7 +591,7 @@ class HomeSearchBrowserIT {
         assertThat(page.locator("#es-id-mega-result-body img")).hasCount(0);
         assertThat(page.locator("#es-id-search-result-action-0")).hasAttribute("aria-label", "Ouvrir");
         assertThat(page.locator("#es-id-search-result-action-0 .fi-rr-overview")).hasCount(1);
-        assertThat(page.locator("#es-id-search-result-meta-0 .es-badge-status")).hasText("En cours");
+        assertThat(page.locator("#es-id-search-result-meta-0 .es-badge-status")).hasText(translatedMessage("signbook.status.pending"));
         assertEquals("14px", page.locator("#es-id-search-result-meta-0 .es-badge-status i")
                 .evaluate("element => getComputedStyle(element, '::before').fontSize"));
         assertEquals("20px", page.locator("#es-id-search-type-workflow i")
@@ -819,7 +821,7 @@ class HomeSearchBrowserIT {
         Locator signatureType = container.locator("tbody > tr[data-document-row='primary'] > .es-home-document-sign-type-column");
         container.evaluate("element => element.style.width = '1100px'");
         assertThat(signatureType).isVisible();
-        assertThat(signatureType).hasText("Signature");
+        assertThat(signatureType).hasText(translatedMessage("signbook.signtype.signature"));
         container.evaluate("element => element.style.width = '700px'");
         assertThat(signatureType).isHidden();
     }
@@ -915,7 +917,7 @@ class HomeSearchBrowserIT {
     void homeDocumentsAreRenderedByThymeleafAndKeepNestedNavigation() {
         assertThat(page.locator("#es-id-to-sign-list [data-document-row='primary']")).hasCount(1);
         assertThat(page.locator("#es-id-to-sign-list [data-es-sign-request-id='41']")).hasAttribute("data-href", "/user/signrequests/41");
-        assertThat(page.locator("#es-id-to-sign-list .es-badge-status").first()).hasText("En cours");
+        assertThat(page.locator("#es-id-to-sign-list .es-badge-status").first()).hasText(translatedMessage("signbook.status.pending"));
         assertThat(page.locator("#es-id-home-comment-21")).hasText("1");
         assertThat(page.locator("#es-id-home-comment-21")).hasClass(java.util.regex.Pattern.compile(".*rounded-pill.*bg-success-subtle.*text-success.*"));
         assertThat(page.locator("#es-id-home-comment-21 .fi-rr-comments")).hasAttribute("aria-hidden", "true");

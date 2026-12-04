@@ -47,7 +47,8 @@ class RgaaLotOneTemplateTest {
         Element template = render("fragments/signbooks/client-templates", "#es-id-signbook-delete-confirm-template")
                 .selectFirst("template");
         assertThat(template.attr("data-title")).isEqualTo(
-                ResourceBundle.getBundle("i18n/messages", Locale.FRENCH).getString("client.signbooks.deleteTitle"));
+                ResourceBundle.getBundle("i18n/messages", Locale.FRENCH,
+                        ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_DEFAULT)).getString("client.signbooks.deleteTitle"));
     }
 
     @Test

@@ -41,6 +41,7 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.esupportail.esupsignature.web.template.RgaaLotOneTestSupport.translatedMessage;
 
 class PageLayoutTemplateTest {
     private static final Path TEMPLATES = Path.of("src/main/resources/templates");
@@ -184,7 +185,7 @@ class PageLayoutTemplateTest {
             assertThat(rendered.selectFirst("#es-id-fixture-main").attr("role")).isEqualTo("main");
             assertThat(rendered.select("#es-skip-link")).hasSize(1);
             assertThat(rendered.selectFirst("#es-skip-link").attr("href")).isEqualTo("/fixture?view=details#es-skip-target");
-            assertThat(rendered.selectFirst("#es-skip-link").text()).isEqualTo("Aller au contenu principal");
+            assertThat(rendered.selectFirst("#es-skip-link").text()).isEqualTo(translatedMessage("accessibility.skip.main"));
             assertThat(rendered.body().children().first().id()).isEqualTo("es-skip-link");
             assertThat(rendered.selectFirst("#es-skip-target").nextElementSibling().id()).isEqualTo("es-id-fixture-main");
             assertThat(rendered.selectFirst("#es-id-fixture-main span").text()).isNotBlank();

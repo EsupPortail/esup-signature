@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.esupportail.esupsignature.web.template.RgaaLotOneTestSupport.translatedMessage;
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
 class SignTextpartPrefillBrowserIT {
@@ -879,7 +880,7 @@ class SignTextpartPrefillBrowserIT {
                     "newLabels=Site", "newValues=Responsable formation", "newValues=Paris")
                     .doesNotContain("personalProperties[title]");
             page.locator("#es-personal-properties-save").click();
-            assertThat(page.locator("#es-personal-properties-status")).hasText("Informations enregistrées.");
+            assertThat(page.locator("#es-personal-properties-status")).hasText(translatedMessage("user.properties.saved"));
             assertThat(page.locator("input[name=newLabels]")).hasCount(0);
             title.setEditable(true);
             page.setContent(engine.process("user/users/includes/personal-properties", Set.of("section"), context));

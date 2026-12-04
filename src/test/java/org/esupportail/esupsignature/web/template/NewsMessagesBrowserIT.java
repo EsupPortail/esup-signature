@@ -23,6 +23,8 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 import static org.esupportail.esupsignature.web.template.RgaaLotOneTestSupport.render;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import static org.esupportail.esupsignature.web.template.RgaaLotOneTestSupport.translatedMessage;
+
 class NewsMessagesBrowserIT {
 
     @ParameterizedTest
@@ -106,7 +108,7 @@ class NewsMessagesBrowserIT {
             assertThat(dialog.locator(".fi-rr-info")).hasCount(1);
             assertThat(dialog.locator(".modal-header")).hasCount(0);
             assertThat(dialog.locator("#markAsReadButton_42")).isFocused();
-            assertThat(dialog.locator("#markAsReadButton_42")).hasText("Marquer comme lu");
+            assertThat(dialog.locator("#markAsReadButton_42")).hasText(translatedMessage("message.markAsRead"));
             assertThat(page.locator("#es-id-news-message-43")).isHidden();
             page.waitForRequest(request -> request.url().endsWith("/mark-as-read/42"),
                     () -> page.locator("#markAsReadButton_42 span").click());

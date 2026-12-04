@@ -15,9 +15,11 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.ResourceBundle;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.esupportail.esupsignature.web.template.RgaaLotOneTestSupport.translatedMessage;
 
 class RgaaTemplateTest {
     @Test
@@ -33,16 +35,17 @@ class RgaaTemplateTest {
         assertThat(document.select("#es-rgaa-reference-table tbody tr")).hasSize(258);
         assertThat(document.select("[id]").eachAttr("id")).doesNotHaveDuplicates();
         assertThat(document.select("#es-rgaa-reference-test-8-2-1").text())
-                .contains("identifiant dupliqué", "Manuel encore requis", "À développer");
-        assertThat(document.select("#es-rgaa-reference-test-10-1-1").text()).contains("Conclusion complète possible");
+                .contains("identifiant dupliqué", translatedMessage("rgaa.rules.mode.manual"), "À développer");
+        assertThat(document.select("#es-rgaa-reference-test-10-1-1").text()).contains(translatedMessage("rgaa.rules.mode.full"));
         assertThat(document.select("#es-rgaa-reference-test-8-4-1").text()).contains("html-lang-valid");
-        assertThat(document.select("#es-rgaa-reference-test-1-6-4").text()).contains("Boutons image");
+        assertThat(document.select("#es-rgaa-reference-test-1-6-4").text()).contains(translatedMessage("rgaa.rules.subject.imageButtons"));
         org.jsoup.nodes.Element imageTest = document.selectFirst("#es-rgaa-reference-test-1-3-1 th");
         assertThat(imageTest.select("p").first().text())
-                .isEqualTo(java.util.ResourceBundle.getBundle("i18n/messages", Locale.FRENCH)
+                .isEqualTo(ResourceBundle.getBundle("i18n/messages", Locale.FRENCH,
+                        ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_DEFAULT))
                         .getString("rgaa.reference.test.1.3.1").split("\n")[0].replace('\u00a0', ' '));
         assertThat(imageTest.select("details")).hasSize(1);
-        assertThat(imageTest.select("details summary").text()).isEqualTo("Texte officiel RGAA");
+        assertThat(imageTest.select("details summary").text()).isEqualTo(translatedMessage("rgaa.simple.official"));
         assertThat(imageTest.select("details p")).hasSize(5);
         assertThat(imageTest.select("details").text()).contains("aria-labelledby", "hors cas particuliers");
         assertThat(html).doesNotContain("??", "<img>");
@@ -65,13 +68,13 @@ class RgaaTemplateTest {
         cell.put("diagnostics", List.of());
         String grid = render("admin/rgaa/matrix", "#es-rgaa-matrix", "audit", Map.of("pages", List.of("home"),
                 "criteria", List.of(Map.of("id", "8.5", "tests", List.of(Map.of("id", "8.5.1", "cells", List.of(cell)))))));
-        assertThat(grid).contains("Surchargé", "Motif de surcharge");
-        assertThat(grid).contains("es-rgaa-cell-8-5-1-home", "btn-secondary", "Accueil", "Non applicable").doesNotContain("disabled", "??");
+        assertThat(grid).contains(translatedMessage("rgaa.review.override"), "Motif de surcharge");
+        assertThat(grid).contains("es-rgaa-cell-8-5-1-home", "btn-secondary", translatedMessage("rgaa.page.home"), translatedMessage("rgaa.admin.status.inapplicable")).doesNotContain("disabled", "??");
         org.jsoup.nodes.Document gridDocument = org.jsoup.Jsoup.parse(grid);
         assertThat(gridDocument.select("thead #es-rgaa-test-8-5-1")).hasSize(1);
         assertThat(gridDocument.select("thead details")).isEmpty();
         assertThat(gridDocument.select("thead #es-rgaa-test-8-5-1 button[title][aria-label][data-ui-tooltip=true]")).hasSize(1);
-        assertThat(gridDocument.select("tbody #es-rgaa-page-home > th").text()).isEqualTo("Accueil");
+        assertThat(gridDocument.select("tbody #es-rgaa-page-home > th").text()).isEqualTo(translatedMessage("rgaa.page.home"));
         assertThat(gridDocument.select("tbody #es-rgaa-page-home #es-rgaa-cell-8-5-1-home")).hasSize(1);
         String editor = render("admin/rgaa/cell", "#es-rgaa-cell-editor", "cell", cell);
         org.jsoup.nodes.Document document = org.jsoup.Jsoup.parse(editor);
@@ -97,7 +100,7 @@ class RgaaTemplateTest {
         String html = render(Map.of("date", "2026-11-05", "scanCount", 13, "axeVersion", "4.13.0",
                 "userAgent", "Chromium", "pages", List.of("login", "users"), "findings",
                 List.of(Map.of("id", "label", "pages", List.of("users")))));
-        assertThat(html).contains("2026-11-05", "Préférences utilisateur", "étiquette accessible",
+        assertThat(html).contains("2026-11-05", translatedMessage("rgaa.page.users"), "étiquette accessible",
                 "mailto:accessibility@example.org", "non conforme", "ne permettent pas de mesurer un taux")
                 .doesNotContain("es-rgaa-audit-missing", "[xx %]", "??");
     }
@@ -174,7 +177,7 @@ class RgaaTemplateTest {
         Map<String, Object> score = Map.of("method", "axe-rule-state-v2", "available", true, "percent", 88.2, "passes", 493, "violations", 48, "incomplete", 18);
         String summary = render(Map.of("date", "2026-11-05", "scanCount", 17, "axeVersion", "4.13.0",
                 "userAgent", "Chromium", "pages", List.of("home"), "findings", List.of(), "score", score));
-        assertThat(summary).contains("Déclaration d’accessibilité", "Non-conformités", "charge disproportionnée", "Établissement", "non conforme")
+        assertThat(summary).contains(translatedMessage("rgaa.declaration.title"), translatedMessage("rgaa.declaration.nonconformities"), "charge disproportionnée", "Établissement", "non conforme")
                 .doesNotContain("Règles/états distincts", "493", "88,2 %");
         Map<String, Object> coverage = Map.of("version", "4.1.2", "counts", Map.of("issue", 0, "uncertain", 0, "partial", 1, "absent", 1, "additional", 50, "judgment", 54, "untested", 0),
                 "criteria", List.of(Map.of("id", "8.5", "status", "partial", "testCount", 1,
@@ -182,7 +185,7 @@ class RgaaTemplateTest {
         String details = render("rgaa-report", "#es-rgaa-report-main", "rgaaReport",
                 Map.of("date", "2026-11-05", "scanCount", 17, "axeVersion", "4.13.0", "userAgent", "Chromium",
                         "scans", List.of(), "score", score, "coverage", coverage));
-        assertThat(details).contains("Bilan d’accessibilité", "Pages contrôlées")
+        assertThat(details).contains(translatedMessage("rgaa.report.title"), translatedMessage("rgaa.audit.pages"))
                 .doesNotContain("es-rgaa-coverage-table", "88,2 %", "493", "Sonde du navigateur", "??");
     }
 
@@ -205,10 +208,10 @@ class RgaaTemplateTest {
         org.jsoup.nodes.Document document = org.jsoup.Jsoup.parse(html);
         assertThat(document.select("#es-rgaa-report-issues-table tbody tr")).hasSize(40);
         assertThat(document.select("#es-rgaa-report-issues-table").text())
-                .contains("menu mobile", "import de documents", "Préférences utilisateur",
-                        "Placement des signatures", "Confirmation de suppression", "Bilan d’accessibilité",
+                .contains("menu mobile", "import de documents", translatedMessage("rgaa.page.users"),
+                        "Placement des signatures", "Confirmation de suppression", translatedMessage("rgaa.report.title"),
                         "même identifiant", "sélectionné au clavier", "écran étroit", "espacements", "taille est doublée")
-                .doesNotContain("??", "Un problème d’accessibilité doit être corrigé.");
+                .doesNotContain("??", translatedMessage("rgaa.report.unknownIssue"));
     }
 
     @Test
@@ -225,7 +228,7 @@ class RgaaTemplateTest {
                 Map.of("date", "2026-11-05", "scanCount", 1, "axeVersion", "4.13.0",
                         "userAgent", "Chromium", "scans", List.of(scan), "pages", List.of("home"),
                         "findings", List.of(Map.of("category", "violations", "rule", "future<script>", "page", "home"))));
-        assertThat(html).contains("Accueil", "Un problème d’accessibilité doit être corrigé.", "text-bg-danger")
+        assertThat(html).contains(translatedMessage("rgaa.page.home"), translatedMessage("rgaa.report.unknownIssue"), "text-bg-danger")
                 .doesNotContain("home-desktop", "future", "wcag143", "1920", "pressions de Tab", "Débordement horizontal",
                         "Inventaire DOM", "Espacement du texte", "<script>", "??", "es-rgaa-report-missing");
         assertThat(render("rgaa-report", "#es-rgaa-report-main", "rgaaReport", null))
@@ -264,13 +267,13 @@ class RgaaTemplateTest {
         assertThat(document.select("section#es-rgaa-public-assessment")).hasSize(1);
         assertThat(document.select("#es-rgaa-public-criteria tbody tr").first().text()).contains("Conforme 8/8 sous-critères OK");
         assertThat(document.select("#es-rgaa-public-assessment details, #es-rgaa-public-assessment summary")).isEmpty();
-        assertThat(document.select("#es-rgaa-public-criteria .text-bg-success").text()).isEqualTo("Conforme");
+        assertThat(document.select("#es-rgaa-public-criteria .text-bg-success").text()).isEqualTo(translatedMessage("rgaa.admin.status.conform"));
         assertThat(document.select("#es-rgaa-public-criteria .text-bg-success").first().parent().attr("title"))
                 .isEqualTo("Motif <script> sans HTML");
         assertThat(document.select("#es-rgaa-public-criteria script")).isEmpty();
-        assertThat(document.select("#es-rgaa-public-criteria .text-bg-danger").text()).isEqualTo("Non conforme");
-        assertThat(document.select("#es-rgaa-public-criteria .text-bg-warning").text()).isEqualTo("À vérifier");
-        assertThat(document.select("#es-rgaa-public-criteria .text-bg-secondary").text()).isEqualTo("Non applicable");
+        assertThat(document.select("#es-rgaa-public-criteria .text-bg-danger").text()).isEqualTo(translatedMessage("rgaa.admin.status.nonconform"));
+        assertThat(document.select("#es-rgaa-public-criteria .text-bg-warning").text()).isEqualTo(translatedMessage("rgaa.admin.status.pending"));
+        assertThat(document.select("#es-rgaa-public-criteria .text-bg-secondary").text()).isEqualTo(translatedMessage("rgaa.admin.status.inapplicable"));
     }
 
     private String render(String template, String selector, String attribute, Object audit) {
@@ -298,7 +301,7 @@ class RgaaTemplateTest {
     @ValueSource(strings = {"footer", "footer-light", "footer-otp"})
     void everyFooterLinksTheNoncompliantStatusToTheDeclaration(String footer) {
         String html = render("fragments/layout/" + footer, "#es-footer-accessibility-link", "rgaaAudit", null);
-        assertThat(html).contains("Accessibilité : non conforme", "href=\"/rgaa\"");
+        assertThat(html).contains(translatedMessage("footer.accessibility.noncompliant"), "href=\"/rgaa\"");
     }
 
     @ParameterizedTest
