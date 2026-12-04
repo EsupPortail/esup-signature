@@ -7,7 +7,9 @@ import org.esupportail.esupsignature.service.ChartsService;
 import org.esupportail.esupsignature.dto.projection.chart.WorkflowDurationChartProjectionDto;
 import static org.mockito.Mockito.*;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.context.i18n.LocaleContext;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -46,10 +48,13 @@ class AdminWorkflowChartsBrowserIT {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {390, 1440})
-    void filtersSwapRealThymeleafFragmentsAndReinitializeCharts(int width) throws Exception {
+    @CsvSource({"390, fr", "1440, fr", "390, en", "1440, en", "390, es", "1440, es"})
+    void filtersSwapRealThymeleafFragmentsAndReinitializeCharts(int width, String language) throws Exception {
         List<String> errors = new ArrayList<>();
         List<String> queries = new ArrayList<>();
+        LocaleContext previousLocaleContext = LocaleContextHolder.getLocaleContext();
+        Locale ambientLocale = Locale.forLanguageTag(language);
+        LocaleContextHolder.setLocale(ambientLocale);
         try (BrowserContext context = browser.newContext()) {
             Page page = context.newPage();
             page.onPageError(errors::add);
@@ -67,6 +72,7 @@ class AdminWorkflowChartsBrowserIT {
             });
             page.setViewportSize(width, 900);
             page.navigate("http://charts.test/");
+            assertEquals(ambientLocale, LocaleContextHolder.getLocale());
             page.addStyleTag(new Page.AddStyleTagOptions().setContent(resource("bootstrap/dist/css/bootstrap.min.css")));
             page.addStyleTag(new Page.AddStyleTagOptions().setContent(Files.readString(Path.of("src/main/resources/static/css/style.css"))));
             page.addScriptTag(new Page.AddScriptTagOptions().setContent(resource("sortablejs/Sortable.min.js")));
@@ -183,6 +189,9 @@ class AdminWorkflowChartsBrowserIT {
             assertThat(page.locator("#es-admin-workflow-duration-empty")).isVisible();
             assertThat(page.locator("#es-admin-workflow-duration-chart")).hasCount(0);
             assertEquals(List.of(), errors);
+            assertEquals(ambientLocale, LocaleContextHolder.getLocale());
+        } finally {
+            LocaleContextHolder.setLocaleContext(previousLocaleContext);
         }
     }
 
@@ -221,7 +230,13 @@ class AdminWorkflowChartsBrowserIT {
         if (empty) {
             rows = List.of();
         }
-        ctx.setVariable("workflowDurations", new ChartsService(null, null, null, messages, null).getWorkflowDurationChart(rows));
+        LocaleContext previousLocaleContext = LocaleContextHolder.getLocaleContext();
+        try {
+            LocaleContextHolder.setLocale(ctx.getLocale());
+            ctx.setVariable("workflowDurations", new ChartsService(null, null, null, messages, null).getWorkflowDurationChart(rows));
+        } finally {
+            LocaleContextHolder.setLocaleContext(previousLocaleContext);
+        }
         ctx.setVariable("workflowDurationRows", rows);
         return engine.process("admin/charts", Set.of("chartsContent"), ctx);
     }
