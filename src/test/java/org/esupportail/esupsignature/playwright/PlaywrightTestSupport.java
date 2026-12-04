@@ -37,6 +37,8 @@ public class PlaywrightTestSupport {
     private final Browser browser;
     private final Path testArtifactsDirectory;
     private final Duration timeout;
+    private final int viewportWidth;
+    private final int viewportHeight;
     private final List<UiSession> sessions = new ArrayList<>();
     private final List<String> pageErrors = new ArrayList<>();
 
@@ -46,6 +48,8 @@ public class PlaywrightTestSupport {
 
     public PlaywrightTestSupport(String testDisplayName, int viewportWidth, int viewportHeight, Duration timeout, Browser sharedBrowser) {
         this.timeout = timeout;
+        this.viewportWidth = viewportWidth;
+        this.viewportHeight = viewportHeight;
         this.testArtifactsDirectory = buildArtifactsDirectory(testDisplayName);
         try {
             Files.createDirectories(testArtifactsDirectory);
@@ -85,7 +89,7 @@ public class PlaywrightTestSupport {
         }
 
         Browser.NewContextOptions options = new Browser.NewContextOptions()
-                .setViewportSize(1920, 1080)
+                .setViewportSize(viewportWidth, viewportHeight)
                 .setIgnoreHTTPSErrors(true);
         if (recording) options.setRecordVideoDir(videoDirectory);
         BrowserContext context = browser.newContext(options);
@@ -143,6 +147,7 @@ public class PlaywrightTestSupport {
             }
         }
 
+        keepArtifacts = keepArtifacts || closeFailure != null || !pageErrors.isEmpty();
         if (!keepArtifacts) {
             deleteRecursively(testArtifactsDirectory);
         } else {
@@ -154,11 +159,22 @@ public class PlaywrightTestSupport {
             writeRootIndex(artifactsRoot);
         }
 
-        if (closeFailure != null) {
-            throw closeFailure;
-        }
         if (!pageErrors.isEmpty()) {
-            throw new AssertionError("Erreurs JavaScript non interceptées : " + String.join("\n", pageErrors));
+            AssertionError pageFailure = new AssertionError("Erreurs JavaScript non interceptées : " + String.join("\n", pageErrors));
+            if (failure != null) {
+                failure.addSuppressed(pageFailure);
+            } else if (closeFailure != null) {
+                closeFailure.addSuppressed(pageFailure);
+            } else {
+                throw pageFailure;
+            }
+        }
+        if (closeFailure != null) {
+            if (failure != null) {
+                failure.addSuppressed(closeFailure);
+            } else {
+                throw closeFailure;
+            }
         }
     }
 
@@ -211,11 +227,7 @@ public class PlaywrightTestSupport {
                 logger.warn("Impossible d'arrêter le tracing Playwright pour " + name, e);
             }
 
-            try {
-                context.close();
-            } catch (PlaywrightException e) {
-                logger.warn("Impossible de fermer le contexte Playwright pour " + name, e);
-            }
+            context.close();
 
             if (!keepArtifacts) {
                 deleteRecursively(artifactsDirectory);

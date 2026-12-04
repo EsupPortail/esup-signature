@@ -1,41 +1,72 @@
 package org.esupportail.esupsignature;
 
+import jakarta.mail.Message;
+import jakarta.mail.Session;
+import jakarta.mail.internet.MimeMessage;
+import org.esupportail.esupsignature.config.GlobalProperties;
+import org.esupportail.esupsignature.config.mail.MailConfig;
 import org.esupportail.esupsignature.service.mail.MailService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.TestConstructor;
-import org.springframework.test.context.TestPropertySource;
-import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.mockito.ArgumentCaptor;
+import org.springframework.context.support.StaticMessageSource;
+import org.springframework.mail.MailSendException;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
+import org.thymeleaf.TemplateEngine;
+import org.thymeleaf.context.IContext;
 
-import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.Properties;
 
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
-@ExtendWith(SpringExtension.class)
-@SpringBootTest(classes = EsupSignatureApplication.class)
-@TestPropertySource(properties = {"app.scheduling.enable=false"})
-@TestConstructor(autowireMode = TestConstructor.AutowireMode.ALL)
-public class MailServiceTest {
+class MailServiceTest {
 
-    private static final Logger logger = LoggerFactory.getLogger(MailServiceTest.class);
+    private JavaMailSenderImpl javaMailSenderImpl;
+    private MailService mailService;
 
-    private final MailService mailService;
-
-    MailServiceTest(MailService mailService) {
-        this.mailService = mailService;
+    @BeforeEach
+    void setUp() {
+        GlobalProperties globalProperties = new GlobalProperties();
+        globalProperties.setDomain("example.org");
+        globalProperties.setDefaultLanguage(Locale.FRENCH);
+        MailConfig mailConfig = mock(MailConfig.class);
+        when(mailConfig.getMailFrom()).thenReturn("signature@example.org");
+        javaMailSenderImpl = mock(JavaMailSenderImpl.class);
+        when(javaMailSenderImpl.createMimeMessage()).thenAnswer(invocation -> new MimeMessage(Session.getInstance(new Properties())));
+        TemplateEngine templateEngine = mock(TemplateEngine.class);
+        when(templateEngine.process(eq("mail/email-test.html"), any(IContext.class))).thenReturn("<p>fixture</p>");
+        StaticMessageSource staticMessageSource = new StaticMessageSource();
+        staticMessageSource.addMessage("email.test.subject", Locale.FRENCH, "fixture-subject");
+        mailService = new MailService(globalProperties, mailConfig, javaMailSenderImpl, templateEngine,
+                null, staticMessageSource, null, null, null);
     }
 
     @Test
-    public void testMail() {
-        assumeTrue( mailService.getMailConfig() != null && mailService.getMailConfig().getMailFrom()!= null && mailService.getMailSender() != null, "SMTP not configured");
-        try {
-            mailService.sendTest(Collections.singletonList(mailService.getMailConfig().getMailFrom()));
-        } catch (Exception e) {
-            logger.warn("Send mail failed, compilation will continue", e);
-        }
+    void sendsTestMailUsingOnlyTheMockSender() throws Exception {
+        mailService.sendTest(List.of("recipient@example.org"));
+
+        ArgumentCaptor<MimeMessage> message = ArgumentCaptor.forClass(MimeMessage.class);
+        verify(javaMailSenderImpl).send(message.capture());
+        assertThat(message.getValue().getSubject()).isEqualTo("fixture-subject");
+        assertThat(message.getValue().getRecipients(Message.RecipientType.TO))
+                .extracting(Object::toString).containsExactly("recipient@example.org");
+        assertThat(message.getValue().getFrom()).extracting(Object::toString).containsExactly("signature@example.org");
     }
 
+    @Test
+    void doesNotHideAnSmtpFailure() {
+        MailSendException failure = new MailSendException("fixture-smtp-error");
+        doThrow(failure).when(javaMailSenderImpl).send(any(MimeMessage.class));
+
+        assertThatThrownBy(() -> mailService.sendTest(List.of("recipient@example.org"))).isSameAs(failure);
+    }
 }

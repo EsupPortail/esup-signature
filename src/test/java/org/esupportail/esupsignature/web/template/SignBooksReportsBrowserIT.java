@@ -106,12 +106,12 @@ class SignBooksReportsBrowserIT {
                     .setContentType("text/html").setBody("<body data-esup-user-id='42'>" + navigation + "</body>")));
             page.navigate("http://reports.test/user/signbooks");
             page.addStyleTag(new Page.AddStyleTagOptions().setPath(Path.of("src/main/resources/static/css/bootstrap.min.css")));
-            assertThat(page.locator("#es-id-signbooks-reports-dirty").isVisible()).isFalse();
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-signbooks-reports-dirty")).not().isVisible();
             assertThat(page.locator("#es-id-signbooks-reports-link").getAttribute("class")).contains("btn-outline-secondary");
             assertThat(page.locator("#es-id-signbooks-reports-link").evaluate("element => getComputedStyle(element).opacity")).isEqualTo("1");
             assertThat(page.locator("label[for='es-id-signbooks-display-mode-switch']").getAttribute("class")).contains("btn-outline-secondary");
             page.locator("label[for='es-id-signbooks-display-mode-switch']").click();
-            assertThat(page.locator("#es-id-signbooks-display-mode-switch").isChecked()).isTrue();
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-signbooks-display-mode-switch")).isChecked();
             page.addScriptTag(new Page.AddScriptTagOptions().setContent(new ClassPathResource(
                     "static/vendor/bootstrap/dist/js/bootstrap.bundle.min.js")
                     .getContentAsString(StandardCharsets.UTF_8)));
@@ -140,7 +140,7 @@ class SignBooksReportsBrowserIT {
             assertThat(page.evaluate("() => window.$ === undefined && window.jQuery === undefined")).isEqualTo(true);
             assertThat(page.url()).endsWith("/user/signbooks");
             assertThat(page.locator("#es-id-signbooks-reports-link").getAttribute("href")).isEqualTo("/user/reports");
-            assertThat(page.locator("#es-id-signbooks-reports-dirty").isVisible()).isTrue();
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-signbooks-reports-dirty")).isVisible();
             assertThat(page.evaluate("sessionStorage.getItem(ui.reportsDirtyStorageKey)")).isEqualTo("true");
             assertThat(page.evaluate("window.alertMessage")).isEqualTo("Report error");
             page.evaluate(Files.readString(Path.of("src/main/resources/static/js/modules/bootstrap/ReportsListBootstrap.js")));

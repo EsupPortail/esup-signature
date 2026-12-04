@@ -224,6 +224,7 @@ class AdminListsBrowserIT {
     private String fixture(String kind, boolean includeFilters) throws Exception {
         ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
         messages.setBasename("i18n/messages");
+        messages.setFallbackToSystemLocale(false);
         messages.setDefaultEncoding("UTF-8");
         ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
         resolver.setPrefix("templates/");

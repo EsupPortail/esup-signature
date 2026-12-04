@@ -59,6 +59,7 @@ class SlimSelectMigrationIT {
     @BeforeEach
     void openFixture() throws IOException {
         messages.setBasename("i18n/messages");
+        messages.setFallbackToSystemLocale(false);
         messages.setDefaultEncoding("UTF-8");
         page = browser.newPage();
         page.onPageError(pageErrors::add);

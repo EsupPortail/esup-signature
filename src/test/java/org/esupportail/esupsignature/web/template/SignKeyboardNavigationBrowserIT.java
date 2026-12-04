@@ -863,6 +863,7 @@ class SignKeyboardNavigationBrowserIT {
         engine.setTemplateResolver(resolver);
         ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
         messages.setBasename("i18n/messages");
+        messages.setFallbackToSystemLocale(false);
         messages.setDefaultEncoding("UTF-8");
         engine.setTemplateEngineMessageSource(messages);
         Context context = new Context(Locale.ENGLISH);

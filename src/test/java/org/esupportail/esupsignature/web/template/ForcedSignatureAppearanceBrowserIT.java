@@ -62,6 +62,7 @@ class ForcedSignatureAppearanceBrowserIT {
         editor.getElementById("es-id-signrequest-sign-images-json").text("[]");
         org.springframework.context.support.ResourceBundleMessageSource messages = new org.springframework.context.support.ResourceBundleMessageSource();
         messages.setBasename("i18n/messages");
+        messages.setFallbackToSystemLocale(false);
         messages.setDefaultEncoding("UTF-8");
         for (org.jsoup.nodes.Element element : editor.select("[th:text]")) {
             String expression = element.attr("th:text");
@@ -173,10 +174,10 @@ class ForcedSignatureAppearanceBrowserIT {
                         });
                     }
                     """);
-            assertThat(page.locator("#es-id-generate-signature-qrcode-btn").isVisible()).isTrue();
-            assertThat(page.locator("#es-id-draw-on-mobile-btn").isVisible()).isFalse();
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-generate-signature-qrcode-btn")).isVisible();
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-draw-on-mobile-btn")).not().isVisible();
             page.locator("#es-id-generate-signature-qrcode-btn").click();
-            assertThat(page.locator("#es-id-draw-on-mobile-btn").isVisible()).isTrue();
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-draw-on-mobile-btn")).isVisible();
             page.waitForFunction("() => !document.getElementById('es-id-sign-request-qrcode-image').classList.contains('d-none')");
             assertThat(page.locator("#es-id-sign-pad").getAttribute("class")).doesNotContain("d-none");
             assertThat(page.locator("#es-id-sign-request-mobile-sign-modal").count()).isZero();
@@ -246,14 +247,14 @@ class ForcedSignatureAppearanceBrowserIT {
                     """)).isEqualTo(Map.of("statusParent", true, "actionsParent", true, "rightAligned", true,
                     "statusAboveActions", true, "qrAlignmentUnchanged", true, "smallPadding", true));
             assertThat(page.locator("#es-id-draw-pane #es-id-modal-signatures-container").count()).isZero();
-            assertThat(page.locator("#es-id-signature-gallery").isVisible()).isTrue();
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-signature-gallery")).isVisible();
             page.locator("#carouselSign2 .carousel-control-next").click();
             page.waitForFunction("() => document.querySelector('#carouselSign2 .carousel-item.active .sign-with-image-btn').dataset.signImageNumber === '2'");
             page.locator("#carouselSign2 .carousel-item.active .sign-with-image-btn").first().click();
             assertThat(page.locator("#carouselSign2 input:checked").count()).isEqualTo(1);
             assertThat(page.locator("#carouselSign2 .carousel-item.active .sign-with-image-btn").first().getAttribute("class"))
                     .contains("border-primary").doesNotContain("w-100");
-            assertThat(page.locator("#saveButton").isEnabled()).isTrue();
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#saveButton")).isEnabled();
             assertThat(page.locator("#es-id-sign-pad").getAttribute("class")).contains("opacity-50", "pe-none");
             assertThat(page.evaluate("window.drawingLocked")).isEqualTo(true);
             assertThat(page.evaluate("window.confirmedSelections.length")).isEqualTo(0);
@@ -261,11 +262,11 @@ class ForcedSignatureAppearanceBrowserIT {
                     .asString().contains("/ws-secure/ui/signatures/3");
             page.locator("#carouselSign2 .carousel-item.active .sign-with-image-btn").first().click();
             assertThat(page.locator("#carouselSign2 input:checked").count()).isZero();
-            assertThat(page.locator("#saveButton").isDisabled()).isTrue();
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#saveButton")).isDisabled();
             assertThat(page.evaluate("window.drawingLocked")).isEqualTo(false);
             assertThat(page.locator("#es-id-canvas").evaluate("canvas => canvas.style.backgroundImage")).isEqualTo("");
             page.locator("#carouselSign2 .carousel-item.active .sign-with-image-btn").first().click();
-            assertThat(page.locator("#carouselSign2 .carousel-item.active input").first().isVisible()).isTrue();
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#carouselSign2 .carousel-item.active input").first()).isVisible();
             assertThat(page.evaluate("""
                     () => {
                         const input = document.querySelector('#carouselSign2 .carousel-item.active input');
@@ -274,7 +275,7 @@ class ForcedSignatureAppearanceBrowserIT {
                     """)).isEqualTo(true);
             page.locator("#carouselSign2 .carousel-item.active input").first().click();
             page.waitForFunction("() => document.querySelectorAll('#carouselSign2 input:checked').length === 0");
-            assertThat(page.locator("#saveButton").isDisabled()).isTrue();
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#saveButton")).isDisabled();
             page.locator("#carouselSign2 .carousel-item.active input").first().click();
             page.locator("#carouselSign2 .carousel-item.active .sign-with-image-btn").nth(1).click();
             assertThat(page.locator("#carouselSign2 input:checked").count()).isEqualTo(1);
@@ -284,7 +285,7 @@ class ForcedSignatureAppearanceBrowserIT {
             page.locator("#es-id-draw-tab").click();
             page.locator("#es-id-erase").click();
             assertThat(page.locator("#carouselSign2 input:checked").count()).isZero();
-            assertThat(page.locator("#saveButton").isDisabled()).isTrue();
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#saveButton")).isDisabled();
             assertThat(page.evaluate("window.drawingLocked")).isEqualTo(false);
             page.evaluate("window.mobilePreviewTimestamp = 1");
             page.waitForFunction("() => window.mobilePreviewsReceived === 1");
@@ -313,7 +314,7 @@ class ForcedSignatureAppearanceBrowserIT {
             page.waitForFunction("() => !!window.userUi.userSignatureCrop.signImageBase64");
             assertThat(page.locator("#es-id-sign-pad").evaluate("pad => pad.style.display")).isNotEqualTo("none");
             page.locator("#es-id-draw-tab").click();
-            assertThat(page.locator("#es-id-sign-pad").isVisible()).isTrue();
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-sign-pad")).isVisible();
             assertThat(page.locator("#es-id-sign-pad").getAttribute("class")).contains("opacity-50", "pe-none");
             assertThat(page.evaluate("window.drawingLocked")).isEqualTo(true);
             assertThat(page.evaluate("""
@@ -333,16 +334,16 @@ class ForcedSignatureAppearanceBrowserIT {
             page.locator("#es-id-reset-upload").click();
             page.evaluate("window.resolveStaleCrop('data:image/png;base64,stale')");
             assertThat(page.locator("#es-id-vanilla-upload").inputValue()).isEmpty();
-            assertThat(page.locator("#es-id-vanilla-upload").isEnabled()).isTrue();
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-vanilla-upload")).isEnabled();
             assertThat(page.locator("#es-id-sign-image-base64").inputValue()).isEmpty();
-            assertThat(page.locator("#es-id-crop-div").isVisible()).isFalse();
-            assertThat(page.locator("#saveButton").isDisabled()).isTrue();
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-crop-div")).not().isVisible();
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#saveButton")).isDisabled();
             page.setInputFiles("#es-id-vanilla-upload", file);
             page.waitForFunction("() => !!window.userUi.userSignatureCrop.signImageBase64");
-            assertThat(page.locator("#es-id-crop-div").isVisible()).isTrue();
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-crop-div")).isVisible();
             page.locator("#es-id-reset-upload").click();
             page.locator("#es-id-draw-tab").click();
-            assertThat(page.locator("#es-id-sign-pad").isVisible()).isTrue();
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-sign-pad")).isVisible();
             assertThat(page.locator("#es-id-sign-pad").getAttribute("class")).doesNotContain("opacity-50", "pe-none");
             assertThat(page.evaluate("window.drawingLocked")).isEqualTo(false);
             page.setViewportSize(800, viewportHeight);

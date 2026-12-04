@@ -179,8 +179,8 @@ class RgaaResponsiveContentIT {
         assertThat(page.locator("#es-id-tools").evaluate("element => element.scrollWidth <= element.clientWidth + 1")).isEqualTo(true);
         List<String> commands = new ArrayList<>();
         if (touch) {
-            assertThat(page.locator("#es-id-prev").isHidden()).isTrue();
-            assertThat(page.locator("#es-id-end-button").isHidden()).isTrue();
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-prev")).isHidden();
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-end-button")).isHidden();
         } else {
             commands.add("es-id-prev");
         }
@@ -224,7 +224,7 @@ class RgaaResponsiveContentIT {
         }
         if (touch && width == 320) {
             page.locator("#es-id-end-button").evaluate("button => button.classList.add('es-form-dirty-indicator')");
-            assertThat(page.locator("#es-id-end-button").isVisible()).isTrue();
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-end-button")).isVisible();
             assertThat(page.locator("#es-id-tools").evaluate("element => element.scrollWidth <= element.clientWidth + 1")).isEqualTo(true);
         }
         screenshot("pdf-tools-" + width + "-touch-" + touch);

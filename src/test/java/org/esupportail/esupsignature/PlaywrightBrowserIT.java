@@ -29,7 +29,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Locator;
-import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.options.BoundingBox;
 import org.esupportail.esupsignature.playwright.PlaywrightFailureTracker;
 import org.esupportail.esupsignature.playwright.PlaywrightTestSupport;
@@ -38,8 +37,8 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.SpringApplication;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
@@ -67,10 +66,7 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.InetSocketAddress;
 import java.net.URI;
-import java.net.ServerSocket;
-import java.net.Socket;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -87,7 +83,6 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 public class PlaywrightBrowserIT {
 
-    private static final Logger logger = LoggerFactory.getLogger(PlaywrightBrowserIT.class);
     private static com.microsoft.playwright.Playwright playwright;
     private static com.microsoft.playwright.Browser browser;
     private static ConfigurableApplicationContext applicationContext;
@@ -96,6 +91,13 @@ public class PlaywrightBrowserIT {
     static void startBrowser() {
         playwright = com.microsoft.playwright.Playwright.create();
         browser = PlaywrightTestSupport.launchBrowser(playwright, BROWSER_WIDTH, BROWSER_HEIGHT);
+        applicationContext = SpringApplication.run(
+                EsupSignatureApplication.class,
+                "--server.port=7070",
+                "--spring.flyway.enabled=true",
+                "--rgaa.review-directory=" + Path.of("target/rgaa-reviews-playwright").toAbsolutePath(),
+                "--spring.config.location=file:" + resolveTestConfigLocation()
+        );
     }
 
     @AfterAll
@@ -103,8 +105,11 @@ public class PlaywrightBrowserIT {
         try {
             if (browser != null) browser.close();
         } finally {
-            if (playwright != null) playwright.close();
-            if (applicationContext != null) applicationContext.close();
+            try {
+                if (playwright != null) playwright.close();
+            } finally {
+                if (applicationContext != null) applicationContext.close();
+            }
         }
     }
 
@@ -128,18 +133,6 @@ public class PlaywrightBrowserIT {
 
     @BeforeEach
     public void setUp(TestInfo testInfo) {
-        boolean portAvailable = isPortAvailable(7070);
-        if (portAvailable) {
-            logger.info("Starting application for Playwright tests on port 7070");
-            applicationContext = SpringApplication.run(
-                    EsupSignatureApplication.class,
-                    "--server.port=7070",
-                    "--spring.flyway.enabled=true",
-                    "--rgaa.review-directory=" + Path.of("target/rgaa-reviews-playwright").toAbsolutePath(),
-                    "--spring.config.location=file:" + resolveTestConfigLocation()
-            );
-        }
-        waitForApplicationToBeReachable();
         playwrightSupport = new PlaywrightTestSupport(testInfo.getDisplayName(), BROWSER_WIDTH, BROWSER_HEIGHT, DEFAULT_TIMEOUT, browser);
         page = playwrightSupport.newSession("default").page();
         if (Boolean.getBoolean("rgaa.audit")) {
@@ -147,7 +140,7 @@ public class PlaywrightBrowserIT {
         }
     }
 
-    private String resolveTestConfigLocation() {
+    private static String resolveTestConfigLocation() {
         try {
             return new ClassPathResource("application-test.yml").getFile().getAbsolutePath();
         } catch (IOException e) {
@@ -155,45 +148,9 @@ public class PlaywrightBrowserIT {
         }
     }
 
-    private void waitForApplicationToBeReachable() {
-        long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
-        while (System.nanoTime() < deadline) {
-            try (Socket socket = new Socket()) {
-                socket.connect(new InetSocketAddress("127.0.0.1", 7070), 1_000);
-                return;
-            } catch (IOException e) {
-                sleep(Duration.ofMillis(500));
-            }
-        }
-        Assertions.fail("L'application n'a pas démarré sur le port 7070 dans le délai imparti.");
-    }
-
     private void openUrl(Page currentPage, String url) {
-        RuntimeException lastException = null;
-        for (int attempt = 0; attempt < 3; attempt++) {
-            try {
-                currentPage.navigate(url);
-                waitForUiToSettle(currentPage);
-                return;
-            } catch (PlaywrightException e) {
-                lastException = e;
-                if (e.getMessage() == null || (!e.getMessage().contains("ERR_CONNECTION_REFUSED") && !e.getMessage().contains("ECONNREFUSED"))) {
-                    throw e;
-                }
-                waitForApplicationToBeReachable();
-                sleep(Duration.ofSeconds(1));
-            }
-        }
-        throw lastException;
-    }
-
-    private void sleep(Duration duration) {
-        try {
-            Thread.sleep(duration.toMillis());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Interruption inattendue pendant l'attente du test.", e);
-        }
+        currentPage.navigate(url);
+        waitForUiToSettle(currentPage);
     }
 
     private void waitForDocumentReady(Page currentPage) {
@@ -212,25 +169,9 @@ public class PlaywrightBrowserIT {
     }
 
     private void safeClick(Page currentPage, String selector) {
-        RuntimeException lastException = null;
-        for (int attempt = 0; attempt < 3; attempt++) {
-            try {
-                currentPage.waitForSelector(selector);
-                waitForUiToSettle(currentPage);
-                currentPage.locator(selector).first().scrollIntoViewIfNeeded();
-                try {
-                    currentPage.click(selector);
-                } catch (PlaywrightException e) {
-                    currentPage.evalOnSelector(selector, "element => element.click()");
-                }
-                waitForUiToSettle(currentPage);
-                return;
-            } catch (PlaywrightException e) {
-                lastException = e;
-                waitForUiToSettle(currentPage);
-            }
-        }
-        throw lastException;
+        waitForUiToSettle(currentPage);
+        currentPage.locator(selector).first().click();
+        waitForUiToSettle(currentPage);
     }
 
     private void waitForWizardResult(Page currentPage, String previousUrl) {
@@ -413,10 +354,13 @@ public class PlaywrightBrowserIT {
         currentPage.evaluate("() => { window.localStorage.clear(); window.sessionStorage.clear(); }");
     }
 
-    private void waitForSignCompletion(Page currentPage) {
-        currentPage.waitForFunction(
-                "() => document.body.innerText.includes('Vous avez signé ce document') || document.body.innerText.includes('Télécharger le document signé') || !document.getElementById('es-id-add-sign-button')"
-        );
+    private void submitSignAndWaitForNavigation(Page currentPage) {
+        double timeOrigin = ((Number) currentPage.evaluate("performance.timeOrigin")).doubleValue();
+        com.microsoft.playwright.Response response = currentPage.waitForResponse(
+                candidate -> URI.create(candidate.url()).getPath().startsWith("/ws-secure/global/sign/"),
+                () -> safeClick(currentPage, "#es-id-signature-panel-submit:visible, #es-id-signature-panel-submit-bottom:visible"));
+        Assertions.assertTrue(response.ok(), response::text);
+        currentPage.waitForFunction("timeOrigin => performance.timeOrigin !== timeOrigin", timeOrigin);
         waitForUiToSettle(currentPage);
     }
 
@@ -615,7 +559,7 @@ public class PlaywrightBrowserIT {
         openUrl(page, APP_URL + "/rgpd");
         audit.scanDesktopAndMobile(page, "privacy", "main");
         page.setViewportSize(320, 844);
-        assertEquals(true, page.locator("#es-header-site-map-link").isVisible());
+        com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-header-site-map-link")).isVisible();
         page.locator("#es-header-site-map-link").focus();
         page.keyboard().press("Enter");
         audit.scanDesktopAndMobile(page, "sitemap", "#es-site-map-main");
@@ -825,7 +769,7 @@ public class PlaywrightBrowserIT {
     @Order(101)
     public void accessibilityReport() {
         openUrl(page, APP_URL + "/rgaa");
-        assertEquals(true, page.locator("#es-id-accessibility-contrast-switch").isChecked());
+        com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-accessibility-contrast-switch")).isChecked();
         assertAccessibleFooterLinks();
         page.locator("#es-id-language-selector-button").hover();
         page.waitForTimeout(600);
@@ -838,7 +782,7 @@ public class PlaywrightBrowserIT {
         page.locator("#es-rgaa-report-link").focus();
         page.keyboard().press("Enter");
         page.waitForSelector("#es-rgaa-report-main");
-        assertEquals(true, page.locator("#es-id-accessibility-contrast-switch").isChecked());
+        com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-accessibility-contrast-switch")).isChecked();
         assertAccessibleFooterLinks();
         assertEquals(1, page.locator("section#es-rgaa-public-assessment").count());
         assertEquals(0, page.locator("#es-rgaa-coverage, #es-rgaa-actions code").count());
@@ -969,7 +913,7 @@ public class PlaywrightBrowserIT {
         String signBookId = page.getAttribute("#es-id-content", "data-es-signbook-id");
 
         waitForSignLaunchReady(page);
-        safeClick(page, "#es-id-signature-panel-submit:visible, #es-id-signature-panel-submit-bottom:visible");
+        submitSignAndWaitForNavigation(page);
         page.waitForSelector("#es-id-link-dashboard");
 
         safeClick(page, "#es-id-link-dashboard");
@@ -983,13 +927,18 @@ public class PlaywrightBrowserIT {
         page.waitForFunction("signBookId => !document.getElementById('signbook-' + signBookId)", signBookId);
     }
 
-    @Test
-    void signsAndDownloadsANonPdfDocument() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void signsAndDownloadsANonPdfDocument(boolean returnToHomeAfterSign) throws Exception {
         loginAs(page, PRIMARY_USERNAME, DEFAULT_TEST_PASSWORD, PRIMARY_DISPLAY_NAME);
         User user = testUser();
         UserService userService = applicationContext.getBean(UserService.class);
         DocumentService documentService = applicationContext.getBean(DocumentService.class);
-        Document previousKeystore = user.getKeystore();
+        Boolean previousReturnToHomeAfterSign = user.getReturnToHomeAfterSign();
+        Map<String, Object> previousKeystore = null;
+        if (user.getKeystore() != null && user.getKeystore().getId() != null) {
+            previousKeystore = userService.getKeystoreByUser(user.getEppn());
+        }
         KeyPair keyPair = newSigningKey();
         X509Certificate certificate = newSigningCertificate(keyPair);
         KeyStore keystore = KeyStore.getInstance("PKCS12");
@@ -1001,6 +950,7 @@ public class PlaywrightBrowserIT {
         Document testKeystore = documentService.createDocument(new ByteArrayInputStream(keystoreBytes.toByteArray()),
                 user, "playwright-signing.p12", "application/x-pkcs12");
         user.setKeystore(testKeystore);
+        user.setReturnToHomeAfterSign(returnToHomeAfterSign);
         userService.save(user);
         try {
             withNonPdfRequest(user, List.of("document.txt"), signRequestId -> {
@@ -1020,17 +970,40 @@ public class PlaywrightBrowserIT {
                     page.locator("#certType-userCert:visible").check();
                 }
                 passwordInput.fill(DEFAULT_TEST_PASSWORD);
+                double signingPageTimeOrigin = ((Number) page.evaluate("performance.timeOrigin")).doubleValue();
                 com.microsoft.playwright.Response response = page.waitForResponse(
                         candidate -> URI.create(candidate.url()).getPath().equals("/ws-secure/global/sign/" + signRequestId),
                         () -> safeClick(page, ".bootbox-accept:visible"));
                 Assertions.assertTrue(response.ok(), response::text);
+                // The signature response arrives before the UI redirect, which follows the user's preferences.
+                page.waitForFunction("timeOrigin => performance.timeOrigin !== timeOrigin", signingPageTimeOrigin);
+                waitForUiToSettle(page);
+                if (returnToHomeAfterSign) {
+                    assertThat(page).hasURL(APP_URL + "/user");
+                } else {
+                    assertThat(page).hasURL(APP_URL + "/user/signrequests/" + signRequestId);
+                }
                 assertSignedDownload(signRequestId, List.of("document.txt"));
             });
         } finally {
             User currentUser = testUser();
-            currentUser.setKeystore(previousKeystore);
+            Document restoredKeystore = null;
+            if (previousKeystore != null) {
+                restoredKeystore = documentService.createDocument(
+                        new ByteArrayInputStream((byte[]) previousKeystore.get("bytes")), currentUser,
+                        (String) previousKeystore.get("fileName"), (String) previousKeystore.get("contentType"));
+            }
+            currentUser.setKeystore(restoredKeystore);
+            currentUser.setReturnToHomeAfterSign(previousReturnToHomeAfterSign);
             userService.save(currentUser);
-            documentService.delete(testKeystore);
+            if (previousKeystore != null) {
+                Map<String, Object> restored = userService.getKeystoreByUser(currentUser.getEppn());
+                Assertions.assertArrayEquals((byte[]) previousKeystore.get("bytes"), (byte[]) restored.get("bytes"));
+                assertEquals(previousKeystore.get("fileName"), restored.get("fileName"));
+                assertEquals(previousKeystore.get("contentType"), restored.get("contentType"));
+            } else {
+                Assertions.assertNull(testUser().getKeystore());
+            }
         }
     }
 
@@ -1158,13 +1131,13 @@ public class PlaywrightBrowserIT {
         assertThat(secondStep.locator("#es-id-wiz-sign-levels")).isHidden();
         safeClick(page, "#es-id-fast-sign-next");
         page.waitForSelector("#es-id-fast-sign-step-1");
-        Assertions.assertTrue(page.locator("#es-id-fast-sign-step-2").isHidden());
+        com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-fast-sign-step-2")).isHidden();
         setMultipartFiles(page, dummyPdfPath(), duplicateDummyPdfPath());
         page.waitForSelector("#es-id-wiz-force-all-sign:not(.d-none)");
         page.waitForSelector("#es-id-force-all-sign");
         safeClick(page, "#es-id-fast-sign-next");
         page.waitForSelector("#es-id-fast-sign-step-1");
-        Assertions.assertTrue(page.locator("#es-id-fast-sign-step-2").isHidden());
+        com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-fast-sign-step-2")).isHidden();
         selectUserInSlimSelect(page, "es-id-recipients-emails-1", PRIMARY_EMAIL);
         safeClick(page, "#es-id-fast-sign-next");
         assertThat(secondStep.locator("#es-id-fast-sign-type-signature")).isChecked();
@@ -1183,12 +1156,12 @@ public class PlaywrightBrowserIT {
 
         safeClick(page, "#es-id-fast-sign-next");
         page.locator("#es-id-fast-expiration-mode").selectOption("days");
-        Assertions.assertTrue(page.locator("#es-id-fast-expiration-days").isEnabled());
+        com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-fast-expiration-days")).isEnabled();
         assertEquals(Boolean.TRUE, page.locator("#es-id-fast-expiration-days").evaluate("element => element.required"));
         page.locator("#es-id-fast-expiration-days").fill("2");
         page.locator("#es-id-fast-expiration-mode").selectOption("none");
-        Assertions.assertTrue(page.locator("#es-id-fast-expiration-days").isDisabled());
-        Assertions.assertTrue(page.locator("#es-id-fast-expiration-days-group").isHidden());
+        com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-fast-expiration-days")).isDisabled();
+        com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-fast-expiration-days-group")).isHidden();
 
         String previousUrl = page.url();
         safeClick(page, "#es-id-send-pending-button");
@@ -1200,7 +1173,7 @@ public class PlaywrightBrowserIT {
         String signBookId = page.getAttribute("#es-id-content", "data-es-signbook-id");
 
         waitForSignLaunchReady(page);
-        safeClick(page, "#es-id-signature-panel-submit:visible, #es-id-signature-panel-submit-bottom:visible");
+        submitSignAndWaitForNavigation(page);
         page.waitForSelector("#es-id-link-dashboard");
 
         safeClick(page, "#es-id-link-dashboard");
@@ -1275,8 +1248,7 @@ public class PlaywrightBrowserIT {
 
         safeClick(secondaryPage, "#es-id-add-sign-button");
         waitForSignLaunchReady(secondaryPage);
-        safeClick(secondaryPage, "#es-id-signature-panel-submit:visible, #es-id-signature-panel-submit-bottom:visible");
-        waitForSignCompletion(secondaryPage);
+        submitSignAndWaitForNavigation(secondaryPage);
         logoutCurrentUser(secondaryPage);
 
         PlaywrightTestSupport.UiSession cleanupSession = playwrightSupport.newSession("cleanup-primary");
@@ -1292,11 +1264,4 @@ public class PlaywrightBrowserIT {
         cleanupPage.waitForFunction("signBookId => !document.getElementById('signbook-' + signBookId)", signBookId);
     }
 
-    private boolean isPortAvailable(int port) {
-        try (ServerSocket ignored = new ServerSocket(port)) {
-            return true;
-        } catch (IOException e) {
-            return false;
-        }
-    }
 }
