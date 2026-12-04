@@ -726,7 +726,7 @@
 						<delimiter>__</delimiter>
 					</delimiters>
 					<useDefaultDelimiters>false</useDefaultDelimiters>
-					<overwrite>true</overwrite>
+					<changeDetection>always</changeDetection>
 				</configuration>
 			</plugin>
 			<plugin>
