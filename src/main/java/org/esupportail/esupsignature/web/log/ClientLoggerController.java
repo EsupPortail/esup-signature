@@ -21,9 +21,9 @@ public class ClientLoggerController {
     public ResponseEntity<Boolean> log(@RequestBody UiErrorDto jsonClientSideError, HttpServletRequest httpServletRequest) {
         long contentLength = httpServletRequest.getContentLengthLong();
         if (contentLength > Long.parseLong("1000")) {
-            logger.warn("This signRequestLight is too big and its content will not be logged. Headers");
+            logger.error("Client-side error payload is too large ({} bytes); details omitted", contentLength);
         } else {
-            logger.warn("Client-side error occurred : " + jsonClientSideError);
+            logger.error("Client-side error occurred : {}", jsonClientSideError);
         }
         return new ResponseEntity<>(true, HttpStatus.OK);
     }

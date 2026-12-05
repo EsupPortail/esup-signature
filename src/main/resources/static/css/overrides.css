@@ -1036,6 +1036,10 @@ body.signbooks-list-page.signbooks-list-loading #es-signbooks-initial-loader {
 /*    border: 1px solid black;*/
 /*}*/
 
+.annotationLayer .buttonWidgetAnnotation.radioButton input {
+    border-radius: 50%;
+}
+
 .annotationLayer .buttonWidgetAnnotation.checkBox input:checked:before, .annotationLayer .buttonWidgetAnnotation.checkBox input:checked:after {
     left: 45%;
     top: 10%;

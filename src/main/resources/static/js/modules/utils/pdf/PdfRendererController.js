@@ -438,7 +438,8 @@ export class PdfRendererController {
                 eventBus: this.viewer.eventBus,
                 container: container,
                 id: i,
-                scale: this.viewer.renderScale,
+                // PDFPageView applies the PDF-to-CSS unit conversion internally.
+                scale: this.viewer.renderScale / pdfjsLib.PixelsPerInch.PDF_TO_CSS_UNITS,
                 defaultViewport: viewport,
                 useOnlyCssZoom: true,
                 defaultZoomDelay: 0,
