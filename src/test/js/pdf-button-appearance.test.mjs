@@ -61,6 +61,7 @@ for (const mode of ['form', 'disabled-form', 'outside-workflow']) {
                         const input = section.querySelector('input');
                         const highlighted = getComputedStyle(section.querySelector('[data-canvas-name="checked"]')).filter !== 'none';
                         const before = input.checked;
+                        const requiredOutlineWidth = getComputedStyle(input).outlineWidth;
                         input.click();
                         const after = input.checked;
                         input.focus();
@@ -69,7 +70,7 @@ for (const mode of ['form', 'disabled-form', 'outside-workflow']) {
                         const style = getComputedStyle(input);
                         result.push({
                             type: input.type, value: input.value, textClass: input.classList.contains('es-field-type-text'),
-                            disabled: input.disabled, required: input.required, before, after, highlighted,
+                            disabled: input.disabled, required: input.required, before, after, highlighted, requiredOutlineWidth,
                             focusedFilter: getComputedStyle(checkedCanvas).filter,
                             uncheckedFilter: getComputedStyle(uncheckedCanvas).filter,
                             nativeRadioFilter: getComputedStyle(section).getPropertyValue('--annotation-unfocused-field-filter').includes('pdfjsFillableField'),
@@ -164,6 +165,9 @@ for (const mode of ['form', 'disabled-form', 'outside-workflow']) {
                 assert.equal(button.uncheckedClip, expectedClip);
                 assert.equal(button.disabled, mode === 'disabled-form');
                 assert.equal(button.required, mode !== 'disabled-form');
+                if (button.required && !button.disabled) {
+                    assert.equal(button.requiredOutlineWidth, '3px');
+                }
                 if (button.after) {
                     assert.equal(button.checkedCanvas, 'block');
                     assert.equal(button.uncheckedCanvas, 'none');
