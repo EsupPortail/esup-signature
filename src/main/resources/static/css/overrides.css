@@ -1034,6 +1034,10 @@ body.signbooks-list-page.signbooks-list-loading #es-signbooks-initial-loader {
     border-radius: 50%;
 }
 
+.annotationLayer .buttonWidgetAnnotation:is(.checkBox, .radioButton) input:required:enabled {
+    outline-width: 3px;
+}
+
 .annotationLayer .buttonWidgetAnnotation.radioButton canvas.annotationContent {
     border-radius: 50%;
     /* Clip the SVG filter output as well as the canvas bitmap. */
