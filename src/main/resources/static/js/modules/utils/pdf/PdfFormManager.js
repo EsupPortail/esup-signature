@@ -212,14 +212,19 @@ export class PdfFormManager {
             const section = document.querySelector('section[data-annotation-id="' + CSS.escape(items[i].id) + '"]');
             if (section == null) continue;
             const fieldDomId = "es-id-pdf-field-" + items[i].id;
-            // PDF.js uses these canvases to display the checked and unchecked button states.
-            section.querySelectorAll(':scope > canvas:not([data-canvas-name="checked"], [data-canvas-name="unchecked"])').forEach(canvas => canvas.remove());
-            // PDF.js 6.1+ hides native form controls while their appearance canvas owns the rendering.
-            // This viewer removes that canvas and manages the controls itself, so it must release that state too.
-            section.classList.remove("hasOwnCanvas");
+            if (!section.classList.contains("radioButton") && !section.classList.contains("checkBox")) {
+                // Text fields use editable HTML controls instead of their PDF appearance.
+                section.querySelectorAll(':scope > canvas').forEach(canvas => canvas.remove());
+                section.classList.remove("hasOwnCanvas");
+            }
             let inputField = section.querySelector(':scope > input');
             if (inputField != null) {
-                inputField.classList.add("es-field-type-text");
+                if (inputField.type !== "radio" && inputField.type !== "checkbox") {
+                    inputField.classList.add("es-field-type-text");
+                }
+                if (inputField.type === "radio") {
+                    inputField.value = items[i].buttonValue ?? '';
+                }
                 bindChange(inputField, "input");
                 inputField.removeAttribute("hidden");
                 if (dataField == null) continue;
@@ -249,14 +254,14 @@ export class PdfFormManager {
                         console.debug('Request failed', error);
                     }
                 }
-                if (dataField.editable) {
+                if (inputField.type !== "radio") {
                     inputField.value = items[i].fieldValue ?? '';
-                    if (dataField.defaultValue != null) {
-                        inputField.value = dataField.defaultValue ?? '';
+                    if (dataField.editable && dataField.defaultValue != null) {
+                        inputField.value = dataField.defaultValue;
                     }
+                }
+                if (dataField.editable) {
                     this.enableInputField(inputField, dataField)
-                } else {
-                    inputField.value = items[i].fieldValue ?? '';
                 }
 
                 if (dataField.searchServiceName) {
@@ -493,7 +498,6 @@ export class PdfFormManager {
                             inputField.parentElement.classList.add("es-required-field");
                         }
                     }
-                    inputField.value = items[i].buttonValue ?? '';
                     if (dataField.defaultValue === items[i].buttonValue) {
                         inputField.setAttribute("checked", "checked");
                         inputField.checked = true;

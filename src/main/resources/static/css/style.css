@@ -1744,35 +1744,40 @@ input[type="checkbox"] {
     cursor: pointer !important;
 }
 
-input[type="checkbox"]:not(:checked).es-required-field {
-    background-color: var(--color-rgba-255-0-0-03) !important;
-}
-
 input[type="radio"] {
     cursor: pointer !important;
-}
-
-input[type="radio"]:not(:checked).es-required-field {
-    background-color: var(--color-rgba-255-0-0-03) !important;
-    /*border: 1px solid black;*/
 }
 
 textarea:placeholder-shown.es-required-field {
     background-color: var(--color-rgba-255-0-0-03) !important;
 }
 
-.es-field-type-text, .es-field-type-textarea, .es-field-type-radio, .es-field-type-checkbox, .es-field-type-select {
+.es-field-type-text, .es-field-type-textarea, .es-field-type-select {
     outline-width: calc(1px * var(--scale-factor)) !important;
     outline-color: var(--bs-black);
     outline-style: solid;
 }
 
-.es-disabled-field {
+.es-disabled-field:not([type="radio"], [type="checkbox"]) {
     border-color: var(--color-adb5bd) !important;
+}
+
+/* ESUP-PDF-CHECKBOX-COLOR: keep black marks black when highlighting fillable checkboxes. */
+.annotationLayer .buttonWidgetAnnotation.checkBox {
+    --annotation-unfocused-field-filter: url("data:image/svg+xml;charset=UTF-8,<svg xmlns='http://www.w3.org/2000/svg'><filter id='es-pdf-checkbox-highlight' x='0%' y='0%' width='100%' height='100%' color-interpolation-filters='sRGB'><feFlood flood-color='rgb(0,54,255)' flood-opacity='0.13' result='f'/><feBlend in='SourceGraphic' in2='f' mode='multiply'/></filter></svg>#es-pdf-checkbox-highlight");
 }
 
 .annotationLayer .buttonWidgetAnnotation:is(.checkBox, .radioButton) [data-canvas-name]:has(~ input:disabled) {
     filter: none;
+}
+
+.annotationLayer .buttonWidgetAnnotation.checkBox canvas[data-canvas-name="checked"]:has(~ input:checked) {
+    filter: contrast(300%) var(--annotation-unfocused-field-filter);
+}
+
+.annotationLayer .buttonWidgetAnnotation.checkBox:focus-within canvas[data-canvas-name="checked"]:has(~ input:checked),
+.annotationLayer .buttonWidgetAnnotation.checkBox canvas[data-canvas-name="checked"]:has(~ input:checked:disabled) {
+    filter: contrast(300%);
 }
 
 .row {
