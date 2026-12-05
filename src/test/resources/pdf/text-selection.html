@@ -1,0 +1,75 @@
+<link rel="stylesheet" href="/node_modules/pdfjs-dist/legacy/web/pdf_viewer.css">
+<link rel="stylesheet" href="/src/main/resources/static/css/layout.css">
+<div id="es-test-pdf"><div id="es-id-page_1"></div></div>
+<pre id="es-test-result"></pre>
+<img id="es-test-load-barrier" src="/wait-for-selection" hidden>
+<script type="module">
+import * as pdfjsLib from '/node_modules/pdfjs-dist/legacy/build/pdf.mjs';
+import * as pdfjsViewer from '/node_modules/pdfjs-dist/legacy/web/pdf_viewer.mjs';
+import {PdfRendererController} from '/src/main/resources/static/js/modules/utils/pdf/PdfRendererController.js';
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = '/node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs';
+Object.assign(globalThis, {pdfjsLib, pdfjsViewer, placementInteractions: {drop() {}}});
+
+try {
+    const parameters = new URLSearchParams(location.search);
+    const scale = Number(parameters.get('scale'));
+    const renderScale = Number(parameters.get('renderScale'));
+    const pdf = await pdfjsLib.getDocument({
+        url: '/fixture.pdf?' + parameters,
+        standardFontDataUrl: '/node_modules/pdfjs-dist/standard_fonts/'
+    }).promise;
+    const page = await pdf.getPage(1);
+    const viewport = page.getViewport({scale: renderScale});
+    const viewer = {
+        pdfDoc: pdf, scale, renderScale, renderCycleId: 1, pages: [page],
+        pageViewports: new Map([[1, viewport]]), textLayerPageNums: new Set(),
+        eventBus: new pdfjsViewer.EventBus(), getPageRotation: () => page.rotate,
+        layerController: {disposeLocalAnnotationInteractions() {}, async applyLinkAnnotationsVisibilityForPage() {}},
+        formManager: {restoreValues() {}, annotationLinkTargetBlank() {}},
+        highlighter: {updatePageBackdrop() {}}
+    };
+    const renderer = new PdfRendererController(viewer);
+    renderer.postRender = async () => {};
+    renderer.updateHorizontalOverflowState = () => {};
+    if (parameters.get('mode') === 'lazy') {
+        const container = document.getElementById('es-id-page_1');
+        container.dataset.renderedWidth = Math.floor(viewport.width);
+        container.dataset.renderedHeight = Math.floor(viewport.height);
+        await renderer.renderTextLayer(1);
+    } else {
+        await renderer.renderTask(page, 1, pdf.getOptionalContentConfig());
+    }
+    for (let attempt = 0; attempt < 100 && document.querySelectorAll('.textLayer span').length < 2; attempt++) {
+        await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    const content = await page.getTextContent();
+    const pageBounds = document.querySelector('.page').getBoundingClientRect();
+    const textLayer = document.querySelector('.textLayer');
+    const results = [...textLayer.querySelectorAll('span')].map(span => {
+        const item = content.items.find(item => item.str === span.textContent);
+        const range = document.createRange();
+        range.selectNodeContents(span);
+        const selection = getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        const bounds = range.getBoundingClientRect();
+        let length = bounds.width;
+        if (page.rotate % 180 !== 0) length = bounds.height;
+        return {
+            text: span.textContent, selected: selection.toString(),
+            length, expectedLength: item.width * scale * page.userUnit,
+            left: bounds.left - pageBounds.left,
+            expectedLeft: item.transform[4] * scale * page.userUnit,
+            fontSize: Number.parseFloat(getComputedStyle(span).fontSize)
+                / Number.parseFloat(getComputedStyle(textLayer).getPropertyValue('--min-font-size')),
+            expectedFontSize: Math.hypot(item.transform[2], item.transform[3]) * renderScale * page.userUnit
+        };
+    });
+    document.getElementById('es-test-result').textContent = JSON.stringify({rotation: page.rotate, results});
+} catch (error) {
+    document.getElementById('es-test-result').textContent = JSON.stringify({error: error.stack});
+} finally {
+    navigator.sendBeacon('/selection-ready');
+}
+</script>

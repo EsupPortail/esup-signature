@@ -127,6 +127,7 @@ export class PdfViewer extends EventFactory {
             const loadingTask = globalThis.pdfjsLib.getDocument({
                 verbosity: 0,
                 url: this.url,
+                standardFontDataUrl: `/vendor/pdfjs-dist/standard_fonts/`,
                 useWasm: true,
                 wasmUrl: `/vendor/pdfjs-dist/wasm/`
             });
@@ -386,6 +387,9 @@ export class PdfViewer extends EventFactory {
             return false;
         }
         if (!Number.isFinite(this.renderedScale) || this.renderedScale <= 0) {
+            return false;
+        }
+        if (this.scale > this.renderedScale) {
             return false;
         }
         const scaleRatio = this.scale / this.renderedScale;

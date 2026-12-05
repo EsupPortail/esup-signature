@@ -20,6 +20,14 @@ export class PdfRendererController {
         }
 
         this.viewer.isRendering = true;
+        if (this.viewer.renderedPageNums.size > 0) {
+            try {
+                await this.viewer.formManager.promiseSaveValues();
+            } catch (error) {
+                this.viewer.isRendering = false;
+                throw error;
+            }
+        }
         this.viewer.renderComplete = false;
         this.viewer.renderFinishedFired = false;
         this.viewer.pendingRender = false;
@@ -327,6 +335,7 @@ export class PdfRendererController {
         const renderedHeight = Number.parseFloat(container.dataset.renderedHeight || '0');
         const scaleRatio = this.getDisplayScaleRatio();
         const pageDiv = this.ensurePageDiv(container, renderedWidth, renderedHeight, scaleRatio);
+        this.configurePageScale(pageDiv, viewport);
         const textLayerBuilder = new globalThis.pdfjsViewer.TextLayerBuilder({
             pdfPage: page,
             onAppend: textLayerDiv => {
@@ -342,14 +351,17 @@ export class PdfRendererController {
         }
         const textLayer = pageDiv.querySelector('.textLayer');
         if (textLayer) {
-            textLayer.style.width = `${renderedWidth}px`;
-            textLayer.style.height = `${renderedHeight}px`;
-            textLayer.style.left = '0';
-            textLayer.style.top = '0';
-            textLayer.style.setProperty('--scale-factor', this.viewer.renderScale);
-            textLayer.style.setProperty('--total-scale-factor', this.viewer.renderScale);
             this.viewer.textLayerPageNums.add(pageNum);
         }
+    }
+
+    configurePageScale(pageDiv, viewport) {
+        // Standalone PDFPageView needs the same scale variables as PDF.js's .pdfViewer .page.
+        pageDiv.style.setProperty('--scale-factor', viewport.scale);
+        pageDiv.style.setProperty('--user-unit', viewport.userUnit);
+        pageDiv.style.setProperty('--total-scale-factor', 'calc(var(--scale-factor) * var(--user-unit))');
+        pageDiv.style.setProperty('--scale-round-x', '1px');
+        pageDiv.style.setProperty('--scale-round-y', '1px');
     }
 
     configureTextLayer(textLayer, pageNum) {
@@ -394,9 +406,14 @@ export class PdfRendererController {
     }
 
     getTargetRenderScale() {
-        return Number.isFinite(this.viewer.maxRenderScale) && this.viewer.maxRenderScale > 0
-            ? this.viewer.maxRenderScale
-            : 2.5;
+        let renderScale = 2.5;
+        if (Number.isFinite(this.viewer.maxRenderScale) && this.viewer.maxRenderScale > 0) {
+            renderScale = this.viewer.maxRenderScale;
+        }
+        if (Number.isFinite(this.viewer.scale) && this.viewer.scale > renderScale) {
+            renderScale = this.viewer.scale;
+        }
+        return renderScale;
     }
 
     async renderTask(page, i, configPromise, renderCycleId = this.viewer.renderCycleId) {
@@ -451,6 +468,7 @@ export class PdfRendererController {
             });
 
             pdfPageView.setPdfPage(page);
+            this.configurePageScale(pdfPageView.div, pdfPageView.viewport);
 
             pdfPageView.draw().then(async () => {
                 if (renderCycleId !== this.viewer.renderCycleId || this.viewer.pendingRender) {
@@ -509,18 +527,12 @@ export class PdfRendererController {
                     annotationLayer.setAttribute("data-main-rotation", pageRotation);
                     annotationLayer.style.width = `${layerWidth}px`;
                     annotationLayer.style.height = `${layerHeight}px`;
-                    annotationLayer.style.setProperty('--scale-factor', this.viewer.renderScale);
-                    annotationLayer.style.setProperty('--total-scale-factor', this.viewer.renderScale);
+                    annotationLayer.style.setProperty('--scale-factor', viewport.scale);
+                    annotationLayer.style.setProperty('--total-scale-factor', viewport.scale * viewport.userUnit);
                 }
                 const textLayer = container.querySelector('.textLayer');
                 if (textLayer) {
                     this.configureTextLayer(textLayer, i);
-                    textLayer.style.width = `${layerWidth}px`;
-                    textLayer.style.height = `${layerHeight}px`;
-                    textLayer.style.left = '0';
-                    textLayer.style.top = '0';
-                    textLayer.style.setProperty('--scale-factor', this.viewer.renderScale);
-                    textLayer.style.setProperty('--total-scale-factor', this.viewer.renderScale);
                     this.viewer.textLayerPageNums.add(i);
                 }
                 this.viewer.pages[i - 1] = page;
