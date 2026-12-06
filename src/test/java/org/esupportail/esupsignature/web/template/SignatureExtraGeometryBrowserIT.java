@@ -85,7 +85,7 @@ class SignatureExtraGeometryBrowserIT {
             page.evaluate("""
                     async image => {
                         await document.fonts.load('12px LiberationSans-Regular');
-                        const {SignRequestParams} = await import('/js/prototypes/SignRequestParams.js?version=2.0.0-SNAPSHOT');
+                        const {SignRequestParams} = await import('/js/prototypes/SignRequestParams.js?version=@resource.version@');
                         window.createPlacement = (extras, scale = 1) => {
                             if (window.placement) window.placement.cross.remove();
                             const model = {xPos:50, yPos:60, signScale:scale, addExtra:extras, addImage:true,
@@ -98,7 +98,7 @@ class SignatureExtraGeometryBrowserIT {
                         localStorage.clear();
                         createPlacement(false);
                     }
-                    """, Base64.getEncoder().encodeToString(sourceBytes));
+                    """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()), Base64.getEncoder().encodeToString(sourceBytes));
             // No explicit image reload: restoration itself must retain the base height.
             assertThat(((Number) page.evaluate("placement.signHeight")).doubleValue()).isEqualTo(100);
             for (double signatureScale : new double[]{0.5, 1, 1.5}) {

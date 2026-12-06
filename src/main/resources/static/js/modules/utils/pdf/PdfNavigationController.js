@@ -1,4 +1,4 @@
-import {layoutPosition} from "../DomGeometry.js?version=@version@";
+import {layoutPosition} from "../DomGeometry.js?version=@resource.version@";
 
 export class PdfNavigationController {
 

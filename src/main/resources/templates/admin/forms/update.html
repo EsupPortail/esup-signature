@@ -302,12 +302,12 @@
 </div>
 </th:block>
 <th:block layout:fragment="page-scripts">
-<script th:src="@{/vendor/ace-builds/src-noconflict/ace.js(version=${versionApp})}"></script>
-<script th:src="@{/vendor/ace-builds/src-noconflict/ext-language_tools.js(version=${versionApp})}"></script>
-<script th:src="@{/vendor/ace-builds/src-noconflict/mode-javascript.js(version=${versionApp})}"></script>
-<script th:src="@{/vendor/ace-builds/src-noconflict/worker-javascript.js(version=${versionApp})}"></script>
-<script th:src="@{/vendor/ace-builds/src-noconflict/ext-keybinding_menu.js(version=${versionApp})}"></script>
-<script type="module" th:src="'/js/modules/bootstrap/FormUpdateBootstrap.js?version=' + ${versionApp}"></script>
+<script th:src="@{/vendor/ace-builds/src-noconflict/ace.js(version=${resourceVersion})}"></script>
+<script th:src="@{/vendor/ace-builds/src-noconflict/ext-language_tools.js(version=${resourceVersion})}"></script>
+<script th:src="@{/vendor/ace-builds/src-noconflict/mode-javascript.js(version=${resourceVersion})}"></script>
+<script th:src="@{/vendor/ace-builds/src-noconflict/worker-javascript.js(version=${resourceVersion})}"></script>
+<script th:src="@{/vendor/ace-builds/src-noconflict/ext-keybinding_menu.js(version=${resourceVersion})}"></script>
+<script type="module" th:src="'/js/modules/bootstrap/FormUpdateBootstrap.js?version=' + ${resourceVersion}"></script>
 </th:block>
 </body>
 </html>

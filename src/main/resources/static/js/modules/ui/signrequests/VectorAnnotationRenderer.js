@@ -33,7 +33,7 @@ export function annotationStrokeWidth(imageNumber, width, height, strokeWidth) {
 
 export function renderVectorAnnotation(svg, imageNumber, width, height, strokeWidth) {
     svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-    const href = `/images/icons/vector-annotations.svg?version=@version@#es-vector-annotation-${imageNumber}`;
+    const href = `/images/icons/vector-annotations.svg?version=@resource.version@#es-vector-annotation-${imageNumber}`;
     const thickness = annotationStrokeWidth(imageNumber, width, height, strokeWidth);
     const availableWidth = Math.max(0, width - 4);
     const availableHeight = Math.max(0, height - 4);

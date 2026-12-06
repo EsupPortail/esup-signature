@@ -1,4 +1,4 @@
-import {ListSignBooksUi} from "../ui/signbooks/ListSignBooksUi.js?version=@version@";
+import {ListSignBooksUi} from "../ui/signbooks/ListSignBooksUi.js?version=@resource.version@";
 
 const mode = document.body.dataset.signbooksMode ?? "user";
 const signbooksPath = document.body.dataset.signbooksPath ?? `/${mode}/signbooks`;

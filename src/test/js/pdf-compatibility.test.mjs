@@ -109,11 +109,11 @@ test('PDF startup waits for the viewer module before checking capabilities', asy
     vm.runInContext(bootstrapSource.replaceAll('import(', 'loadModule('), page.context);
     await new Promise(resolve => setImmediate(resolve));
     assert.deepEqual(imports, [
-        '/vendor/pdfjs-dist/legacy/build/pdf.mjs?version=@version@',
-        '/vendor/pdfjs-dist/legacy/web/pdf_viewer.mjs?version=@version@'
+        '/vendor/pdfjs-dist/legacy/build/pdf.mjs?version=@resource.version@',
+        '/vendor/pdfjs-dist/legacy/web/pdf_viewer.mjs?version=@resource.version@'
     ]);
     assert.equal(workerOptions.workerSrc,
-        '/vendor/pdfjs-dist/legacy/build/pdf.worker.min.mjs?version=@version@');
+        '/vendor/pdfjs-dist/legacy/build/pdf.worker.min.mjs?version=@resource.version@');
     let settled = false;
     page.guard.ready.then(() => {settled = true;});
     await Promise.resolve();

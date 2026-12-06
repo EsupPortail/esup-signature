@@ -1,4 +1,4 @@
-import {createSlimSelect} from "../utils/SlimSelect.js?version=@version@";
+import {createSlimSelect} from "../utils/SlimSelect.js?version=@resource.version@";
 export function syncSignTypeDescription(signTypeSelect) {
     if (!signTypeSelect) {
         return;

@@ -1,5 +1,5 @@
-import SelectUser from "../../utils/SelectUser.js?version=@version@";
-import {attachDirtyIndicator} from "../DirtyIndicator.js?version=@version@";
+import SelectUser from "../../utils/SelectUser.js?version=@resource.version@";
+import {attachDirtyIndicator} from "../DirtyIndicator.js?version=@resource.version@";
 
 export default class ShareUi {
 

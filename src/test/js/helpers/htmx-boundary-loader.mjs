@@ -12,7 +12,7 @@ export async function resolve(specifier, context, nextResolve) {
     }
     // A browser uses the same version for every import. Preserve class identity
     // when a test imports the source without the build-time version placeholder.
-    if (url.protocol === 'file:' && url.searchParams.get('version') === '@version@') {
+    if (url.protocol === 'file:' && url.searchParams.get('version') === '@resource.version@') {
         url.searchParams.delete('version');
         return {...resolved, url: url.href};
     }

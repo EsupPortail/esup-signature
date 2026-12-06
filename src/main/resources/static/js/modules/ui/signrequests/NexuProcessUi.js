@@ -1,5 +1,5 @@
-import {cloneTemplate} from "../../utils/DomTemplates.js?version=@version@";
-import {Nexu} from "./Nexu.js?version=@version@";
+import {cloneTemplate} from "../../utils/DomTemplates.js?version=@resource.version@";
+import {Nexu} from "./Nexu.js?version=@resource.version@";
 
 export class NexuProcessUi {
 

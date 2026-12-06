@@ -573,8 +573,8 @@
     <div th:replace="~{fragments/signrequests/new-modals :: new-modals}"></div>
 </th:block>
 <th:block layout:fragment="page-scripts">
-    <script id="es-home-initial-columns" th:src="@{/js/HomeInitialColumns.js(version=${versionApp})}"></script>
-    <script type="module" th:src="'/js/modules/bootstrap/HomeBootstrap.js?version=' + ${versionApp}"></script>
+    <script id="es-home-initial-columns" th:src="@{/js/HomeInitialColumns.js(version=${resourceVersion})}"></script>
+    <script type="module" th:src="'/js/modules/bootstrap/HomeBootstrap.js?version=' + ${resourceVersion}"></script>
 </th:block>
 </body>
 </html>

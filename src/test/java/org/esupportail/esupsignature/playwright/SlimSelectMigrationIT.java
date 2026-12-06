@@ -82,14 +82,14 @@ class SlimSelectMigrationIT {
     void builtInIconsStayDecorativeAfterSelectionAndOptionRebuilds() {
         page.evaluate("""
                 async () => {
-                    const {createSlimSelect} = await import('/js/modules/utils/SlimSelect.js?version=@version@');
+                    const {createSlimSelect} = await import('/js/modules/utils/SlimSelect.js?version=@resource.version@');
                     const select = document.getElementById('es-test-tags').cloneNode(true);
                     select.id = 'es-test-native-select';
                     document.getElementById('es-test-form').append(select);
                     globalThis.testNativeSlim = createSlimSelect({select});
                     globalThis.testNativeSlim.setSelected(['urgent']);
                 }
-                """);
+                """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()));
         assertThat(page.locator(".ss-main svg").count()).isGreaterThan(0);
         assertThat(page.locator(".ss-main svg:not([aria-hidden=true]), .ss-main svg:not([focusable=false])")).hasCount(0);
         selectUser("alice");
@@ -108,7 +108,7 @@ class SlimSelectMigrationIT {
                         + "globalThis.testParticipantUi = Object.create(ListSignBooksUi.prototype);"));
         page.evaluate("""
                 async () => {
-                    const module = await import('/js/modules/utils/SlimSelect.js?version=@version@');
+                    const module = await import('/js/modules/utils/SlimSelect.js?version=@resource.version@');
                     window.createSlimSelect = module.createSlimSelect;
                     const select = document.getElementById('es-test-tags').cloneNode(true);
                     select.id = 'es-test-participants';
@@ -130,7 +130,7 @@ class SlimSelectMigrationIT {
                     window.testParticipantUi.initParticipantStepSelects();
                     select.slim.open();
                 }
-                """);
+                """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()));
         assertThat(page.locator(".es-participant-step-option").count()).isGreaterThanOrEqualTo(3);
         assertThat(page.evaluate("""
                 () => {
@@ -493,11 +493,11 @@ class SlimSelectMigrationIT {
                     modal.tabIndex = -1;
                     modal.innerHTML = '<div id="es-test-modal-dialog" class="modal-dialog"><div id="es-test-modal-content" class="modal-content"><select id="es-test-modal-users" multiple data-es-check-list="false"></select></div></div>';
                     document.body.append(modal);
-                    const {default: SelectUser} = await import('/js/modules/utils/SelectUser.js?version=@version@');
+                    const {default: SelectUser} = await import('/js/modules/utils/SelectUser.js?version=@resource.version@');
                     new SelectUser('es-test-modal-users', 3, null, {});
                     bootstrap.Modal.getOrCreateInstance(modal).show();
                 }
-                """);
+                """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()));
         page.locator("#es-test-modal-users + .ss-main").click();
         assertThat(page.locator(".ss-modal-overlay")).isHidden();
         assertThat(page.locator("#es-test-bootstrap-modal")).hasClass(java.util.regex.Pattern.compile(".*show.*"));
@@ -613,7 +613,7 @@ class SlimSelectMigrationIT {
                 messages.getMessage(result.group(1), null, Locale.FRENCH))));
         page.evaluate("""
                 async html => {
-                    const {default: FilesInput} = await import('/js/modules/utils/FilesInput.js?version=@version@');
+                    const {default: FilesInput} = await import('/js/modules/utils/FilesInput.js?version=@resource.version@');
                     const modal = document.createElement('div');
                     modal.id = 'es-test-wizard-modal';
                     modal.className = 'modal';
@@ -633,7 +633,7 @@ class SlimSelectMigrationIT {
                     }, true);
                     bootstrap.Modal.getOrCreateInstance(modal).show();
                 }
-                """, template);
+                """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()), template);
         String globalUi = resourceText("static/js/modules/ui/GlobalUi.js");
         int invalidStart = globalUi.indexOf("document.addEventListener('invalid',");
         int invalidEnd = globalUi.indexOf("document.addEventListener('click',", invalidStart);

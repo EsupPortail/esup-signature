@@ -1,4 +1,4 @@
-import NotificationCenter from "../ui/NotificationCenter.js?version=@version@";
+import NotificationCenter from "../ui/NotificationCenter.js?version=@resource.version@";
 
 const snackbar = document.getElementById("es-id-snackbar");
 const type = snackbar?.dataset.messageType || "";

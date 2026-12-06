@@ -1,5 +1,5 @@
-import {driver} from '/vendor/driver.js/dist/driver.js.mjs?version=@version@';
-import {cloneTemplate, templateHtml} from '../utils/DomTemplates.js?version=@version@';
+import {driver} from '/vendor/driver.js/dist/driver.js.mjs?version=@resource.version@';
+import {cloneTemplate, templateHtml} from '../utils/DomTemplates.js?version=@resource.version@';
 
 export function createHelpTour(onComplete, overlayOpacity = 0.3, disableActiveInteraction = false) {
     return driver({

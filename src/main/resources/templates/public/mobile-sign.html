@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-public}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <head>
-<link rel="stylesheet" th:href="'/css/mobile-sign.css?version=' + ${versionApp}">
+<link rel="stylesheet" th:href="'/css/mobile-sign.css?version=' + ${resourceVersion}">
 </head>
 <body class="es-public-page">
 <main layout:fragment="page-main" id="es-id-mobile-sign-page" role="main" th:data-token="${token}" th:data-expires-at-epoch-millis="${expiresAtEpochMillis}">
@@ -95,8 +95,8 @@
 </th:block>
 </main>
 <th:block layout:fragment="page-scripts">
-<script th:src="@{/vendor/signature_pad/dist/signature_pad.umd.js(version=${versionApp})}"></script>
-<script th:src="'/js/mobile-sign.js?version=' + ${versionApp}"></script>
+<script th:src="@{/vendor/signature_pad/dist/signature_pad.umd.js(version=${resourceVersion})}"></script>
+<script th:src="'/js/mobile-sign.js?version=' + ${resourceVersion}"></script>
 </th:block>
 </body>
 </html>

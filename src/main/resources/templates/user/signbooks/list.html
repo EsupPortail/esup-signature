@@ -420,10 +420,10 @@
 </th:block>
 </th:block>
 <th:block layout:fragment="page-scripts">
-<script type="module" th:src="'/js/modules/bootstrap/SignBooksListBootstrap.js?version=' + ${versionApp}"></script>
+<script type="module" th:src="'/js/modules/bootstrap/SignBooksListBootstrap.js?version=' + ${resourceVersion}"></script>
 <th:block th:if="${manageSignBooks == true}">
-    <script th:src="@{/vendor/echarts/dist/echarts.min.js(version=${versionApp})}"></script>
-    <script type="module" th:src="'/js/modules/bootstrap/ManageDetailsBootstrap.js?version=' + ${versionApp}"></script>
+    <script th:src="@{/vendor/echarts/dist/echarts.min.js(version=${resourceVersion})}"></script>
+    <script type="module" th:src="'/js/modules/bootstrap/ManageDetailsBootstrap.js?version=' + ${resourceVersion}"></script>
 </th:block>
 </th:block>
 </body>

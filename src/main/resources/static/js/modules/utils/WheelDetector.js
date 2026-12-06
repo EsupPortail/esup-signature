@@ -1,4 +1,4 @@
-import {EventFactory} from "./EventFactory.js?version=@version@";
+import {EventFactory} from "./EventFactory.js?version=@resource.version@";
 export class WheelDetector extends EventFactory {
     constructor() {
         super();

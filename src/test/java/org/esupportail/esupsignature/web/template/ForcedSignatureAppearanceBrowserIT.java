@@ -82,7 +82,7 @@ class ForcedSignatureAppearanceBrowserIT {
                     if (path.startsWith("/js/")) {
                         route.fulfill(new Route.FulfillOptions().setContentType("text/javascript")
                                 .setBody(Files.readString(Path.of("src/main/resources/static" + path))
-                                        .replace("@version@", "2.0.0-SNAPSHOT")));
+                                        .replace("@resource.version@", PlaywrightTestSupport.resourceVersion())));
                     } else if (path.equals("/qr.png")) {
                         route.fulfill(new Route.FulfillOptions().setContentType("image/png").setBodyBytes(
                                 java.util.Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9uoAAAAASUVORK5CYII=")));
@@ -113,7 +113,7 @@ class ForcedSignatureAppearanceBrowserIT {
                     "static/vendor/bootstrap/dist/js/bootstrap.bundle.min.js").getContentAsString(StandardCharsets.UTF_8)));
             page.evaluate("""
                     async () => {
-                        const {UserUi} = await import('/js/modules/ui/users/UserUi.js?version=2.0.0-SNAPSHOT');
+                        const {UserUi} = await import('/js/modules/ui/users/UserUi.js?version=@resource.version@');
                         window.mobileStatusChecks = 0;
                         window.userUi = {refreshSignaturePadLayout() {}, resetSignatureModal() {},
                             applyMobileSignaturePreview(image) {
@@ -163,7 +163,7 @@ class ForcedSignatureAppearanceBrowserIT {
                             document.getElementById('es-id-erase').click();
                             document.getElementById('es-id-vanilla-upload').focus();
                         });
-                        await import('/js/modules/signrequests/SignRequestSignImage.js?version=2.0.0-SNAPSHOT');
+                        await import('/js/modules/signrequests/SignRequestSignImage.js?version=@resource.version@');
                         document.dispatchEvent(new CustomEvent('userSignatureUpdated', {detail: {
                             signImageIds: [1,2,3,4,5,6,7,8,9], signImages: []
                         }}));
@@ -173,7 +173,7 @@ class ForcedSignatureAppearanceBrowserIT {
                             bootstrap.Modal.getOrCreateInstance(modal).show();
                         });
                     }
-                    """);
+                    """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()));
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-generate-signature-qrcode-btn")).isVisible();
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-draw-on-mobile-btn")).not().isVisible();
             page.locator("#es-id-generate-signature-qrcode-btn").click();
@@ -300,12 +300,12 @@ class ForcedSignatureAppearanceBrowserIT {
                     "static/vendor/croppie/croppie.min.js").getContentAsString(StandardCharsets.UTF_8)));
             page.evaluate("""
                     async () => {
-                        const {UserSignatureCrop} = await import('/js/modules/ui/users/UserSignatureCrop.js?version=2.0.0-SNAPSHOT');
+                        const {UserSignatureCrop} = await import('/js/modules/ui/users/UserSignatureCrop.js?version=@resource.version@');
                         window.userUi.userSignatureCrop = new UserSignatureCrop();
                         window.userUi.userSignatureCrop.addEventListener('updated', () => window.userUi.refreshImportedSignaturePreview());
                         bootstrap.Tab.getOrCreateInstance(document.getElementById('es-id-upload-tab')).show();
                     }
-                    """);
+                    """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()));
             java.awt.image.BufferedImage upload = new java.awt.image.BufferedImage(600, 300, java.awt.image.BufferedImage.TYPE_INT_RGB);
             java.io.ByteArrayOutputStream uploadBytes = new java.io.ByteArrayOutputStream();
             javax.imageio.ImageIO.write(upload, "PNG", uploadBytes);
@@ -424,16 +424,16 @@ class ForcedSignatureAppearanceBrowserIT {
             page.addScriptTag(new Page.AddScriptTagOptions().setContent(Files.readString(Path.of("target/classes/static/js/modules/utils/PlacementInteractions.js"))));
             page.evaluate("""
                     async () => {
-                        const {SignRequestParams} = await import('/js/prototypes/SignRequestParams.js?version=2.0.0-SNAPSHOT');
+                        const {SignRequestParams} = await import('/js/prototypes/SignRequestParams.js?version=@resource.version@');
                         window.SignRequestParams = SignRequestParams;
-                        const {SignPlacementController} = await import('/js/modules/ui/signrequests/SignPlacementController.js?version=2.0.0-SNAPSHOT');
+                        const {SignPlacementController} = await import('/js/modules/ui/signrequests/SignPlacementController.js?version=@resource.version@');
                         window.SignPlacementController = SignPlacementController;
                         localStorage.setItem('extraName', 'false');
                         localStorage.setItem('extraDate', 'false');
                         localStorage.setItem('addWatermark', 'false');
                         sessionStorage.setItem('favoriteSignRequestParams', JSON.stringify({extraText: 'Favorite', signImageNumber: 7}));
                     }
-                    """);
+                    """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()));
             for (Map<String, Boolean> scenario : List.of(
                     Map.of("extras", true, "restore", true), Map.of("extras", false, "restore", true),
                     Map.of("extras", true, "restore", false), Map.of("extras", false, "restore", false))) {

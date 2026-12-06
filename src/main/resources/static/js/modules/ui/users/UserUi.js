@@ -1,11 +1,11 @@
-import {setStyles} from "../../utils/DomGeometry.js?version=@version@";
-import {initPersonalProperties} from "./UserPersonalProperties.js?version=@version@";
-import {htmx} from "../../utils/Htmx.js?version=@version@";
-import {UserSignaturePad} from "./UserSignaturePad.js?version=@version@";
-import {UserSignatureCrop} from "./UserSignatureCrop.js?version=@version@";
-import {SignRequestParams} from "../../../prototypes/SignRequestParams.js?version=@version@";
-import {attachDirtyIndicator} from "../DirtyIndicator.js?version=@version@";
-import {SignatureImageResolver} from "../signrequests/SignatureImageResolver.js?version=@version@";
+import {setStyles} from "../../utils/DomGeometry.js?version=@resource.version@";
+import {initPersonalProperties} from "./UserPersonalProperties.js?version=@resource.version@";
+import {htmx} from "../../utils/Htmx.js?version=@resource.version@";
+import {UserSignaturePad} from "./UserSignaturePad.js?version=@resource.version@";
+import {UserSignatureCrop} from "./UserSignatureCrop.js?version=@resource.version@";
+import {SignRequestParams} from "../../../prototypes/SignRequestParams.js?version=@resource.version@";
+import {attachDirtyIndicator} from "../DirtyIndicator.js?version=@resource.version@";
+import {SignatureImageResolver} from "../signrequests/SignatureImageResolver.js?version=@resource.version@";
 
 export class UserUi {
 

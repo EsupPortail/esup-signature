@@ -4,7 +4,7 @@
 <!--/*@thymesVar id="signRequest" type="org.esupportail.esupsignature.dto.page.user.signrequest.ShowSignRequestDto.SignRequestLightDto"*/-->
 <!--/*@thymesVar id="auditTrail" type="org.esupportail.esupsignature.entity.AuditTrail"*/-->
 <head>
-    <link rel="stylesheet" th:if="${auditTrailChecked == true && auditTrail != null && viewAccess == true}" th:href="@{/vendor/@highlightjs/cdn-assets/styles/github.min.css(version=${versionApp})}">
+    <link rel="stylesheet" th:if="${auditTrailChecked == true && auditTrail != null && viewAccess == true}" th:href="@{/vendor/@highlightjs/cdn-assets/styles/github.min.css(version=${resourceVersion})}">
 </head>
 <body class="es-public-page">
 <main layout:fragment="page-main" role="main">
@@ -216,8 +216,8 @@
     </th:block>
 </main>
 <th:block layout:fragment="page-scripts">
-    <script th:if="${auditTrailChecked == true && auditTrail != null && viewAccess == true}" th:src="@{/vendor/@highlightjs/cdn-assets/highlight.min.js(version=${versionApp})}"></script>
-    <script type="module" th:if="${auditTrailChecked == true && auditTrail != null && viewAccess == true}" th:src="'/js/modules/bootstrap/ValidationResultBootstrap.js?version=' + ${versionApp}"></script>
+    <script th:if="${auditTrailChecked == true && auditTrail != null && viewAccess == true}" th:src="@{/vendor/@highlightjs/cdn-assets/highlight.min.js(version=${resourceVersion})}"></script>
+    <script type="module" th:if="${auditTrailChecked == true && auditTrail != null && viewAccess == true}" th:src="'/js/modules/bootstrap/ValidationResultBootstrap.js?version=' + ${resourceVersion}"></script>
 </th:block>
 </body>
 </html>

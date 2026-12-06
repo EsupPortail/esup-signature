@@ -592,6 +592,7 @@ class PageLayoutBrowserIT {
         messages.setFallbackToSystemLocale(false);
         Context context = new Context(Locale.FRENCH);
         context.setVariable("versionApp", "test");
+        context.setVariable("resourceVersion", PlaywrightTestSupport.resourceVersion());
         context.setVariable("globalProperties", Map.of("newVersion", "2.1.0"));
         context.setVariable("memory", Map.of("heapUsed", 1048576L, "heapCommitted", 2097152L,
                 "heapMax", 4194304L, "nonHeapUsed", 1048576L));

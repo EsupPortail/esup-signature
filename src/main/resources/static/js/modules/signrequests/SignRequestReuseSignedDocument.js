@@ -1,5 +1,5 @@
-import {WizUi} from "../ui/WizUi.js?version=@version@";
-import NotificationCenter from "../ui/NotificationCenter.js?version=@version@";
+import {WizUi} from "../ui/WizUi.js?version=@resource.version@";
+import NotificationCenter from "../ui/NotificationCenter.js?version=@resource.version@";
 
 function metaContent(name) {
     return document.querySelector(`meta[name="${name}"]`)?.getAttribute("content") ?? "";

@@ -1,4 +1,4 @@
-import {syncSignLevelRange} from "../ui/SignLevelUi.js?version=@version@";
+import {syncSignLevelRange} from "../ui/SignLevelUi.js?version=@resource.version@";
 
 document.addEventListener("click", event => {
     const showTrigger = event.target.closest(".js-step-menu-show");

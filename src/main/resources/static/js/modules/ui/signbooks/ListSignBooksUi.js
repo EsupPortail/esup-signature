@@ -1,9 +1,9 @@
-import {setVisible, layoutSize} from "../../utils/DomGeometry.js?version=@version@";
-import {createSlimSelect} from "../../utils/SlimSelect.js?version=@version@";
-import {htmx} from "../../utils/Htmx.js?version=@version@";
-import {cloneTemplate} from "../../utils/DomTemplates.js?version=@version@";
-import {CsrfToken} from "../../../prototypes/CsrfToken.js?version=@version@";
-import {Nexu} from "../signrequests/Nexu.js?version=@version@";
+import {setVisible, layoutSize} from "../../utils/DomGeometry.js?version=@resource.version@";
+import {createSlimSelect} from "../../utils/SlimSelect.js?version=@resource.version@";
+import {htmx} from "../../utils/Htmx.js?version=@resource.version@";
+import {cloneTemplate} from "../../utils/DomTemplates.js?version=@resource.version@";
+import {CsrfToken} from "../../../prototypes/CsrfToken.js?version=@resource.version@";
+import {Nexu} from "../signrequests/Nexu.js?version=@resource.version@";
 
 // The first column in each list is the date to show at every screen width.
 const filteredUserColumns = {

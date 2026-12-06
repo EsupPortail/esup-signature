@@ -1,5 +1,5 @@
-import {createSlimSelect, decorateSlimSelectValues} from "./SlimSelect.js?version=@version@";
-import {cloneTemplate} from "./DomTemplates.js?version=@version@";
+import {createSlimSelect, decorateSlimSelectValues} from "./SlimSelect.js?version=@resource.version@";
+import {cloneTemplate} from "./DomTemplates.js?version=@resource.version@";
 
 export function initTagColorPicker(input) {
     if (document.getElementById(`${input.id}-picker`)) return;

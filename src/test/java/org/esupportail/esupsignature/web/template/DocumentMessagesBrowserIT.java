@@ -98,9 +98,9 @@ class DocumentMessagesBrowserIT {
                     route.fulfill(new Route.FulfillOptions().setContentType("text/html").setBody(render("update")));
                 } else if (path.equals("/test-bootstrap.js")) {
                     route.fulfill(new Route.FulfillOptions().setContentType("text/javascript").setBody("""
-                        import '/js/modules/signrequests/DocumentMessages.js?version=2.0.0-SNAPSHOT';
-                        import {CommentManager} from '/js/modules/ui/signrequests/CommentManager.js?version=2.0.0-SNAPSHOT';
-                        import {SignToolbar} from '/js/modules/ui/signrequests/SignToolbar.js?version=2.0.0-SNAPSHOT';
+                        import '/js/modules/signrequests/DocumentMessages.js?version=@resource.version@';
+                        import {CommentManager} from '/js/modules/ui/signrequests/CommentManager.js?version=@resource.version@';
+                        import {SignToolbar} from '/js/modules/ui/signrequests/SignToolbar.js?version=@resource.version@';
                         window.manager = new CommentManager({}, {
                             getPdfViewer: () => ({scale: 2, pdfDiv: document.getElementById('es-id-pdf'), animateScrollToPosition: top => {window.focusTop = top;}}),
                             isEditable: () => true
@@ -110,7 +110,7 @@ class DocumentMessagesBrowserIT {
                         manager.refresh();
                         window.toolbar = new SignToolbar();
                         toolbar.bindDocumentToolsPosition();
-                        """));
+                        """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion())));
                 } else {
                     String resource = "static" + path;
                     if (path.startsWith("/vendor/")) {
@@ -202,7 +202,7 @@ class DocumentMessagesBrowserIT {
         assertThat(page.locator("#es-id-pdf-progress-bar")).hasCSS("opacity", "1");
         assertTrue((Boolean) page.evaluate("""
             async () => {
-                const {PdfRendererController} = await import('/js/modules/utils/pdf/PdfRendererController.js?version=2.0.0-SNAPSHOT');
+                const {PdfRendererController} = await import('/js/modules/utils/pdf/PdfRendererController.js?version=@resource.version@');
                 const events = [];
                 const viewer = {
                     renderFinishedFired: false, renderComplete: false, renderScale: 1,
@@ -218,14 +218,14 @@ class DocumentMessagesBrowserIT {
                 return viewer.renderComplete && events.join(',') === 'renderFinished,renderComplete'
                     && Number(getComputedStyle(document.getElementById('es-id-pdf-progress-bar')).opacity) > 0;
             }
-            """));
+            """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion())));
     }
 
     @Test
     void loadingStateShowsDisabledControlsBeforeRevealingPdf() {
         page.evaluate("""
             async () => {
-                const {SignWorkspaceController} = await import('/js/modules/ui/signrequests/SignWorkspaceController.js?version=2.0.0-SNAPSHOT');
+                const {SignWorkspaceController} = await import('/js/modules/ui/signrequests/SignWorkspaceController.js?version=@resource.version@');
                 const workspace = Object.create(SignWorkspaceController.prototype);
                 workspace.isPdf = true;
                 workspace.signable = false;
@@ -243,7 +243,7 @@ class DocumentMessagesBrowserIT {
                 window.loadingWorkspace = workspace;
                 workspace.beginPdfRender();
             }
-            """);
+            """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()));
         assertThat(page.locator("#es-id-nav-tools")).isHidden();
         assertThat(page.locator("#es-id-tools")).isHidden();
         page.clock().runFor(10001);

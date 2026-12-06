@@ -1,5 +1,6 @@
 package org.esupportail.esupsignature.web.template;
 
+import org.esupportail.esupsignature.playwright.PlaywrightTestSupport;
 import org.esupportail.esupsignature.config.GlobalProperties;
 import org.esupportail.esupsignature.entity.Workflow;
 import org.jsoup.Jsoup;
@@ -53,6 +54,7 @@ class InstitutionCustomizationTemplateTest {
         context.setVariable("globalProperties", globalProperties);
         context.setVariable("userDocumentationUrl", "https://" + domain + "/guide");
         context.setVariable("versionApp", "test");
+        context.setVariable("resourceVersion", PlaywrightTestSupport.resourceVersion());
         context.setVariable("currentUri", "/user");
 
         Document title = render(engine, context, "fragments/layout/head-lite", "title");

@@ -13,7 +13,7 @@
 					  data-message-text=${message != null ? message.text : ''}"></div>
 	<div id="toast-backdrop" class="es-notification-backdrop"></div>
 	<div style="width: 100%; position: absolute; left: 0; top: 0; pointer-events: none;">
-			<script type="module" th:src="'/js/modules/bootstrap/NotificationBootstrap.js?version=' + ${versionApp}"></script>
+			<script type="module" th:src="'/js/modules/bootstrap/NotificationBootstrap.js?version=' + ${resourceVersion}"></script>
         <div th:each="messageNew : ${messageNews}" th:id="'es-id-news-message-' + ${messageNew.id}" hidden data-es-news-message>
             <h4 th:id="'es-id-news-message-title-' + ${messageNew.id}">
                 <span th:if="${!#strings.isEmpty(messageNew.title)}" th:text="${messageNew.title}"></span>

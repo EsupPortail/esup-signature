@@ -1,6 +1,6 @@
-import {Home2Help} from "../help/Home2Help.js?version=@version@";
-import {HomeUi} from "../ui/HomeUi.js?version=@version@";
-import {syncSignLevelControls} from "../ui/SignLevelUi.js?version=@version@";
+import {Home2Help} from "../help/Home2Help.js?version=@resource.version@";
+import {HomeUi} from "../ui/HomeUi.js?version=@resource.version@";
+import {syncSignLevelControls} from "../ui/SignLevelUi.js?version=@resource.version@";
 
 function readUiMe() {
     try {

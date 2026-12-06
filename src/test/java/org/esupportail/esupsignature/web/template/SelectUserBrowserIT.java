@@ -761,7 +761,7 @@ class SelectUserBrowserIT {
                 .setContentType("text/plain").setBody("initNexu")));
         Request request = page.waitForRequest("**/ws-secure/global/sign/44?**", () -> page.evaluate("""
                 async () => {
-                    const {SignatureFlowController} = await import('/js/modules/ui/signrequests/SignatureFlowController.js?version=2.0.0-SNAPSHOT');
+                    const {SignatureFlowController} = await import('/js/modules/ui/signrequests/SignatureFlowController.js?version=@resource.version@');
                     const flow = Object.create(SignatureFlowController.prototype);
                     flow.reset = () => {};
                     flow.state = {};
@@ -770,7 +770,7 @@ class SelectUserBrowserIT {
                     await flow.sendData({password: null, certType: 'sealCert',
                         signRequestParams: '[{"id":1}]', comment: 'A & B + é', sealCertificat: undefined});
                 }
-                """));
+                """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion())));
         String body = java.net.URLDecoder.decode(request.postData(), StandardCharsets.UTF_8);
         assertEquals("application/x-www-form-urlencoded; charset=UTF-8", request.headers().get("content-type"));
         assertEquals("XMLHttpRequest", request.headers().get("x-requested-with"));
@@ -785,11 +785,11 @@ class SelectUserBrowserIT {
         page.route("**/ws-secure/ui/ui-data/preferences/**", route -> route.fulfill(new Route.FulfillOptions().setStatus(204)));
         Object result = page.evaluate("""
                 async () => {
-                    const {UiParams} = await import('/js/modules/utils/UiParams.js?version=2.0.0-SNAPSHOT');
+                    const {UiParams} = await import('/js/modules/utils/UiParams.js?version=@resource.version@');
                     window.preferenceUi = Object.create(UiParams.prototype);
                     return await preferenceUi.set('theme', 'dark');
                 }
-                """);
+                """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()));
         assertEquals(null, result);
         page.route("**/ws-secure/ui/ui-data/preferences/**", route -> route.fulfill(new Route.FulfillOptions().setStatus(403)));
         assertEquals("HTTP 403", page.evaluate("""
@@ -808,12 +808,12 @@ class SelectUserBrowserIT {
                 .setHeaders(java.util.Map.of("Access-Control-Allow-Origin", "*")).setBody("{\"version\":\"test\"}")));
         assertEquals("detected:9796", page.evaluate("""
                 async () => {
-                    const {Nexu} = await import('/js/modules/ui/signrequests/Nexu.js?version=2.0.0-SNAPSHOT');
+                    const {Nexu} = await import('/js/modules/ui/signrequests/Nexu.js?version=@resource.version@');
                     window.probe = Object.create(Nexu.prototype);
                     Object.assign(probe, {bindingPorts: '9795,9796', checkNexu() {}});
                     return await probe.checkNexuClient() + ':' + probe.detectedPort;
                 }
-                """));
+                """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion())));
         page.route("http://127.0.0.1:9796/nexu-info", route -> route.fulfill(new Route.FulfillOptions().setStatus(503)
                 .setHeaders(java.util.Map.of("Access-Control-Allow-Origin", "*"))));
         assertEquals(0, ((Number) page.evaluate("""
@@ -984,15 +984,15 @@ class SelectUserBrowserIT {
         page.addScriptTag(new Page.AddScriptTagOptions().setUrl("/vendor/intl-tel-input/dist/js/intlTelInputWithUtils.js"));
         page.addScriptTag(new Page.AddScriptTagOptions().setUrl("/vendor/bootstrap/dist/js/bootstrap.bundle.min.js"));
         page.addScriptTag(new Page.AddScriptTagOptions().setType("module")
-                .setUrl("/js/modules/signrequests/SignRequestPhone.js?version=2.0.0-SNAPSHOT"));
+                .setUrl("/js/modules/signrequests/SignRequestPhone.js?version=" + PlaywrightTestSupport.resourceVersion() + ""));
         page.waitForFunction("() => document.getElementById('es-resend-otp-phone-2').dataset.intlPhoneInitialized === 'true'");
         page.evaluate("""
                 async () => {
-                    const {initOtpMethods} = await import('/js/modules/utils/SlimSelect.js?version=2.0.0-SNAPSHOT');
+                    const {initOtpMethods} = await import('/js/modules/utils/SlimSelect.js?version=@resource.version@');
                     initOtpMethods(document.getElementById('es-resend-otp-methods-2'));
                     bootstrap.Modal.getOrCreateInstance(document.getElementById('es-replay-notif-modal')).show();
                 }
-                """);
+                """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()));
         assertThat(page.locator("#es-replay-notif-modal .iti__gb").first()).isVisible();
         assertEquals(true, page.evaluate("""
                 () => {
@@ -1262,12 +1262,12 @@ class SelectUserBrowserIT {
                     window.intlTelInput = () => ({setSelectedCountry() {}, isValidNumber: () => true, getNumber: () => '+33612345678'});
                 </script>
                 <script type="module">
-                    import SelectUser from '/js/modules/utils/SelectUser.js?version=2.0.0-SNAPSHOT';
+                    import SelectUser from '/js/modules/utils/SelectUser.js?version=@resource.version@';
                     window.SelectUser = SelectUser;
-                    import {WizUi} from '/js/modules/ui/WizUi.js?version=2.0.0-SNAPSHOT';
+                    import {WizUi} from '/js/modules/ui/WizUi.js?version=@resource.version@';
                     window.WizUi = WizUi;
-                    import {SignUi} from '/js/modules/ui/signrequests/SignUi.js?version=2.0.0-SNAPSHOT';
-                    import {ListSignBooksUi} from '/js/modules/ui/signbooks/ListSignBooksUi.js?version=2.0.0-SNAPSHOT';
+                    import {SignUi} from '/js/modules/ui/signrequests/SignUi.js?version=@resource.version@';
+                    import {ListSignBooksUi} from '/js/modules/ui/signbooks/ListSignBooksUi.js?version=@resource.version@';
                     window.filtersUi = Object.create(ListSignBooksUi.prototype);
                     filtersUi.mode = 'user';
                     const ids = ['es-id-recipients-emails-1', 'es-id-recipients-emails-2', 'es-id-recipients-emails', 'es-id-recipients-cc-emails'];
@@ -1290,6 +1290,6 @@ class SelectUserBrowserIT {
                     };
                     window.selectUsersReady = true;
                 </script>
-                """ + renderWizardFragment("fragments/widgets/client-templates", "templates") + "</body></html>";
+                """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()) + renderWizardFragment("fragments/widgets/client-templates", "templates") + "</body></html>";
     }
 }

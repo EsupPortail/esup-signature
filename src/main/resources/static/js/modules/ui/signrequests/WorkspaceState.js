@@ -1,5 +1,5 @@
-import {ShowSignRequestDataFlowDto} from "./dto/ShowSignRequestDataFlowDto.js?version=@version@";
-import {SignUiFrontDto} from "./dto/SignUiFrontDto.js?version=@version@";
+import {ShowSignRequestDataFlowDto} from "./dto/ShowSignRequestDataFlowDto.js?version=@resource.version@";
+import {SignUiFrontDto} from "./dto/SignUiFrontDto.js?version=@resource.version@";
 
 export class WorkspaceState {
 

@@ -9,6 +9,8 @@ import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.Tracing;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.support.PropertiesLoaderUtils;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -25,6 +27,15 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 public class PlaywrightTestSupport {
+
+    public static String resourceVersion() {
+        try {
+            return PropertiesLoaderUtils.loadProperties(new ClassPathResource("META-INF/build-info.properties"))
+                    .getProperty("build.resource-version");
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+    }
 
     public static String vendorResource(String path) {
         return "static" + path;

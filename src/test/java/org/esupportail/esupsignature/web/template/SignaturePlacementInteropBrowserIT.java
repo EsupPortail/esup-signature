@@ -131,7 +131,7 @@ class SignaturePlacementInteropBrowserIT {
         open();
         page.evaluate("""
                 async () => {
-                    const {SignWorkspaceController} = await import('/js/modules/ui/signrequests/SignWorkspaceController.js?version=2.0.0-SNAPSHOT');
+                    const {SignWorkspaceController} = await import('/js/modules/ui/signrequests/SignWorkspaceController.js?version=@resource.version@');
                     window.savedDrafts = 0;
                     window.refreshedActions = 0;
                     const workspace = {isPdf: true, pdfRenderComplete: true,
@@ -140,7 +140,7 @@ class SignaturePlacementInteropBrowserIT {
                         updateAnnotationActionButtonsAvailability() { refreshedActions++; }};
                     await SignWorkspaceController.prototype.pasteSignPlacement.call(workspace, {xPos: 50, yPos: 60});
                 }
-                """);
+                """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()));
         assertThat(page.locator("#es-id-cross_native")).isFocused();
         assertEquals(1, ((Number) page.evaluate("savedDrafts")).intValue());
         assertEquals(1, ((Number) page.evaluate("refreshedActions")).intValue());
@@ -151,7 +151,7 @@ class SignaturePlacementInteropBrowserIT {
         open();
         page.evaluate("""
                 async () => {
-                    const {SignPlacementController} = await import('/js/modules/ui/signrequests/SignPlacementController.js?version=2.0.0-SNAPSHOT');
+                    const {SignPlacementController} = await import('/js/modules/ui/signrequests/SignPlacementController.js?version=@resource.version@');
                     document.body.insertAdjacentHTML('afterbegin', '<button id="es-id-add-sign-button"><span id="es-id-add-sign-button-count"><span class="es-add-sign-count"></span><span class="visually-hidden"></span></span></button><div id="es-id-forward-button-wrapper" data-disabled-title="Disabled"><a id="es-id-forward-btn"></a></div>');
                     const image = document.createElement('canvas');
                     image.width = 200; image.height = 100;
@@ -168,7 +168,7 @@ class SignaturePlacementInteropBrowserIT {
                     document.activeElement?.blur();
                     document.dispatchEvent(new KeyboardEvent('keydown', {key: 'v', ctrlKey: true, bubbles: true, cancelable: true}));
                 }
-                """);
+                """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()));
         assertEquals(1, ((Number) page.evaluate("pasteCount")).intValue());
         assertThat(page.locator("#es-id-add-sign-button-count .es-add-sign-count")).hasText("1/1");
         assertThat(page.locator("#es-id-forward-btn")).hasAttribute("aria-disabled", "true");
@@ -189,8 +189,8 @@ class SignaturePlacementInteropBrowserIT {
         open();
         page.evaluate("""
                 async () => {
-                    const {SignSpaceManager} = await import('/js/modules/ui/signrequests/SignSpaceManager.js?version=2.0.0-SNAPSHOT');
-                    const {SpotManager} = await import('/js/modules/ui/signrequests/SpotManager.js?version=2.0.0-SNAPSHOT');
+                    const {SignSpaceManager} = await import('/js/modules/ui/signrequests/SignSpaceManager.js?version=@resource.version@');
+                    const {SpotManager} = await import('/js/modules/ui/signrequests/SpotManager.js?version=@resource.version@');
                     window.slotClicks = 0;
                     window.deleteClicks = 0;
                     window.esupMessage = key => key;
@@ -210,7 +210,7 @@ class SignaturePlacementInteropBrowserIT {
                     document.getElementById('es-id-sign-space_0').querySelector('button').click();
                     document.getElementById('es-id-sign-space_0').click();
                 }
-                """);
+                """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()));
         assertEquals(1, ((Number) page.evaluate("slotClicks")).intValue());
         assertEquals(1, ((Number) page.evaluate("deleteClicks")).intValue());
         assertThat(page.locator("#es-id-sign-space_0")).hasCSS("left", "160px");
@@ -226,8 +226,8 @@ class SignaturePlacementInteropBrowserIT {
         open();
         page.evaluate("""
                 async () => {
-                    const {SignatureFlowController} = await import('/js/modules/ui/signrequests/SignatureFlowController.js?version=2.0.0-SNAPSHOT');
-                    const {SignUi} = await import('/js/modules/ui/signrequests/SignUi.js?version=2.0.0-SNAPSHOT');
+                    const {SignatureFlowController} = await import('/js/modules/ui/signrequests/SignatureFlowController.js?version=@resource.version@');
+                    const {SignUi} = await import('/js/modules/ui/signrequests/SignUi.js?version=@resource.version@');
                     document.body.insertAdjacentHTML('beforeend', '<form id="es-id-sign-form"><input name="same" value="first"><input name="same" value="last"><input name="disabled" disabled value="excluded"><fieldset disabled><input name="fieldset" value="excluded"></fieldset><input type="checkbox" name="checked" value="yes" checked><input type="checkbox" name="unchecked" value="no"><input name="commentIgnored" value="excluded"><textarea name="multiline"></textarea><select name="multiple" multiple><option value="A" selected>A</option><option value="B" selected>B</option></select><input type="file" name="file"><button name="submitter" value="excluded"></button></form><textarea id="es-id-sign-comment">Comment</textarea><select id="es-id-seal-certificat"><option value="certificate">Certificate</option></select>');
                     document.querySelector('[name="multiline"]').value = 'First' + String.fromCharCode(10) + 'Second';
                     const ui = {state: {}, isPdf: true, currentSignType: 'signature', formId: 7,
@@ -240,7 +240,7 @@ class SignaturePlacementInteropBrowserIT {
                     flow.sendData = payload => window.submittedPayload = payload;
                     await flow.submitSignRequest();
                 }
-                """);
+                """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()));
         assertEquals(List.of("certType", "comment", "formData", "password", "sealCertificat", "signAll", "signRequestParams"),
                 page.evaluate("Object.keys(submittedPayload).sort()"));
         assertEquals("Comment", page.evaluate("submittedPayload.comment"));
@@ -274,8 +274,8 @@ class SignaturePlacementInteropBrowserIT {
         });
         page.evaluate("""
                 async () => {
-                    const {SignWorkspaceController} = await import('/js/modules/ui/signrequests/SignWorkspaceController.js?version=2.0.0-SNAPSHOT');
-                    const {SignPlacementController} = await import('/js/modules/ui/signrequests/SignPlacementController.js?version=2.0.0-SNAPSHOT');
+                    const {SignWorkspaceController} = await import('/js/modules/ui/signrequests/SignWorkspaceController.js?version=@resource.version@');
+                    const {SignPlacementController} = await import('/js/modules/ui/signrequests/SignPlacementController.js?version=@resource.version@');
                     const image = document.createElement('canvas'); image.width = 200; image.height = 100;
                     params.destroy(); params.cross.remove();
                     document.body.dataset.esupSignrequestProfilePath = 'otp';
@@ -290,7 +290,7 @@ class SignaturePlacementInteropBrowserIT {
                     await workspace.restoreDraftSignRequestParams();
                     window.restored = [...placement.signRequestParamses.values()][0];
                 }
-                """);
+                """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()));
         assertEquals(List.of("GET"), requests);
         assertEquals(1, page.evaluate("placement.signRequestParamses.size"));
         assertEquals(true, page.evaluate("workspace.draftRestorationComplete && !placement.draftRestoreInProgress && restored.locked"));
@@ -305,7 +305,7 @@ class SignaturePlacementInteropBrowserIT {
         open();
         page.evaluate("""
                 async () => {
-                    const {SignSpaceManager} = await import('/js/modules/ui/signrequests/SignSpaceManager.js?version=2.0.0-SNAPSHOT');
+                    const {SignSpaceManager} = await import('/js/modules/ui/signrequests/SignSpaceManager.js?version=@resource.version@');
                     const slot = window.slot = document.createElement('div');
                     slot.id = 'es-id-sign-space_0';
                     slot.className = 'es-sign-space es-sign-field';
@@ -323,7 +323,7 @@ class SignaturePlacementInteropBrowserIT {
                     window.manager = new SignSpaceManager({}, {getSignPlacementController: () => placement, getPdfViewer: () => viewer});
                     manager.makeItDroppable(slot);
                 }
-                """);
+                """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()));
         BoundingBox cross = page.locator("#es-id-cross_native").boundingBox();
         BoundingBox target = page.locator("#es-id-sign-space_0").boundingBox();
         page.mouse().move(cross.x + cross.width / 2, cross.y + cross.height / 2);
@@ -439,7 +439,7 @@ class SignaturePlacementInteropBrowserIT {
         open();
         page.evaluate("""
                 async () => {
-                    const {PostitManager} = await import('/js/modules/ui/signrequests/PostitManager.js?version=2.0.0-SNAPSHOT');
+                    const {PostitManager} = await import('/js/modules/ui/signrequests/PostitManager.js?version=@resource.version@');
                     document.body.classList.add('es-signrequest-page');
                     for (const [index, id] of ['postit-comment', 'es-test-postit-2', 'es-test-postit-10'].entries()) {
                         const postit = document.createElement('div');
@@ -456,7 +456,7 @@ class SignaturePlacementInteropBrowserIT {
                     postits.bind();
                     postits.showAll();
                 }
-                """);
+                """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()));
     }
 
     private void open() throws Exception {
@@ -508,7 +508,7 @@ class SignaturePlacementInteropBrowserIT {
                 .getContentAsString(StandardCharsets.UTF_8)));
         page.evaluate("""
                 async mode => {
-                    const {SignRequestParams} = await import('/js/prototypes/SignRequestParams.js?version=2.0.0-SNAPSHOT');
+                    const {SignRequestParams} = await import('/js/prototypes/SignRequestParams.js?version=@resource.version@');
                     const image = document.createElement('canvas');
                     image.width = 200;
                     image.height = 100;
@@ -526,6 +526,6 @@ class SignaturePlacementInteropBrowserIT {
                         await params.changeSignImage(annotations[mode] ?? 0);
                     }
                 }
-                """, mode);
+                """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()), mode);
     }
 }

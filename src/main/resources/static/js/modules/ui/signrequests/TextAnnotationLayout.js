@@ -1,4 +1,4 @@
-import {liberationSansWidths} from './LiberationSansWidths.js?version=@version@';
+import {liberationSansWidths} from './LiberationSansWidths.js?version=@resource.version@';
 
 // Keep the rules and integer font units identical to TextAnnotationLayout.java.
 export function layoutTextAnnotation(text, fontSize, width) {

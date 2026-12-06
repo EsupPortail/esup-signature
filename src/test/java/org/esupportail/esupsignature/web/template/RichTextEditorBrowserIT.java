@@ -53,7 +53,7 @@ class RichTextEditorBrowserIT {
                 </script></body></html>
                 """, new Context(Locale.FRENCH), Map.of(), messages);
         String moduleSource = Files.readString(Path.of("target/classes/static/js/modules/ui/Tiptap.js"));
-        assertThat(moduleSource).contains("/vendor/tiptap/tiptap.js?version=").doesNotContain("@version@", "https://");
+        assertThat(moduleSource).contains("/vendor/tiptap/tiptap.js?version=").doesNotContain("@resource.version@", "https://");
         String tiptapUrl = moduleSource.substring(moduleSource.indexOf("'") + 1, moduleSource.lastIndexOf("'"));
         List<String> errors = new ArrayList<>();
         List<String> externalRequests = new ArrayList<>();

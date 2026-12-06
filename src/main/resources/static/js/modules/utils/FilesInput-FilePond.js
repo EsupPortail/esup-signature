@@ -1,8 +1,8 @@
-import {cloneTemplate, templateHtml} from "./DomTemplates.js?version=@version@";
-import * as FilePond from "./FilePondWidget.js?version=@version@";
-import {getDocument, GlobalWorkerOptions} from "/vendor/pdfjs-dist/legacy/build/pdf.mjs?version=@version@";
-import {CsrfToken} from "../../prototypes/CsrfToken.js?version=@version@";
-import {EventFactory} from "./EventFactory.js?version=@version@";
+import {cloneTemplate, templateHtml} from "./DomTemplates.js?version=@resource.version@";
+import * as FilePond from "./FilePondWidget.js?version=@resource.version@";
+import {getDocument, GlobalWorkerOptions} from "/vendor/pdfjs-dist/legacy/build/pdf.mjs?version=@resource.version@";
+import {CsrfToken} from "../../prototypes/CsrfToken.js?version=@resource.version@";
+import {EventFactory} from "./EventFactory.js?version=@resource.version@";
 
 const DEFAULT_PDF_PREVIEW_SCALE = 1.5;
 const MIN_PDF_PREVIEW_SCALE = 0.5;
@@ -10,7 +10,7 @@ const MAX_PDF_PREVIEW_SCALE = 2.5;
 const PDF_PREVIEW_SCALE_STEP = 0.25;
 const MIN_PDF_PREVIEW_LOADING_MS = 300;
 
-GlobalWorkerOptions.workerSrc = `/vendor/pdfjs-dist/legacy/build/pdf.worker.min.mjs?version=@version@`;
+GlobalWorkerOptions.workerSrc = `/vendor/pdfjs-dist/legacy/build/pdf.worker.min.mjs?version=@resource.version@`;
 
 export default class FilesInputFilePond extends EventFactory {
 

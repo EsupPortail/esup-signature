@@ -116,7 +116,8 @@ public class SMSUSmsService implements SmsService {
                 .disableRedirectHandling()
                 .disableAutomaticRetries()
                 .build()) {
-            return client.execute(request, response -> response.getCode() == HttpStatus.SC_OK);
+            return client.execute(request, response -> response.getCode() == HttpStatus.SC_OK
+                    || response.getCode() == HttpStatus.SC_BAD_REQUEST);
         }
     }
 }

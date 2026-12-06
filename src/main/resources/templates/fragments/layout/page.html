@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" th:lang="${#locale.language}">
 <head>
-    <link rel="stylesheet" th:href="@{/vendor/overlayscrollbars/styles/overlayscrollbars.min.css(version=${versionApp})}">
-    <script th:src="@{/vendor/overlayscrollbars/browser/overlayscrollbars.browser.es6.min.js(version=${versionApp})}"></script>
-    <script type="module" th:src="@{/js/modules/bootstrap/ScrollbarsBootstrap.js(version=${versionApp})}"></script>
+    <link rel="stylesheet" th:href="@{/vendor/overlayscrollbars/styles/overlayscrollbars.min.css(version=${resourceVersion})}">
+    <script th:src="@{/vendor/overlayscrollbars/browser/overlayscrollbars.browser.es6.min.js(version=${resourceVersion})}"></script>
+    <script type="module" th:src="@{/js/modules/bootstrap/ScrollbarsBootstrap.js(version=${resourceVersion})}"></script>
     <th:block th:replace="~{${'fragments/layout/' + headTemplate} :: resources}"></th:block>
 </head>
 <body id="es-id-page" th:attrappend="class=' d-flex flex-column'">

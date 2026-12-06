@@ -1,4 +1,4 @@
-import {GlobalUi} from "../ui/GlobalUi.js?version=@version@";
+import {GlobalUi} from "../ui/GlobalUi.js?version=@resource.version@";
 
 function metaContent(name) {
     return document.querySelector(`meta[name="${name}"]`)?.getAttribute("content") ?? null;

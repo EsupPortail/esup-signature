@@ -131,6 +131,25 @@ class RestClientMigrationTest {
     }
 
     @ParameterizedTest
+    @ValueSource(ints = {200, 400})
+    void smsHealthAcceptsAvailableServiceWithoutParsingResponse(int httpStatus) throws Exception {
+        status = httpStatus;
+        responseBody = "not JSON";
+
+        assertTrue(new SMSUSmsService(smsProperties()).testSms());
+        assertEquals(List.of("GET /api "), requests);
+        assertEquals(List.of("Basic dXNlcjpwYXNz"), authorizations);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {201, 302, 401, 403, 404, 500, 503})
+    void smsHealthRejectsOtherHttpStatuses(int httpStatus) throws Exception {
+        status = httpStatus;
+
+        assertFalse(new SMSUSmsService(smsProperties()).testSms());
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"", "ERROR quota exceeded"})
     void smsRejectsAnEmptyOrUnsuccessfulProviderResponse(String providerResponse) {
         responseBody = providerResponse;

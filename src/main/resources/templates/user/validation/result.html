@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-authenticated}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <head>
-<link rel="stylesheet" th:href="@{/vendor/@highlightjs/cdn-assets/styles/stackoverflow-light.min.css(version=${versionApp})}">
+<link rel="stylesheet" th:href="@{/vendor/@highlightjs/cdn-assets/styles/stackoverflow-light.min.css(version=${resourceVersion})}">
 </head>
 <body>
 <main layout:fragment="page-main" role="main">
@@ -210,9 +210,9 @@
 
 </main>
 <th:block layout:fragment="page-scripts">
-<script th:src="@{/vendor/@highlightjs/cdn-assets/highlight.min.js(version=${versionApp})}"></script>
-<script th:src="@{/vendor/@highlightjs/cdn-assets/languages/xml.min.js(version=${versionApp})}"></script>
-<script type="module" th:src="'/js/modules/bootstrap/ValidationResultBootstrap.js?version=' + ${versionApp}"></script>
+<script th:src="@{/vendor/@highlightjs/cdn-assets/highlight.min.js(version=${resourceVersion})}"></script>
+<script th:src="@{/vendor/@highlightjs/cdn-assets/languages/xml.min.js(version=${resourceVersion})}"></script>
+<script type="module" th:src="'/js/modules/bootstrap/ValidationResultBootstrap.js?version=' + ${resourceVersion}"></script>
 </th:block>
 </body>
 </html>

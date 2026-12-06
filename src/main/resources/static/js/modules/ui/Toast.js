@@ -1,4 +1,4 @@
-import NotificationCenter from "./NotificationCenter.js?version=@version@";
+import NotificationCenter from "./NotificationCenter.js?version=@resource.version@";
 
 export default NotificationCenter;
 

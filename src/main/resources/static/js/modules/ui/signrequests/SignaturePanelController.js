@@ -1,5 +1,5 @@
-import {SignatureModeSelection} from './SignatureModeSelection.js?version=@version@';
-import {SignatureImageResolver, SPECIAL_SIGN_IMAGE_NUMBERS} from './SignatureImageResolver.js?version=@version@';
+import {SignatureModeSelection} from './SignatureModeSelection.js?version=@resource.version@';
+import {SignatureImageResolver, SPECIAL_SIGN_IMAGE_NUMBERS} from './SignatureImageResolver.js?version=@resource.version@';
 
 /** Uses one responsive host for the docked panel and the mobile dialog. */
 export class SignaturePanelController {

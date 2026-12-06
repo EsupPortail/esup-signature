@@ -1,6 +1,6 @@
-import {cloneTemplate} from "../../utils/DomTemplates.js?version=@version@";
-import {bringDocumentOverlayToFront} from "./DocumentOverlayStack.js?version=@version@";
-import {layoutSize, layoutPosition, setStyles} from "../../utils/DomGeometry.js?version=@version@";
+import {cloneTemplate} from "../../utils/DomTemplates.js?version=@resource.version@";
+import {bringDocumentOverlayToFront} from "./DocumentOverlayStack.js?version=@resource.version@";
+import {layoutSize, layoutPosition, setStyles} from "../../utils/DomGeometry.js?version=@resource.version@";
 export class CommentManager {
 
     static bindings = new Map();

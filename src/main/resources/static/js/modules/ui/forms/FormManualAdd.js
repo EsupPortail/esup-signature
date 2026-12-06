@@ -1,4 +1,4 @@
-import {cloneTemplate} from "../../utils/DomTemplates.js?version=@version@";
+import {cloneTemplate} from "../../utils/DomTemplates.js?version=@resource.version@";
 
 export class FormManualAdd {
     constructor() {

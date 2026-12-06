@@ -93,8 +93,8 @@ class PlacementManagersBrowserIT {
         page.navigate("http://managers.test/");
         page.evaluate("""
                 async () => {
-                    const {CommentManager} = await import('/js/modules/ui/signrequests/CommentManager.js?version=2.0.0-SNAPSHOT');
-                    const {SpotManager} = await import('/js/modules/ui/signrequests/SpotManager.js?version=2.0.0-SNAPSHOT');
+                    const {CommentManager} = await import('/js/modules/ui/signrequests/CommentManager.js?version=@resource.version@');
+                    const {SpotManager} = await import('/js/modules/ui/signrequests/SpotManager.js?version=@resource.version@');
                     window.CommentManager = CommentManager;
                     window.SpotManager = SpotManager;
                     window.viewer = {scale: 1.5, pageNum: 1, pdfDiv: document.getElementById('es-id-pdf'),
@@ -119,7 +119,7 @@ class PlacementManagersBrowserIT {
                         refreshSignFields: () => {refreshes++;}, getCsrf: () => ({parameterName: '_csrf', token: 'test-csrf'}),
                         getSignRequestId: () => 42, getCurrentSignType: () => 'signature', getUserName: () => 'alice', getFormId: () => 9});
                 }
-                """);
+                """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()));
     }
 
     @AfterEach

@@ -1,5 +1,5 @@
-import {htmx} from "../utils/Htmx.js?version=@version@";
-import {HomeSearchUi} from './HomeSearchUi.js?version=@version@';
+import {htmx} from "../utils/Htmx.js?version=@resource.version@";
+import {HomeSearchUi} from './HomeSearchUi.js?version=@resource.version@';
 
 export class HomeUi {
 

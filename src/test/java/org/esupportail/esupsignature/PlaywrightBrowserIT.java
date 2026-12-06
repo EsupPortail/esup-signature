@@ -885,6 +885,8 @@ public class PlaywrightBrowserIT {
     @Order(2)
     public void esupSignatureAutoSignImage() throws IOException {
         loginAs(page, PRIMARY_USERNAME, DEFAULT_TEST_PASSWORD, PRIMARY_DISPLAY_NAME);
+        assertEquals("version=" + PlaywrightTestSupport.resourceVersion(),
+                URI.create(page.locator("script[src*='/js/modules/bootstrap/GlobalBootstrap']").getAttribute("src")).getRawQuery());
         page.setViewportSize(390, BROWSER_HEIGHT);
         try {
             Locator navbarToggle = page.locator("#es-id-navbar [data-bs-toggle='offcanvas'][data-bs-target='#es-id-navbar-toggle']");

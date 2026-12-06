@@ -1,4 +1,4 @@
-import FilesInput from "../utils/FilesInput.js?version=@version@";
+import FilesInput from "../utils/FilesInput.js?version=@resource.version@";
 
 function metaContent(name) {
     return document.querySelector(`meta[name="${name}"]`)?.getAttribute("content") ?? "";

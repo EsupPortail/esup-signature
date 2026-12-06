@@ -1,4 +1,4 @@
-import {cloneTemplate} from "../../utils/DomTemplates.js?version=@version@";
+import {cloneTemplate} from "../../utils/DomTemplates.js?version=@resource.version@";
 
 export function insertPrefillLine(textarea, value) {
     if (!value || textarea.readOnly || textarea.matches(':disabled')) return;

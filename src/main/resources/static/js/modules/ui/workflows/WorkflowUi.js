@@ -1,5 +1,5 @@
-import {attachDirtyIndicator} from "../DirtyIndicator.js?version=@version@";
-import {syncSignLevelControls} from "../SignLevelUi.js?version=@version@";
+import {attachDirtyIndicator} from "../DirtyIndicator.js?version=@resource.version@";
+import {syncSignLevelControls} from "../SignLevelUi.js?version=@resource.version@";
 
 export class WorkflowUi {
 

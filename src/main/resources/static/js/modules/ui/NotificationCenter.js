@@ -1,5 +1,5 @@
-import {cloneTemplate} from "../utils/DomTemplates.js?version=@version@";
-import {Message} from "../../prototypes/Message.js?version=@version@";
+import {cloneTemplate} from "../utils/DomTemplates.js?version=@resource.version@";
+import {Message} from "../../prototypes/Message.js?version=@resource.version@";
 
 export default class NotificationCenter {
 
