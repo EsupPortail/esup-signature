@@ -403,13 +403,12 @@ class SignaturePanelBrowserIT {
     void responsiveSidebarOpensAndClosesUsingItsPrefixedId() {
         page.setViewportSize(390, 1000);
         Locator sidebar = page.locator("#es-id-sidebar");
-        Locator toggle = page.locator("[data-bs-toggle='offcanvas'][data-bs-target='#es-id-sidebar']:visible").last();
+        Locator toggle = page.locator("#es-id-navbar-circuit-toggle");
         assertThat(sidebar).hasCount(1);
         assertThat(page.locator("#sidebar")).hasCount(0);
         assertThat(toggle).hasAttribute("aria-controls", "es-id-sidebar");
         assertThat(sidebar).isHidden();
-        // Exercise Bootstrap delegation independently of the fixture header geometry.
-        toggle.dispatchEvent("click");
+        toggle.click();
         assertThat(sidebar).hasClass(java.util.regex.Pattern.compile(".*\\bshow\\b.*"));
         assertThat(sidebar).isVisible();
         sidebar.locator("[data-bs-dismiss='offcanvas']").dispatchEvent("click");
@@ -1144,6 +1143,7 @@ class SignaturePanelBrowserIT {
         String tools = engine.process("user/signrequests/includes/tools", Set.of("tools"), context) + engine.process("fragments/widgets/client-templates", Set.of("templates"), context);
         String breadcrumb = engine.process("user/signrequests/includes/show-sections", Set.of("breadcrumb"), context);
         String skipLink = engine.process("fragments/layout/page", Set.of("#es-skip-link"), context);
+        String circuitToggle = engine.process("fragments/layout/nav", Set.of("#es-id-navbar-circuit-toggle"), context);
         String modal = engine.process("fragments/signatures/sign-validation-modal", Set.of("sign-modal"), context);
         if (nextSignRequestAvailable) modal += engine.process("user/signrequests/includes/modals/show-modals", Set.of("#es-id-refuse-modal"), context);
         String documentTools = "";
@@ -1159,8 +1159,8 @@ class SignaturePanelBrowserIT {
             <script src="%sbrowser/overlayscrollbars.browser.es6.min.js"></script>
             <script type="module" src="/js/modules/bootstrap/ScrollbarsBootstrap.js"></script>
             <script src="/bootstrap.js"></script></head>
-            <body id="es-id-page" class="es-signrequest-page d-flex flex-column" data-esup-user-id="42"><header class="fixed-top" style="height:50px">ESUP-Signature</header>
-            """.formatted(accessibleAttribute, OVERLAY_SCROLLBARS_VENDOR, OVERLAY_SCROLLBARS_VENDOR) + skipLink + breadcrumb + """
+            <body id="es-id-page" class="es-signrequest-page d-flex flex-column" data-esup-user-id="42"><header class="fixed-top" style="height:50px">ESUP-Signature
+            """.formatted(accessibleAttribute, OVERLAY_SCROLLBARS_VENDOR, OVERLAY_SCROLLBARS_VENDOR) + circuitToggle + "</header>" + skipLink + breadcrumb + """
             <main><div id="es-id-content" class="es-content-full es-page-layout es-layout-viewport es-layout-signrequest es-main-content es-signrequest-main-content d-flex">
             <nav id="es-id-sidebar" class="offcanvas-xxl offcanvas-start">
             <div class="offcanvas-header d-xxl-none"><button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#es-id-sidebar"></button></div>

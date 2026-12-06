@@ -233,16 +233,13 @@ class DocumentMessagesBrowserIT {
                 workspace.draftRestorationComplete = true;
                 workspace.setToolsBarDisabled = disabled => document.getElementById('es-id-prev').disabled = disabled;
                 workspace.updateAnnotationActionButtonsAvailability = () => {};
-                const navigation = document.createElement('nav');
-                navigation.id = 'es-id-nav-tools';
-                navigation.textContent = 'Actions';
                 const inspector = document.createElement('aside');
                 inspector.id = 'es-id-signature-panel-host';
                 inspector.textContent = 'Signature';
                 const progress = document.createElement('div');
                 progress.id = 'es-id-pdf-progress-bar';
                 progress.className = 'es-progress-visible';
-                document.getElementById('es-id-workspace').append(navigation, inspector, progress);
+                document.getElementById('es-id-workspace').append(inspector, progress);
                 window.loadingWorkspace = workspace;
                 workspace.beginPdfRender();
             }
