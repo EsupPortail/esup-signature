@@ -82,7 +82,6 @@ public class GlobalAttributsControllerAdvice {
             model.addAttribute("signTextpartPrefills", signTextpartPrefillService.resolve(authUserEppn));
         }
         model.addAttribute("otpService", otpService);
-        model.addAttribute("navbarDark", Boolean.TRUE.equals(globalProperties.getNavbarDark()));
         HttpSession httpSession = httpServletRequest.getSession();
         httpSession.setMaxInactiveInterval((int) sessionTimeout.toSeconds());
         if(userEppn != null) {

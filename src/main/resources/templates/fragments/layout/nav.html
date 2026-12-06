@@ -5,9 +5,9 @@
 <!--/*@thymesVar id="suUsers" type="java.util.List<org.esupportail.esupsignature.entity.User>"*/-->
 <!--/*@thymesVar id="globalProperties" type="org.esupportail.esupsignature.config.GlobalProperties"*/-->
 <!--/*@thymesVar id="keystoreFileName" type="java.lang.String"*/-->
-<header id="es-id-header" th:fragment="nav" class="fixed-top" th:with="isUserOnSu = ${userEppn != authUserEppn}, effectiveNavbarDark=${navbarDark != (userEppn != authUserEppn)}, currentPage=${ {true: 'page', false: null}}, currentSection=${ {true: 'true', false: null}}">
+<header id="es-id-header" th:fragment="nav" class="fixed-top" th:with="isUserOnSu = ${userEppn != null && authUserEppn != null && userEppn != authUserEppn && #authentication != null && #authentication.authenticated && #authentication.name != 'anonymousUser'}, effectiveNavbarDark=${(navbarDark == true) != isUserOnSu}, navbarThemes=${ {true: 'dark', false: 'light'}}, currentPage=${ {true: 'page', false: null}}, currentSection=${ {true: 'true', false: null}}">
 <form id="es-default-sign-image-form" method="post" th:action="@{/user/users}" class="d-none"></form>
-    <nav id="es-id-navbar" th:data-bs-theme="${ {true: 'dark', false: 'light'}[effectiveNavbarDark]}" class="nav nav-pills navbar navbar-expand-lg border-bottom" th:classappend="${ {true: 'bg-danger'}[#authorization.expression('hasAuthority(''ROLE_PREVIOUS_ADMINISTRATOR'')')]}">
+    <nav id="es-id-navbar" th:data-bs-theme="${navbarThemes[effectiveNavbarDark]}" class="nav nav-pills navbar navbar-expand-lg border-bottom" th:classappend="${ {true: 'bg-danger'}[#authorization.expression('hasAuthority(''ROLE_PREVIOUS_ADMINISTRATOR'')')]}">
         <button id="es-id-navbar-circuit-toggle" type="button"
                 th:if="${activeMenu == 'signbooks' || (showSignRequest != null && (user.userType.name() != 'external' || !showSignRequest.workflow.disableSidebarForExternal))}"
                 th:with="sidebarLabelKey=${ {true: 'signbooks.filters.open', false: 'signRequestSidebar.showCircuit'}[activeMenu == 'signbooks']}"
@@ -131,11 +131,12 @@
                 </li>
                 <li class="nav-item d-flex align-items-center gap-1"
                     th:with="otpLogout=${#authorization.expression('hasRole(''ROLE_OTP'')')}">
-                    <a id="es-id-user-toggle" class="btn text-nowrap es-btn-transparent user-toggle d-inline-flex flex-row-reverse flex-lg-row align-items-center me-1 p-1 px-3"
+                    <button id="es-id-user-toggle" class="btn text-nowrap es-btn-transparent user-toggle d-inline-flex flex-row-reverse flex-lg-row align-items-center me-1 p-1 px-3"
                        th:classappend="${ {true: 'es-navbar-active', false: null}[activeMenu == 'user']}"
                        th:aria-current="${currentSection[activeMenu == 'user']}"
-                       type="button" th:href="${ {false: '#es-id-user-infos'}[isUserOnSu]}"
-                       th:attr="data-bs-toggle=${ {false: 'collapse'}[isUserOnSu]}, aria-disabled=${isUserOnSu}, tabindex=${ {true: '-1'}[isUserOnSu]}"
+                       type="button" th:disabled="${isUserOnSu}"
+                       data-bs-toggle="collapse" data-bs-target="#es-id-user-infos"
+                       th:aria-disabled="${isUserOnSu}"
                        aria-expanded="false"
                        aria-controls="es-id-user-infos">
                         <span id="es-id-navbar-dss-client-indicator"
@@ -163,7 +164,7 @@
                                 ??
                             </div>
                         </div>
-                    </a>
+                    </button>
                     <form th:if="${otpLogout || #authorization.expression('hasRole(''ROLE_USER'')')}"
                           th:action="@{/logout}" method="post" class="es-confirm-submit d-xl-none"
                           th:data-confirm-message="#{nav.logout.confirm}">

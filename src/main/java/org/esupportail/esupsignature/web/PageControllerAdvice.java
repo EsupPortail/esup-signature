@@ -1,6 +1,7 @@
 package org.esupportail.esupsignature.web;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.esupportail.esupsignature.config.GlobalProperties;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.esupportail.esupsignature.service.RgaaAuditService;
@@ -9,9 +10,16 @@ import java.io.IOException;
 @ControllerAdvice(basePackages = "org.esupportail.esupsignature.web")
 public class PageControllerAdvice {
     private final RgaaAuditService rgaaAuditService;
+    private final GlobalProperties globalProperties;
 
-    public PageControllerAdvice(RgaaAuditService rgaaAuditService) {
+    public PageControllerAdvice(RgaaAuditService rgaaAuditService, GlobalProperties globalProperties) {
         this.rgaaAuditService = rgaaAuditService;
+        this.globalProperties = globalProperties;
+    }
+
+    @ModelAttribute("navbarDark")
+    public boolean navbarDark() {
+        return Boolean.TRUE.equals(globalProperties.getNavbarDark());
     }
 
     @ModelAttribute("rgaaConformityStatus")
