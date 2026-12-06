@@ -23,8 +23,8 @@ test('frontend build supplies the telephone assets referenced by the layouts', (
             assert.ok(existsSync(join(output, 'main/static/vendor/intl-tel-input', asset)), asset);
         }
         const scripts = readFileSync('src/main/resources/templates/fragments/layout/scripts.html', 'utf8');
-        assert.ok(existsSync(join(output, 'main/static/vendor/hammerjs/hammer.min.js')));
-        assert.match(scripts, /\/vendor\/hammerjs\/hammer\.min\.js/);
+        assert.equal(existsSync(join(output, 'main/static/vendor/hammerjs')), false);
+        assert.doesNotMatch(scripts, /hammerjs/);
         const telephoneScript = scripts.match(/<script\b[^>]*intlTelInputWithUtils\.js[^>]*>/);
         assert.ok(telephoneScript);
         assert.doesNotMatch(telephoneScript[0], /\btype\s*=\s*["']module["']|\basync\b|\bdefer\b/);

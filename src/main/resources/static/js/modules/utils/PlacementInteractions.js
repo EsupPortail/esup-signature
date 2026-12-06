@@ -28,6 +28,12 @@
     function outerSize(element, dimension) {
         const style = getComputedStyle(element);
         let value = parseFloat(style[dimension]);
+        if (!Number.isFinite(value)) {
+            if (dimension === 'height') {
+                return element.offsetHeight;
+            }
+            return element.offsetWidth;
+        }
         let sides = ['Left', 'Right'];
         if (dimension === 'height') sides = ['Top', 'Bottom'];
         if (style.boxSizing !== 'border-box') {

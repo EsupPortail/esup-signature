@@ -8,90 +8,253 @@ export function initMobileNavigation() {
 
     const menuMedia = window.matchMedia('(max-width: 991.98px)');
     const panelMedia = window.matchMedia('(max-width: 575.98px)');
-    const gestures = new Map();
-    let backdropGesture = null;
+    const panelIds = ['es-id-navbar-toggle', 'es-id-sidebar', 'es-id-sign-buttons'];
+    let gesture = null;
 
-    function createSwipe(element, direction, handler) {
-        const touchAction = element.style.touchAction;
-        const manager = new Hammer.Manager(element, {
-            inputClass: Hammer.TouchInput,
-            cssProps: {},
-            touchAction: 'pan-y'
-        });
-        if (direction === Hammer.DIRECTION_VERTICAL) {
-            manager.set({touchAction: 'pan-x'});
+    function restoreStyles(state) {
+        state.panel.style.translate = state.translate;
+        state.panel.classList.remove('es-mobile-panel-dragging', 'es-mobile-panel-settling');
+        if (state.backdrop != null) {
+            state.backdrop.style.opacity = state.opacity;
+            state.backdrop.classList.remove('es-mobile-panel-dragging', 'es-mobile-panel-settling');
         }
-        manager.add(new Hammer.Swipe({direction, pointers: 1, threshold: 40, velocity: 0.3}));
-        manager.on('swipe', event => {
-            if (event.srcEvent.cancelable) {
-                event.srcEvent.preventDefault();
-            }
-            handler(event);
-        });
-        return () => {
-            manager.destroy();
-            element.style.touchAction = touchAction;
-        };
+        window.clearTimeout(state.timer);
     }
 
-    function refreshPanels() {
-        for (const [element, destroyGesture] of gestures) {
-            if (!panelMedia.matches || !element.isConnected) {
-                destroyGesture();
-                gestures.delete(element);
-            }
-        }
-        if (!panelMedia.matches) {
+    function finish(state, open) {
+        if (gesture !== state) {
             return;
         }
-        for (const [id, direction] of [
-            ['es-id-navbar-circuit-toggle', Hammer.DIRECTION_LEFT],
-            ['es-id-sign-buttons-mobile-toggle', Hammer.DIRECTION_RIGHT]
-        ]) {
-            const button = document.getElementById(id);
-            if (button == null || gestures.has(button)) {
-                continue;
-            }
-            const destroyGesture = createSwipe(button, Hammer.DIRECTION_HORIZONTAL, event => {
-                const target = document.querySelector(button.dataset.bsTarget);
-                if (target != null && event.offsetDirection === direction && panelMedia.matches && button.getClientRects().length > 0
-                    && document.querySelector('.offcanvas-backdrop, .modal.show') == null) {
-                    bootstrap.Offcanvas.getOrCreateInstance(target).show(button);
-                }
-            });
-            gestures.set(button, destroyGesture);
-        }
-    }
-
-    function clearBackdropGesture() {
-        if (backdropGesture != null) {
-            backdropGesture();
-            backdropGesture = null;
-        }
-    }
-
-    document.addEventListener('shown.bs.offcanvas', event => {
-        if (event.target.id !== 'es-id-navbar-toggle' || !menuMedia.matches) {
+        // Bootstrap can still be completing its zero-duration opening transition.
+        if (state.panel.classList.contains('showing')) {
+            state.panel.addEventListener('shown.bs.offcanvas', () => finish(state, open), {once: true});
             return;
         }
-        clearBackdropGesture();
-        const menu = event.target;
-        const backdrop = menu.parentElement.querySelector(':scope > .offcanvas-backdrop.show');
-        if (backdrop != null) {
-            backdropGesture = createSwipe(backdrop, Hammer.DIRECTION_VERTICAL, swipe => {
-                if (swipe.offsetDirection === Hammer.DIRECTION_UP && menuMedia.matches) {
-                    bootstrap.Offcanvas.getOrCreateInstance(menu).hide();
+        gesture = null;
+        if (!open) {
+            state.panel.classList.remove('es-mobile-panel-settling');
+            state.panel.classList.add('es-mobile-panel-dragging');
+            if (state.backdrop != null) {
+                state.backdrop.classList.replace('es-mobile-panel-settling', 'es-mobile-panel-dragging');
+            }
+            state.panel.addEventListener('hidden.bs.offcanvas', () => restoreStyles(state), {once: true});
+            bootstrap.Offcanvas.getOrCreateInstance(state.panel).hide();
+        } else {
+            restoreStyles(state);
+        }
+    }
+
+    function paint(state, offset) {
+        let x = 0;
+        let y = 0;
+        if (state.axis === 'x') {
+            x = -state.sign * offset;
+        } else {
+            y = -offset;
+        }
+        state.panel.style.translate = `${x}px ${y}px`;
+        if (state.backdrop != null) {
+            state.backdrop.style.opacity = String(state.backdropOpacity * (1 - offset / state.extent));
+        }
+    }
+
+    function settle(state, open) {
+        if (!state.dragging) {
+            gesture = null;
+            return;
+        }
+        state.settling = true;
+        state.panel.classList.replace('es-mobile-panel-dragging', 'es-mobile-panel-settling');
+        if (state.backdrop != null) {
+            state.backdrop.classList.replace('es-mobile-panel-dragging', 'es-mobile-panel-settling');
+        }
+        let offset = state.extent;
+        if (open) {
+            offset = 0;
+        }
+        paint(state, offset);
+        state.timer = window.setTimeout(() => finish(state, open), 220);
+    }
+
+    function start(event) {
+        if (gesture != null || event.touches.length !== 1 || document.querySelector('.modal.show') != null) {
+            return;
+        }
+        const target = event.target;
+        const touch = event.touches[0];
+        let panel = null;
+        let opening = false;
+        let trigger = null;
+        let axis = 'x';
+        let sign = 1;
+        for (const id of panelIds) {
+            const candidate = document.getElementById(id);
+            if (candidate != null && candidate.classList.contains('show')) {
+                panel = candidate;
+                break;
+            }
+        }
+        if (panel != null) {
+            const backdrop = panel.parentElement.querySelector(':scope > .offcanvas-backdrop.show');
+            if (!panel.contains(target) && target !== backdrop) {
+                return;
+            }
+            if (panel.id === 'es-id-navbar-toggle') {
+                if (!menuMedia.matches) {
+                    return;
                 }
-            });
+                axis = 'y';
+            } else if (!panelMedia.matches) {
+                return;
+            }
+            if (panel.id === 'es-id-sign-buttons') {
+                sign = -1;
+            }
+        } else {
+            if (!panelMedia.matches || document.querySelector('.offcanvas-backdrop') != null) {
+                return;
+            }
+            let buttonId = null;
+            if (touch.clientX <= 24) {
+                buttonId = 'es-id-navbar-circuit-toggle';
+            } else if (touch.clientX >= window.innerWidth - 24) {
+                buttonId = 'es-id-sign-buttons-mobile-toggle';
+                sign = -1;
+            }
+            const button = document.getElementById(buttonId);
+            if (button == null || button.getClientRects().length === 0) {
+                return;
+            }
+            trigger = button;
+            panel = document.querySelector(button.dataset.bsTarget);
+            opening = true;
+        }
+        if (panel == null || target.closest('#es-id-pdf, .konvajs-content, input, textarea, select, [contenteditable="true"]') != null) {
+            return;
+        }
+        // Keep scrolling inside an open panel available; its header and backdrop remain draggable.
+        if (!opening && panel.contains(target) && target.closest('.offcanvas-header') == null) {
+            let scrollable = target;
+            while (scrollable != null && scrollable !== panel) {
+                const style = window.getComputedStyle(scrollable);
+                if (scrollable.scrollHeight > scrollable.clientHeight + 1 && /auto|scroll/.test(style.overflowY)) {
+                    return;
+                }
+                scrollable = scrollable.parentElement;
+            }
+        }
+        gesture = {panel, trigger, opening, axis, sign, x: touch.clientX, y: touch.clientY,
+            time: event.timeStamp, distance: 0, dragging: false, settling: false,
+            translate: panel.style.translate, backdrop: null};
+    }
+
+    function move(event) {
+        const state = gesture;
+        if (state == null || state.settling) {
+            return;
+        }
+        if (event.touches.length !== 1) {
+            settle(state, !state.opening);
+            return;
+        }
+        const touch = event.touches[0];
+        let delta = touch.clientX - state.x;
+        let perpendicular = touch.clientY - state.y;
+        if (state.axis === 'y') {
+            delta = touch.clientY - state.y;
+            perpendicular = touch.clientX - state.x;
+        }
+        let distance = -state.sign * delta;
+        if (state.opening) {
+            distance = state.sign * delta;
+        }
+        if (!state.dragging) {
+            if (Math.max(Math.abs(delta), Math.abs(perpendicular)) < 8) {
+                return;
+            }
+            if (Math.abs(perpendicular) >= Math.abs(delta) || distance <= 0) {
+                gesture = null;
+                return;
+            }
+            state.dragging = true;
+            state.panel.classList.add('es-mobile-panel-dragging');
+            if (state.opening) {
+                state.panel.addEventListener('hidden.bs.offcanvas', () => {
+                    if (state.trigger.isConnected && state.trigger.getClientRects().length > 0) {
+                        state.trigger.focus({preventScroll: true});
+                    }
+                }, {once: true});
+                bootstrap.Offcanvas.getOrCreateInstance(state.panel).show(state.trigger);
+            }
+            const rect = state.panel.getBoundingClientRect();
+            state.extent = rect.width;
+            if (state.axis === 'y') {
+                state.extent = rect.height;
+            }
+            if (state.extent <= 0 || !Number.isFinite(state.extent)) {
+                finish(state, !state.opening);
+                return;
+            }
+            state.backdrop = state.panel.parentElement.querySelector(':scope > .offcanvas-backdrop.show');
+            if (state.backdrop != null) {
+                state.opacity = state.backdrop.style.opacity;
+                state.backdrop.classList.add('es-mobile-panel-dragging');
+                state.backdropOpacity = Number.parseFloat(window.getComputedStyle(state.backdrop).opacity);
+            }
+        }
+        if (event.cancelable) {
+            event.preventDefault();
+        }
+        state.distance = Math.max(0, Math.min(state.extent, distance));
+        let offset = state.distance;
+        if (state.opening) {
+            offset = state.extent - state.distance;
+        }
+        paint(state, offset);
+    }
+
+    function end(event) {
+        const state = gesture;
+        if (state == null || state.settling) {
+            return;
+        }
+        if (state.dragging && event.cancelable) {
+            event.preventDefault();
+        }
+        const elapsed = Math.max(1, event.timeStamp - state.time);
+        const crossedThreshold = event.type !== 'touchcancel' && (state.distance >= state.extent * 0.35
+            || (state.distance >= 24 && state.distance / elapsed >= 0.5));
+        let open = crossedThreshold;
+        if (!state.opening) {
+            open = !crossedThreshold;
+        }
+        settle(state, open);
+    }
+
+    function cancel() {
+        if (gesture != null) {
+            const state = gesture;
+            if (state.dragging) {
+                finish(state, !state.opening);
+            } else {
+                gesture = null;
+            }
+        }
+    }
+
+    document.addEventListener('touchstart', start, {capture: true, passive: true});
+    document.addEventListener('touchmove', move, {capture: true, passive: false});
+    document.addEventListener('touchend', end, {capture: true, passive: false});
+    document.addEventListener('touchcancel', end, {capture: true, passive: false});
+    document.addEventListener('hide.bs.offcanvas', event => {
+        if (gesture != null && gesture.panel === event.target) {
+            const state = gesture;
+            gesture = null;
+            restoreStyles(state);
         }
     });
-    document.addEventListener('hidden.bs.offcanvas', event => {
-        if (event.target.id === 'es-id-navbar-toggle') {
-            clearBackdropGesture();
-        }
-    });
-    menuMedia.addEventListener('change', clearBackdropGesture);
-    panelMedia.addEventListener('change', refreshPanels);
-    document.addEventListener('htmx:afterSwap', refreshPanels);
-    refreshPanels();
+    document.addEventListener('htmx:beforeSwap', cancel);
+    menuMedia.addEventListener('change', cancel);
+    panelMedia.addEventListener('change', cancel);
+    window.addEventListener('blur', cancel);
 }

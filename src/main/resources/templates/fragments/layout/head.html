@@ -8,9 +8,11 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 		<meta name="googlebot" content="noindex" />
 		<meta name="robots" content="noindex" />
+        <th:block th:unless="${includeCsrf == false}">
         <meta name="_csrf" th:content="${_csrf.token}">
         <meta name="_csrf_header" th:content="${_csrf.headerName}">
         <meta name="_csrf_parameter" th:content="${_csrf.parameterName}">
+        </th:block>
 		<meta name="esup-auth-user-eppn" th:content="${authUserEppn}">
 		<meta name="esup-application-email" th:content="${applicationEmail}">
 		<meta name="esup-max-upload-size" th:content="${globalProperties.maxUploadSize}">

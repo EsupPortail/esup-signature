@@ -8,6 +8,7 @@
 </head>
 <body id="es-id-page" th:attrappend="class=' d-flex flex-column'">
 <a id="es-skip-link" th:href="${currentUri + '#es-skip-target'}" class="visually-hidden-focusable btn btn-dark position-fixed top-0 start-0 m-2 rounded-3 shadow" th:text="#{accessibility.skip.main}"></a>
+<section th:replace="~{fragments/layout/small-screen :: notice}"></section>
 <th:block layout:fragment="navigation">
     <header th:replace="~{${'fragments/layout/' + navigationTemplate} :: ${navigationTemplate}}"></header>
 </th:block>

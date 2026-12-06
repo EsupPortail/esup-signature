@@ -124,8 +124,8 @@ public class IndexController {
 						return "redirect:/login/casentry?redirect=" + savedQueryString;
 					}
 				}
-				if(httpServletRequest.getSession().getAttribute("errorMsg") != null) {
-					model.addAttribute("message", new UiMessageDto("error", httpServletRequest.getSession().getAttribute("errorMsg").toString()));
+				if(httpSession != null && httpSession.getAttribute("errorMsg") != null) {
+					model.addAttribute("message", new UiMessageDto("error", httpSession.getAttribute("errorMsg").toString()));
 				}
 				return "signin";
 			} else {
