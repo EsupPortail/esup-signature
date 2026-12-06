@@ -889,11 +889,12 @@ public class PlaywrightBrowserIT {
         try {
             Locator navbarToggle = page.locator("#es-id-navbar [data-bs-toggle='offcanvas'][data-bs-target='#es-id-navbar-toggle']");
             navbarToggle.click();
-            page.waitForFunction("() => document.getElementById('es-id-navbar-toggle').classList.contains('show') && !document.getElementById('es-id-navbar-toggle').classList.contains('collapsing')");
-            assertEquals("true", navbarToggle.getAttribute("aria-expanded"));
-            navbarToggle.click();
-            page.waitForFunction("() => !document.getElementById('es-id-navbar-toggle').classList.contains('show') && !document.getElementById('es-id-navbar-toggle').classList.contains('collapsing')");
-            assertEquals("false", navbarToggle.getAttribute("aria-expanded"));
+            page.waitForFunction("() => document.getElementById('es-id-navbar-toggle').classList.contains('show') && !document.getElementById('es-id-navbar-toggle').classList.contains('showing')");
+            assertThat(page.locator("#es-id-navbar-toggle")).hasAttribute("aria-modal", "true");
+            page.locator("#es-id-navbar-offcanvas-header [data-bs-dismiss='offcanvas']").click();
+            page.waitForFunction("() => !document.getElementById('es-id-navbar-toggle').classList.contains('show') && !document.getElementById('es-id-navbar-toggle').classList.contains('hiding')");
+            assertThat(page.locator("#es-id-navbar-toggle")).isHidden();
+            assertThat(navbarToggle).isFocused();
         } finally {
             page.setViewportSize(BROWSER_WIDTH, BROWSER_HEIGHT);
         }

@@ -1053,6 +1053,10 @@
     body.es-signrequest-page #es-id-document-tools-overlay:has(#es-id-end-button.es-form-dirty-indicator) {
         flex-wrap: wrap;
     }
+
+    body.es-signrequest-page #es-id-document-tools-overlay > #es-id-tools:has(#es-id-end-button.es-form-dirty-indicator) {
+        padding-inline: .25rem !important;
+    }
 }
 
 @media (hover: hover) and (pointer:fine) {
