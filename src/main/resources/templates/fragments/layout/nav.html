@@ -7,10 +7,10 @@
 <!--/*@thymesVar id="keystoreFileName" type="java.lang.String"*/-->
 <header id="es-id-header" th:fragment="nav" class="fixed-top" th:with="isUserOnSu = ${userEppn != authUserEppn}, currentPage=${ {true: 'page', false: null}}, currentSection=${ {true: 'true', false: null}}">
 <form id="es-default-sign-image-form" method="post" th:action="@{/user/users}" class="d-none"></form>
-    <nav id="es-id-navbar" th:data-bs-theme="${navbarDark} ? 'dark' : 'light'" class="nav nav-pills navbar navbar-expand-sm border-bottom" th:classappend="|${(isUserOnSu && user.name != null) ? 'es-bg-striped' : ''} ${#authorization.expression('hasAuthority(''ROLE_PREVIOUS_ADMINISTRATOR'')') ? 'bg-danger' : ''}">
+    <nav id="es-id-navbar" th:data-bs-theme="${navbarDark} ? 'dark' : 'light'" class="nav nav-pills navbar navbar-expand-lg border-bottom" th:classappend="|${(isUserOnSu && user.name != null) ? 'es-bg-striped' : ''} ${#authorization.expression('hasAuthority(''ROLE_PREVIOUS_ADMINISTRATOR'')') ? 'bg-danger' : ''}">
         <a id="es-id-link-home-mobile" th:classappend="${ {true: 'es-navbar-active', false: null}[activeMenu == 'home']}"
             th:aria-current="${currentPage[activeMenu == 'home']}" tabindex="0" type="button" th:if="${#authorization.expression('hasRole(''ROLE_USER'')')}"
-            th:aria-label="#{nav.home}" href="/user" class="btn text-nowrap es-btn-transparent text-left d-flex d-sm-none align-items-center">
+            th:aria-label="#{nav.home}" href="/user" class="btn text-nowrap es-btn-transparent text-left d-flex d-lg-none align-items-center ms-2">
             <i class="fi fi-rr-home" ></i></a>
         <a th:if="${#authorization.expression('hasRole(''ROLE_USER'')')}" href="/" class="navbar-brand d-flex flex-row justify-content-start ms-2 pe-2" aria-label="Esup-Signature">
             <img id="logo" alt="Logo Esup-Signature" th:src="${navbarDark} ? @{/images/logo.svg} : @{/images/logo-alt.png}"/>
@@ -21,7 +21,7 @@
         </button>
         <div id="es-id-navbar-toggle" class="collapse navbar-collapse justify-content-between">
             <ul id="es-id-navbar-buttons" class="navbar-nav gap-1" th:if="${#authorization.expression('isAuthenticated()')}">
-                <li class="nav-item d-none d-sm-block" th:if="${#authorization.expression('hasRole(''ROLE_USER'')')}">
+                <li class="nav-item d-none d-lg-block" th:if="${#authorization.expression('hasRole(''ROLE_USER'')')}">
                     <a id="es-id-link-home" tabindex="0" th:classappend="${ {true: 'es-navbar-active', false: null}[activeMenu == 'home']}"
                         th:aria-current="${currentPage[activeMenu == 'home']}" type="button"
                         th:aria-label="#{nav.home}" href="/user" class="btn text-nowrap es-btn-transparent text-left d-flex align-items-center gap-2">
@@ -101,7 +101,7 @@
                 </li>
                 <li class="nav-item d-flex align-items-center gap-1"
                     th:with="otpLogout=${#authorization.expression('hasRole(''ROLE_OTP'')')}">
-                    <a id="es-id-user-toggle" class="btn text-nowrap es-btn-transparent user-toggle d-inline-flex align-items-center me-1 p-1 px-3"
+                    <a id="es-id-user-toggle" class="btn text-nowrap es-btn-transparent user-toggle d-inline-flex flex-row-reverse flex-lg-row align-items-center me-1 p-1 px-3"
                        th:classappend="${ {true: 'es-navbar-active', false: null}[activeMenu == 'user']}"
                        th:aria-current="${currentSection[activeMenu == 'user']}"
                        type="button" href="#es-id-user-infos"

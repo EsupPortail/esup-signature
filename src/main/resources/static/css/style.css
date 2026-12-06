@@ -2378,6 +2378,44 @@ button.close {
     flex-wrap: wrap;
 }
 
+@media (max-width: 991.98px) {
+    #es-id-user-buttons {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        gap: 0.5rem;
+        padding-inline: 0.5rem;
+    }
+
+    #es-id-user-buttons > li:has(#es-id-user-toggle) {
+        display: contents !important;
+    }
+
+    #es-id-user-toggle {
+        grid-column: 1 / -1;
+        grid-row: 1;
+        justify-self: start;
+        gap: 0.5rem;
+        padding-inline: 0.75rem !important;
+        padding-left: 0 !important;
+    }
+
+    #es-id-user-toggle > .user-toggle {
+        margin-left: 0 !important;
+    }
+
+    #es-id-user-buttons > li:has(#es-id-display-controls) {
+        grid-column: 1;
+        grid-row: 2;
+        justify-content: flex-end !important;
+    }
+
+    #es-id-user-buttons > li > .es-confirm-submit {
+        grid-column: 2;
+        grid-row: 2;
+    }
+}
+
 @media (max-width: 575.98px) {
     .es-nexu-process__view {
         padding: 1.5rem 1rem;
