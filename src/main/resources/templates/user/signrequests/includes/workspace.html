@@ -227,7 +227,7 @@
     <th:block th:if="${documentMessages != null}">
         <th:block th:replace="~{user/signrequests/cards/messages :: panel}" />
     </th:block>
-    <div id="es-id-tools" class="es-tools d-flex flex-nowrap justify-content-center align-items-center gap-1 gap-md-2 overflow-x-auto overflow-y-hidden m-0 p-1 bg-white border rounded-5 shadow-sm" role="toolbar" th:aria-label="#{signRequestTools.documentToolbarLabel}">
+    <div id="es-id-tools" class="es-tools d-flex flex-nowrap justify-content-center align-items-center gap-1 gap-md-2 overflow-x-auto overflow-y-hidden m-0 p-1 px-4 px-sm-1 bg-white border rounded-5 shadow-sm" role="toolbar" th:aria-label="#{signRequestTools.documentToolbarLabel}">
         <button id="es-id-prev" type="button" th:title="#{signRequestTools.previousPage}" class="d-flex justify-content-center btn es-btn-transparent text-dark" th:aria-label="#{common.navigation.previous}">
             <i class="fi fi-rr-angle-small-up"></i>
         </button>

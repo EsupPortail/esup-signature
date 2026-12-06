@@ -496,17 +496,43 @@ class DocumentMessagesBrowserIT {
                     const workspace = document.getElementById('es-id-workspace').getBoundingClientRect();
                     return panel.left >= workspace.left && Math.abs(panel.left - capsule.left) < 1
                         && panel.right <= innerWidth && Math.abs(workspace.bottom - panel.bottom - 8) <= 2
-                        && panel.width > capsule.width && panel.top >= Math.max(capsule.bottom, tools.bottom);
+                        && panel.width > capsule.width && panel.top >= capsule.bottom
+                        && (innerWidth < 576 || panel.top >= tools.bottom);
                 }
                 """));
             assertEquals(true, page.evaluate("""
                 () => {
                     const header = document.getElementById('es-id-message-header-toggle').getBoundingClientRect();
                     const tools = document.getElementById('es-id-tools').getBoundingClientRect();
+                    if (innerWidth < 576) {
+                        const actions = document.getElementById('es-id-nav-tools-actions').getBoundingClientRect();
+                        return Math.abs(header.top + header.height / 2 - actions.top - actions.height / 2) < 1;
+                    }
                     return header.right <= tools.left && Math.abs(header.top - tools.top) < 1;
                 }
                 """));
             page.locator("#es-id-message-header-toggle").click();
+        }
+    }
+
+    @Test
+    void discussionRemainsClickableWithInsertionToolsOpenAfterPdfLoading() {
+        page.evaluate("""
+            () => {
+                document.body.classList.add('es-pdf-render-mode', 'es-signrequest-ui-ready');
+                const toggle = document.createElement('button');
+                toggle.id = 'es-id-insert-tools-toggle';
+                toggle.setAttribute('aria-expanded', 'true');
+                document.getElementById('es-id-nav-tools-actions').append(toggle);
+            }
+            """);
+        page.evaluate("() => document.body.classList.remove('es-pdf-render-mode')");
+        for (int width : List.of(320, 390, 540)) {
+            page.setViewportSize(width, 900);
+            page.locator("#es-id-message-header-toggle").click();
+            assertThat(page.locator("#es-id-message-body")).isVisible();
+            page.locator("#es-id-message-header-toggle").click();
+            assertThat(page.locator("#es-id-message-body")).isHidden();
         }
     }
 
@@ -522,6 +548,10 @@ class DocumentMessagesBrowserIT {
                     const right = innerWidth < 992 ? document.documentElement.clientWidth
                         : workspace.getBoundingClientRect().left + workspace.clientWidth - parseFloat(getComputedStyle(workspace).paddingRight);
                     const toolbar = document.getElementById('es-id-tools');
+                    if (innerWidth < 576) {
+                        const actions = document.getElementById('es-id-nav-tools-actions').getBoundingClientRect();
+                        return Math.abs(header.top + header.height / 2 - actions.top - actions.height / 2) < 1;
+                    }
                     return Math.abs(header.top - tools.top) < 1 && header.right < tools.left
                         && tools.right <= right && header.left >= 0
                         && toolbar.scrollWidth <= toolbar.clientWidth + 1;
@@ -661,7 +691,7 @@ class DocumentMessagesBrowserIT {
                 <!DOCTYPE html><html><head><meta charset='UTF-8'><meta name='_csrf_header' content='X-CSRF-TOKEN'><meta name='_csrf' content='test-csrf'>
                 <link rel='stylesheet' href='/vendor/bootstrap/dist/css/bootstrap.min.css'><link rel='stylesheet' href='/vendor/@flaticon/flaticon-uicons/css/regular/rounded.css'><link rel='stylesheet' href='/css/layout.css'><link rel='stylesheet' href='/css/style.css'><link rel='stylesheet' href='/css/medias.css'>
                 </head><body id='es-id-page' class='d-flex flex-column es-signrequest-page
-                """ + loadingClass() + "'><main id='es-test-main'><div id='es-test-wrapper' class='es-wrapper'><div id='es-id-content' class='es-content-full es-page-layout es-layout-viewport es-main-content d-flex es-layout-signrequest es-signrequest-main-content'><div id='es-id-workspace' class='es-workspace d-flex flex-column position-relative mt-0'>" + render("document-tools") + "<div id='es-id-workspace-pdf'><div id='es-id-pdf' class='position-relative'></div></div>" + render("annotation-form")
+                """ + loadingClass() + "'><main id='es-test-main'><div id='es-test-wrapper' class='es-wrapper'><div id='es-id-content' class='es-content-full es-page-layout es-layout-viewport es-main-content d-flex es-layout-signrequest es-signrequest-main-content'><div id='es-id-workspace' class='es-workspace d-flex flex-column position-relative mt-0'><div id='es-id-nav-tools' class='es-nav-tools d-flex flex-row flex-lg-column flex-wrap flex-sm-nowrap flex-shrink-0 rounded m-1 border'><div id='es-id-nav-tools-actions' class='es-tools-actions d-flex align-items-center w-100'></div></div>" + render("document-tools") + "<div id='es-id-workspace-pdf'><div id='es-id-pdf' class='position-relative'></div></div>" + render("annotation-form")
                 + render("annotation-editor")
                 + "</div></div></div></main><aside id='es-id-sign-buttons' class='position-absolute end-0 top-0'>" + render("message-panel-toggle") + "</aside>" + render("actions-modal")
                 + "<script src='/vendor/bootstrap/dist/js/bootstrap.bundle.min.js'></script><script type='module' src='/test-bootstrap.js'></script></body></html>";

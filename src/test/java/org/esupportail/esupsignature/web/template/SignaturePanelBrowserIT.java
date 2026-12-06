@@ -388,7 +388,10 @@ class SignaturePanelBrowserIT {
         assertThat(label).hasCSS("clip-path", "none");
 
         page.setViewportSize(387, 844);
-        assertThat(label).hasCSS("clip-path", "inset(50%)");
+        assertThat(label).hasCSS("clip-path", "none");
+        page.setViewportSize(320, 844);
+        assertThat(label).hasCSS("clip-path", "none");
+        assertThat(label).isVisible();
         assertThat(submit).hasAccessibleName(Pattern.compile(".*Signer.*"));
         submit.evaluate("element => element.click()");
         assertThat(page.locator("#es-id-signature-panel-host .es-signature-panel-footer #es-id-signature-panel-submit")).isVisible();
@@ -811,13 +814,21 @@ class SignaturePanelBrowserIT {
         page.locator("#es-id-workspace").evaluate("element => element.style.maxWidth = '850px'");
         page.locator("#es-id-nav-tools").evaluate("element => element.classList.remove('es-tools-disabled')");
         Locator toggle = page.locator("#es-id-insert-tools-toggle");
-        toggle.click();
-        assertThat(toggle).hasAttribute("aria-expanded", "true");
-        assertThat(page.locator("#es-id-insert-tools-menu")).isVisible();
-        assertThat((Boolean) page.locator("#es-id-document-tools-overlay").evaluate("""
-                overlay => Number(getComputedStyle(overlay).zIndex)
-                    < Number(getComputedStyle(document.getElementById('es-id-nav-tools')).zIndex)
-                """)).isTrue();
+        for (int width : new int[]{1100, 540, 390, 320}) {
+            page.setViewportSize(width, 900);
+            toggle.click();
+            assertThat(toggle).hasAttribute("aria-expanded", "true");
+            assertThat(page.locator("#es-id-insert-tools-menu")).isVisible();
+            assertThat((Boolean) page.locator("#es-id-insert-tools-menu").evaluate("""
+                    menu => [...menu.querySelectorAll('.btn')].filter(button => button.getClientRects().length > 0)
+                        .every(button => {
+                            const bounds = button.getBoundingClientRect();
+                            return menu.contains(document.elementFromPoint(bounds.left + bounds.width / 2,
+                                bounds.top + bounds.height / 2));
+                        })
+                    """)).as("insertion menu remains clickable at " + width + " px").isTrue();
+            toggle.click();
+        }
     }
 
     @Test
@@ -1115,7 +1126,7 @@ class SignaturePanelBrowserIT {
             currentTab.setId(request.getId());
             show.setCurrentSignRequestTab(currentTab);
             show.setCurrentSignRequestTabIndex(0);
-            show.setSignRequestTabCount(1);
+            show.setSignRequestTabCount(2);
         }
         User user = new User();
         user.setUserType(UserType.ldap);

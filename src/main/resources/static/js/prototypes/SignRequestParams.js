@@ -271,9 +271,12 @@ export class SignRequestParams extends EventFactory {
             document.querySelector("#es-id-vector-thicker_" + this.id)?.addEventListener("click", () => this.setAnnotationStrokeWidth(this.getAnnotationStrokeWidth() + 0.5), {signal: this.abortController.signal});
         }
         if(self.light == null || !self.light) {
-            ["mousedown","click"].forEach(type => this.cross?.addEventListener(type, function(e) {
+            ["pointerdown","mousedown","click"].forEach(type => this.cross?.addEventListener(type, function(e) {
                 e.stopPropagation();
-                if (self.textareaPart != null && e.type === "mousedown") {
+                if (e.type === "mousedown") {
+                    return;
+                }
+                if (self.textareaPart != null && e.type === "pointerdown") {
                     self.#textSelectedOnPointerDown = !self.locked;
                     self.#textDragged = false;
                 }
@@ -694,7 +697,7 @@ export class SignRequestParams extends EventFactory {
         const spotTools = cloneTemplate('es-id-spot-tools-template');
         spotTools.firstElementChild.id = 'es-id-spot-tools_' + this.id;
         this.cross.prepend(spotTools);
-        ["mousedown","click"].forEach(type => document.querySelector("#es-id-spot-tools_" + this.id)?.addEventListener(type, function(e) {
+        ["pointerdown","mousedown","click"].forEach(type => document.querySelector("#es-id-spot-tools_" + this.id)?.addEventListener(type, function(e) {
             e.stopPropagation();
         }, {signal: this.abortController.signal}));
         this.tools.remove();

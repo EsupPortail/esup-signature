@@ -136,9 +136,9 @@ class AccessibilityDisplayIT {
         context.setVariable("activeMenu", "signbooks");
         String inactiveLink = engine.process("fragments/layout/nav", Set.of("#es-id-link-home"), context)
                 .replace("es-id-link-home", "es-test-inactive-link");
-        String navbar = "<header id=es-id-header class=fixed-top><nav id=es-id-navbar>"
-                + "<div id=es-id-navbar-toggle class='collapse show'><ul id=es-id-navbar-buttons class=navbar-nav><li class=nav-item>"
-                + activeLink + "</li><li class=nav-item>" + inactiveLink + "</li></ul></div></nav></header>";
+        String navbar = "<header id=es-id-header class=fixed-top><nav id=es-id-navbar class='navbar navbar-expand-lg'>"
+                + "<div id=es-id-navbar-toggle class='offcanvas offcanvas-top show' tabindex=-1><div id=es-id-navbar-offcanvas-body class=offcanvas-body><ul id=es-id-navbar-buttons class=navbar-nav><li class=nav-item>"
+                + activeLink + "</li><li class=nav-item>" + inactiveLink + "</li></ul></div></div></nav></header>";
         try (BrowserContext browserContext = browser.newContext()) {
             Page page = browserContext.newPage();
             page.setViewportSize(width, 900);
@@ -146,15 +146,11 @@ class AccessibilityDisplayIT {
             page.navigate("http://accessibility.test/");
             Locator navigation = page.locator("#es-id-navbar-toggle");
             Locator header = page.locator("#es-id-header");
+            assertThat(header.evaluate("element => getComputedStyle(element, '::before').content")).isEqualTo("none");
             if (width == 320) {
-                assertThat(navigation).hasCSS("border-top-width", "1px");
-                assertThat(header.evaluate("element => getComputedStyle(element, '::before').position")).isEqualTo("fixed");
-                navigation.evaluate("element => element.classList.remove('show')");
-                assertThat(header.evaluate("element => getComputedStyle(element, '::before').content")).isEqualTo("none");
-                navigation.evaluate("element => element.classList.add('show')");
+                assertThat(navigation).hasCSS("position", "fixed");
             } else {
-                assertThat(navigation).hasCSS("border-top-width", "0px");
-                assertThat(header.evaluate("element => getComputedStyle(element, '::before').content")).isEqualTo("none");
+                assertThat(navigation).hasCSS("position", "static");
             }
             Locator active = page.locator("#es-id-link-home");
             Locator inactive = page.locator("#es-test-inactive-link");

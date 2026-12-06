@@ -2378,6 +2378,60 @@ button.close {
     flex-wrap: wrap;
 }
 
+@media (max-width: 991.98px) {
+    #es-id-header:has(#es-id-navbar-toggle.show, #es-id-navbar-toggle.showing, #es-id-navbar-toggle.hiding) {
+        z-index: 1045 !important;
+    }
+
+    #es-id-navbar-toggle {
+        --bs-offcanvas-height: auto;
+        bottom: auto;
+        max-height: 100dvh;
+        background-color: var(--es-navbar-bg, var(--bs-body-bg));
+    }
+
+    #es-id-navbar-offcanvas-body {
+        flex: 0 1 auto;
+        padding: 0.5rem;
+    }
+
+    #es-id-user-buttons {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        gap: 0.5rem;
+        padding-inline: 0.5rem;
+    }
+
+    #es-id-user-buttons > li:has(#es-id-user-toggle) {
+        display: contents !important;
+    }
+
+    #es-id-user-toggle {
+        grid-column: 1 / -1;
+        grid-row: 1;
+        justify-self: start;
+        gap: 0.5rem;
+        padding-inline: 0.75rem !important;
+        padding-left: 0 !important;
+    }
+
+    #es-id-user-toggle > .user-toggle {
+        margin-left: 0 !important;
+    }
+
+    #es-id-user-buttons > li:has(#es-id-display-controls) {
+        grid-column: 1;
+        grid-row: 2;
+        justify-content: flex-end !important;
+    }
+
+    #es-id-user-buttons > li > .es-confirm-submit {
+        grid-column: 2;
+        grid-row: 2;
+    }
+}
+
 @media (max-width: 575.98px) {
     .es-nexu-process__view {
         padding: 1.5rem 1rem;
@@ -2398,7 +2452,7 @@ button.close {
     display: none;
 }
 
-.es-resize-locked > .es-placement-transformer {
+.es-resize-locked:not(.es-cross) > .es-placement-transformer {
     filter: grayscale(1);
 }
 
@@ -3562,13 +3616,6 @@ body.es-signrequest-page #es-id-nav-tools #es-id-sign-action-buttons > #es-id-si
 @media (max-width: 575.98px) {
     body.es-signrequest-page #es-id-nav-tools #es-id-signature-panel-submit {
         padding-inline: 1rem !important;
-    }
-}
-
-@media (width < 388px) {
-    #es-id-sign-action-buttons .es-signature-submit-label {
-        position: absolute;
-        clip-path: inset(50%);
     }
 }
 

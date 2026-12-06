@@ -7,21 +7,34 @@
 <!--/*@thymesVar id="keystoreFileName" type="java.lang.String"*/-->
 <header id="es-id-header" th:fragment="nav" class="fixed-top" th:with="isUserOnSu = ${userEppn != authUserEppn}, currentPage=${ {true: 'page', false: null}}, currentSection=${ {true: 'true', false: null}}">
 <form id="es-default-sign-image-form" method="post" th:action="@{/user/users}" class="d-none"></form>
-    <nav id="es-id-navbar" th:data-bs-theme="${navbarDark} ? 'dark' : 'light'" class="nav nav-pills navbar navbar-expand-sm border-bottom" th:classappend="|${(isUserOnSu && user.name != null) ? 'es-bg-striped' : ''} ${#authorization.expression('hasAuthority(''ROLE_PREVIOUS_ADMINISTRATOR'')') ? 'bg-danger' : ''}">
-        <a id="es-id-link-home-mobile" th:classappend="${ {true: 'es-navbar-active', false: null}[activeMenu == 'home']}"
-            th:aria-current="${currentPage[activeMenu == 'home']}" tabindex="0" type="button" th:if="${#authorization.expression('hasRole(''ROLE_USER'')')}"
-            th:aria-label="#{nav.home}" href="/user" class="btn text-nowrap es-btn-transparent text-left d-flex d-sm-none align-items-center">
-            <i class="fi fi-rr-home" ></i></a>
+    <nav id="es-id-navbar" th:data-bs-theme="${navbarDark} ? 'dark' : 'light'" class="nav nav-pills navbar navbar-expand-lg border-bottom" th:classappend="|${(isUserOnSu && user.name != null) ? 'es-bg-striped' : ''} ${#authorization.expression('hasAuthority(''ROLE_PREVIOUS_ADMINISTRATOR'')') ? 'bg-danger' : ''}">
+        <button id="es-id-navbar-circuit-toggle" type="button"
+                th:if="${showSignRequest != null && (user.userType.name() != 'external' || !showSignRequest.workflow.disableSidebarForExternal)}"
+                class="btn btn-light d-inline-flex d-sm-none align-items-center ms-2" data-bs-toggle="offcanvas" data-bs-target="#es-id-sidebar"
+                aria-controls="es-id-sidebar" th:title="#{signRequestSidebar.showCircuit}" th:aria-label="#{signRequestSidebar.showCircuit}">
+            <i class="fi fi-rr-sidebar" aria-hidden="true"></i>
+        </button>
         <a th:if="${#authorization.expression('hasRole(''ROLE_USER'')')}" href="/" class="navbar-brand d-flex flex-row justify-content-start ms-2 pe-2" aria-label="Esup-Signature">
             <img id="logo" alt="Logo Esup-Signature" th:src="${navbarDark} ? @{/images/logo.svg} : @{/images/logo-alt.png}"/>
         </a>
         <img id="logo" th:if="${user.userType.name() == 'external'}" alt="Logo Esup-Signature" th:src="${navbarDark} ? @{/images/logo.svg} : @{/images/logo-alt.png}"/>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#es-id-navbar-toggle" aria-controls="es-id-navbar-toggle" aria-expanded="false" th:aria-label="#{nav.openMenu}">
+        <button class="navbar-toggler" type="button" data-bs-toggle="offcanvas" data-bs-target="#es-id-navbar-toggle" aria-controls="es-id-navbar-toggle" th:aria-label="#{nav.openMenu}">
             <span class="navbar-toggler-icon"></span>
         </button>
-        <div id="es-id-navbar-toggle" class="collapse navbar-collapse justify-content-between">
+        <div id="es-id-navbar-toggle" class="offcanvas offcanvas-top" tabindex="-1" th:aria-label="#{nav.openMenu}">
+            <div id="es-id-navbar-offcanvas-header" class="offcanvas-header justify-content-end pb-0">
+                <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#es-id-navbar-toggle" th:aria-label="#{common.action.close}"></button>
+            </div>
+            <div id="es-id-navbar-offcanvas-body" class="offcanvas-body justify-content-between">
             <ul id="es-id-navbar-buttons" class="navbar-nav gap-1" th:if="${#authorization.expression('isAuthenticated()')}">
-                <li class="nav-item d-none d-sm-block" th:if="${#authorization.expression('hasRole(''ROLE_USER'')')}">
+                <li class="nav-item d-lg-none">
+                    <a id="es-id-link-home-mobile" th:classappend="${ {true: 'es-navbar-active', false: null}[activeMenu == 'home']}"
+                        th:aria-current="${currentPage[activeMenu == 'home']}" tabindex="0" type="button" th:if="${#authorization.expression('hasRole(''ROLE_USER'')')}"
+                        th:aria-label="#{nav.home}" href="/user" class="btn text-nowrap es-btn-transparent text-left d-flex d-lg-none align-items-center gap-2">
+                        <i class="fi fi-rr-home" ></i>
+                        <span class="es-nav-item-label" th:text="#{nav.home}"></span></a>
+                </li>
+                <li class="nav-item d-none d-lg-block" th:if="${#authorization.expression('hasRole(''ROLE_USER'')')}">
                     <a id="es-id-link-home" tabindex="0" th:classappend="${ {true: 'es-navbar-active', false: null}[activeMenu == 'home']}"
                         th:aria-current="${currentPage[activeMenu == 'home']}" type="button"
                         th:aria-label="#{nav.home}" href="/user" class="btn text-nowrap es-btn-transparent text-left d-flex align-items-center gap-2">
@@ -101,7 +114,7 @@
                 </li>
                 <li class="nav-item d-flex align-items-center gap-1"
                     th:with="otpLogout=${#authorization.expression('hasRole(''ROLE_OTP'')')}">
-                    <a id="es-id-user-toggle" class="btn text-nowrap es-btn-transparent user-toggle d-inline-flex align-items-center me-1 p-1 px-3"
+                    <a id="es-id-user-toggle" class="btn text-nowrap es-btn-transparent user-toggle d-inline-flex flex-row-reverse flex-lg-row align-items-center me-1 p-1 px-3"
                        th:classappend="${ {true: 'es-navbar-active', false: null}[activeMenu == 'user']}"
                        th:aria-current="${currentSection[activeMenu == 'user']}"
                        type="button" href="#es-id-user-infos"
@@ -148,8 +161,6 @@
                     </a>
                 </li>
             </ul>
-        </div>
-    </nav>
     <div id="es-id-user-infos" th:if="${user.name != null && !#authorization.expression('hasRole(''ROLE_OTP'')')}" class="alert alert-light position-absolute user-infos es-drop-shadows collapse text-start p-2 p-sm-3 mb-0">
         <div id="es-id-user-infos-identity" class="d-flex align-items-center gap-3 mb-3">
             <div id="es-id-navbar-user-avatar2" class="rounded-circle text-dark d-flex align-items-center justify-content-center fw-semibold"
@@ -221,6 +232,9 @@
             </form>
         </div>
     </div>
+            </div>
+        </div>
+    </nav>
     <script type="module" th:src="'/js/modules/bootstrap/NavBootstrap.js?version=' + ${versionApp}"></script>
 </header>
 </html>

@@ -11,6 +11,8 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.core.io.ClassPathResource;
 
 import java.net.URI;
@@ -70,6 +72,58 @@ class SignaturePlacementInteropBrowserIT {
         page.evaluate("params.deletePlacement(); params.destroy()");
         assertThat(page.locator("#es-id-cross_native, .cross-ghost_native, #es-id-pdf .es-placement-transformer")).hasCount(0);
         assertEquals(true, page.evaluate("params.abortController.signal.aborted"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"signature", "visa", "text", "rectangle", "ellipse", "arrow", "line", "spot"})
+    void touchSelectsLockedPlacementsAndShowsTheirResizeHandles(String mode) throws Exception {
+        open(true, mode);
+        page.evaluate("params.lock()");
+        assertEquals(true, page.evaluate("params.locked"));
+        assertThat(page.locator("#es-id-cross_native > .es-placement-resizable-handle:visible")).hasCount(0);
+        assertEquals(true, page.evaluate("""
+                () => {
+                    const element = params.cross;
+                    const stage = Konva.stages.find(stage => stage.container().parentElement === element);
+                    const transformer = stage.findOne('Transformer');
+                    return transformer.borderStroke() === '#0d6efd' && transformer.borderStrokeWidth() === 3
+                        && transformer.opacity() === 0.5
+                        && getComputedStyle(stage.container()).filter === 'none';
+                }
+                """));
+        BoundingBox cross = page.locator("#es-id-cross_native").boundingBox();
+        page.touchscreen().tap(cross.x + cross.width / 2, cross.y + cross.height / 2);
+        assertEquals(false, page.evaluate("params.locked"));
+        assertTrue(page.locator("#es-id-cross_native > .es-placement-resizable-handle:visible").count() >= 2);
+        assertEquals(true, page.evaluate("""
+                () => {
+                    const stage = Konva.stages.find(stage => stage.container().parentElement === params.cross);
+                    const transformer = stage.findOne('Transformer');
+                    return transformer.resizeEnabled() && transformer.opacity() === 1
+                        && transformer.findOne('.middle-right').isVisible();
+                }
+                """));
+        if (!mode.equals("spot")) {
+            assertThat(page.locator("#es-id-cross-tools_native")).isVisible();
+        }
+        page.evaluate("params.lock()");
+        assertThat(page.locator("#es-id-cross_native > .es-placement-resizable-handle:visible")).hasCount(0);
+    }
+
+    @Test
+    void mouseSelectionDoesNotReachTheWorkspaceLockHandler() throws Exception {
+        open();
+        page.evaluate("""
+                params.lock();
+                document.body.addEventListener('mousedown', () => params.lock());
+                """);
+        BoundingBox cross = page.locator("#es-id-cross_native").boundingBox();
+        page.mouse().move(cross.x + cross.width / 2, cross.y + cross.height / 2);
+        page.mouse().down();
+        assertEquals(false, page.evaluate("params.locked"));
+        assertThat(page.locator("#es-id-cross_native > .es-placement-resizable-handle:visible")).hasCount(8);
+        page.mouse().up();
+        assertEquals(false, page.evaluate("params.locked"));
     }
 
     @Test
@@ -406,7 +460,15 @@ class SignaturePlacementInteropBrowserIT {
     }
 
     private void open() throws Exception {
-        page = browser.newPage();
+        open(false, "signature");
+    }
+
+    private void open(boolean touch, String mode) throws Exception {
+        Browser.NewContextOptions contextOptions = new Browser.NewContextOptions();
+        if (touch) {
+            contextOptions.setHasTouch(true).setViewportSize(390, 844);
+        }
+        page = browser.newContext(contextOptions).newPage();
         page.onPageError(errors::add);
         String tools = Jsoup.parse(new ClassPathResource("templates/user/signrequests/includes/workspace.html")
                 .getContentAsString(StandardCharsets.UTF_8)).getElementById("es-id-cross-tools_x").outerHtml();
@@ -445,16 +507,25 @@ class SignaturePlacementInteropBrowserIT {
         page.addStyleTag(new Page.AddStyleTagOptions().setContent(new ClassPathResource("static/css/style.css")
                 .getContentAsString(StandardCharsets.UTF_8)));
         page.evaluate("""
-                async () => {
+                async mode => {
                     const {SignRequestParams} = await import('/js/prototypes/SignRequestParams.js?version=2.0.0-SNAPSHOT');
                     const image = document.createElement('canvas');
                     image.width = 200;
                     image.height = 100;
+                    let images = [image.toDataURL().split(',')[1]];
+                    if (mode === 'spot') {
+                        images = 999999;
+                    }
                     window.params = new SignRequestParams(false, {xPos: 50, yPos: 60, signScale: 0.5,
-                        addExtra: false, addImage: true}, 'native', 1, 1, 'Alice', 'Alice', false, true,
-                        false, false, null, false, [image.toDataURL().split(',')[1]], 0, {}, 'signature', {}, 10, null);
-                    await params.changeSignImage(0);
+                        addExtra: false, addImage: true}, 'native', 1, 1, 'Alice', 'Alice', false, mode === 'signature',
+                        mode === 'visa', false, null, false, images, 0, {}, 'signature', {}, 10, null);
+                    const annotations = {rectangle: -1, ellipse: -2, arrow: -3, line: -4};
+                    if (mode === 'text') {
+                        params.turnToText();
+                    } else if (mode !== 'spot') {
+                        await params.changeSignImage(annotations[mode] ?? 0);
+                    }
                 }
-                """);
+                """, mode);
     }
 }

@@ -25,6 +25,7 @@
     "driver.js": "1.14.0",
     "echarts": "6.1.0",
     "filepond": "5.0.4",
+    "hammerjs": "2.0.10",
     "htmx.org": "4.0.2",
     "intl-tel-input": "29.5.12",
     "konva": "10.12.0",

@@ -119,6 +119,10 @@
         layer.add(shape);
         const directions = (options.handles ?? 'e, s, se').split(',').map(direction => direction.trim());
         const stroke = getComputedStyle(element).getPropertyValue('--bs-primary').trim() || '#0d6efd';
+        let borderStrokeWidth = 2;
+        if (element.classList.contains('es-cross')) {
+            borderStrokeWidth = 3;
+        }
         let framePadding = 1;
         if (element.classList.contains('es-cross-text')) {
             framePadding = 3;
@@ -126,7 +130,7 @@
         const transformer = new Konva.Transformer({nodes: [shape], rotateEnabled: false,
             padding: framePadding,
             borderStroke: stroke,
-            borderStrokeWidth: 2,
+            borderStrokeWidth,
             anchorStroke: stroke,
             borderDash: [4, 4],
             anchorCornerRadius: 5,
@@ -145,10 +149,15 @@
         function refresh() {
             const locked = options.disabled === true || element.classList.contains('es-resize-locked');
             let borderStroke = stroke;
-            if (locked) {
+            if (locked && (options.disabled === true || !element.classList.contains('es-cross'))) {
                 borderStroke = getComputedStyle(element).getPropertyValue('--color-adb5bd').trim() || '#adb5bd';
             }
             transformer.borderStroke(borderStroke);
+            if (locked && element.classList.contains('es-cross') && options.disabled !== true) {
+                transformer.opacity(0.5);
+            } else {
+                transformer.opacity(1);
+            }
             transformer.resizeEnabled(!locked);
             const width = outerSize(element, 'width');
             const height = outerSize(element, 'height');

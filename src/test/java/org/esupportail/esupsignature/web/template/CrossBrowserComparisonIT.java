@@ -444,11 +444,15 @@ class CrossBrowserComparisonIT {
             assertThat(logout).isVisible();
             assertThat((Boolean) page.evaluate("""
                     () => {
-                        const profile = document.getElementById('es-id-user-toggle').getBoundingClientRect();
+                        let reference = document.getElementById('es-id-user-toggle');
+                        if (window.innerWidth < 992) {
+                            reference = document.getElementById('es-id-display-controls');
+                        }
+                        const bounds = reference.getBoundingClientRect();
                         const logoutButton = document.getElementById('link-disconnect2').getBoundingClientRect();
-                        return profile.right <= logoutButton.left;
+                        return bounds.right <= logoutButton.left;
                     }
-                    """)).as("La déconnexion mobile est à droite du profil").isTrue();
+                    """)).as("La déconnexion est à droite du groupe de commandes").isTrue();
         } else {
             assertThat(logout).isHidden();
         }

@@ -573,12 +573,11 @@ public class PlaywrightBrowserIT {
         page.locator("#es-id-search-close").click();
         page.setViewportSize(390, 844);
         try {
-            page.locator("#es-id-navbar [data-bs-target='#es-id-navbar-toggle']").focus();
+            page.locator("#es-id-navbar [data-bs-toggle='offcanvas'][data-bs-target='#es-id-navbar-toggle']").focus();
             page.keyboard().press("Enter");
             audit.scan(page, "home-mobile-menu", "#es-id-navbar-toggle.show");
-            page.locator("#es-id-navbar [data-bs-target='#es-id-navbar-toggle']").focus();
-            page.keyboard().press("Enter");
-            page.waitForFunction("() => !document.getElementById('es-id-navbar-toggle').classList.contains('show') && !document.getElementById('es-id-navbar-toggle').classList.contains('collapsing')");
+            page.locator("#es-id-navbar-toggle [data-bs-dismiss='offcanvas']").click();
+            page.waitForFunction("() => !document.getElementById('es-id-navbar-toggle').classList.contains('show') && !document.getElementById('es-id-navbar-toggle').classList.contains('hiding')");
         } finally {
             page.setViewportSize(BROWSER_WIDTH, BROWSER_HEIGHT);
         }
@@ -888,7 +887,7 @@ public class PlaywrightBrowserIT {
         loginAs(page, PRIMARY_USERNAME, DEFAULT_TEST_PASSWORD, PRIMARY_DISPLAY_NAME);
         page.setViewportSize(390, BROWSER_HEIGHT);
         try {
-            Locator navbarToggle = page.locator("#es-id-navbar [data-bs-target='#es-id-navbar-toggle']");
+            Locator navbarToggle = page.locator("#es-id-navbar [data-bs-toggle='offcanvas'][data-bs-target='#es-id-navbar-toggle']");
             navbarToggle.click();
             page.waitForFunction("() => document.getElementById('es-id-navbar-toggle').classList.contains('show') && !document.getElementById('es-id-navbar-toggle').classList.contains('collapsing')");
             assertEquals("true", navbarToggle.getAttribute("aria-expanded"));

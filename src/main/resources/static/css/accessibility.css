@@ -354,6 +354,12 @@
     visibility: visible;
 }
 
+@media (max-width: 360px) {
+    #es-header-site-map-link {
+        display: none !important;
+    }
+}
+
 /* Outline the pages without changing PDF or signature placement coordinates. */
 :root[data-es-high-contrast] #es-id-pdf .page {
     outline: 2px solid #111;

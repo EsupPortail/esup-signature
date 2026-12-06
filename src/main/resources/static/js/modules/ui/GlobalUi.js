@@ -8,6 +8,8 @@ import {initSelectTags, initTagColorPicker} from "../utils/SelectTags.js?version
 import {initSignLevelSelect} from "./SignLevelUi.js?version=@version@";
 import {initRgaaPages} from "./RgaaUi.js?version=@version@";
 
+import {initMobileNavigation} from "./MobileNavigation.js?version=@version@";
+
 export class GlobalUi {
 
     static modalFocusableSelector = 'button:not([disabled]), [href], input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]):not([disabled])';
@@ -40,6 +42,7 @@ export class GlobalUi {
         this.sessionTimeoutTriggered = false;
         this.sessionTimeoutStorageListener = null;
         this.initListeners();
+        initMobileNavigation();
         this.initSideBar();
         this.initSignButtons();
         this.checkCurrentPage();
