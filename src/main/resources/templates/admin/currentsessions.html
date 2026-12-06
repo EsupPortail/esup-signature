@@ -19,15 +19,36 @@
                 <div id="es-sessions-content" class="es-table-list-content p-0 m-2">
                     <div id="es-id-alert-active-sessions" class="d-flex flex-wrap align-items-center justify-content-between gap-2 border rounded bg-body p-2 mb-2">
                         <div id="es-sessions-summary" class="d-flex flex-wrap gap-2 small fw-semibold text-body-secondary">
-                            <span th:text="#{admin.sessions.openCount(${httpSessions.size()})}"></span>
+                            <span th:text="#{admin.sessions.openCount(${totalCount})}"></span>
+                            <span th:text="#{admin.sessions.identifiedCount(${identifiedCount})}"></span>
+                            <span th:text="#{admin.sessions.anonymousCount(${anonymousCount})}"></span>
+                            <span th:text="#{admin.sessions.userCount(${userCount})}"></span>
+                            <span th:text="#{admin.sessions.singleAccessCount(${singleAccessCount})}"></span>
                             <span class="badge bg-success-subtle text-success-emphasis rounded-pill" th:text="#{admin.sessions.activeCount(${httpSessionsAlive.size()})}"></span>
                         </div>
-                        <button id="es-id-toggle-anonymous" type="button" class="btn btn-sm btn-outline-secondary"
-                                aria-controls="es-sessions-table-body" aria-pressed="false">
-                            <i class="fi fi-rr-eye-crossed" aria-hidden="true"></i>
-                            <span th:text="#{admin.sessions.showAnonymous}"></span>
-                        </button>
                     </div>
+                    <form id="es-sessions-filters" method="get" th:action="@{/admin/currentsessions}" class="d-flex flex-wrap align-items-end gap-2 mb-2">
+                        <div id="es-sessions-type-field">
+                            <label for="es-sessions-type" class="form-label" th:text="#{admin.sessions.type}"></label>
+                            <select id="es-sessions-type" name="type" class="form-select form-select-sm">
+                                <option value="all" th:selected="${type == 'all'}" th:text="#{admin.sessions.all}"></option>
+                                <option value="identified" th:selected="${type == 'identified'}" th:text="#{admin.sessions.identified}"></option>
+                                <option value="anonymous" th:selected="${type == 'anonymous'}" th:text="#{admin.sessions.anonymous}"></option>
+                            </select>
+                        </div>
+                        <div id="es-sessions-activity-field">
+                            <label for="es-sessions-activity" class="form-label" th:text="#{admin.sessions.activity}"></label>
+                            <select id="es-sessions-activity" name="activity" class="form-select form-select-sm">
+                                <option value="all" th:selected="${activity == 'all'}" th:text="#{admin.sessions.all}"></option>
+                                <option value="recent" th:selected="${activity == 'recent'}" th:text="#{admin.sessions.recent}"></option>
+                                <option value="idle" th:selected="${activity == 'idle'}" th:text="#{admin.sessions.inactive}"></option>
+                                <option value="single" th:selected="${activity == 'single'}" th:text="#{admin.sessions.singleAccess}"></option>
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-sm btn-primary" th:text="#{admin.sessions.apply}"></button>
+                    </form>
+                    <p class="small text-body-secondary" th:text="#{admin.sessions.snapshot(${#dates.format(snapshotDate, 'dd/MM/yyyy HH:mm:ss')}, ${httpSessions.size()})}"></p>
+                    <p class="small text-body-secondary" th:text="#{admin.sessions.explanation}"></p>
                     <div id="es-sessions-table-container" tabindex="0" role="region" th:aria-label="#{sidebar.admin.sessions}"
                          class="es-table-fix-head scrollbar-style rounded-3 es-admin-table-container">
                         <table class="table table-hover align-middle">
@@ -40,13 +61,13 @@
                                 <th scope="col" th:text="#{admin.sessions.origin}"></th>
                                 <th scope="col" th:text="#{admin.sessions.lastAccess}"></th>
                                 <th scope="col" th:text="#{admin.sessions.idle}"></th>
+                                <th scope="col" th:text="#{admin.sessions.expiresAt}"></th>
                                 <th scope="col" class="text-end text-nowrap ps-3" th:text="#{common.label.actions}"></th>
                             </tr>
                             </thead>
                             <tbody id="es-sessions-table-body">
                             <tr th:each="httpSession : ${httpSessions}"
-                                th:with="anonymous=${httpSession.userEppn == null}, live=${httpSessionsAlive.contains(httpSession)}"
-                                th:classappend="${anonymous and httpSession.originRequestUri != '/login/casentry' ? 'd-none es-hidden-anonymous-session' : ''}"
+                                th:with="anonymous=${#strings.isEmpty(httpSession.userEppn)}, live=${httpSessionsAlive.contains(httpSession)}"
                                 th:class="${live ? 'table-success' : (anonymous ? 'table-secondary' : '')}">
                                 <td class="text-break" th:text="${anonymous} ? #{admin.sessions.anonymous} : ${httpSession.userEppn}"></td>
                                 <td class="text-break font-monospace small" th:text="${httpSession.sessionId}"></td>
@@ -57,6 +78,10 @@
                                 <td class="text-nowrap">
                                     <span th:if="${httpSession.lastRequest != null}"
                                           th:text="#{admin.sessions.idleMinutes(${(#dates.createNow().time - httpSession.lastRequest.time) / 60000})}"></span>
+                                </td>
+                                <td class="text-nowrap">
+                                    <span th:if="${httpSession.expiresAt != null}" th:text="${#dates.format(httpSession.expiresAt, 'dd/MM/yyyy HH:mm:ss')}"></span>
+                                    <span th:if="${httpSession.expiresAt == null}" th:text="#{admin.sessions.noExpiry}"></span>
                                 </td>
                                 <td class="text-end text-nowrap ps-3">
                                     <form th:action="@{/admin/currentsessions}" th:method="'delete'"
@@ -69,6 +94,7 @@
                                     </form>
                                 </td>
                             </tr>
+                            <tr th:if="${httpSessions.isEmpty()}"><td colspan="9" th:text="#{admin.sessions.empty}"></td></tr>
                             </tbody>
                         </table>
                     </div>

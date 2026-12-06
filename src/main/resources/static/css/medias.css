@@ -1108,17 +1108,21 @@
     }
 }
 
+#es-small-screen {
+    display: none;
+}
+
 @media (max-width: 319px) {
-    body {
-        visibility: hidden;
+    body > :not(#es-small-screen) {
+        display: none !important;
     }
 
-    body::after {
-        position: absolute;
-        top: 0;
-        left: 0;
-        visibility: visible;
-        content: 'Résolution trop faible !!!';
+    #es-small-screen {
+        display: block;
+        position: fixed;
+        inset: 0;
+        overflow: auto;
+        background: var(--es-canvas, var(--bs-body-bg));
     }
 }
 

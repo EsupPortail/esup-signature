@@ -901,6 +901,44 @@ class PageLayoutBrowserIT {
     }
 
     @Test
+    void sessionFiltersSubmitTogetherWithoutJavascript() throws Exception {
+        ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
+        resolver.setPrefix("templates/");
+        resolver.setSuffix(".html");
+        SpringTemplateEngine engine = new SpringTemplateEngine();
+        engine.setTemplateResolver(resolver);
+        MockServletContext servlet = new MockServletContext();
+        MockHttpServletRequest request = new MockHttpServletRequest(servlet, "GET", "/admin/currentsessions");
+        WebContext context = new WebContext(JakartaServletWebApplication.buildApplication(servlet)
+                .buildExchange(request, new MockHttpServletResponse()), Locale.FRENCH);
+        org.esupportail.esupsignature.dto.page.admin.HttpSessionViewDto session =
+                new org.esupportail.esupsignature.dto.page.admin.HttpSessionViewDto();
+        session.setSessionId("anonymous-session");
+        session.setCreatedDate(new java.util.Date(0));
+        session.setLastRequest(new java.util.Date(0));
+        session.setExpiresAt(new java.util.Date(1800000));
+        context.setVariables(Map.ofEntries(
+                Map.entry("httpSessions", List.of(session)), Map.entry("httpSessionsAlive", List.of()),
+                Map.entry("totalCount", 1), Map.entry("identifiedCount", 0), Map.entry("anonymousCount", 1),
+                Map.entry("userCount", 0), Map.entry("singleAccessCount", 1),
+                Map.entry("snapshotDate", new java.util.Date()), Map.entry("type", "all"), Map.entry("activity", "all")));
+        String html = engine.process("admin/currentsessions", java.util.Set.of("[layout:fragment='content-panel']"), context);
+        try (Page page = browser.newPage()) {
+            page.route("http://layout.test/**", route -> route.fulfill(
+                    new Route.FulfillOptions().setContentType("text/html").setBody(html)));
+            page.navigate("http://layout.test/");
+            assertThat(page.locator("#es-sessions-table-body tr").count()).isEqualTo(1);
+            assertThat(page.locator("#es-sessions-table-body tr").getAttribute("class")).doesNotContain("d-none");
+            assertThat(page.locator("#es-sessions-table-body tr td").nth(7).textContent()).contains("1970");
+            page.locator("#es-sessions-type").selectOption("anonymous");
+            page.locator("#es-sessions-activity").selectOption("single");
+            page.locator("#es-sessions-filters button").click();
+            page.waitForURL("**/admin/currentsessions?type=anonymous&activity=single");
+            assertThat(page.url()).endsWith("/admin/currentsessions?type=anonymous&activity=single");
+        }
+    }
+
+    @Test
     void mouseWheelOverAnAdminTableScrollsItsParentPanel() throws Exception {
         Element tableContainer = Jsoup.parse(Files.readString(TEMPLATES.resolve("admin/currentsessions.html")))
                 .selectFirst("#es-sessions-table-container").clone();

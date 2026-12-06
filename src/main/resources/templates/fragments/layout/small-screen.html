@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<section th:fragment="notice" id="es-small-screen" class="p-3 text-center" aria-labelledby="es-small-screen-title">
+    <div id="es-small-screen-card" class="es-auth-card es-auth-feedback p-3">
+        <img id="es-small-screen-logo" class="img-fluid mb-4" th:src="@{/images/logo-alt.png}" th:alt="#{application.title}" width="200" />
+        <div id="es-small-screen-header" class="es-auth-card-header">
+            <h2 id="es-small-screen-title" class="h4" th:text="#{screen.tooSmall.title}"></h2>
+            <p class="es-auth-description" th:text="#{screen.tooSmall.description}"></p>
+        </div>
+        <div id="es-small-screen-help" class="es-auth-panel es-auth-panel--primary">
+            <p th:text="#{screen.tooSmall.help}"></p>
+        </div>
+    </div>
+</section>
+</body>
+</html>

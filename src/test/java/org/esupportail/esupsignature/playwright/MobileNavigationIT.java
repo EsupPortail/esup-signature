@@ -71,30 +71,75 @@ class MobileNavigationIT {
     }
 
     @Test
-    void directionalSwipesOpenPanelsWithoutHandlingKonvaOrDuplicatingListeners() {
+    void menuFollowsTheFingerAndReturnsBelowThresholdOrOnCancellation() {
         try (BrowserContext browserContext = browser.newContext()) {
             Page page = openPage(browserContext);
-            assertThat(page.evaluate("document.elementFromPoint(120, 25).id")).isEqualTo("es-id-navbar-circuit-toggle");
-            swipe(browserContext, page, 120, 25, 30, 25);
-            assertThat(page.locator("#es-id-sidebar")).hasClass(Pattern.compile(".*\\bshow\\b.*"));
+            page.locator("#es-test-menu-toggle").click();
+            assertThat(page.locator("#es-id-navbar-toggle")).isFocused();
+            CDPSession session = browserContext.newCDPSession(page);
+            try {
+                touch(session, "touchStart", 220, 600);
+                touch(session, "touchMove", 220, 580);
+                assertThat(page.locator("#es-id-navbar-toggle").boundingBox().y).isCloseTo(-20, org.assertj.core.data.Offset.offset(1.0));
+                touch(session, "touchEnd", 0, 0);
+                page.waitForFunction("!document.querySelector('.es-mobile-panel-settling')");
+                assertThat(page.locator("#es-id-navbar-toggle").boundingBox().y).isCloseTo(0, org.assertj.core.data.Offset.offset(1.0));
+                assertThat(page.locator("#es-id-navbar-toggle")).hasCSS("translate", "none");
+                touch(session, "touchStart", 220, 600);
+                touch(session, "touchMove", 220, 550);
+                touch(session, "touchCancel", 0, 0);
+                page.waitForFunction("!document.querySelector('.es-mobile-panel-settling')");
+                assertThat(page.locator("#es-id-navbar-toggle").boundingBox().y).isCloseTo(0, org.assertj.core.data.Offset.offset(1.0));
+            } finally {
+                session.detach();
+            }
             page.keyboard().press("Escape");
+            assertClosed(page);
+        }
+    }
+
+    @Test
+    void edgeDragsFollowTheFingerWithoutHandlingKonvaOrDuplicatingListeners() {
+        try (BrowserContext browserContext = browser.newContext()) {
+            Page page = openPage(browserContext);
+            swipe(browserContext, page, 10, 600, 30, 600);
             page.waitForFunction("!document.querySelector('.offcanvas-backdrop')");
-            swipe(browserContext, page, 250, 25, 350, 25);
+            assertThat(page.locator("#es-id-sidebar.show")).hasCount(0);
+            swipe(browserContext, page, 10, 600, 10, 450);
+            assertThat(page.locator("#es-id-sidebar.show")).hasCount(0);
+            CDPSession session = browserContext.newCDPSession(page);
+            try {
+                touch(session, "touchStart", 10, 600);
+                touch(session, "touchMove", 110, 600);
+                assertThat(page.locator("#es-id-sidebar").boundingBox().x).isCloseTo(-290, org.assertj.core.data.Offset.offset(1.0));
+                touch(session, "touchMove", 230, 600);
+                touch(session, "touchEnd", 0, 0);
+            } finally {
+                session.detach();
+            }
+            page.waitForFunction("!document.querySelector('.es-mobile-panel-settling')");
+            assertThat(page.locator("#es-id-sidebar").boundingBox().x).isCloseTo(0, org.assertj.core.data.Offset.offset(1.0));
+            swipe(browserContext, page, 250, 600, 40, 600);
+            page.waitForFunction("!document.querySelector('.offcanvas-backdrop')");
+            assertThat(page.locator("#es-id-navbar-circuit-toggle")).isFocused();
+            swipe(browserContext, page, 380, 600, 160, 600);
+            page.waitForFunction("!document.querySelector('.es-mobile-panel-settling')");
             assertThat(page.locator("#es-id-sign-buttons")).hasClass(Pattern.compile(".*\\bshow\\b.*"));
             page.keyboard().press("Escape");
             page.waitForFunction("!document.querySelector('.offcanvas-backdrop')");
-            swipe(browserContext, page, 120, 25, 200, 25);
-            assertThat(page.locator("#es-id-sidebar.show, #es-id-sign-buttons.show")).hasCount(0);
+            swipe(browserContext, page, 120, 600, 200, 600);
+            swipe(browserContext, page, 10, 180, 110, 180);
             swipe(browserContext, page, 50, 180, 160, 180);
             assertThat(page.locator("#es-id-sidebar.show, #es-id-sign-buttons.show")).hasCount(0);
             assertThat(((Number) page.evaluate("window.esTestKonvaTouches")).intValue()).isGreaterThan(0);
             assertThat(((Number) page.evaluate("window.esTestRect.x()")).doubleValue()).isGreaterThan(20);
             page.setViewportSize(576, 844);
-            assertThat(page.locator("#es-id-navbar-circuit-toggle")).isHidden();
-            page.waitForFunction("document.getElementById('es-id-navbar-circuit-toggle').style.touchAction === ''");
+            swipe(browserContext, page, 10, 600, 230, 600);
+            assertThat(page.locator("#es-id-sidebar.show")).hasCount(0);
             page.setViewportSize(390, 844);
             page.evaluate("document.dispatchEvent(new Event('htmx:afterSwap')); document.dispatchEvent(new Event('htmx:afterSwap'))");
-            swipe(browserContext, page, 120, 25, 30, 25);
+            swipe(browserContext, page, 10, 600, 230, 600);
+            page.waitForFunction("!document.querySelector('.es-mobile-panel-settling')");
             assertThat(page.locator("#es-id-sidebar")).hasClass(Pattern.compile(".*\\bshow\\b.*"));
             assertThat(page.locator(".offcanvas-backdrop")).hasCount(1);
         }
@@ -117,12 +162,22 @@ class MobileNavigationIT {
     private static void swipe(BrowserContext browserContext, Page page, int startX, int startY, int endX, int endY) {
         CDPSession session = browserContext.newCDPSession(page);
         try {
-            session.send("Input.dispatchTouchEvent", new Gson().toJsonTree(Map.of("type", "touchStart", "touchPoints", List.of(Map.of("x", startX, "y", startY)))).getAsJsonObject());
-            session.send("Input.dispatchTouchEvent", new Gson().toJsonTree(Map.of("type", "touchMove", "touchPoints", List.of(Map.of("x", endX, "y", endY)))).getAsJsonObject());
-            session.send("Input.dispatchTouchEvent", new Gson().toJsonTree(Map.of("type", "touchEnd", "touchPoints", List.of())).getAsJsonObject());
+            touch(session, "touchStart", startX, startY);
+            for (int step = 1; step <= 6; step++) {
+                touch(session, "touchMove", startX + (endX - startX) * step / 6, startY + (endY - startY) * step / 6);
+            }
+            touch(session, "touchEnd", 0, 0);
         } finally {
             session.detach();
         }
+    }
+
+    private static void touch(CDPSession session, String type, int x, int y) {
+        List<Map<String, Integer>> points = List.of();
+        if (type.equals("touchStart") || type.equals("touchMove")) {
+            points = List.of(Map.of("x", x, "y", y));
+        }
+        session.send("Input.dispatchTouchEvent", new Gson().toJsonTree(Map.of("type", type, "touchPoints", points)).getAsJsonObject());
     }
 
     private static void serve(Route route) {
@@ -146,7 +201,6 @@ class MobileNavigationIT {
                     <div id="es-id-sign-buttons" class="offcanvas-sm offcanvas-end" tabindex="-1" aria-label="Actions"></div>
                     <div id="es-test-konva" style="margin-top:150px;touch-action:none"></div>
                     <script src="/vendor/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-                    <script src="/vendor/hammerjs/hammer.min.js"></script>
                     <script src="/vendor/konva/konva.min.js"></script>
                     <script type="module">
                     import {initMobileNavigation} from '/js/modules/ui/MobileNavigation.js';

@@ -585,6 +585,41 @@ class PlacementInteractionsBrowserIT {
                 """, rgba));
     }
 
+    @Test
+    void hiddenAutoSizedSignatureKeepsFiniteCanvasDimensionsAndRecoversWhenShown() throws Exception {
+        try (Playwright playwright = Playwright.create();
+             Browser browser = playwright.chromium().launch();
+             Page page = browser.newPage()) {
+            List<String> errors = new ArrayList<>();
+            page.onConsoleMessage(message -> {
+                if ("error".equals(message.type())) {
+                    errors.add(message.text());
+                }
+            });
+            page.setContent("""
+                    <div id="es-test-parent" style="display:none;transform:scale(0.5);transform-origin:top left">
+                        <div id="es-test-item" style="position:absolute;width:200px;padding:4px;border:1px solid">
+                            <div id="es-test-content" style="height:40px"></div>
+                        </div>
+                    </div>
+                    """);
+            loadInteractions(page);
+            assertEquals("auto", page.evaluate("getComputedStyle(document.getElementById('es-test-item')).height"));
+            page.evaluate("placementInteractions.resize(document.getElementById('es-test-item'), {handles: 'e, s, se'})");
+            assertTrue((Boolean) page.evaluate("Konva.stages.every(stage => Number.isFinite(stage.width()) && Number.isFinite(stage.height()))"));
+            page.evaluate("document.getElementById('es-test-parent').style.display = 'block'");
+            page.waitForFunction("""
+                    () => {
+                        const item = document.getElementById('es-test-item');
+                        const shape = Konva.stages[0].findOne('Rect');
+                        return shape.width() === item.offsetWidth && shape.height() === item.offsetHeight;
+                    }
+                    """);
+            assertEquals(40, ((Number) page.evaluate("Konva.stages[0].findOne('Rect').height() - 10")).doubleValue(), 0.01);
+            assertTrue(errors.isEmpty(), errors.toString());
+        }
+    }
+
     private void loadInteractions(Page page) throws Exception {
 
         for (String asset : List.of("static/vendor/konva/konva.min.js")) {

@@ -2378,6 +2378,20 @@ button.close {
     flex-wrap: wrap;
 }
 
+.es-mobile-panel-dragging {
+    transition: none !important;
+}
+
+.es-mobile-panel-settling {
+    transition: translate 180ms ease-out, opacity 180ms ease-out !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .es-mobile-panel-settling {
+        transition: none !important;
+    }
+}
+
 @media (max-width: 991.98px) {
     #es-id-header:has(#es-id-navbar-toggle.show, #es-id-navbar-toggle.showing, #es-id-navbar-toggle.hiding) {
         z-index: 1045 !important;

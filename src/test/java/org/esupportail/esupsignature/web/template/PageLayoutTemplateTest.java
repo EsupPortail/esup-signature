@@ -172,6 +172,11 @@ class PageLayoutTemplateTest {
             context.setVariable("currentUri", "/fixture?view=details");
             Document rendered = Jsoup.parse(engine.process("layout-fixture", context));
 
+            assertThat(rendered.select("body > #es-small-screen")).hasSize(1);
+            assertThat(rendered.selectFirst("#es-small-screen-title").text())
+                    .isEqualTo(translatedMessage("screen.tooSmall.title"));
+            assertThat(rendered.selectFirst("#es-small-screen-logo").attr("src"))
+                    .isEqualTo("/images/logo-alt.png");
             assertThat(rendered.select("html")).hasSize(1);
             assertThat(rendered.select("head")).hasSize(1);
             assertThat(rendered.select("body")).hasSize(1);

@@ -18,6 +18,20 @@ public class HttpSessionViewDto {
 
     boolean expired;
 
+    private Date expiresAt;
+
+    public Date getExpiresAt() {
+        return expiresAt;
+    }
+
+    public void setExpiresAt(Date expiresAt) {
+        this.expiresAt = expiresAt;
+    }
+
+    public boolean isSingleAccess() {
+        return createdDate != null && createdDate.equals(lastRequest);
+    }
+
     public Date getCreatedDate() {
         return createdDate;
     }

@@ -50,21 +50,12 @@ class JqueryBootstrapMigrationBrowserIT {
     }
 
     @Test
-    void anonymousSessionsToggleAndDisconnectConfirmationWorkWithoutJquery() {
+    void sessionDisconnectConfirmationWorksWithoutJquery() {
         open("CurrentSessionsBootstrap", """
-                <button id="es-id-toggle-anonymous" aria-pressed="false"><i class="fi-rr-eye-crossed"></i></button>
-                <table><tbody id="es-sessions-table-body"><tr class="es-hidden-anonymous-session d-none"><td>Session</td></tr></tbody></table>
                 <form id="es-test-disconnect" class="js-confirm-submit" data-confirm-message="Disconnect?">
                     <button>Disconnect</button>
                 </form>
                 """, "");
-        page.locator("#es-id-toggle-anonymous").click();
-        assertThat(page.locator("#es-id-toggle-anonymous")).hasAttribute("aria-pressed", "true");
-        assertThat(page.locator(".es-hidden-anonymous-session")).not().hasClass("d-none");
-        assertThat(page.locator("#es-id-toggle-anonymous i")).hasClass("fi-rr-eye");
-        page.locator("#es-id-toggle-anonymous").click();
-        assertThat(page.locator(".es-hidden-anonymous-session")).hasClass("es-hidden-anonymous-session d-none");
-        assertThat(page.locator("#es-id-toggle-anonymous i")).hasClass("fi-rr-eye-crossed");
         page.onDialog(dialog -> {
             assertEquals("Disconnect?", dialog.message());
             dialog.dismiss();

@@ -27,6 +27,7 @@ import org.springframework.session.Session;
 import org.springframework.session.jdbc.JdbcIndexedSessionRepository;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.ArrayList;
@@ -62,7 +63,9 @@ public class CurrentSessionsController {
     }
 
 	@GetMapping
-	public String getCurrentSessions(Model model) {
+	public String getCurrentSessions(Model model,
+                                    @RequestParam(defaultValue = "all") String type,
+                                    @RequestParam(defaultValue = "all") String activity) {
 		List<HttpSessionViewDto> sessions = new ArrayList<>();
 		List<String> allSessionIds = sessionRepositoryCustom.findAllSessionIds();
         for (String sessionId : allSessionIds) {
@@ -77,13 +80,35 @@ public class CurrentSessionsController {
 				httpSession.setLastRequest(Date.from(session.getLastAccessedTime()));
 				httpSession.setUserEppn(session.getAttribute("userEppn"));
 				httpSession.setExpired(session.isExpired());
+                httpSession.setExpiresAt(null);
+                if (!session.getMaxInactiveInterval().isNegative()) {
+                    httpSession.setExpiresAt(Date.from(session.getLastAccessedTime().plus(session.getMaxInactiveInterval())));
+                }
 				sessions.add(httpSession);
 			}
 		}
 		sessions.sort(Comparator.comparing(HttpSessionViewDto::getLastRequest, Comparator.nullsLast(Comparator.naturalOrder())).reversed());
-		model.addAttribute("httpSessions", sessions);
 		long now = System.currentTimeMillis();
-		model.addAttribute("httpSessionsAlive", sessions.stream().filter(s -> now - s.getLastRequest().getTime() < 60 * 1000).toList());
+        List<HttpSessionViewDto> activeSessions = sessions.stream()
+                .filter(s -> now - s.getLastRequest().getTime() < 60 * 1000).toList();
+        model.addAttribute("httpSessionsAlive", activeSessions);
+        model.addAttribute("totalCount", sessions.size());
+        model.addAttribute("identifiedCount", sessions.stream().filter(s -> StringUtils.hasText(s.getUserEppn())).count());
+        model.addAttribute("anonymousCount", sessions.stream().filter(s -> !StringUtils.hasText(s.getUserEppn())).count());
+        model.addAttribute("userCount", sessions.stream().map(HttpSessionViewDto::getUserEppn)
+                .filter(StringUtils::hasText).distinct().count());
+        model.addAttribute("singleAccessCount", sessions.stream()
+                .filter(s -> !StringUtils.hasText(s.getUserEppn()) && s.isSingleAccess()).count());
+        model.addAttribute("snapshotDate", new Date(now));
+        model.addAttribute("type", type);
+        model.addAttribute("activity", activity);
+        model.addAttribute("httpSessions", sessions.stream()
+                .filter(s -> !"anonymous".equals(type) || !StringUtils.hasText(s.getUserEppn()))
+                .filter(s -> !"identified".equals(type) || StringUtils.hasText(s.getUserEppn()))
+                .filter(s -> !"recent".equals(activity) || activeSessions.contains(s))
+                .filter(s -> !"idle".equals(activity) || !activeSessions.contains(s))
+                .filter(s -> !"single".equals(activity) || s.isSingleAccess())
+                .toList());
 		model.addAttribute("active", "sessions");
 		return "admin/currentsessions";
 	}

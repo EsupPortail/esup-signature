@@ -102,6 +102,29 @@ class AuthFeedbackBrowserIT {
         }
     }
 
+    @Test
+    void smallScreenNoticeReplacesContentOnlyBelow320Pixels() throws Exception {
+        Document template = Jsoup.parse(resource("templates/fragments/layout/small-screen.html"));
+        try (Playwright playwright = Playwright.create(); Browser browser = playwright.chromium().launch()) {
+            Page page = browser.newPage(new Browser.NewPageOptions().setViewportSize(319, 600));
+            page.setContent("<html><body>" + template.selectFirst("section").outerHtml()
+                    + "<main id='es-test-main'><input value='preserved'></main></body></html>");
+            page.addStyleTag(new Page.AddStyleTagOptions().setContent(resource(
+                    "static/vendor/bootstrap/dist/css/bootstrap.min.css")));
+            for (String sheet : new String[]{"style.css", "overrides.css", "medias.css"}) {
+                page.addStyleTag(new Page.AddStyleTagOptions().setContent(resource("static/css/" + sheet)));
+            }
+            assertThat(page.locator("#es-small-screen").isVisible()).isTrue();
+            assertThat(page.locator("#es-test-main").isVisible()).isFalse();
+            assertThat(page.locator("#es-small-screen").evaluate(
+                    "element => element.scrollWidth <= element.clientWidth")).isEqualTo(true);
+            page.setViewportSize(320, 600);
+            assertThat(page.locator("#es-small-screen").isVisible()).isFalse();
+            assertThat(page.locator("#es-test-main").isVisible()).isTrue();
+            assertThat(page.locator("input").inputValue()).isEqualTo("preserved");
+        }
+    }
+
     private String resource(String path) throws Exception {
         try (InputStream inputStream = getClass().getClassLoader().getResourceAsStream(path)) {
             if (inputStream == null) throw new IllegalStateException(path);
