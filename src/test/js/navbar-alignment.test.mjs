@@ -10,19 +10,20 @@ test('navbar centers desktop actions and keeps the mobile language menu visible 
     const template = readFileSync(new URL('templates/fragments/layout/nav.html', resources), 'utf8');
     const navLabels = [...template.matchAll(/<(?:span|b)([^>]*class="es-nav-item-label[^"]*"[^>]*)>/g)]
         .map(([, attributes]) => '<span' + attributes + '>A</span>').join('');
-    assert.match(template, /effectiveNavbarDark=\$\{navbarDark != \(userEppn != authUserEppn\)\}/);
+    assert.ok(template.includes('effectiveNavbarDark=${(navbarDark == true) != isUserOnSu}'));
     assert.match(template, /id="es-id-navbar-delegation-badge" th:if="\$\{isUserOnSu\}"/);
     for (const head of ['head.html', 'head-lite.html', 'head-full.html']) {
-        assert.ok(readFileSync(new URL('templates/fragments/layout/' + head, resources), 'utf8').includes('[navbarDark != (userEppn != authUserEppn)]'));
+        const headTemplate = readFileSync(new URL('templates/fragments/layout/' + head, resources), 'utf8');
+        assert.ok(headTemplate.includes("navigationTemplate == 'nav' && userEppn != null && authUserEppn != null && userEppn != authUserEppn && #authentication != null && #authentication.authenticated && #authentication.name != 'anonymousUser'"));
     }
     const delegationBadge = template.match(/<span id="es-id-navbar-delegation-badge"[^>]*><\/span>/)[0];
-    const userToggle = template.match(/<a id="es-id-user-toggle"[\s\S]*?<\/a>/)[0];
+    const userToggle = template.match(/<button id="es-id-user-toggle"[\s\S]*?<\/button>/)[0];
     assert.ok(userToggle.indexOf('es-id-navbar-delegation-badge') < userToggle.indexOf('es-id-navbar-user-display-name'));
     assert.match(template, /th:if="\$\{effectiveNavbarDark\}" alt="Logo Esup-Signature" th:src="@\{\/images\/logo.svg\}"/);
     assert.match(template, /th:unless="\$\{effectiveNavbarDark\}" alt="Logo Esup-Signature" th:src="@\{\/images\/logo-alt.png\}"/);
     const delegation = template.match(/<div id="es-id-delegation-alert"[\s\S]*?<\/form>\s*<\/div>/)[0];
     assert.match(template, /th:classappend="\$\{ \{true: 'd-none'\}\[isUserOnSu\]\}"/);
-    assert.match(template, /data-bs-toggle=\$\{ \{false: 'collapse'\}\[isUserOnSu\]\}/);
+    assert.match(template, /data-bs-toggle="collapse" data-bs-target="#es-id-user-infos"/);
     const badge = template.match(/<span id="es-id-navbar-badge-to-sign"(?:[^>"']|"[^"]*"|'[^']*')*>/)[0] + '79</span>';
     const circuit = template.match(/<button id="es-id-navbar-circuit-toggle"[\s\S]*?<\/button>/)[0];
     const menuToggle = template.match(/<button class="navbar-toggler"[\s\S]*?<\/button>/)[0];
@@ -190,6 +191,47 @@ test('navbar centers desktop actions and keeps the mobile language menu visible 
                 assert.notEqual(result.mobileAlignment, 'center');
             }
         }
+    } finally {
+        rmSync(directory, {recursive: true, force: true});
+    }
+});
+
+test('desktop user name opens and closes its panel without navigation and is disabled during delegation', () => {
+    const template = readFileSync('src/main/resources/templates/fragments/layout/nav.html', 'utf8');
+    const toggle = template.match(/<button id="es-id-user-toggle"[\s\S]*?<\/button>/)[0]
+        .replace(/\s+th:[\w-]+="[^"]*"/g, '');
+    assert.match(toggle, /type="button"/);
+    assert.match(toggle, /data-bs-target="#es-id-user-infos"/);
+    const bootstrap = readFileSync('node_modules/bootstrap/dist/js/bootstrap.bundle.min.js', 'utf8');
+    const directory = mkdtempSync(join(tmpdir(), 'es-user-toggle-'));
+    try {
+        writeFileSync(join(directory, 'test.html'), `<!doctype html>
+            <form id="es-test-form">${toggle}</form>
+            <div id="es-id-user-infos" class="collapse"></div>
+            <pre id="result"></pre><script>${bootstrap}</script><script>
+            (async () => {
+                let submitted = false;
+                document.getElementById('es-test-form').addEventListener('submit', event => {submitted = true; event.preventDefault();});
+                const toggle = document.getElementById('es-id-user-toggle');
+                toggle.addEventListener('click', event => event.stopPropagation());
+                const label = document.getElementById('es-id-navbar-user-display-name');
+                const panel = document.getElementById('es-id-user-infos');
+                const locationBefore = location.href;
+                label.click();
+                await new Promise(resolve => setTimeout(resolve, 50));
+                const opened = panel.classList.contains('show');
+                label.click();
+                await new Promise(resolve => setTimeout(resolve, 50));
+                const closed = !panel.classList.contains('show');
+                toggle.disabled = true;
+                toggle.click();
+                await new Promise(resolve => setTimeout(resolve, 50));
+                document.getElementById('result').textContent = JSON.stringify({opened, closed, submitted,
+                    navigated: location.href !== locationBefore, disabledClosed: !panel.classList.contains('show')});
+            })();</script>`);
+        const output = execFileSync(process.env.CHROMIUM_PATH || '/usr/bin/chromium', ['--headless', '--no-sandbox', '--disable-gpu', '--virtual-time-budget=2000', '--dump-dom', 'file://' + join(directory, 'test.html')], {encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore']});
+        assert.deepEqual(JSON.parse(output.match(/<pre id="result">(.*?)<\/pre>/s)[1]),
+            {opened: true, closed: true, submitted: false, navigated: false, disabledClosed: true});
     } finally {
         rmSync(directory, {recursive: true, force: true});
     }

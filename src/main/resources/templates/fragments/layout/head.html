@@ -32,7 +32,10 @@
 		<link rel="stylesheet" th:href="@{/vendor/intl-tel-input/dist/css/intlTelInput.css(version=${resourceVersion})}" />
 		<link rel="stylesheet" th:href="'/css/app.css?version=' + ${resourceVersion}" />
 
-        <link rel="stylesheet" th:href="@{${ {true: '/css/navbar-dark.css', false: '/css/navbar-light.css'}[navbarDark != (userEppn != authUserEppn)]}(version=${resourceVersion})}" />
+        <th:block th:with="delegationActive=${navigationTemplate == 'nav' && userEppn != null && authUserEppn != null && userEppn != authUserEppn && #authentication != null && #authentication.authenticated && #authentication.name != 'anonymousUser'}, effectiveNavbarDark=${(navbarDark == true) != delegationActive}">
+            <link th:if="${effectiveNavbarDark}" rel="stylesheet" th:href="@{/css/navbar-dark.css(version=${resourceVersion})}" />
+            <link th:unless="${effectiveNavbarDark}" rel="stylesheet" th:href="@{/css/navbar-light.css(version=${resourceVersion})}" />
+        </th:block>
 
 		<th:block th:replace="~{fragments/layout/scripts :: core}"></th:block>
 
