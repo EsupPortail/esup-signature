@@ -2409,9 +2409,26 @@ button.close {
         padding: 0.5rem;
     }
 
+    #es-id-user-infos {
+        position: static !important;
+        width: 100%;
+        max-height: none;
+        margin-right: 0;
+    }
+
+    #es-id-user-infos.collapse {
+        overflow: visible;
+    }
+
+    #es-id-language-selector .es-language-selector-menu {
+        top: auto;
+        bottom: 100%;
+        margin-bottom: var(--bs-dropdown-spacer);
+    }
+
     #es-id-user-buttons {
         display: grid;
-        grid-template-columns: 1fr auto;
+        grid-template-columns: 1fr auto auto;
         align-items: center;
         gap: 0.5rem;
         padding-inline: 0.5rem;
@@ -2441,6 +2458,11 @@ button.close {
     }
 
     #es-id-user-buttons > li > .es-confirm-submit {
+        grid-column: 3;
+        grid-row: 2;
+    }
+
+    #es-id-user-buttons > li:has(#link-help) {
         grid-column: 2;
         grid-row: 2;
     }
@@ -3634,8 +3656,14 @@ body.es-signrequest-page #es-id-nav-tools #es-id-sign-action-buttons > #es-id-si
 }
 
 @container sign-tools (max-width: 575px) {
-    body.es-signrequest-page #es-id-nav-tools #es-id-add-sign-button > span:not(.es-add-sign-button-count),
+    body.es-signrequest-page #es-id-nav-tools #es-id-add-sign-button-full-label,
     body.es-signrequest-page #es-id-nav-tools .es-tools-download-label {
+        display: none !important;
+    }
+}
+
+@media (max-width: 349.98px) {
+    body.es-signrequest-page #es-id-nav-tools #es-id-add-sign-button > span:not(.es-add-sign-button-count) {
         display: none !important;
     }
 }
@@ -4016,7 +4044,7 @@ body.es-signrequest-page #es-id-nav-tools #es-id-sign-action-buttons > #es-id-si
 .es-signin-page > main {
     display: flex;
     flex: 1 0 auto;
-    padding-top: 50px;
+    padding-top: var(--es-navbar-height);
 }
 
 .es-signin-page > main .es-wrapper {

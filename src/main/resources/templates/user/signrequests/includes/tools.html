@@ -149,8 +149,8 @@
                         th:aria-label="${isVisa} ? #{signRequestTools.insertVisa} : #{signRequestTools.insertSignature}">
                     <i class="fi fi-rr-file-signature"></i>
                     <th:block th:if="${signRequestFull.currentSignType != T(org.esupportail.esupsignature.entity.enums.SignType).visa}">
-                        <span class="d-lg-none" th:text="#{signRequestTools.insertSignatureShort}"></span>
-                        <span class="es-add-sign-button-label d-none d-lg-inline" th:text="#{signRequestTools.insertSignature}"></span>
+                        <span id="es-id-add-sign-button-short-label" class="d-lg-none" th:text="#{signRequestTools.insertSignatureShort}"></span>
+                        <span id="es-id-add-sign-button-full-label" class="es-add-sign-button-label d-none d-lg-inline" th:text="#{signRequestTools.insertSignature}"></span>
                     </th:block>
                     <span th:if="${signRequestFull.currentSignType == T(org.esupportail.esupsignature.entity.enums.SignType).visa}" class="es-add-sign-button-label" th:text="#{signRequestTools.insertVisa}"></span>
                     <span id="es-id-add-sign-button-count" class="es-add-sign-button-count badge rounded-pill m-0 d-none" aria-live="polite" aria-atomic="true">

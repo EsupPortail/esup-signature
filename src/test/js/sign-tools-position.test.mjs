@@ -40,8 +40,10 @@ test('opening and closing extra tools preserves active resizing handles', () => 
 });
 
 for (const [top, expectedTop, expectedBottom] of [
-    [100, 'auto', 'calc(100% + 16px)'],
-    [40, 'calc(100% + 16px)', 'auto']
+    [100, 'auto', 'calc(100% + 8px)'],
+    [40, 'auto', 'calc(100% + 8px)'],
+    [38, 'auto', 'calc(100% + 8px)'],
+    [37, 'calc(100% + 8px)', 'auto']
 ]) {
     test(`annotation toolbar stays inside the page when annotation top is ${top}px`, t => {
         const previous = globalThis.getComputedStyle;

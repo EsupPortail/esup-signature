@@ -156,3 +156,15 @@
     mask-size: contain;
 }
 
+.fi-br-menu-burger::before {
+    content: "";
+    display: inline-block;
+    width: 1.0005em;
+    height: 1em;
+    background-color: currentColor;
+    -webkit-mask: url('/images/icons/br-menu-burger.svg') no-repeat center;
+    mask: url('/images/icons/br-menu-burger.svg') no-repeat center;
+    -webkit-mask-size: contain;
+    mask-size: contain;
+}
+

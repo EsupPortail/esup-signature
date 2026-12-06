@@ -9,9 +9,10 @@
 <form id="es-default-sign-image-form" method="post" th:action="@{/user/users}" class="d-none"></form>
     <nav id="es-id-navbar" th:data-bs-theme="${navbarDark} ? 'dark' : 'light'" class="nav nav-pills navbar navbar-expand-lg border-bottom" th:classappend="|${(isUserOnSu && user.name != null) ? 'es-bg-striped' : ''} ${#authorization.expression('hasAuthority(''ROLE_PREVIOUS_ADMINISTRATOR'')') ? 'bg-danger' : ''}">
         <button id="es-id-navbar-circuit-toggle" type="button"
-                th:if="${showSignRequest != null && (user.userType.name() != 'external' || !showSignRequest.workflow.disableSidebarForExternal)}"
+                th:if="${activeMenu == 'signbooks' || (showSignRequest != null && (user.userType.name() != 'external' || !showSignRequest.workflow.disableSidebarForExternal))}"
+                th:with="sidebarLabelKey=${ {true: 'signbooks.filters.open', false: 'signRequestSidebar.showCircuit'}[activeMenu == 'signbooks']}"
                 class="btn btn-light d-inline-flex d-sm-none align-items-center ms-2" data-bs-toggle="offcanvas" data-bs-target="#es-id-sidebar"
-                aria-controls="es-id-sidebar" th:title="#{signRequestSidebar.showCircuit}" th:aria-label="#{signRequestSidebar.showCircuit}">
+                aria-controls="es-id-sidebar" th:title="${#messages.msg(sidebarLabelKey)}" th:aria-label="${#messages.msg(sidebarLabelKey)}">
             <i class="fi fi-rr-sidebar" aria-hidden="true"></i>
         </button>
         <a th:if="${#authorization.expression('hasRole(''ROLE_USER'')')}" href="/" class="navbar-brand d-flex flex-row justify-content-start ms-2 pe-2" aria-label="Esup-Signature">
@@ -19,14 +20,14 @@
         </a>
         <img id="logo" th:if="${user.userType.name() == 'external'}" alt="Logo Esup-Signature" th:src="${navbarDark} ? @{/images/logo.svg} : @{/images/logo-alt.png}"/>
         <button class="navbar-toggler" type="button" data-bs-toggle="offcanvas" data-bs-target="#es-id-navbar-toggle" aria-controls="es-id-navbar-toggle" th:aria-label="#{nav.openMenu}">
-            <span class="navbar-toggler-icon"></span>
+            <i class="fi fi-br-menu-burger" aria-hidden="true"></i>
         </button>
         <div id="es-id-navbar-toggle" class="offcanvas offcanvas-top" tabindex="-1" th:aria-label="#{nav.openMenu}">
             <div id="es-id-navbar-offcanvas-header" class="offcanvas-header justify-content-end pb-0">
                 <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#es-id-navbar-toggle" th:aria-label="#{common.action.close}"></button>
             </div>
-            <div id="es-id-navbar-offcanvas-body" class="offcanvas-body justify-content-between">
-            <ul id="es-id-navbar-buttons" class="navbar-nav gap-1" th:if="${#authorization.expression('isAuthenticated()')}">
+            <div id="es-id-navbar-offcanvas-body" class="offcanvas-body justify-content-between align-items-lg-center">
+            <ul id="es-id-navbar-buttons" class="navbar-nav gap-1 align-items-lg-center" th:if="${#authorization.expression('isAuthenticated()')}">
                 <li class="nav-item d-lg-none">
                     <a id="es-id-link-home-mobile" th:classappend="${ {true: 'es-navbar-active', false: null}[activeMenu == 'home']}"
                         th:aria-current="${currentPage[activeMenu == 'home']}" tabindex="0" type="button" th:if="${#authorization.expression('hasRole(''ROLE_USER'')')}"
@@ -47,7 +48,7 @@
                         th:aria-current="${currentPage[activeMenu == 'signbooks']}" th:if="${userEppn == authUserEppn || isOneSignShare || isOneReadShare}"
                         href="/user/signbooks" class="btn text-nowrap es-btn-transparent text-left d-flex align-items-center gap-2">
                         <i class="fi fi-rr-ballot"></i>
-                        <span class="es-nav-item-label d-none d-xl-inline" th:text="#{nav.dashboard}"></span><span id="es-id-navbar-badge-to-sign" th:if="${nbToSign > 0}" aria-hidden="true" th:title="#{nav.requestsToSign}" class="badge rounded-pill bg-danger d-none d-md-inline" th:text="${nbToSign}" style="font-size: clamp(0.65rem, 1vw, 0.75rem);"></span>
+                        <span class="es-nav-item-label d-none d-xl-inline" th:text="#{nav.dashboard}"></span><span id="es-id-navbar-badge-to-sign" th:if="${nbToSign > 0}" aria-hidden="true" th:title="#{nav.requestsToSign}" class="badge rounded-pill bg-danger" th:text="${nbToSign}" style="font-size: clamp(0.65rem, 1vw, 0.75rem);"></span>
                     </a>
                 </li>
                 <li class="nav-item" th:if="${userEppn == authUserEppn && #authorization.expression('hasRole(''ROLE_USER'')')}">
@@ -156,7 +157,7 @@
                 </li>
                 <li class="nav-item d-flex align-items-center">
                     <a id="link-help" rel="noreferrer" th:title="#{nav.onlineHelp}" data-bs-toggle="modal"
-                       data-bs-target="#es-id-help-modal" th:aria-label="#{nav.userGuide}" class="btn es-btn-transparent text-nowrap d-none d-md-flex" th:href="${userDocumentationUrl}">
+                       data-bs-target="#es-id-help-modal" th:aria-label="#{nav.userGuide}" class="btn es-btn-transparent text-nowrap d-flex" th:href="${userDocumentationUrl}">
                         <i class="fi fi-rr-interrogation" style="font-size: 18px;"></i>
                     </a>
                 </li>

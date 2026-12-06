@@ -25,7 +25,7 @@
         <span th:if="${#locale.language == 'en'}">EN</span>
         <span th:if="${#locale.language == 'es'}">ES</span>
     </button>
-    <ul class="dropdown-menu dropdown-menu-end es-language-selector-menu" aria-labelledby="es-id-language-selector-button">
+    <ul class="dropdown-menu dropdown-menu-end position-absolute es-language-selector-menu" aria-labelledby="es-id-language-selector-button">
         <li th:classappend="${#locale.language == 'fr'} ? 'd-none d-lg-block'">
             <a href="?lang=fr"
                class="dropdown-item es-language-selector-language"

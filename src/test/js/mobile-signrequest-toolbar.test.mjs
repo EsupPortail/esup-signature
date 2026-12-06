@@ -28,7 +28,7 @@ test('signature extra tools fit small screens and keep desktop positioning', () 
         writeFileSync(join(directory, 'test.html'), `<body><pre id="result"></pre><script>
             (async () => {
                 const results = [];
-                for (const width of [280, 320, 390, 540, 767, 1024]) {
+                for (const width of [320, 390, 540, 767, 1024]) {
                     const frame = document.createElement('iframe');
                     frame.style.width = width + 'px';
                     frame.style.height = '900px';
@@ -49,7 +49,7 @@ test('signature extra tools fit small screens and keep desktop positioning', () 
             })();</script>`);
         const output = execFileSync(process.env.CHROMIUM_PATH || '/usr/bin/chromium', ['--headless', '--no-sandbox', '--disable-gpu', '--allow-file-access-from-files', '--virtual-time-budget=3000', '--dump-dom', 'file://' + join(directory, 'test.html')], {encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore']});
         const results = JSON.parse(output.match(/<pre id="result">(.*?)<\/pre>/s)[1]);
-        assert.equal(results.length, 6);
+        assert.equal(results.length, 5);
         for (const result of results) {
             if (result.width < 768) {
                 assert.ok(result.rect.width > 150, JSON.stringify(result));

@@ -18,11 +18,16 @@ test('favorite tiles keep their star in the corner and follow favorite state', {
         const resources = new URL('../../main/resources/', import.meta.url);
         const bootstrap = readFileSync(new URL('../../../target/classes/static/vendor/bootstrap/dist/css/bootstrap.min.css', import.meta.url), 'utf8');
         const styles = bootstrap + ['layout.css', 'style.css']
-            .map(name => readFileSync(new URL('static/css/' + name, resources), 'utf8')).join('\n');
+            .map(name => readFileSync(new URL('static/css/' + name, resources), 'utf8')).join('\n')
+            + ['regular', 'solid'].map(kind => readFileSync(new URL(
+                '../../../target/classes/static/vendor/@flaticon/flaticon-uicons/css/' + kind + '/rounded.css',
+                import.meta.url), 'utf8')).join('\n');
         const tiles = ['workflow', 'form'].map(type => readFileSync(
             new URL('templates/user/home/includes/new-' + type + '.html', resources), 'utf8')
             .replace(/<\/?(?:html|th:block)\b[^>]*>/g, '')
-            .replace(/(<i class="fi fi-rr-star)([^"]*)"/, '$1$2 text-secondary"')).join('');
+            // This fixture starts with inactive favorites; HomeSearchBrowserIT covers Thymeleaf rendering.
+            .replace(/(<i class=")([^"]+)("[^>]*th:classappend="[^"]*"[^>]*>)/g,
+                '$1$2 fi-rr-star text-secondary$3')).join('');
         const script = readFileSync(new URL('static/js/modules/ui/HomeUi.js', resources), 'utf8')
             .replace(/^import .*;$/gm, '').replace('export class HomeUi', 'class HomeUi');
         writeFileSync(join(directory, 'test.html'), `<style>${styles}
@@ -50,10 +55,12 @@ test('favorite tiles keep their star in the corner and follow favorite state', {
                 const bounds = link.getBoundingClientRect();
                 const star = indicator.getBoundingClientRect();
                 if (Math.abs(star.right - bounds.right) > 2 || Math.abs(star.top - bounds.top) > 2) errors.push('corner');
-                if (getComputedStyle(indicator).padding !== '0px' || getComputedStyle(icon).fontSize !== '24px') errors.push('indicator size');
+                if (getComputedStyle(indicator).padding !== '0px' || getComputedStyle(icon).fontSize !== '20px') errors.push('indicator size');
                 icon.click();
                 await new Promise(resolve => setTimeout(resolve, 0));
                 if (link.getAttribute('aria-pressed') !== 'true' || !icon.classList.contains('text-warning')) errors.push('active state');
+                if (getComputedStyle(icon, '::before').content === 'none'
+                    || getComputedStyle(icon, '::before').fontFamily !== 'uicons-solid-rounded') errors.push('active glyph');
                 if (getComputedStyle(link).borderTopWidth !== '2px') errors.push('active width');
                 if (getComputedStyle(link).borderTopColor !== getComputedStyle(icon).color) errors.push('active color ' + getComputedStyle(link).borderTopColor + ' warning=' + getComputedStyle(link).getPropertyValue('--bs-warning') + ' / ' + getComputedStyle(icon).color);
                 link.click();

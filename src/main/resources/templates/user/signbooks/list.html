@@ -18,8 +18,8 @@
         <nav id="es-id-breadcrumb" th:aria-label="#{common.navigation.breadcrumb}" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full ps-2"
              th:classappend="${adminSignBooks == true or manageSignBooks == true} ? 'text-uppercase'">
             <div id="es-id-signbooks-navigation" class="d-flex align-items-center gap-2 w-100 h-100">
-                <button type="button" th:unless="${manageSignBooks == true}"
-                        class="btn btn-sm btn-light d-xl-none"
+                <button id="es-id-signbooks-sidebar-toggle" type="button" th:unless="${manageSignBooks == true}"
+                        class="btn btn-sm btn-light d-none d-sm-inline-flex d-xl-none"
                         data-bs-toggle="offcanvas"
                         data-bs-target="#es-id-sidebar"
                         aria-controls="es-id-sidebar"

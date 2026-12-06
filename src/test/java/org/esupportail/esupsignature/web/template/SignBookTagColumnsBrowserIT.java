@@ -153,9 +153,15 @@ class SignBookTagColumnsBrowserIT {
         try (BrowserContext browserContext = browser.newContext()) {
             Page page = browserContext.newPage();
             serve(page, fixture(null, true, "pending", false, false), "");
-            for (int width : List.of(1440, 992, 991, 768, 375, 320)) {
+            for (int width : List.of(1440, 1200, 1199, 992, 991, 768, 576, 575, 375, 320)) {
                 page.setViewportSize(width, 800);
                 page.navigate("http://signature.test/user/signbooks");
+                Locator sidebarToggle = page.locator("#es-id-signbooks-sidebar-toggle");
+                if (width >= 576 && width < 1200) {
+                    assertThat(sidebarToggle).isVisible();
+                } else {
+                    assertThat(sidebarToggle).isHidden();
+                }
                 assertEquals(true, page.evaluate("""
                         () => {
                             const breadcrumb = document.querySelector('#es-id-breadcrumb .breadcrumb');

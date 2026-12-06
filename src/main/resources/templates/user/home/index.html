@@ -4,7 +4,9 @@
 <!--/*@thymesVar id="signBookLight" type="org.springframework.data.domain.Page<esupportail.esupsignature.entity.SignBook>"*/-->
 <!--/*@thymesVar id="signRequest" type="org.esupportail.esupsignature.entity.SignRequest"*/-->
 <!--/*@thymesVar id="authUser" type="org.esupportail.esupsignature.entity.User"*/-->
-<head></head>
+<head>
+    <link rel="stylesheet" th:href="@{/vendor/@flaticon/flaticon-uicons/css/solid/rounded.css(version=${resourceVersion})}">
+</head>
 <body class="es-home-page home-loading" th:attr="data-esup-home-help-enabled=${globalProperties.enableHelp}">
 <main layout:fragment="page-main" role="main">
     <div id="es-id-home-wrapper" class="es-wrapper d-flex flex-column">
