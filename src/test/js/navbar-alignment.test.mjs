@@ -114,6 +114,17 @@ test('navbar centers desktop actions and keeps the mobile language menu visible 
                         groups: Math.abs(center(doc.getElementById('es-id-navbar-buttons')) - center(doc.getElementById('es-id-user-buttons'))),
                         buttons: Math.abs(center(doc.querySelector('#es-id-navbar-buttons a')) - center(doc.querySelectorAll('#es-id-navbar-buttons a')[1])),
                         mobileAlignment: frame.contentWindow.getComputedStyle(doc.getElementById('es-id-navbar-buttons')).alignItems});
+                    const contrastColors = [];
+                    for (const theme of ['light', 'dark']) {
+                        doc.getElementById('es-id-navbar').setAttribute('data-bs-theme', theme);
+                        const themeStyle = doc.createElement('style');
+                        themeStyle.textContent = ${JSON.stringify(Object.fromEntries(['light', 'dark'].map(theme => [theme, readFileSync(new URL('static/css/navbar-' + theme + '.css', resources), 'utf8')])))}[theme];
+                        doc.head.append(themeStyle);
+                        const expected = frame.contentWindow.getComputedStyle(doc.getElementById('es-id-language-selector-button')).color;
+                        contrastColors.push({theme, expected,
+                            icon: frame.contentWindow.getComputedStyle(doc.getElementById('es-id-accessibility-contrast-icon')).color});
+                    }
+                    results[results.length - 1].contrastColors = contrastColors;
                     doc.getElementById('es-id-user-infos').classList.add('d-none');
                     const actions = doc.getElementById('es-id-navbar-buttons');
                     actions.innerHTML = '<li class="nav-item"><a class="btn">Accueil</a></li><li class="nav-item">' + ${JSON.stringify(delegation)} + '</li>';
@@ -124,6 +135,7 @@ test('navbar centers desktop actions and keeps the mobile language menu visible 
                     const alert = doc.getElementById('es-id-delegation-alert').getBoundingClientRect();
                     const exit = doc.getElementById('es-id-link-undelegate').getBoundingClientRect();
                     results[results.length - 1].delegation = {
+                        dirtyIndicator: frame.contentWindow.getComputedStyle(doc.getElementById('es-id-delegation-alert'), '::after').content,
                         badgeVisible: delegationBadgeRect.width > 0 && delegationBadgeRect.height > 0,
                         height: doc.getElementById('es-id-navbar').getBoundingClientRect().height,
                         right: alert.right, viewport: width, alertHeight: alert.height,
@@ -149,6 +161,11 @@ test('navbar centers desktop actions and keeps the mobile language menu visible 
             if (result.width < 992) assert.equal(result.labelsVisible, true, JSON.stringify(result));
             assert.equal(result.navbarHeight, 51);
             assert.equal(result.delegation.height, 51);
+            for (const colors of result.contrastColors) {
+                assert.equal(colors.icon, colors.expected, JSON.stringify(colors));
+            }
+            assert.notEqual(result.contrastColors[0].icon, result.contrastColors[1].icon);
+            assert.equal(result.delegation.dirtyIndicator, '""');
             assert.equal(result.delegation.badgeVisible, true);
             assert.equal(result.delegation.alertHeight, 44);
             assert.ok(result.delegation.right <= result.delegation.viewport, JSON.stringify(result));

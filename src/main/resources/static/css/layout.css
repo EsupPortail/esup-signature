@@ -1123,3 +1123,7 @@ label[for="es-id-signbooks-display-mode-switch"] {
         max-width: clamp(16rem, 34vw, 32rem);
     }
 }
+
+#es-id-accessibility-contrast-icon {
+    color: var(--es-navbar-color);
+}

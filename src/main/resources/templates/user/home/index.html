@@ -127,6 +127,11 @@
         <th:block
                 layout:replace="~{fragments/layout/content :: document(contentClasses='flex-column flex-grow-1 align-content-center gap-2 p-2')}">
             <div layout:fragment="content">
+                <div id="es-id-delegation-content-alert" th:if="${userEppn != authUserEppn}"
+                     class="alert alert-warning col-12 col-xxl-11 mx-auto d-flex align-items-center gap-2 flex-shrink-0 mb-0" role="status">
+                    <i class="fi fi-rr-info flex-shrink-0" aria-hidden="true"></i>
+                    <span th:text="#{home.delegation.notice(${user.firstname + ' ' + user.name})}"></span>
+                </div>
                 <div id="es-id-new-div" class="col-12 col-xxl-11 mx-auto">
                     <div th:replace="~{user/home/includes/new-tools :: new-tools}"></div>
                 </div>

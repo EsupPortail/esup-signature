@@ -84,7 +84,7 @@
                     </div>
                 </li>
                 <li class="nav-item" th:if="${isUserOnSu && globalProperties.shareMode > 0}">
-                    <div id="es-id-delegation-alert" class="d-flex align-items-center gap-2 bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-3 px-2 lh-sm" role="status">
+                    <div id="es-id-delegation-alert" class="es-form-dirty-indicator d-flex align-items-center gap-2 bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-3 px-2 lh-sm" role="status">
                         <i class="fi fi-rr-users flex-shrink-0" aria-hidden="true"></i>
                         <div id="es-id-delegation-identity" class="small overflow-hidden">
                             <strong class="d-block" th:text="#{nav.delegation.active}"></strong>
