@@ -1,5 +1,5 @@
-import {setVisible} from "../../utils/DomGeometry.js?version=@version@";
-import {commitNexuPreference} from './SignatureModeSelection.js?version=@version@';
+import {setVisible} from "../../utils/DomGeometry.js?version=@resource.version@";
+import {commitNexuPreference} from './SignatureModeSelection.js?version=@resource.version@';
 
 export class Nexu {
 

@@ -68,13 +68,13 @@ class UserShareModalBrowserIT {
                 </head><body>
                 """ + messages + listing + templates + """
                 <script type="module">
-                import {htmx} from '/js/modules/utils/Htmx.js?version=2.0.0-SNAPSHOT';
-                import ShareUi from '/js/modules/ui/users/ShareUi.js?version=2.0.0-SNAPSHOT';
+                import {htmx} from '/js/modules/utils/Htmx.js?version=@resource.version@';
+                import ShareUi from '/js/modules/ui/users/ShareUi.js?version=@resource.version@';
                 new ShareUi();
                 htmx.process(document.body);
                 window.shareReady = true;
                 </script></body></html>
-                """;
+                """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion());
         try (Playwright playwright = Playwright.create();
              Browser browser = playwright.chromium().launch(new BrowserType.LaunchOptions().setHeadless(true));
              Page page = browser.newPage()) {

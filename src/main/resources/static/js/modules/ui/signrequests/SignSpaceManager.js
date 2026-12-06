@@ -1,5 +1,5 @@
-import {setStyles} from "../../utils/DomGeometry.js?version=@version@";
-import {cloneTemplate} from "../../utils/DomTemplates.js?version=@version@";
+import {setStyles} from "../../utils/DomGeometry.js?version=@resource.version@";
+import {cloneTemplate} from "../../utils/DomTemplates.js?version=@resource.version@";
 export class SignSpaceManager {
 
 	static SIGNATURE_PLACEMENT_MARGIN = 2;

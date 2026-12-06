@@ -11,18 +11,25 @@ import org.esupportail.esupsignature.dto.ui.global.UiHomeDto;
 import org.esupportail.esupsignature.dto.ui.global.UiDataDto;
 import org.springframework.security.web.csrf.DefaultCsrfToken;
 import org.esupportail.esupsignature.entity.Tag;
+import org.esupportail.esupsignature.entity.Form;
+import org.esupportail.esupsignature.entity.Workflow;
 import org.esupportail.esupsignature.web.controller.I18nController;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockServletContext;
 import io.github.wimdeblauwe.htmx.spring.boot.thymeleaf.HtmxDialect;
 import tools.jackson.databind.json.JsonMapper;
 import org.thymeleaf.context.Context;
+import org.thymeleaf.context.WebContext;
 import org.thymeleaf.spring6.SpringTemplateEngine;
 import nz.net.ultraq.thymeleaf.layoutdialect.LayoutDialect;
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
+import org.thymeleaf.web.servlet.JakartaServletWebApplication;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -40,6 +47,56 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.esupportail.esupsignature.web.template.RgaaLotOneTestSupport.translatedMessage;
 
 class HomeSearchBrowserIT {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void favoriteStarsRenderAtTheSameSizeWithTheirActualIconFonts(boolean favorite) {
+        ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
+        resolver.setPrefix("templates/");
+        resolver.setSuffix(".html");
+        SpringTemplateEngine engine = new SpringTemplateEngine();
+        engine.setTemplateResolver(resolver);
+        engine.setTemplateEngineMessageSource(messages);
+        MockServletContext servlet = new MockServletContext();
+        WebContext context = new WebContext(JakartaServletWebApplication.buildApplication(servlet)
+                .buildExchange(new MockHttpServletRequest(servlet), new MockHttpServletResponse()), Locale.FRENCH);
+        Workflow workflow = new Workflow();
+        workflow.setId(1L);
+        workflow.setDescription("Circuit");
+        Form form = new Form();
+        form.setId(1L);
+        form.setTitle("Formulaire");
+        context.setVariable("workflows", List.of(workflow));
+        context.setVariable("forms", List.of(form));
+        Set<Long> favoriteIds = Set.of();
+        String iconClass = "fi-rr-star";
+        String fontFamily = "uicons-regular-rounded";
+        if (favorite) {
+            favoriteIds = Set.of(1L);
+            iconClass = "fi-sr-star";
+            fontFamily = "uicons-solid-rounded";
+        }
+        context.setVariable("favoriteWorkflowIds", favoriteIds);
+        context.setVariable("favoriteFormIds", favoriteIds);
+        context.setVariable("resourceVersion", PlaywrightTestSupport.resourceVersion());
+        String head = engine.process("user/home/index", Set.of("head"), context);
+        String stylesheet = org.jsoup.Jsoup.parse(head).selectFirst("link[rel=stylesheet]").attr("href");
+        assertTrue(stylesheet.contains("/css/solid/rounded.css?version=" + PlaywrightTestSupport.resourceVersion()));
+        page.addStyleTag(new Page.AddStyleTagOptions().setUrl(stylesheet));
+        String tiles = engine.process("user/home/includes/new-workflow", Set.of("new-workflow"), context)
+                + engine.process("user/home/includes/new-form", Set.of("new-form"), context);
+        page.locator("#es-id-content").evaluate("(element, html) => element.insertAdjacentHTML('afterbegin', html)", tiles);
+        page.evaluate("() => document.fonts.ready.then(() => undefined)");
+        for (String id : List.of("es-id-new-workflow", "es-id-new-form")) {
+            Locator icon = page.locator("#" + id + " .es-favorite-icon i");
+            assertThat(icon).isVisible();
+            assertThat(icon).hasClass(java.util.regex.Pattern.compile(".*\\b" + iconClass + "\\b.*"));
+            assertThat(icon).hasCSS("font-size", "20px");
+            assertEquals(fontFamily, icon.evaluate("element => getComputedStyle(element, '::before').fontFamily"));
+            assertNotEquals("none", icon.evaluate("element => getComputedStyle(element, '::before').content"));
+        }
+        assertTrue((Boolean) page.evaluate("family => document.fonts.check('20px ' + family)", fontFamily));
+    }
+
     @Test
     void controlDocumentIsOneNamedNativeButtonOnDesktopAndMobile() {
         SpringTemplateEngine engine = new SpringTemplateEngine();

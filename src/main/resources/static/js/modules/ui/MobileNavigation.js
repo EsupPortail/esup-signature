@@ -8,6 +8,9 @@ export function initMobileNavigation() {
 
     const menuMedia = window.matchMedia('(max-width: 991.98px)');
     const panelMedia = window.matchMedia('(max-width: 575.98px)');
+    const leftEdgeMargin = 8;
+    const rightEdgeMargin = 24;
+    const swipeStartWidth = 24;
     const panelIds = ['es-id-navbar-toggle', 'es-id-sidebar', 'es-id-sign-buttons'];
     let gesture = null;
 
@@ -37,7 +40,14 @@ export function initMobileNavigation() {
             if (state.backdrop != null) {
                 state.backdrop.classList.replace('es-mobile-panel-settling', 'es-mobile-panel-dragging');
             }
-            state.panel.addEventListener('hidden.bs.offcanvas', () => restoreStyles(state), {once: true});
+            state.panel.addEventListener('hidden.bs.offcanvas', () => {
+                restoreStyles(state);
+                // Bootstrap restores the trigger after click-opened panels; a swipe close leaves it unfocused.
+                const activeElement = document.activeElement;
+                if (activeElement instanceof HTMLElement && activeElement.dataset.bsTarget === '#' + state.panel.id) {
+                    activeElement.blur();
+                }
+            }, {once: true});
             bootstrap.Offcanvas.getOrCreateInstance(state.panel).hide();
         } else {
             restoreStyles(state);
@@ -82,6 +92,9 @@ export function initMobileNavigation() {
         }
         const target = event.target;
         const touch = event.touches[0];
+        if (touch.clientX < leftEdgeMargin || touch.clientX > window.innerWidth - rightEdgeMargin) {
+            return;
+        }
         let panel = null;
         let opening = false;
         let trigger = null;
@@ -115,21 +128,25 @@ export function initMobileNavigation() {
                 return;
             }
             let buttonId = null;
-            if (touch.clientX <= 24) {
+            if (touch.clientX <= leftEdgeMargin + swipeStartWidth) {
                 buttonId = 'es-id-navbar-circuit-toggle';
-            } else if (touch.clientX >= window.innerWidth - 24) {
+            } else if (touch.clientX >= window.innerWidth - rightEdgeMargin - swipeStartWidth) {
                 buttonId = 'es-id-sign-buttons-mobile-toggle';
                 sign = -1;
             }
-            const button = document.getElementById(buttonId);
-            if (button == null || button.getClientRects().length === 0) {
+            let button = document.getElementById(buttonId);
+            if (buttonId === 'es-id-navbar-circuit-toggle' && (button == null || button.getClientRects().length === 0)) {
+                button = document.getElementById('es-id-document-circuit-toggle-ws-tabs-mobile');
+            }
+            if (button == null || (buttonId !== 'es-id-navbar-circuit-toggle' && button.getClientRects().length === 0)) {
                 return;
             }
             trigger = button;
             panel = document.querySelector(button.dataset.bsTarget);
             opening = true;
         }
-        if (panel == null || target.closest('#es-id-pdf, .konvajs-content, input, textarea, select, [contenteditable="true"]') != null) {
+        if (panel == null || target.closest('.konvajs-content, input, textarea, select, [contenteditable="true"]') != null
+            || (!opening && target.closest('#es-id-pdf') != null)) {
             return;
         }
         // Keep scrolling inside an open panel available; its header and backdrop remain draggable.
@@ -179,11 +196,6 @@ export function initMobileNavigation() {
             state.dragging = true;
             state.panel.classList.add('es-mobile-panel-dragging');
             if (state.opening) {
-                state.panel.addEventListener('hidden.bs.offcanvas', () => {
-                    if (state.trigger.isConnected && state.trigger.getClientRects().length > 0) {
-                        state.trigger.focus({preventScroll: true});
-                    }
-                }, {once: true});
                 bootstrap.Offcanvas.getOrCreateInstance(state.panel).show(state.trigger);
             }
             const rect = state.panel.getBoundingClientRect();

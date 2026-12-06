@@ -1,1 +1,1 @@
-export {default} from "./FilesInput-FilePond.js?version=@version@";
+export {default} from "./FilesInput-FilePond.js?version=@resource.version@";

@@ -1,6 +1,6 @@
-import {UserParamsHelp} from '/js/modules/help/UserParamsHelp.js?version=@version@';
-import {UserUi} from '/js/modules/ui/users/UserUi.js?version=@version@';
-import {initUserMobileSign} from '/js/modules/bootstrap/UserMobileSignBootstrap.js?version=@version@';
+import {UserParamsHelp} from '/js/modules/help/UserParamsHelp.js?version=@resource.version@';
+import {UserUi} from '/js/modules/ui/users/UserUi.js?version=@resource.version@';
+import {initUserMobileSign} from '/js/modules/bootstrap/UserMobileSignBootstrap.js?version=@resource.version@';
 
 const readJson = (id, fallback = null) => {
     const element = document.getElementById(id);

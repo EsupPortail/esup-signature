@@ -1,4 +1,4 @@
-import {cloneTemplate} from "../utils/DomTemplates.js?version=@version@";
+import {cloneTemplate} from "../utils/DomTemplates.js?version=@resource.version@";
 const userParamsForm = document.getElementById('es-id-user-params-form');
                     const saveButton = document.getElementById('saveButton');
                     const nameInput = document.getElementById('name');

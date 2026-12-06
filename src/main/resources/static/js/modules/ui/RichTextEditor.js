@@ -6,7 +6,7 @@ export async function initRichTextEditors(root = document) {
     }
     let tiptap;
     try {
-        tiptap = await import("./Tiptap.js?version=@version@");
+        tiptap = await import("./Tiptap.js?version=@resource.version@");
     } catch (error) {
         for (const field of fields) {
             const toolbar = document.getElementById(field.id + '-toolbar');

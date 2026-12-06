@@ -119,7 +119,7 @@ class FormDocumentUploadBrowserIT {
         page.evaluate("""
                 async () => {
                     const {WizUi} = await import('/js/modules/ui/WizUi.js');
-                    const {default: NotificationCenter} = await import('/js/modules/ui/NotificationCenter.js?version=2.0.0-SNAPSHOT');
+                    const {default: NotificationCenter} = await import('/js/modules/ui/NotificationCenter.js?version=@resource.version@');
                     NotificationCenter.showSnackbar = text => { window.lastError = text; };
                     const wizard = Object.create(WizUi.prototype);
                     wizard.csrf = {parameterName: '_csrf', token: 'test-token'};
@@ -128,6 +128,6 @@ class FormDocumentUploadBrowserIT {
                     wizard.enableButtons = () => { document.getElementById('es-id-send-form-button').disabled = false; };
                     document.getElementById('es-id-send-form-button').addEventListener('click', event => wizard.sendForm(event));
                 }
-                """);
+                """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()));
     }
 }

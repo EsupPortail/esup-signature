@@ -1,5 +1,6 @@
 package org.esupportail.esupsignature.web.template;
 
+import org.esupportail.esupsignature.playwright.PlaywrightTestSupport;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Page;
@@ -46,6 +47,7 @@ class IconFontsBrowserIT {
         WebContext context = new WebContext(JakartaServletWebApplication.buildApplication(servlet)
                 .buildExchange(request, new MockHttpServletResponse()));
         context.setVariable("versionApp", "test");
+        context.setVariable("resourceVersion", PlaywrightTestSupport.resourceVersion());
         context.setVariable("solid", solid);
         return engine.process("fragments/layout/" + template, Set.of("resources"), context);
     }

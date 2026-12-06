@@ -222,7 +222,7 @@ class PageLayoutBrowserIT {
                     const content = document.getElementById('es-test-content').getBoundingClientRect();
                     return [header.top, header.left - content.left, header.right - content.right, window.innerWidth - header.right];
                 }
-                """)).isEqualTo(List.of(0, 0, 0, 6));
+                """)).isEqualTo(List.of(0, 0, 6, 0));
 
             page.evaluate("""
                 document.getElementById('es-id-search-panel-scroll').outerHTML =
@@ -290,7 +290,7 @@ class PageLayoutBrowserIT {
                 + "<script src='/vendor/overlayscrollbars/browser/overlayscrollbars.browser.es6.min.js'></script>"
                 + "<script type='module' src='/js/modules/bootstrap/ScrollbarsBootstrap.js'></script>"
                 + "<script src='/bootstrap.js'></script></head><body class='es-signrequest-page'>"
-                + "<header class='fixed-top' style='height:50px'></header><main>"
+                + "<header class='fixed-top' style='height:var(--es-navbar-height)'></header><main>"
                 + "<div id='es-id-content' class='es-page-layout es-layout-viewport es-main-content es-layout-signrequest d-flex'>"
                 + "<div id='es-id-workspace' class='es-workspace d-flex flex-column'></div>"
                 + actions.outerHtml() + "</div></main><div id='es-id-page-footer' class='flex-shrink-0'>"
@@ -440,7 +440,7 @@ class PageLayoutBrowserIT {
         String html = "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
                 + "<link rel='stylesheet' href='/bootstrap.css'><link rel='stylesheet' href='/css/app.css'>"
                 + mobileStyles + "</head><body class='" + bodyClasses + "'>"
-                + "<header class='fixed-top' style='height:50px'></header>"
+                + "<header class='fixed-top' style='height:var(--es-navbar-height)'></header>"
                 + breadcrumb
                 + pageMain.outerHtml() + "</body></html>";
         try (Page page = browser.newPage()) {
@@ -448,11 +448,14 @@ class PageLayoutBrowserIT {
             for (int width : List.of(1600, 1280, 1200, 1024, 992, 768, 640, 390, 320)) {
                 page.setViewportSize(width, 900);
                 page.navigate("http://layout.test/");
-                double expectedTop = width >= 1200 || content.hasClass("es-layout-mobile-breadcrumb") ? 98 : 50;
-                if (templateName.equals("user/home/index.html")) {
-                    expectedTop = 98;
+                double expectedTop = 51;
+                if (width >= 1200 || content.hasClass("es-layout-mobile-breadcrumb")) {
+                    expectedTop = 99;
                 }
-                if (content.hasClass("es-layout-header-only")) expectedTop = 50;
+                if (templateName.equals("user/home/index.html")) {
+                    expectedTop = 99;
+                }
+                if (content.hasClass("es-layout-header-only")) expectedTop = 51;
                 if (templateName.equals("public/mobile-sign.html")) expectedTop = 54;
                 if (adminPanel) expectedTop += 48;
                 double panelTop = page.locator("#es-id-layout-test-panel").boundingBox().y;
@@ -592,6 +595,7 @@ class PageLayoutBrowserIT {
         messages.setFallbackToSystemLocale(false);
         Context context = new Context(Locale.FRENCH);
         context.setVariable("versionApp", "test");
+        context.setVariable("resourceVersion", PlaywrightTestSupport.resourceVersion());
         context.setVariable("globalProperties", Map.of("newVersion", "2.1.0"));
         context.setVariable("memory", Map.of("heapUsed", 1048576L, "heapCommitted", 2097152L,
                 "heapMax", 4194304L, "nonHeapUsed", 1048576L));
@@ -798,7 +802,7 @@ class PageLayoutBrowserIT {
         template.selectFirst("#es-id-main-panel").appendChild(scrollArea).appendChild(pagination);
         String html = "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
                 + "<link rel='stylesheet' href='/bootstrap.css'><link rel='stylesheet' href='/css/app.css'>"
-                + "</head><body class='signbooks-list-page'><header class='fixed-top' style='height:50px'></header>"
+                + "</head><body class='signbooks-list-page'><header class='fixed-top' style='height:var(--es-navbar-height)'></header>"
                 + template.selectFirst("main").outerHtml()
                 + "<footer class='es-footer flex-shrink-0' style='height:52px'></footer></body></html>";
         try (Page page = browser.newPage()) {

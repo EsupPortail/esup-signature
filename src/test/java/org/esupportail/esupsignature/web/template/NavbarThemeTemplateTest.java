@@ -1,5 +1,6 @@
 package org.esupportail.esupsignature.web.template;
 
+import org.esupportail.esupsignature.playwright.PlaywrightTestSupport;
 import org.esupportail.esupsignature.config.GlobalProperties;
 import org.jsoup.Jsoup;
 import org.esupportail.esupsignature.dto.ui.global.UiGlobalPropertiesDto;
@@ -39,6 +40,34 @@ class NavbarThemeTemplateTest {
     }
 
     @ParameterizedTest
+    @CsvSource({"signbooks, true", "home, false", "manage, false", "admin, false"})
+    void signbooksNavigationOffersTheSidebarFromTheNavbar(String activeMenu, boolean visible) {
+        ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
+        resolver.setPrefix("templates/");
+        resolver.setSuffix(".html");
+        SpringTemplateEngine engine = new SpringTemplateEngine();
+        engine.setTemplateResolver(resolver);
+        ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
+        messages.setBasename("i18n/messages");
+        messages.setDefaultEncoding("UTF-8");
+        engine.setTemplateEngineMessageSource(messages);
+        MockServletContext servletContext = new MockServletContext();
+        WebContext context = new WebContext(JakartaServletWebApplication.buildApplication(servletContext)
+                .buildExchange(new MockHttpServletRequest(servletContext), new MockHttpServletResponse()));
+        context.setVariable("activeMenu", activeMenu);
+
+        String html = engine.process("fragments/layout/nav", Set.of("#es-id-navbar-circuit-toggle"), context);
+
+        if (visible) {
+            assertThat(Jsoup.parse(html).select("#es-id-navbar-circuit-toggle[aria-controls=es-id-sidebar]")).hasSize(1);
+            assertThat(Jsoup.parse(html).select("#es-id-navbar-circuit-toggle").attr("aria-label"))
+                    .isEqualTo(messages.getMessage("signbooks.filters.open", null, context.getLocale()));
+        } else {
+            assertThat(Jsoup.parse(html).select("#es-id-navbar-circuit-toggle")).isEmpty();
+        }
+    }
+
+    @ParameterizedTest
     @CsvSource({"default, light", "false, light", "true, dark"})
     void configurationSelectsMatchingStylesheetAndBootstrapThemeWithAccessibleBranding(String configuredValue,
                                                                     String theme) {
@@ -59,6 +88,7 @@ class NavbarThemeTemplateTest {
         context.setVariable("navbarDark", Boolean.TRUE.equals(properties.getNavbarDark()));
         context.setVariable("globalProperties", UiGlobalPropertiesDto.fromGlobalProperties(properties));
         context.setVariable("versionApp", "test");
+        context.setVariable("resourceVersion", PlaywrightTestSupport.resourceVersion());
         context.setVariable("_csrf", new DefaultCsrfToken("X-CSRF-TOKEN", "_csrf", "test"));
 
         String navbar = engine.process("fragments/layout/nav-empty", context);
@@ -77,7 +107,7 @@ class NavbarThemeTemplateTest {
         });
         for (String head : new String[]{"head", "head-full"}) {
             String html = engine.process("fragments/layout/" + head, context);
-            assertThat(html).contains("/css/navbar-" + theme + ".css?version=test")
+            assertThat(html).contains("/css/navbar-" + theme + ".css?version=" + PlaywrightTestSupport.resourceVersion())
                     .doesNotContain("/css/navbar-" + ("dark".equals(theme) ? "light" : "dark") + ".css");
         }
     }

@@ -1,6 +1,6 @@
-import {Message} from "../../../prototypes/Message.js?version=@version@";
-import NotificationCenter from "../NotificationCenter.js?version=@version@";
-import {attachDirtyIndicator} from "../DirtyIndicator.js?version=@version@";
+import {Message} from "../../../prototypes/Message.js?version=@resource.version@";
+import NotificationCenter from "../NotificationCenter.js?version=@resource.version@";
+import {attachDirtyIndicator} from "../DirtyIndicator.js?version=@resource.version@";
 
 export class FormFieldsUi {
 

@@ -685,7 +685,7 @@ public class AccessibilityAudit {
         }
         if (resource.startsWith("static/") && (resource.endsWith(".css") || resource.endsWith(".js"))) {
             byte[] filtered = new String(source, StandardCharsets.UTF_8)
-                    .replaceAll("[?]version=(?:@[^@]+@|__project[.]version__)", Matcher.quoteReplacement("?version=" + version))
+                    .replaceAll("[?]version=(?:@[^@]+@|__resource[.]version__)", Matcher.quoteReplacement("?version=" + version))
                     .getBytes(StandardCharsets.UTF_8);
             return Arrays.equals(filtered, packaged);
         }
@@ -695,7 +695,7 @@ public class AccessibilityAudit {
     private String uiHash() throws IOException {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            String version = AccessibilityAuditMetrics.buildProperty("version");
+            String version = AccessibilityAuditMetrics.buildProperty("resource-version");
             for (String root : List.of("templates", "static", "i18n")) {
                 Path directory = Path.of("src/main/resources", root);
                 try (java.util.stream.Stream<Path> paths = Files.walk(directory)) {

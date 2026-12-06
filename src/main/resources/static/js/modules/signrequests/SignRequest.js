@@ -1,4 +1,4 @@
-import {SignRequestHelp} from "../help/SignRequestHelp.js?version=@version@";
+import {SignRequestHelp} from "../help/SignRequestHelp.js?version=@resource.version@";
 
 class User {
     constructor(id, eppn, name, firstname, email) {

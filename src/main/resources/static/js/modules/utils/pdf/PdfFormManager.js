@@ -1,4 +1,4 @@
-import {cloneTemplate} from "../DomTemplates.js?version=@version@";
+import {cloneTemplate} from "../DomTemplates.js?version=@resource.version@";
 export class PdfFormManager {
 
     constructor(viewer) {

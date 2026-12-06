@@ -140,7 +140,7 @@
 <textarea id="es-id-signature-ui-config-json" class="d-none" th:if="${showSignRequest.signBookLight.archiveStatus != T(org.esupportail.esupsignature.entity.enums.ArchiveStatus).cleaned}" th:text="${signatureUiConfigJson}" aria-hidden="true"></textarea>
 </th:block>
 <th:block layout:fragment="page-scripts">
-<script type="module" th:src="'/js/modules/bootstrap/SignRequestPageBootstrap.js?version=' + ${versionApp}"></script>
+<script type="module" th:src="'/js/modules/bootstrap/SignRequestPageBootstrap.js?version=' + ${resourceVersion}"></script>
 </th:block>
 </body>
 </html>

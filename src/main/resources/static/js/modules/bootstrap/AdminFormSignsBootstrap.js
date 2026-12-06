@@ -1,6 +1,6 @@
-import FormSignsUi from "../ui/forms/FormSignsUi.js?version=@version@";
-import {SignUi} from "../ui/signrequests/SignUi.js?version=@version@";
-import {SignUiFrontDto} from "../ui/signrequests/dto/SignUiFrontDto.js?version=@version@";
+import FormSignsUi from "../ui/forms/FormSignsUi.js?version=@resource.version@";
+import {SignUi} from "../ui/signrequests/SignUi.js?version=@resource.version@";
+import {SignUiFrontDto} from "../ui/signrequests/dto/SignUiFrontDto.js?version=@resource.version@";
 
 function metaContent(name) {
     return document.querySelector(`meta[name="${name}"]`)?.getAttribute("content") ?? "";

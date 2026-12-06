@@ -259,10 +259,10 @@ public class PlaywrightBrowserIT {
     }
 
     private String getCurrentAuthenticatedDisplayName(Page currentPage) {
-        if (currentPage.locator("#es-id-navbar-user-display-name").count() == 0) {
+        if (currentPage.locator("#es-id-navbar-user-name").count() == 0) {
             return null;
         }
-        String text = currentPage.textContent("#es-id-navbar-user-display-name");
+        String text = currentPage.textContent("#es-id-navbar-user-name");
         return text == null ? null : text.trim();
     }
 
@@ -279,7 +279,7 @@ public class PlaywrightBrowserIT {
         if (isAuthenticatedUiVisible(currentPage)) {
             if (expectedDisplayName != null) {
                 currentPage.waitForFunction(
-                        "expectedDisplayName => { const label = document.getElementById('es-id-navbar-user-display-name'); return !!label && label.textContent && label.textContent.trim() === expectedDisplayName; }",
+                        "expectedDisplayName => { const label = document.getElementById('es-id-navbar-user-name'); return !!label && label.textContent && label.textContent.trim() === expectedDisplayName; }",
                         expectedDisplayName
                 );
             }
@@ -294,7 +294,7 @@ public class PlaywrightBrowserIT {
         waitForAuthenticatedUi(currentPage);
         if (expectedDisplayName != null) {
             currentPage.waitForFunction(
-                    "expectedDisplayName => { const label = document.getElementById('es-id-navbar-user-display-name'); return !!label && label.textContent && label.textContent.trim() === expectedDisplayName; }",
+                    "expectedDisplayName => { const label = document.getElementById('es-id-navbar-user-name'); return !!label && label.textContent && label.textContent.trim() === expectedDisplayName; }",
                     expectedDisplayName
             );
         }
@@ -885,6 +885,8 @@ public class PlaywrightBrowserIT {
     @Order(2)
     public void esupSignatureAutoSignImage() throws IOException {
         loginAs(page, PRIMARY_USERNAME, DEFAULT_TEST_PASSWORD, PRIMARY_DISPLAY_NAME);
+        assertEquals("version=" + PlaywrightTestSupport.resourceVersion(),
+                URI.create(page.locator("script[src*='/js/modules/bootstrap/GlobalBootstrap']").getAttribute("src")).getRawQuery());
         page.setViewportSize(390, BROWSER_HEIGHT);
         try {
             Locator navbarToggle = page.locator("#es-id-navbar [data-bs-toggle='offcanvas'][data-bs-target='#es-id-navbar-toggle']");

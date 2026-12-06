@@ -1,4 +1,4 @@
-import {htmx} from "../utils/Htmx.js?version=@version@";
+import {htmx} from "../utils/Htmx.js?version=@resource.version@";
 
 const panel = document.getElementById('es-id-message-panel');
 if (panel) {

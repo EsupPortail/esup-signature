@@ -1,3 +1,3 @@
-import {WorkflowUi} from '../ui/workflows/WorkflowUi.js?version=@version@';
+import {WorkflowUi} from '../ui/workflows/WorkflowUi.js?version=@resource.version@';
 
 new WorkflowUi();

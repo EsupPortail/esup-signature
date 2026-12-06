@@ -1,9 +1,9 @@
-import {htmx} from '../utils/Htmx.js?version=@version@';
-import {initUserSettings} from './UserSettingsBootstrap.js?version=@version@';
-import ShareUi from '../ui/users/ShareUi.js?version=@version@';
-import {initUserReplace} from './UserReplaceBootstrap.js?version=@version@';
-import {initDssClientSettings} from './DssClientSettingsBootstrap.js?version=@version@';
-import {attachDirtyIndicator} from '../ui/DirtyIndicator.js?version=@version@';
+import {htmx} from '../utils/Htmx.js?version=@resource.version@';
+import {initUserSettings} from './UserSettingsBootstrap.js?version=@resource.version@';
+import ShareUi from '../ui/users/ShareUi.js?version=@resource.version@';
+import {initUserReplace} from './UserReplaceBootstrap.js?version=@resource.version@';
+import {initDssClientSettings} from './DssClientSettingsBootstrap.js?version=@resource.version@';
+import {attachDirtyIndicator} from '../ui/DirtyIndicator.js?version=@resource.version@';
 
 const root = document.getElementById('es-settings-workspace');
 const panels = document.getElementById('es-user-settings-view');

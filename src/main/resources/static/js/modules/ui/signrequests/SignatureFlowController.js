@@ -1,5 +1,5 @@
-import {cloneTemplate, templateHtml} from "../../utils/DomTemplates.js?version=@version@";
-import {stageNexuPreference} from './SignatureModeSelection.js?version=@version@';
+import {cloneTemplate, templateHtml} from "../../utils/DomTemplates.js?version=@resource.version@";
+import {stageNexuPreference} from './SignatureModeSelection.js?version=@resource.version@';
 
 export class SignatureFlowController {
 

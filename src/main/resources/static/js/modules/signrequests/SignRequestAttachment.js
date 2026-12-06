@@ -1,7 +1,7 @@
-import {cloneTemplate} from "../utils/DomTemplates.js?version=@version@";
-import {getDocument, GlobalWorkerOptions} from "/vendor/pdfjs-dist/legacy/build/pdf.mjs?version=@version@";
+import {cloneTemplate} from "../utils/DomTemplates.js?version=@resource.version@";
+import {getDocument, GlobalWorkerOptions} from "/vendor/pdfjs-dist/legacy/build/pdf.mjs?version=@resource.version@";
 
-GlobalWorkerOptions.workerSrc = `/vendor/pdfjs-dist/legacy/build/pdf.worker.min.mjs?version=@version@`;
+GlobalWorkerOptions.workerSrc = `/vendor/pdfjs-dist/legacy/build/pdf.worker.min.mjs?version=@resource.version@`;
 
 (() => {
             const urlProfil = document.body.dataset.esupSignrequestProfilePath || 'user';

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-authenticated}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <head>
-<link rel="stylesheet" th:href="@{/vendor/@melloware/coloris/dist/coloris.min.css(version=${versionApp})}" />
+<link rel="stylesheet" th:href="@{/vendor/@melloware/coloris/dist/coloris.min.css(version=${resourceVersion})}" />
 </head>
 <body>
 <main layout:fragment="page-main" role="main">
@@ -186,7 +186,7 @@
     <div th:replace="~{fragments/widgets/admin-help :: panel(#{admin.tags.help})}"></div>
 </th:block>
 <th:block layout:fragment="page-scripts">
-<script th:src="@{/vendor/@melloware/coloris/dist/umd/coloris.min.js(version=${versionApp})}"></script>
+<script th:src="@{/vendor/@melloware/coloris/dist/umd/coloris.min.js(version=${resourceVersion})}"></script>
 </th:block>
 </body>
 </html>

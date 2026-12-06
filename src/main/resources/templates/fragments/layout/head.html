@@ -23,22 +23,22 @@
 		<meta name="esup-sign-buttons-collapse-label" th:content="#{signButtons.collapse}">
         <meta th:replace="~{fragments/layout/head-full :: select-user-messages}">
 		<base href="/">
-		<link rel="stylesheet" th:href="@{/vendor/bootstrap/dist/css/bootstrap.min.css(version=${versionApp})}" />
+		<link rel="stylesheet" th:href="@{/vendor/bootstrap/dist/css/bootstrap.min.css(version=${resourceVersion})}" />
         <th:block th:replace="~{fragments/layout/icons :: resources(false)}"></th:block>
         <th:block th:replace="~{fragments/layout/fonts :: resources}"></th:block>
-        <link rel="stylesheet" th:href="@{/vendor/slim-select/dist/slimselect.css(version=${versionApp})}" />
-<!--		<link rel="stylesheet" th:href="@{/vendor/@eonasdan/tempus-dominus/dist/css/tempus-dominus.css(version=${versionApp})}" />-->
-		<link rel="stylesheet" th:href="@{/vendor/driver.js/dist/driver.css(version=${versionApp})}" />
-		<link rel="stylesheet" th:href="@{/vendor/intl-tel-input/dist/css/intlTelInput.css(version=${versionApp})}" />
-		<link rel="stylesheet" th:href="'/css/app.css?version=' + ${versionApp}" />
+        <link rel="stylesheet" th:href="@{/vendor/slim-select/dist/slimselect.css(version=${resourceVersion})}" />
+<!--		<link rel="stylesheet" th:href="@{/vendor/@eonasdan/tempus-dominus/dist/css/tempus-dominus.css(version=${resourceVersion})}" />-->
+		<link rel="stylesheet" th:href="@{/vendor/driver.js/dist/driver.css(version=${resourceVersion})}" />
+		<link rel="stylesheet" th:href="@{/vendor/intl-tel-input/dist/css/intlTelInput.css(version=${resourceVersion})}" />
+		<link rel="stylesheet" th:href="'/css/app.css?version=' + ${resourceVersion}" />
 
-        <link rel="stylesheet" th:href="@{${navbarDark == true ? '/css/navbar-dark.css' : '/css/navbar-light.css'}(version=${versionApp})}" />
+        <link rel="stylesheet" th:href="@{${ {true: '/css/navbar-dark.css', false: '/css/navbar-light.css'}[navbarDark != (userEppn != authUserEppn)]}(version=${resourceVersion})}" />
 
 		<th:block th:replace="~{fragments/layout/scripts :: core}"></th:block>
 
-<!--		<script th:src="@{/vendor/@popperjs/core/dist/umd/popper.js(version=${versionApp})}"></script>-->
-<!--		<script th:src="@{/vendor/@eonasdan/tempus-dominus/dist/js/tempus-dominus.js(version=${versionApp})}"></script>-->
-		<script th:src="@{/vendor/slim-select/dist/slimselect.js(version=${versionApp})}"></script>
+<!--		<script th:src="@{/vendor/@popperjs/core/dist/umd/popper.js(version=${resourceVersion})}"></script>-->
+<!--		<script th:src="@{/vendor/@eonasdan/tempus-dominus/dist/js/tempus-dominus.js(version=${resourceVersion})}"></script>-->
+		<script th:src="@{/vendor/slim-select/dist/slimselect.js(version=${resourceVersion})}"></script>
 		<th:block th:replace="~{fragments/layout/scripts :: common}"></th:block>
 
 		<th:block th:replace="~{fragments/layout/scripts :: global}"></th:block>

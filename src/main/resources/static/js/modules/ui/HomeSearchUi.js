@@ -1,5 +1,5 @@
-import {htmx} from "../utils/Htmx.js?version=@version@";
-import {initSelectTags} from "../utils/SelectTags.js?version=@version@";
+import {htmx} from "../utils/Htmx.js?version=@resource.version@";
+import {initSelectTags} from "../utils/SelectTags.js?version=@resource.version@";
 export class HomeSearchUi {
     constructor() {
         this.input = document.getElementById('es-id-mega-search');

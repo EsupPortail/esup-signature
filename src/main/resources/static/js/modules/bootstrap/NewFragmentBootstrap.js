@@ -1,4 +1,4 @@
-import {syncSignLevelControls} from "../ui/SignLevelUi.js?version=@version@";
+import {syncSignLevelControls} from "../ui/SignLevelUi.js?version=@resource.version@";
 
 window.toggleSignLevel = function() {
     const signTypeSelect = document.getElementById("es-id-wiz-sign-type-1");

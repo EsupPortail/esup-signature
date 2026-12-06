@@ -19,9 +19,9 @@ class AccessibilityAuditTest {
 
     @Test
     void uiComparisonAcceptsUnfilteredCopiesButRejectsStaleContentAndVersions() {
-        byte[] source = "import './ui.js?version=@version@'; init();".getBytes(StandardCharsets.UTF_8);
+        byte[] source = "import './ui.js?version=@resource.version@'; init();".getBytes(StandardCharsets.UTF_8);
         byte[] filtered = "import './ui.js?version=1.2'; init();".getBytes(StandardCharsets.UTF_8);
-        byte[] cssSource = "@import 'ui.css?version=__project.version__';".getBytes(StandardCharsets.UTF_8);
+        byte[] cssSource = "@import 'ui.css?version=__resource.version__';".getBytes(StandardCharsets.UTF_8);
         byte[] cssFiltered = "@import 'ui.css?version=1.2';".getBytes(StandardCharsets.UTF_8);
         assertThat(AccessibilityAudit.uiResourceMatches(cssSource, cssFiltered, "static/ui.css", "1.2")).isTrue();
         assertThat(AccessibilityAudit.uiResourceMatches(cssSource, cssFiltered, "static/ui.css", "1.3")).isFalse();

@@ -1,5 +1,5 @@
-import {FormFieldsUi} from "../ui/forms/FormFieldsUi.js?version=@version@";
-import {FormManualAdd} from "../ui/forms/FormManualAdd.js?version=@version@";
+import {FormFieldsUi} from "../ui/forms/FormFieldsUi.js?version=@resource.version@";
+import {FormManualAdd} from "../ui/forms/FormManualAdd.js?version=@resource.version@";
 
 function readPrefillTypes() {
     const prefillTypes = {};

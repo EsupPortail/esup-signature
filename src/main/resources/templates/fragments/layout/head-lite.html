@@ -12,16 +12,16 @@
 		<meta name="esup-sign-buttons-collapse-label" th:content="#{signButtons.collapse}">
 		<base href="/" />
 
-		<link rel="stylesheet" th:href="@{/vendor/bootstrap/dist/css/bootstrap.min.css(version=${versionApp})}" />
-		<link rel="stylesheet" th:href="@{/vendor/intl-tel-input/dist/css/intlTelInput.css(version=${versionApp})}" />
+		<link rel="stylesheet" th:href="@{/vendor/bootstrap/dist/css/bootstrap.min.css(version=${resourceVersion})}" />
+		<link rel="stylesheet" th:href="@{/vendor/intl-tel-input/dist/css/intlTelInput.css(version=${resourceVersion})}" />
         <th:block th:replace="~{fragments/layout/icons :: resources(false)}"></th:block>
         <th:block th:replace="~{fragments/layout/fonts :: resources}"></th:block>
-		<link rel="stylesheet" th:href="'/css/app.css?version=' + ${versionApp}" />
-        <link rel="stylesheet" th:href="@{${navbarDark == true ? '/css/navbar-dark.css' : '/css/navbar-light.css'}(version=${versionApp})}" />
+		<link rel="stylesheet" th:href="'/css/app.css?version=' + ${resourceVersion}" />
+        <link rel="stylesheet" th:href="@{${ {true: '/css/navbar-dark.css', false: '/css/navbar-light.css'}[navbarDark != (userEppn != authUserEppn)]}(version=${resourceVersion})}" />
 
 		<th:block th:replace="~{fragments/layout/scripts :: core}"></th:block>
 
-		<script th:src="@{/vendor/croppie/croppie.min.js(version=${versionApp})}"></script>
+		<script th:src="@{/vendor/croppie/croppie.min.js(version=${resourceVersion})}"></script>
 
 		<th:block th:replace="~{fragments/layout/scripts :: common}"></th:block>
 

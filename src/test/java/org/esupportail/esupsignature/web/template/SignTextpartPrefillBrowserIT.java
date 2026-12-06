@@ -92,10 +92,10 @@ class SignTextpartPrefillBrowserIT {
                             "fontSize", fixture.get("fontSize").asDouble(), "width", fixture.get("width").asDouble());
                     Object browserLines = page.evaluate("""
                         async input => {
-                            const {layoutTextAnnotation} = await import('/js/modules/ui/signrequests/TextAnnotationLayout.js?version=2.0.0-SNAPSHOT');
+                            const {layoutTextAnnotation} = await import('/js/modules/ui/signrequests/TextAnnotationLayout.js?version=@resource.version@');
                             return layoutTextAnnotation(input.text, input.fontSize, input.width).lines;
                         }
-                        """, arguments);
+                        """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()), arguments);
                     assertThat(browserLines).as(fixture.get("name").asText()).isEqualTo(
                             org.esupportail.esupsignature.service.utils.pdf.TextAnnotationLayout.wrap(fixture.get("text").asText(),
                                     fixture.get("fontSize").asDouble(), fixture.get("width").asDouble(), font));
@@ -104,13 +104,13 @@ class SignTextpartPrefillBrowserIT {
 
             page.evaluate("""
                 async () => {
-                    const {createPrefillSelect} = await import('/js/modules/ui/signrequests/SignTextpartPrefill.js?version=2.0.0-SNAPSHOT');
+                    const {createPrefillSelect} = await import('/js/modules/ui/signrequests/SignTextpartPrefill.js?version=@resource.version@');
                     const textarea = document.getElementById('es-test-textpart');
                     window.inputCount = 0;
                     textarea.addEventListener('input', () => window.inputCount++);
                     document.getElementById('es-test-toolbar').append(createPrefillSelect(textarea.id, 'test', () => {}));
                 }
-                """);
+                """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()));
             assertThat(page.locator("#es-sign-textpart-prefill-test-select")).hasAccessibleName("Insérer une information");
             assertThat(page.locator("#es-sign-textpart-prefill-test-select option")).hasText(new String[] {
                     "Insérer une information", "Mon affectation — Director", "Mon affectation — Research", "Service [équipe] — Informatique"});
@@ -151,7 +151,7 @@ class SignTextpartPrefillBrowserIT {
             page.evaluate("document.fonts.load(\"16px LiberationSans-Regular\")");
             page.evaluate("""
                 async () => {
-                    const {SignRequestParams} = await import('/js/prototypes/SignRequestParams.js?version=2.0.0-SNAPSHOT');
+                    const {SignRequestParams} = await import('/js/prototypes/SignRequestParams.js?version=@resource.version@');
                     const image = document.createElement('canvas');
                     image.width = 200;
                     image.height = 100;
@@ -159,7 +159,7 @@ class SignTextpartPrefillBrowserIT {
                     window.createTestSignature = (id, model) => new SignRequestParams(false, model, id, 1, 1,
                         'Alice', 'Alice', false, true, false, false, null, false, window.testSignImages, 0, {}, 'signature', {}, 10, null);
                 }
-                """);
+                """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()));
             page.evaluate("""
                 () => {
                     sessionStorage.setItem('favoriteSignRequestParams', JSON.stringify({extraText: '', addExtra: false,
@@ -233,7 +233,7 @@ class SignTextpartPrefillBrowserIT {
             page.evaluate("window.freshPlacement.cross.remove()");
             page.evaluate("""
                 async () => {
-                    const {SignRequestParams} = await import('/js/prototypes/SignRequestParams.js?version=2.0.0-SNAPSHOT');
+                    const {SignRequestParams} = await import('/js/prototypes/SignRequestParams.js?version=@resource.version@');
                     const model = {xPos: 50, yPos: 60, extraName: true, extraDate: true,
                         extraText: 'Existing', addExtra: true, addImage: true, signScale: 1};
                     window.realPlacement = new SignRequestParams(false, model, 31, 1, 1, 'Alice',
@@ -241,7 +241,7 @@ class SignTextpartPrefillBrowserIT {
                     window.realPlacement.tools.classList.remove('d-none');
                     document.getElementById('es-id-extra-tools_31').classList.remove('d-none');
                 }
-                """);
+                """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()));
             page.evaluate("""
                 () => {
                     for (const [flag, tool] of [['extraName', 'extra-name'], ['extraDate', 'extra-date'], ['extraType', 'extra-type']]) {
@@ -272,7 +272,7 @@ class SignTextpartPrefillBrowserIT {
             assertThat(page.evaluate("window.realPlacement.extraText")).isEqualTo("Existing\nDirector");
             page.evaluate("""
                 async () => {
-                    const {SignRequestParams} = await import('/js/prototypes/SignRequestParams.js?version=2.0.0-SNAPSHOT');
+                    const {SignRequestParams} = await import('/js/prototypes/SignRequestParams.js?version=@resource.version@');
                     const signatureFontSize = window.realPlacement.fontSize;
                     const signatureTextSize = getComputedStyle(document.getElementById('es-id-text-extra_31')).fontSize;
                     const inserted = new SignRequestParams(false, null, 41, 1, 1,
@@ -298,7 +298,7 @@ class SignTextpartPrefillBrowserIT {
                         'signature', {defaultFontSize: 22}, 10, null);
                     window.annotation.turnToText();
                 }
-                """);
+                """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()));
             assertThat(page.evaluate("window.insertedTextFontSize")).isEqualTo(10);
             assertThat(page.evaluate("window.insertedTextRenderedFontSize")).isEqualTo("10px");
             assertThat(page.evaluate("window.restoredTextFontSize")).isEqualTo(11);
@@ -581,7 +581,7 @@ class SignTextpartPrefillBrowserIT {
                 """);
             assertThat(page.evaluate("""
                 async () => {
-                    const {SignPlacementController} = await import('/js/modules/ui/signrequests/SignPlacementController.js?version=2.0.0-SNAPSHOT');
+                    const {SignPlacementController} = await import('/js/modules/ui/signrequests/SignPlacementController.js?version=@resource.version@');
                     const placements = [annotation, dragSignature, checkAnnotation];
                     const controller = Object.assign(Object.create(SignPlacementController.prototype), {
                         signRequestParamses: new Map(placements.map(item => [item.id, item]))
@@ -617,7 +617,7 @@ class SignTextpartPrefillBrowserIT {
                     dragSignature.activatePlacement();
                     return true;
                 }
-                """)).isEqualTo(true);
+                """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()))).isEqualTo(true);
             for (double signatureScale : new double[]{0.5, 1, 1.5}) {
                 page.evaluate("""
                     scale => {
@@ -700,7 +700,7 @@ class SignTextpartPrefillBrowserIT {
             assertThat(page.evaluate("lineAnnotation.signHeight >= lineAnnotation.strokeWidth + 4")).isEqualTo(true);
             assertThat(page.evaluate("""
                 async () => {
-                    const {SignPlacementController} = await import('/js/modules/ui/signrequests/SignPlacementController.js?version=2.0.0-SNAPSHOT');
+                    const {SignPlacementController} = await import('/js/modules/ui/signrequests/SignPlacementController.js?version=@resource.version@');
                     const snapshot = SignPlacementController.prototype.buildSignRequestParamsSnapshot.call({}, lineAnnotation);
                     const restored = new window.annotation.constructor(false, snapshot, 40, 1, 1,
                         'Alice', 'Alice', false, false, false, false, null, false, window.testSignImages, 0, {}, 'signature', {}, 10, null);
@@ -709,7 +709,7 @@ class SignTextpartPrefillBrowserIT {
                     restored.cross.remove();
                     return result;
                 }
-                """)).isEqualTo(true);
+                """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()))).isEqualTo(true);
             page.locator("#es-id-vector-thinner_39").click();
             org.junit.jupiter.api.Assertions.assertEquals(2, ((Number) page.evaluate("lineAnnotation.strokeWidth")).doubleValue(), 0.001);
             for (int click = 0; click < 6; click++) {
@@ -846,12 +846,12 @@ class SignTextpartPrefillBrowserIT {
             page.setContent(profile);
             page.evaluate("""
                 async () => {
-                    const {initPersonalProperties} = await import('/js/modules/ui/users/UserPersonalProperties.js?version=2.0.0-SNAPSHOT');
-                    const {htmx} = await import('/js/modules/utils/Htmx.js?version=2.0.0-SNAPSHOT');
+                    const {initPersonalProperties} = await import('/js/modules/ui/users/UserPersonalProperties.js?version=@resource.version@');
+                    const {htmx} = await import('/js/modules/utils/Htmx.js?version=@resource.version@');
                     initPersonalProperties();
                     htmx.process(document.body);
                 }
-                """);
+                """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()));
             assertThat(page.locator("#es-personal-properties-section h2")).hasText(messages.getMessage("user.settings.personal.properties", null, Locale.FRENCH));
             assertThat(page.locator("#es-personal-properties-rows > tr")).hasCount(4);
             assertThat(page.locator("#es-personal-property-title")).hasValue("Director");
@@ -904,10 +904,10 @@ class SignTextpartPrefillBrowserIT {
                     "fragments/signatures/placement-templates", Set.of("templates"), context));
             page.evaluate("""
                 async () => {
-                    const {createPrefillSelect} = await import('/js/modules/ui/signrequests/SignTextpartPrefill.js?version=2.0.0-SNAPSHOT');
+                    const {createPrefillSelect} = await import('/js/modules/ui/signrequests/SignTextpartPrefill.js?version=@resource.version@');
                     document.body.append(createPrefillSelect('es-empty-prefill-target', 'empty', () => {}));
                 }
-                """);
+                """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()));
             assertThat(page.locator("#es-sign-textpart-prefill-empty-select")).isDisabled();
             assertThat(page.locator("#es-sign-textpart-prefill-empty-select option")).hasCount(1);
             context.setVariable("signTextpartPrefills", Map.of());

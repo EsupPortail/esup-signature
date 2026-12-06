@@ -1,6 +1,6 @@
-import {templateHtml} from "../utils/DomTemplates.js?version=@version@";
-import {createHelpTour} from "./HelpTour.js?version=@version@";
-import {markIntroAsRead} from "./HelpState.js?version=@version@";
+import {templateHtml} from "../utils/DomTemplates.js?version=@resource.version@";
+import {createHelpTour} from "./HelpTour.js?version=@resource.version@";
+import {markIntroAsRead} from "./HelpState.js?version=@resource.version@";
 
 export class UserParamsHelp {
 

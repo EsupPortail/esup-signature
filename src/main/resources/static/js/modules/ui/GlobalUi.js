@@ -1,14 +1,14 @@
-import {initRichTextEditors} from "./RichTextEditor.js?version=@version@";
-import {initTooltips} from "../utils/Tooltips.js?version=@version@";
-import {createSlimSelect, initOtpMethods} from "../utils/SlimSelect.js?version=@version@";
-import {htmx} from "../utils/Htmx.js?version=@version@";
-import {default as SelectUser} from "../utils/SelectUser.js?version=@version@";
-import {WizUi} from "./WizUi.js?version=@version@";
-import {initSelectTags, initTagColorPicker} from "../utils/SelectTags.js?version=@version@";
-import {initSignLevelSelect} from "./SignLevelUi.js?version=@version@";
-import {initRgaaPages} from "./RgaaUi.js?version=@version@";
+import {initRichTextEditors} from "./RichTextEditor.js?version=@resource.version@";
+import {initTooltips} from "../utils/Tooltips.js?version=@resource.version@";
+import {createSlimSelect, initOtpMethods} from "../utils/SlimSelect.js?version=@resource.version@";
+import {htmx} from "../utils/Htmx.js?version=@resource.version@";
+import {default as SelectUser} from "../utils/SelectUser.js?version=@resource.version@";
+import {WizUi} from "./WizUi.js?version=@resource.version@";
+import {initSelectTags, initTagColorPicker} from "../utils/SelectTags.js?version=@resource.version@";
+import {initSignLevelSelect} from "./SignLevelUi.js?version=@resource.version@";
+import {initRgaaPages} from "./RgaaUi.js?version=@resource.version@";
 
-import {initMobileNavigation} from "./MobileNavigation.js?version=@version@";
+import {initMobileNavigation} from "./MobileNavigation.js?version=@resource.version@";
 
 export class GlobalUi {
 

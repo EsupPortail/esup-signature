@@ -1,2 +1,2 @@
-export {SignUiFrontDto} from "./ShowSignRequestDataFlowDto.js?version=@version@";
+export {SignUiFrontDto} from "./ShowSignRequestDataFlowDto.js?version=@resource.version@";
 

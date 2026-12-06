@@ -1,14 +1,14 @@
-import {initSelectTags} from "../utils/SelectTags.js?version=@version@";
-import {initOtpMethods} from "../utils/SlimSelect.js?version=@version@";
-import {htmx} from "../utils/Htmx.js?version=@version@";
-import {cloneTemplate} from "../utils/DomTemplates.js?version=@version@";
-import {default as FilesInput} from "../utils/FilesInput.js?version=@version@";
-import {default as SelectUser} from "../utils/SelectUser.js?version=@version@";
-import NotificationCenter from "./NotificationCenter.js?version=@version@";
-import {syncSignLevelControls, syncSignLevelRange} from "./SignLevelUi.js?version=@version@";
-import {Step} from "../../prototypes/Step.js?version=@version@";
-import {setVisible} from "../utils/DomGeometry.js?version=@version@";
-import {Recipient} from "../../prototypes/Recipient.js?version=@version@";
+import {initSelectTags} from "../utils/SelectTags.js?version=@resource.version@";
+import {initOtpMethods} from "../utils/SlimSelect.js?version=@resource.version@";
+import {htmx} from "../utils/Htmx.js?version=@resource.version@";
+import {cloneTemplate} from "../utils/DomTemplates.js?version=@resource.version@";
+import {default as FilesInput} from "../utils/FilesInput.js?version=@resource.version@";
+import {default as SelectUser} from "../utils/SelectUser.js?version=@resource.version@";
+import NotificationCenter from "./NotificationCenter.js?version=@resource.version@";
+import {syncSignLevelControls, syncSignLevelRange} from "./SignLevelUi.js?version=@resource.version@";
+import {Step} from "../../prototypes/Step.js?version=@resource.version@";
+import {setVisible} from "../utils/DomGeometry.js?version=@resource.version@";
+import {Recipient} from "../../prototypes/Recipient.js?version=@resource.version@";
 
 function message(key) {
     return globalThis.esupMessage?.(key) ?? key;

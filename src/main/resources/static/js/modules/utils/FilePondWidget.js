@@ -1,5 +1,5 @@
 import {defineFilePond, createStoreExtension, createValidatorExtension, ClipboardSource,
-    frenchLocale, englishLocale} from '/vendor/filepond/filepond.js?version=@version@';
+    frenchLocale, englishLocale} from '/vendor/filepond/filepond.js?version=@resource.version@';
 
 // Keep the application's upload contract independent of FilePond's entry tree.
 export const FileOrigin = {INPUT: 'input', LOCAL: 'remote'};

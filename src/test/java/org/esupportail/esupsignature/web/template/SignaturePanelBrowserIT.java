@@ -857,8 +857,14 @@ class SignaturePanelBrowserIT {
         page.locator("#ws-tabs-mobile").evaluate("tabs => tabs.classList.remove('es-tabs-loading')");
         page.locator("#es-id-nav-tools").evaluate("toolbar => toolbar.classList.remove('es-tools-disabled')");
         Locator toggle = page.locator("#es-id-sign-buttons-mobile-toggle");
-        for (int width : new int[]{575, 480, 430, 412, 390, 388, 320}) {
+        for (int width : new int[]{575, 480, 430, 412, 390, 388, 350, 349, 320}) {
             page.setViewportSize(width, 844);
+            Locator insertLabel = page.locator("#es-id-add-sign-button-short-label");
+            if (width >= 350) {
+                assertThat(insertLabel).isVisible();
+            } else {
+                assertThat(insertLabel).isHidden();
+            }
             assertThat(page.locator("#ws-tabs-mobile .es-document-counter")).isVisible();
             Locator sidebarToggle = page.locator("#es-id-document-subnav-content-ws-tabs-mobile .es-display-side-btn");
             assertThat(sidebarToggle.evaluate("button => getComputedStyle(button, '::after').content")).isEqualTo("none");

@@ -24,7 +24,7 @@ class JavaScriptImportsTest {
                     if (!url.startsWith(".") && !url.startsWith("/js/")) {
                         continue;
                     }
-                    assertThat(url).as(path + " imports " + url).endsWith(".js?version=@version@");
+                    assertThat(url).as(path + " imports " + url).endsWith(".js?version=@resource.version@");
                     String modulePath = url.substring(0, url.indexOf('?'));
                     Path importedFile;
                     if (modulePath.startsWith("/js/")) {

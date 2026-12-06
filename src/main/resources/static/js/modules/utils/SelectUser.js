@@ -1,5 +1,5 @@
-import {createSlimSelect, decorateSlimSelectValues, initOtpMethods} from "./SlimSelect.js?version=@version@";
-import {cloneTemplate} from "./DomTemplates.js?version=@version@";
+import {createSlimSelect, decorateSlimSelectValues, initOtpMethods} from "./SlimSelect.js?version=@resource.version@";
+import {cloneTemplate} from "./DomTemplates.js?version=@resource.version@";
 export default class SelectUser {
 
     constructor(selectName, limit, signRequestId, csrf) {

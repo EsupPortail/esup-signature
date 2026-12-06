@@ -1,5 +1,6 @@
 package org.esupportail.esupsignature.web.template;
 
+import org.esupportail.esupsignature.playwright.PlaywrightTestSupport;
 import org.junit.jupiter.api.Test;
 import org.springdoc.core.properties.SwaggerUiConfigProperties;
 import org.springdoc.webmvc.ui.SwaggerResourceResolver;
@@ -11,9 +12,6 @@ import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.servlet.resource.PathResourceResolver;
 import org.springframework.web.servlet.resource.ResourceHttpRequestHandler;
 
-import javax.xml.XMLConstants;
-import javax.xml.parsers.DocumentBuilderFactory;
-import javax.xml.xpath.XPathFactory;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -139,13 +137,9 @@ class StaticResourceFilteringTest {
 
     @Test
     void copiedScriptsAndStylesResolveVersionsWithoutChangingTheirContent() throws Exception {
-        DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-        factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
-        factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
-        factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
-        String version = XPathFactory.newInstance().newXPath().evaluate("/project/version",
-                factory.newDocumentBuilder().parse(Path.of("pom.xml").toFile()));
+        String version = PlaywrightTestSupport.resourceVersion();
         assertFalse(version.isBlank());
+        assertTrue(version.matches(".+-\\d{17}"), version);
 
         Path sourceRoot = Path.of("src/main/resources/static");
         Path outputRoot = Path.of("target/classes/static");
@@ -157,8 +151,8 @@ class StaticResourceFilteringTest {
             assertAll(resources.stream().map(source -> () -> {
                 Path relative = sourceRoot.relativize(source);
                 String expected = Files.readString(source)
-                        .replace("@version@", version)
-                        .replace("__project.version__", version);
+                        .replace("@resource.version@", version)
+                        .replace("__resource.version__", version);
                 String actual = Files.readString(outputRoot.resolve(relative));
                 assertEquals(expected, actual, relative.toString());
                 Matcher vendorScript = Pattern.compile("/vendor/[^\\s\"'`]+\\.(?:mjs|js)[^\"'`]*").matcher(actual);

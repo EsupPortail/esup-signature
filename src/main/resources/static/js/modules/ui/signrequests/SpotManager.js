@@ -1,5 +1,5 @@
-import {cloneTemplate} from "../../utils/DomTemplates.js?version=@version@";
-import {setStyles} from "../../utils/DomGeometry.js?version=@version@";
+import {cloneTemplate} from "../../utils/DomTemplates.js?version=@resource.version@";
+import {setStyles} from "../../utils/DomGeometry.js?version=@resource.version@";
 export class SpotManager {
 
     static addControllers = new Map();

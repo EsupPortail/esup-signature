@@ -11,11 +11,17 @@ import com.microsoft.playwright.Route;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
 import org.springframework.core.io.ClassPathResource;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -40,6 +46,53 @@ class MobileNavigationIT {
         }
     }
 
+    @ParameterizedTest
+    @CsvSource({"390, false", "390, true", "576, true", "768, true", "991, true"})
+    void userInformationScrollsWithTheMobileMenu(int width, boolean scrollbars) throws IOException {
+        try (BrowserContext browserContext = browser.newContext()) {
+            Page page = openProfilePage(browserContext, width, scrollbars);
+            page.locator("#es-test-menu-toggle").click();
+            page.locator("#es-id-user-toggle").click();
+            page.waitForFunction("document.getElementById('es-id-user-infos').classList.contains('show')");
+            assertThat(page.locator("#es-id-user-infos")).hasCSS("position", "static");
+            assertThat(page.locator("#es-id-user-infos")).hasCSS("max-height", "none");
+            page.waitForFunction("document.getElementById('es-id-navbar-offcanvas-body').scrollHeight > document.getElementById('es-id-navbar-offcanvas-body').clientHeight");
+            page.locator("#es-id-navbar-offcanvas-body").evaluate("element => element.scrollTop = 0");
+            swipe(browserContext, page, 195, 300, 195, 160);
+            page.waitForFunction("document.getElementById('es-id-navbar-offcanvas-body').scrollTop > 0");
+            assertThat(page.locator("#es-id-navbar-toggle.show")).hasCount(1);
+            page.locator("#es-id-navbar-offcanvas-body").evaluate("element => element.scrollTop = element.scrollHeight");
+            assertThat((Boolean) page.locator("#es-test-profile-action").evaluate("""
+                    element => {
+                        const action = element.getBoundingClientRect();
+                        const body = document.getElementById('es-id-navbar-offcanvas-body').getBoundingClientRect();
+                        return action.top >= body.top && action.bottom <= body.bottom + 1
+                            && element.contains(document.elementFromPoint(action.x + action.width / 2, action.y + action.height / 2));
+                    }
+                    """)).isTrue();
+            page.locator("#es-id-user-toggle").click();
+            assertThat(page.locator("#es-id-user-infos")).isHidden();
+            assertThat(page.locator("#es-id-navbar-toggle.show")).hasCount(1);
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"992, false", "992, true", "1200, true"})
+    void userInformationRemainsAnAbsolutePanelBelowTheDesktopNavbar(int width, boolean scrollbars) throws IOException {
+        try (BrowserContext browserContext = browser.newContext()) {
+            Page page = openProfilePage(browserContext, width, scrollbars);
+            double menuHeight = page.locator("#es-id-navbar-offcanvas-body").boundingBox().height;
+            page.locator("#es-id-user-toggle").click();
+            page.waitForFunction("document.getElementById('es-id-user-infos').classList.contains('show')");
+            assertThat(page.locator("#es-id-user-infos")).hasCSS("position", "absolute");
+            assertThat(page.locator("#es-id-user-infos").boundingBox().y)
+                    .isGreaterThanOrEqualTo(page.locator("#es-id-navbar").boundingBox().height);
+            assertThat(page.locator("#es-id-navbar-offcanvas-body").boundingBox().height).isEqualTo(menuHeight);
+            page.locator("#es-id-user-toggle").click();
+            assertThat(page.locator("#es-id-user-infos")).isHidden();
+        }
+    }
+
     @Test
     void menuClosesWithNativeBackdropEscapeAndSwipeOnlyOnMobile() {
         try (BrowserContext browserContext = browser.newContext()) {
@@ -54,10 +107,12 @@ class MobileNavigationIT {
             assertThat(page.locator("#es-id-navbar-toggle")).isFocused();
             swipe(browserContext, page, 220, 600, 220, 460);
             assertClosed(page);
+            assertThat(page.locator("#es-test-menu-toggle")).not().isFocused();
             page.locator("#es-test-menu-toggle").click();
             assertThat(page.locator("#es-id-navbar-toggle")).isFocused();
             page.keyboard().press("Escape");
             assertClosed(page);
+            assertThat(page.locator("#es-test-menu-toggle")).isFocused();
             page.setViewportSize(891, 844);
             page.locator("#es-test-menu-toggle").click();
             assertThat(page.locator("#es-id-navbar-toggle")).isFocused();
@@ -99,18 +154,18 @@ class MobileNavigationIT {
     }
 
     @Test
-    void edgeDragsFollowTheFingerWithoutHandlingKonvaOrDuplicatingListeners() {
+    void innerBandDragsFollowTheFingerWithoutHandlingKonvaOrDuplicatingListeners() {
         try (BrowserContext browserContext = browser.newContext()) {
             Page page = openPage(browserContext);
-            swipe(browserContext, page, 10, 600, 30, 600);
+            swipe(browserContext, page, 20, 600, 40, 600);
             page.waitForFunction("!document.querySelector('.offcanvas-backdrop')");
             assertThat(page.locator("#es-id-sidebar.show")).hasCount(0);
-            swipe(browserContext, page, 10, 600, 10, 450);
+            swipe(browserContext, page, 20, 600, 20, 450);
             assertThat(page.locator("#es-id-sidebar.show")).hasCount(0);
             CDPSession session = browserContext.newCDPSession(page);
             try {
-                touch(session, "touchStart", 10, 600);
-                touch(session, "touchMove", 110, 600);
+                touch(session, "touchStart", 20, 600);
+                touch(session, "touchMove", 120, 600);
                 assertThat(page.locator("#es-id-sidebar").boundingBox().x).isCloseTo(-290, org.assertj.core.data.Offset.offset(1.0));
                 touch(session, "touchMove", 230, 600);
                 touch(session, "touchEnd", 0, 0);
@@ -121,33 +176,146 @@ class MobileNavigationIT {
             assertThat(page.locator("#es-id-sidebar").boundingBox().x).isCloseTo(0, org.assertj.core.data.Offset.offset(1.0));
             swipe(browserContext, page, 250, 600, 40, 600);
             page.waitForFunction("!document.querySelector('.offcanvas-backdrop')");
-            assertThat(page.locator("#es-id-navbar-circuit-toggle")).isFocused();
-            swipe(browserContext, page, 380, 600, 160, 600);
+            assertThat(page.locator("#es-id-navbar-circuit-toggle")).not().isFocused();
+            swipe(browserContext, page, 354, 600, 160, 600);
             page.waitForFunction("!document.querySelector('.es-mobile-panel-settling')");
             assertThat(page.locator("#es-id-sign-buttons")).hasClass(Pattern.compile(".*\\bshow\\b.*"));
-            page.keyboard().press("Escape");
+            swipe(browserContext, page, 160, 600, 370, 600);
             page.waitForFunction("!document.querySelector('.offcanvas-backdrop')");
+            assertThat(page.locator("#es-id-sign-buttons-mobile-toggle")).not().isFocused();
             swipe(browserContext, page, 120, 600, 200, 600);
             swipe(browserContext, page, 10, 180, 110, 180);
-            swipe(browserContext, page, 50, 180, 160, 180);
+            swipe(browserContext, page, 20, 180, 160, 180);
             assertThat(page.locator("#es-id-sidebar.show, #es-id-sign-buttons.show")).hasCount(0);
             assertThat(((Number) page.evaluate("window.esTestKonvaTouches")).intValue()).isGreaterThan(0);
             assertThat(((Number) page.evaluate("window.esTestRect.x()")).doubleValue()).isGreaterThan(20);
             page.setViewportSize(576, 844);
-            swipe(browserContext, page, 10, 600, 230, 600);
+            swipe(browserContext, page, 20, 600, 230, 600);
             assertThat(page.locator("#es-id-sidebar.show")).hasCount(0);
             page.setViewportSize(390, 844);
             page.evaluate("document.dispatchEvent(new Event('htmx:afterSwap')); document.dispatchEvent(new Event('htmx:afterSwap'))");
-            swipe(browserContext, page, 10, 600, 230, 600);
+            swipe(browserContext, page, 20, 600, 230, 600);
             page.waitForFunction("!document.querySelector('.es-mobile-panel-settling')");
             assertThat(page.locator("#es-id-sidebar")).hasClass(Pattern.compile(".*\\bshow\\b.*"));
             assertThat(page.locator(".offcanvas-backdrop")).hasCount(1);
         }
     }
 
+    @Test
+    void circuitOpensFromPdfWhenOnlyTheDocumentTriggerIsAvailable() {
+        try (BrowserContext browserContext = browser.newContext()) {
+            Page page = openPage(browserContext);
+            page.evaluate("document.getElementById('es-id-navbar-circuit-toggle').remove()");
+            swipe(browserContext, page, 20, 450, 230, 450);
+            page.waitForFunction("!document.querySelector('.es-mobile-panel-settling')");
+            assertThat(page.locator("#es-id-sidebar")).hasClass(Pattern.compile(".*\\bshow\\b.*"));
+            page.keyboard().press("Escape");
+            page.waitForFunction("!document.querySelector('.offcanvas-backdrop')");
+            swipe(browserContext, page, 195, 450, 300, 450);
+            assertThat(page.locator("#es-id-sidebar.show")).hasCount(0);
+        }
+    }
+
+    @Test
+    void systemMarginsAndPageCentreDoNotOpenPanels() {
+        try (BrowserContext browserContext = browser.newContext()) {
+            Page page = openPage(browserContext);
+            for (int startX : List.of(0, 7, 33, 195, 341, 367, 389)) {
+                int endX = 160;
+                if (startX < 195) {
+                    endX = 230;
+                }
+                swipe(browserContext, page, startX, 600, endX, 600);
+                assertThat(page.locator("#es-id-sidebar.show, #es-id-sign-buttons.show")).hasCount(0);
+                assertThat(page.locator(".offcanvas-backdrop")).hasCount(0);
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {8, 32, 342, 366})
+    void innerBandBoundariesOpenPanelsAndSystemMarginsDoNotCloseThem(int startX) {
+        try (BrowserContext browserContext = browser.newContext()) {
+            Page page = openPage(browserContext);
+            int endX = 160;
+            String panelId = "es-id-sign-buttons";
+            if (startX < 195) {
+                endX = 230;
+                panelId = "es-id-sidebar";
+            }
+            swipe(browserContext, page, startX, 600, endX, 600);
+            page.waitForFunction("!document.querySelector('.es-mobile-panel-settling')");
+            assertThat(page.locator("#" + panelId)).hasClass(Pattern.compile(".*\\bshow\\b.*"));
+            if (startX < 195) {
+                swipe(browserContext, page, 380, 600, 160, 600);
+            } else {
+                swipe(browserContext, page, 4, 600, 230, 600);
+            }
+            assertThat(page.locator("#" + panelId)).hasClass(Pattern.compile(".*\\bshow\\b.*"));
+            page.keyboard().press("Escape");
+            page.waitForFunction("!document.querySelector('.offcanvas-backdrop')");
+        }
+    }
+
     private static void assertClosed(Page page) {
         page.waitForFunction("!document.querySelector('#es-id-navbar-toggle.show, #es-id-navbar-toggle.hiding')");
         assertThat(page.locator(".offcanvas-backdrop")).hasCount(0);
+    }
+
+    private static Page openProfilePage(BrowserContext browserContext, int width, boolean scrollbars) throws IOException {
+        Document template = Jsoup.parse(new ClassPathResource("templates/fragments/layout/nav.html")
+                .getContentAsString(StandardCharsets.UTF_8));
+        String scrollbarResources = "";
+        if (scrollbars) {
+            scrollbarResources = """
+                    <link rel="stylesheet" href="/vendor/overlayscrollbars/styles/overlayscrollbars.min.css">
+                    <script src="/vendor/overlayscrollbars/browser/overlayscrollbars.browser.es6.min.js"></script>
+                    <script type="module" src="/js/modules/bootstrap/ScrollbarsBootstrap.js"></script>
+                    """;
+        }
+        String html = """
+                <!doctype html><html lang="fr"><head><meta name="viewport" content="width=device-width, initial-scale=1">
+                <link rel="stylesheet" href="/vendor/bootstrap/dist/css/bootstrap.min.css">
+                <link rel="stylesheet" href="/css/app.css">
+                %s</head><body>
+                <header id="es-id-header" class="fixed-top"><nav id="es-id-navbar" class="%s">
+                    <button id="es-test-menu-toggle" class="navbar-toggler" data-bs-toggle="offcanvas" data-bs-target="#es-id-navbar-toggle">A</button>
+                    <div id="es-id-navbar-toggle" class="%s" tabindex="-1">
+                        <div class="offcanvas-header"><button class="btn-close" data-bs-dismiss="offcanvas"></button></div>
+                        <div id="es-id-navbar-offcanvas-body" class="%s">
+                            <ul id="es-id-navbar-buttons" class="%s">%s</ul>
+                            <ul id="es-id-user-buttons" class="navbar-nav"><li class="nav-item d-flex align-items-center">
+                                <a id="es-id-user-toggle" class="btn" href="#es-id-user-infos" data-bs-toggle="collapse">B</a>
+                            </li></ul>
+                            <div id="es-id-user-infos" class="%s">
+                                <div style="height:260px"></div><button id="es-test-profile-action" class="btn">C</button>
+                            </div>
+                        </div>
+                    </div>
+                </nav></header>
+                <script src="/vendor/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+                <script type="module">
+                    import {initMobileNavigation} from '/js/modules/ui/MobileNavigation.js';
+                    initMobileNavigation(); window.esTestReady = true;
+                </script></body></html>
+                """.formatted(scrollbarResources, template.getElementById("es-id-navbar").className(),
+                template.getElementById("es-id-navbar-toggle").className(),
+                template.getElementById("es-id-navbar-offcanvas-body").className(),
+                template.getElementById("es-id-navbar-buttons").className(),
+                "<li class=nav-item><a class=btn>A</a></li>".repeat(7),
+                template.getElementById("es-id-user-infos").className());
+        Page page = browserContext.newPage();
+        page.setViewportSize(width, 440);
+        page.route("http://profile-navigation.test/**", route -> {
+            if (URI.create(route.request().url()).getPath().equals("/")) {
+                route.fulfill(new Route.FulfillOptions().setContentType("text/html").setBody(html));
+            } else {
+                serve(route);
+            }
+        });
+        page.navigate("http://profile-navigation.test/");
+        page.waitForFunction("window.esTestReady === true");
+        return page;
     }
 
     private static Page openPage(BrowserContext browserContext) {
@@ -199,6 +367,8 @@ class MobileNavigationIT {
                         data-bs-target="#es-id-sign-buttons" data-bs-toggle="offcanvas">Actions</button></nav></header>
                     <div id="es-id-sidebar" class="offcanvas offcanvas-start" tabindex="-1" aria-label="Circuit"></div>
                     <div id="es-id-sign-buttons" class="offcanvas-sm offcanvas-end" tabindex="-1" aria-label="Actions"></div>
+                    <button id="es-id-document-circuit-toggle-ws-tabs-mobile" class="d-none" data-bs-target="#es-id-sidebar"></button>
+                    <div id="es-id-pdf" style="position:absolute;top:420px;left:0;width:300px;height:80px"></div>
                     <div id="es-test-konva" style="margin-top:150px;touch-action:none"></div>
                     <script src="/vendor/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
                     <script src="/vendor/konva/konva.min.js"></script>

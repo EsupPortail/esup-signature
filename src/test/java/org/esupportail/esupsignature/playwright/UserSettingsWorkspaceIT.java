@@ -167,7 +167,7 @@ class UserSettingsWorkspaceIT {
                 String type = "text/javascript";
                 if (path.endsWith(".css")) type = "text/css";
                 String body = file.getContentAsString(java.nio.charset.StandardCharsets.UTF_8)
-                        .replace("@version@", "2.0.0-SNAPSHOT").replace("__project.version__", "2.0.0-SNAPSHOT");
+                        .replace("@resource.version@", PlaywrightTestSupport.resourceVersion()).replace("__resource.version__", PlaywrightTestSupport.resourceVersion());
                 route.fulfill(new Route.FulfillOptions().setContentType(type).setBody(body));
             } catch (Exception exception) {
                 route.fulfill(new Route.FulfillOptions().setStatus(404));
@@ -1128,12 +1128,12 @@ class UserSettingsWorkspaceIT {
         }
         page.evaluate("""
                 async () => {
-                    const {SignatureFlowController} = await import('/js/modules/ui/signrequests/SignatureFlowController.js?version=2.0.0-SNAPSHOT');
+                    const {SignatureFlowController} = await import('/js/modules/ui/signrequests/SignatureFlowController.js?version=@resource.version@');
                     window.esTestFlow = Object.create(SignatureFlowController.prototype);
                     window.esTestFlow.gotoNextToolbarToggleIds = ['es-id-sign-goto-next-switch'];
                     window.esTestFlow.syncGotoNextToolbarButtons(false);
                 }
-                """);
+                """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()));
         String inactive = page.locator("#es-id-sign-goto-next-switch").evaluate("e => getComputedStyle(e).color").toString();
         page.evaluate("() => window.esTestFlow.syncGotoNextToolbarButtons(true)");
         assertThat(page.locator("#es-id-sign-goto-next-switch")).hasAttribute("aria-pressed", "true");
@@ -1188,6 +1188,7 @@ class UserSettingsWorkspaceIT {
         context.setVariable("validationToolsEnabled", false);
         context.setVariable("paramMenu", section);
         context.setVariable("versionApp", "2.0.0-SNAPSHOT");
+        context.setVariable("resourceVersion", PlaywrightTestSupport.resourceVersion());
         context.setVariable("userImagesIds", List.of());
         context.setVariable("signImagesJson", signImagesJson);
         context.setVariable("favoriteSignRequestParamsJson", "null");

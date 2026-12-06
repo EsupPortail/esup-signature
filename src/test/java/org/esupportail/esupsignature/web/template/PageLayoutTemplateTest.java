@@ -120,7 +120,7 @@ class PageLayoutTemplateTest {
                     assertThat(script.hasAttr("th:src")).as(path + " external script").isTrue();
                     if (script.attr("th:src").contains("/js/modules/")) {
                         assertThat(script.attr("th:src")).as(path + " module version")
-                                .contains("${versionApp}").doesNotContain("} +", "@[");
+                                .contains("${resourceVersion}").doesNotContain("} +", "@[");
                     }
                 }
             }
@@ -166,6 +166,7 @@ class PageLayoutTemplateTest {
                     new ThymeleafEvaluationContext(applicationContext, null));
             context.setVariable("layoutTemplate", "fragments/layout/" + layout);
             context.setVariable("versionApp", "layout-test");
+            context.setVariable("resourceVersion", "layout-resource-test");
             context.setVariable("globalProperties", new GlobalProperties());
             context.setVariable("_csrf", new DefaultCsrfToken("X-CSRF-TOKEN", "_csrf", "test"));
             context.setVariable("navbarDark", false);
@@ -198,32 +199,32 @@ class PageLayoutTemplateTest {
             assertThat(rendered.select("#es-id-sidebar-container.es-sidebar.d-flex")).hasSize(1);
             assertThat(rendered.select("#es-id-main-panel.flex-grow-1.overflow-auto")).hasSize(1);
             assertThat(rendered.select("head link[href='/fixture.css']")).hasSize(1);
-            assertThat(rendered.select("head link[href='/vendor/overlayscrollbars/styles/overlayscrollbars.min.css?version=layout-test']")).hasSize(1);
+            assertThat(rendered.select("head link[href='/vendor/overlayscrollbars/styles/overlayscrollbars.min.css?version=layout-resource-test']")).hasSize(1);
             assertThat(rendered.select("head title")).hasSize(1);
             assertThat(rendered.select("head meta[name=viewport]")).hasSize(1);
             List<String> scripts = rendered.select("script[src]").eachAttr("src");
             assertThat(scripts).doesNotHaveDuplicates();
             assertThat(rendered.select("script[src^=/vendor/], link[rel=stylesheet][href^=/vendor/]")).allSatisfy(element -> {
                 String url = element.attr("src") + element.attr("href");
-                assertThat(url).endsWith("?version=layout-test");
+                assertThat(url).endsWith("?version=layout-resource-test");
                 assertThat(url).doesNotContainPattern("/\\d+\\.\\d+\\.\\d+/");
             });
             assertThat(scripts).noneMatch(script -> script.toLowerCase(Locale.ROOT).contains("jquery"));
-            assertThat(scripts).containsSubsequence("/vendor/overlayscrollbars/browser/overlayscrollbars.browser.es6.min.js?version=layout-test",
-                    "/js/modules/bootstrap/ScrollbarsBootstrap.js?version=layout-test");
-            assertThat(scripts).containsSubsequence("/vendor/konva/konva.min.js?version=layout-test",
-                    "/vendor/@tarekraafat/autocomplete.js/dist/autoComplete.min.js?version=layout-test",
-                    "/js/modules/utils/PlacementInteractions.js?version=layout-test",
-                    "/js/modules/utils/Autocomplete.js?version=layout-test", "/vendor/bootstrap/dist/js/bootstrap.bundle.min.js?version=layout-test",
+            assertThat(scripts).containsSubsequence("/vendor/overlayscrollbars/browser/overlayscrollbars.browser.es6.min.js?version=layout-resource-test",
+                    "/js/modules/bootstrap/ScrollbarsBootstrap.js?version=layout-resource-test");
+            assertThat(scripts).containsSubsequence("/vendor/konva/konva.min.js?version=layout-resource-test",
+                    "/vendor/@tarekraafat/autocomplete.js/dist/autoComplete.min.js?version=layout-resource-test",
+                    "/js/modules/utils/PlacementInteractions.js?version=layout-resource-test",
+                    "/js/modules/utils/Autocomplete.js?version=layout-resource-test", "/vendor/bootstrap/dist/js/bootstrap.bundle.min.js?version=layout-resource-test",
                     "/i18n/messages.js?lang=fr",
-                    "/js/modules/ui/ModalUi.js?version=layout-test",
-                    "/js/modules/bootstrap/Fixture.js?version=layout-test");
+                    "/js/modules/ui/ModalUi.js?version=layout-resource-test",
+                    "/js/modules/bootstrap/Fixture.js?version=layout-resource-test");
             assertThat(rendered.select("script[src*='/GlobalBootstrap.js']").size()).isEqualTo(globalScriptCount);
             assertThat(rendered.select("script[src*='/PdfJsBootstrap.js']").size()).isEqualTo(pdfScriptCount);
-            assertThat(scripts).contains("/js/modules/i18n/LanguageSelector.js?version=layout-test",
-                    "/js/modules/utils/Htmx.js?version=layout-test");
+            assertThat(scripts).contains("/js/modules/i18n/LanguageSelector.js?version=layout-resource-test",
+                    "/js/modules/utils/Htmx.js?version=layout-resource-test");
             assertThat(rendered.body().children().last().attr("src"))
-                    .isEqualTo("/js/modules/bootstrap/Fixture.js?version=layout-test");
+                    .isEqualTo("/js/modules/bootstrap/Fixture.js?version=layout-resource-test");
         }
     }
 
@@ -251,7 +252,7 @@ class PageLayoutTemplateTest {
                             </th:block>
                         </main>
                         <th:block layout:fragment="page-modals"><div id="es-id-fixture-modal" class="modal"></div></th:block>
-                        <th:block layout:fragment="page-scripts"><script type="module" th:src="@{/js/modules/bootstrap/Fixture.js(version=${versionApp})}"></script></th:block>
+                        <th:block layout:fragment="page-scripts"><script type="module" th:src="@{/js/modules/bootstrap/Fixture.js(version=${resourceVersion})}"></script></th:block>
                         </body></html>
                         """);
             }

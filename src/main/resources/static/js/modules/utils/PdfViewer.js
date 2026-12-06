@@ -1,14 +1,14 @@
-import {EventBus} from "../../customs/ui_utils.js?version=@version@";
-import {EventFactory} from "./EventFactory.js?version=@version@";
-import {DataField} from "../../prototypes/DataField.js?version=@version@";
-import {LayerHighlighter} from "./pdf/LayerHighlighter.js?version=@version@";
-import {PdfHandPanController} from "./pdf/PdfHandPanController.js?version=@version@";
-import {PdfLayerController} from "./pdf/PdfLayerController.js?version=@version@";
-import {PdfLinkFieldValidator} from "./pdf/PdfLinkFieldValidator.js?version=@version@";
-import {PdfFormManager} from "./pdf/PdfFormManager.js?version=@version@";
-import {PdfNavigationController} from "./pdf/PdfNavigationController.js?version=@version@";
-import {PdfProgressController} from "./pdf/PdfProgressController.js?version=@version@";
-import {PdfRendererController} from "./pdf/PdfRendererController.js?version=@version@";
+import {EventBus} from "../../customs/ui_utils.js?version=@resource.version@";
+import {EventFactory} from "./EventFactory.js?version=@resource.version@";
+import {DataField} from "../../prototypes/DataField.js?version=@resource.version@";
+import {LayerHighlighter} from "./pdf/LayerHighlighter.js?version=@resource.version@";
+import {PdfHandPanController} from "./pdf/PdfHandPanController.js?version=@resource.version@";
+import {PdfLayerController} from "./pdf/PdfLayerController.js?version=@resource.version@";
+import {PdfLinkFieldValidator} from "./pdf/PdfLinkFieldValidator.js?version=@resource.version@";
+import {PdfFormManager} from "./pdf/PdfFormManager.js?version=@resource.version@";
+import {PdfNavigationController} from "./pdf/PdfNavigationController.js?version=@resource.version@";
+import {PdfProgressController} from "./pdf/PdfProgressController.js?version=@resource.version@";
+import {PdfRendererController} from "./pdf/PdfRendererController.js?version=@resource.version@";
 
 export class PdfViewer extends EventFactory {
 
@@ -121,7 +121,7 @@ export class PdfViewer extends EventFactory {
                 throw new Error("PdfViewer: url est vide");
             }
             if (globalThis.pdfjsLib.GlobalWorkerOptions) {
-                globalThis.pdfjsLib.GlobalWorkerOptions.workerSrc = `/vendor/pdfjs-dist/legacy/build/pdf.worker.min.mjs?version=@version@`;
+                globalThis.pdfjsLib.GlobalWorkerOptions.workerSrc = `/vendor/pdfjs-dist/legacy/build/pdf.worker.min.mjs?version=@resource.version@`;
             }
             this.progressController.startProgress();
             const loadingTask = globalThis.pdfjsLib.getDocument({

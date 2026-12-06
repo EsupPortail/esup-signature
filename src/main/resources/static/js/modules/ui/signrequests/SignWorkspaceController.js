@@ -1,15 +1,15 @@
-import {setVisible} from "../../utils/DomGeometry.js?version=@version@";
-import {SignKeyboardNavigation} from "./SignKeyboardNavigation.js?version=@version@";
-import {PdfViewer} from "../../utils/PdfViewer.js?version=@version@";
-import {SignPlacementController} from "./SignPlacementController.js?version=@version@";
-import {WheelDetector} from "../../utils/WheelDetector.js?version=@version@";
-import {SignToolbar} from "./SignToolbar.js?version=@version@";
-import {CommentManager} from "./CommentManager.js?version=@version@";
-import {SpotManager} from "./SpotManager.js?version=@version@";
-import {SignSpaceManager} from "./SignSpaceManager.js?version=@version@";
-import {PostitManager} from "./PostitManager.js?version=@version@";
-import {WorkspaceState} from "./WorkspaceState.js?version=@version@";
-import {SignatureImageResolver, SPECIAL_SIGN_IMAGE_NUMBERS} from "./SignatureImageResolver.js?version=@version@";
+import {setVisible} from "../../utils/DomGeometry.js?version=@resource.version@";
+import {SignKeyboardNavigation} from "./SignKeyboardNavigation.js?version=@resource.version@";
+import {PdfViewer} from "../../utils/PdfViewer.js?version=@resource.version@";
+import {SignPlacementController} from "./SignPlacementController.js?version=@resource.version@";
+import {WheelDetector} from "../../utils/WheelDetector.js?version=@resource.version@";
+import {SignToolbar} from "./SignToolbar.js?version=@resource.version@";
+import {CommentManager} from "./CommentManager.js?version=@resource.version@";
+import {SpotManager} from "./SpotManager.js?version=@resource.version@";
+import {SignSpaceManager} from "./SignSpaceManager.js?version=@resource.version@";
+import {PostitManager} from "./PostitManager.js?version=@resource.version@";
+import {WorkspaceState} from "./WorkspaceState.js?version=@resource.version@";
+import {SignatureImageResolver, SPECIAL_SIGN_IMAGE_NUMBERS} from "./SignatureImageResolver.js?version=@resource.version@";
 
 export class SignWorkspaceController {
 

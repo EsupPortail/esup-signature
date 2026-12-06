@@ -1,5 +1,5 @@
-import {disposeTooltips} from "./Tooltips.js?version=@version@";
-import htmx from '/vendor/htmx.org/dist/htmx.esm.js?version=@version@';
+import {disposeTooltips} from "./Tooltips.js?version=@resource.version@";
+import htmx from '/vendor/htmx.org/dist/htmx.esm.js?version=@resource.version@';
 
 Object.assign(htmx.config, {
     includeIndicatorCSS: false,

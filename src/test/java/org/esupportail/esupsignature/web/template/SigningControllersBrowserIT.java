@@ -65,10 +65,10 @@ class SigningControllersBrowserIT {
         page.navigate("http://signing.test/");
         page.evaluate("""
                 async () => {
-                    window.Nexu = (await import('/js/modules/ui/signrequests/Nexu.js?version=2.0.0-SNAPSHOT')).Nexu;
-                    window.SignUi = (await import('/js/modules/ui/signrequests/SignUi.js?version=2.0.0-SNAPSHOT')).SignUi;
-                    window.SignWorkspaceController = (await import('/js/modules/ui/signrequests/SignWorkspaceController.js?version=2.0.0-SNAPSHOT')).SignWorkspaceController;
-                    window.NexuProcessUi = (await import('/js/modules/ui/signrequests/NexuProcessUi.js?version=2.0.0-SNAPSHOT')).NexuProcessUi;
+                    window.Nexu = (await import('/js/modules/ui/signrequests/Nexu.js?version=@resource.version@')).Nexu;
+                    window.SignUi = (await import('/js/modules/ui/signrequests/SignUi.js?version=@resource.version@')).SignUi;
+                    window.SignWorkspaceController = (await import('/js/modules/ui/signrequests/SignWorkspaceController.js?version=@resource.version@')).SignWorkspaceController;
+                    window.NexuProcessUi = (await import('/js/modules/ui/signrequests/NexuProcessUi.js?version=@resource.version@')).NexuProcessUi;
                     window.csrf = {parameterName: '_csrf', token: 'test-token', headerName: 'X-CSRF-TOKEN'};
                     window.ui = Object.create(SignUi.prototype);
                     Object.assign(ui, {state: {signRequestId: 42, currentStepNumber: 2}, csrf,
@@ -84,7 +84,7 @@ class SigningControllersBrowserIT {
                     Object.assign(workspace, {isPdf: false, signRequestId: 42, csrf, dataDraftSavePromise: Promise.resolve()});
                     window.esupMessage = key => key;
                 }
-                """);
+                """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()));
     }
 
     @AfterEach

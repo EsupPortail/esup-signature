@@ -22,7 +22,7 @@
         <meta id="es-id-pdf-compatibility-messages"
               th:data-browser-error="#{client.pdf.browserError}"
               th:data-load-error="#{client.pdf.loadError}">
-        <script th:src="@{/js/customs/pdf-compatibility.js(version=${versionApp})}"></script>
+        <script th:src="@{/js/customs/pdf-compatibility.js(version=${resourceVersion})}"></script>
         <meta id="es-id-select-user-messages" th:fragment="select-user-messages" name="esup-select-user-messages"
               th:data-placeholder-multiple="#{selectUser.placeholderMultiple}"
               th:data-placeholder-single="#{selectUser.placeholderSingle}"
@@ -37,28 +37,28 @@
               th:data-external="#{selectUser.external}"
               th:data-remove-user="#{common.action.delete}" />
 		<base href="/">
-		<link rel="stylesheet" th:href="@{/vendor/pdfjs-dist/legacy/web/pdf_viewer.css(version=${versionApp})}" />
-		<link rel="stylesheet" th:href="@{/vendor/bootstrap/dist/css/bootstrap.min.css(version=${versionApp})}" />
-		<link rel="stylesheet" th:href="@{/vendor/croppie/croppie.css(version=${versionApp})}" />
+		<link rel="stylesheet" th:href="@{/vendor/pdfjs-dist/legacy/web/pdf_viewer.css(version=${resourceVersion})}" />
+		<link rel="stylesheet" th:href="@{/vendor/bootstrap/dist/css/bootstrap.min.css(version=${resourceVersion})}" />
+		<link rel="stylesheet" th:href="@{/vendor/croppie/croppie.css(version=${resourceVersion})}" />
         <th:block th:replace="~{fragments/layout/icons :: resources(true)}"></th:block>
         <th:block th:replace="~{fragments/layout/fonts :: resources}"></th:block>
-		<link rel="stylesheet" th:href="@{/vendor/@eonasdan/tempus-dominus/dist/css/tempus-dominus.css(version=${versionApp})}" />
-		<link rel="stylesheet" th:href="@{/vendor/slim-select/dist/slimselect.css(version=${versionApp})}" />
-		<link rel="stylesheet" th:href="@{/vendor/driver.js/dist/driver.css(version=${versionApp})}" />
-		<link rel="stylesheet" th:href="@{/vendor/intl-tel-input/dist/css/intlTelInput.css(version=${versionApp})}" />
-		<link rel="stylesheet" th:href="'/css/app.css?version=' + ${versionApp}" />
+		<link rel="stylesheet" th:href="@{/vendor/@eonasdan/tempus-dominus/dist/css/tempus-dominus.css(version=${resourceVersion})}" />
+		<link rel="stylesheet" th:href="@{/vendor/slim-select/dist/slimselect.css(version=${resourceVersion})}" />
+		<link rel="stylesheet" th:href="@{/vendor/driver.js/dist/driver.css(version=${resourceVersion})}" />
+		<link rel="stylesheet" th:href="@{/vendor/intl-tel-input/dist/css/intlTelInput.css(version=${resourceVersion})}" />
+		<link rel="stylesheet" th:href="'/css/app.css?version=' + ${resourceVersion}" />
 
-        <link rel="stylesheet" th:href="@{${navbarDark == true ? '/css/navbar-dark.css' : '/css/navbar-light.css'}(version=${versionApp})}" />
+        <link rel="stylesheet" th:href="@{${ {true: '/css/navbar-dark.css', false: '/css/navbar-light.css'}[navbarDark != (userEppn != authUserEppn)]}(version=${resourceVersion})}" />
 
 		<th:block th:replace="~{fragments/layout/scripts :: core}"></th:block>
 
 
-		<script th:src="@{/vendor/croppie/croppie.min.js(version=${versionApp})}"></script>
-		<script th:src="@{/vendor/@popperjs/core/dist/umd/popper.js(version=${versionApp})}"></script>
-		<script th:src="@{/vendor/@eonasdan/tempus-dominus/dist/js/tempus-dominus.js(version=${versionApp})}"></script>
-        <script id="es-id-pdf-js-bootstrap" type="module" th:src="'/js/modules/bootstrap/PdfJsBootstrap.js?version=' + ${versionApp}"></script>
-		<script th:src="@{/vendor/slim-select/dist/slimselect.js(version=${versionApp})}"></script>
-		<script th:src="@{/vendor/signature_pad/dist/signature_pad.umd.js(version=${versionApp})}"></script>
+		<script th:src="@{/vendor/croppie/croppie.min.js(version=${resourceVersion})}"></script>
+		<script th:src="@{/vendor/@popperjs/core/dist/umd/popper.js(version=${resourceVersion})}"></script>
+		<script th:src="@{/vendor/@eonasdan/tempus-dominus/dist/js/tempus-dominus.js(version=${resourceVersion})}"></script>
+        <script id="es-id-pdf-js-bootstrap" type="module" th:src="'/js/modules/bootstrap/PdfJsBootstrap.js?version=' + ${resourceVersion}"></script>
+		<script th:src="@{/vendor/slim-select/dist/slimselect.js(version=${resourceVersion})}"></script>
+		<script th:src="@{/vendor/signature_pad/dist/signature_pad.umd.js(version=${resourceVersion})}"></script>
 		<th:block th:replace="~{fragments/layout/scripts :: common}"></th:block>
 
 		<th:block th:replace="~{fragments/layout/scripts :: global}"></th:block>

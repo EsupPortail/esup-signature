@@ -523,9 +523,9 @@
 </div>
 </th:block>
 <th:block layout:fragment="page-scripts">
-<script th:src="@{/vendor/echarts/dist/echarts.min.js(version=${versionApp})}"></script>
-<script type="module" th:src="'/js/modules/bootstrap/AdminChartsBootstrap.js?version=' + ${versionApp}"></script>
-<script type="module" th:src="'/js/modules/bootstrap/WorkflowBootstrap.js?version=' + ${versionApp}"></script>
+<script th:src="@{/vendor/echarts/dist/echarts.min.js(version=${resourceVersion})}"></script>
+<script type="module" th:src="'/js/modules/bootstrap/AdminChartsBootstrap.js?version=' + ${resourceVersion}"></script>
+<script type="module" th:src="'/js/modules/bootstrap/WorkflowBootstrap.js?version=' + ${resourceVersion}"></script>
 </th:block>
 </body>
 </html>

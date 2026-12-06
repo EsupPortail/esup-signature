@@ -1,5 +1,5 @@
-import SelectUser from "../utils/SelectUser.js?version=@version@";
-import {syncSignLevelControls} from "../ui/SignLevelUi.js?version=@version@";
+import SelectUser from "../utils/SelectUser.js?version=@resource.version@";
+import {syncSignLevelControls} from "../ui/SignLevelUi.js?version=@resource.version@";
 
 function metaContent(name) {
     return document.querySelector(`meta[name="${name}"]`)?.getAttribute("content") ?? "";

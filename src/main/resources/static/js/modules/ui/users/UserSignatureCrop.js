@@ -1,4 +1,4 @@
-import {EventFactory} from "../../utils/EventFactory.js?version=@version@";
+import {EventFactory} from "../../utils/EventFactory.js?version=@resource.version@";
 
 export class UserSignatureCrop extends EventFactory {
 
