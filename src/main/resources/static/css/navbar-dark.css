@@ -54,9 +54,3 @@
     color: var(--es-navbar-color);
     background-color: var(--es-navbar-active-bg);
 }
-
-@media (max-width: 575.98px) {
-    #es-id-navbar .navbar-collapse {
-        background-color: var(--es-navbar-bg);
-    }
-}

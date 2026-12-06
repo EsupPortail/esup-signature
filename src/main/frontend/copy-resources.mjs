@@ -20,6 +20,7 @@ const distributions = {
     'driver.js': ['dist/driver.js.mjs', 'dist/driver.css'],
     echarts: ['dist/echarts.min.js'],
     moment: ['moment.js', 'locale/fr.js'],
+    hammerjs: ['hammer.min.js'],
     bootstrap: ['dist/css/bootstrap.min.css', 'dist/js/bootstrap.bundle.min.js'],
     croppie: ['croppie.js', 'croppie.min.js', 'croppie.css'],
     'ace-builds': ['src-noconflict'],

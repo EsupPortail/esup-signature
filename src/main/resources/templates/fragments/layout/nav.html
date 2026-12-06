@@ -18,10 +18,14 @@
             <img id="logo" alt="Logo Esup-Signature" th:src="${navbarDark} ? @{/images/logo.svg} : @{/images/logo-alt.png}"/>
         </a>
         <img id="logo" th:if="${user.userType.name() == 'external'}" alt="Logo Esup-Signature" th:src="${navbarDark} ? @{/images/logo.svg} : @{/images/logo-alt.png}"/>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#es-id-navbar-toggle" aria-controls="es-id-navbar-toggle" aria-expanded="false" th:aria-label="#{nav.openMenu}">
+        <button class="navbar-toggler" type="button" data-bs-toggle="offcanvas" data-bs-target="#es-id-navbar-toggle" aria-controls="es-id-navbar-toggle" th:aria-label="#{nav.openMenu}">
             <span class="navbar-toggler-icon"></span>
         </button>
-        <div id="es-id-navbar-toggle" class="collapse navbar-collapse justify-content-between">
+        <div id="es-id-navbar-toggle" class="offcanvas offcanvas-top" tabindex="-1" th:aria-label="#{nav.openMenu}">
+            <div id="es-id-navbar-offcanvas-header" class="offcanvas-header justify-content-end pb-0">
+                <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#es-id-navbar-toggle" th:aria-label="#{common.action.close}"></button>
+            </div>
+            <div id="es-id-navbar-offcanvas-body" class="offcanvas-body justify-content-between">
             <ul id="es-id-navbar-buttons" class="navbar-nav gap-1" th:if="${#authorization.expression('isAuthenticated()')}">
                 <li class="nav-item d-lg-none">
                     <a id="es-id-link-home-mobile" th:classappend="${ {true: 'es-navbar-active', false: null}[activeMenu == 'home']}"
@@ -157,8 +161,6 @@
                     </a>
                 </li>
             </ul>
-        </div>
-    </nav>
     <div id="es-id-user-infos" th:if="${user.name != null && !#authorization.expression('hasRole(''ROLE_OTP'')')}" class="alert alert-light position-absolute user-infos es-drop-shadows collapse text-start p-2 p-sm-3 mb-0">
         <div id="es-id-user-infos-identity" class="d-flex align-items-center gap-3 mb-3">
             <div id="es-id-navbar-user-avatar2" class="rounded-circle text-dark d-flex align-items-center justify-content-center fw-semibold"
@@ -230,6 +232,9 @@
             </form>
         </div>
     </div>
+            </div>
+        </div>
+    </nav>
     <script type="module" th:src="'/js/modules/bootstrap/NavBootstrap.js?version=' + ${versionApp}"></script>
 </header>
 </html>

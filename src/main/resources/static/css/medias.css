@@ -879,20 +879,6 @@
         width: 4rem;
     }
 
-    #es-id-header:has(#es-id-navbar-toggle.show)::before {
-        content: "";
-        position: fixed;
-        inset: 0;
-        z-index: -1;
-        pointer-events: none;
-        background-color: rgb(0 0 0 / 35%);
-    }
-
-    #es-id-navbar-toggle {
-        padding: .5rem;
-        border-top: 1px solid var(--es-navbar-border-color);
-    }
-
     body.es-signrequest-page #es-id-document-tools-overlay {
         gap: .25rem;
         padding-inline: .25rem;
@@ -1003,12 +989,6 @@
 
     .es-nav-item-label {
         display: inline !important;
-    }
-
-    .navbar-collapse {
-        position: absolute;
-        width: 100%;
-        top: 50px;
     }
 
     #es-id-breadcrumb {
