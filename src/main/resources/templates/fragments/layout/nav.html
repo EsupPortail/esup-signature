@@ -5,9 +5,9 @@
 <!--/*@thymesVar id="suUsers" type="java.util.List<org.esupportail.esupsignature.entity.User>"*/-->
 <!--/*@thymesVar id="globalProperties" type="org.esupportail.esupsignature.config.GlobalProperties"*/-->
 <!--/*@thymesVar id="keystoreFileName" type="java.lang.String"*/-->
-<header id="es-id-header" th:fragment="nav" class="fixed-top" th:with="isUserOnSu = ${userEppn != authUserEppn}, currentPage=${ {true: 'page', false: null}}, currentSection=${ {true: 'true', false: null}}">
+<header id="es-id-header" th:fragment="nav" class="fixed-top" th:with="isUserOnSu = ${userEppn != authUserEppn}, effectiveNavbarDark=${navbarDark != (userEppn != authUserEppn)}, currentPage=${ {true: 'page', false: null}}, currentSection=${ {true: 'true', false: null}}">
 <form id="es-default-sign-image-form" method="post" th:action="@{/user/users}" class="d-none"></form>
-    <nav id="es-id-navbar" th:data-bs-theme="${navbarDark} ? 'dark' : 'light'" class="nav nav-pills navbar navbar-expand-lg border-bottom" th:classappend="|${(isUserOnSu && user.name != null) ? 'es-bg-striped' : ''} ${#authorization.expression('hasAuthority(''ROLE_PREVIOUS_ADMINISTRATOR'')') ? 'bg-danger' : ''}">
+    <nav id="es-id-navbar" th:data-bs-theme="${ {true: 'dark', false: 'light'}[effectiveNavbarDark]}" class="nav nav-pills navbar navbar-expand-lg border-bottom" th:classappend="${ {true: 'bg-danger'}[#authorization.expression('hasAuthority(''ROLE_PREVIOUS_ADMINISTRATOR'')')]}">
         <button id="es-id-navbar-circuit-toggle" type="button"
                 th:if="${activeMenu == 'signbooks' || (showSignRequest != null && (user.userType.name() != 'external' || !showSignRequest.workflow.disableSidebarForExternal))}"
                 th:with="sidebarLabelKey=${ {true: 'signbooks.filters.open', false: 'signRequestSidebar.showCircuit'}[activeMenu == 'signbooks']}"
@@ -16,9 +16,13 @@
             <i class="fi fi-rr-sidebar" aria-hidden="true"></i>
         </button>
         <a th:if="${#authorization.expression('hasRole(''ROLE_USER'')')}" href="/" class="navbar-brand d-flex flex-row justify-content-start ms-2 pe-2" aria-label="Esup-Signature">
-            <img id="logo" alt="Logo Esup-Signature" th:src="${navbarDark} ? @{/images/logo.svg} : @{/images/logo-alt.png}"/>
+            <img id="logo" th:if="${effectiveNavbarDark}" alt="Logo Esup-Signature" th:src="@{/images/logo.svg}"/>
+            <img id="logo" th:unless="${effectiveNavbarDark}" alt="Logo Esup-Signature" th:src="@{/images/logo-alt.png}"/>
         </a>
-        <img id="logo" th:if="${user.userType.name() == 'external'}" alt="Logo Esup-Signature" th:src="${navbarDark} ? @{/images/logo.svg} : @{/images/logo-alt.png}"/>
+        <th:block th:if="${user.userType.name() == 'external'}">
+            <img id="logo" th:if="${effectiveNavbarDark}" alt="Logo Esup-Signature" th:src="@{/images/logo.svg}"/>
+            <img id="logo" th:unless="${effectiveNavbarDark}" alt="Logo Esup-Signature" th:src="@{/images/logo-alt.png}"/>
+        </th:block>
         <button class="navbar-toggler" type="button" data-bs-toggle="offcanvas" data-bs-target="#es-id-navbar-toggle" aria-controls="es-id-navbar-toggle" th:aria-label="#{nav.openMenu}">
             <i class="fi fi-br-menu-burger" aria-hidden="true"></i>
         </button>
@@ -79,11 +83,23 @@
                         </div>
                     </div>
                 </li>
-                <li class="nav-item dropdown" th:if="${userEppn != authUserEppn  && globalProperties.shareMode > 0}">
-                    <form th:method="'post'" th:action="'/user/users/shares/change'" class="d-inline" th:if="${userEppn != authUserEppn}"><button type="submit" id="es-id-link-undelegate"  class="btn text-nowrap es-btn-transparent btn-outline-secondary d-flex align-items-center gap-2">
-                        <i class="fi fi-rr-user-slash"></i>
-                        <span class="es-nav-item-label d-none d-xl-inline" th:text="#{nav.leaveDelegation}"></span>
-                    </button></form>
+                <li class="nav-item" th:if="${isUserOnSu && globalProperties.shareMode > 0}">
+                    <div id="es-id-delegation-alert" class="d-flex align-items-center gap-2 bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-3 px-2 lh-sm" role="status">
+                        <i class="fi fi-rr-users flex-shrink-0" aria-hidden="true"></i>
+                        <div id="es-id-delegation-identity" class="small overflow-hidden">
+                            <strong class="d-block" th:text="#{nav.delegation.active}"></strong>
+                            <span id="es-id-delegation-actors" class="d-block text-truncate"
+                                  th:text="#{nav.delegation.actors(${authUser.firstname + ' ' + authUser.name}, ${user.firstname + ' ' + user.name})}"
+                                  th:title="#{nav.delegation.actors(${authUser.firstname + ' ' + authUser.name}, ${user.firstname + ' ' + user.name})}"></span>
+                        </div>
+                        <form th:method="'post'" th:action="'/user/users/shares/change'" class="ms-auto flex-shrink-0">
+                            <button type="submit" id="es-id-link-undelegate" class="btn btn-sm btn-warning d-flex align-items-center gap-2 text-nowrap"
+                                    th:title="#{nav.leaveDelegation}" th:aria-label="#{nav.leaveDelegation}">
+                                <i class="fi fi-rr-user-slash" aria-hidden="true"></i>
+                                <span class="d-none d-xxl-inline" th:text="#{nav.delegation.leave}"></span>
+                            </button>
+                        </form>
+                    </div>
                 </li>
                 <li class="nav-item" th:if="${isRoleManager && userEppn == authUserEppn}" th:title="#{nav.manager}">
                     <a
@@ -118,10 +134,10 @@
                     <a id="es-id-user-toggle" class="btn text-nowrap es-btn-transparent user-toggle d-inline-flex flex-row-reverse flex-lg-row align-items-center me-1 p-1 px-3"
                        th:classappend="${ {true: 'es-navbar-active', false: null}[activeMenu == 'user']}"
                        th:aria-current="${currentSection[activeMenu == 'user']}"
-                       type="button" href="#es-id-user-infos"
+                       type="button" th:href="${ {false: '#es-id-user-infos'}[isUserOnSu]}"
+                       th:attr="data-bs-toggle=${ {false: 'collapse'}[isUserOnSu]}, aria-disabled=${isUserOnSu}, tabindex=${ {true: '-1'}[isUserOnSu]}"
                        aria-expanded="false"
-                       aria-controls="es-id-user-infos"
-                       data-bs-toggle="collapse">
+                       aria-controls="es-id-user-infos">
                         <span id="es-id-navbar-dss-client-indicator"
                               class="badge rounded-pill d-inline-flex align-items-center gap-1"
                               th:classappend="${hasConnectedDssClient} ? 'text-bg-success' : 'text-bg-light text-muted'"
@@ -130,7 +146,11 @@
                             <i class="fi fi-rr-usb-pendrive" aria-hidden="true"></i>
                             <span class="visually-hidden" th:text="${hasConnectedDssClient} ? #{nav.dssClient.connected} : #{nav.dssClient.disconnected}"></span>
                         </span> 
-                        <b id="es-id-navbar-user-display-name" class="es-nav-item-label d-none d-xl-inline" th:text="${!#strings.isEmpty(user.name) && !#strings.isEmpty(user.firstname) ? user.firstname + ' ' + user.name : user.email}"></b>
+                        <span id="es-id-navbar-delegation-badge" th:if="${isUserOnSu}" class="badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle me-1" th:text="#{nav.delegation.badge}"></span>
+                        <b id="es-id-navbar-user-display-name" class="es-nav-item-label d-none d-xl-inline">
+                            <span id="es-id-navbar-user-name" th:with="hasName=${!#strings.isEmpty(user.name) && !#strings.isEmpty(user.firstname)}"
+                                  th:text="${ {true: user.firstname + ' ' + user.name, false: user.email}[hasName]}"></span>
+                        </b>
                         <div class="user-toggle align-middle ms-2">
                             <div id="es-id-navbar-user-avatar" class="rounded-circle text-dark d-flex align-items-center justify-content-center fw-semibold"
                                  style="width: 2rem; height: 2rem; flex-shrink: 0; font-size: 0.75rem;"
@@ -162,7 +182,7 @@
                     </a>
                 </li>
             </ul>
-    <div id="es-id-user-infos" th:if="${user.name != null && !#authorization.expression('hasRole(''ROLE_OTP'')')}" class="alert alert-light position-absolute user-infos es-drop-shadows collapse text-start p-2 p-sm-3 mb-0">
+    <div id="es-id-user-infos" th:if="${user.name != null && !#authorization.expression('hasRole(''ROLE_OTP'')')}" th:classappend="${ {true: 'd-none'}[isUserOnSu]}" class="alert alert-light position-absolute user-infos es-drop-shadows collapse text-start p-2 p-sm-3 mb-0">
         <div id="es-id-user-infos-identity" class="d-flex align-items-center gap-3 mb-3">
             <div id="es-id-navbar-user-avatar2" class="rounded-circle text-dark d-flex align-items-center justify-content-center fw-semibold"
                  style="width: 3rem; height: 3rem; flex-shrink: 0;"
@@ -176,6 +196,8 @@
             </div>
             <div id="es-id-user-infos-name" class="text-break">
                 <div id="es-id-user-infos-full-name" class="fw-semibold" th:text="${user.firstname + ' ' + user.name}"></div>
+                <span th:if="${isUserOnSu}" class="d-block small text-body-secondary"
+                      th:text="#{nav.delegation.actors(${authUser.firstname + ' ' + authUser.name}, ${user.firstname + ' ' + user.name})}"></span>
                 <span class="small text-body-secondary" th:text="${user.email}"></span>
             </div>
         </div>

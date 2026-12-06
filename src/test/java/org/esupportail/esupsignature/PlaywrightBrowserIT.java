@@ -259,10 +259,10 @@ public class PlaywrightBrowserIT {
     }
 
     private String getCurrentAuthenticatedDisplayName(Page currentPage) {
-        if (currentPage.locator("#es-id-navbar-user-display-name").count() == 0) {
+        if (currentPage.locator("#es-id-navbar-user-name").count() == 0) {
             return null;
         }
-        String text = currentPage.textContent("#es-id-navbar-user-display-name");
+        String text = currentPage.textContent("#es-id-navbar-user-name");
         return text == null ? null : text.trim();
     }
 
@@ -279,7 +279,7 @@ public class PlaywrightBrowserIT {
         if (isAuthenticatedUiVisible(currentPage)) {
             if (expectedDisplayName != null) {
                 currentPage.waitForFunction(
-                        "expectedDisplayName => { const label = document.getElementById('es-id-navbar-user-display-name'); return !!label && label.textContent && label.textContent.trim() === expectedDisplayName; }",
+                        "expectedDisplayName => { const label = document.getElementById('es-id-navbar-user-name'); return !!label && label.textContent && label.textContent.trim() === expectedDisplayName; }",
                         expectedDisplayName
                 );
             }
@@ -294,7 +294,7 @@ public class PlaywrightBrowserIT {
         waitForAuthenticatedUi(currentPage);
         if (expectedDisplayName != null) {
             currentPage.waitForFunction(
-                    "expectedDisplayName => { const label = document.getElementById('es-id-navbar-user-display-name'); return !!label && label.textContent && label.textContent.trim() === expectedDisplayName; }",
+                    "expectedDisplayName => { const label = document.getElementById('es-id-navbar-user-name'); return !!label && label.textContent && label.textContent.trim() === expectedDisplayName; }",
                     expectedDisplayName
             );
         }

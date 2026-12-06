@@ -17,7 +17,7 @@
         <th:block th:replace="~{fragments/layout/icons :: resources(false)}"></th:block>
         <th:block th:replace="~{fragments/layout/fonts :: resources}"></th:block>
 		<link rel="stylesheet" th:href="'/css/app.css?version=' + ${resourceVersion}" />
-        <link rel="stylesheet" th:href="@{${navbarDark == true ? '/css/navbar-dark.css' : '/css/navbar-light.css'}(version=${resourceVersion})}" />
+        <link rel="stylesheet" th:href="@{${ {true: '/css/navbar-dark.css', false: '/css/navbar-light.css'}[navbarDark != (userEppn != authUserEppn)]}(version=${resourceVersion})}" />
 
 		<th:block th:replace="~{fragments/layout/scripts :: core}"></th:block>
 

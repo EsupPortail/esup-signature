@@ -10,6 +10,19 @@ test('navbar centers desktop actions and keeps the mobile language menu visible 
     const template = readFileSync(new URL('templates/fragments/layout/nav.html', resources), 'utf8');
     const navLabels = [...template.matchAll(/<(?:span|b)([^>]*class="es-nav-item-label[^"]*"[^>]*)>/g)]
         .map(([, attributes]) => '<span' + attributes + '>A</span>').join('');
+    assert.match(template, /effectiveNavbarDark=\$\{navbarDark != \(userEppn != authUserEppn\)\}/);
+    assert.match(template, /id="es-id-navbar-delegation-badge" th:if="\$\{isUserOnSu\}"/);
+    for (const head of ['head.html', 'head-lite.html', 'head-full.html']) {
+        assert.ok(readFileSync(new URL('templates/fragments/layout/' + head, resources), 'utf8').includes('[navbarDark != (userEppn != authUserEppn)]'));
+    }
+    const delegationBadge = template.match(/<span id="es-id-navbar-delegation-badge"[^>]*><\/span>/)[0];
+    const userToggle = template.match(/<a id="es-id-user-toggle"[\s\S]*?<\/a>/)[0];
+    assert.ok(userToggle.indexOf('es-id-navbar-delegation-badge') < userToggle.indexOf('es-id-navbar-user-display-name'));
+    assert.match(template, /th:if="\$\{effectiveNavbarDark\}" alt="Logo Esup-Signature" th:src="@\{\/images\/logo.svg\}"/);
+    assert.match(template, /th:unless="\$\{effectiveNavbarDark\}" alt="Logo Esup-Signature" th:src="@\{\/images\/logo-alt.png\}"/);
+    const delegation = template.match(/<div id="es-id-delegation-alert"[\s\S]*?<\/form>\s*<\/div>/)[0];
+    assert.match(template, /th:classappend="\$\{ \{true: 'd-none'\}\[isUserOnSu\]\}"/);
+    assert.match(template, /data-bs-toggle=\$\{ \{false: 'collapse'\}\[isUserOnSu\]\}/);
     const badge = template.match(/<span id="es-id-navbar-badge-to-sign"(?:[^>"']|"[^"]*"|'[^']*')*>/)[0] + '79</span>';
     const circuit = template.match(/<button id="es-id-navbar-circuit-toggle"[\s\S]*?<\/button>/)[0];
     const menuToggle = template.match(/<button class="navbar-toggler"[\s\S]*?<\/button>/)[0];
@@ -33,7 +46,7 @@ test('navbar centers desktop actions and keeps the mobile language menu visible 
             <ul id="es-id-navbar-buttons" class="${classes('es-id-navbar-buttons')}">
             <li class="nav-item"><a class="btn">${navLabels}${badge}</a></li>
             <li class="nav-item"><a class="btn" style="height:32px">B</a></li></ul>
-            <ul id="es-id-user-buttons" class="navbar-nav"><li class="nav-item d-flex align-items-center"><a id="es-id-user-toggle" class="btn">C</a>${logout}</li><li class="nav-item"><div id="es-id-display-controls"${language}</li><li class="nav-item d-flex align-items-center">${help}</li></ul>
+            <ul id="es-id-user-buttons" class="navbar-nav"><li class="nav-item d-flex align-items-center"><a id="es-id-user-toggle" class="btn">C${delegationBadge}</a>${logout}</li><li class="nav-item"><div id="es-id-display-controls"${language}</li><li class="nav-item d-flex align-items-center">${help}</li></ul>
             <div id="es-id-user-infos" class="${classes('es-id-user-infos')}"><div style="height:400px"></div></div>
             </div></div></nav></header>${listToggle}<main class="es-page-layout es-main-content" id="es-test-content"></main>`);
         writeFileSync(join(directory, 'test.html'), `<pre id="result"></pre><script>
@@ -101,6 +114,22 @@ test('navbar centers desktop actions and keeps the mobile language menu visible 
                         groups: Math.abs(center(doc.getElementById('es-id-navbar-buttons')) - center(doc.getElementById('es-id-user-buttons'))),
                         buttons: Math.abs(center(doc.querySelector('#es-id-navbar-buttons a')) - center(doc.querySelectorAll('#es-id-navbar-buttons a')[1])),
                         mobileAlignment: frame.contentWindow.getComputedStyle(doc.getElementById('es-id-navbar-buttons')).alignItems});
+                    doc.getElementById('es-id-user-infos').classList.add('d-none');
+                    const actions = doc.getElementById('es-id-navbar-buttons');
+                    actions.innerHTML = '<li class="nav-item"><a class="btn">Accueil</a></li><li class="nav-item">' + ${JSON.stringify(delegation)} + '</li>';
+                    doc.getElementById('es-id-delegation-identity').querySelector('strong').textContent = 'Mode délégation actif';
+                    doc.getElementById('es-id-delegation-actors').textContent = 'David Lemaignent agit pour Démo Esup';
+                    doc.getElementById('es-id-navbar-delegation-badge').textContent = 'Délégué';
+                    const delegationBadgeRect = doc.getElementById('es-id-navbar-delegation-badge').getBoundingClientRect();
+                    const alert = doc.getElementById('es-id-delegation-alert').getBoundingClientRect();
+                    const exit = doc.getElementById('es-id-link-undelegate').getBoundingClientRect();
+                    results[results.length - 1].delegation = {
+                        badgeVisible: delegationBadgeRect.width > 0 && delegationBadgeRect.height > 0,
+                        height: doc.getElementById('es-id-navbar').getBoundingClientRect().height,
+                        right: alert.right, viewport: width, alertHeight: alert.height,
+                        exitInside: exit.left >= alert.left && exit.right <= alert.right && exit.top >= alert.top && exit.bottom <= alert.bottom,
+                        panelHidden: doc.getElementById('es-id-user-infos').getClientRects().length === 0
+                    };
                 }
                 document.getElementById('result').textContent = JSON.stringify(results);
             })();</script>`);
@@ -119,6 +148,12 @@ test('navbar centers desktop actions and keeps the mobile language menu visible 
             }
             if (result.width < 992) assert.equal(result.labelsVisible, true, JSON.stringify(result));
             assert.equal(result.navbarHeight, 51);
+            assert.equal(result.delegation.height, 51);
+            assert.equal(result.delegation.badgeVisible, true);
+            assert.equal(result.delegation.alertHeight, 44);
+            assert.ok(result.delegation.right <= result.delegation.viewport, JSON.stringify(result));
+            assert.equal(result.delegation.exitInside, true, JSON.stringify(result));
+            assert.equal(result.delegation.panelHidden, true);
             assert.equal(result.headerRight, result.viewportRight, JSON.stringify(result));
             assert.equal(result.menuPosition, 'absolute');
             assert.equal(result.menuVisible, true, JSON.stringify(result));

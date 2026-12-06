@@ -1103,3 +1103,23 @@ label[for="es-id-signbooks-display-mode-switch"] {
 .es-sign-textpart-prefill {
     margin-top: 4px;
 }
+
+#es-id-delegation-alert {
+    height: 44px;
+    max-width: 32rem;
+}
+
+#es-id-delegation-identity {
+    min-width: 0;
+}
+
+#es-id-navbar-buttons #es-id-link-undelegate {
+    height: 32px;
+    padding: 0.25rem 0.5rem;
+}
+
+@media (min-width: 992px) {
+    #es-id-delegation-alert {
+        max-width: clamp(16rem, 34vw, 32rem);
+    }
+}
