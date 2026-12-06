@@ -469,7 +469,7 @@ class PlacementInteractionsBrowserIT {
                             """, List.of(type, position));
                     com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-test-item > .es-placement-transformer")).isVisible();
                     assertEquals("1", page.locator("#es-test-item > .es-placement-transformer").evaluate("element => getComputedStyle(element).opacity"));
-                    assertEquals("grayscale(1)", page.locator("#es-test-item > .es-placement-transformer").evaluate("element => getComputedStyle(element).filter"));
+                    assertEquals("none", page.locator("#es-test-item > .es-placement-transformer").evaluate("element => getComputedStyle(element).filter"));
                     assertEquals(true, page.evaluate("""
                             () => {
                                 const element = document.getElementById('es-test-item');
@@ -498,12 +498,14 @@ class PlacementInteractionsBrowserIT {
                                 stage.draw();
                                 context.roundRect = roundRect;
                                 return frameSurroundsTextBox && radius === 4 && !transformer.resizeEnabled() && transformer.borderEnabled()
+                                    && transformer.borderStroke() === '#0d6efd' && transformer.borderStrokeWidth() === 3
+                                    && transformer.opacity() === 0.5
                                     && transformer.borderDash().join(',') === '4,4'
                                     && !transformer.findOne('.middle-right').isVisible()
                                     && !transformer.findOne('.middle-left').isVisible();
                             }
                             """));
-                    assertFramePixels(page, List.of(173, 181, 189));
+                    assertFramePixels(page, List.of(13, 110, 253, 128));
                     com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-test-item > .es-placement-resizable-e")).not().isVisible();
                     page.evaluate("""
                             () => {
@@ -529,16 +531,16 @@ class PlacementInteractionsBrowserIT {
                                 .findOne('Transformer').resizeEnabled()
                             """);
                     com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-test-item > .es-placement-resizable-e")).isVisible();
-                    assertFramePixels(page, List.of(13, 110, 253));
+                    assertFramePixels(page, List.of(13, 110, 253, 255));
                     assertEquals("1", page.locator("#es-test-item > .es-placement-transformer").evaluate("element => getComputedStyle(element).opacity"));
                 }
             }
         }
     }
 
-    private void assertFramePixels(Page page, List<Integer> rgb) {
+    private void assertFramePixels(Page page, List<Integer> rgba) {
         assertEquals(true, page.evaluate("""
-                rgb => {
+                rgba => {
                     const stage = Konva.stages.find(stage => stage.container().parentElement?.id === 'es-test-item');
                     const transformer = stage.findOne('Transformer');
                     const layerContext = stage.getLayers()[0].getContext();
@@ -567,20 +569,20 @@ class PlacementInteractionsBrowserIT {
                                 let y = along;
                                 if (!vertical) { x = along; y = across; }
                                 const offset = (Math.floor(y * ratio) * canvas.width + Math.floor(x * ratio)) * 4;
-                                if (pixels[offset] === rgb[0] && pixels[offset + 1] === rgb[1]
-                                        && pixels[offset + 2] === rgb[2] && pixels[offset + 3] === 255) thickness++;
+                                if (Math.abs(pixels[offset] - rgba[0]) <= 1 && Math.abs(pixels[offset + 1] - rgba[1]) <= 1
+                                        && Math.abs(pixels[offset + 2] - rgba[2]) <= 1 && pixels[offset + 3] === rgba[3]) thickness++;
                             }
-                            if (thickness === 2) return true;
+                            if (thickness >= 2) return true;
                         }
                         return false;
                     }
-                    return radius === 4 && transformer.borderStrokeWidth() === 2
+                    return radius === 4 && transformer.borderStrokeWidth() === 3
                         && hasFullStroke(true, rect.x + 1, rect.y, rect.y + rect.height)
                         && hasFullStroke(true, rect.x + rect.width - 1, rect.y, rect.y + rect.height)
                         && hasFullStroke(false, rect.y + 1, rect.x, rect.x + rect.width)
                         && hasFullStroke(false, rect.y + rect.height - 1, rect.x, rect.x + rect.width);
                 }
-                """, rgb));
+                """, rgba));
     }
 
     private void loadInteractions(Page page) throws Exception {

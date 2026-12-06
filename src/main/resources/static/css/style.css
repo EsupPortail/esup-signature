@@ -2436,7 +2436,7 @@ button.close {
     display: none;
 }
 
-.es-resize-locked > .es-placement-transformer {
+.es-resize-locked:not(.es-cross) > .es-placement-transformer {
     filter: grayscale(1);
 }
 
@@ -3600,13 +3600,6 @@ body.es-signrequest-page #es-id-nav-tools #es-id-sign-action-buttons > #es-id-si
 @media (max-width: 575.98px) {
     body.es-signrequest-page #es-id-nav-tools #es-id-signature-panel-submit {
         padding-inline: 1rem !important;
-    }
-}
-
-@media (width < 388px) {
-    #es-id-sign-action-buttons .es-signature-submit-label {
-        position: absolute;
-        clip-path: inset(50%);
     }
 }
 
