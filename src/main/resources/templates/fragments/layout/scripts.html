@@ -2,6 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <head>
     <th:block th:fragment="core">
+        <script th:src="@{/js/modules/utils/ResizeObserverDiagnostics.js(version=${resourceVersion})}"></script>
         <script th:src="@{/vendor/konva/konva.min.js(version=${resourceVersion})}"></script>
         <script th:src="@{/vendor/@tarekraafat/autocomplete.js/dist/autoComplete.min.js(version=${resourceVersion})}"></script>
         <script th:src="@{/js/modules/utils/PlacementInteractions.js(version=${resourceVersion})}"></script>

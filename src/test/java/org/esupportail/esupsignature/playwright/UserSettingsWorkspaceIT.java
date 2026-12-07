@@ -425,6 +425,42 @@ class UserSettingsWorkspaceIT {
     }
 
     @Test
+    void settingsCarouselFitsSmallScreensAndUsesFilledStarsAndBorderlessDeleteButtons() {
+        page.route("**/ws-secure/ui/signatures/**", route -> route.fulfill(new Route.FulfillOptions()
+                .setContentType("image/svg+xml")
+                .setBody("<svg xmlns='http://www.w3.org/2000/svg' width='150' height='75'></svg>")));
+        pages.put("/user/users", render("user/users/update", "settings", true));
+        open();
+        for (int width : List.of(320, 390, 768)) {
+            page.setViewportSize(width, 844);
+            assertEquals(true, page.locator("#es-settings-signature-carousel").evaluate("""
+                    carousel => {
+                        const bounds = carousel.getBoundingClientRect();
+                        return [...carousel.querySelectorAll('.carousel-item.active img, .carousel-item.active button')]
+                            .every(element => {
+                                const box = element.getBoundingClientRect();
+                                return box.width > 0 && box.left >= bounds.left && box.right <= bounds.right;
+                            });
+                    }
+                    """));
+            assertThat(page.locator("#es-settings-signature-carousel .delete-sign-btn").first()).hasCSS("border-top-width", "0px");
+        }
+        page.setViewportSize(390, 844);
+        assertEquals(true, page.locator("#es-settings-signature-carousel .carousel-item.active img").evaluateAll("""
+                images => {
+                    const first = images[0].getBoundingClientRect();
+                    return images.every(image => {
+                        const bounds = image.getBoundingClientRect();
+                        return Math.abs(bounds.left - first.left) < 1 && Math.abs(bounds.width - first.width) < 1;
+                    });
+                }
+                """));
+        assertThat(page.locator("#es-settings-signature-carousel [aria-current='true'] .fi-sr-star")).hasCount(1);
+        assertThat(page.locator("#es-settings-signature-carousel [aria-current='false'] .fi-rr-star")).hasCount(7);
+        assertTrue(errors.isEmpty(), errors.toString());
+    }
+
+    @Test
     void settingsMobileSignatureUsesTheInlineEditorAndSurvivesNavigation() {
         open();
         page.route("**/user/users/mobile-sign/generate-token", route -> route.fulfill(new Route.FulfillOptions()

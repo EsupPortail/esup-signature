@@ -7,16 +7,16 @@
         <div th:each="page : ${#numbers.sequence(0, (ids.size() + 1) / 4)}"
              th:id="'es-settings-signature-slide-' + ${page}" class="carousel-item" style="min-height: 136px;"
              th:classappend="${ {true:'active',false:''}[(#vars.page == 0 && (#vars.defaultImage == 999998 || #vars.defaultImage == 999997 || #vars.defaultImage == null || #vars.defaultImage < 0 || #vars.defaultImage >= #vars.ids.size())) || (#vars.defaultImage >= 0 && #vars.defaultImage < #vars.ids.size() && #vars.page == (#vars.defaultImage + 2) / 4)]}">
-            <div th:id="'es-settings-signature-slide-content-' + ${page}" class="d-flex gap-2 px-5 py-1">
+            <div th:id="'es-settings-signature-slide-content-' + ${page}" class="d-flex flex-wrap gap-2 px-4 py-1">
                 <th:block th:each="position : ${#numbers.sequence(page * 4, page * 4 + 3)}">
                     <th:block th:if="${position == 0}">
-                        <th:block th:replace="~{fragments/signatures/editor-templates :: thumbnail(true, 999998, null, '/ws-secure/ui/signatures/default-image', ${defaultImage == 999998}, ${userType}, 'w-25', #{userSettings.nameImage})}"></th:block>
+                        <th:block th:replace="~{fragments/signatures/editor-templates :: thumbnail(true, 999998, null, '/ws-secure/ui/signatures/default-image', ${defaultImage == 999998}, ${userType}, '', #{userSettings.nameImage})}"></th:block>
                     </th:block>
                     <th:block th:if="${position == 1}">
-                        <th:block th:replace="~{fragments/signatures/editor-templates :: thumbnail(true, 999997, null, '/ws-secure/ui/signatures/default-paraphe', ${defaultImage == 999997}, ${userType}, 'w-25', #{userSettings.parapheImage})}"></th:block>
+                        <th:block th:replace="~{fragments/signatures/editor-templates :: thumbnail(true, 999997, null, '/ws-secure/ui/signatures/default-paraphe', ${defaultImage == 999997}, ${userType}, '', #{userSettings.parapheImage})}"></th:block>
                     </th:block>
                     <th:block th:if="${position >= 2 && position < ids.size() + 2}">
-                        <th:block th:replace="~{fragments/signatures/editor-templates :: thumbnail(true, ${position - 2}, ${ids[position - 2]}, ${'/ws-secure/ui/signatures/' + ids[position - 2]}, ${defaultImage == position - 2}, ${userType}, 'w-25', #{userSettings.signatureImage(${position - 2})})}"></th:block>
+                        <th:block th:replace="~{fragments/signatures/editor-templates :: thumbnail(true, ${position - 2}, ${ids[position - 2]}, ${'/ws-secure/ui/signatures/' + ids[position - 2]}, ${defaultImage == position - 2}, ${userType}, '', #{userSettings.signatureImage(${position - 2})})}"></th:block>
                     </th:block>
                 </th:block>
             </div>
