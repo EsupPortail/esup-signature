@@ -269,7 +269,7 @@ export class GlobalUi {
         const displayName = user != null
             ? ((user.firstname && user.name) ? (user.firstname + ' ' + user.name) : user.email)
             : null;
-        this.setElementText('es-id-navbar-user-display-name', displayName);
+        this.setElementText('es-id-navbar-user-name', displayName);
         this.setElementText('navbar-user-info-name', user?.name ?? null);
         this.setElementText('navbar-user-info-firstname', user?.firstname ?? null);
         this.setElementText('navbar-user-info-email', user?.email ?? null);

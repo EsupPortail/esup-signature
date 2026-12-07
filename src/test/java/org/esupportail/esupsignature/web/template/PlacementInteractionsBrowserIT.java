@@ -19,6 +19,81 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PlacementInteractionsBrowserIT {
     @Test
+    void fractionalDropDefersHandleUpdatesOutsideResizeNotifications() throws Exception {
+        try (Playwright playwright = Playwright.create();
+             Browser browser = playwright.chromium().launch(new BrowserType.LaunchOptions().setHeadless(true));
+             Page page = browser.newPage(new Browser.NewPageOptions().setViewportSize(1536, 695).setDeviceScaleFactor(1.25))) {
+            List<String> errors = new ArrayList<>();
+            page.onPageError(errors::add);
+            page.setContent("""
+                <div id="es-test-document" style="position:relative;width:654px;height:1000px">
+                    <div id="es-test-placement" class="es-cross es-watermark-width drop-sign"
+                        style="position:absolute;left:40px;top:50px;width:123.75px;height:61.875px"></div>
+                </div>
+                """);
+            page.addStyleTag(new Page.AddStyleTagOptions().setContent(Files.readString(Path.of("target/classes/static/css/style.css"))));
+            page.addScriptTag(new Page.AddScriptTagOptions().setContent("""
+                window.resizeErrors = [];
+                window.resizeCallbackWrites = 0;
+                window.resizeDeliveries = 0;
+                window.addEventListener('error', event => { window.resizeErrors.push(event.message); });
+                const NativeResizeObserver = window.ResizeObserver;
+                window.ResizeObserver = class extends NativeResizeObserver {
+                    constructor(callback) {
+                        super((entries, observer) => {
+                            const mutations = new MutationObserver(() => {});
+                            mutations.observe(document.getElementById('es-test-placement'),
+                                {subtree: true, attributes: true, childList: true});
+                            try {
+                                callback(entries, observer);
+                                window.resizeDeliveries++;
+                                window.resizeCallbackWrites += mutations.takeRecords().length;
+                            } finally {
+                                mutations.disconnect();
+                            }
+                        });
+                    }
+                };
+                """));
+            page.addScriptTag(new Page.AddScriptTagOptions().setContent(new ClassPathResource("static/vendor/konva/konva.min.js").getContentAsString(StandardCharsets.UTF_8)));
+            page.addScriptTag(new Page.AddScriptTagOptions().setContent(Files.readString(Path.of("target/classes/static/js/modules/utils/PlacementInteractions.js"))));
+            page.evaluate("placementInteractions.resize(document.getElementById('es-test-placement'), {handles: 'e, s, se'})");
+            page.waitForFunction("window.resizeDeliveries >= 1");
+            page.evaluate("document.getElementById('es-test-placement').classList.add('es-cross-dropped')");
+            page.waitForTimeout(150);
+            page.evaluate("""
+                () => {
+                    const placement = document.getElementById('es-test-placement');
+                    placement.style.width = '159.5px';
+                    placement.style.height = '79.75px';
+                }
+                """);
+            page.waitForFunction("window.resizeDeliveries >= 2");
+            page.waitForFunction("""
+                () => {
+                    const stage = Konva.stages.find(stage => stage.container().parentElement.id === 'es-test-placement');
+                    return stage.width() === 181.5 && stage.height() === 101.75;
+                }
+                """);
+            assertEquals(1.25, ((Number) page.evaluate("devicePixelRatio")).doubleValue());
+            assertEquals(0, ((Number) page.evaluate("window.resizeCallbackWrites")).intValue());
+            assertEquals(List.of(), page.evaluate("window.resizeErrors"));
+            page.evaluate("""
+                async () => {
+                    const placement = document.getElementById('es-test-placement');
+                    placement.classList.add('es-resize-locked');
+                    await Promise.resolve();
+                    placementInteractions.resize(placement, 'destroy');
+                }
+                """);
+            page.waitForTimeout(100);
+            assertEquals(0, page.locator("#es-test-placement .es-placement-transformer").count());
+            assertEquals(List.of(), errors);
+            assertEquals(List.of(), page.evaluate("window.resizeErrors"));
+        }
+    }
+
+    @Test
     void konvaPreservesPlacementPayloadDropLockResizeAndCleanup() throws Exception {
         try (Playwright playwright = Playwright.create();
              Browser browser = playwright.chromium().launch(new BrowserType.LaunchOptions().setHeadless(true));

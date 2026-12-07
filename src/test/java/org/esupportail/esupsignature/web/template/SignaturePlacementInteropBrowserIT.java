@@ -81,7 +81,7 @@ class SignaturePlacementInteropBrowserIT {
         page.evaluate("params.lock()");
         assertEquals(true, page.evaluate("params.locked"));
         assertThat(page.locator("#es-id-cross_native > .es-placement-resizable-handle:visible")).hasCount(0);
-        assertEquals(true, page.evaluate("""
+        page.waitForFunction("""
                 () => {
                     const element = params.cross;
                     const stage = Konva.stages.find(stage => stage.container().parentElement === element);
@@ -90,19 +90,19 @@ class SignaturePlacementInteropBrowserIT {
                         && transformer.opacity() === 0.5
                         && getComputedStyle(stage.container()).filter === 'none';
                 }
-                """));
+                """);
         BoundingBox cross = page.locator("#es-id-cross_native").boundingBox();
         page.touchscreen().tap(cross.x + cross.width / 2, cross.y + cross.height / 2);
         assertEquals(false, page.evaluate("params.locked"));
         assertTrue(page.locator("#es-id-cross_native > .es-placement-resizable-handle:visible").count() >= 2);
-        assertEquals(true, page.evaluate("""
+        page.waitForFunction("""
                 () => {
                     const stage = Konva.stages.find(stage => stage.container().parentElement === params.cross);
                     const transformer = stage.findOne('Transformer');
                     return transformer.resizeEnabled() && transformer.opacity() === 1
                         && transformer.findOne('.middle-right').isVisible();
                 }
-                """));
+                """);
         if (!mode.equals("spot")) {
             assertThat(page.locator("#es-id-cross-tools_native")).isVisible();
         }
