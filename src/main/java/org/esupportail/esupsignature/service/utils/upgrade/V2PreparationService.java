@@ -2,6 +2,8 @@ package org.esupportail.esupsignature.service.utils.upgrade;
 
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.SessionFactory;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.context.MessageSource;
@@ -11,6 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class V2PreparationService {
+
+    private static final Logger logger = LoggerFactory.getLogger(V2PreparationService.class);
 
     public static final String MARKER_KEY = "v2_ready_from_1_37_35";
 
@@ -44,10 +48,28 @@ public class V2PreparationService {
 
     @Transactional
     public void prepare() {
+        prepare(true);
+    }
+
+    @Transactional
+    public void prepareAtStartup() {
+        prepare(false);
+    }
+
+    private void prepare(boolean requireChecksums) {
         entityManagerFactory.unwrap(SessionFactory.class).getSchemaManager().validateMappedObjects();
-        if (!upgradeService.isPreparationUpToDate()) {
+        if (!upgradeService.isHistoricalUpToDate()) {
             throw new IllegalStateException(messageSource.getMessage("v2.preparation.upgradesRequired",
                     null, "v2.preparation.upgradesRequired", LocaleContextHolder.getLocale()));
+        }
+        if (!upgradeService.isPreparationUpToDate()) {
+            if (requireChecksums) {
+                throw new IllegalStateException(messageSource.getMessage("v2.preparation.upgradesRequired",
+                        null, "v2.preparation.upgradesRequired", LocaleContextHolder.getLocale()));
+            }
+            logger.warn(messageSource.getMessage("v2.preparation.checksumsPending",
+                    null, "v2.preparation.checksumsPending", LocaleContextHolder.getLocale()));
+            return;
         }
         String applicationVersion = buildProperties.getVersion();
         if (applicationVersion == null || applicationVersion.isBlank() || applicationVersion.length() > 100

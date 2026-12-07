@@ -37,7 +37,7 @@ public class MigrationStartupRunner implements CommandLineRunner {
 			upgradeService.launch();
             upgradeService.resumeAuditChecksums();
 		}
-        v2PreparationService.prepare();
+        v2PreparationService.prepareAtStartup();
         if(close) {
             System.exit(SpringApplication.exit(applicationContext));
         }
