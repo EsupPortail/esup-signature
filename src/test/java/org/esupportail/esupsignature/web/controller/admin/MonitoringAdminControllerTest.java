@@ -1,6 +1,7 @@
 package org.esupportail.esupsignature.web.controller.admin;
 
 import org.esupportail.esupsignature.service.CertificatService;
+import org.esupportail.esupsignature.service.utils.database.DatabaseDiskService;
 import org.esupportail.esupsignature.service.FlywayStatusService;
 import org.esupportail.esupsignature.service.ldap.LdapPersonService;
 import org.esupportail.esupsignature.service.utils.pdf.PdfService;
@@ -9,6 +10,7 @@ import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.boot.health.actuate.endpoint.IndicatedHealthDescriptor;
 import org.springframework.boot.health.actuate.endpoint.HealthEndpoint;
 import org.springframework.boot.health.contributor.HealthIndicator;
+import org.springframework.boot.health.contributor.Health;
 import org.springframework.boot.health.contributor.Status;
 
 import javax.sql.DataSource;
@@ -33,19 +35,23 @@ class MonitoringAdminControllerTest {
         PdfService pdfService = mock(PdfService.class);
         CertificatService certificatService = mock(CertificatService.class);
         FlywayStatusService flywayStatusService = mock(FlywayStatusService.class);
+        DatabaseDiskService databaseDiskService = mock(DatabaseDiskService.class);
+        Map<String, Object> databaseDisk = Map.of("free", 1073741824L, "total", 2147483648L, "path", "/postgres");
+        when(databaseDiskService.getDiskMetrics()).thenReturn(databaseDisk);
         StaticListableBeanFactory beans = new StaticListableBeanFactory();
         beans.addBean("ldapPersonService", mock(LdapPersonService.class));
         when(pdfService.getGhostscriptVersion()).thenReturn("10");
         when(certificatService.getOpenSCVersion()).thenReturn("0.26");
         MockMvc mvc = MockMvcBuilders.standaloneSetup(
                 new MonitoringAdminController(pdfService, certificatService, flywayStatusService,
-                        mock(DataSource.class), beans)).build();
+                        mock(DataSource.class), beans, databaseDiskService)).build();
 
         mvc.perform(get("/admin/monitoring"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))
-                .andExpect(model().attributeDoesNotExist("databaseStatus"))
+                .andExpect(model().attributeDoesNotExist("databaseStatus", "disk"))
                 .andExpect(model().attribute("healthEndpointAvailable", false))
+                .andExpect(model().attribute("databaseDisk", databaseDisk))
                 .andExpect(model().attribute("integrations", Map.of("ldap", "unknown",
                         "smsu", "notConfigured", "sympa", "notConfigured", "smb", "notConfigured",
                         "vfs", "notConfigured", "cmis", "notConfigured")))
@@ -61,7 +67,10 @@ class MonitoringAdminControllerTest {
         when(health.getStatus()).thenReturn(Status.UP);
         when(healthEndpoint.healthForPath("db")).thenReturn(health);
         when(healthEndpoint.healthForPath("ldap")).thenReturn(health);
-        when(healthEndpoint.healthForPath("diskSpace")).thenReturn(health);
+        HealthIndicator diskSpaceHealthIndicator = mock(HealthIndicator.class);
+        Map<String, Object> diskDetails = Map.of("free", 1073741824L, "total", 2147483648L, "path", "/data");
+        when(diskSpaceHealthIndicator.health()).thenReturn(Health.up().withDetails(diskDetails).build());
+        beans.addBean("diskSpaceHealthIndicator", diskSpaceHealthIndicator);
         IndicatedHealthDescriptor down = mock(IndicatedHealthDescriptor.class);
         when(down.getStatus()).thenReturn(Status.DOWN);
         when(healthEndpoint.healthForPath("smsu")).thenReturn(down);
@@ -71,10 +80,14 @@ class MonitoringAdminControllerTest {
         beans.addBean("sympaHealthIndicator", mock(HealthIndicator.class));
         mvc.perform(get("/admin/monitoring"))
                 .andExpect(model().attribute("databaseStatus", "up"))
+                .andExpect(model().attribute("disk", diskDetails))
                 .andExpect(model().attribute("healthEndpointAvailable", true))
-                .andExpect(model().attribute("integrations", Map.of("diskSpace", "up", "ldap", "up",
+                .andExpect(model().attribute("integrations", Map.of("ldap", "up",
                         "smsu", "down", "sympa", "unknown", "smb", "notConfigured",
                         "vfs", "notConfigured", "cmis", "notConfigured")));
         verify(healthEndpoint, never()).healthForPath("smb");
+        when(diskSpaceHealthIndicator.health()).thenReturn(Health.down().build());
+        mvc.perform(get("/admin/monitoring"))
+                .andExpect(model().attributeDoesNotExist("disk"));
     }
 }

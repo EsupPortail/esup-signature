@@ -58,6 +58,15 @@ Pour les courriels liés à un dossier, les variables utilisateur désignent son
 Les variables de document utilisent la demande concernée ou la première du dossier.
 Une valeur absente, par exemple le nom du fichier signé avant signature, est remplacée par une chaîne vide.
 
+La carte de monitoring de la partition PostgreSQL est facultative. Pour l’activer,
+renseignez `monitoring.postgresql-data-path` avec le chemin absolu du répertoire de données,
+accessible depuis la JVM. La mesure utilise uniquement les API Java du système de fichiers.
+Elle concerne la partition de ce chemin, pas les éventuels tablespaces ou journaux WAL déplacés.
+La base doit être déclarée dans `spring.datasource.url` avec `localhost`, une adresse de
+boucle locale ou une adresse IP d’une interface locale. Les hôtes distants, les noms DNS
+non reconnus et les URL à plusieurs hôtes sont ignorés sans connexion ni résolution DNS.
+Sans chemin configuré ou en cas d’échec de mesure, la carte est masquée et la page reste accessible.
+
 # Compilation
 
 Depuis le répertoire contenant `pom.xml`, indiquez explicitement le fichier

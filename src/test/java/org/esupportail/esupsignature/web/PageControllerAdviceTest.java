@@ -1,7 +1,7 @@
 package org.esupportail.esupsignature.web;
 
 import org.esupportail.esupsignature.config.GlobalProperties;
-import org.esupportail.esupsignature.service.RgaaAuditService;
+import org.esupportail.esupsignature.service.utils.RgaaAuditService;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;

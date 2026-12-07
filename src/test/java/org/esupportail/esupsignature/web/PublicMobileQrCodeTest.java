@@ -5,7 +5,7 @@ import com.google.zxing.MultiFormatReader;
 import com.google.zxing.client.j2se.BufferedImageLuminanceSource;
 import com.google.zxing.common.HybridBinarizer;
 import org.esupportail.esupsignature.config.GlobalProperties;
-import org.esupportail.esupsignature.service.MobileSignTokenService;
+import org.esupportail.esupsignature.service.utils.sign.MobileSignTokenService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;

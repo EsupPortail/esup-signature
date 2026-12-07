@@ -883,6 +883,8 @@ export class ListSignBooksUi {
         const button = document.getElementById('es-id-more-sign-request');
         if (!button) return;
         button.esListSignBooksUi = this;
+        // Modules can run before HTMX's deferred initialization has processed the page.
+        htmx.process(button);
         htmx.trigger(button, 'es-next-page');
     }
 

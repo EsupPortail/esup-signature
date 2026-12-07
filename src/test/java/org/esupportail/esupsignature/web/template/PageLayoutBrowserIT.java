@@ -110,6 +110,64 @@ class PageLayoutBrowserIT {
     }
 
     @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void signatureEditorShowsQrCodeOnlyWithFinePointer(boolean touch) throws Exception {
+        Document template = Jsoup.parse(Files.readString(TEMPLATES.resolve("fragments/signatures/editor.html")));
+        Element drawingMethods = template.getElementById("es-id-sign-drawing-methods");
+        String html = "<html><head><link rel='stylesheet' href='/bootstrap.css'>"
+                + "<link rel='stylesheet' href='/css/app.css'></head><body>"
+                + drawingMethods.outerHtml() + "</body></html>";
+        try (Page page = browser.newPage(new Browser.NewPageOptions().setHasTouch(touch))) {
+            page.route("http://layout.test/**", route -> serveResource(route, html));
+            for (int width : List.of(320, 390, 1024, 1440)) {
+                page.setViewportSize(width, 900);
+                page.navigate("http://layout.test/");
+                assertThat(page.evaluate("() => matchMedia('(pointer: coarse)').matches")).isEqualTo(touch);
+                Locator qrCode = page.locator("#es-id-sign-request-mobile-sign-modal-qr");
+                if (touch) {
+                    PlaywrightAssertions.assertThat(qrCode).isHidden();
+                } else {
+                    PlaywrightAssertions.assertThat(qrCode).isVisible();
+                }
+                PlaywrightAssertions.assertThat(page.locator("#es-id-local-signature-editor")).isVisible();
+                PlaywrightAssertions.assertThat(page.locator("#es-id-canvas")).isVisible();
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"home", "settings", "signbooks"})
+    void mobileNavbarCentersTheLogoAcrossPages(String section) throws Exception {
+        Document template = Jsoup.parse(Files.readString(TEMPLATES.resolve("fragments/layout/nav.html")));
+        Element navbar = template.getElementById("es-id-navbar");
+        navbar.select("#es-id-navbar-toggle, :scope > img").remove();
+        if (!section.equals("settings")) navbar.getElementById("es-settings-menu-toggle").remove();
+        if (!section.equals("signbooks")) navbar.getElementById("es-id-navbar-circuit-toggle").remove();
+        Element brand = navbar.selectFirst(".navbar-brand");
+        brand.html("<span id='logo'>Esup Signature</span>");
+        String html = "<html><head><link rel='stylesheet' href='/bootstrap.css'>"
+                + "<link rel='stylesheet' href='/css/app.css'></head><body><header class='fixed-top'>"
+                + navbar.outerHtml() + "</header></body></html>";
+        try (Page page = browser.newPage()) {
+            page.route("http://layout.test/**", route -> serveResource(route, html));
+            for (int width : List.of(320, 390, 767, 991)) {
+                page.setViewportSize(width, 900);
+                page.navigate("http://layout.test/");
+                com.microsoft.playwright.options.BoundingBox navBounds = page.locator("#es-id-navbar").boundingBox();
+                com.microsoft.playwright.options.BoundingBox logoBounds = page.locator(".navbar-brand").boundingBox();
+                assertThat(Math.abs(logoBounds.x + logoBounds.width / 2 - navBounds.width / 2)).isLessThan(1.0);
+                com.microsoft.playwright.options.BoundingBox menuBounds = page.locator(".navbar-toggler").boundingBox();
+                assertThat(menuBounds.x).isGreaterThan(logoBounds.x + logoBounds.width);
+                if (section.equals("settings")) {
+                    com.microsoft.playwright.options.BoundingBox sidebarBounds = page.locator("#es-settings-menu-toggle").boundingBox();
+                    assertThat(sidebarBounds.x + sidebarBounds.width).isLessThan(logoBounds.x);
+                }
+                assertThat(page.evaluate("() => document.documentElement.scrollWidth <= innerWidth")).isEqualTo(true);
+            }
+        }
+    }
+
+    @ParameterizedTest
     @ValueSource(ints = {390, 1600})
     void otpPrefixStaysOutsideTheSixDigitInput(int width) throws Exception {
         Document template = Jsoup.parse(Files.readString(TEMPLATES.resolve("otp/signin.html")));
@@ -600,6 +658,8 @@ class PageLayoutBrowserIT {
         context.setVariable("memory", Map.of("heapUsed", 1048576L, "heapCommitted", 2097152L,
                 "heapMax", 4194304L, "nonHeapUsed", 1048576L));
         context.setVariable("heapPercent", 25);
+        context.setVariable("databaseDisk", Map.of("free", 1073741824L, "total", 2147483648L, "path", "/postgres"));
+        context.setVariable("disk", Map.of("free", 1073741824L, "total", 2147483648L, "path", "/data"));
         context.setVariable("threads", Map.of("threadCount", 5, "threadPeak", 8, "daemonCount", 3));
         context.setVariable("threadStates", Map.of(Thread.State.RUNNABLE, 5));
         context.setVariable("databaseStatus", "up");
@@ -621,6 +681,10 @@ class PageLayoutBrowserIT {
         assertThat(withoutVersion.select("#es-id-instance-latest-version")).isEmpty();
         assertThat(rendered.select("#es-monitoring-heap").attr("aria-valuenow")).isEqualTo("25");
         assertThat(rendered.select("#es-monitoring-heapUsed dd").text()).isEqualTo("1,0 Mio");
+        assertThat(rendered.select("#es-monitoring-disk-free dd").text()).isEqualTo("1,0 Gio");
+        assertThat(rendered.select("#es-monitoring-disk-total dd").text()).isEqualTo("2,0 Gio");
+        assertThat(rendered.select("#es-monitoring-disk-path dd").text()).isEqualTo("/data");
+        assertThat(rendered.select("#es-monitoring-integration-diskSpace")).isEmpty();
         assertThat(rendered.select("#es-monitoring-pool-active dd").text()).isEqualTo("1");
         assertThat(rendered.select("#es-monitoring-integration-ldap dd").text()).isEqualTo(translatedMessage("monitoring.status.up"));
         assertThat(rendered.select("#es-monitoring-integration-smsu dd").text()).isEqualTo(translatedMessage("monitoring.status.outOfService"));
@@ -633,6 +697,11 @@ class PageLayoutBrowserIT {
                 "12", "Schéma initial", "SQL", "Success", "20/11/2026", "21 ms");
         assertThat(rendered.text()).doesNotContain("??");
         String flywayCard = rendered.selectFirst("#es-id-instance-flyway").outerHtml();
+        assertThat(rendered.select("#es-monitoring-database-disk-free dd").text()).isEqualTo("1,0 Gio");
+        assertThat(rendered.select("#es-monitoring-database-disk-total dd").text()).isEqualTo("2,0 Gio");
+        assertThat(rendered.select("#es-monitoring-database-disk-path dd").text()).isEqualTo("/postgres");
+        context.removeVariable("databaseDisk");
+        context.removeVariable("disk");
         context.removeVariable("databaseStatus");
         context.removeVariable("pool");
         context.setVariable("healthEndpointAvailable", false);
@@ -641,6 +710,10 @@ class PageLayoutBrowserIT {
         context.setVariable("flywayStatus", new FlywayStatusDto(false, false, null, 0, null, List.of()));
         rendered = Jsoup.parse(ContentLayoutTestSupport.render(status.outerHtml(), context, Map.of(), messages));
         assertThat(rendered.select("#es-id-instance-migrations")).isEmpty();
+        assertThat(rendered.select("#es-monitoring-disk").text()).contains(translatedMessage("monitoring.disk.unavailable"));
+        assertThat(rendered.select("#es-monitoring-disk-free")).isEmpty();
+        assertThat(rendered.select("#es-monitoring-database-disk")).isEmpty();
+        assertThat(rendered.select("#es-monitoring-database-disk-free")).isEmpty();
         assertThat(rendered.text()).contains("Flyway est désactivé");
         assertThat(rendered.select("#es-monitoring-database").text()).contains("management.health.db.enabled", "HikariCP");
         assertThat(rendered.select("#es-monitoring-integrations").text()).contains(

@@ -363,7 +363,7 @@ body.es-signrequest-page #es-id-nav-tools #es-id-refuse-launch-div.es-refuse-slo
 body.es-signrequest-page #es-id-nav-tools .es-tools-actions .btn {
     flex: 0 0 auto;
     white-space: nowrap;
-    font-size: clamp(.8125rem, 1.5cqi, 1rem);
+    font-size: clamp(1rem, 1.5cqi, 1rem);
     padding-inline: clamp(.5rem, 1.4cqi, 1rem) !important;
 }
 
@@ -4329,25 +4329,6 @@ body.es-signrequest-page #es-id-nav-tools #es-id-sign-action-buttons > #es-id-si
 
 #es-id-comment-tools-buttons > .btn + .btn {
     margin-left: 0;
-}
-
-#es-id-insert-tools-menu > .btn {
-    --bs-btn-bg: var(--bs-light);
-    --bs-btn-border-color: transparent;
-    --bs-btn-hover-color: var(--es-heading);
-    --bs-btn-hover-bg: var(--es-surface);
-    --bs-btn-hover-border-color: transparent;
-    --bs-btn-active-color: var(--es-heading);
-    --bs-btn-active-bg: var(--es-surface);
-    --bs-btn-active-border-color: transparent;
-    --bs-btn-disabled-color: var(--es-muted);
-    --bs-btn-disabled-border-color: transparent;
-}
-
-#es-id-insert-tools-menu > .btn:not(:disabled):not(.disabled):hover,
-#es-id-insert-tools-menu > .btn:focus-visible {
-    color: var(--es-heading);
-    box-shadow: var(--es-shadow);
 }
 
 .es-bg-postit {

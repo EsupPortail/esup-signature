@@ -11,7 +11,7 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.esupportail.esupsignature.service.RgaaAuditService;
+import org.esupportail.esupsignature.service.utils.RgaaAuditService;
 import org.junit.jupiter.api.parallel.ResourceLock;
 import org.springframework.core.io.ClassPathResource;
 

@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.esupportail.esupsignature.config.GlobalProperties;
 import org.esupportail.esupsignature.service.CommentService;
 import org.esupportail.esupsignature.service.DataService;
-import org.esupportail.esupsignature.service.MobileSignTokenService;
+import org.esupportail.esupsignature.service.utils.sign.MobileSignTokenService;
 import org.esupportail.esupsignature.service.SignBookService;
 import org.esupportail.esupsignature.service.SignRequestCommentNotificationService;
 import org.esupportail.esupsignature.service.SignRequestService;

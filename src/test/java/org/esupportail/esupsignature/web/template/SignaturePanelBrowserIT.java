@@ -401,18 +401,32 @@ class SignaturePanelBrowserIT {
 
     @Test
     void responsiveSidebarOpensAndClosesUsingItsPrefixedId() {
-        page.setViewportSize(390, 1000);
         Locator sidebar = page.locator("#es-id-sidebar");
         Locator toggle = page.locator("#es-id-navbar-circuit-toggle");
+        Locator header = sidebar.locator("#es-id-signrequest-sidebar-header");
         assertThat(sidebar).hasCount(1);
         assertThat(page.locator("#sidebar")).hasCount(0);
         assertThat(toggle).hasAttribute("aria-controls", "es-id-sidebar");
-        assertThat(sidebar).isHidden();
-        toggle.click();
-        assertThat(sidebar).hasClass(java.util.regex.Pattern.compile(".*\\bshow\\b.*"));
-        assertThat(sidebar).isVisible();
-        sidebar.locator("[data-bs-dismiss='offcanvas']").dispatchEvent("click");
-        assertThat(sidebar).isHidden();
+        for (int width : List.of(390, 1024)) {
+            page.setViewportSize(width, 1000);
+            assertThat(sidebar).isHidden();
+            // At tablet widths the circuit is opened from the document toolbar.
+            if (width < 576) {
+                toggle.click();
+            } else {
+                page.evaluate("() => bootstrap.Offcanvas.getOrCreateInstance(document.getElementById('es-id-sidebar')).show()");
+            }
+            assertThat(sidebar).hasClass(java.util.regex.Pattern.compile(".*\\bshow\\b.*"));
+            assertThat(sidebar).isVisible();
+            assertThat(header).isVisible();
+            assertThat(header.locator("h2")).hasText(messages.getMessage("signRequestSidebar.workflow", null, Locale.FRENCH));
+            assertThat(header.locator("h2")).hasClass(Pattern.compile(".*offcanvas-title.*"));
+            assertThat(header).hasCSS("border-bottom-width", "1px");
+            header.locator(".btn-close").click();
+            assertThat(sidebar).isHidden();
+        }
+        page.setViewportSize(1440, 1000);
+        assertThat(header).isHidden();
     }
 
     @Test
@@ -859,8 +873,9 @@ class SignaturePanelBrowserIT {
         Locator toggle = page.locator("#es-id-sign-buttons-mobile-toggle");
         for (int width : new int[]{575, 480, 430, 412, 390, 388, 350, 349, 320}) {
             page.setViewportSize(width, 844);
+            assertThat(toggle.locator("i")).hasCSS("font-size", "20px");
             Locator insertLabel = page.locator("#es-id-add-sign-button-short-label");
-            if (width >= 350) {
+            if (width >= 384) {
                 assertThat(insertLabel).isVisible();
             } else {
                 assertThat(insertLabel).isHidden();
@@ -1149,6 +1164,7 @@ class SignaturePanelBrowserIT {
         String tools = engine.process("user/signrequests/includes/tools", Set.of("tools"), context) + engine.process("fragments/widgets/client-templates", Set.of("templates"), context);
         String breadcrumb = engine.process("user/signrequests/includes/show-sections", Set.of("breadcrumb"), context);
         String skipLink = engine.process("fragments/layout/page", Set.of("#es-skip-link"), context);
+        String sidebarHeader = engine.process("fragments/sides/side-sign", Set.of("#es-id-signrequest-sidebar-header"), context);
         String circuitToggle = engine.process("fragments/layout/nav", Set.of("#es-id-navbar-circuit-toggle"), context);
         String modal = engine.process("fragments/signatures/sign-validation-modal", Set.of("sign-modal"), context);
         if (nextSignRequestAvailable) modal += engine.process("user/signrequests/includes/modals/show-modals", Set.of("#es-id-refuse-modal"), context);
@@ -1169,7 +1185,7 @@ class SignaturePanelBrowserIT {
             """.formatted(accessibleAttribute, OVERLAY_SCROLLBARS_VENDOR, OVERLAY_SCROLLBARS_VENDOR) + circuitToggle + "</header>" + skipLink + breadcrumb + """
             <main><div id="es-id-content" class="es-content-full es-page-layout es-layout-viewport es-layout-signrequest es-main-content es-signrequest-main-content d-flex">
             <nav id="es-id-sidebar" class="offcanvas-xxl offcanvas-start">
-            <div class="offcanvas-header d-xxl-none"><button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#es-id-sidebar"></button></div>
+            """ + sidebarHeader + """
             <div class="offcanvas-body">Circuit</div></nav><div id="es-id-workspace" inert class="es-workspace d-flex flex-column">
             """ + tools + """
             """ + documentTools + modal + """

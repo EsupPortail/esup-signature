@@ -257,6 +257,43 @@ class MobileNavigationIT {
         }
     }
 
+    @Test
+    void settingsPanelsOpenAndCloseWithSwipesWithoutInterceptingDrawing() {
+        try (BrowserContext browserContext = browser.newContext()) {
+            Page page = openPage(browserContext);
+            page.evaluate("""
+                    () => {
+                        document.getElementById('es-id-navbar-circuit-toggle').id = 'es-settings-menu-toggle';
+                        const actionsToggle = document.getElementById('es-id-sign-buttons-mobile-toggle');
+                        actionsToggle.id = 'es-settings-actions-toggle';
+                        actionsToggle.dataset.bsTarget = '#es-id-float-buttons';
+                        document.getElementById('es-id-sign-buttons').id = 'es-id-float-buttons';
+                        const canvas = document.createElement('canvas');
+                        canvas.id = 'es-test-signature-canvas';
+                        canvas.style.cssText = 'position:absolute;left:0;top:500px;width:390px;height:200px;touch-action:none';
+                        document.body.append(canvas);
+                    }
+                    """);
+            swipe(browserContext, page, 20, 600, 230, 600);
+            assertThat(page.locator(".offcanvas-backdrop")).hasCount(0);
+            page.locator("#es-test-signature-canvas").evaluate("element => element.remove()");
+            for (String id : List.of("es-id-sidebar", "es-id-float-buttons")) {
+                int startX = 20;
+                int endX = 230;
+                if (id.equals("es-id-float-buttons")) {
+                    startX = 350;
+                    endX = 160;
+                }
+                swipe(browserContext, page, startX, 600, endX, 600);
+                page.waitForFunction("!document.querySelector('.es-mobile-panel-settling')");
+                assertThat(page.locator("#" + id)).hasClass(Pattern.compile(".*\\bshow\\b.*"));
+                swipe(browserContext, page, endX, 600, startX, 600);
+                page.waitForFunction("!document.querySelector('.offcanvas-backdrop')");
+                assertThat(page.locator("#" + id)).isHidden();
+            }
+        }
+    }
+
     private static void assertClosed(Page page) {
         page.waitForFunction("!document.querySelector('#es-id-navbar-toggle.show, #es-id-navbar-toggle.hiding')");
         assertThat(page.locator(".offcanvas-backdrop")).hasCount(0);

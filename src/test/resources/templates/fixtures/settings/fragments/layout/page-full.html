@@ -20,9 +20,14 @@
     })[key] ?? key;</script>
     <script src="/js/modules/ui/ModalUi.js"></script>
 </head>
-<body id="es-id-page" class="user-settings-page d-flex flex-column">
+<body id="es-id-page" class="user-settings-page" th:attrappend="class=' d-flex flex-column'">
 <th:block th:replace="~{fragments/layout/page :: #es-skip-link}"></th:block>
 <form id="es-default-sign-image-form" method="post" action="/user/users" hidden></form>
+<header id="es-id-header" class="fixed-top">
+    <nav id="es-id-navbar" class="navbar navbar-expand-lg border-bottom">
+        <button th:replace="~{fragments/layout/nav :: #es-settings-menu-toggle}"></button>
+    </nav>
+</header>
 <th:block th:replace="~{fragments/layout/page :: #es-skip-target}"></th:block>
 <main layout:fragment="page-main"></main>
 <th:block th:replace="~{fragments/signatures/placement-templates :: templates}"></th:block>

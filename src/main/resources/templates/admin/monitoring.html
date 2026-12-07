@@ -116,6 +116,33 @@
                                 </section>
                             </div>
                         </section>
+                        <section id="es-monitoring-disk" class="es-section p-3 mb-0" aria-labelledby="es-monitoring-disk-title">
+                            <h2 id="es-monitoring-disk-title" class="h5 mb-3" th:text="#{monitoring.disk}"></h2>
+                            <p th:if="${disk == null}" class="small text-body-secondary mb-0" th:text="#{monitoring.disk.unavailable}"></p>
+                            <dl th:if="${disk != null}" class="d-flex flex-wrap gap-3 mb-0">
+                                <div th:each="metric : ${ {'free', 'total'} }" th:id="|es-monitoring-disk-${metric}|">
+                                    <dt th:text="#{${'monitoring.disk.' + metric}}"></dt>
+                                    <dd class="mb-0" th:text="${#messages.msg('monitoring.gib', #numbers.formatDecimal(disk.get(metric).doubleValue() / 1073741824.0, 1, 1))}"></dd>
+                                </div>
+                                <div id="es-monitoring-disk-path" th:if="${disk.get('path') != null}">
+                                    <dt th:text="#{monitoring.disk.path}"></dt>
+                                    <dd class="mb-0 text-break" th:text="${disk.get('path')}"></dd>
+                                </div>
+                            </dl>
+                        </section>
+                        <section id="es-monitoring-database-disk" th:if="${databaseDisk != null}" class="es-section p-3 mb-0" aria-labelledby="es-monitoring-database-disk-title">
+                            <h2 id="es-monitoring-database-disk-title" class="h5 mb-3" th:text="#{monitoring.databaseDisk}"></h2>
+                            <dl class="d-flex flex-wrap gap-3 mb-0">
+                                <div th:each="metric : ${ {'free', 'total'} }" th:id="|es-monitoring-database-disk-${metric}|">
+                                    <dt th:text="#{${'monitoring.disk.' + metric}}"></dt>
+                                    <dd class="mb-0" th:text="${#messages.msg('monitoring.gib', #numbers.formatDecimal(databaseDisk.get(metric).doubleValue() / 1073741824.0, 1, 1))}"></dd>
+                                </div>
+                                <div id="es-monitoring-database-disk-path" th:if="${databaseDisk.get('path') != null}">
+                                    <dt th:text="#{monitoring.disk.path}"></dt>
+                                    <dd class="mb-0 text-break" th:text="${databaseDisk.get('path')}"></dd>
+                                </div>
+                            </dl>
+                        </section>
                         <section id="es-monitoring-integrations" class="es-section p-3 mb-0"
                                  aria-labelledby="es-monitoring-integrations-title">
                             <h2 id="es-monitoring-integrations-title" class="h5 mb-3" th:text="#{monitoring.integrations}"></h2>

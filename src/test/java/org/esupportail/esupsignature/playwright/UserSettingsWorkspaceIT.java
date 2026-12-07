@@ -747,7 +747,7 @@ class UserSettingsWorkspaceIT {
         }
         page.locator("#es-id-text-extra_user-preview").fill("Une fonction & une signature");
         assertEquals("Une fonction & une signature", page.evaluate("() => userUi.signRequestParams.extraText"));
-        page.locator("#es-settings-signature-parameters-save").click();
+        page.locator("#es-settings-mobile-save").click();
         page.waitForCondition(() -> !operations.isEmpty());
         String operation = operations.getLast();
         assertTrue(operation.startsWith("/user/users "), operation);
@@ -814,6 +814,44 @@ class UserSettingsWorkspaceIT {
         assertEquals(1, reads.get("/user/users"));
         assertTrue(operations.stream().anyMatch(value -> value.startsWith("/user/users/replace/update")));
         assertTrue(operations.stream().anyMatch(value -> value.startsWith("/user/users/devices/12345678-test/revoke")));
+        assertTrue(errors.isEmpty(), errors.toString());
+    }
+
+    @Test
+    void mobilePreferencesUseTheFullWidthAndKeepSavingAccessible() {
+        open();
+        for (int width : List.of(320, 390, 576, 767)) {
+            page.setViewportSize(width, 900);
+            assertThat(page.locator("#es-settings-mobile-save-bar")).isHidden();
+            assertEquals(true, page.evaluate("""
+                    () => {
+                        const avatar = document.getElementById('es-settings-avatar-preferences').getBoundingClientRect();
+                        const identity = document.getElementById('es-settings-identity-text-preferences').getBoundingClientRect();
+                        const title = document.querySelector('#es-settings-heading-preferences h1').getBoundingClientRect();
+                        const heading = document.getElementById('es-settings-general-heading').getBoundingClientRect();
+                        const card = document.getElementById('es-id-alert-user-general-settings').getBoundingClientRect();
+                        const panel = document.getElementById('es-settings-panel-preferences');
+                        return avatar.bottom <= identity.top && identity.bottom <= title.top
+                            && heading.width > card.width * 0.8
+                            && panel.scrollWidth <= panel.clientWidth
+                            && document.documentElement.scrollWidth <= innerWidth;
+                    }
+                    """));
+            page.locator("#es-id-return-to-home-after-sign").uncheck();
+            assertThat(page.locator("#es-settings-mobile-save-bar")).isVisible();
+            assertThat(page.locator("#es-settings-general-save")).isHidden();
+            assertThat(page.locator("#es-settings-panel-preferences")).hasCSS("overflow-x", "hidden");
+            page.locator("#es-settings-panel-preferences").evaluate("element => element.scrollTop = element.scrollHeight");
+            assertThat(page.locator("#es-settings-mobile-save")).isInViewport();
+            page.locator("#es-settings-mobile-save").click();
+            assertThat(page.locator("#es-settings-mobile-save-bar")).isHidden();
+            page.locator("#es-settings-actions-header .btn-close").click();
+            page.locator("#es-settings-panel-preferences").evaluate("element => element.scrollTop = 0");
+            page.locator("#es-id-return-to-home-after-sign").check();
+            page.locator("#es-settings-mobile-save").click();
+            assertThat(page.locator("#es-settings-mobile-save-bar")).isHidden();
+            page.locator("#es-settings-actions-header .btn-close").click();
+        }
         assertTrue(errors.isEmpty(), errors.toString());
     }
 
@@ -1183,6 +1221,7 @@ class UserSettingsWorkspaceIT {
         properties.setEnableHelp(false);
         context.setVariable("user", user);
         context.setVariable("authUser", user);
+        context.setVariable("activeMenu", "user");
         context.setVariable("currentUri", "/user/users");
         context.setVariable("globalProperties", properties);
         context.setVariable("validationToolsEnabled", false);

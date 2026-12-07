@@ -2,7 +2,7 @@
 <html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-user-settings}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <head></head><body class="user-settings-page">
 <th:block layout:fragment="settings-content">
-<section th:fragment="panel" id="es-settings-panel-preferences" data-settings-panel="preferences" th:data-delete-signature-message="#{settings.operation.confirmSignatureDelete}" class="h-100 overflow-x-auto overflow-y-scroll p-2">
+<section th:fragment="panel" id="es-settings-panel-preferences" data-settings-panel="preferences" th:data-delete-signature-message="#{settings.operation.confirmSignatureDelete}" class="h-100 overflow-x-hidden overflow-y-auto p-2">
 <header th:replace="~{fragments/users/settings-header :: header('preferences', 'sidebar.user.settings', 'settings.workspace.settings.description')}"></header>
 
 
@@ -11,12 +11,12 @@
                         <input type="hidden" name="id" th:value="${authUser.id}"/>
                         <input id="es-id-sign-request-params" type="hidden" name="signRequestParamsJsonString" />
                         <div id="es-id-alert-user-general-settings" class="es-section p-3">
-                            <div id="es-settings-general-header" class="d-flex justify-content-between align-items-start gap-2 mb-3">
+                            <div id="es-settings-general-header" class="d-flex flex-column flex-md-row justify-content-between align-items-stretch align-items-md-start gap-2 mb-3">
                                 <div id="es-settings-general-heading">
                                     <h2 class="h5 fw-semibold mb-1" th:text="#{common.label.generalSettings}"></h2>
                                     <p class="text-body-secondary small mb-0" th:text="#{settings.help.general}"></p>
                                 </div>
-                                <button id="es-settings-general-save" type="button" data-settings-action="preferences" data-settings-preferences-save class="btn btn-success flex-shrink-0 invisible" disabled>
+                                <button id="es-settings-general-save" type="button" data-settings-action="preferences" data-settings-preferences-save class="btn btn-success align-self-start flex-shrink-0 invisible" disabled>
                                     <i class="fi fi-rr-disk me-2" aria-hidden="true"></i><span th:text="#{settings.workspace.savePreferences}"></span>
                                 </button>
                             </div>
@@ -26,7 +26,7 @@
                             </div>
                             <div id="es-id-email-alert-frequency" th:unless="${user.userType.name() == 'external'}">
                                 <label for="es-id-email-alert-frequency-id" class="form-label" th:text="#{userSettings.alertFrequency}"></label>
-                                <select id="es-id-email-alert-frequency-id" class="es-slim-select-simple" name="emailAlertFrequency"
+                                <select id="es-id-email-alert-frequency-id" class="es-slim-select-simple w-100" name="emailAlertFrequency"
                                         size="1">
                                     <option data-placeholder="true" value="" th:text="#{userSettings.alertPreference}"></option>
                                     <th:block th:each="emailAlertFrequency : ${emailAlertFrequencies}">
@@ -41,13 +41,13 @@
                             </div>
                             <div id="es-id-email-alert-hour-div" class="form-group d-none" th:unless="${user.userType.name() == 'external'}">
                                 <label for="es-id-email-alert-hour" class="form-label" th:text="#{userSettings.alertTime}"></label>
-                                <select id="es-id-email-alert-hour" class="es-slim-select-simple" name="emailAlertHour">
+                                <select id="es-id-email-alert-hour" class="es-slim-select-simple w-100" name="emailAlertHour">
                                     <option th:each="i : ${#numbers.sequence(0, 23)}" th:value="${i}" th:text="${i} + ':00'" th:selected="${i==authUser.emailAlertHour}"></option>
                                 </select>
                             </div>
                             <div id="es-id-email-alert-day-div" class="form-group d-none" th:unless="${user.userType.name() == 'external'}">
                                 <label for="es-id-email-alert-day" class="form-label" th:text="#{userSettings.alertDay}"></label>
-                                <select id="es-id-email-alert-day" class="es-slim-select-simple" name="emailAlertDay">
+                                <select id="es-id-email-alert-day" class="es-slim-select-simple w-100" name="emailAlertDay">
                                     <th:block th:each="emailAlertDay : ${daysOfWeek}" var="emailAlertDay">
                                         <option th:if="${emailAlertDay == user.emailAlertDay}" selected="selected"
                                                 th:value="${emailAlertDay}"
@@ -76,12 +76,12 @@
 </table>
                         </div>
                         <div id="es-id-alert-user-signature-images-settings" class="es-section p-3">
-                            <div id="es-settings-signature-header" class="d-flex justify-content-between align-items-start gap-2 mb-3">
+                            <div id="es-settings-signature-header" class="d-flex flex-column flex-md-row justify-content-between align-items-stretch align-items-md-start gap-2 mb-3">
                                 <div id="es-settings-signature-heading">
                                     <h2 class="h5 fw-semibold mb-1" th:text="#{userSettings.signatureImages}"></h2>
                                     <p class="text-body-secondary small mb-0" th:text="#{settings.help.images}"></p>
                                 </div>
-                                <button id="es-settings-signature-save" data-settings-preferences-save type="button" data-settings-action="preferences" class="btn btn-success flex-shrink-0 invisible" disabled>
+                                <button id="es-settings-signature-save" data-settings-preferences-save type="button" data-settings-action="preferences" class="btn btn-success align-self-start flex-shrink-0 invisible" disabled>
                                     <i class="fi fi-rr-disk me-2" aria-hidden="true"></i><span th:text="#{settings.workspace.savePreferences}"></span>
                                 </button>
                             </div>
@@ -92,12 +92,12 @@
                             <input id="es-id-mobile-sign-token" type="hidden" name="mobileSignToken"/>
                         </div>
                         <div id="es-id-alert-user-signature-parameters-settings" class="es-section p-3">
-                            <div id="es-settings-signature-parameters-header" class="d-flex justify-content-between align-items-start gap-2 mb-3">
+                            <div id="es-settings-signature-parameters-header" class="d-flex flex-column flex-md-row justify-content-between align-items-stretch align-items-md-start gap-2 mb-3">
                                 <div id="es-settings-signature-parameters-heading">
                                     <h2 class="h5 fw-semibold mb-1" th:text="#{userSettings.signatureParameters}"></h2>
                                     <p class="text-body-secondary small mb-0" th:text="#{settings.help.signature}"></p>
                                 </div>
-                                <button id="es-settings-signature-parameters-save" type="button" data-settings-action="preferences" data-settings-preferences-save class="btn btn-success flex-shrink-0 invisible" disabled>
+                                <button id="es-settings-signature-parameters-save" type="button" data-settings-action="preferences" data-settings-preferences-save class="btn btn-success align-self-start flex-shrink-0 invisible" disabled>
                                     <i class="fi fi-rr-disk me-2" aria-hidden="true"></i><span th:text="#{settings.workspace.savePreferences}"></span>
                                 </button>
                             </div>
@@ -133,12 +133,12 @@
                         </div>
 
                         <div id="es-id-alert-user-electronic-signature-settings" th:unless="${user.userType.name() == 'external'}" class="es-section p-3" th:if="${validationToolsEnabled && !globalProperties.disableCertStorage}">
-                            <div id="es-settings-electronic-signature-header" class="d-flex justify-content-between align-items-start gap-2 mb-3">
+                            <div id="es-settings-electronic-signature-header" class="d-flex flex-column flex-md-row justify-content-between align-items-stretch align-items-md-start gap-2 mb-3">
                                 <div id="es-settings-electronic-signature-heading">
                                     <h2 class="h5 fw-semibold mb-1" th:text="#{userSettings.electronicSignature}"></h2>
                                     <p class="text-body-secondary small mb-0" th:text="#{settings.help.certificate}"></p>
                                 </div>
-                                <button id="es-settings-electronic-signature-save" type="button" data-settings-action="preferences" data-settings-preferences-save class="btn btn-success flex-shrink-0 invisible" disabled>
+                                <button id="es-settings-electronic-signature-save" type="button" data-settings-action="preferences" data-settings-preferences-save class="btn btn-success align-self-start flex-shrink-0 invisible" disabled>
                                     <i class="fi fi-rr-disk me-2" aria-hidden="true"></i><span th:text="#{settings.workspace.savePreferences}"></span>
                                 </button>
                             </div>

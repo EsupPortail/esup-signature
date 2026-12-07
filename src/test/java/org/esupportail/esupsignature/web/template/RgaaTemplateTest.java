@@ -1,5 +1,6 @@
 package org.esupportail.esupsignature.web.template;
 
+import org.esupportail.esupsignature.service.utils.RgaaAuditService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -25,7 +26,7 @@ class RgaaTemplateTest {
     @Test
     void processingReferenceListsAllTestsAndExplainsCurrentAndPlannedChecks() throws Exception {
         com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
-        org.esupportail.esupsignature.service.RgaaAuditService service = new org.esupportail.esupsignature.service.RgaaAuditService(
+        RgaaAuditService service = new RgaaAuditService(
                 mapper, null, "target/unused-reference");
         com.fasterxml.jackson.databind.node.ObjectNode reference = service.reference();
         reference.put("theme", "").put("mode", "all").put("visible", 258);
