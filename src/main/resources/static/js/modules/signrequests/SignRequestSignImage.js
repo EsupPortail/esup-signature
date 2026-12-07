@@ -422,7 +422,7 @@ const userParamsForm = document.getElementById('es-id-user-params-form');
                         if (!userState) {
                             return;
                         }
-                        const navbarDisplayName = document.getElementById('es-id-navbar-user-display-name');
+                        const navbarDisplayName = document.getElementById('es-id-navbar-user-name');
                         if (navbarDisplayName) {
                             navbarDisplayName.textContent = getDisplayName(userState);
                         }

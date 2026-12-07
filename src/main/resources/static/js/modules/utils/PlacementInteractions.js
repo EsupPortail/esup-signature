@@ -101,6 +101,7 @@
         if (view == null) return;
         view.resizeObserver.disconnect();
         view.mutationObserver.disconnect();
+        view.cancelRefresh();
         view.stage.destroy();
         view.container.remove();
         handleViews.delete(element);
@@ -152,7 +153,18 @@
                 context.fillStrokeShape(shape);
             }
         });
+        let refreshFrame = null;
+        function cancelRefresh() {
+            window.cancelAnimationFrame(refreshFrame);
+            refreshFrame = null;
+        }
+        function scheduleRefresh() {
+            if (refreshFrame != null) return;
+            // Canvas and handle writes must run outside observer notification delivery.
+            refreshFrame = window.requestAnimationFrame(refresh);
+        }
         function refresh() {
+            cancelRefresh();
             const locked = options.disabled === true || element.classList.contains('es-resize-locked');
             let borderStroke = stroke;
             if (locked && (options.disabled === true || !element.classList.contains('es-cross'))) {
@@ -184,11 +196,11 @@
             }
             layer.draw();
         }
-        const resizeObserver = new ResizeObserver(refresh);
+        const resizeObserver = new ResizeObserver(scheduleRefresh);
         resizeObserver.observe(element);
-        const mutationObserver = new MutationObserver(refresh);
+        const mutationObserver = new MutationObserver(scheduleRefresh);
         mutationObserver.observe(element, {attributes: true, attributeFilter: ['class']});
-        handleViews.set(element, {container, stage, resizeObserver, mutationObserver, refresh});
+        handleViews.set(element, {container, stage, resizeObserver, mutationObserver, refresh, cancelRefresh});
         refresh();
     }
 

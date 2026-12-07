@@ -381,7 +381,7 @@ class ForcedSignatureAppearanceBrowserIT {
         carousel.select("[th:replace]").remove();
         templates.getElementById("es-id-signature-carousel-template").html(carousel.html());
         org.jsoup.nodes.Element thumbnail = templates.selectFirst("[th:fragment^='thumbnail(']").clone();
-        thumbnail.select(".es-signature-default-choice").remove();
+        thumbnail.select(".es-signature-default-choice, span[th:if]").remove();
         thumbnail.children().first().addClass("w-25");
         templates.getElementById("es-id-signature-thumbnail-template").html(thumbnail.html());
         return templates.selectFirst("[th:fragment='templates']").html();

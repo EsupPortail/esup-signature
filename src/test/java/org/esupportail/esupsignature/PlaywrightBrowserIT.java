@@ -256,6 +256,7 @@ public class PlaywrightBrowserIT {
         waitForUiToSettle(currentPage);
         assertEquals(1, currentPage.locator("#es-id-header > #es-id-navbar").count());
         assertEquals(0, currentPage.locator("#header, #navbar").count());
+        assertThat(currentPage.locator("#es-id-navbar-user-display-name > #es-id-navbar-user-name")).hasCount(1);
     }
 
     private String getCurrentAuthenticatedDisplayName(Page currentPage) {

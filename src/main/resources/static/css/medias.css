@@ -1118,16 +1118,6 @@
     }
 }
 
-@media (max-width: 330px) {
-    .es-signature-submit-label {
-        display: none !important;
-    }
-
-    #es-id-signature-panel-submit {
-        width: 50px !important;
-    }
-}
-
 @media (max-width: 319px) {
     body > :not(#es-small-screen) {
         display: none !important;
