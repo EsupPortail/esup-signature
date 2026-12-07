@@ -85,12 +85,16 @@ public class UpgradeService {
     }
 
     public boolean isPreparationUpToDate() {
+        return isHistoricalUpToDate() && signRequestRepository.findCompletedIdsWithoutAuditTrailCheckSum().isEmpty();
+    }
+
+    public boolean isHistoricalUpToDate() {
         for (String update : updates) {
             if (checkVersionUpToDate(update) < 0) {
                 return false;
             }
         }
-        return signRequestRepository.findCompletedIdsWithoutAuditTrailCheckSum().isEmpty();
+        return true;
     }
 
     public void checkVersion() {
@@ -615,6 +619,9 @@ public class UpgradeService {
                     } else {
                         logger.warn("audit trail checksum migration skipped for sign request {} : unreadable document", signRequestId);
                     }
+                } catch (IOException exception) {
+                    logger.warn(ResourceBundle.getBundle("i18n.messages", Locale.ROOT)
+                            .getString("v2.preparation.checksumReadFailed"), signRequestId, exception);
                 }
             } else {
                 logger.warn("audit trail checksum migration skipped for sign request {} : no final document", signRequestId);

@@ -175,11 +175,46 @@ class V2PreparationIT {
     }
 
     @Test
-    void unfinishedChecksumMigrationBlocksMarker() {
+    void unfinishedChecksumMigrationAllowsStartupWithoutMarker() {
+        transactionTemplate.executeWithoutResult(status -> appliVersionRepository.save(new AppliVersion("1.37.30")));
+        org.esupportail.esupsignature.entity.SignRequest signRequest = mock(org.esupportail.esupsignature.entity.SignRequest.class);
+        when(signRequest.getAuditTrail()).thenReturn(new org.esupportail.esupsignature.entity.AuditTrail());
+        when(signRequestRepository.findCompletedIdsWithoutAuditTrailCheckSum()).thenReturn(List.of(42L));
+        when(signRequestRepository.findById(42L)).thenReturn(java.util.Optional.of(signRequest));
+        start();
+        verify(signRequest).getLastSignedDocument();
+        assertThat(markerCount()).isZero();
+    }
+
+    @Test
+    void explicitPreparationStillRejectsMissingChecksums() {
         transactionTemplate.executeWithoutResult(status -> appliVersionRepository.save(new AppliVersion("1.37.30")));
         when(signRequestRepository.findCompletedIdsWithoutAuditTrailCheckSum()).thenReturn(List.of(42L));
-        assertThatThrownBy(this::start).hasRootCauseMessage("v2.preparation.upgradesRequired");
+        assertThatThrownBy(v2PreparationService::prepare).hasMessage("v2.preparation.upgradesRequired");
         assertThat(markerCount()).isZero();
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"1.37.22", "1.37.30"})
+    void documentReadFailureAllowsStartupWithoutPreparingV2(String historyVersion) throws Exception {
+        transactionTemplate.executeWithoutResult(status -> appliVersionRepository.save(new AppliVersion(historyVersion)));
+        org.esupportail.esupsignature.entity.AuditTrail auditTrail = new org.esupportail.esupsignature.entity.AuditTrail();
+        org.esupportail.esupsignature.entity.SignRequest signRequest = mock(org.esupportail.esupsignature.entity.SignRequest.class);
+        org.esupportail.esupsignature.entity.Document document = mock(org.esupportail.esupsignature.entity.Document.class);
+        when(signRequestRepository.findCompletedIdsWithoutAuditTrailCheckSum()).thenReturn(List.of(42L));
+        when(signRequestRepository.findById(42L)).thenReturn(java.util.Optional.of(signRequest));
+        when(signRequest.getAuditTrail()).thenReturn(auditTrail);
+        when(signRequest.getLastSignedDocument()).thenReturn(document);
+        when(document.getInputStream()).thenAnswer(invocation -> new java.io.ByteArrayInputStream(new byte[]{1, 2, 3}));
+        when(fileService.getFileChecksum(any(java.io.InputStream.class))).thenThrow(new java.io.IOException());
+
+        start();
+
+        assertThat(auditTrail.getDocumentCheckSum()).isNull();
+        assertThat(markerCount()).isZero();
+        assertThat(appliVersionRepository.findAll().iterator().next().getEsupSignatureVersion()).isEqualTo("1.37.30");
+        verify(fileService, atLeastOnce()).getFileChecksum(any(java.io.InputStream.class));
+        assertThatThrownBy(v2PreparationService::prepare).hasMessage("v2.preparation.upgradesRequired");
     }
 
     @Test
@@ -213,7 +248,7 @@ class V2PreparationIT {
         when(signRequest.getAuditTrail()).thenReturn(auditTrail);
         when(signRequest.getLastSignedDocument()).thenReturn(document);
         when(document.getInputStream()).thenReturn(null);
-        assertThatThrownBy(this::start).hasRootCauseMessage("v2.preparation.upgradesRequired");
+        start();
         assertThat(markerCount()).isZero();
         when(document.getId()).thenReturn(43L);
         when(document.getInputStream()).thenAnswer(invocation -> new java.io.ByteArrayInputStream(new byte[]{1, 2, 3}));
@@ -229,7 +264,7 @@ class V2PreparationIT {
         globalProperties.setAutoUpgrade(false);
         transactionTemplate.executeWithoutResult(status -> appliVersionRepository.save(new AppliVersion("1.37.30")));
         when(signRequestRepository.findCompletedIdsWithoutAuditTrailCheckSum()).thenReturn(List.of(42L));
-        assertThatThrownBy(this::start).hasRootCauseMessage("v2.preparation.upgradesRequired");
+        start();
         verify(upgradeService, never()).resumeAuditChecksums();
         assertThat(markerCount()).isZero();
     }
