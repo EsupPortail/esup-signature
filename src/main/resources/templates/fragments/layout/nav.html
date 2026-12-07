@@ -149,8 +149,10 @@
                         </span> 
                         <span id="es-id-navbar-delegation-badge" th:if="${isUserOnSu}" class="badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle me-1" th:text="#{nav.delegation.badge}"></span>
                         <b id="es-id-navbar-user-display-name" class="es-nav-item-label d-none d-xl-inline">
-                            <span id="es-id-navbar-user-name" th:with="hasName=${!#strings.isEmpty(user.name) && !#strings.isEmpty(user.firstname)}"
-                                  th:text="${ {true: user.firstname + ' ' + user.name, false: user.email}[hasName]}"></span>
+                            <span id="es-id-navbar-user-name" th:with="hasName=${!#strings.isEmpty(user.name) && !#strings.isEmpty(user.firstname)}">
+                                <th:block th:if="${hasName}" th:text="${user.firstname + ' ' + user.name}"></th:block>
+                                <th:block th:unless="${hasName}" th:text="${user.email}"></th:block>
+                            </span>
                         </b>
                         <div class="user-toggle align-middle ms-2">
                             <div id="es-id-navbar-user-avatar" class="rounded-circle text-dark d-flex align-items-center justify-content-center fw-semibold"
