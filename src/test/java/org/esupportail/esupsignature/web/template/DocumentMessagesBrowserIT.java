@@ -61,6 +61,22 @@ class DocumentMessagesBrowserIT {
         page = browser.newPage(new Browser.NewPageOptions().setViewportSize(1200, 900));
         page.setDefaultTimeout(10000);
         page.onPageError(errors::add);
+        page.addInitScript("""
+            window.resizeObserverErrors = [];
+            window.messageResizeCallbacks = [];
+            const NativeResizeObserver = window.ResizeObserver;
+            window.ResizeObserver = class extends NativeResizeObserver {
+                constructor(callback) {
+                    super(callback);
+                    window.messageResizeCallbacks.push(() => callback([], this));
+                }
+            };
+            window.addEventListener('error', event => {
+                if (event.message.includes('ResizeObserver')) {
+                    window.resizeObserverErrors.push(event.message);
+                }
+            });
+            """);
         page.route("http://signature.test/**", route -> {
             String path = URI.create(route.request().url()).getPath();
             try {
@@ -510,6 +526,50 @@ class DocumentMessagesBrowserIT {
                 """));
             page.locator("#es-id-message-header-toggle").click();
         }
+    }
+
+    @Test
+    void capsuleLayoutSettlesWithoutResizeObserverErrors() {
+        page.clock().resume();
+        for (int width : List.of(1200, 1000, 992, 980, 390, 1200)) {
+            page.setViewportSize(width, 900);
+            page.locator("#es-id-message-header-toggle").click();
+            page.waitForTimeout(300);
+            page.evaluate("""
+                () => {
+                    window.capsuleLayoutChanges = 0;
+                    window.capsuleLayoutObserver = new MutationObserver(records => {
+                        window.capsuleLayoutChanges += records.length;
+                    });
+                    for (const id of ['es-id-tools', 'es-id-message-panel']) {
+                        window.capsuleLayoutObserver.observe(document.getElementById(id),
+                            {attributes: true, attributeFilter: ['style']});
+                    }
+                }
+                """);
+            page.waitForTimeout(200);
+            assertEquals(0, ((Number) page.evaluate("window.capsuleLayoutChanges")).intValue());
+            page.evaluate("window.capsuleLayoutObserver.disconnect()");
+        }
+        assertEquals(List.of(), page.evaluate("window.resizeObserverErrors"));
+        assertTrue(((Number) page.evaluate("window.messageResizeCallbacks.length")).intValue() >= 2);
+        assertEquals(0, ((Number) page.evaluate("""
+            () => {
+                document.getElementById('es-id-tools').style.setProperty('--es-message-tools-width', '1px');
+                document.getElementById('es-id-message-panel').style.setProperty('--es-message-available-height', '1px');
+                const mutations = new MutationObserver(() => {});
+                for (const id of ['es-id-tools', 'es-id-message-panel']) {
+                    mutations.observe(document.getElementById(id),
+                        {attributes: true, attributeFilter: ['style']});
+                }
+                try {
+                    for (const callback of window.messageResizeCallbacks) callback();
+                    return mutations.takeRecords().length;
+                } finally {
+                    mutations.disconnect();
+                }
+            }
+            """)).intValue());
     }
 
     @Test

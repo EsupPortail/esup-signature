@@ -6,14 +6,11 @@
 <main layout:fragment="page-main" role="main">
     <div id="es-settings-workspace" class="es-wrapper">
         <nav id="es-id-breadcrumb" th:aria-label="#{common.navigation.breadcrumb}" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase ps-2">
-            <button id="es-settings-menu-toggle" type="button" th:unless="${user.userType.name() == 'external'}" class="es-user-settings-sidebar-toggle btn btn-sm btn-light d-xl-none ms-2" data-bs-toggle="offcanvas" data-bs-target="#es-id-sidebar" aria-controls="es-id-sidebar" th:aria-label="#{userSettings.openMenu}">
-                <i class="fi fi-rr-sidebar" aria-hidden="true"></i>
-            </button>
-            <button id="es-settings-actions-toggle" type="button" class="btn btn-sm btn-light d-xl-none ms-auto order-last" data-bs-toggle="offcanvas" data-bs-target="#es-id-float-buttons" aria-controls="es-id-float-buttons" th:aria-label="#{settings.workspace.actions}">
+            <button id="es-settings-actions-toggle" type="button" class="btn es-btn-transparent text-dark d-xl-none ms-auto order-last" data-bs-toggle="offcanvas" data-bs-target="#es-id-float-buttons" aria-controls="es-id-float-buttons" aria-haspopup="dialog" th:aria-label="#{settings.workspace.actions}">
                 <i class="fi fi-rr-menu-dots-vertical" aria-hidden="true"></i>
             </button>
             <ol id="es-id-breadcrumb-ol" class="breadcrumb">
-                <li class="breadcrumb-item"><i class="fi fi-rr-user" aria-hidden="true"></i> <span th:text="${authUser.firstname} + ' ' + ${authUser.name}"></span></li>
+                <li class="breadcrumb-item d-none d-md-block"><i class="fi fi-rr-user" aria-hidden="true"></i> <span th:text="${authUser.firstname} + ' ' + ${authUser.name}"></span></li>
                 <li class="breadcrumb-item es-breadcrumb-title active h-auto" th:title="#{common.label.settings}">
                     <span id="es-id-user-settings-breadcrumb-title" class="d-block text-truncate lh-sm" th:text="#{common.label.settings}"></span>
                 </li>
@@ -24,8 +21,14 @@
                 <nav th:replace="~{fragments/sides/side-user :: side-user}"></nav>
             </div>
             <div layout:fragment="content-panel">
-                <div id="es-user-settings-view" class="h-100 w-100 overflow-hidden" th:data-error-message="#{settings.workspace.error}">
+                <div id="es-user-settings-view" class="h-100 w-100 overflow-hidden d-flex flex-column" th:data-error-message="#{settings.workspace.error}">
                     <th:block layout:fragment="settings-content"></th:block>
+                    <div id="es-settings-mobile-save-bar" class="d-none d-xl-none align-items-center justify-content-between gap-2 border-top bg-body p-2 flex-shrink-0">
+                        <span id="es-settings-mobile-dirty-status" class="small text-body-secondary" role="status" th:text="#{settings.workspace.unsaved}"></span>
+                        <button id="es-settings-mobile-save" type="button" data-settings-action="preferences" class="btn btn-success flex-shrink-0">
+                            <i class="fi fi-rr-disk me-2" aria-hidden="true"></i><span th:text="#{settings.workspace.savePreferences}"></span>
+                        </button>
+                    </div>
                 </div>
             </div>
             <th:block layout:fragment="content-actions">

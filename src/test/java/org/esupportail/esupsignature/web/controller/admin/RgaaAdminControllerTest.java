@@ -1,7 +1,7 @@
 package org.esupportail.esupsignature.web.controller.admin;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.esupportail.esupsignature.service.RgaaAuditService;
+import org.esupportail.esupsignature.service.utils.RgaaAuditService;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.boot.test.context.TestConfiguration;

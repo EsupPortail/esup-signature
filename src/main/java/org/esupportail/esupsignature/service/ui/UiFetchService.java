@@ -1,6 +1,7 @@
 package org.esupportail.esupsignature.service.ui;
 
 import jakarta.servlet.http.HttpSession;
+import org.esupportail.esupsignature.service.utils.sign.MobileSignTokenService;
 import org.esupportail.esupsignature.service.validation.DssSignatureValidationService;
 import org.esupportail.esupsignature.config.GlobalProperties;
 import org.esupportail.esupsignature.config.sms.SmsProperties;

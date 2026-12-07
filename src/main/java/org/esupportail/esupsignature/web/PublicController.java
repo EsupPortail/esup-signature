@@ -11,6 +11,7 @@ import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import jakarta.servlet.http.HttpSession;
 import org.apache.commons.io.FileUtils;
+import org.esupportail.esupsignature.service.utils.sign.MobileSignTokenService;
 import org.esupportail.esupsignature.service.validation.DocumentValidationService;
 import org.esupportail.esupsignature.config.GlobalProperties;
 import org.esupportail.esupsignature.dto.validation.DocumentValidationResult;

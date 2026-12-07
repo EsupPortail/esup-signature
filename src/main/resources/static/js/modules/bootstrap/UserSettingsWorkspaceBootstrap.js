@@ -88,6 +88,12 @@ function updateDirtyStatus() {
         if (saveButton.disabled !== disabled) saveButton.disabled = disabled;
     });
     document.getElementById('es-settings-dirty-status').classList.toggle('d-none', !dirty);
+    const mobileSaveBar = document.getElementById('es-settings-mobile-save-bar');
+    const showMobileSave = activeSection === 'preferences' && dirty;
+    mobileSaveBar.classList.toggle('d-none', !showMobileSave);
+    mobileSaveBar.classList.toggle('d-flex', showMobileSave);
+    const mobileSave = document.getElementById('es-settings-mobile-save');
+    if (mobileSave.disabled !== saving) mobileSave.disabled = saving;
 }
 
 function modalFeedback(form, result) {

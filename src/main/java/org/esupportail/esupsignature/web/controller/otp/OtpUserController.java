@@ -3,7 +3,7 @@ package org.esupportail.esupsignature.web.controller.otp;
 import jakarta.servlet.http.HttpServletRequest;
 import org.esupportail.esupsignature.dto.ui.global.UiMessageDto;
 import org.esupportail.esupsignature.entity.enums.EmailAlertFrequency;
-import org.esupportail.esupsignature.service.MobileSignTokenService;
+import org.esupportail.esupsignature.service.utils.sign.MobileSignTokenService;
 import org.esupportail.esupsignature.service.UserService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

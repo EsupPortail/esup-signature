@@ -11,7 +11,7 @@ export function initMobileNavigation() {
     const leftEdgeMargin = 8;
     const rightEdgeMargin = 24;
     const swipeStartWidth = 24;
-    const panelIds = ['es-id-navbar-toggle', 'es-id-sidebar', 'es-id-sign-buttons'];
+    const panelIds = ['es-id-navbar-toggle', 'es-id-sidebar', 'es-id-sign-buttons', 'es-id-float-buttons'];
     let gesture = null;
 
     function restoreStyles(state) {
@@ -120,7 +120,7 @@ export function initMobileNavigation() {
             } else if (!panelMedia.matches) {
                 return;
             }
-            if (panel.id === 'es-id-sign-buttons') {
+            if (panel.classList.contains('offcanvas-end')) {
                 sign = -1;
             }
         } else {
@@ -136,7 +136,11 @@ export function initMobileNavigation() {
             }
             let button = document.getElementById(buttonId);
             if (buttonId === 'es-id-navbar-circuit-toggle' && (button == null || button.getClientRects().length === 0)) {
-                button = document.getElementById('es-id-document-circuit-toggle-ws-tabs-mobile');
+                button = document.getElementById('es-settings-menu-toggle')
+                    || document.getElementById('es-id-document-circuit-toggle-ws-tabs-mobile');
+            }
+            if (buttonId === 'es-id-sign-buttons-mobile-toggle' && (button == null || button.getClientRects().length === 0)) {
+                button = document.getElementById('es-settings-actions-toggle');
             }
             if (button == null || (buttonId !== 'es-id-navbar-circuit-toggle' && button.getClientRects().length === 0)) {
                 return;
@@ -145,7 +149,7 @@ export function initMobileNavigation() {
             panel = document.querySelector(button.dataset.bsTarget);
             opening = true;
         }
-        if (panel == null || target.closest('.konvajs-content, input, textarea, select, [contenteditable="true"]') != null
+        if (panel == null || target.closest('.konvajs-content, canvas, input, textarea, select, [contenteditable="true"]') != null
             || (!opening && target.closest('#es-id-pdf') != null)) {
             return;
         }

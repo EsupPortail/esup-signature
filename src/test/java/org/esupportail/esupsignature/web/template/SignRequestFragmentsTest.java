@@ -20,6 +20,7 @@ import org.esupportail.esupsignature.service.*;
 import org.esupportail.esupsignature.service.security.PreAuthorizeService;
 import org.esupportail.esupsignature.service.security.otp.OtpService;
 import org.esupportail.esupsignature.service.ui.UiFetchSignRequestService;
+import org.esupportail.esupsignature.service.utils.sign.MobileSignTokenService;
 import org.esupportail.esupsignature.web.controller.UserAndOtpSignRequestController;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

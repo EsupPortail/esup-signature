@@ -143,10 +143,6 @@
         flex-wrap: nowrap;
     }
 
-    body.user-settings-page #es-id-breadcrumb .es-user-settings-sidebar-toggle {
-        flex: 0 0 auto;
-    }
-
     body.user-settings-page #es-id-breadcrumb .breadcrumb {
         min-width: 0;
         overflow: hidden;
@@ -837,18 +833,6 @@
 }
 
 @media (max-width: 575.98px) {
-    #es-id-navbar:has(#es-id-navbar-circuit-toggle) > .navbar-brand {
-        position: absolute;
-        left: 50%;
-        margin-left: 0 !important;
-        padding-right: 0 !important;
-        transform: translateX(-50%);
-    }
-
-    #es-id-navbar:has(#es-id-navbar-circuit-toggle) > .navbar-brand > #logo {
-        margin-left: 0;
-    }
-
     body.es-signrequest-page #ws-tabs-mobile[data-es-tab-count="1"],
     body.es-signrequest-page #es-id-nav-tools-breadcrumb:has(#ws-tabs-mobile[data-es-tab-count="1"]) {
         display: none !important;
@@ -1036,6 +1020,10 @@
 }
 
 @media (pointer: coarse) {
+    #es-id-sign-request-mobile-sign-modal-qr {
+        display: none !important;
+    }
+
     body.es-signrequest-page #es-id-document-tools-overlay > #es-id-tools {
         gap: .5rem !important;
     }
@@ -1122,6 +1110,22 @@
 
 #es-small-screen {
     display: none;
+}
+
+@media (max-width: 383px) {
+    #es-id-add-sign-button-short-label {
+        display: none !important;
+    }
+}
+
+@media (max-width: 330px) {
+    .es-signature-submit-label {
+        display: none !important;
+    }
+
+    #es-id-signature-panel-submit {
+        width: 50px !important;
+    }
 }
 
 @media (max-width: 319px) {
@@ -1240,4 +1244,56 @@ body.es-signrequest-page #es-id-nav-tools .es-tools-halo.btn-outline-danger {
 .btn.es-btn-material:is(:hover, :focus-visible) h6,
 .btn.es-btn-material:is(:hover, :focus-visible) .fi-rr-arrow-up-right {
     color: var(--es-action-color, var(--bs-primary)) !important;
+}
+
+/* Let settings content shrink inside the workspace without moving the save bar. */
+#es-user-settings-view > [data-settings-panel] {
+    min-height: 0;
+    min-width: 0;
+}
+
+@media (min-width: 768px) {
+    .es-settings-identity {
+        max-width: 50%;
+    }
+}
+
+@media (max-width: 767.98px) {
+    #es-settings-panel-preferences .es-section {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    body.user-settings-page #es-id-breadcrumb .breadcrumb {
+        flex: 1 1 0;
+        margin-bottom: 0;
+    }
+
+    body.user-settings-page #es-id-breadcrumb .breadcrumb-item::before {
+        display: none;
+    }
+}
+
+@media (max-width: 991.98px) {
+    #es-id-navbar > .navbar-brand {
+        position: absolute;
+        left: 50%;
+        margin-left: 0 !important;
+        padding-right: 0 !important;
+        transform: translateX(-50%);
+    }
+
+    #es-id-navbar > .navbar-brand > #logo {
+        margin-left: 0;
+    }
+
+    #es-id-navbar > .navbar-toggler {
+        margin-left: auto;
+    }
+}
+
+@media (max-width: 1199.98px) {
+    #es-settings-panel-preferences [data-settings-preferences-save] {
+        display: none;
+    }
 }

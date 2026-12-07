@@ -2,7 +2,7 @@ package org.esupportail.esupsignature.web.controller.user;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.esupportail.esupsignature.config.GlobalProperties;
-import org.esupportail.esupsignature.service.MobileSignTokenService;
+import org.esupportail.esupsignature.service.utils.sign.MobileSignTokenService;
 import org.esupportail.esupsignature.service.SignTextpartPrefillService;
 import org.esupportail.esupsignature.service.UserService;
 import org.junit.jupiter.api.BeforeEach;

@@ -90,49 +90,49 @@
                     data-bs-toggle="dropdown" data-bs-config='{"popperConfig":{"strategy":"fixed"}}'
                     aria-expanded="false" aria-controls="es-id-insert-tools-menu"
                     th:title="#{signRequestTools.insertionTools}" th:aria-label="#{signRequestTools.insertionTools}">
-                <i class="fi fi-rr-multiple-alt" aria-hidden="true"></i>
+                <i class="fi fi-rr-multiple" aria-hidden="true"></i>
             </button>
             <div id="es-id-insert-tools-menu" class="dropdown-menu p-1">
                 <button
                         id="es-id-draw-sign-button" type="button" th:if="${signRequestFull.currentSignType == T(org.esupportail.esupsignature.entity.enums.SignType).signature}"
                         role="button"
                         th:title="#{signRequestTools.drawSignature}"
-                        class="d-flex justify-content-center btn btn-outline-primary text-start text-primary">
+                        class="d-flex justify-content-center btn btn-light border-0 text-primary text-start">
                     <i class="fi fi-rr-pen-swirl"></i><span class="es-insert-tools-label" th:text="#{signRequestTools.drawSignature}"></span>
                 </button>
                 <button
                         id="es-id-add-paraph-button2" type="button" th:if="${signRequestFull.currentSignType != T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa}"
                         role="button"
                         th:title="#{signRequestTools.insertParaph}"
-                        class="d-flex justify-content-center btn btn-outline-primary text-start text-primary">
+                        class="d-flex justify-content-center btn btn-light border-0 text-primary text-start">
                     <i class="fi fi-rr-multiple-alt"></i><span class="es-insert-tools-label" th:text="#{signRequestTools.insertParaph}"></span>
                 </button>
                 <button id="es-id-add-text" type="button" th:if="${showSignRequest.signatureIds.size() == 0 && signRequestFull.notSigned && signRequestFull.currentSignType != T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa}"
-                        class="d-flex justify-content-center btn btn-outline-dark text-start"
+                        class="d-flex justify-content-center btn btn-light border-0 text-start"
                         th:title="#{signRequestTools.insertText}"
                         th:classappend="${signRequestFull.currentStepMultiSign || signRequestFull.currentStepSingleSignWithAnnotation} ? '' : 'disabled'">
                     <i class="fi fi-rr-text"></i><span class="es-insert-tools-label" th:text="#{signRequestTools.insertText}"></span>
                 </button>
                 <button id="es-id-add-check" type="button" th:if="${showSignRequest.signatureIds.size() == 0 && signRequestFull.notSigned && signRequestFull.currentSignType != T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa}"
-                        class="d-flex justify-content-center btn btn-outline-dark text-start"
+                        class="d-flex justify-content-center btn btn-light border-0 text-start"
                         th:title="#{signRequestTools.insertCheck}"
                         th:classappend="${signRequestFull.currentStepMultiSign || signRequestFull.currentStepSingleSignWithAnnotation} ? '' : 'disabled'">
                     <i class="fi fi-rr-check"></i><span class="es-insert-tools-label" th:text="#{signRequestTools.insertCheck}"></span>
                 </button>
                 <button id="es-id-add-times" type="button" th:if="${showSignRequest.signatureIds.size() == 0 && signRequestFull.notSigned && signRequestFull.currentSignType != T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa}"
-                        class="d-flex justify-content-center btn btn-outline-dark text-start"
+                        class="d-flex justify-content-center btn btn-light border-0 text-start"
                         th:title="#{signRequestTools.insertCross}"
                         th:classappend="${signRequestFull.currentStepMultiSign || signRequestFull.currentStepSingleSignWithAnnotation} ? '' : 'disabled'">
                     <i class="fi fi-rr-cross"></i><span class="es-insert-tools-label" th:text="#{signRequestTools.insertCross}"></span>
                 </button>
                 <button id="es-id-add-circle" type="button" th:if="${showSignRequest.signatureIds.size() == 0 && signRequestFull.notSigned && signRequestFull.currentSignType != T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa}"
-                        class="d-flex justify-content-center btn btn-outline-dark text-start"
+                        class="d-flex justify-content-center btn btn-light border-0 text-start"
                         th:title="#{signRequestTools.insertCircle}"
                         th:classappend="${signRequestFull.currentStepMultiSign || signRequestFull.currentStepSingleSignWithAnnotation} ? '' : 'disabled'">
                     <i class="fi fi-rr-circle"></i><span class="es-insert-tools-label" th:text="#{signRequestTools.insertCircle}"></span>
                 </button>
                 <button id="es-id-add-minus" type="button" th:if="${showSignRequest.signatureIds.size() == 0 && signRequestFull.notSigned && signRequestFull.currentSignType != T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa}"
-                        class="d-flex justify-content-center btn btn-outline-dark text-start"
+                        class="d-flex justify-content-center btn btn-light border-0 text-start"
                         th:title="#{signRequestTools.insertLine}"
                         th:classappend="${signRequestFull.currentStepMultiSign || signRequestFull.currentStepSingleSignWithAnnotation} ? '' : 'disabled'">
                     <i class="fi fi-rr-minus"></i><span class="es-insert-tools-label" th:text="#{signRequestTools.insertLine}"></span>
@@ -179,7 +179,7 @@
         <button id="es-id-sign-buttons-mobile-toggle" type="button" class="btn es-btn-transparent text-dark d-sm-none ms-auto"
                 data-bs-toggle="offcanvas" data-bs-target="#es-id-sign-buttons" aria-controls="es-id-sign-buttons" aria-haspopup="dialog"
                 th:aria-label="#{common.label.actions}">
-            <i class="fi fi-rr-menu-dots-vertical" aria-hidden="true"></i>
+            <i class="fi fi-rr-menu-dots-vertical fs-5" aria-hidden="true"></i>
         </button>
     </div>
 </div>

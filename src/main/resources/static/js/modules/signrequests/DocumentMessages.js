@@ -119,6 +119,13 @@ if (panel) {
         }
     }
 
+    function setPixelProperty(element, name, value) {
+        const pixels = value + 'px';
+        if (element.style.getPropertyValue(name) !== pixels) {
+            element.style.setProperty(name, pixels);
+        }
+    }
+
     function positionCapsule() {
         const overlay = document.getElementById('es-id-document-tools-overlay');
         const tools = document.getElementById('es-id-tools');
@@ -157,11 +164,11 @@ if (panel) {
             let center = parseFloat(overlay.style.getPropertyValue('--es-document-tools-left'));
             if (!Number.isFinite(center)) center = overlayRect.width / 2;
             const toolsLeft = Math.max(inset + width + gap, Math.min(right - overlayRect.left - inset - toolsWidth, center - toolsWidth / 2));
-            tools.style.setProperty('--es-message-tools-width', toolsWidth + 'px');
-            tools.style.setProperty('--es-message-tools-offset', (toolsLeft + toolsWidth / 2 - center) + 'px');
+            setPixelProperty(tools, '--es-message-tools-width', toolsWidth);
+            setPixelProperty(tools, '--es-message-tools-offset', toolsLeft + toolsWidth / 2 - center);
             const toolsRect = tools.getBoundingClientRect();
-            panel.style.setProperty('--es-message-capsule-top', (toolsRect.top - overlayRect.top) + 'px');
-            panel.style.setProperty('--es-message-capsule-width', width + 'px');
+            setPixelProperty(panel, '--es-message-capsule-top', toolsRect.top - overlayRect.top);
+            setPixelProperty(panel, '--es-message-capsule-width', width);
         }
     }
 
@@ -171,8 +178,8 @@ if (panel) {
         if (workspace) {
             const workspaceRect = workspace.getBoundingClientRect();
             const panelRect = panel.getBoundingClientRect();
-            panel.style.setProperty('--es-message-available-height', Math.max(0, workspaceRect.bottom - panelRect.bottom - 16) + 'px');
-            panel.style.setProperty('--es-message-available-width', Math.max(0, workspaceRect.right - panelRect.left - 8) + 'px');
+            setPixelProperty(panel, '--es-message-available-height', Math.max(0, workspaceRect.bottom - panelRect.bottom - 16));
+            setPixelProperty(panel, '--es-message-available-width', Math.max(0, workspaceRect.right - panelRect.left - 8));
         }
     }
 
@@ -371,15 +378,24 @@ if (panel) {
         }
     });
     const workspace = document.getElementById('es-id-workspace');
-    const resizeObserver = new ResizeObserver(updateAvailableHeight);
+    let layoutAnimationFrame = null;
+    function scheduleAvailableHeight() {
+        if (layoutAnimationFrame != null) return;
+        // Resize callbacks must not resize the observed toolbar in the same frame.
+        layoutAnimationFrame = window.requestAnimationFrame(() => {
+            layoutAnimationFrame = null;
+            updateAvailableHeight();
+        });
+    }
+    const resizeObserver = new ResizeObserver(scheduleAvailableHeight);
     if (workspace) resizeObserver.observe(workspace);
     if (pdfWorkspace) resizeObserver.observe(pdfWorkspace);
     const tools = document.getElementById('es-id-tools');
     if (tools) resizeObserver.observe(tools);
-    const positionObserver = new MutationObserver(updateAvailableHeight);
+    const positionObserver = new MutationObserver(scheduleAvailableHeight);
     const overlay = document.getElementById('es-id-document-tools-overlay');
     if (overlay) positionObserver.observe(overlay, {attributes: true, attributeFilter: ['style']});
-    window.addEventListener('resize', updateAvailableHeight);
+    window.addEventListener('resize', scheduleAvailableHeight);
     updateAvailableHeight();
     document.fonts.ready.then(updateAvailableHeight);
     document.addEventListener('es-signrequest-workspace-ready', () => {
@@ -400,6 +416,7 @@ if (panel) {
         window.clearInterval(poll);
         resizeObserver.disconnect();
         positionObserver.disconnect();
-        window.removeEventListener('resize', updateAvailableHeight);
+        window.removeEventListener('resize', scheduleAvailableHeight);
+        window.cancelAnimationFrame(layoutAnimationFrame);
     }, {once: true});
 }

@@ -1,6 +1,7 @@
 package org.esupportail.esupsignature.security;
 
 import org.esupportail.esupsignature.ExpectedErrorLogsExtension;
+import org.esupportail.esupsignature.service.utils.sign.MobileSignTokenService;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpSession;
@@ -9,7 +10,6 @@ import org.esupportail.esupsignature.config.security.WebSecurityConfig;
 import org.esupportail.esupsignature.config.security.WebSecurityProperties;
 import org.esupportail.esupsignature.config.GlobalProperties;
 import org.esupportail.esupsignature.config.security.cas.CasJwtDecoder;
-import org.esupportail.esupsignature.config.sms.SmsProperties;
 import org.springframework.context.support.ResourceBundleMessageSource;
 import org.esupportail.esupsignature.dss.service.XSLTService;
 import org.esupportail.esupsignature.entity.AuditTrail;

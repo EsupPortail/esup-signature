@@ -4,11 +4,13 @@ import com.zaxxer.hikari.HikariDataSource;
 import com.zaxxer.hikari.HikariPoolMXBean;
 import jakarta.servlet.http.HttpServletResponse;
 import org.esupportail.esupsignature.service.CertificatService;
+import org.esupportail.esupsignature.service.utils.database.DatabaseDiskService;
 import org.esupportail.esupsignature.service.FlywayStatusService;
 import org.esupportail.esupsignature.service.utils.pdf.PdfService;
 import org.springframework.beans.factory.BeanFactory;
 import org.springframework.boot.health.actuate.endpoint.HealthDescriptor;
 import org.springframework.boot.health.actuate.endpoint.HealthEndpoint;
+import org.springframework.boot.health.contributor.HealthIndicator;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -34,17 +36,19 @@ public class MonitoringAdminController {
     private final PdfService pdfService;
     private final CertificatService certificatService;
     private final FlywayStatusService flywayStatusService;
+    private final DatabaseDiskService databaseDiskService;
     private final DataSource dataSource;
     private final BeanFactory beanFactory;
 
     public MonitoringAdminController(PdfService pdfService, CertificatService certificatService,
                                      FlywayStatusService flywayStatusService, DataSource dataSource,
-                                     BeanFactory beanFactory) {
+                                     BeanFactory beanFactory, DatabaseDiskService databaseDiskService) {
         this.pdfService = pdfService;
         this.certificatService = certificatService;
         this.flywayStatusService = flywayStatusService;
         this.dataSource = dataSource;
         this.beanFactory = beanFactory;
+        this.databaseDiskService = databaseDiskService;
     }
 
     @GetMapping
@@ -58,6 +62,8 @@ public class MonitoringAdminController {
         addJvmMetrics(model);
         addPoolMetrics(model);
         addHealthStatuses(model);
+        addDiskMetrics(model);
+        model.addAttribute("databaseDisk", databaseDiskService.getDiskMetrics());
         return "admin/monitoring";
     }
 
@@ -98,14 +104,20 @@ public class MonitoringAdminController {
         model.addAttribute("healthEndpointAvailable", healthEndpoint != null);
         if (healthEndpoint != null) {
             model.addAttribute("databaseStatus", getStatus(healthEndpoint, "db"));
-            String diskSpaceStatus = getStatus(healthEndpoint, "diskSpace");
-            if (diskSpaceStatus != null) {
-                integrations.put("diskSpace", diskSpaceStatus);
-            }
         }
         integrations.put("ldap", getConnectorStatus(healthEndpoint, "ldap", "ldapPersonService"));
         for (String component : List.of("smsu", "sympa", "smb", "vfs", "cmis")) {
             integrations.put(component, getConnectorStatus(healthEndpoint, component, component + "HealthIndicator"));
+        }
+    }
+
+    private void addDiskMetrics(Model model) {
+        if (beanFactory.containsBean("diskSpaceHealthIndicator")) {
+            HealthIndicator healthIndicator = beanFactory.getBean("diskSpaceHealthIndicator", HealthIndicator.class);
+            Map<String, Object> details = healthIndicator.health().getDetails();
+            if (details.get("free") instanceof Number && details.get("total") instanceof Number) {
+                model.addAttribute("disk", details);
+            }
         }
     }
 

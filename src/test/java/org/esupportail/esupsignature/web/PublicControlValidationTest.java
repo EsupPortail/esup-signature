@@ -1,6 +1,7 @@
 package org.esupportail.esupsignature.web;
 
 import org.esupportail.esupsignature.ExpectedErrorLogsExtension;
+import org.esupportail.esupsignature.service.utils.sign.MobileSignTokenService;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 import org.esupportail.esupsignature.service.validation.DocumentValidationService;

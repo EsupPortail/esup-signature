@@ -4,11 +4,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import org.esupportail.esupsignature.service.RgaaEarlCodec;
+import org.esupportail.esupsignature.service.utils.RgaaEarlCodec;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Response;
 import org.springframework.core.io.ClassPathResource;
-import org.esupportail.esupsignature.service.RgaaAuditService;
+import org.esupportail.esupsignature.service.utils.RgaaAuditService;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;

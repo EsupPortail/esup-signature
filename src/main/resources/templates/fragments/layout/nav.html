@@ -15,6 +15,9 @@
                 aria-controls="es-id-sidebar" th:title="${#messages.msg(sidebarLabelKey)}" th:aria-label="${#messages.msg(sidebarLabelKey)}">
             <i class="fi fi-rr-sidebar" aria-hidden="true"></i>
         </button>
+        <button id="es-settings-menu-toggle" type="button" th:if="${activeMenu == 'user' &amp;&amp; user.userType.name() != 'external'}" class="btn btn-light d-inline-flex d-xl-none align-items-center ms-2" data-bs-toggle="offcanvas" data-bs-target="#es-id-sidebar" aria-controls="es-id-sidebar" th:aria-label="#{userSettings.openMenu}">
+            <i class="fi fi-rr-sidebar" aria-hidden="true"></i>
+        </button>
         <a th:if="${#authorization.expression('hasRole(''ROLE_USER'')')}" href="/" class="navbar-brand d-flex flex-row justify-content-start ms-2 pe-2" aria-label="Esup-Signature">
             <img id="logo" th:if="${effectiveNavbarDark}" alt="Logo Esup-Signature" th:src="@{/images/logo.svg}"/>
             <img id="logo" th:unless="${effectiveNavbarDark}" alt="Logo Esup-Signature" th:src="@{/images/logo-alt.png}"/>

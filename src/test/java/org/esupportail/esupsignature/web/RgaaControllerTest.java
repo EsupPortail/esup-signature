@@ -1,7 +1,7 @@
 package org.esupportail.esupsignature.web;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.esupportail.esupsignature.service.RgaaAuditService;
+import org.esupportail.esupsignature.service.utils.RgaaAuditService;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.ui.ConcurrentModel;
