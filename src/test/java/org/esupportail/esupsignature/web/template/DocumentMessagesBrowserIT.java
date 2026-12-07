@@ -1,11 +1,13 @@
 package org.esupportail.esupsignature.web.template;
 
 import com.microsoft.playwright.*;
+import com.microsoft.playwright.options.BoundingBox;
 import org.esupportail.esupsignature.dto.page.user.signrequest.*;
 import org.esupportail.esupsignature.entity.enums.SignRequestStatus;
 import org.esupportail.esupsignature.playwright.PlaywrightTestSupport;
 import org.junit.jupiter.api.*;
 import org.springframework.context.support.ResourceBundleMessageSource;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.mock.web.*;
 import org.thymeleaf.context.WebContext;
 import org.thymeleaf.spring6.SpringTemplateEngine;
@@ -80,7 +82,7 @@ class DocumentMessagesBrowserIT {
         page.route("http://signature.test/**", route -> {
             String path = URI.create(route.request().url()).getPath();
             try {
-                if (path.equals("/")) {
+                if (path.equals("/") || path.equals("/user/signrequests/42")) {
                     route.fulfill(new Route.FulfillOptions().setContentType("text/html").setBody(fixture()));
                 } else if (path.endsWith("/messages/acknowledge")) {
                     assertEquals("test-csrf", route.request().headers().get("x-csrf-token"));
@@ -573,6 +575,78 @@ class DocumentMessagesBrowserIT {
     }
 
     @Test
+    void capturesNativeResizeObserverDiagnosticsOnSignRequestPage() {
+        page.navigate("http://signature.test/user/signrequests/42");
+        page.clock().resume();
+        page.waitForFunction("() => window.esResizeObserverDiagnostics?.().recent.length > 0");
+        assertEquals(true, page.evaluate("""
+            () => {
+                const snapshot = window.esResizeObserverDiagnostics();
+                return snapshot.source.includes('ResizeObserverDiagnostics.js?version=')
+                    && snapshot.recent.some(trace => trace.origin.includes('DocumentMessages.js'))
+                    && snapshot.recent.some(trace => trace.targets.some(target => target.target.includes('es-id-tools')));
+            }
+            """));
+    }
+
+    @Test
+    void signatureToolbarAndPlacementsSettleWithoutResizeObserverErrors() throws Exception {
+        page.clock().resume();
+        page.addScriptTag(new Page.AddScriptTagOptions().setContent(new ClassPathResource("static/vendor/konva/konva.min.js").getContentAsString(StandardCharsets.UTF_8)));
+        page.addScriptTag(new Page.AddScriptTagOptions().setContent(new ClassPathResource("static/js/modules/utils/PlacementInteractions.js").getContentAsString(StandardCharsets.UTF_8)));
+        page.addScriptTag(new Page.AddScriptTagOptions().setContent(new ClassPathResource("static/vendor/overlayscrollbars/browser/overlayscrollbars.browser.es6.js").getContentAsString(StandardCharsets.UTF_8)));
+        page.addStyleTag(new Page.AddStyleTagOptions().setContent(new ClassPathResource("static/vendor/overlayscrollbars/styles/overlayscrollbars.css").getContentAsString(StandardCharsets.UTF_8)));
+        page.evaluate("""
+            async () => {
+                await import('/js/modules/bootstrap/ScrollbarsBootstrap.js?version=@resource.version@');
+                toolbar.bind();
+                const pdf = document.getElementById('es-id-pdf');
+                pdf.style.width = '800px';
+                pdf.style.height = '1100px';
+                for (let index = 0; index < 3; index++) {
+                    const placement = document.createElement('div');
+                    placement.id = 'es-test-placement-' + index;
+                    placement.className = 'es-cross position-absolute';
+                    Object.assign(placement.style, {left: (40 + index * 100) + 'px', top: '100px', width: '100px', height: '50px'});
+                    pdf.append(placement);
+                    placementInteractions.drag(placement, {containment: '#es-id-pdf'});
+                    placementInteractions.resize(placement, {handles: 'e, s, se', minWidth: 20, minHeight: 20});
+                }
+            }
+            """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()));
+        page.locator("#es-test-placement-0").scrollIntoViewIfNeeded();
+        BoundingBox placement = page.locator("#es-test-placement-0").boundingBox();
+        page.mouse().move(placement.x + 20, placement.y + 20);
+        page.mouse().down();
+        page.mouse().move(placement.x + 60, placement.y + 50, new Mouse.MoveOptions().setSteps(8));
+        page.mouse().up();
+        page.waitForTimeout(100);
+        BoundingBox movedPlacement = page.locator("#es-test-placement-0").boundingBox();
+        assertTrue(movedPlacement.x > placement.x + 20);
+        assertTrue(movedPlacement.y > placement.y + 10);
+        BoundingBox handle = page.locator("#es-test-placement-0 > .es-placement-resizable-e").boundingBox();
+        page.mouse().move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+        page.mouse().down();
+        page.mouse().move(handle.x + handle.width / 2 + 60, handle.y + handle.height / 2, new Mouse.MoveOptions().setSteps(8));
+        page.mouse().up();
+        assertTrue(page.locator("#es-test-placement-0").boundingBox().width > placement.width + 40);
+        for (int width : List.of(1200, 1000, 992, 980, 768, 576, 390, 1200)) {
+            page.setViewportSize(width, 900);
+            page.locator("#es-id-message-header-toggle").click();
+            page.evaluate("""
+                () => {
+                    for (const element of document.querySelectorAll('[id^="es-test-placement-"]')) {
+                        element.style.width = (80 + innerWidth / 10) + 'px';
+                        element.classList.toggle('es-resize-locked');
+                    }
+                }
+                """);
+            page.waitForTimeout(200);
+        }
+        assertEquals(List.of(), page.evaluate("window.resizeObserverErrors"));
+    }
+
+    @Test
     void discussionRemainsClickableWithInsertionToolsOpenAfterPdfLoading() {
         page.evaluate("""
             () => {
@@ -751,7 +825,7 @@ class DocumentMessagesBrowserIT {
                 """ + loadingClass() + "'><main id='es-test-main'><div id='es-test-wrapper' class='es-wrapper'><div id='es-id-content' class='es-content-full es-page-layout es-layout-viewport es-main-content d-flex es-layout-signrequest es-signrequest-main-content'><div id='es-id-workspace' class='es-workspace d-flex flex-column position-relative mt-0'><div id='es-id-nav-tools' class='es-nav-tools d-flex flex-row flex-lg-column flex-wrap flex-sm-nowrap flex-shrink-0 rounded m-1 border'><div id='es-id-nav-tools-actions' class='es-tools-actions d-flex align-items-center w-100'></div></div>" + render("document-tools") + "<div id='es-id-workspace-pdf'><div id='es-id-pdf' class='position-relative'></div></div>" + render("annotation-form")
                 + render("annotation-editor")
                 + "</div></div></div></main><aside id='es-id-sign-buttons' class='position-absolute end-0 top-0'>" + render("message-panel-toggle") + "</aside>" + render("actions-modal")
-                + "<script src='/vendor/bootstrap/dist/js/bootstrap.bundle.min.js'></script><script type='module' src='/test-bootstrap.js'></script></body></html>";
+                + "<script src='/js/modules/utils/ResizeObserverDiagnostics.js?version=" + PlaywrightTestSupport.resourceVersion() + "'></script><script src='/vendor/bootstrap/dist/js/bootstrap.bundle.min.js'></script><script type='module' src='/test-bootstrap.js'></script></body></html>";
     }
 
     private String render(String fragment) {

@@ -356,6 +356,9 @@ export class GlobalUi {
                 columnNumber: columnNo || null,
                 error: this.stringifyClientError(error)
             };
+            if (clientSideError.msg.startsWith('ResizeObserver loop') && window.esResizeObserverDiagnostics) {
+                clientSideError.msg += ' | ResizeObserverDiagnostics: ' + JSON.stringify(window.esResizeObserverDiagnostics());
+            }
             this.reportClientSideError(clientSideError);
             alert("Une erreur s'est produite au niveau de l'affichage.\n" +
                 "Merci de contacter le gestionnaire de cette application : \n" +

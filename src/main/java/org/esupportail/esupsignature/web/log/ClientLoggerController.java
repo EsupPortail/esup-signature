@@ -20,7 +20,11 @@ public class ClientLoggerController {
     @PostMapping(consumes = {"application/json"})
     public ResponseEntity<Boolean> log(@RequestBody UiErrorDto jsonClientSideError, HttpServletRequest httpServletRequest) {
         long contentLength = httpServletRequest.getContentLengthLong();
-        if (contentLength > Long.parseLong("1000")) {
+        long maximumLength = 1000;
+        if (jsonClientSideError.getMsg() != null && jsonClientSideError.getMsg().startsWith("ResizeObserver loop")) {
+            maximumLength = 16384;
+        }
+        if (contentLength > maximumLength) {
             logger.error("Client-side error payload is too large ({} bytes); details omitted", contentLength);
         } else {
             logger.error("Client-side error occurred : {}", jsonClientSideError);

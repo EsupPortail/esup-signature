@@ -49,6 +49,7 @@
     </th:block>
     <th:block th:fragment="thumbnail(settings, number, imageId, source, selected, userType, widthClass, imageLabel)">
         <div class="d-flex align-items-center justify-content-center gap-1 flex-fill p-1 bg-white" th:classappend="${widthClass}"
+             th:style="${ {true:'flex-basis: 180px; min-width: 0;',false:null}[#vars.settings]}"
              th:id="${ {true:'es-settings-signature-card-' + number,false:null}[#vars.settings]}">
             <div class="d-flex align-items-center justify-content-center gap-2 overflow-hidden"
                  th:id="${ {true:'es-settings-signature-choice-' + number,false:null}[#vars.settings]}">
@@ -58,13 +59,16 @@
                         class="btn btn-sm es-btn-transparent es-signature-default-choice"
                         th:aria-label="#{userSettings.setDefaultImage}" th:attr="aria-current=${selected}"
                         th:classappend="${ {true:'text-warning', false:'text-secondary'}[#vars.selected]}">
-                    <i class="fi fi-rr-star"></i>
+                    <i class="fi" th:classappend="${ {true:'fi-sr-star',false:'fi-rr-star'}[#vars.selected]}"></i>
                 </button>
                 <label class="btn btn-light border border-2 p-1 overflow-hidden sign-with-image-btn" th:aria-label="${imageLabel}">
                     <img class="mw-100 object-fit-contain" width="150" height="75" th:src="${source}" th:alt="${imageLabel}" />
                 </label>
             </div>
-            <button th:if="${imageId != null}" class="btn btn-sm btn-outline-danger delete-sign-btn py-0 flex-shrink-0" type="button"
+            <span th:if="${settings && imageId == null}" class="btn btn-sm border-0 py-0 flex-shrink-0 invisible" aria-hidden="true">
+                <i class="fi fi-rr-trash"></i>
+            </span>
+            <button th:if="${imageId != null}" class="btn btn-sm text-danger border-0 delete-sign-btn py-0 flex-shrink-0" type="button"
                     th:id="${ {true:'deleteSign_' + imageId, false:null}[#vars.settings]}"
                     th:attr="data-es-id=${imageId}" th:title="#{common.action.delete}" th:aria-label="#{common.action.delete}">
                 <i class="fi fi-rr-trash" aria-hidden="true"></i>

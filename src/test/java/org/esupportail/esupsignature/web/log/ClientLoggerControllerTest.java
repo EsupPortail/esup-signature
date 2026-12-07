@@ -40,6 +40,13 @@ class ClientLoggerControllerTest {
             assertThat(appender.list.get(1).getFormattedMessage())
                     .contains("1001", "details omitted")
                     .doesNotContain("$ is not defined");
+            error.setMsg("ResizeObserver loop completed with undelivered notifications. | ResizeObserverDiagnostics: observer-1");
+            request.setContent(new byte[12000]);
+            controller.log(error, request);
+            assertThat(appender.list.get(2).getFormattedMessage()).contains("ResizeObserverDiagnostics", "observer-1");
+            request.setContent(new byte[16385]);
+            controller.log(error, request);
+            assertThat(appender.list.get(3).getFormattedMessage()).contains("details omitted");
         } finally {
             logger.detachAppender(appender);
             appender.stop();
