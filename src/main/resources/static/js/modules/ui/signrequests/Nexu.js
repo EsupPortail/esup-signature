@@ -138,9 +138,44 @@ export class Nexu {
 
     static getClientFunction(functionName) {
         const globalScope = Nexu.getGlobalScope();
+        // Older client scripts delegate their REST calls to this jQuery transport.
+        // Keep their protocol and callbacks without restoring jQuery globally.
+        if (typeof globalScope.callUrl === "function"
+            && globalScope.callUrl.toString().includes("$.ajax(")) {
+            globalScope.callUrl = Nexu.callLegacyClientUrl;
+        }
         return typeof globalScope[functionName] === "function"
             ? globalScope[functionName]
             : null;
+    }
+
+    static callLegacyClientUrl(url, type, data, onSuccess, onError) {
+        const request = new XMLHttpRequest();
+        request.open(type, url);
+        request.setRequestHeader('Content-Type', 'application/json; charset=utf-8');
+        request.setRequestHeader('Accept', 'application/json');
+        request.onload = () => {
+            let response;
+            try {
+                response = JSON.parse(request.responseText);
+            } catch (error) {
+                onError(request);
+                return;
+            }
+            if (request.status >= 200 && request.status < 300) {
+                onSuccess(response);
+            } else {
+                request.responseJSON = response;
+                onError(request);
+            }
+        };
+        request.onerror = () => onError(request);
+        request.onabort = () => onError(request);
+        if (typeof data === 'string') {
+            request.send(data);
+        } else {
+            request.send(JSON.stringify(data));
+        }
     }
 
     static waitForClientFunction(functionName, maxAttempts = 20, delayMs = 150) {
