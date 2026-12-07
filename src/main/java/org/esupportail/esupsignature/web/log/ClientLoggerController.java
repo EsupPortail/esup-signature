@@ -22,7 +22,7 @@ public class ClientLoggerController {
         long contentLength = httpServletRequest.getContentLengthLong();
         long maximumLength = 1000;
         if (jsonClientSideError.getMsg() != null && jsonClientSideError.getMsg().startsWith("ResizeObserver loop")) {
-            maximumLength = 16384;
+            maximumLength = 65536;
         }
         if (contentLength > maximumLength) {
             logger.error("Client-side error payload is too large ({} bytes); details omitted", contentLength);

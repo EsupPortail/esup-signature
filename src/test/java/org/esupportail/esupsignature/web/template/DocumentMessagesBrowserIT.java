@@ -579,10 +579,13 @@ class DocumentMessagesBrowserIT {
         page.navigate("http://signature.test/user/signrequests/42");
         page.clock().resume();
         page.waitForFunction("() => window.esResizeObserverDiagnostics?.().recent.length > 0");
+        page.evaluate("document.getElementById('es-id-pdf').setAttribute('aria-busy', 'true')");
         assertEquals(true, page.evaluate("""
             () => {
                 const snapshot = window.esResizeObserverDiagnostics();
-                return snapshot.source.includes('ResizeObserverDiagnostics.js?version=')
+                return snapshot.pdf.busy === 'true'
+                    && snapshot.observed.some(observer => observer.targets.some(target => target.current != null && target.lastNotified != null))
+                    && snapshot.source.includes('ResizeObserverDiagnostics.js?version=')
                     && snapshot.recent.some(trace => trace.origin.includes('DocumentMessages.js'))
                     && snapshot.recent.some(trace => trace.targets.some(target => target.target.includes('es-id-tools')));
             }
