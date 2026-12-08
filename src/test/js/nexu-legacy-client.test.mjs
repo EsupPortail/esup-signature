@@ -55,6 +55,43 @@ test('legacy signing preserves token, key, digest and bytes', t => {
     });
 });
 
+test('certificate callback without this context continues to prepare the signature', t => {
+    const fixture = client(t);
+    const properties = ['_retrieving', 'certificateData', 'tokenId', 'keyId', 'ids', 'i', 'massSignReportId', 'addExtra'];
+    const descriptors = new Map(properties.map(key => [key, Object.getOwnPropertyDescriptor(Nexu, key)]));
+    t.after(() => {
+        for (const [key, descriptor] of descriptors) {
+            if (descriptor) {
+                Object.defineProperty(Nexu, key, descriptor);
+            } else {
+                delete Nexu[key];
+            }
+        }
+    });
+    Nexu.ids = [12];
+    Nexu.i = 0;
+    Nexu.massSignReportId = '';
+    Nexu.addExtra = false;
+    t.mock.method(Nexu, 'updateProgressBar', () => {});
+    const post = t.mock.method(Nexu, 'postJson', () => {});
+    Nexu.getClientFunction('nexu_get_certificates')(Nexu.getDataToSign, assert.fail);
+    const request = fixture.request();
+    request.status = 200;
+    request.responseText = JSON.stringify({response: {
+        tokenId: {id: 'token'}, keyId: 'key', certificate: 'certificate',
+        certificateChain: ['certificate'], encryptionAlgorithm: 'RSA'
+    }});
+    assert.doesNotThrow(() => request.onload());
+    assert.equal(Nexu.tokenId, 'token');
+    assert.equal(Nexu.keyId, 'key');
+    assert.equal(post.mock.callCount(), 1);
+    assert.deepEqual(post.mock.calls[0].arguments, [
+        '/nexu-sign/get-data-to-sign?massSignReportId=&addExtra=false&id=12',
+        {signingCertificate: 'certificate', certificateChain: ['certificate'], encryptionAlgorithm: 'RSA'},
+        Nexu.sign
+    ]);
+});
+
 test('legacy transport reports HTTP, JSON and network failures', t => {
     const fixture = client(t);
     let failures = 0;

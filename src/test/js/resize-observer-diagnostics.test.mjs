@@ -15,8 +15,9 @@ function fixture(pathname = '/user/signrequests/42') {
         disconnect() {}
         deliver(entries) { return this.callback(entries, this); }
     }
-    const context = vm.createContext({window: {ResizeObserver}, location: {pathname},
+    const context = vm.createContext({window: {ResizeObserver, addEventListener() {}}, location: {pathname},
         document: {currentScript: {src: '/diagnostics.js?version=test'}, addEventListener() {}, getElementById() { return null; }},
+        getComputedStyle: () => ({width: '10px', height: '20px', boxSizing: 'content-box'}),
         navigator: {userAgent: 'test-browser'}, performance: {now: () => 100},
         innerWidth: 1200, innerHeight: 900, devicePixelRatio: 1});
     vm.runInContext(source, context);
@@ -130,4 +131,58 @@ test('records PDF lifecycle and current rendered dimensions without reading cont
     listeners.get('renderFailed')();
     snapshot = context.window.esResizeObserverDiagnostics();
     assert.equal(snapshot.pdf.lastEvent.name, 'renderFailed');
+});
+
+test('measures the CSS content box independently of padding, borders and transforms', () => {
+    const {context} = fixture();
+    context.getComputedStyle = () => ({width: '414px', height: '40px', boxSizing: 'border-box',
+        paddingLeft: '24px', paddingRight: '24px', paddingTop: '4px', paddingBottom: '4px',
+        borderLeftWidth: '1px', borderRightWidth: '1px', borderTopWidth: '1px', borderBottomWidth: '1px'});
+    const target = {tagName: 'DIV', id: 'es-tools', classList: [], getBoundingClientRect: () => ({width: 828, height: 80})};
+    const observer = new context.window.ResizeObserver(() => {});
+    observer.observe(target);
+    assert.deepEqual(Array.from(context.window.esResizeObserverDiagnostics().observed[0].targets[0].currentContent), [364, 30]);
+    target.offsetWidth = 414;
+    target.clientWidth = 397;
+    assert.deepEqual(Array.from(context.window.esResizeObserverDiagnostics().observed[0].targets[0].currentContent), [349, 30]);
+});
+
+test('reports alert opening before blocking and closing afterwards with distinct snapshots', () => {
+    const globalUi = readFileSync('src/main/resources/static/js/modules/ui/GlobalUi.js', 'utf8');
+    const start = globalUi.indexOf('window.onerror = ');
+    const end = globalUi.indexOf('\n        };', start);
+    const events = [];
+    const reports = [];
+    const diagnostics = () => ({timeline: events.slice()});
+    diagnostics.record = type => events.push(type);
+    const owner = {stringifyClientError: () => null, reportClientSideError: error => reports.push(JSON.parse(JSON.stringify(error)))};
+    const context = vm.createContext({owner, window: {location: {href: '/user/signrequests/42'}, esResizeObserverDiagnostics: diagnostics},
+        applicationEmail: '', alert() {
+            assert.equal(reports.length, 1);
+            assert.match(reports[0].msg, /alert-open/);
+            assert.doesNotMatch(reports[0].msg, /alert-close/);
+        }});
+    vm.runInContext('(function () {' + globalUi.slice(start, end + 11) + '}).call(owner)', context);
+    context.window.onerror('ResizeObserver loop completed with undelivered notifications.', '', 0, 0, null);
+    assert.equal(reports.length, 2);
+    assert.match(reports[1].msg, /phase: alert-closed/);
+    assert.match(reports[1].msg, /alert-close/);
+});
+
+test('captures error event timestamps before the application handler and bounds the timeline', () => {
+    const {context} = fixture('/user/home');
+    const listeners = new Map();
+    context.window.addEventListener = (name, callback) => listeners.set(name, callback);
+    context.location.pathname = '/user/signrequests/42';
+    vm.runInContext(source, context);
+    listeners.get('error')({message: 'ResizeObserver loop completed with undelivered notifications.', timeStamp: 42});
+    const diagnostics = context.window.esResizeObserverDiagnostics;
+    const first = diagnostics();
+    assert.equal(first.timeline[0].type, 'error-received');
+    assert.equal(first.timeline[0].eventTime, 42);
+    assert.equal(first.timeline[0].time, 100);
+    assert.equal(first.timeline[0].resizeObserver, true);
+    for (let index = 0; index < 30; index++) diagnostics.record('alert-close');
+    assert.equal(diagnostics().timeline.length, 24);
+    assert.equal(first.timeline.length, 1);
 });

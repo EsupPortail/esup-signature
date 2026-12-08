@@ -30,7 +30,9 @@ class DocumentMessagesBrowserIT {
     @BeforeAll
     static void startBrowser() {
         playwright = Playwright.create();
-        browser = playwright.chromium().launch(new BrowserType.LaunchOptions().setHeadless(true));
+        BrowserType browserType = playwright.chromium();
+        if ("webkit".equals(System.getProperty("esup.test.browser"))) browserType = playwright.webkit();
+        browser = browserType.launch(new BrowserType.LaunchOptions().setHeadless(true));
     }
 
     @AfterAll
@@ -60,7 +62,11 @@ class DocumentMessagesBrowserIT {
     @BeforeEach
     void setup() {
         messages.add(message(1L, "Une remarque <script>alert(1)</script>", true));
-        page = browser.newPage(new Browser.NewPageOptions().setViewportSize(1200, 900));
+        Browser.NewPageOptions options = new Browser.NewPageOptions().setViewportSize(1200, 900);
+        if ("webkit".equals(System.getProperty("esup.test.browser"))) {
+            options.setDeviceScaleFactor(3).setIsMobile(true).setHasTouch(true);
+        }
+        page = browser.newPage(options);
         page.setDefaultTimeout(10000);
         page.onPageError(errors::add);
         page.addInitScript("""
@@ -572,6 +578,60 @@ class DocumentMessagesBrowserIT {
                 }
             }
             """)).intValue());
+    }
+
+    @Test
+    void recordsErrorReceptionAndNativeAlertLifecycle() throws Exception {
+        page.navigate("http://signature.test/user/signrequests/42");
+        page.clock().resume();
+        String globalUi = new ClassPathResource("static/js/modules/ui/GlobalUi.js").getContentAsString(StandardCharsets.UTF_8);
+        int start = globalUi.indexOf("window.onerror = ");
+        int end = globalUi.indexOf("\n        };", start);
+        String handler = globalUi.substring(start, end + 11);
+        page.evaluate("""
+            handler => {
+                window.diagnosticReports = [];
+                const owner = {stringifyClientError: () => null,
+                    reportClientSideError: error => window.diagnosticReports.push(JSON.parse(JSON.stringify(error)))};
+                new Function('applicationEmail', handler).call(owner, '');
+            }
+            """, handler);
+        java.util.concurrent.atomic.AtomicReference<Dialog> dialog = new java.util.concurrent.atomic.AtomicReference<>();
+        page.onDialog(dialog::set);
+        page.evaluate("""
+            () => setTimeout(() => window.dispatchEvent(new ErrorEvent('error', {
+                message: 'ResizeObserver loop completed with undelivered notifications.'
+            })), 0)
+            """);
+        page.waitForCondition(() -> dialog.get() != null);
+        page.waitForTimeout(200);
+        dialog.get().dismiss();
+        page.waitForFunction("window.diagnosticReports.length === 2");
+        assertEquals(true, page.evaluate("""
+            () => {
+                const first = diagnosticReports[0].msg;
+                const last = diagnosticReports[1].msg;
+                const snapshot = JSON.parse(last.split('ResizeObserverDiagnostics: ')[1]);
+                const opened = snapshot.timeline.findLast(event => event.type === 'alert-open');
+                const closed = snapshot.timeline.findLast(event => event.type === 'alert-close');
+                return first.includes('error-received') && first.includes('alert-open')
+                    && !first.includes('alert-close') && last.includes('phase: alert-closed')
+                    && closed.time >= opened.time && snapshot.capturedAt >= closed.time;
+            }
+            """));
+    }
+
+    @Test
+    void mobilePollingKeepsObservedContentStable() {
+        page.navigate("http://signature.test/user/signrequests/42");
+        page.clock().resume();
+        for (int width : List.of(428, 393, 280)) {
+            page.setViewportSize(width, 695);
+            page.waitForTimeout(15000);
+            assertEquals(List.of(), page.evaluate("window.resizeObserverErrors"),
+                    String.valueOf(page.evaluate("JSON.stringify(window.esResizeObserverDiagnostics())")));
+        }
+        assertTrue(countReads.get() >= 3);
     }
 
     @Test

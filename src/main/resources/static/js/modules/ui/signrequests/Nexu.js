@@ -237,7 +237,7 @@ export class Nexu {
             Nexu.tokenId = certificateData.response.tokenId.id;
             Nexu.keyId = certificateData.response.keyId;
             console.info("esup-dss-client version : " + Nexu.version);
-            console.log("init tokenId : " + this.tokenId + "," + this.keyId);
+            console.log("init tokenId : " + Nexu.tokenId + "," + Nexu.keyId);
             let url = "/nexu-sign/get-data-to-sign";
             let toSend = { signingCertificate: signingCertificate, certificateChain: certificateChain, encryptionAlgorithm: encryptionAlgorithm };
             Nexu.postJson(url + "?massSignReportId=" + Nexu.massSignReportId + "&addExtra=" + Nexu.addExtra + "&id=" + Nexu.ids[Nexu.i], toSend, Nexu.sign);

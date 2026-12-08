@@ -1,6 +1,16 @@
 package org.esupportail.esupsignature.web.controller.user;
 
 import org.esupportail.esupsignature.ExpectedErrorLogsExtension;
+import org.esupportail.esupsignature.exception.WorkflowPrefixAlreadyExistsException;
+import org.esupportail.esupsignature.exception.EsupSignatureRuntimeException;
+import org.esupportail.esupsignature.config.GlobalProperties;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.support.ResourceBundleMessageSource;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.StaticMessageSource;
@@ -50,6 +60,40 @@ class WizardControllerTest {
     }
 
     @Test
+    void duplicatePrefixDisplaysActionableMessageAndLogsWarning() throws Exception {
+        ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
+        messageSource.setBasename("i18n/messages");
+        messageSource.setDefaultEncoding("UTF-8");
+        SignBookService signBookService = mock(SignBookService.class);
+        doThrow(new WorkflowPrefixAlreadyExistsException()).when(signBookService)
+                .saveSignBookAsWorkflow(42L, "Circuit", "Circuit", "owner");
+        GlobalProperties globalProperties = new GlobalProperties();
+        globalProperties.setHideWizardWorkflow(false);
+        WizardController controller = new WizardController(null, null, null, signBookService, null, null,
+                globalProperties, messageSource);
+        Logger logger = (Logger) LoggerFactory.getLogger(WizardController.class);
+        ListAppender<ILoggingEvent> listAppender = new ListAppender<>();
+        listAppender.start();
+        logger.addAppender(listAppender);
+        try {
+            MockMvcBuilders.standaloneSetup(controller).build()
+                    .perform(post("/user/wizard/wiz-save-signbook/42")
+                            .locale(Locale.FRENCH).flashAttr("userEppn", "owner").param("name", "Circuit"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.message").value(
+                            "Un circuit possède déjà ce préfixe. Veuillez choisir un autre nom."));
+            assertThat(listAppender.list).singleElement().satisfies(event -> {
+                assertThat(event.getLevel()).isEqualTo(Level.WARN);
+                assertThat(event.getThrowableProxy()).isNull();
+            });
+            verify(signBookService, never()).addViewers(anyLong(), any());
+        } finally {
+            logger.detachAppender(listAppender);
+            listAppender.stop();
+        }
+    }
+
+    @Test
     void returnsLocalizedMessageWithoutSqlDetails() {
         StaticMessageSource messages = new StaticMessageSource();
         messages.addMessage("wizard.save.value-too-long", Locale.FRENCH, "Réduisez le titre");
@@ -59,6 +103,8 @@ class WizardControllerTest {
                 new SQLException("Database details", "22001"));
         assertThat(controller.handleSaveException(exception, Locale.FRENCH).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(controller.handleSaveException(exception, Locale.FRENCH).getBody()).containsEntry("message", "Réduisez le titre");
+        assertThat(controller.handleSaveException(new EsupSignatureRuntimeException("Unexpected failure"), Locale.FRENCH)
+                .getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
         assertThat(controller.handleSaveException(new DataIntegrityViolationException("SQL details"), Locale.FRENCH)
                 .getBody()).containsEntry("message", "Réessayez");
     }

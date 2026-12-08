@@ -131,6 +131,13 @@ public DSSService(DSSProperties dssProperties, TLValidationJob tlValidationJob, 
                 || !lotlInfo.getDownloadCacheInfo().isSynchronized()) {
                 checkTl = true;
             }
+            for (TLInfo tlInfo : lotlInfo.getTLInfos()) {
+                if (!tlInfo.getValidationCacheInfo().isValid()
+                    || !tlInfo.getParsingCacheInfo().isSynchronized()
+                    || !tlInfo.getDownloadCacheInfo().isSynchronized()) {
+                    checkTl = true;
+                }
+            }
         }
         for (TLInfo tlInfo : summary.getOtherTLInfos()) {
             if(!tlInfo.getValidationCacheInfo().isValid()
