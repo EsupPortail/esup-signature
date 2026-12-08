@@ -622,6 +622,42 @@ class DocumentMessagesBrowserIT {
     }
 
     @Test
+    void capturesTransientContentSizeBeforeErrorWithoutResizeDelivery() {
+        page.navigate("http://signature.test/user/signrequests/42");
+        page.clock().resume();
+        page.evaluate("""
+            () => {
+                const target = document.createElement('div');
+                target.id = 'es-test-transient';
+                target.style.cssText = 'position:absolute;width:100px;height:20px';
+                document.getElementById('es-id-pdf').append(target);
+                window.transientDeliveries = 0;
+                window.transientObserver = new ResizeObserver(() => transientDeliveries++);
+                transientObserver.observe(target);
+            }
+            """);
+        page.waitForFunction("window.transientDeliveries > 0");
+        assertEquals(true, page.evaluate("""
+            async () => {
+                const target = document.getElementById('es-test-transient');
+                const deliveries = transientDeliveries;
+                target.style.width = '120px';
+                await Promise.resolve();
+                target.style.width = '100px';
+                await Promise.resolve();
+                window.dispatchEvent(new ErrorEvent('error', {message: 'ResizeObserver loop completed with undelivered notifications.'}));
+                const snapshot = window.esResizeObserverDiagnostics();
+                const changes = snapshot.dimensionChanges.filter(change => change.target.includes('es-test-transient'));
+                const last = changes[changes.length - 1];
+                return changes.some(change => change.after.content[0] === 120)
+                    && last.after.content[0] === 100 && transientDeliveries === deliveries
+                    && last.time <= snapshot.timeline.findLast(event => event.type === 'error-received').time;
+            }
+            """));
+        page.evaluate("window.transientObserver.disconnect()");
+    }
+
+    @Test
     void mobilePollingKeepsObservedContentStable() {
         page.navigate("http://signature.test/user/signrequests/42");
         page.clock().resume();
