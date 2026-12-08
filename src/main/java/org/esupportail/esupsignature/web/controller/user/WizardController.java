@@ -15,6 +15,7 @@ import org.esupportail.esupsignature.entity.WorkflowStep;
 import org.esupportail.esupsignature.exception.EsupSignatureException;
 import org.esupportail.esupsignature.exception.EsupSignatureFsException;
 import org.esupportail.esupsignature.exception.EsupSignatureRuntimeException;
+import org.esupportail.esupsignature.exception.WorkflowPrefixAlreadyExistsException;
 import org.esupportail.esupsignature.service.*;
 import org.esupportail.esupsignature.service.ui.UiFetchService;
 import org.slf4j.Logger;
@@ -65,6 +66,14 @@ public class WizardController {
         this.templateEngine = templateEngine;
         this.globalProperties = globalProperties;
         this.messageSource = messageSource;
+    }
+
+    @ExceptionHandler(WorkflowPrefixAlreadyExistsException.class)
+    @ResponseBody
+    public ResponseEntity<Map<String, String>> handleWorkflowPrefixAlreadyExists(WorkflowPrefixAlreadyExistsException exception, Locale locale) {
+        logger.warn("Wizard operation rejected: {}", exception.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of("message", messageSource.getMessage(exception.getMessage(), null, locale)));
     }
 
     @ExceptionHandler({DataIntegrityViolationException.class, EsupSignatureRuntimeException.class})

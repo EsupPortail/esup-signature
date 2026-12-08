@@ -5,6 +5,14 @@
     const NativeResizeObserver = window.ResizeObserver;
     const recent = [];
     const active = new Map();
+    const timeline = [];
+    function record(type, details = {}) {
+        timeline.push({type, time: performance.now(), ...details});
+        if (timeline.length > 24) timeline.shift();
+    }
+    window.addEventListener('error', event => {
+        record('error-received', {eventTime: event.timeStamp, resizeObserver: String(event.message).startsWith('ResizeObserver loop')});
+    });
     const observations = new WeakMap();
     let pdfEvent = null;
     for (const name of ['renderFinished', 'renderFailed', 'es-signrequest-workspace-ready']) {
@@ -18,6 +26,28 @@
     function size(element) {
         const rect = element.getBoundingClientRect();
         return [Math.round(rect.width * 100) / 100, Math.round(rect.height * 100) / 100];
+    }
+    function contentSize(element) {
+        const style = getComputedStyle(element);
+        let width = parseFloat(style.width);
+        let height = parseFloat(style.height);
+        if (style.boxSizing === 'border-box') {
+            width -= (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0)
+                + (parseFloat(style.borderLeftWidth) || 0) + (parseFloat(style.borderRightWidth) || 0);
+            height -= (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0)
+                + (parseFloat(style.borderTopWidth) || 0) + (parseFloat(style.borderBottomWidth) || 0);
+        }
+        // Classic scrollbars occupy part of the CSS content area.
+        if (Number.isFinite(element.offsetWidth) && Number.isFinite(element.clientWidth)) {
+            width -= Math.max(0, Math.round(element.offsetWidth - element.clientWidth
+                - (parseFloat(style.borderLeftWidth) || 0) - (parseFloat(style.borderRightWidth) || 0)));
+        }
+        if (Number.isFinite(element.offsetHeight) && Number.isFinite(element.clientHeight)) {
+            height -= Math.max(0, Math.round(element.offsetHeight - element.clientHeight
+                - (parseFloat(style.borderTopWidth) || 0) - (parseFloat(style.borderBottomWidth) || 0)));
+        }
+        if (!Number.isFinite(width) || !Number.isFinite(height)) return null;
+        return [Math.max(0, width), Math.max(0, height)];
     }
     function notificationAge(time) {
         if (time == null) return null;
@@ -84,11 +114,13 @@
         userAgent: navigator.userAgent.slice(0, 250),
         viewport: [innerWidth, innerHeight, devicePixelRatio],
         observersCreated: sequence,
+        capturedAt: performance.now(),
+        timeline: timeline.map(event => ({...event})),
         observed: Array.from(active.values(), state => ({
             id: state.id,
             origin: state.origin,
             targets: Array.from(state.targets, ([element, target]) => ({
-                target: describe(element), connected: element.isConnected, current: size(element),
+                target: describe(element), connected: element.isConnected, current: size(element), currentContent: contentSize(element),
                 lastNotified: target.lastNotified, lastRect: target.lastRect,
                 ageMs: notificationAge(target.time)
             }))
@@ -106,4 +138,5 @@
         },
         recent: recent.map(trace => ({...trace, ageMs: Math.round(performance.now() - trace.time)}))
     });
+    window.esResizeObserverDiagnostics.record = record;
 })();
