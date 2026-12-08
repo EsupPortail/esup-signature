@@ -40,16 +40,52 @@ class ClientLoggerControllerTest {
             assertThat(appender.list.get(1).getFormattedMessage())
                     .contains("1001", "details omitted")
                     .doesNotContain("$ is not defined");
-            error.setMsg("ResizeObserver loop completed with undelivered notifications. | ResizeObserverDiagnostics: observer-1");
-            request.setContent(new byte[60000]);
-            controller.log(error, request);
-            assertThat(appender.list.get(2).getFormattedMessage()).contains("ResizeObserverDiagnostics", "observer-1");
-            request.setContent(new byte[65537]);
-            controller.log(error, request);
-            assertThat(appender.list.get(3).getFormattedMessage()).contains("details omitted");
         } finally {
             logger.detachAppender(appender);
             appender.stop();
         }
     }
+    @Test
+    void logsOnlyKnownResizeObserverNotificationsAtDebugLevel() {
+        Logger logger = (Logger) LoggerFactory.getLogger(ClientLoggerController.class);
+        Level previousLevel = logger.getLevel();
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        logger.setLevel(Level.DEBUG);
+        try {
+            ClientLoggerController controller = new ClientLoggerController();
+            UiErrorDto error = new UiErrorDto();
+            MockHttpServletRequest request = new MockHttpServletRequest();
+            error.setMsg("ResizeObserver loop completed with undelivered notifications. | ResizeObserverDiagnostics: observer-1");
+            request.setContent(new byte[60000]);
+            assertThat(controller.log(error, request).getBody()).isTrue();
+            assertThat(appender.list.get(0).getLevel()).isEqualTo(Level.DEBUG);
+            assertThat(appender.list.get(0).getFormattedMessage()).contains("observer-1");
+            request.setContent(new byte[65537]);
+            controller.log(error, request);
+            assertThat(appender.list.get(1).getLevel()).isEqualTo(Level.DEBUG);
+            assertThat(appender.list.get(1).getFormattedMessage()).contains("details omitted");
+
+            request.setContent(new byte[0]);
+            error.setMsg("ResizeObserver loop limit exceeded");
+            controller.log(error, request);
+            assertThat(appender.list.get(2).getLevel()).isEqualTo(Level.DEBUG);
+            logger.setLevel(Level.ERROR);
+            controller.log(error, request);
+            assertThat(appender.list).hasSize(3);
+
+            error.setMsg("ResizeObserver loop unexpected failure");
+            controller.log(error, request);
+            assertThat(appender.list.get(3).getLevel()).isEqualTo(Level.ERROR);
+            error.setMsg(null);
+            controller.log(error, request);
+            assertThat(appender.list.get(4).getLevel()).isEqualTo(Level.ERROR);
+        } finally {
+            logger.setLevel(previousLevel);
+            logger.detachAppender(appender);
+            appender.stop();
+        }
+    }
+
 }

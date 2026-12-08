@@ -64,6 +64,7 @@ class WizardControllerTest {
         ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
         messageSource.setBasename("i18n/messages");
         messageSource.setDefaultEncoding("UTF-8");
+        messageSource.setFallbackToSystemLocale(false);
         SignBookService signBookService = mock(SignBookService.class);
         doThrow(new WorkflowPrefixAlreadyExistsException()).when(signBookService)
                 .saveSignBookAsWorkflow(42L, "Circuit", "Circuit", "owner");
