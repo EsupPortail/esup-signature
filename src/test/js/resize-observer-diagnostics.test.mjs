@@ -157,7 +157,7 @@ test('measures the CSS content box independently of padding, borders and transfo
     assert.deepEqual(Array.from(context.window.esResizeObserverDiagnostics().observed[0].targets[0].currentContent), [349, 30]);
 });
 
-test('reports alert opening before blocking and closing afterwards with distinct snapshots', () => {
+test('reports JavaScript errors without opening an alert', () => {
     const globalUi = readFileSync('src/main/resources/static/js/modules/ui/GlobalUi.js', 'utf8');
     const start = globalUi.indexOf('window.onerror = ');
     const end = globalUi.indexOf('\n        };', start);
@@ -165,18 +165,16 @@ test('reports alert opening before blocking and closing afterwards with distinct
     const reports = [];
     const diagnostics = () => ({timeline: events.slice()});
     diagnostics.record = type => events.push(type);
-    const owner = {stringifyClientError: () => null, reportClientSideError: error => reports.push(JSON.parse(JSON.stringify(error)))};
+    const owner = {stringifyClientError: () => null, reportClientSideError: error => reports.push(error)};
     const context = vm.createContext({owner, window: {location: {href: '/user/signrequests/42'}, esResizeObserverDiagnostics: diagnostics},
-        applicationEmail: '', alert() {
-            assert.equal(reports.length, 1);
-            assert.match(reports[0].msg, /alert-open/);
-            assert.doesNotMatch(reports[0].msg, /alert-close/);
-        }});
+        alert() { assert.fail('Unexpected error popup'); }});
     vm.runInContext('(function () {' + globalUi.slice(start, end + 11) + '}).call(owner)', context);
     context.window.onerror('ResizeObserver loop completed with undelivered notifications.', '', 0, 0, null);
+    context.window.onerror('Other JavaScript error', '', 0, 0, null);
     assert.equal(reports.length, 2);
-    assert.match(reports[1].msg, /phase: alert-closed/);
-    assert.match(reports[1].msg, /alert-close/);
+    assert.match(reports[0].msg, /ResizeObserverDiagnostics/);
+    assert.equal(reports[1].msg, 'Other JavaScript error');
+    assert.deepEqual(events, ['error-handler-enter', 'error-handler-enter']);
 });
 
 test('captures error event timestamps before the application handler and bounds the timeline', () => {

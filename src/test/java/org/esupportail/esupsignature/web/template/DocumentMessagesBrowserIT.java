@@ -581,7 +581,7 @@ class DocumentMessagesBrowserIT {
     }
 
     @Test
-    void recordsErrorReceptionAndNativeAlertLifecycle() throws Exception {
+    void reportsJavaScriptErrorsWithoutOpeningDialogs() throws Exception {
         page.navigate("http://signature.test/user/signrequests/42");
         page.clock().resume();
         String globalUi = new ClassPathResource("static/js/modules/ui/GlobalUi.js").getContentAsString(StandardCharsets.UTF_8);
@@ -596,28 +596,23 @@ class DocumentMessagesBrowserIT {
                 new Function('applicationEmail', handler).call(owner, '');
             }
             """, handler);
-        java.util.concurrent.atomic.AtomicReference<Dialog> dialog = new java.util.concurrent.atomic.AtomicReference<>();
-        page.onDialog(dialog::set);
+        java.util.concurrent.atomic.AtomicInteger dialogs = new java.util.concurrent.atomic.AtomicInteger();
+        page.onDialog(dialog -> {
+            dialogs.incrementAndGet();
+            dialog.dismiss();
+        });
         page.evaluate("""
-            () => setTimeout(() => window.dispatchEvent(new ErrorEvent('error', {
-                message: 'ResizeObserver loop completed with undelivered notifications.'
-            })), 0)
-            """);
-        page.waitForCondition(() -> dialog.get() != null);
-        page.waitForTimeout(200);
-        dialog.get().dismiss();
-        page.waitForFunction("window.diagnosticReports.length === 2");
-        assertEquals(true, page.evaluate("""
             () => {
-                const first = diagnosticReports[0].msg;
-                const last = diagnosticReports[1].msg;
-                const snapshot = JSON.parse(last.split('ResizeObserverDiagnostics: ')[1]);
-                const opened = snapshot.timeline.findLast(event => event.type === 'alert-open');
-                const closed = snapshot.timeline.findLast(event => event.type === 'alert-close');
-                return first.includes('error-received') && first.includes('alert-open')
-                    && !first.includes('alert-close') && last.includes('phase: alert-closed')
-                    && closed.time >= opened.time && snapshot.capturedAt >= closed.time;
+                window.dispatchEvent(new ErrorEvent('error', {message: 'ResizeObserver loop completed with undelivered notifications.'}));
+                window.dispatchEvent(new ErrorEvent('error', {message: 'Other JavaScript error'}));
             }
+            """);
+        assertEquals(2, ((Number) page.evaluate("window.diagnosticReports.length")).intValue());
+        assertEquals(0, dialogs.get());
+        assertEquals(true, page.evaluate("""
+            () => diagnosticReports[0].msg.includes('ResizeObserverDiagnostics:')
+                && diagnosticReports[1].msg === 'Other JavaScript error'
+                && !diagnosticReports[0].msg.includes('alert-open')
             """));
     }
 

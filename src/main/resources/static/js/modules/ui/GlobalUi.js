@@ -347,7 +347,6 @@ export class GlobalUi {
             this.enableTagColorPickers(event.detail.root);
             this.initTooltips();
         });
-        let applicationEmail = this.applicationEmail;
         window.onerror = (msg, url, lineNo, columnNo, error) => {
             let clientSideError = {
                 msg: typeof msg === 'string' ? msg : msg?.message || String(msg),
@@ -360,27 +359,10 @@ export class GlobalUi {
             const originalMessage = clientSideError.msg;
             const traceResizeObserver = originalMessage.startsWith('ResizeObserver loop') && diagnostics;
             if (diagnostics) diagnostics.record?.('error-handler-enter');
-            if (diagnostics) diagnostics.record?.('alert-open');
             if (traceResizeObserver) {
                 clientSideError.msg += ' | ResizeObserverDiagnostics: ' + JSON.stringify(diagnostics());
             }
             this.reportClientSideError(clientSideError);
-            try {
-                alert("Une erreur s'est produite au niveau de l'affichage.\n" +
-                    "Merci de contacter le gestionnaire de cette application : \n" +
-                    applicationEmail + "\n" +
-                    "Détails : " +
-                    "\n #url :" + url +
-                    "\n #es-id-error : " + error +
-                    "\n #ligne : " + lineNo +
-                    "\n #colonne : " + columnNo);
-            } finally {
-                if (diagnostics) diagnostics.record?.('alert-close');
-                if (traceResizeObserver) {
-                    this.reportClientSideError({...clientSideError,
-                        msg: originalMessage + ' | phase: alert-closed | ResizeObserverDiagnostics: ' + JSON.stringify(diagnostics())});
-                }
-            }
             return false;
         };
 
