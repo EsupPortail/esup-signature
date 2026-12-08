@@ -15,13 +15,23 @@ function fixture(pathname = '/user/signrequests/42') {
         disconnect() {}
         deliver(entries) { return this.callback(entries, this); }
     }
-    const context = vm.createContext({window: {ResizeObserver, addEventListener() {}}, location: {pathname},
-        document: {currentScript: {src: '/diagnostics.js?version=test'}, addEventListener() {}, getElementById() { return null; }},
+    const frames = new Map();
+    const mutations = [];
+    let frameId = 0;
+    class MutationObserver {
+        constructor(callback) { this.callback = callback; mutations.push(this); }
+        observe() {}
+        disconnect() { this.disconnected = true; }
+    }
+    const context = vm.createContext({window: {ResizeObserver, addEventListener() {},
+        requestAnimationFrame(callback) { frames.set(++frameId, callback); return frameId; },
+        cancelAnimationFrame(id) { frames.delete(id); }}, MutationObserver, location: {pathname},
+        document: {documentElement: {}, currentScript: {src: '/diagnostics.js?version=test'}, addEventListener() {}, getElementById() { return null; }},
         getComputedStyle: () => ({width: '10px', height: '20px', boxSizing: 'content-box'}),
         navigator: {userAgent: 'test-browser'}, performance: {now: () => 100},
         innerWidth: 1200, innerHeight: 900, devicePixelRatio: 1});
     vm.runInContext(source, context);
-    return {context, ResizeObserver};
+    return {context, ResizeObserver, frames, mutations};
 }
 
 test('keeps bounded callback origins, targets and dimensions without document content', () => {
@@ -185,4 +195,57 @@ test('captures error event timestamps before the application handler and bounds 
     for (let index = 0; index < 30; index++) diagnostics.record('alert-close');
     assert.equal(diagnostics().timeline.length, 24);
     assert.equal(first.timeline.length, 1);
+});
+
+test('retains transient dimensions that return to normal without any resize callback', () => {
+    const {context, frames, mutations} = fixture();
+    let width = 100;
+    const target = {tagName: 'DIV', id: 'es-transient', classList: [],
+        getBoundingClientRect: () => ({width, height: 20})};
+    context.getComputedStyle = () => ({width: width + 'px', height: '20px', boxSizing: 'content-box'});
+    const observer = new context.window.ResizeObserver(() => assert.fail('No delivery expected'));
+    observer.observe(target);
+    function frame() {
+        const [id, callback] = frames.entries().next().value;
+        frames.delete(id);
+        callback();
+    }
+    width = 120;
+    frame();
+    width = 100;
+    mutations[0].callback();
+    const snapshot = context.window.esResizeObserverDiagnostics();
+    assert.equal(snapshot.dimensionChanges.length, 3);
+    assert.equal(snapshot.dimensionChanges[1].reason, 'animation-frame');
+    assert.equal(snapshot.dimensionChanges[1].after.content[0], 120);
+    assert.equal(snapshot.dimensionChanges[2].reason, 'dom-mutation');
+    assert.equal(snapshot.dimensionChanges[2].after.content[0], 100);
+    assert.equal(snapshot.observed[0].targets[0].lastNotified, null);
+    observer.disconnect();
+    assert.equal(frames.size, 0);
+    assert.equal(mutations[0].disconnected, true);
+    observer.observe(target);
+    assert.equal(frames.size, 1);
+    observer.unobserve(target);
+    assert.equal(frames.size, 0);
+});
+
+test('deduplicates shared targets and bounds dimension history', () => {
+    const {context, mutations} = fixture();
+    let width = 100;
+    let reads = 0;
+    const target = {tagName: 'DIV', id: 'es-shared', classList: [],
+        getBoundingClientRect() { reads++; return {width, height: 20}; }};
+    const first = new context.window.ResizeObserver(() => {});
+    const second = new context.window.ResizeObserver(() => {});
+    first.observe(target);
+    second.observe(target);
+    reads = 0;
+    width++;
+    mutations[0].callback();
+    assert.equal(reads, 1);
+    for (let index = 0; index < 60; index++) { width++; mutations[0].callback(); }
+    const snapshot = context.window.esResizeObserverDiagnostics();
+    assert.equal(snapshot.dimensionChanges.length, 40);
+    assert.deepEqual(Array.from(snapshot.dimensionChanges[39].observers), [1, 2]);
 });

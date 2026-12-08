@@ -6,12 +6,61 @@
     const recent = [];
     const active = new Map();
     const timeline = [];
+    const dimensionChanges = [];
+    const lastSamples = new WeakMap();
+    let samplingFrame = null;
+    let mutationObserver = null;
+    let sampledFrames = 0;
+    let lastSampleAt = null;
+
+    function sampleDimensions(reason) {
+        const targets = new Map();
+        for (const state of active.values()) {
+            for (const element of state.targets.keys()) {
+                if (!targets.has(element)) targets.set(element, []);
+                targets.get(element).push(state.id);
+            }
+        }
+        lastSampleAt = performance.now();
+        for (const [element, observers] of targets) {
+            const current = {rect: size(element), content: contentSize(element)};
+            const previous = lastSamples.get(element) || null;
+            if (JSON.stringify(current) !== JSON.stringify(previous)) {
+                dimensionChanges.push({time: lastSampleAt, reason, target: describe(element), observers,
+                    before: previous, after: current});
+                if (dimensionChanges.length > 40) dimensionChanges.shift();
+                lastSamples.set(element, current);
+            }
+        }
+    }
+    function sampleFrame() {
+        samplingFrame = null;
+        sampledFrames++;
+        sampleDimensions('animation-frame');
+        if (active.size > 0) samplingFrame = window.requestAnimationFrame(sampleFrame);
+    }
+    function startSampling() {
+        if (samplingFrame == null) samplingFrame = window.requestAnimationFrame(sampleFrame);
+        if (mutationObserver == null) {
+            mutationObserver = new MutationObserver(() => sampleDimensions('dom-mutation'));
+            mutationObserver.observe(document.documentElement, {subtree: true, childList: true,
+                attributes: true, attributeFilter: ['class', 'style', 'hidden', 'width', 'height']});
+        }
+    }
+    function stopSamplingIfIdle() {
+        if (active.size > 0) return;
+        window.cancelAnimationFrame(samplingFrame);
+        samplingFrame = null;
+        mutationObserver?.disconnect();
+        mutationObserver = null;
+    }
     function record(type, details = {}) {
         timeline.push({type, time: performance.now(), ...details});
         if (timeline.length > 24) timeline.shift();
     }
     window.addEventListener('error', event => {
         record('error-received', {eventTime: event.timeStamp, resizeObserver: String(event.message).startsWith('ResizeObserver loop')});
+        sampleDimensions('error-received');
     });
     const observations = new WeakMap();
     let pdfEvent = null;
@@ -65,6 +114,7 @@
             let calls = 0;
             const state = {id, origin, targets: new Map()};
             super(function (entries, observer) {
+                sampleDimensions('callback-before');
                 for (const entry of entries) {
                     const target = state.targets.get(entry.target);
                     if (target) {
@@ -82,6 +132,7 @@
                 try {
                     return callback.call(this, entries, observer);
                 } finally {
+                    sampleDimensions('callback-after');
                     targets.forEach((target, index) => {
                         target.after = size(entries[index].target);
                     });
@@ -96,17 +147,21 @@
                 state.targets.set(element, {lastNotified: null, lastRect: null, time: null});
             }
             active.set(this, state);
+            sampleDimensions('observe');
+            startSampling();
         }
         unobserve(element) {
             super.unobserve(element);
             const state = observations.get(this);
             state.targets.delete(element);
             if (state.targets.size === 0) active.delete(this);
+            stopSamplingIfIdle();
         }
         disconnect() {
             super.disconnect();
             observations.get(this).targets.clear();
             active.delete(this);
+            stopSamplingIfIdle();
         }
     };
     window.esResizeObserverDiagnostics = () => ({
@@ -115,6 +170,8 @@
         viewport: [innerWidth, innerHeight, devicePixelRatio],
         observersCreated: sequence,
         capturedAt: performance.now(),
+        dimensionSampling: {sampledFrames, lastSampleAt, limit: 40},
+        dimensionChanges: dimensionChanges.map(change => ({...change})),
         timeline: timeline.map(event => ({...event})),
         observed: Array.from(active.values(), state => ({
             id: state.id,
