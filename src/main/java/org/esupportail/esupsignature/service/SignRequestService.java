@@ -1650,6 +1650,9 @@ public class SignRequestService {
 		if (signRequest == null || userEppn == null || signRequest.hasExpired()) {
 			return false;
 		}
+		if (!isExternalAttachmentEditingAllowed(signRequest, userEppn)) {
+			return false;
+		}
 		if (isEditable(signRequest.getId(), userEppn)) {
 			return true;
 		}
@@ -1670,6 +1673,23 @@ public class SignRequestService {
 		boolean recipientCanEditAttachments = isUserInRecipients(signRequest, userEppn)
 				&& workflow.getExternalCanEditAttachments();
 		return workflowManager || recipientCanEditAttachments;
+	}
+
+	private boolean isExternalAttachmentEditingAllowed(SignRequest signRequest, String userEppn) {
+		if (signRequest.getParentSignBook() != null
+				&& signRequest.getParentSignBook().getLiveWorkflow() != null
+				&& signRequest.getParentSignBook().getLiveWorkflow().getWorkflow() != null
+				&& !signRequest.getParentSignBook().getLiveWorkflow().getWorkflow().getExternalCanEditAttachments()) {
+			User user = userService.getByEppn(userEppn);
+			return user != null && user.getUserType() != UserType.external;
+		}
+		return true;
+	}
+
+	private void checkExternalAttachmentEditingPermission(SignRequest signRequest, String userEppn) {
+		if (!isExternalAttachmentEditingAllowed(signRequest, userEppn)) {
+			throw new AccessDeniedException(messageSource.getMessage("page.denied.title", null, LocaleContextHolder.getLocale()));
+		}
 	}
 
 	private void addAttachmentToSignRequest(SignRequest signRequest, String authUserEppn, MultipartFile... multipartFiles) throws EsupSignatureIOException {
@@ -1700,6 +1720,7 @@ public class SignRequestService {
 	public void removeAttachement(Long id, Long attachementId, String authUserEppn) {
 		SignRequest signRequest = getById(id);
 		checkNotExpired(signRequest);
+		checkExternalAttachmentEditingPermission(signRequest, authUserEppn);
 		Document attachement = documentService.getById(attachementId);
 		if (!attachement.getParentId().equals(signRequest.getId())) {
 			throw new EsupSignatureRuntimeException("Pièce jointe non trouvée ...");
@@ -1723,6 +1744,7 @@ public class SignRequestService {
 	public void removeLink(Long id, Integer linkId, String userEppn, String authUserEppn) {
 		SignRequest signRequest = signRequestRepository.findByIdForUpdate(id).orElseThrow();
 		checkNotExpired(signRequest);
+		checkExternalAttachmentEditingPermission(signRequest, userEppn);
 		List<String> links = new ArrayList<>(signRequest.getLinks());
 		if (linkId == null || linkId < 0 || linkId >= links.size()) {
 			throw new EsupSignatureRuntimeException("Lien non trouvé ...");

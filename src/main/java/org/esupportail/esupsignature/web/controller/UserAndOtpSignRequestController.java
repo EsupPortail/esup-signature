@@ -504,6 +504,7 @@ public class UserAndOtpSignRequestController {
                 response.put("links", links);
                 Context context = attachmentContext(id, httpServletRequest);
                 context.setVariable("links", links);
+                context.setVariable("attachmentEditAllowed", signRequestService.canAddAttachment(id, userEppn));
                 response.put("linksHtml", templateEngine.process("fragments/signrequests/attachments", Set.of("links"), context));
                 addAttachmentValidationState(response, id);
                 return ResponseEntity.ok(response);
@@ -753,6 +754,7 @@ public class UserAndOtpSignRequestController {
         SignRequest signRequest = signRequestService.getById(id);
         Context context = attachmentContext(id, request);
         context.setVariable("attachments", addedAttachments);
+        context.setVariable("attachmentEditAllowed", signRequestService.canAddAttachment(id, userEppn));
         context.setVariable("creatorEppn", signRequest.getCreateBy().getEppn());
         context.setVariable("signRequestStatus", signRequest.getStatus());
         context.setVariable("userEppn", userEppn);

@@ -488,7 +488,8 @@
                         </a>
                     </li>
                     <li>
-                        <form method="post" th:action="'/' + ${workflowRole} + '/workflows/get-files-from-source/' + ${workflow.id}" class="d-inline" th:if="${workflow.documentsSourceUri != null}"><button type="submit" class="btn es-btn-transparent text-dark text-left col-12" th:title="#{adminWorkflow.scanSource}" >
+                        <form method="post" th:action="'/' + ${workflowRole} + '/workflows/get-files-from-source/' + ${workflow.id}" th:if="${workflow.documentsSourceUri != null}">
+                            <button type="submit" class="btn es-btn-transparent text-dark" th:title="#{adminWorkflow.scanSource}" >
                             <i class="fi fi-rr-folder-times"></i>
                         </button></form>
                     </li>
