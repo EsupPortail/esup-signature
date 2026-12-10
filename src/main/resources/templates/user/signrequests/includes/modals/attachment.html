@@ -3,7 +3,7 @@
 <!--/*@thymesVar id="showSignRequest" type="org.esupportail.esupsignature.dto.page.user.signrequest.ShowSignRequestDto"*/-->
 <!--/*@thymesVar id="signRequestFull" type="org.esupportail.esupsignature.dto.page.user.signrequest.SignRequestFullDto"*/-->
 <!--/*@thymesVar id="signRequestLight" type="org.esupportail.esupsignature.dto.page.user.signrequest.ShowSignRequestDto.SignRequestLightDto"*/-->
-<div th:fragment="attachment">
+<div th:fragment="attachment" th:with="attachmentEditAllowed=${signRequestFull.attachmentAddAllowed}">
     <div id="es-id-attachment" class="modal fade es-modal-consultation" role="dialog" tabindex="-1" aria-labelledby="es-id-attachment-label" aria-hidden="true">
         <div class="modal-dialog modal-xl modal-dialog-scrollable" role="document">
             <div class="modal-content">

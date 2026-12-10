@@ -245,6 +245,7 @@ class SignRequestFragmentsTest {
 
     @Test
     void attachmentResponseUsesOtpRoutesAndCsrfAndPreservesRemovalRules() throws Exception {
+        when(requests.canAddAttachment(10L, "recipient")).thenReturn(true);
         AttachmentProjectionDto attachment = mock(AttachmentProjectionDto.class);
         when(attachment.getId()).thenReturn(20L);
         when(attachment.getFileName()).thenReturn("<img>.pdf");
@@ -263,6 +264,12 @@ class SignRequestFragmentsTest {
         assertTrue(html.contains("&lt;img&gt;.pdf"));
         assertTrue(html.contains("/otp/signrequests/remove-attachment/10/20"));
         assertTrue(html.contains("name=\"_csrf\" value=\"test-token\""));
+        when(requests.canAddAttachment(10L, "recipient")).thenReturn(false);
+        when(requests.getAttachmentProjections(10L)).thenReturn(List.of(), List.of(attachment));
+        String forbidden = (String) body(controller.addAttachement("recipient", "recipient", 10L, null, null, new RedirectAttributesModelMap(), request("/otp/signrequests/add-attachment/10"))).get("attachmentsHtml");
+        assertFalse(forbidden.contains("js-remove-attachment-form"));
+        assertTrue(forbidden.contains("js-open-attachment-preview"));
+        when(requests.canAddAttachment(10L, "recipient")).thenReturn(true);
         signRequest.setStatus(SignRequestStatus.completed);
         when(requests.getAttachmentProjections(10L)).thenReturn(List.of(), List.of(attachment));
         String locked = (String) body(controller.addAttachement("recipient", "recipient", 10L, null, null, new RedirectAttributesModelMap(), request("/otp/signrequests/add-attachment/10"))).get("attachmentsHtml");
@@ -271,12 +278,17 @@ class SignRequestFragmentsTest {
 
     @Test
     void deletingALinkRendersNewIndexesAndPreservesCsrf() {
+        when(requests.canAddAttachment(10L, "owner")).thenReturn(true);
         when(requests.getLinks(10L)).thenReturn(List.of("https://example.org/?q=<test>"));
         when(requests.getAttachmentValidationState(10L)).thenReturn(new AttachmentValidationStateDto(false, true));
         String html = (String) body(controller.removeLink("owner", "owner", 10L, 1, new RedirectAttributesModelMap(), request("/user/signrequests/remove-link/10/1"))).get("linksHtml");
         assertTrue(html.contains("/user/signrequests/remove-link/10/0"));
         assertTrue(html.contains("&lt;test&gt;"));
         assertTrue(html.contains("test-token"));
+        when(requests.canAddAttachment(10L, "owner")).thenReturn(false);
+        String forbidden = (String) body(controller.removeLink("owner", "owner", 10L, 1, new RedirectAttributesModelMap(), request("/user/signrequests/remove-link/10/1"))).get("linksHtml");
+        assertFalse(forbidden.contains("js-remove-link-form"));
+        assertTrue(forbidden.contains("https://example.org/"));
     }
 
     @Test
