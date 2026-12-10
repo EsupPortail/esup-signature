@@ -16,6 +16,7 @@ import org.esupportail.esupsignature.service.UserService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.context.MessageSource;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
@@ -44,15 +45,17 @@ public class DssClientDeviceService {
     private final DssClientPairingCodeRepository pairingCodeRepository;
     private final UserService userService;
     private final GlobalProperties globalProperties;
+    private final MessageSource messageSource;
     private final SecureRandom secureRandom = new SecureRandom();
     private final Map<String, Instant> usedHelloNonces = new ConcurrentHashMap<>();
     private final Map<String, AtomicInteger> approvalAttempts = new ConcurrentHashMap<>();
 
-    public DssClientDeviceService(DssClientDeviceRepository deviceRepository, DssClientPairingCodeRepository pairingCodeRepository, UserService userService, GlobalProperties globalProperties) {
+    public DssClientDeviceService(DssClientDeviceRepository deviceRepository, DssClientPairingCodeRepository pairingCodeRepository, UserService userService, GlobalProperties globalProperties, MessageSource messageSource) {
         this.deviceRepository = deviceRepository;
         this.pairingCodeRepository = pairingCodeRepository;
         this.userService = userService;
         this.globalProperties = globalProperties;
+        this.messageSource = messageSource;
     }
 
     @Transactional
@@ -137,7 +140,7 @@ public class DssClientDeviceService {
     @Transactional
     public Optional<AuthenticatedDevice> revokeAuthenticatedDevice(DssClientHelloMessage request) {
         Optional<DssClientDeviceRepository.DssClientHelloProjection> authenticated = authenticateProjection(
-                request, EnumSet.allOf(DssClientDeviceStatus.class));
+                request, EnumSet.allOf(DssClientDeviceStatus.class), "revoke");
         if (authenticated.isEmpty()) {
             return Optional.empty();
         }
@@ -208,30 +211,79 @@ public class DssClientDeviceService {
 
     @Transactional(readOnly = true)
     public Optional<AuthenticatedDevice> authenticateHello(DssClientHelloMessage hello) {
-        return authenticateProjection(hello, EnumSet.of(DssClientDeviceStatus.ACTIVE))
+        return authenticateProjection(hello, EnumSet.of(DssClientDeviceStatus.ACTIVE), "websocket")
                 .map(device -> new AuthenticatedDevice(device.getDeviceId(), device.getUserEppn()));
     }
 
     @Transactional(readOnly = true)
     public boolean authenticatePendingHello(DssClientHelloMessage hello) {
-        return authenticateProjection(hello, EnumSet.of(DssClientDeviceStatus.PENDING)).isPresent();
+        return authenticateProjection(hello, EnumSet.of(DssClientDeviceStatus.PENDING), "websocket").isPresent();
     }
 
     @Transactional(readOnly = true)
     public boolean authenticateRevokedHello(DssClientHelloMessage hello) {
-        return authenticateProjection(hello, EnumSet.of(DssClientDeviceStatus.REVOKED)).isPresent();
+        return authenticateProjection(hello, EnumSet.of(DssClientDeviceStatus.REVOKED), "websocket").isPresent();
     }
 
     private Optional<DssClientDeviceRepository.DssClientHelloProjection> authenticateProjection(
-            DssClientHelloMessage hello, Set<DssClientDeviceStatus> acceptedStatuses) {
+            DssClientHelloMessage hello, Set<DssClientDeviceStatus> acceptedStatuses, String operation) {
         if (hello == null || !StringUtils.hasText(hello.getDeviceId())
-                || !isFreshTimestamp(hello.getTimestamp()) || !StringUtils.hasText(hello.getNonce())) {
+                || !StringUtils.hasText(hello.getTimestamp()) || !StringUtils.hasText(hello.getNonce())
+                || !StringUtils.hasText(hello.getSignature())) {
+            logAuthenticationFailure(hello, operation, acceptedStatuses, "missing_fields", null);
             return Optional.empty();
         }
-        return deviceRepository.findHelloProjectionByDeviceId(hello.getDeviceId())
-                .filter(device -> acceptedStatuses.contains(device.getStatus()))
-                .filter(device -> verifyHelloSignature(device.getDeviceId(), device.getSecretHash(), hello.getTimestamp(), hello.getNonce(), hello.getSignature()))
-                .filter(device -> rememberNonce(device.getDeviceId(), hello.getNonce()));
+        Instant now = Instant.now();
+        if (!isFreshTimestamp(hello.getTimestamp(), now)) {
+            logAuthenticationFailure(hello, operation, acceptedStatuses, "invalid_timestamp", now);
+            return Optional.empty();
+        }
+        Optional<DssClientDeviceRepository.DssClientHelloProjection> projection =
+                deviceRepository.findHelloProjectionByDeviceId(hello.getDeviceId());
+        if (projection.isEmpty()) {
+            logAuthenticationFailure(hello, operation, acceptedStatuses, "device_not_found", null);
+            return Optional.empty();
+        }
+        DssClientDeviceRepository.DssClientHelloProjection device = projection.get();
+        if (!acceptedStatuses.contains(device.getStatus())) {
+            logAuthenticationFailure(hello, operation, acceptedStatuses, "status_not_accepted", null);
+            return Optional.empty();
+        }
+        if (!verifyHelloSignature(device.getDeviceId(), device.getSecretHash(), hello.getTimestamp(), hello.getNonce(), hello.getSignature())) {
+            logAuthenticationFailure(hello, operation, acceptedStatuses, "invalid_signature", null);
+            return Optional.empty();
+        }
+        if (!rememberNonce(device.getDeviceId(), hello.getNonce())) {
+            logAuthenticationFailure(hello, operation, acceptedStatuses, "nonce_reused", null);
+            return Optional.empty();
+        }
+        return projection;
+    }
+
+    private void logAuthenticationFailure(DssClientHelloMessage hello, String operation,
+                                          Set<DssClientDeviceStatus> acceptedStatuses, String reason, Instant serverTime) {
+        if (!"revoke".equals(operation) && !logger.isDebugEnabled()) {
+            return;
+        }
+        String deviceId = "-";
+        if (hello != null && StringUtils.hasText(hello.getDeviceId())) {
+            deviceId = safeLogValue(hello.getDeviceId(), 8);
+        }
+        String timestamp = "-";
+        if (serverTime != null && hello != null) {
+            timestamp = safeLogValue(hello.getTimestamp(), 40);
+        }
+        String message = messageSource.getMessage("dssclient.log.authentication.refused",
+                new Object[]{operation, deviceId, reason, acceptedStatuses, timestamp, serverTime}, Locale.ROOT);
+        if ("revoke".equals(operation)) {
+            logger.warn(message);
+        } else {
+            logger.debug(message);
+        }
+    }
+
+    private String safeLogValue(String value, int maxLength) {
+        return value.substring(0, Math.min(value.length(), maxLength)).replaceAll("[^a-zA-Z0-9T:Z+.,_ -]", "_");
     }
 
     private void revoke(DssClientDevice device, String reason) {
@@ -242,19 +294,17 @@ public class DssClientDeviceService {
         deviceRepository.save(device);
     }
 
-    private boolean isFreshTimestamp(String timestamp) {
+    private boolean isFreshTimestamp(String timestamp, Instant now) {
         if (!StringUtils.hasText(timestamp)) {
             return false;
         }
         try {
             Instant instant = Instant.parse(timestamp);
-            Instant now = Instant.now();
             return !instant.isBefore(now.minus(HELLO_TIMESTAMP_TOLERANCE)) && !instant.isAfter(now.plus(HELLO_TIMESTAMP_TOLERANCE));
         } catch (DateTimeParseException e) {
             try {
                 long epochMillis = Long.parseLong(timestamp);
                 Instant instant = Instant.ofEpochMilli(epochMillis);
-                Instant now = Instant.now();
                 return !instant.isBefore(now.minus(HELLO_TIMESTAMP_TOLERANCE)) && !instant.isAfter(now.plus(HELLO_TIMESTAMP_TOLERANCE));
             } catch (NumberFormatException ignored) {
                 return false;
