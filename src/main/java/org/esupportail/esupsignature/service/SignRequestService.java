@@ -1974,11 +1974,20 @@ public class SignRequestService {
 		}
 	}
 
+	public void checkAnnotationPermission(SignRequest signRequest, List<SignRequestParams> signRequestParams, String userEppn) {
+		if (signRequestParams != null
+				&& signRequestParams.stream().anyMatch(params -> params.getSignImageNumber() == null || params.getSignImageNumber() < 0)
+				&& !isEditable(signRequest.getId(), userEppn)) {
+			throw new AccessDeniedException(messageSource.getMessage("page.denied.title", null, LocaleContextHolder.getLocale()));
+		}
+	}
+
 	@Transactional
 	public void saveDraftSignRequestParams(Long signRequestId, List<SignRequestParams> draftSignRequestParams, String userEppn) {
 		SignRequest signRequest = getById(signRequestId);
 		checkNotExpired(signRequest);
 		Recipient recipient = getCurrentRecipient(signRequest, userEppn);
+		checkAnnotationPermission(signRequest, draftSignRequestParams, userEppn);
 		int signDocumentNumber = getOrderInSignBookOrFallback(signRequest);
 		List<SignRequestParams> existingDraftSignRequestParams = recipient.getDraftSignRequestParams().stream()
 				.filter(signRequestParams -> signRequestParams.getSignRequest() != null)

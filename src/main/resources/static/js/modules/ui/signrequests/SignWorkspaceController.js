@@ -146,7 +146,7 @@ export class SignWorkspaceController {
             currentStepSingleSignWithAnnotation,
             signImageNumber,
             signImages,
-            userName, authUserName, signable, this.forcePageNum, this.isOtp, this.phone, this.csrf, this.signatureUiConfig, this.isPdf, this.signRequestId);
+            userName, authUserName, signable, this.forcePageNum, this.isOtp, this.phone, this.csrf, this.signatureUiConfig, this.isPdf, this.signRequestId, editable);
         this.signPlacementController.addEventListener("spotSaved", spotData => this.onSpotSaved(spotData));
         this.signPlacementController.addEventListener("spotDeleted", spotId => this.onSpotDeleted(spotId));
         this.signPlacementController.addEventListener("signPlacementChanged", () => this.updateAnnotationActionButtonsAvailability());
@@ -1146,7 +1146,8 @@ export class SignWorkspaceController {
 
         document.querySelectorAll(".es-sign-space").forEach(element => setVisible(element, true));
 
-        document.querySelectorAll('#infos, #es-id-insert-btn-div, #insert-btn').forEach(element => setVisible(element, true));
+        document.querySelectorAll('#infos').forEach(element => setVisible(element, true));
+        document.querySelectorAll('#es-id-insert-btn-div, #insert-btn').forEach(element => setVisible(element, this.editable));
         document.getElementById('insert-btn')?.classList.remove("btn-warning");
         this.refreshToolbarAccessibility();
         if (this.isPdf) {

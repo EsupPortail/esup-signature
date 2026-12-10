@@ -152,3 +152,28 @@ test('forced appearance bypasses stored defaults and favorites while preserving 
         assert.deepEqual(placement.buildInitialSignRequestParamsModel(null, 0, false), {signImageNumber: 0});
     });
 });
+
+
+test('external users without edit permission cannot add annotations regardless of step rules', () => {
+    for (const currentStepMultiSign of [true, false]) {
+        const placement = controller({
+            editable: false,
+            currentStepMultiSign,
+            currentStepSingleSignWithAnnotation: true,
+            currentSignRequestParamses: []
+        });
+        assert.equal(placement.canAddAnnotations(), false);
+    }
+});
+
+test('edit permission preserves the annotation restrictions of the current step', () => {
+    const placement = controller({
+        editable: true,
+        currentStepMultiSign: false,
+        currentStepSingleSignWithAnnotation: false,
+        currentSignRequestParamses: []
+    });
+    assert.equal(placement.canAddAnnotations(), false);
+    placement.currentStepSingleSignWithAnnotation = true;
+    assert.equal(placement.canAddAnnotations(), true);
+});

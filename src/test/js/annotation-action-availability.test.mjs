@@ -44,3 +44,30 @@ test('annotation tools stay disabled on every page while a signature is placed',
     workspace.updateAnnotationActionButtonsAvailability();
     assert.deepEqual(states.at(-1), [true, true]);
 });
+
+test('signature mode keeps insertion tools hidden when editing is forbidden', () => {
+    for (const editable of [false, true]) {
+        const insertionTool = {visible: null};
+        context.setVisible = (element, visible) => {
+            if (element != null) element.visible = visible;
+        };
+        context.document.querySelectorAll = selector => {
+            if (selector === '#es-id-insert-btn-div, #insert-btn') return [insertionTool];
+            return [];
+        };
+        const workspace = Object.assign(Object.create(SignWorkspaceController.prototype), {
+            editable,
+            isPdf: false,
+            signPlacementController: {},
+            disableAllModes() {},
+            setToolsBarDisabled() {},
+            refreshToolbarAccessibility() {},
+            setSignSpacesDroppableEnabled() {},
+            toggleDNone() {},
+            hideAllPostits() {},
+            updateAnnotationActionButtonsAvailability() {}
+        });
+        workspace.enableSignMode();
+        assert.equal(insertionTool.visible, editable);
+    }
+});
