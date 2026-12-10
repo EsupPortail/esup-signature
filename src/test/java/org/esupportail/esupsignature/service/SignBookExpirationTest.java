@@ -137,7 +137,7 @@ class SignBookExpirationTest {
         when(repository.findIdsToExpire(any(Date.class))).thenReturn(List.of(7L, 8L));
         doThrow(new IllegalStateException("failure")).when(bookService).expire(7L, "scheduler");
         ScheduledTaskService tasks = new ScheduledTaskService(null, repository, bookService,
-                null, null, userService, null, null, null, null, null, null);
+                null, null, userService, null, null, null, null, null, null, null);
 
         tasks.expireSignBooks();
 

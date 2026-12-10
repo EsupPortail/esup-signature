@@ -4,6 +4,7 @@ import org.esupportail.esupsignature.config.GlobalProperties;
 import org.esupportail.esupsignature.repository.SignBookRepository;
 import org.esupportail.esupsignature.repository.SignRequestRepository;
 import org.esupportail.esupsignature.service.security.otp.OtpService;
+import org.esupportail.esupsignature.service.mail.EmailAlertService;
 import org.esupportail.esupsignature.service.utils.upgrade.UpgradeService;
 import org.esupportail.esupsignature.repository.SignRequestCommentReadStateRepository;
 import org.esupportail.esupsignature.service.scheduler.ScheduledTaskActivity;
@@ -26,6 +27,7 @@ class ScheduledTaskServiceConfigurationTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withUserConfiguration(ScheduledTaskService.class, ScheduledTaskActivity.class)
             .withInitializer(context -> {
+                context.getBeanFactory().registerSingleton("emailAlertService", mock(EmailAlertService.class));
                 context.getBeanFactory().registerSingleton("globalProperties", mock(GlobalProperties.class));
                 context.getBeanFactory().registerSingleton("signBookRepository", mock(SignBookRepository.class));
                 context.getBeanFactory().registerSingleton("signBookService", mock(SignBookService.class));

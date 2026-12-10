@@ -37,7 +37,7 @@ class ScheduledTaskServiceSignRequestCommentsTest {
             assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isTrue();
             throw new EsupSignatureMailException("SMTP unavailable");
         }).when(targetNotificationService).processNotification(eq(1L), any(Date.class));
-        new ScheduledTaskService(null, null, null, null, null, null, null, null, null, null, signRequestCommentReadStateRepository, signRequestCommentNotificationService).notifySignRequestCommentsAndPurgeReadStates();
+        new ScheduledTaskService(null, null, null, null, null, null, null, null, null, null, signRequestCommentReadStateRepository, signRequestCommentNotificationService, null).notifySignRequestCommentsAndPurgeReadStates();
         verify(targetNotificationService).processNotification(eq(2L), any());
         verify(targetNotificationService).processNotification(eq(3L), any());
         assertThat(transactionManager.begins).isEqualTo(3);
@@ -53,7 +53,7 @@ class ScheduledTaskServiceSignRequestCommentsTest {
         when(signRequestCommentReadStateRepository.findIdsToNotify(eq(0L), any(), any())).thenReturn(LongStream.rangeClosed(1, 100).boxed().toList());
         when(signRequestCommentReadStateRepository.findIdsToNotify(eq(100L), any(), any())).thenReturn(List.of(101L));
         doThrow(new IllegalStateException("Unavailable")).when(signRequestCommentNotificationService).processNotification(eq(1L), any());
-        new ScheduledTaskService(null, null, null, null, null, null, null, null, null, null, signRequestCommentReadStateRepository, signRequestCommentNotificationService).notifySignRequestCommentsAndPurgeReadStates();
+        new ScheduledTaskService(null, null, null, null, null, null, null, null, null, null, signRequestCommentReadStateRepository, signRequestCommentNotificationService, null).notifySignRequestCommentsAndPurgeReadStates();
         verify(signRequestCommentNotificationService).processNotification(eq(101L), any());
         verify(signRequestCommentReadStateRepository).findIdsToPurge(eq(0L), anyList(), any());
     }
