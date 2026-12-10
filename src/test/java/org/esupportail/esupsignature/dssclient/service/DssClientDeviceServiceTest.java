@@ -12,6 +12,12 @@ import org.esupportail.esupsignature.repository.DssClientDeviceRepository;
 import org.esupportail.esupsignature.repository.DssClientPairingCodeRepository;
 import org.esupportail.esupsignature.service.UserService;
 import org.junit.jupiter.api.Test;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.support.ResourceBundleMessageSource;
 import org.mockito.ArgumentCaptor;
 
 import java.util.Date;
@@ -176,6 +182,68 @@ class DssClientDeviceServiceTest {
         verify(fixture.devices, never()).delete(any());
     }
 
+    @Test
+    void authenticationDiagnosticsDistinguishFailuresWithoutLeakingCredentials() throws Exception {
+        Fixture fixture = new Fixture();
+        Logger logger = (Logger) LoggerFactory.getLogger(DssClientDeviceService.class);
+        Level previousLevel = logger.getLevel();
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        logger.setLevel(Level.DEBUG);
+        try {
+            String deviceId = "12345678-private-device";
+            DssClientHelloMessage request = signedRequest(deviceId, "sensitive-secret");
+            assertThat(fixture.service.revokeAuthenticatedDevice(null)).isEmpty();
+            request.setSignature(null);
+            assertThat(fixture.service.revokeAuthenticatedDevice(request)).isEmpty();
+            request = signedRequest(deviceId, "sensitive-secret");
+            request.setTimestamp("invalid-clock");
+            assertThat(fixture.service.revokeAuthenticatedDevice(request)).isEmpty();
+            request.setTimestamp("2000-01-01T00:00:00Z");
+            assertThat(fixture.service.revokeAuthenticatedDevice(request)).isEmpty();
+            request = signedRequest(deviceId, "sensitive-secret");
+            assertThat(fixture.service.revokeAuthenticatedDevice(request)).isEmpty();
+            DssClientDeviceRepository.DssClientHelloProjection projection =
+                    mock(DssClientDeviceRepository.DssClientHelloProjection.class);
+            when(projection.getDeviceId()).thenReturn(deviceId);
+            when(projection.getSecretHash()).thenReturn("sensitive-secret");
+            when(projection.getStatus()).thenReturn(DssClientDeviceStatus.PENDING);
+            when(fixture.devices.findHelloProjectionByDeviceId(deviceId)).thenReturn(Optional.of(projection));
+            assertThat(fixture.service.authenticateHello(request)).isEmpty();
+            when(projection.getStatus()).thenReturn(DssClientDeviceStatus.ACTIVE);
+            request.setSignature("sensitive-invalid-signature");
+            assertThat(fixture.service.revokeAuthenticatedDevice(request)).isEmpty();
+            request = signedRequest(deviceId, "sensitive-secret");
+            assertThat(fixture.service.authenticateHello(request)).isPresent();
+            assertThat(fixture.service.authenticateHello(request)).isEmpty();
+
+            List<String> messages = appender.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
+            assertThat(messages).hasSize(8);
+            assertThat(messages).anyMatch(message -> message.contains("reason=missing_fields"));
+            assertThat(messages).anyMatch(message -> message.contains("reason=invalid_timestamp")
+                    && message.contains("timestamp=invalid-clock") && !message.contains("serverTime=null"));
+            assertThat(messages).anyMatch(message -> message.contains("timestamp=2000-01-01T00:00:00Z"));
+            assertThat(messages).anyMatch(message -> message.contains("reason=device_not_found"));
+            assertThat(messages).anyMatch(message -> message.contains("reason=status_not_accepted"));
+            assertThat(messages).anyMatch(message -> message.contains("reason=invalid_signature")
+                    && message.contains("operation=revoke") && message.contains("device=12345678"));
+            assertThat(messages).anyMatch(message -> message.contains("reason=nonce_reused")
+                    && message.contains("operation=websocket"));
+            assertThat(String.join("\n", messages)).doesNotContain("sensitive-secret",
+                    "sensitive-invalid-signature", request.getNonce(), request.getSignature(), deviceId);
+            assertThat(appender.list.get(0).getLevel()).isEqualTo(Level.WARN);
+            assertThat(appender.list.get(7).getLevel()).isEqualTo(Level.DEBUG);
+            logger.setLevel(Level.INFO);
+            fixture.service.authenticateHello(null);
+            assertThat(appender.list).hasSize(8);
+        } finally {
+            logger.detachAppender(appender);
+            logger.setLevel(previousLevel);
+            appender.stop();
+        }
+    }
+
     private DssClientHelloMessage signedRequest(String deviceId, String secret) throws Exception {
         String timestamp = Instant.now().toString();
         String nonce = "unique-revocation-nonce";
@@ -197,6 +265,12 @@ class DssClientDeviceServiceTest {
         private final UserService users = mock(UserService.class);
         private final GlobalProperties properties = mock(GlobalProperties.class);
         private final DssClientDeviceService service =
-                new DssClientDeviceService(devices, pairingCodes, users, properties);
+                new DssClientDeviceService(devices, pairingCodes, users, properties, messageSource());
+
+        private static ResourceBundleMessageSource messageSource() {
+            ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
+            messageSource.setBasename("i18n/messages");
+            return messageSource;
+        }
     }
 }
