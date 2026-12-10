@@ -389,6 +389,8 @@ public class UiFetchSignRequestService {
         context.setNotSigned(notSigned);
         context.setViewedByCurrentUser(viewedByCurrentUser);
         context.setCanReplayNotif(!isOtpView && signRequestService.canReplayNotif(signRequest, userEppn));
+        context.setReplayParticipant(signRequestService.isReplayParticipant(signBook, userEppn));
+        context.setSelfReplayBlocked(signRequestService.isSelfReplayBlocked(signBook, userEppn));
         context.setInternalReplayAvailable(signRequestService.isInternalReplayAvailable(signBook));
         context.setTempUsers(tempUsers);
         context.setCurrentUserAsSigned(currentUserAsSigned);
@@ -518,6 +520,8 @@ public class UiFetchSignRequestService {
         dto.setWorkflow(context.getWorkflowMeta());
         dto.setUrlProfil(context.isOtpView() ? "otp" : "user");
         dto.setCanReplayNotif(context.isCanReplayNotif());
+        dto.setReplayParticipant(context.isReplayParticipant());
+        dto.setSelfReplayBlocked(context.isSelfReplayBlocked());
         dto.setInternalReplayAvailable(context.isInternalReplayAvailable());
         dto.setTempUsers(context.isTempUsers());
         dto.setLastStep(context.isLastStep());

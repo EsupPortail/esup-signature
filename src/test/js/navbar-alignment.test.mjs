@@ -8,6 +8,10 @@ import {join} from 'node:path';
 test('navbar centers desktop actions and keeps the mobile language menu visible above the backdrop', () => {
     const resources = new URL('../../main/resources/', import.meta.url);
     const template = readFileSync(new URL('templates/fragments/layout/nav.html', resources), 'utf8');
+    const dssClientStatus = template.match(/<li id="es-id-dss-client-status"[\s\S]*?<\/li>/)[0];
+    assert.match(dssClientStatus, /class="px-2 py-2 position-relative"/);
+    assert.match(dssClientStatus, /<a id="es-id-link-dss-client-status" href="\/user\/users#appareils" class="[^"]*stretched-link[^"]*"/);
+    assert.match(dssClientStatus, /id="es-id-navbar-dss-client-status"/);
     const navLabels = [...template.matchAll(/<(?:span|b)([^>]*class="es-nav-item-label[^"]*"[^>]*)>/g)]
         .map(([, attributes]) => '<span' + attributes + '>A</span>').join('');
     assert.ok(template.includes('effectiveNavbarDark=${(navbarDark == true) != isUserOnSu}'));

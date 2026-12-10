@@ -55,13 +55,36 @@ class SignRequestReplayNotifTest {
         liveWorkflow.setCurrentStep(step);
         book.setLiveWorkflow(liveWorkflow);
         Recipient recipient = new Recipient();
-        recipient.setUser(creator);
+        User signer = new User();
+        signer.setEmail(creator.getEmail());
+        recipient.setUser(signer);
         recipient.setSigned(false);
         step.getRecipients().add(recipient);
         SignBookRepository signBookRepository = mock(SignBookRepository.class);
         when(signBookRepository.findBySignRequestIdForUpdate(1L)).thenReturn(Optional.of(book));
         ReflectionTestUtils.setField(service, "signBookRepository", signBookRepository);
         doReturn(request).when(service).getById(1L);
+    }
+
+    @Test
+    void soleParticipantCannotReplayRegardlessOfDelay() throws Exception {
+        step.getRecipients().getFirst().setUser(creator);
+        assertThat(service.isSelfReplayBlocked(book, "creator")).isTrue();
+        assertThat(service.canReplayNotifForSignBook(1L, null, "creator")).isFalse();
+        assertUnavailable();
+        book.setLastNotifDate(new Date());
+        assertUnavailable();
+    }
+
+    @Test
+    void participantCanReplayWhenStepHasOtherParticipants() throws Exception {
+        Recipient participant = new Recipient();
+        participant.setUser(creator);
+        step.getRecipients().add(participant);
+        assertThat(service.isReplayParticipant(book, "creator")).isTrue();
+        assertThat(service.isSelfReplayBlocked(book, "creator")).isFalse();
+        assertThat(service.replayNotif(1L, "creator")).isTrue();
+        verify(mailService).sendSignRequestReplayAlert(List.of(creator.getEmail()), request);
     }
 
     @Test
@@ -86,7 +109,7 @@ class SignRequestReplayNotifTest {
 
     @Test
     void recipientWithoutEmailCannotBeReplayed() throws Exception {
-        creator.setEmail(null);
+        step.getRecipients().getFirst().getUser().setEmail(null);
         assertUnavailable();
     }
 
@@ -204,6 +227,7 @@ class SignRequestReplayNotifTest {
 
     @Test
     void restorationReusesOtpReminderForExternalRecipients() throws Exception {
+        step.getRecipients().getFirst().setUser(creator);
         creator.setUserType(UserType.external);
         creator.setId(7L);
         book.setId(42L);

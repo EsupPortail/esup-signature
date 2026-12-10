@@ -1,3 +1,4 @@
+import {trackSectionNavigation} from "../SectionNavigation.js?version=@resource.version@";
 import {attachDirtyIndicator} from "../DirtyIndicator.js?version=@resource.version@";
 
 export class FormUi {
@@ -41,6 +42,7 @@ export class FormUi {
     }
 
     initSectionNavigation() {
+        trackSectionNavigation('es-id-form-update-content', 'es-id-form-update-navigation-card', 'data-es-form-section');
         const navigation = document.getElementById('es-id-form-update-content');
         if (!navigation) {
             return;

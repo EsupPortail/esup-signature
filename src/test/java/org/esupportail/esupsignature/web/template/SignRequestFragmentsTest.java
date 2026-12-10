@@ -156,6 +156,18 @@ class SignRequestFragmentsTest {
         assertTrue(footer.contains("form=\"es-replay-notif-internal\""));
         assertTrue(html.contains("name=\"internalOnly\" value=\"true\""));
 
+        show.setReplayParticipant(true);
+        html = engine.process(template, context);
+        assertTrue(html.contains("id=\"es-replay-notif-participant-warning\""));
+        assertTrue(html.contains("id=\"es-replay-notif-confirm\""));
+        show.setSelfReplayBlocked(true);
+        show.setInternalReplayAvailable(false);
+        html = engine.process(template, context);
+        assertTrue(html.contains("id=\"es-replay-notif-self-blocked\""));
+        assertFalse(html.contains("id=\"es-replay-notif-internal\""));
+        assertFalse(html.contains("id=\"es-replay-notif-confirm\""));
+        assertFalse(html.contains("id=\"es-replay-notif-external-2\""));
+
         full.setCurrentStepNumber(2);
         html = engine.process(template, context);
         assertTrue(html.contains("Aucune étape en cours"));

@@ -25,6 +25,8 @@ public class ShowSignRequestDto {
     private String urlProfil;
     private boolean canReplayNotif;
     private boolean internalReplayAvailable;
+    private boolean replayParticipant;
+    private boolean selfReplayBlocked;
     private Boolean tempUsers;
     private Boolean lastStep;
     private Boolean currentUserAsSigned;
@@ -83,6 +85,10 @@ public class ShowSignRequestDto {
     public void setUrlProfil(String urlProfil) { this.urlProfil = urlProfil; }
     public boolean isCanReplayNotif() { return canReplayNotif; }
     public void setCanReplayNotif(boolean canReplayNotif) { this.canReplayNotif = canReplayNotif; }
+    public boolean isReplayParticipant() { return replayParticipant; }
+    public void setReplayParticipant(boolean replayParticipant) { this.replayParticipant = replayParticipant; }
+    public boolean isSelfReplayBlocked() { return selfReplayBlocked; }
+    public void setSelfReplayBlocked(boolean selfReplayBlocked) { this.selfReplayBlocked = selfReplayBlocked; }
     public boolean isInternalReplayAvailable() { return internalReplayAvailable; }
     public void setInternalReplayAvailable(boolean internalReplayAvailable) { this.internalReplayAvailable = internalReplayAvailable; }
     public Boolean getTempUsers() { return tempUsers; }
