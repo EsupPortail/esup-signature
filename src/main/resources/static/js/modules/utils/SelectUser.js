@@ -370,14 +370,29 @@ export default class SelectUser {
     displayTempUsersSuccess(datas) {
         console.log("display temp users in " + this.selectField.getAttribute("id"));
         const tempUsersDiv = SelectUser.getExternalUsersContainer(this.selectField.getAttribute("id"));
-        tempUsersDiv.querySelectorAll('select[data-field="otp-methods"]').forEach(select => select.slim?.destroy());
-        tempUsersDiv.replaceChildren();
-        this.externalUserIndex = 0;
-        datas.filter(data => data?.email).forEach(data => {
+        const users = datas.filter(data => data?.email);
+        const emails = new Set(users.map(data => data.email.toLowerCase()));
+        const existingEmails = new Set();
+        Array.from(tempUsersDiv.children).forEach(card => {
+            const email = card.dataset.esExternalEmail?.toLowerCase();
+            if (email && emails.has(email)) {
+                existingEmails.add(email);
+            } else {
+                card.querySelectorAll('select[data-field="otp-methods"]').forEach(select => select.slim?.destroy());
+                card.remove();
+            }
+        });
+        users.forEach(data => {
             this.externalEmails.add(data.email.toLowerCase());
         });
         this.slimSelect.setData(this.slimSelect.getData().map(option => this.createUserOption(option)));
-        datas.forEach(data => this.appendTempUser(data));
+        users.forEach(data => {
+            const email = data.email.toLowerCase();
+            if (!existingEmails.has(email)) {
+                this.appendTempUser(data);
+                existingEmails.add(email);
+            }
+        });
     }
 
     static getExternalUsersContainer(selectId) {

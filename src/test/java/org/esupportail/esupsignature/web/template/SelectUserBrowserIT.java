@@ -354,6 +354,43 @@ class SelectUserBrowserIT {
     }
 
     @Test
+    void addingExternalRecipientsPreservesExistingCardsAndTheirInputs() {
+        page.evaluate("() => first.displayTempUsersSuccess([{email: 'first@example.org'}])");
+        String firstId = "#es-id-external-user-recipients-emails-1-0";
+        page.locator(firstId + "-name").fill("Dupont");
+        page.locator(firstId + "-firstname").fill("Alice");
+        page.locator(firstId + "-phone").fill("0612345678");
+        page.locator(firstId + "-force-sms").check();
+        page.locator(firstId + "-firstname").focus();
+        page.evaluate("""
+                () => {
+                    window.retainedExternalCard = document.getElementById('es-id-external-user-recipients-emails-1-0');
+                    first.displayTempUsersSuccess([{email: 'first@example.org'}, {email: 'second@example.org'}]);
+                }
+                """);
+        assertThat(page.locator(firstId + "-firstname")).isFocused();
+        page.locator("#es-id-external-user-recipients-emails-1-1-name").fill("Martin");
+        page.locator("#es-id-external-user-recipients-emails-1-1-firstname").fill("Bob");
+        page.evaluate("""
+                () => first.displayTempUsersSuccess([
+                    {email: 'first@example.org', name: 'Server value'},
+                    {email: 'second@example.org'}, {email: 'third@example.org'}])
+                """);
+        assertEquals(true, page.evaluate("() => window.retainedExternalCard === document.getElementById('es-id-external-user-recipients-emails-1-0')"));
+        assertThat(page.locator(firstId + "-name")).hasValue("Dupont");
+        assertThat(page.locator(firstId + "-firstname")).hasValue("Alice");
+        assertThat(page.locator(firstId + "-phone")).hasValue("+33612345678");
+        assertThat(page.locator(firstId + "-force-sms")).isChecked();
+        assertThat(page.locator("#es-id-external-user-recipients-emails-1-1-name")).hasValue("Martin");
+        assertThat(page.locator("#es-id-external-user-recipients-emails-1-1-firstname")).hasValue("Bob");
+        page.evaluate("() => first.displayTempUsersSuccess([{email: 'first@example.org'}, {email: 'third@example.org'}])");
+        assertThat(page.locator("#es-id-external-user-recipients-emails-1-1")).hasCount(0);
+        page.evaluate("() => first.displayTempUsersSuccess([{email: 'first@example.org'}, {email: 'third@example.org'}, {email: 'second@example.org'}])");
+        assertThat(page.locator("#es-id-external-user-recipients-emails-1-3-email")).hasValue("second@example.org");
+        assertThat(page.locator("#es-id-recipients-emails-1-external-users [data-es-external-email]")).hasCount(3);
+    }
+
+    @Test
     void externalFieldsHaveUniqueIdsEvenForRepeatedEmailsAndPreviouslyCollidingAddresses() {
         page.evaluate("""
                 () => {
@@ -449,7 +486,7 @@ class SelectUserBrowserIT {
         assertThat(page.locator("#es-id-external-users-error-recipients-emails-1")).hasCount(0);
         assertThat(page.locator("#es-id-external-users-error-recipients-emails-2")).hasCount(1);
         page.evaluate("() => first.displayTempUsersSuccess([{email: 'a_b@example.org'}])");
-        assertThat(page.locator("#es-id-external-user-recipients-emails-1-0-email")).hasValue("a_b@example.org");
+        assertThat(page.locator("#es-id-external-user-recipients-emails-1-1-email")).hasValue("a_b@example.org");
         assertThat(page.locator("#es-id-recipients-emails-1-external-users [data-es-external-email]")).hasCount(1);
     }
 
@@ -541,6 +578,17 @@ class SelectUserBrowserIT {
         Locator card = page.locator("#es-id-external-user-recipients-emails-1-0");
         assertThat(card.locator(".ss-main")).isVisible();
         assertThat(page.locator("#es-id-external-user-recipients-emails-1-0-otp-methods"))
+                .hasValues(new String[]{"sms", "proconnect"});
+        page.locator("#es-id-external-user-recipients-emails-1-0-otp-methods")
+                .selectOption(new String[]{"proconnect"});
+        page.evaluate("""
+                () => first.displayTempUsersSuccess([
+                    {email: 'external@example.org'}, {email: 'second@example.org'}])
+                """);
+        assertThat(card.locator(".ss-main")).hasCount(1);
+        assertThat(page.locator("#es-id-external-user-recipients-emails-1-0-otp-methods"))
+                .hasValues(new String[]{"proconnect"});
+        assertThat(page.locator("#es-id-external-user-recipients-emails-1-1-otp-methods"))
                 .hasValues(new String[]{"sms", "proconnect"});
         page.evaluate("() => first.displayTempUsersSuccess([])");
         assertThat(card).hasCount(0);
