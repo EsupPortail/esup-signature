@@ -762,12 +762,12 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
 
     List<SignBook> findByStatus(SignRequestStatus signRequestStatus);
 
-    List<SignBook> findByArchiveStatus(ArchiveStatus archiveStatus);
+    List<SignBook> findByArchiveStatusAndIdGreaterThanOrderByIdAsc(ArchiveStatus archiveStatus, Long lastProcessedId, Pageable pageable);
 
     @Query("SELECT s.id FROM SignBook s WHERE (s.status = 'completed' or s.status = 'refused' or s.status = 'exported') and (s.archiveStatus = 'none' or s.archiveStatus is null)")
     List<Long> findIdToArchive();
 
-    List<SignBook> findByDeletedIsTrue();
+    List<SignBook> findByDeletedIsTrueAndIdGreaterThanOrderByIdAsc(Long lastProcessedId, Pageable pageable);
 
     List<SignBook> findByStatusAndLiveWorkflowTargetsNotEmpty(SignRequestStatus signRequestStatus);
 

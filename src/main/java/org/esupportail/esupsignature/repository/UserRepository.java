@@ -18,6 +18,9 @@ import java.util.Optional;
 import java.util.Set;
 
 public interface UserRepository extends CrudRepository<User, Long>  {
+    @Query("select u.id from User u where u.id > :lastProcessedId order by u.id")
+    List<Long> findIdsForEmailAlerts(long lastProcessedId, Pageable pageable);
+
     Page<User> findAll(Pageable pageable);
     @Query("""
         select u.id from User u

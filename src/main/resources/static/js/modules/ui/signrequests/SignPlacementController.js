@@ -5,10 +5,11 @@ import {SignatureImageResolver, SPECIAL_SIGN_IMAGE_NUMBERS} from "./SignatureIma
 
 export class SignPlacementController extends EventFactory {
 
-    constructor(signType, currentSignRequestParamses, currentStepMultiSign, currentStepSingleSignWithAnnotation, signImageNumber, signImages, userName, authUserName, signable, forceResetSignPos, isOtp, phone, csrf, signatureUiConfig = null, showPlacementStep = true, signRequestId = null) {
+    constructor(signType, currentSignRequestParamses, currentStepMultiSign, currentStepSingleSignWithAnnotation, signImageNumber, signImages, userName, authUserName, signable, forceResetSignPos, isOtp, phone, csrf, signatureUiConfig = null, showPlacementStep = true, signRequestId = null, editable = true) {
         super();
         console.info("Starting sign positioning tools");
         this.signRequestId = signRequestId;
+        this.editable = editable;
         this.userName = userName;
         this.authUserName = authUserName;
         this.signImages = signImages;
@@ -192,7 +193,8 @@ export class SignPlacementController extends EventFactory {
     }
 
     canAddAnnotations() {
-        return !this.isSingleSignatureLimited() || this.currentStepSingleSignWithAnnotation !== false;
+        return this.editable !== false
+            && (!this.isSingleSignatureLimited() || this.currentStepSingleSignWithAnnotation !== false);
     }
 
     setSingleSignInsertionState(id, isParaph) {

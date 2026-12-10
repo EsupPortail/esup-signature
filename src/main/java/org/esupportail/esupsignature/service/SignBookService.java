@@ -2800,6 +2800,7 @@ public class SignBookService {
         } else {
             signRequestParamses = userService.getSignRequestParamsesFromJson(signRequestParamsJsonString, userEppn);
         }
+        signRequestService.checkAnnotationPermission(signRequest, signRequestParamses, userEppn);
         if(!signRequestParamses.isEmpty()) {
             signRequestParamsService.copySignRequestParams(signRequest.getId(), signRequestParamses);
         }

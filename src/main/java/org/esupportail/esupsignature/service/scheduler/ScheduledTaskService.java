@@ -6,9 +6,7 @@ import org.esupportail.esupsignature.entity.SignRequest;
 import org.esupportail.esupsignature.entity.User;
 import org.esupportail.esupsignature.entity.Workflow;
 import org.esupportail.esupsignature.entity.enums.SignRequestStatus;
-import org.esupportail.esupsignature.entity.enums.UserType;
 import org.esupportail.esupsignature.exception.EsupSignatureException;
-import org.esupportail.esupsignature.exception.EsupSignatureMailException;
 import org.esupportail.esupsignature.repository.SignBookRepository;
 import org.esupportail.esupsignature.repository.SignRequestRepository;
 import org.esupportail.esupsignature.repository.SignRequestCommentReadStateRepository;
@@ -18,6 +16,7 @@ import org.esupportail.esupsignature.service.SignRequestService;
 import org.esupportail.esupsignature.service.UserService;
 import org.esupportail.esupsignature.service.WorkflowService;
 import org.esupportail.esupsignature.service.security.otp.OtpService;
+import org.esupportail.esupsignature.service.mail.EmailAlertService;
 import org.esupportail.esupsignature.service.utils.upgrade.UpgradeService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,6 +38,7 @@ public class ScheduledTaskService {
 
 	private static final Logger logger = LoggerFactory.getLogger(ScheduledTaskService.class);
     private static final int SIGN_REQUEST_COMMENT_BATCH_SIZE = 100;
+    private static final int EMAIL_ALERT_BATCH_SIZE = 100;
 
 	private final GlobalProperties globalProperties;
 	private final SignBookRepository signBookRepository;
@@ -52,8 +52,9 @@ public class ScheduledTaskService {
 	private final SignRequestService signRequestService;
     private final SignRequestCommentReadStateRepository signRequestCommentReadStateRepository;
     private final SignRequestCommentNotificationService signRequestCommentNotificationService;
+    private final EmailAlertService emailAlertService;
 
-	public ScheduledTaskService(GlobalProperties globalProperties, SignBookRepository signBookRepository, SignBookService signBookService, TaskService taskService, WorkflowService workflowService, UserService userService, SignRequestRepository signRequestRepository, OtpService otpService, UpgradeService upgradeService, SignRequestService signRequestService, SignRequestCommentReadStateRepository signRequestCommentReadStateRepository, SignRequestCommentNotificationService signRequestCommentNotificationService) {
+	public ScheduledTaskService(GlobalProperties globalProperties, SignBookRepository signBookRepository, SignBookService signBookService, TaskService taskService, WorkflowService workflowService, UserService userService, SignRequestRepository signRequestRepository, OtpService otpService, UpgradeService upgradeService, SignRequestService signRequestService, SignRequestCommentReadStateRepository signRequestCommentReadStateRepository, SignRequestCommentNotificationService signRequestCommentNotificationService, EmailAlertService emailAlertService) {
         this.globalProperties = globalProperties;
         this.signBookRepository = signBookRepository;
         this.signBookService = signBookService;
@@ -66,6 +67,7 @@ public class ScheduledTaskService {
 		this.signRequestService = signRequestService;
         this.signRequestCommentReadStateRepository = signRequestCommentReadStateRepository;
         this.signRequestCommentNotificationService = signRequestCommentNotificationService;
+        this.emailAlertService = emailAlertService;
 	}
 
     @Scheduled(initialDelay = 12000, fixedDelay = 60000)
@@ -251,32 +253,26 @@ public class ScheduledTaskService {
      * Cette méthode est planifiée pour s'exécuter périodiquement avec un délai initial
      * de 12 secondes et une fréquence d'exécution toutes les 5 minutes.
      *
-     * Fonctionnement :
-     * - Récupère la liste de tous les utilisateurs via le service {@code userService}.
-     * - Pour chaque utilisateur, vérifie si une alerte email doit être envoyée grâce à
-     *   la méthode {@code userService.checkEmailAlert}.
-     * - Si une alerte est nécessaire, appelle le service {@code signBookService} pour
-     *   envoyer un résumé de l'alerte par email à l'utilisateur correspondant.
+     * Les identifiants sont parcourus par lots. Chaque utilisateur est vérifié et traité
+     * dans une transaction indépendante, sans conserver les entités des lots précédents.
+     * Un échec est journalisé et ne bloque pas les utilisateurs suivants.
      */
     @Scheduled(initialDelay = 12000, fixedRate = 300000)
-	@Transactional
-	public void sendAllEmailAlerts() throws EsupSignatureMailException {
-    List<User> users = userService.getAllUsers();
-		for(User user : users) {
-      if (user.getUserType() == null
-          || UserType.external.equals(user.getUserType())
-          || UserType.system.equals(user.getUserType())
-          || UserType.group.equals(user.getUserType())
-          || user.getEmail() == null
-          || user.getEmail().isBlank()) {
-        continue;
-      }
-			logger.trace("check email alert for " + user.getEppn());
-			if(userService.checkEmailAlert(user)) {
-				signBookService.sendEmailAlertSummary(user.getEppn());
-			}
-		}
-	}
+    public void sendAllEmailAlerts() {
+        long lastProcessedId = 0;
+        List<Long> userIds;
+        do {
+            userIds = emailAlertService.findUserIds(lastProcessedId, PageRequest.of(0, EMAIL_ALERT_BATCH_SIZE));
+            for (Long userId : userIds) {
+                try {
+                    emailAlertService.sendIfDue(userId);
+                } catch (Exception e) {
+                    logger.error("Unable to send email alert for user {}", userId, e);
+                }
+                lastProcessedId = userId;
+            }
+        } while (userIds.size() == EMAIL_ALERT_BATCH_SIZE);
+    }
 
 	/**
      * Programme une tâche pour nettoyer les SignBooks en cours de téléversement.

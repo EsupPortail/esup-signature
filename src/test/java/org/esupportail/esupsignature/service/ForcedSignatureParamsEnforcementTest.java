@@ -87,6 +87,36 @@ class ForcedSignatureParamsEnforcementTest {
         assertThat(step.getForceSignRequestParams().getSignImageNumber()).isZero();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"imageStamp", "nexuCert"})
+    void rejectsForbiddenAnnotationsBeforeCopyingParametersOrSigning(String signWith) throws Exception {
+        SignRequest request = requestWithForcedAppearance();
+        SignRequestParams annotation = new SignRequestParams();
+        annotation.setSignImageNumber(-1);
+        List<SignRequestParams> submitted = List.of(annotation);
+        SignRequestService signing = mock(SignRequestService.class);
+        UserService users = mock(UserService.class);
+        SignRequestParamsService parameters = mock(SignRequestParamsService.class);
+        Document document = new Document();
+        document.setContentType("application/pdf");
+        when(signing.getToSignDocuments(10L)).thenReturn(List.of(document));
+        when(signing.getById(10L)).thenReturn(request);
+        when(users.getSignRequestParamsesFromJson("injected", "alice")).thenReturn(submitted);
+        doThrow(new org.springframework.security.access.AccessDeniedException("Denied"))
+                .when(signing).checkAnnotationPermission(request, submitted, "alice");
+        SignBookService books = mock(SignBookService.class, CALLS_REAL_METHODS);
+        ReflectionTestUtils.setField(books, "globalProperties", new GlobalProperties());
+        ReflectionTestUtils.setField(books, "signRequestService", signing);
+        ReflectionTestUtils.setField(books, "userService", users);
+        ReflectionTestUtils.setField(books, "signRequestParamsService", parameters);
+
+        assertThatThrownBy(() -> books.initSign(10L, "injected", null, null, "", signWith, null,
+                null, "alice", "alice", false))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+        verifyNoInteractions(parameters);
+        verify(signing, never()).sign(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), anyBoolean());
+    }
+
     @Test
     void enforcesAppearanceBeforeDirectServiceSigning() throws Exception {
         SignRequest request = requestWithForcedAppearance();

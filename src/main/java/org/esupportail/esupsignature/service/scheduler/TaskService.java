@@ -14,6 +14,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.scheduling.annotation.Async;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -26,6 +27,8 @@ import java.util.Map;
 
 @Service
 public class TaskService {
+
+    private static final int CLEAN_BATCH_SIZE = 100;
 
     private static final Logger logger = LoggerFactory.getLogger(TaskService.class);
 
@@ -131,40 +134,58 @@ public class TaskService {
         TaskActivity activity = activities.get(Task.clean);
         if (globalProperties.getDelayBeforeCleaning() > -1) {
             logger.info("start cleanning archives");
-            List<SignBook> signBooks = signBookRepository.findByArchiveStatus(ArchiveStatus.archived);
+            long lastProcessedId = 0;
+            List<SignBook> signBooks;
             int i = 0;
-            for (SignBook signBook : signBooks) {
+            do {
                 if (activity.isStopping()) {
                     return;
                 }
-                logger.info("clean signbook : " + signBook.getId());
-                signBookService.cleanFiles(signBook.getId(), userEppn);
-                i++;
-            }
+                signBooks = signBookRepository.findByArchiveStatusAndIdGreaterThanOrderByIdAsc(
+                        ArchiveStatus.archived, lastProcessedId, PageRequest.of(0, CLEAN_BATCH_SIZE));
+                for (SignBook signBook : signBooks) {
+                    if (activity.isStopping()) {
+                        return;
+                    }
+                    logger.info("clean signbook : " + signBook.getId());
+                    signBookService.cleanFiles(signBook.getId(), userEppn);
+                    lastProcessedId = signBook.getId();
+                    i++;
+                }
+            } while (signBooks.size() == CLEAN_BATCH_SIZE);
             logger.info(i + " achived item are cleaned");
         } else {
             logger.debug("cleaning documents was skipped because neg value");
         }
         if(globalProperties.getTrashKeepDelay() > -1) {
             logger.info("start cleanning trashes");
-            List<SignBook> signBooks = signBookRepository.findByDeletedIsTrue();
+            long lastProcessedId = 0;
+            List<SignBook> signBooks;
             int i = 0;
-            for (SignBook signBook : signBooks) {
+            do {
                 if (activity.isStopping()) {
                     return;
                 }
-                Date date = signBook.getCreateDate();
-                if (signBook.getDeleteDate() != null) {
-                    date = signBook.getDeleteDate();
+                signBooks = signBookRepository.findByDeletedIsTrueAndIdGreaterThanOrderByIdAsc(
+                        lastProcessedId, PageRequest.of(0, CLEAN_BATCH_SIZE));
+                for (SignBook signBook : signBooks) {
+                    if (activity.isStopping()) {
+                        return;
+                    }
+                    Date date = signBook.getCreateDate();
+                    if (signBook.getDeleteDate() != null) {
+                        date = signBook.getDeleteDate();
+                    }
+                    LocalDateTime deleteDate = LocalDateTime.ofInstant(date.toInstant(), ZoneId.systemDefault());
+                    LocalDateTime nowDate = LocalDateTime.ofInstant(new Date().toInstant(), ZoneId.systemDefault());
+                    long nbDays = ChronoUnit.DAYS.between(deleteDate, nowDate);
+                    if (Math.abs(nbDays) >= globalProperties.getTrashKeepDelay()) {
+                        signBookService.deleteDefinitive(signBook.getId(), userEppn);
+                        i++;
+                    }
+                    lastProcessedId = signBook.getId();
                 }
-                LocalDateTime deleteDate = LocalDateTime.ofInstant(date.toInstant(), ZoneId.systemDefault());
-                LocalDateTime nowDate = LocalDateTime.ofInstant(new Date().toInstant(), ZoneId.systemDefault());
-                long nbDays = ChronoUnit.DAYS.between(deleteDate, nowDate);
-                if (Math.abs(nbDays) >= globalProperties.getTrashKeepDelay()) {
-                    signBookService.deleteDefinitive(signBook.getId(), userEppn);
-                    i++;
-                }
-            }
+            } while (signBooks.size() == CLEAN_BATCH_SIZE);
             logger.info(i + " deleted item are cleaned");
         } else {
             logger.debug("cleaning trashes was skipped because neg value");

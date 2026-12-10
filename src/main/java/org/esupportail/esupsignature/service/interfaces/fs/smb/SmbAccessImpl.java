@@ -71,21 +71,18 @@ public class SmbAccessImpl extends FsAccessService {
 	@Override
 	protected void open() {
 		if(!this.isOpened()) {
-			if (this.jcifsConfigProperties != null && !this.jcifsConfigProperties.isEmpty()) {
-				try {
-					cifsContext = new BaseContext(new PropertyConfiguration(jcifsConfigProperties));
-				} catch (CIFSException e) {
-					logger.error(e.getMessage(), e);
-				}
-			}
-
-			try {
+            boolean opened = false;
+            try {
+                // Each service owns its context; the credentials wrapper delegates close to it.
+                Properties properties = new Properties();
+                if (jcifsConfigProperties != null) {
+                    properties = jcifsConfigProperties;
+                }
+                cifsContext = new BaseContext(new PropertyConfiguration(properties));
                 NtlmPasswordAuthenticator userAuthenticator = new NtlmPasswordAuthenticator(domain, login, password);
-				cifsContext = cifsContext.withCredentials(userAuthenticator);
-				SmbFile smbFile = new SmbFile(uri, cifsContext);
-				if (smbFile.exists()) {
-					root = smbFile;
-				}
+                cifsContext = cifsContext.withCredentials(userAuthenticator);
+                root = new SmbFile(uri, cifsContext);
+                opened = root.exists();
 			} catch (MalformedURLException me) {
 				logger.error(me.getMessage(), me);
 			} catch (SmbAuthException e) {
@@ -96,9 +93,13 @@ public class SmbAccessImpl extends FsAccessService {
 				} else {
 					logger.error("connect"+" : "+e);
 				}
-			} catch (SmbException se) {
-				logger.error("connect"+" : "+se);
-			}
+            } catch (CIFSException se) {
+                logger.error("connect" + " : " + se);
+            } finally {
+                if (!opened) {
+                    close();
+                }
+            }
         }
 	}
 
@@ -121,8 +122,22 @@ public class SmbAccessImpl extends FsAccessService {
 
 	@Override
 	public void close() {
-		logger.debug("Close : Nothing to do with jcifs!");
-		this.root = null;
+        try {
+            if (root != null) {
+                root.close();
+            }
+        } finally {
+            root = null;
+            try {
+                if (cifsContext != null) {
+                    cifsContext.close();
+                }
+            } catch (CIFSException e) {
+                logger.error(e.getMessage(), e);
+            } finally {
+                cifsContext = null;
+            }
+        }
 	}
 
 	/**
