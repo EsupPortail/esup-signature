@@ -29,7 +29,6 @@ import org.springframework.stereotype.Service;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.*;
-import java.util.concurrent.TimeoutException;
 
 @Service
 public class DssClientSignatureService {
@@ -161,8 +160,12 @@ public class DssClientSignatureService {
             }
         } catch (Exception e) {
 			cancelSessionQuietly(deviceId, sessionId);
-            handleSignatureError(pendingIds, massSignReportId, authUserEppn, e);
-            throw e instanceof EsupSignatureRuntimeException runtimeException ? runtimeException : new EsupSignatureRuntimeException("Erreur de signature Esup-DSS-Client", e);
+            Exception resolvedError = errorMessageResolver.resolveServerError(e);
+            handleSignatureError(pendingIds, massSignReportId, authUserEppn, resolvedError);
+            if (resolvedError instanceof EsupSignatureRuntimeException runtimeException) {
+                throw runtimeException;
+            }
+            throw new EsupSignatureRuntimeException("Erreur de signature Esup-DSS-Client", resolvedError);
         }
     }
 
@@ -233,8 +236,7 @@ public class DssClientSignatureService {
             logger.warn("DSS client signature stopped for signRequests {} [{}] at index {}: {}",
                     ids, dssClientException.getErrorCode(), dssClientException.getFailedIndex(),
                     dssClientException.getMessage());
-        } else if (e.getCause() instanceof TimeoutException) {
-            logger.warn("DSS client signature timed out for signRequests {}: {}", ids, e.getMessage());
+
         } else {
             logger.error("DSS client signature error for signRequests {}: {}", ids, e.getMessage(), e);
         }

@@ -1,3 +1,4 @@
+import {trackSectionNavigation} from "../SectionNavigation.js?version=@resource.version@";
 import {attachDirtyIndicator} from "../DirtyIndicator.js?version=@resource.version@";
 import {syncSignLevelControls} from "../SignLevelUi.js?version=@resource.version@";
 
@@ -195,6 +196,7 @@ export class WorkflowUi {
     }
 
     initSectionNavigation() {
+        trackSectionNavigation('es-id-workflow-update-content', 'es-id-workflow-update-navigation-card', 'data-workflow-section');
         const navigation = document.getElementById('es-id-workflow-step-content') || document.getElementById('es-id-workflow-update-content');
         if (!navigation) {
             return;

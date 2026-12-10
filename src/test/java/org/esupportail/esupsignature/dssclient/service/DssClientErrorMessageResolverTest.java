@@ -1,0 +1,51 @@
+package org.esupportail.esupsignature.dssclient.service;
+
+import eu.europa.esig.dss.alert.exception.AlertException;
+import org.esupportail.esupsignature.dssclient.exception.DssClientSignatureException;
+import org.junit.jupiter.api.Test;
+import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.context.support.ResourceBundleMessageSource;
+
+import java.util.Locale;
+import java.util.concurrent.TimeoutException;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class DssClientErrorMessageResolverTest {
+
+    @Test
+    void serverAlertsProvideTranslatedTitleAndOriginalDetail() {
+        ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
+        messageSource.setBasename("i18n/messages");
+        DssClientErrorMessageResolver resolver = new DssClientErrorMessageResolver(messageSource);
+        Locale previousLocale = LocaleContextHolder.getLocale();
+        LocaleContextHolder.setLocale(Locale.FRENCH);
+        try {
+            assertAlert(resolver, "Expired certificate found. [The signing certificate has expired]",
+                    "certificate.expired", "Votre certificat de signature est expiré. Sélectionnez un certificat valide.");
+            assertAlert(resolver, "Revoked/Suspended certificate(s) detected.",
+                    "certificate.revoked", "Votre certificat de signature est révoqué ou suspendu. Sélectionnez un autre certificat.");
+            assertAlert(resolver, "Not yet valid certificate found.",
+                    "certificate.not-yet-valid", "Votre certificat de signature n’est pas encore valide.");
+            assertAlert(resolver, "Revocation data is missing for one or more certificate(s).",
+                    "signature.alert", "Le certificat ou les conditions de signature ne permettent pas de signer ce document. Consultez les détails techniques.");
+            Exception timeout = resolver.resolveServerError(new RuntimeException(new TimeoutException()));
+            assertThat(timeout).isInstanceOf(DssClientSignatureException.class);
+            assertThat(((DssClientSignatureException) timeout).getErrorCode()).isEqualTo("timeout");
+            Exception unexpected = new IllegalStateException("unexpected");
+            assertThat(resolver.resolveServerError(unexpected)).isSameAs(unexpected);
+            assertThat(resolver.resolveServerError(timeout)).isSameAs(timeout);
+        } finally {
+            LocaleContextHolder.setLocale(previousLocale);
+        }
+    }
+
+    private void assertAlert(DssClientErrorMessageResolver resolver, String detail, String code, String title) {
+        Exception result = resolver.resolveServerError(new RuntimeException(new AlertException(detail)));
+        assertThat(result).isInstanceOf(DssClientSignatureException.class);
+        DssClientSignatureException exception = (DssClientSignatureException) result;
+        assertThat(exception.getErrorCode()).isEqualTo(code);
+        assertThat(exception.getMessage()).isEqualTo(title);
+        assertThat(exception.getTechnicalDetail()).isEqualTo(detail);
+    }
+}

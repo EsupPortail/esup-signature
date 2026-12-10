@@ -166,6 +166,25 @@ class SigningControllersBrowserIT {
     }
 
     @Test
+    void certificateErrorDisplaysClearTitleAndTechnicalDetail() {
+        page.route("**/nexu-sign/error**", route -> route.fulfill(new Route.FulfillOptions().setStatus(204)));
+        page.evaluate("""
+                async () => {
+                    Nexu.rootUrl = location.origin;
+                    Nexu.ids = [42];
+                    await Nexu.error({responseJSON: {
+                        errorCode: 'certificate.expired',
+                        userMessage: 'Votre certificat de signature est expiré. Sélectionnez un certificat valide.',
+                        technicalDetail: 'Expired certificate found. [The signing certificate has expired]'
+                    }});
+                }
+                """);
+        assertThat(page.locator("#es-id-error-text")).hasText("Votre certificat de signature est expiré. Sélectionnez un certificat valide.");
+        assertThat(page.locator("#es-id-errorcontent")).hasText("Expired certificate found. [The signing certificate has expired]");
+        assertThat(page.locator("#es-id-error")).isVisible();
+    }
+
+    @Test
     void nexuPassesTheDigestToTheClientAndPostsTheSignatureUnchanged() {
         List<String> requests = new ArrayList<>();
         page.route("**/nexu-sign/get-data-to-sign?**", route -> {

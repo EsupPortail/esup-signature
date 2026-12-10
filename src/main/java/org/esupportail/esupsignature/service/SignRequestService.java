@@ -2522,7 +2522,8 @@ public class SignRequestService {
 		}
 		SignRequest signRequest = this.getById(id);
 		if (signRequest == null || !SignRequestStatus.pending.equals(signRequest.getStatus())
-				|| !canReplayNotif(signRequest, userEppn)) {
+				|| !canReplayNotif(signRequest, userEppn)
+				|| isSelfReplayBlocked(signBook, userEppn)) {
 			return false;
 		}
 		List<Recipient> recipients = getReplayRecipients(signBook).stream()
@@ -2567,6 +2568,7 @@ public class SignRequestService {
 		return SignRequestStatus.pending.equals(signBook.getStatus())
 				&& SignRequestStatus.pending.name().equals(status)
 				&& canReplayNotif(signBook, creatorEppn, userEppn, user)
+				&& !isSelfReplayBlocked(signBook, userEppn)
 				&& !getReplayRecipients(signBook).isEmpty();
 	}
 
@@ -2601,7 +2603,8 @@ public class SignRequestService {
 		return signRequest != null && SignRequestStatus.pending.equals(signRequest.getStatus())
 				&& signRequest.getParentSignBook() != null && signBookId.equals(signRequest.getParentSignBook().getId())
 				&& SignRequestStatus.pending.equals(signRequest.getParentSignBook().getStatus())
-				&& canReplayNotif(signRequest, userEppn);
+				&& canReplayNotif(signRequest, userEppn)
+				&& !isSelfReplayBlocked(signRequest.getParentSignBook(), userEppn);
 	}
 
 	/** Vérifie les droits de relance, indépendamment du délai et de l'état de la demande. */
@@ -2623,6 +2626,22 @@ public class SignRequestService {
 				|| workflow.getCreateBy() != null && userEppn.equals(workflow.getCreateBy().getEppn())
 				|| BooleanUtils.isTrue(workflow.getAuthorizeReplayByCreator()));
 		return userEppn.equals("system") || creatorCanReplay || managerCanReplay;
+	}
+
+	public boolean isReplayParticipant(SignBook signBook, String userEppn) {
+		if (userEppn != null && signBook.getLiveWorkflow() != null
+				&& signBook.getLiveWorkflow().getCurrentStep() != null) {
+			return signBook.getLiveWorkflow().getCurrentStep().getRecipients().stream()
+					.anyMatch(recipient -> recipient.getUser() != null
+							&& userEppn.equals(recipient.getUser().getEppn()));
+		}
+		return false;
+	}
+
+	public boolean isSelfReplayBlocked(SignBook signBook, String userEppn) {
+		return isReplayParticipant(signBook, userEppn)
+				&& signBook.getLiveWorkflow().getCurrentStep().getRecipients().stream()
+				.filter(recipient -> recipient.getUser() != null).count() == 1;
 	}
 
 	private List<Recipient> getNotifiableRecipients(SignBook signBook) {

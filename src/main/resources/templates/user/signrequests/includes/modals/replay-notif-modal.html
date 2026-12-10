@@ -13,7 +13,9 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" th:title="#{common.action.close}" th:aria-label="#{common.action.close}"></button>
             </div>
             <div id="es-replay-notif-body" class="modal-body d-flex flex-column gap-3">
-                <th:block th:if="${activeStep}">
+                <p id="es-replay-notif-self-blocked" class="alert alert-warning" th:if="${activeStep && showSignRequest.selfReplayBlocked}" th:text="#{requestModal.reminder.selfBlocked}"></p>
+                <p id="es-replay-notif-participant-warning" class="alert alert-warning" th:if="${activeStep && showSignRequest.replayParticipant && !showSignRequest.selfReplayBlocked}" th:text="#{requestModal.reminder.participantWarning}"></p>
+                <th:block th:if="${activeStep && !showSignRequest.selfReplayBlocked}">
                     <th:block th:with="externalRecipients=${showSignRequest.steps[signRequestFull.currentStepNumber - 1].recipients.?[signed != true && user != null && user.email != null && user.userType?.name() == 'external']}">
                         <form id="es-replay-notif-internal" th:if="${showSignRequest.canReplayNotif && hasInternal}" method="post"
                               th:action="'/user/signrequests/replay-notif/' + ${signRequestLight.id}">
@@ -54,7 +56,7 @@
             </div>
             <div id="es-replay-notif-footer" class="modal-footer gap-2">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" th:text="#{common.action.close}"></button>
-                <button th:if="${showSignRequest.canReplayNotif && hasInternal && showSignRequest.internalReplayAvailable}"
+                <button th:if="${showSignRequest.canReplayNotif && !showSignRequest.selfReplayBlocked && hasInternal && showSignRequest.internalReplayAvailable}"
                         id="es-replay-notif-confirm" type="submit" form="es-replay-notif-internal"
                         class="btn btn-primary" th:text="#{signButtons.notify}"></button>
             </div>

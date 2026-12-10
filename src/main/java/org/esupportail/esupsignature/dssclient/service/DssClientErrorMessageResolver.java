@@ -1,6 +1,7 @@
 package org.esupportail.esupsignature.dssclient.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import eu.europa.esig.dss.alert.exception.AlertException;
 import org.esupportail.esupsignature.dssclient.exception.DssClientSignatureException;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -11,6 +12,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
+import java.util.concurrent.TimeoutException;
 
 @Service
 public class DssClientErrorMessageResolver {
@@ -62,6 +64,36 @@ public class DssClientErrorMessageResolver {
         String technicalDetail = "Expected message type " + expectedType + ", received " +
                 (StringUtils.hasText(type) ? type : "<empty>");
         return exception("unexpected.response", technicalDetail, failedIndex, failedDocumentName);
+    }
+
+    public Exception resolveServerError(Exception error) {
+        if (error instanceof DssClientSignatureException) {
+            return error;
+        }
+        Throwable cause = error;
+        while (cause != null) {
+            if (cause instanceof AlertException) {
+                String detail = cause.getMessage();
+                String normalized = "";
+                if (detail != null) {
+                    normalized = detail.toLowerCase(Locale.ROOT);
+                }
+                String code = "signature.alert";
+                if (normalized.contains("expired certificate found")) {
+                    code = "certificate.expired";
+                } else if (normalized.contains("revoked/suspended certificate(s) detected")) {
+                    code = "certificate.revoked";
+                } else if (normalized.contains("not yet valid certificate found")) {
+                    code = "certificate.not-yet-valid";
+                }
+                return exception(code, detail, null, null);
+            }
+            if (cause instanceof TimeoutException) {
+                return exception("timeout", cause.getMessage(), null, null);
+            }
+            cause = cause.getCause();
+        }
+        return error;
     }
 
     private Integer readFailedIndex(JsonNode message) {

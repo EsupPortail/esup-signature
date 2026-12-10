@@ -1797,3 +1797,9 @@ file-pond.es-esup-filepond::part(entry-button) {
 #es-rgaa-admin-table th {
     overflow-wrap: anywhere;
 }
+
+/* Keep focus from leaving a second section highlighted after navigation. */
+#es-id-workflow-update-navigation-card .list-group-item-action:focus,
+#es-id-form-update-navigation-card .list-group-item-action:focus {
+    background-color: var(--bs-list-group-bg);
+}

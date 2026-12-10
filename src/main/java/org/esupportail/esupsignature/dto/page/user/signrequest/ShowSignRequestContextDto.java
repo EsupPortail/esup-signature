@@ -121,6 +121,8 @@ public class ShowSignRequestContextDto {
     private boolean viewedByCurrentUser;
     private boolean canReplayNotif;
     private boolean internalReplayAvailable;
+    private boolean replayParticipant;
+    private boolean selfReplayBlocked;
     private boolean tempUsers;
     private boolean currentUserAsSigned;
     private boolean viewRight;
@@ -294,6 +296,10 @@ public class ShowSignRequestContextDto {
     public void setViewedByCurrentUser(boolean viewedByCurrentUser) { this.viewedByCurrentUser = viewedByCurrentUser; }
     public boolean isCanReplayNotif() { return canReplayNotif; }
     public void setCanReplayNotif(boolean canReplayNotif) { this.canReplayNotif = canReplayNotif; }
+    public boolean isReplayParticipant() { return replayParticipant; }
+    public void setReplayParticipant(boolean replayParticipant) { this.replayParticipant = replayParticipant; }
+    public boolean isSelfReplayBlocked() { return selfReplayBlocked; }
+    public void setSelfReplayBlocked(boolean selfReplayBlocked) { this.selfReplayBlocked = selfReplayBlocked; }
     public boolean isInternalReplayAvailable() { return internalReplayAvailable; }
     public void setInternalReplayAvailable(boolean internalReplayAvailable) { this.internalReplayAvailable = internalReplayAvailable; }
     public boolean isTempUsers() { return tempUsers; }
