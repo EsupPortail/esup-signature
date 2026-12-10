@@ -590,7 +590,7 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
     @Query("""
         select count(sb) from SignBook sb
         where sb.status = 'pending'
-          and size(sb.signRequests) > 0
+          and sb.signRequests is not empty
           and (sb.deleted is null or sb.deleted != true)
           and :user not member of sb.hidedBy
           and exists (
@@ -674,7 +674,7 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
     @Query("select distinct sb from SignBook sb join sb.liveWorkflow.currentStep.recipients r where size(sb.signRequests) = 0 and (r.user = :user or sb.createBy = :user)" + CREATION_DATE_FILTER + LIST_DATE_FILTERS + TAG_FILTER)
     Page<SignBook> findEmpty(User user, Date startDateFilter, Date endDateFilter, SignBookDateFilters dateFilters, Pageable pageable, boolean filterTags, List<Long> tagWorkflowIds, List<Long> requestTagIds, int tagBranchCount);
 
-    @Query("select count(distinct sb) from SignBook sb join sb.liveWorkflow.currentStep.recipients r where size(sb.signRequests) = 0 and (r.user = :user or sb.createBy = :user)")
+    @Query("select count(distinct sb) from SignBook sb join sb.liveWorkflow.currentStep.recipients r where sb.signRequests is empty and (r.user = :user or sb.createBy = :user)")
     Long countEmpty(User user);
 
     @Query("""
@@ -816,12 +816,13 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
     @Query("select count(sb) from SignBook sb join sb.viewers u where u.eppn = :userEppn and sb.status = 'pending'")
     Long countByViewersContaining(String userEppn);
 
+    // Keep the document probe correlated and bounded; a plain exists can regress with generic PostgreSQL plans.
     @Query("""
             select distinct sb.workflowName from SignBook sb
             left join sb.team team
             where (team = :user)
             and :user not member of sb.hidedBy
-            and size(sb.signRequests) > 0
+            and (select 1 from sb.signRequests request order by index(request) fetch first 1 row only) is not null
             and sb.status <> 'deleted' and (sb.deleted is null or sb.deleted != true)
             """)
     List<String> findAllWorkflowNames(User user);
@@ -914,7 +915,7 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
             select count(sb) from SignBook sb
             where sb.createBy = :user
             and :user not member of sb.hidedBy
-            and size(sb.signRequests) > 0
+            and sb.signRequests is not empty
             and (sb.deleted = true or sb.status = 'deleted')
             """)
     Long countByCreateByEppnAndDeleted(User user);

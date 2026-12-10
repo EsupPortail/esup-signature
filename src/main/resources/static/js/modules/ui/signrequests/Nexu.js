@@ -2,6 +2,21 @@ import {setVisible} from "../../utils/DomGeometry.js?version=@resource.version@"
 import {commitNexuPreference} from './SignatureModeSelection.js?version=@resource.version@';
 
 export class Nexu {
+    static async getDssClientStatus() {
+        try {
+            const response = await fetch('/nexu-sign/dss-client-status', {
+                credentials: 'same-origin',
+                cache: 'no-store',
+                headers: {Accept: 'application/json'}
+            });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const status = await response.json();
+            return status;
+        } catch (error) {
+            console.warn(error);
+            return null;
+        }
+    }
 
     static serverUrl(rootUrl, path) {
         const url = new URL(rootUrl + path, window.location.href);

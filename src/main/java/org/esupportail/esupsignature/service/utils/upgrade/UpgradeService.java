@@ -63,10 +63,10 @@ public class UpgradeService {
 
     @Transactional
     public void launch() throws NoSuchMethodException, InvocationTargetException, IllegalAccessException {
-        logger.info("##### Esup-signature Upgrade #####");
+        logger.debug("##### Esup-signature Upgrade #####");
         for(String update : updates) {
             if(checkVersionUpToDate(update) < 0) {
-                logger.info("#### Starting update : " + update + " ####");
+                logger.debug("#### Starting update : " + update + " ####");
                 Method method = UpgradeService.class.getDeclaredMethod("update_" + update.replaceAll("\\.", "_"));
                 method.invoke(this);
                 List<AppliVersion> appliVersions = new ArrayList<>();
@@ -78,10 +78,10 @@ public class UpgradeService {
                     appliVersionRepository.save(appliVersion);
                 }
             } else {
-                logger.info("##### Esup-signature is higher than " + update + ", skip update #####");
+                logger.debug("##### Esup-signature is higher than " + update + ", skip update #####");
             }
         }
-        logger.info("##### Esup-signature is up-to-date #####");
+        logger.debug("##### Esup-signature is up-to-date #####");
         checkVersion();
     }
 
@@ -100,11 +100,11 @@ public class UpgradeService {
                         .retrieve()
                         .body(String.class);
                 if (version != null) {
-                    logger.info("##### Esup-signature last version : " + version.trim() + " #####");
+                    logger.debug("##### Esup-signature last version : " + version.trim() + " #####");
                     if (compareVersions(version.trim(), currentVersion) >= 0) {
-                        logger.info("##### Esup-signature version is up-to-date #####");
+                        logger.debug("##### Esup-signature version is up-to-date #####");
                     } else {
-                        logger.info("##### Esup-signature version is not up-to-date #####");
+                        logger.debug("##### Esup-signature version is not up-to-date #####");
                         globalProperties.newVersion = version;
                     }
                 }
@@ -152,7 +152,7 @@ public class UpgradeService {
 //    @SuppressWarnings("unused")
 //    public void update_1_23_16() {
 //        List<Document> documents = documentService.getAll().stream().filter(document -> document.getNbPages() == null).collect(Collectors.toList());
-//        logger.info("#### Starting update documents nbPages for " + documents.size() + " documents ####");
+//        logger.debug("#### Starting update documents nbPages for " + documents.size() + " documents ####");
 //        for(Document document : documents) {
 //            if(document.getContentType() != null && document.isPdf() && document.getNbPages() == null) {
 //                try {
@@ -162,12 +162,12 @@ public class UpgradeService {
 //                }
 //            }
 //        }
-//        logger.info("#### Update update documents nbPages completed ####");
+//        logger.debug("#### Update update documents nbPages completed ####");
 //    }
 
     @SuppressWarnings("unused")
     public void update_1_23() {
-        logger.info("#### Starting update end dates of refused signBooks ####");
+        logger.debug("#### Starting update end dates of refused signBooks ####");
         List<SignBook> signBooks = signBookRepository.findAll(Pageable.unpaged()).getContent();
         for(SignBook signBook : signBooks.stream().filter(signBook -> signBook.getEndDate() == null && signBook.getStatus().equals(SignRequestStatus.refused)).toList()) {
             List<Action> actions = signBook.getSignRequests().stream().map(SignRequest::getRecipientHasSigned).map(Map::values).flatMap(Collection::stream).filter(action -> action.getDate() != null).sorted(Comparator.comparing(Action::getDate).reversed()).collect(Collectors.toList());
@@ -175,12 +175,12 @@ public class UpgradeService {
                 signBook.setEndDate(actions.get(0).getDate());
             }
         }
-        logger.info("#### Update end dates of refused signBooks completed ####");
+        logger.debug("#### Update end dates of refused signBooks completed ####");
     }
 
     @SuppressWarnings("unused")
     public void update_1_22() {
-        logger.info("#### Starting update end dates of signBooks ####");
+        logger.debug("#### Starting update end dates of signBooks ####");
         List<SignBook> signBooks = signBookRepository.findAll(Pageable.unpaged()).getContent();
         for(SignBook signBook : signBooks.stream().filter(signBook -> signBook.getEndDate() == null).toList()) {
             if((signBook.getStatus().equals(SignRequestStatus.completed) || signBook.getStatus().equals(SignRequestStatus.exported) || signBook.getStatus().equals(SignRequestStatus.refused) || signBook.getStatus().equals(SignRequestStatus.signed)
@@ -191,8 +191,8 @@ public class UpgradeService {
                 }
             }
         }
-        logger.info("#### Update end dates of signBooks completed ####");
-        logger.info("#### Starting update manager of workflows ####");
+        logger.debug("#### Update end dates of signBooks completed ####");
+        logger.debug("#### Starting update manager of workflows ####");
         List<Form> forms = formService.getAllForms(null, null);
         for(Form form : forms) {
             for(String manager : form.getManagers()) {
@@ -201,13 +201,13 @@ public class UpgradeService {
                 }
             }
         }
-        logger.info("#### Update manager of workflows completed ####");
+        logger.debug("#### Update manager of workflows completed ####");
     }
 
 
     @SuppressWarnings("unused")
     public void update_1_19() {
-        logger.info("#### Starting update subjets and workflowNames ####");
+        logger.debug("#### Starting update subjets and workflowNames ####");
         List<SignBook> signBooks = signBookRepository.findBySubject(null);
         if(!signBooks.isEmpty()) {
             for(SignBook signBook : signBooks) {
@@ -286,31 +286,31 @@ public class UpgradeService {
                     }
                 }
             }
-            logger.info("#### Update subjets and workflowNames completed ####");
+            logger.debug("#### Update subjets and workflowNames completed ####");
         } else {
-            logger.info("#### Update subjets and workflowNames skipped ####");
+            logger.debug("#### Update subjets and workflowNames skipped ####");
         }
     }
 
     @SuppressWarnings("unused")
     public void update_1_29_10() {
-        logger.info("#### Starting update deleted flag ####");
+        logger.debug("#### Starting update deleted flag ####");
         entityManager.createNativeQuery("update sign_request set deleted = true where status = 'deleted'").executeUpdate();
         entityManager.createNativeQuery("update sign_book set deleted = true where status = 'deleted'").executeUpdate();
-        logger.info("#### Update deleted flag completed ####");
+        logger.debug("#### Update deleted flag completed ####");
     }
 
     @SuppressWarnings("unused")
     public void update_1_30_5() {
-        logger.info("#### Starting update signRequestParams ####");
+        logger.debug("#### Starting update signRequestParams ####");
         entityManager.createNativeQuery("alter table sign_request_params alter column x_pos drop not null").executeUpdate();
         entityManager.createNativeQuery("alter table sign_request_params alter column y_pos drop not null").executeUpdate();
-        logger.info("#### Update signRequestParams completed ####");
+        logger.debug("#### Update signRequestParams completed ####");
     }
 
     @SuppressWarnings("unused")
     public void update_1_33_7() {
-        logger.info("#### Starting update workflow ####");
+        logger.debug("#### Starting update workflow ####");
         entityManager.createNativeQuery(
                 "DO $$ BEGIN " +
                         "IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'workflow' AND column_name = 'autorize_clone') THEN " +
@@ -344,12 +344,12 @@ public class UpgradeService {
                         "END IF; " +
                         "END $$;"
         ).executeUpdate();
-        logger.info("#### Update workflow completed ####");
+        logger.debug("#### Update workflow completed ####");
     }
 
     @SuppressWarnings("unused")
     public void update_1_34_0() {
-        logger.info("#### Starting update archive status ####");
+        logger.debug("#### Starting update archive status ####");
 
         List<SignBook> signBooks = signBookRepository.findByStatus(SignRequestStatus.archived);
         signBooks.addAll(signBookRepository.findByStatus(SignRequestStatus.cleaned));
@@ -376,12 +376,12 @@ public class UpgradeService {
                 signBook.setStatus(SignRequestStatus.completed);
             }
         }
-        logger.info("#### Update archive status completed ####");
+        logger.debug("#### Update archive status completed ####");
     }
 
     @SuppressWarnings("unused")
     public void update_1_34_4() {
-        logger.info("#### Starting update sign types ####");
+        logger.debug("#### Starting update sign types ####");
         entityManager.createNativeQuery("""
         
             DO $$
@@ -475,58 +475,58 @@ public class UpgradeService {
                        ((ARRAY ['hiddenVisa'::character varying, 'visa'::character varying, 'signature'::character varying])::text[]));
         """
         ).executeUpdate();
-        logger.info("#### Update sign types done ####");
+        logger.debug("#### Update sign types done ####");
     }
 
     @SuppressWarnings("unused")
     public void update_1_36_1() {
-        logger.info("#### Starting update signRequestParams ####");
+        logger.debug("#### Starting update signRequestParams ####");
         entityManager.createNativeQuery("ALTER TABLE user_ui_params DROP CONSTRAINT IF EXISTS user_ui_params_ui_params_key_check;").executeUpdate();
-        logger.info("#### Update signRequestParams completed ####");
+        logger.debug("#### Update signRequestParams completed ####");
     }
 
     @SuppressWarnings("unused")
     public void update_1_36_7() {
-        logger.info("#### Starting update signRequestParams positions ####");
+        logger.debug("#### Starting update signRequestParams positions ####");
         entityManager.createNativeQuery("UPDATE sign_request_params SET x_pos = x_pos * 0.75, y_pos = y_pos * 0.75, sign_width = sign_width * 0.75, sign_height = sign_height * 0.75;").executeUpdate();
         entityManager.createNativeQuery("UPDATE comment SET posx = posx * 0.75, posy = posy * 0.75, sign_width = sign_width * 0.75, sign_height = sign_height * 0.75;").executeUpdate();
         entityManager.createNativeQuery("UPDATE comment SET refuse = true WHERE postit_color = '#FF7EB9';").executeUpdate();
-        logger.info("#### Update signRequestParams positions completed ####");
+        logger.debug("#### Update signRequestParams positions completed ####");
     }
 
     @SuppressWarnings("unused")
     public void update_1_36_25() {
-        logger.info("#### Starting drop form_sign_request_params table ####");
+        logger.debug("#### Starting drop form_sign_request_params table ####");
         entityManager.createNativeQuery(
                 "DROP TABLE IF EXISTS form_sign_request_params;"
         ).executeUpdate();
-        logger.info("#### Drop form_sign_request_params table completed ####");
+        logger.debug("#### Drop form_sign_request_params table completed ####");
     }
 
     @SuppressWarnings("unused")
     public void update_1_36_26() {
-        logger.info("#### Starting drop form_sign_request_params table ####");
+        logger.debug("#### Starting drop form_sign_request_params table ####");
         entityManager.createNativeQuery(
                 "alter table log alter column subject type text using subject::text;"
         ).executeUpdate();
-        logger.info("#### Drop form_sign_request_params table completed ####");
+        logger.debug("#### Drop form_sign_request_params table completed ####");
     }
 
     @SuppressWarnings("unused")
     public void update_1_37_3() {
-        logger.info("#### Starting legacy form_sign_request_params cleanup ####");
+        logger.debug("#### Starting legacy form_sign_request_params cleanup ####");
         entityManager.createNativeQuery(
                 "DROP TABLE IF EXISTS form_sign_request_params;"
         ).executeUpdate();
         entityManager.createNativeQuery(
                 "alter table field drop constraint if exists field_type_check;"
         ).executeUpdate();
-        logger.info("#### Legacy form_sign_request_params cleanup completed ####");
+        logger.debug("#### Legacy form_sign_request_params cleanup completed ####");
     }
 
     @SuppressWarnings("unused")
     public void update_2_0_0() throws IOException {
-        logger.info("#### Starting audit trail checksum migration ####");
+        logger.debug("#### Starting audit trail checksum migration ####");
         List<Long> signRequestIds = signRequestRepository.findCompletedIdsWithoutAuditTrailCheckSum();
         int fixed = 0;
         int count = 0;
@@ -557,7 +557,7 @@ public class UpgradeService {
             }
         }
         entityManager.flush();
-        logger.info("#### Audit trail checksum migration completed : {} / {} updated ####", fixed, signRequestIds.size());
+        logger.debug("#### Audit trail checksum migration completed : {} / {} updated ####", fixed, signRequestIds.size());
     }
 
 }

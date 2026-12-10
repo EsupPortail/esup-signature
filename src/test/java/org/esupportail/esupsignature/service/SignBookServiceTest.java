@@ -259,6 +259,51 @@ class SignBookServiceTest {
     }
 
     @Test
+    void massSignLogsSpecificReasonBeforeGenericFailure() throws Exception {
+        SignBookService service = mock(SignBookService.class, CALLS_REAL_METHODS);
+        SignRequestService signRequestService = mock(SignRequestService.class);
+        ReportService reportService = mock(ReportService.class);
+        MessageSource messageSource = mock(MessageSource.class);
+        ReflectionTestUtils.setField(service, "signRequestService", signRequestService);
+        ReflectionTestUtils.setField(service, "reportService", reportService);
+        ReflectionTestUtils.setField(service, "messageSource", messageSource);
+        ReflectionTestUtils.setField(service, "objectMapper", new JsonMapper());
+        SignRequest signRequest = mock(SignRequest.class, RETURNS_DEEP_STUBS);
+        when(signRequest.getStatus()).thenReturn(SignRequestStatus.pending);
+        when(signRequest.getParentSignBook().getId()).thenReturn(7L);
+        when(signRequest.getParentSignBook().getSignRequests()).thenReturn(List.of(signRequest));
+        when(signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getRecipients()).thenReturn(List.of());
+        when(signRequestService.getById(1L)).thenReturn(signRequest);
+        doReturn(true).when(service).checkUserViewRights("signer", "signer", 7L);
+        Report report = new Report();
+        report.setId(3L);
+        when(reportService.createReport("signer")).thenReturn(report);
+        when(messageSource.getMessage("report.reportstatus.userNotInCurrentStep", null, java.util.Locale.FRENCH))
+                .thenReturn("User not in current step");
+        when(messageSource.getMessage("report.reportstatus.error", null, java.util.Locale.FRENCH))
+                .thenReturn("Unknown error");
+        ch.qos.logback.classic.Logger logger = (ch.qos.logback.classic.Logger)
+                org.slf4j.LoggerFactory.getLogger(SignBookService.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> listAppender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        listAppender.start();
+        logger.addAppender(listAppender);
+        try {
+            assertThat(service.initMassSign("signer", "signer", "[\"1\"]", new MockHttpSession(),
+                    "secret-password", "nexuCert", null)).isEqualTo("Unknown error");
+            assertThat(listAppender.list).anySatisfy(event -> {
+                assertThat(event.getLevel()).isEqualTo(ch.qos.logback.classic.Level.WARN);
+                assertThat(event.getFormattedMessage()).contains("reportId=3", "signWith=nexuCert",
+                        "stepStatuses=[not_completed]", "reason=User not in current step")
+                        .doesNotContain("secret-password");
+            });
+        } finally {
+            logger.detachAppender(listAppender);
+            listAppender.stop();
+        }
+    }
+
+    @Test
     void appliesColumnFiltersBeforePaginatingFollowedSignBooks() {
         User user = new User();
         User creator = new User();

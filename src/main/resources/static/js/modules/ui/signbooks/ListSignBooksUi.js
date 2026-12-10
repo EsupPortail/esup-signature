@@ -476,15 +476,23 @@ export class ListSignBooksUi {
         this.certTypeInputs.find(input => input.checked || !input.matches(':disabled'))?.focus();
     }
 
-    createNexuClient() {
-        return new Nexu(null, null, null, null, null, null, null, available => {
-            this.certTypeInputs.filter(input => input.value === 'nexuCert').forEach(input => {
-                input.dataset.modeAvailable = String(available);
-                input.disabled = !available;
-                const modeChoice = input.closest('.es-signature-mode-choice');
-                modeChoice?.querySelectorAll('.es-signature-mode-level').forEach(level => level.hidden = !available);
-                modeChoice?.querySelectorAll('.es-signature-mode-unavailable').forEach(label => label.hidden = available);
-            });
+    async createNexuClient() {
+        const status = await Nexu.getDssClientStatus();
+        if (status?.hasRegisteredDssClient === true) {
+            this.setNexuCertAvailability(status.hasConnectedDssClient === true);
+            return;
+        }
+        return new Nexu(null, null, null, null, null, null, null,
+            available => this.setNexuCertAvailability(available));
+    }
+
+    setNexuCertAvailability(available) {
+        this.certTypeInputs.filter(input => input.value === 'nexuCert').forEach(input => {
+            input.dataset.modeAvailable = String(available);
+            input.disabled = !available;
+            const modeChoice = input.closest('.es-signature-mode-choice');
+            modeChoice?.querySelectorAll('.es-signature-mode-level').forEach(level => level.hidden = !available);
+            modeChoice?.querySelectorAll('.es-signature-mode-unavailable').forEach(label => label.hidden = available);
         });
     }
 

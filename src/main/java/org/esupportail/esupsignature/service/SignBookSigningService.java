@@ -53,9 +53,15 @@ public class SignBookSigningService {
         try {
             error = signBookService.initMassSign(userEppn, authUserEppn, ids, httpSession, password, signWith, sealCertificat);
         } catch (EsupSignatureRestException e) {
+            logger.error("Mass signature cancelled: signWith={}", signWith, e);
             return messageSource.getMessage("signature.rest.cancelled", null, LocaleContextHolder.getLocale());
         }
         if (error != null) {
+            if ("initNexu".equals(error)) {
+                logger.info("Mass signature requires DSS client redirect: signWith={}", signWith);
+            } else {
+                logger.warn("Mass signature failed: signWith={}, reason={}", signWith, error);
+            }
             return error;
         }
         List<String> signRequestIds = objectMapper.readValue(ids, new TypeReference<>(){});

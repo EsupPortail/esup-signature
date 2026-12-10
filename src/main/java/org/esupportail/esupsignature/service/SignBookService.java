@@ -2922,6 +2922,8 @@ public class SignBookService {
             return "initNexu";
         }
         if(!stepStatuses.stream().allMatch(s -> s.equals(StepStatus.completed) || s.equals(StepStatus.last_end))) {
+            logger.warn("Mass signature incomplete: reportId={}, signWith={}, stepStatuses={}, reason={}",
+                    report.getId(), signWith, stepStatuses, error);
             error = messageSource.getMessage("report.reportstatus." + ReportStatus.error, null, Locale.FRENCH);
         }
         return error;
