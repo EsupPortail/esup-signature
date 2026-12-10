@@ -6,6 +6,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.microsoft.playwright.*;
 import com.microsoft.playwright.options.KeyboardModifier;
+import org.esupportail.esupsignature.dto.page.user.signbook.SignBookLightDto;
+import org.esupportail.esupsignature.dto.page.user.signrequest.ShowSignRequestDto;
 import org.esupportail.esupsignature.dto.page.user.wiz.WorkflowViewDto;
 import org.esupportail.esupsignature.entity.enums.SignLevel;
 import org.esupportail.esupsignature.entity.enums.SignType;
@@ -1032,13 +1034,24 @@ class SelectUserBrowserIT {
         org.mockito.Mockito.when(otpService.externalAuthOptions(7L)).thenReturn(List.of(
                 org.esupportail.esupsignature.entity.enums.ExternalAuth.sms));
         org.mockito.Mockito.when(otpService.selectedExternalAuths(7L, 17L, true)).thenReturn(List.of("sms"));
-        Map<String, Object> user = Map.of("id", 17L, "email", "external@example.org", "userType", UserType.external,
-                "hidedPhone", "+447400123456");
+        ShowSignRequestDto.StepUserDto stepUserDto = new ShowSignRequestDto.StepUserDto();
+        stepUserDto.setId(17L);
+        stepUserDto.setEmail("external@example.org");
+        stepUserDto.setUserType(UserType.external);
+        stepUserDto.setHidedPhone("+447400123456");
         org.esupportail.esupsignature.entity.enums.SignRequestStatus status =
                 org.esupportail.esupsignature.entity.enums.SignRequestStatus.pending;
+        SignBookLightDto signBookLightDto = new SignBookLightDto();
+        signBookLightDto.setId(7L);
+        signBookLightDto.setStatus(status);
+        ShowSignRequestDto.StepDto stepDto = new ShowSignRequestDto.StepDto();
+        stepDto.setRecipients(List.of(new ShowSignRequestDto.StepRecipientDto(2L, stepUserDto, false)));
+        ShowSignRequestDto showSignRequestDto = new ShowSignRequestDto();
+        showSignRequestDto.setCanReplayNotif(true);
+        showSignRequestDto.setSignBookLight(signBookLightDto);
+        showSignRequestDto.setSteps(List.of(stepDto));
         Context context = new Context(Locale.FRENCH, Map.of(
-                "showSignRequest", Map.of("canReplayNotif", true, "signBookLight", Map.of("id", 7L, "status", status),
-                    "steps", List.of(Map.of("recipients", List.of(Map.of("id", 2L, "signed", false, "user", user))))),
+                "showSignRequest", showSignRequestDto,
                 "signRequestLight", Map.of("id", 42L, "status", status),
                 "signRequestFull", Map.of("manager", true, "currentStepNumber", 1),
                 "_csrf", new org.springframework.security.web.csrf.DefaultCsrfToken("X-CSRF-TOKEN", "_csrf", "token"),
