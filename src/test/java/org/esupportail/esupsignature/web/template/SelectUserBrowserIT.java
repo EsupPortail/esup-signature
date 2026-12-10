@@ -6,6 +6,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.microsoft.playwright.*;
 import com.microsoft.playwright.options.KeyboardModifier;
+import org.esupportail.esupsignature.dto.page.user.signbook.SignBookLightDto;
+import org.esupportail.esupsignature.dto.page.user.signrequest.ShowSignRequestDto;
 import org.esupportail.esupsignature.dto.page.user.wiz.WorkflowViewDto;
 import org.esupportail.esupsignature.entity.enums.SignLevel;
 import org.esupportail.esupsignature.entity.enums.SignType;
@@ -352,6 +354,43 @@ class SelectUserBrowserIT {
     }
 
     @Test
+    void addingExternalRecipientsPreservesExistingCardsAndTheirInputs() {
+        page.evaluate("() => first.displayTempUsersSuccess([{email: 'first@example.org'}])");
+        String firstId = "#es-id-external-user-recipients-emails-1-0";
+        page.locator(firstId + "-name").fill("Dupont");
+        page.locator(firstId + "-firstname").fill("Alice");
+        page.locator(firstId + "-phone").fill("0612345678");
+        page.locator(firstId + "-force-sms").check();
+        page.locator(firstId + "-firstname").focus();
+        page.evaluate("""
+                () => {
+                    window.retainedExternalCard = document.getElementById('es-id-external-user-recipients-emails-1-0');
+                    first.displayTempUsersSuccess([{email: 'first@example.org'}, {email: 'second@example.org'}]);
+                }
+                """);
+        assertThat(page.locator(firstId + "-firstname")).isFocused();
+        page.locator("#es-id-external-user-recipients-emails-1-1-name").fill("Martin");
+        page.locator("#es-id-external-user-recipients-emails-1-1-firstname").fill("Bob");
+        page.evaluate("""
+                () => first.displayTempUsersSuccess([
+                    {email: 'first@example.org', name: 'Server value'},
+                    {email: 'second@example.org'}, {email: 'third@example.org'}])
+                """);
+        assertEquals(true, page.evaluate("() => window.retainedExternalCard === document.getElementById('es-id-external-user-recipients-emails-1-0')"));
+        assertThat(page.locator(firstId + "-name")).hasValue("Dupont");
+        assertThat(page.locator(firstId + "-firstname")).hasValue("Alice");
+        assertThat(page.locator(firstId + "-phone")).hasValue("+33612345678");
+        assertThat(page.locator(firstId + "-force-sms")).isChecked();
+        assertThat(page.locator("#es-id-external-user-recipients-emails-1-1-name")).hasValue("Martin");
+        assertThat(page.locator("#es-id-external-user-recipients-emails-1-1-firstname")).hasValue("Bob");
+        page.evaluate("() => first.displayTempUsersSuccess([{email: 'first@example.org'}, {email: 'third@example.org'}])");
+        assertThat(page.locator("#es-id-external-user-recipients-emails-1-1")).hasCount(0);
+        page.evaluate("() => first.displayTempUsersSuccess([{email: 'first@example.org'}, {email: 'third@example.org'}, {email: 'second@example.org'}])");
+        assertThat(page.locator("#es-id-external-user-recipients-emails-1-3-email")).hasValue("second@example.org");
+        assertThat(page.locator("#es-id-recipients-emails-1-external-users [data-es-external-email]")).hasCount(3);
+    }
+
+    @Test
     void externalFieldsHaveUniqueIdsEvenForRepeatedEmailsAndPreviouslyCollidingAddresses() {
         page.evaluate("""
                 () => {
@@ -447,7 +486,7 @@ class SelectUserBrowserIT {
         assertThat(page.locator("#es-id-external-users-error-recipients-emails-1")).hasCount(0);
         assertThat(page.locator("#es-id-external-users-error-recipients-emails-2")).hasCount(1);
         page.evaluate("() => first.displayTempUsersSuccess([{email: 'a_b@example.org'}])");
-        assertThat(page.locator("#es-id-external-user-recipients-emails-1-0-email")).hasValue("a_b@example.org");
+        assertThat(page.locator("#es-id-external-user-recipients-emails-1-1-email")).hasValue("a_b@example.org");
         assertThat(page.locator("#es-id-recipients-emails-1-external-users [data-es-external-email]")).hasCount(1);
     }
 
@@ -539,6 +578,17 @@ class SelectUserBrowserIT {
         Locator card = page.locator("#es-id-external-user-recipients-emails-1-0");
         assertThat(card.locator(".ss-main")).isVisible();
         assertThat(page.locator("#es-id-external-user-recipients-emails-1-0-otp-methods"))
+                .hasValues(new String[]{"sms", "proconnect"});
+        page.locator("#es-id-external-user-recipients-emails-1-0-otp-methods")
+                .selectOption(new String[]{"proconnect"});
+        page.evaluate("""
+                () => first.displayTempUsersSuccess([
+                    {email: 'external@example.org'}, {email: 'second@example.org'}])
+                """);
+        assertThat(card.locator(".ss-main")).hasCount(1);
+        assertThat(page.locator("#es-id-external-user-recipients-emails-1-0-otp-methods"))
+                .hasValues(new String[]{"proconnect"});
+        assertThat(page.locator("#es-id-external-user-recipients-emails-1-1-otp-methods"))
                 .hasValues(new String[]{"sms", "proconnect"});
         page.evaluate("() => first.displayTempUsersSuccess([])");
         assertThat(card).hasCount(0);
@@ -1032,13 +1082,24 @@ class SelectUserBrowserIT {
         org.mockito.Mockito.when(otpService.externalAuthOptions(7L)).thenReturn(List.of(
                 org.esupportail.esupsignature.entity.enums.ExternalAuth.sms));
         org.mockito.Mockito.when(otpService.selectedExternalAuths(7L, 17L, true)).thenReturn(List.of("sms"));
-        Map<String, Object> user = Map.of("id", 17L, "email", "external@example.org", "userType", UserType.external,
-                "hidedPhone", "+447400123456");
+        ShowSignRequestDto.StepUserDto stepUserDto = new ShowSignRequestDto.StepUserDto();
+        stepUserDto.setId(17L);
+        stepUserDto.setEmail("external@example.org");
+        stepUserDto.setUserType(UserType.external);
+        stepUserDto.setHidedPhone("+447400123456");
         org.esupportail.esupsignature.entity.enums.SignRequestStatus status =
                 org.esupportail.esupsignature.entity.enums.SignRequestStatus.pending;
+        SignBookLightDto signBookLightDto = new SignBookLightDto();
+        signBookLightDto.setId(7L);
+        signBookLightDto.setStatus(status);
+        ShowSignRequestDto.StepDto stepDto = new ShowSignRequestDto.StepDto();
+        stepDto.setRecipients(List.of(new ShowSignRequestDto.StepRecipientDto(2L, stepUserDto, false)));
+        ShowSignRequestDto showSignRequestDto = new ShowSignRequestDto();
+        showSignRequestDto.setCanReplayNotif(true);
+        showSignRequestDto.setSignBookLight(signBookLightDto);
+        showSignRequestDto.setSteps(List.of(stepDto));
         Context context = new Context(Locale.FRENCH, Map.of(
-                "showSignRequest", Map.of("canReplayNotif", true, "signBookLight", Map.of("id", 7L, "status", status),
-                    "steps", List.of(Map.of("recipients", List.of(Map.of("id", 2L, "signed", false, "user", user))))),
+                "showSignRequest", showSignRequestDto,
                 "signRequestLight", Map.of("id", 42L, "status", status),
                 "signRequestFull", Map.of("manager", true, "currentStepNumber", 1),
                 "_csrf", new org.springframework.security.web.csrf.DefaultCsrfToken("X-CSRF-TOKEN", "_csrf", "token"),

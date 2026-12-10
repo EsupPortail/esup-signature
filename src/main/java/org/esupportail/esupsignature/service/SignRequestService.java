@@ -2855,6 +2855,9 @@ public class SignRequestService {
 		for(SignRequest signRequest : signRequestRepository.findByCreateByEppn(userEppn)) {
 			signRequest.setCreateBy(anonymous);
 		}
+		for(SignRequest signRequest : signRequestRepository.findByViewedByEppn(userEppn)) {
+			signRequest.getViewedBy().removeIf(user -> userEppn.equals(user.getEppn()));
+		}
 	}
 
 	/**
