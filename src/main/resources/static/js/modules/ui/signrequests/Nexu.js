@@ -115,6 +115,7 @@ export class Nexu {
     }
 
     notifyClientAvailability(available) {
+        document.dispatchEvent(new CustomEvent("es:nexu-client-availability", {detail: {available}}));
         if (typeof this.clientAvailabilityListener === "function") {
             this.clientAvailabilityListener(available);
         }
