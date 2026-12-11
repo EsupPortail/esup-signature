@@ -138,7 +138,8 @@ class SignBookTagColumnsBrowserIT {
             serve(page);
             page.navigate("http://signature.test/user/signbooks");
             assertThat(page.locator("#es-id-breadcrumb .breadcrumb-item")).hasCount(1);
-            assertThat(page.locator("#es-id-breadcrumb a[aria-current='page']")).hasAttribute("aria-label", "Tableau de bord");
+            assertThat(page.locator("#es-id-breadcrumb .es-breadcrumb-title[aria-current='page']")).hasText("Tableau de bord");
+            assertThat(page.locator("#es-id-breadcrumb a[href='/user/signbooks']")).hasCount(0);
             assertThat(page.locator("#signbook-7")).hasCount(1);
             assertThat(page.locator("#signbook-7")).hasAttribute("data-href", "/user/signbooks/7");
             assertEquals(null, page.locator("#signbook-7").getAttribute("title"));
@@ -384,6 +385,10 @@ class SignBookTagColumnsBrowserIT {
         try (BrowserContext browserContext = browser.newContext(); Page page = browserContext.newPage()) {
             serve(page, true, false, true);
             page.navigate("http://signature.test/admin/signbooks?dateFilter=2026-11-02&dateOperator=after");
+            assertThat(page.locator("#es-id-breadcrumb .breadcrumb-item")).hasCount(2);
+            assertThat(page.locator("#es-id-breadcrumb .breadcrumb-item").first()).not().hasClass(java.util.regex.Pattern.compile(".*\\bactive\\b.*"));
+            assertThat(page.locator("#es-id-breadcrumb a[href='/admin']")).hasText(translatedMessage("common.label.administration"));
+            assertThat(page.locator("#es-id-breadcrumb [aria-current='page']")).hasText(translatedMessage("sidebar.admin.allRequests"));
             page.addStyleTag(new Page.AddStyleTagOptions().setContent(resource("static/css/overrides.css")));
             assertThat(page.locator("#es-column-header-1")).isHidden();
             assertThat(page.locator("#signbook-7 [data-es-tag-column='1']")).isHidden();

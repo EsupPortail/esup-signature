@@ -9,10 +9,12 @@
             <button id="es-settings-actions-toggle" type="button" class="btn es-btn-transparent text-dark d-xl-none ms-auto order-last" data-bs-toggle="offcanvas" data-bs-target="#es-id-float-buttons" aria-controls="es-id-float-buttons" aria-haspopup="dialog" th:aria-label="#{settings.workspace.actions}">
                 <i class="fi fi-rr-menu-dots-vertical" aria-hidden="true"></i>
             </button>
-            <ol id="es-id-breadcrumb-ol" class="breadcrumb">
-                <li class="breadcrumb-item d-none d-md-block"><i class="fi fi-rr-user" aria-hidden="true"></i> <span th:text="${authUser.firstname} + ' ' + ${authUser.name}"></span></li>
-                <li class="breadcrumb-item es-breadcrumb-title active h-auto" th:title="#{common.label.settings}">
-                    <span id="es-id-user-settings-breadcrumb-title" class="d-block text-truncate lh-sm" th:text="#{common.label.settings}"></span>
+            <ol id="es-id-breadcrumb-ol" class="breadcrumb mb-0 flex-nowrap overflow-hidden">
+                <li class="breadcrumb-item d-none d-md-flex">
+                    <a th:replace="~{fragments/widgets/breadcrumb :: link('/user/users#preferences', 'fi-rr-user', ${authUser.firstname + ' ' + authUser.name})}"></a>
+                </li>
+                <li aria-current="page" class="breadcrumb-item es-breadcrumb-title active" th:title="#{common.label.settings}">
+                    <span id="es-id-user-settings-breadcrumb-title" class="text-truncate" th:text="#{common.label.settings}"></span>
                 </li>
             </ol>
         </nav>

@@ -34,7 +34,10 @@
                         <span th:text="${workflow.description}"></span>
                         <span th:if="${hided}" th:text="#{signButtons.showHidden}"></span>
                     </li>
-                    <li th:if="${adminSignBooks == true and manageSignBooks != true}" class="breadcrumb-item es-breadcrumb-title es-document-folder active">
+                    <li th:if="${adminSignBooks == true and manageSignBooks != true}" class="breadcrumb-item">
+                        <a th:replace="~{fragments/widgets/breadcrumb :: link('/admin', 'fi-rr-chess-queen', #{common.label.administration})}"></a>
+                    </li>
+                    <li aria-current="page" th:if="${adminSignBooks == true and manageSignBooks != true}" class="breadcrumb-item es-breadcrumb-title es-document-folder active gap-2">
                         <i class="fi fi-rr-ballot" aria-hidden="true"></i>
                         <span th:text="#{sidebar.admin.allRequests}"></span>
                     </li>
@@ -44,11 +47,15 @@
                                        'followByMe': 'followed', 'sharedSign': 'delegated', 'hided': 'hidden', 'empty': 'empty',
                                        'draft': 'drafts', 'deleted': 'deleted'} },
                                        statusLabel=${statusLabels[#strings.defaultString(statusFilter, 'all')]}">
-                        <li class="breadcrumb-item flex-shrink-0">
-                            <a href="/user/signbooks" class="d-flex align-items-center gap-1 px-1 px-md-2 text-nowrap"
-                               th:aria-label="#{nav.dashboard}" th:attr="aria-current=${statusLabel == null ? 'page' : null}">
+                        <li th:if="${statusLabel == null}" class="breadcrumb-item es-breadcrumb-title active" aria-current="page">
+                            <i class="fi fi-rr-ballot" aria-hidden="true"></i>
+                            <span th:text="#{nav.dashboard}"></span>
+                        </li>
+                        <li th:if="${statusLabel != null}" class="breadcrumb-item flex-shrink-0">
+                            <a href="/user/signbooks" class="d-flex align-items-center gap-2 lh-1 text-nowrap"
+                               th:aria-label="#{nav.dashboard}">
                                 <i class="fi fi-rr-ballot" aria-hidden="true"></i>
-                                <span th:classappend="${statusLabel != null} ? 'd-none d-sm-inline'" th:text="#{nav.dashboard}"></span>
+                                <span class="d-none d-sm-inline" th:text="#{nav.dashboard}"></span>
                             </a>
                         </li>
                         <li th:if="${statusLabel != null}" class="breadcrumb-item es-breadcrumb-title active" aria-current="page">
@@ -397,6 +404,30 @@
     urlProfil=${'user'},
     panel=${false}
 )}"></div>
+<form id="es-id-mass-sign-preview-source" hidden hx:post="'/user/signbooks/mass-sign-preview'"
+      hx-trigger="es-mass-preview" hx-target="#es-id-mass-sign-preview-content" hx-swap="innerHTML" hx-sync="this:drop"></form>
+<div id="es-id-mass-sign-preview-modal" class="modal fade" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="es-id-mass-sign-preview-title">
+    <div id="es-id-mass-sign-preview-dialog" class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div id="es-id-mass-sign-preview-content" class="modal-content">
+            <div id="es-id-mass-sign-preview-loading-header" class="modal-header">
+                <h2 id="es-id-mass-sign-preview-title" class="modal-title fs-5" th:text="#{massSign.preview.title}"></h2>
+            </div>
+            <div id="es-id-mass-sign-preview-loading" class="modal-body" role="status" th:text="#{massSign.preview.loading}"></div>
+            <div id="es-id-mass-sign-preview-loading-footer" class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
+            </div>
+        </div>
+    </div>
+</div>
+<template id="es-id-mass-sign-preview-loading-template">
+    <div id="es-id-mass-sign-preview-reload-header" class="modal-header">
+        <h2 id="es-id-mass-sign-preview-title" class="modal-title fs-5" th:text="#{massSign.preview.title}"></h2>
+    </div>
+    <div id="es-id-mass-sign-preview-reload-body" class="modal-body" role="status" th:text="#{massSign.preview.loading}"></div>
+    <div id="es-id-mass-sign-preview-reload-footer" class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
+    </div>
+</template>
 <div id="es-id-wait" class="modal fade es-modal-specialized"  role="dialog" data-keyboard="false" data-backdrop="static" tabindex="-1" aria-hidden="true" aria-labelledby="es-id-sign-progress-title">
     <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
         <div class="modal-content">

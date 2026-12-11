@@ -146,12 +146,15 @@ function show(section, focus = true) {
         else link.removeAttribute('aria-current');
     });
     const heading = document.getElementById('es-settings-heading-' + section);
+    const breadcrumb = document.getElementById('es-id-user-settings-breadcrumb-title');
+    const selectedLink = document.getElementById('es-settings-nav-' + section);
     if (heading) {
-        const breadcrumb = document.getElementById('es-id-user-settings-breadcrumb-title');
         breadcrumb.textContent = heading.querySelector('h1').textContent;
-        breadcrumb.parentElement.title = breadcrumb.textContent;
         if (focus) heading.focus({preventScroll: true});
+    } else if (selectedLink) {
+        breadcrumb.textContent = selectedLink.querySelector('.sidebar-label').textContent;
     }
+    breadcrumb.parentElement.title = breadcrumb.textContent;
     bootstrap.Offcanvas.getInstance(document.getElementById('es-id-sidebar'))?.hide();
     updateDirtyStatus();
     if (section === 'preferences') window.userUi?.refreshSignaturePadLayout();
@@ -161,6 +164,8 @@ async function navigate(focus = true) {
     let section = location.hash.slice(1) || 'preferences';
     if (!endpoints.has(section)) section = 'preferences';
     let currentPanel = panel(section);
+    if (currentPanel && !currentPanel.hasAttribute('aria-busy') && !initialized.has(currentPanel)) initialize(currentPanel);
+    show(section, false);
     if (!currentPanel) {
         currentPanel = document.createElement('section');
         currentPanel.id = 'es-settings-panel-' + section;
@@ -381,6 +386,4 @@ window.addEventListener('beforeunload', event => {
     if (root.querySelector('.es-form-dirty-indicator')) { event.preventDefault(); event.returnValue = ''; }
 });
 new MutationObserver(updateDirtyStatus).observe(root, {attributes: true, attributeFilter: ['class', 'disabled', 'data-settings-dirty'], subtree: true});
-initialize(panel('preferences'));
-show('preferences', false);
 navigate(false);

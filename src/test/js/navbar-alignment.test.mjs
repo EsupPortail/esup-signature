@@ -9,8 +9,10 @@ test('navbar centers desktop actions and keeps the mobile language menu visible 
     const resources = new URL('../../main/resources/', import.meta.url);
     const template = readFileSync(new URL('templates/fragments/layout/nav.html', resources), 'utf8');
     const dssClientStatus = template.match(/<li id="es-id-dss-client-status"[\s\S]*?<\/li>/)[0];
-    assert.match(dssClientStatus, /class="px-2 py-2 position-relative"/);
-    assert.match(dssClientStatus, /<a id="es-id-link-dss-client-status" href="\/user\/users#appareils" class="[^"]*stretched-link[^"]*"/);
+    assert.match(dssClientStatus, /class="px-2 py-2"/);
+    assert.match(dssClientStatus, /<a id="es-id-link-dss-client-status" href="\/user\/users#appareils"\s+th:title="#\{dssClientSettings.title\}" th:aria-label="#\{dssClientSettings.title\}"\s+class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"/);
+    assert.match(dssClientStatus, /id="es-id-navbar-dss-client-status" class="d-flex align-items-center gap-2 flex-wrap"/);
+    assert.doesNotMatch(dssClientStatus, /stretched-link/);
     assert.match(dssClientStatus, /id="es-id-navbar-dss-client-status"/);
     const navLabels = [...template.matchAll(/<(?:span|b)([^>]*class="es-nav-item-label[^"]*"[^>]*)>/g)]
         .map(([, attributes]) => '<span' + attributes + '>A</span>').join('');

@@ -254,21 +254,8 @@ export class SignUi {
     }
 
     async refreshDssClientSignStatus() {
-        try {
-            const response = await fetch('/nexu-sign/dss-client-status', {
-                credentials: 'same-origin',
-                cache: 'no-store',
-                headers: {Accept: 'application/json'}
-            });
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
-            const status = await response.json();
-            this.dssClientStatus = status;
-            return status;
-        } catch (error) {
-            console.warn(error);
-            this.dssClientStatus = null;
-            return null;
-        }
+        this.dssClientStatus = await Nexu.getDssClientStatus();
+        return this.dssClientStatus;
     }
 
     applyDssClientSignStatus(status) {

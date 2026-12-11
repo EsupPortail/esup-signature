@@ -126,8 +126,10 @@ class SignBooksReportsBrowserIT {
                         const input = document.createElement('input');
                         input.type = 'radio'; input.name = 'certType'; input.value = 'imageStamp'; input.checked = true;
                         document.body.append(input);
-                        window.esupDialog = {alert({message}) {window.alertMessage = message}};
-                        window.fetch = async () => ({ok: false, status: 500, text: async () => 'error'});
+                        window.esupDialog = {alert({message}) {window.alertMessage = message.textContent}};
+                        window.esupMessage = () => 'Report error';
+                        window.fetch = async () => ({ok: false, status: 500,
+                            headers: new Headers({'Content-Type': 'text/html'}), text: async () => 'error'});
                         document.getElementById('es-id-signbooks-reports-link').dataset.errorMessage = 'Report error';
                         window.ui = Object.create(ListSignBooksUi.prototype);
                         Object.assign(ui, {mode: 'user', csrf: {parameterName: '_csrf', token: 'test'},
@@ -146,7 +148,14 @@ class SignBooksReportsBrowserIT {
             page.evaluate(Files.readString(Path.of("src/main/resources/static/js/modules/bootstrap/ReportsListBootstrap.js")));
             assertThat(page.evaluate("sessionStorage.getItem(ui.reportsDirtyStorageKey)")).isNull();
         }
-        String reports = Files.readString(Path.of("src/main/resources/templates/user/reports/list.html"));
+        ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
+        resolver.setPrefix("templates/");
+        resolver.setSuffix(".html");
+        SpringTemplateEngine engine = new SpringTemplateEngine();
+        engine.setTemplateResolver(resolver);
+        Context context = new Context(Locale.FRENCH);
+        context.setVariable("reports", List.of());
+        String reports = engine.process("user/reports/list", Set.of("#es-id-breadcrumb"), context);
         assertThat(Jsoup.parse(reports).selectFirst("#es-id-breadcrumb a").attr("href")).isEqualTo("/user/signbooks");
         assertThat(Jsoup.parse(reports).selectFirst("#es-id-breadcrumb").hasClass("ps-2")).isTrue();
     }

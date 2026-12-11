@@ -2,7 +2,7 @@
 <html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{fragments/layout/page-user-settings}" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <head></head><body class="user-settings-page">
 <th:block layout:fragment="settings-content">
-<section th:fragment="panel" id="es-settings-panel-preferences" data-settings-panel="preferences" th:data-delete-signature-message="#{settings.operation.confirmSignatureDelete}" class="h-100 overflow-x-hidden overflow-y-auto p-2">
+<section th:fragment="panel" id="es-settings-panel-preferences" hidden data-settings-panel="preferences" th:data-delete-signature-message="#{settings.operation.confirmSignatureDelete}" class="h-100 overflow-x-hidden overflow-y-auto p-2">
 <header th:replace="~{fragments/users/settings-header :: header('preferences', 'sidebar.user.settings', 'settings.workspace.settings.description')}"></header>
 
 

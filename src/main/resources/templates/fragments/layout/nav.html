@@ -212,14 +212,19 @@
             <input type="text" th:value="${user.accessToken}" class="form-control form-control-sm" disabled>
         </div>
         <ul class="list-unstyled mb-3 d-flex flex-row justify-content-between">
-            <li id="es-id-dss-client-status" class="px-2 py-2 position-relative">
-                <a id="es-id-link-dss-client-status" href="/user/users#appareils" class="d-inline-flex stretched-link text-decoration-none"><i class="fi fi-rr-usb-pendrive" aria-hidden="true"></i> <span class="d-block small text-body-secondary" th:text="#{nav.dssClient}"></span></a>
-                <div id="es-id-navbar-dss-client-status">
+            <li id="es-id-dss-client-status" class="px-2 py-2">
+                <div id="es-id-navbar-dss-client-label" class="d-inline-flex"><i class="fi fi-rr-usb-pendrive" aria-hidden="true"></i> <span class="d-block small text-body-secondary" th:text="#{nav.dssClient}"></span></div>
+                <div id="es-id-navbar-dss-client-status" class="d-flex align-items-center gap-2 flex-wrap">
                     <span th:if="${hasConnectedDssClient}" class="badge text-bg-success" th:text="#{nav.status.connected}"></span>
                     <span th:unless="${hasConnectedDssClient}" class="badge text-bg-secondary" th:text="#{nav.status.disconnected}"></span>
+                    <a id="es-id-link-dss-client-status" href="/user/users#appareils"
+                       th:title="#{dssClientSettings.title}" th:aria-label="#{dssClientSettings.title}"
+                       class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1">
+                        <i class="fi fi-rr-usb-pendrive" aria-hidden="true"></i>
+                    </a>
                 </div>
             </li>
-            <li th:if="${!globalProperties.disableCertStorage}" class="px-2 py-2">
+            <li id="es-id-cert-storage" th:if="${!globalProperties.disableCertStorage}" class="px-2 py-2">
                 <div class="d-inline-flex"><i class="fi fi-rr-user-key" aria-hidden="true"></i> <span class="d-block small text-body-secondary" th:text="#{nav.pkcs12}"></span></div>
                 <div id="es-id-navbar-keystore-content" class="text-break">
                     <th:block th:replace="~{fragments/signatures/keystore :: keystore(${keystoreFileName}, false, ${user.userType.name() != 'external'})}"></th:block>

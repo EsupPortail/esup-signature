@@ -1,6 +1,9 @@
 package org.esupportail.esupsignature.web.ws;
 
 import org.esupportail.esupsignature.ExpectedErrorLogsExtension;
+import org.esupportail.esupsignature.entity.LiveWorkflow;
+import org.esupportail.esupsignature.entity.SignBook;
+import org.esupportail.esupsignature.entity.SignRequest;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.esupportail.esupsignature.repository.SignRequestRepository;
 import org.esupportail.esupsignature.service.SignRequestService;
@@ -148,6 +151,39 @@ class SignRequestWsControllerTest {
 
         mockMvc.perform(get("/ws/signrequests/get-last-file/1311953"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void stepsReturnsNotFoundForBothRoutesWhenSignRequestDoesNotExist() throws Exception {
+        SignRequestRepository repository = mock(SignRequestRepository.class);
+        when(repository.findById(1311953L)).thenReturn(Optional.empty());
+        SignRequestService stepsService = mock(SignRequestService.class, CALLS_REAL_METHODS);
+        ReflectionTestUtils.setField(stepsService, "signRequestRepository", repository);
+        SignRequestWsController stepsController = new SignRequestWsController(
+                stepsService, null, null, null, null, null);
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(stepsController).build();
+
+        mockMvc.perform(get("/ws/signrequests/1311953/steps"))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/ws/signrequests/steps/1311953"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void stepsStillReturnsTheWorkflowStepsWhenSignRequestExists() throws Exception {
+        SignRequest request = new SignRequest();
+        SignBook book = new SignBook();
+        book.setLiveWorkflow(new LiveWorkflow());
+        request.setParentSignBook(book);
+        SignRequestService stepsService = mock(SignRequestService.class, CALLS_REAL_METHODS);
+        doReturn(request).when(stepsService).getById(42L);
+        SignRequestWsController stepsController = new SignRequestWsController(
+                stepsService, null, null, null, null, null);
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(stepsController).build();
+
+        mockMvc.perform(get("/ws/signrequests/42/steps"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().json("[]"));
     }
 
     @Configuration

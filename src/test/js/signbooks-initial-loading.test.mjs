@@ -29,3 +29,42 @@ test('initial infinite loading starts even before HTMX processes the page', () =
     context.list.addToPage();
     assert.equal(requests, 1);
 });
+
+for (const scenario of [
+    {name: 'connected WSS client', status: {hasRegisteredDssClient: true, hasConnectedDssClient: true}, available: true},
+    {name: 'disconnected registered WSS client', status: {hasRegisteredDssClient: true, hasConnectedDssClient: false}, available: false},
+    {name: 'legacy client without WSS registration', status: {hasRegisteredDssClient: false}, legacy: true},
+    {name: 'legacy fallback when status fails', status: null, legacy: true}
+]) {
+    test(`signature mode detection: ${scenario.name}`, async () => {
+        let probes = 0;
+        class Nexu {
+            static async getDssClientStatus() { return scenario.status; }
+            constructor(...args) {
+                probes++;
+                args[7](true);
+            }
+        }
+        const level = {};
+        const unavailable = {};
+        const input = {
+            value: 'nexuCert', dataset: {}, disabled: true,
+            closest: () => ({querySelectorAll: selector => {
+                if (selector === '.es-signature-mode-level') return [level];
+                return [unavailable];
+            }})
+        };
+        const context = vm.createContext({Nexu});
+        vm.runInContext(classSource.replace('export class', 'class')
+            + '\nglobalThis.list = Object.create(ListSignBooksUi.prototype);', context);
+        context.list.certTypeInputs = [input];
+        await context.list.createNexuClient();
+        let available = scenario.available;
+        if (scenario.legacy) available = true;
+        assert.equal(input.dataset.modeAvailable, String(available));
+        assert.equal(input.disabled, !available);
+        assert.equal(level.hidden, !available);
+        assert.equal(unavailable.hidden, available);
+        assert.equal(probes, Number(Boolean(scenario.legacy)));
+    });
+}

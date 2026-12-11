@@ -1,5 +1,6 @@
 package org.esupportail.esupsignature.service;
 
+import org.esupportail.esupsignature.dto.page.user.signbook.MassSignPreviewDto;
 import org.hibernate.Hibernate;
 import org.esupportail.esupsignature.dto.projection.jpa.StepSignLevelProjection;
 import org.esupportail.esupsignature.dto.mapper.SignatureEvidenceMapper;
@@ -2894,37 +2895,129 @@ public class SignBookService {
         if(userShareString != null) {
             userShareId = Long.valueOf(userShareString.toString());
         }
-        List<StepStatus> stepStatuses = new ArrayList<>();
+        Map<Long, SignRequest> requests = new LinkedHashMap<>();
+        Map<Long, ReportStatus> failures = new LinkedHashMap<>();
         for (SignBook signBook : signBooks) {
-            StepStatus stepStatus = StepStatus.not_completed;
             for (SignRequest signRequest : signBook.getSignRequests()) {
-                if (!signRequest.getStatus().equals(SignRequestStatus.pending)) {
-                    reportService.addSignRequestToReport(report.getId(), signRequest.getId(), ReportStatus.badStatus, authUserEppn);
-                } else if (signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getRecipients().stream().noneMatch(r -> r.getUser().getEppn().equals(authUserEppn))) {
-                    reportService.addSignRequestToReport(report.getId(), signRequest.getId(), ReportStatus.userNotInCurrentStep, authUserEppn);
-                    error = messageSource.getMessage("report.reportstatus." + ReportStatus.userNotInCurrentStep, null, Locale.FRENCH);
-                } else if (signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getSignType().getValue() > SignWith.valueOf(signWith).getValue()) {
-                    reportService.addSignRequestToReport(report.getId(), signRequest.getId(), ReportStatus.signTypeNotCompliant, authUserEppn);
-                    error = messageSource.getMessage("report.reportstatus." + ReportStatus.signTypeNotCompliant, null, Locale.FRENCH);
-                } else if (SignWith.valueOf(signWith).equals(SignWith.imageStamp) && signRequestService.getCurrentStepSignRequestParams(signRequest, userEppn).isEmpty()) {
-                    reportService.addSignRequestToReport(report.getId(), signRequest.getId(), ReportStatus.noSignField, authUserEppn);
-                    error = messageSource.getMessage("report.reportstatus." + ReportStatus.noSignField, null, Locale.FRENCH);
-                } else if (signRequest.getStatus().equals(SignRequestStatus.pending)) {
-                    stepStatus = initSign(signRequest.getId(), null, null, null, password, signWith, sealCertificat, userShareId, userEppn, authUserEppn, false);
-                    reportService.addSignRequestToReport(report.getId(), signRequest.getId(), ReportStatus.signed, authUserEppn);
-                } else {
-                    reportService.addSignRequestToReport(report.getId(), signRequest.getId(), ReportStatus.error, authUserEppn);
+                requests.put(signRequest.getId(), signRequest);
+                ReportStatus failure = validateMassSignRequest(signRequest, userEppn, authUserEppn, signWith);
+                if (failure != null) {
+                    failures.put(signRequest.getId(), failure);
                 }
             }
-            stepStatuses.add(stepStatus);
         }
-        if(stepStatuses.stream().allMatch(s -> s.equals(StepStatus.nexu_redirect))) {
+        boolean cancelBatch = !failures.isEmpty();
+        List<StepStatus> stepStatuses = new ArrayList<>();
+        for (SignRequest signRequest : requests.values()) {
+            ReportStatus failure = failures.get(signRequest.getId());
+            if (failure != null || cancelBatch) {
+                if (failure == null) {
+                    failure = ReportStatus.cancelled;
+                }
+                reportService.addSignRequestToReport(report.getId(), signRequest.getId(), failure, authUserEppn);
+                logger.warn("Mass signature not performed: reportId={}, signRequestId={}, signWith={}, status={}",
+                        report.getId(), signRequest.getId(), signWith, failure);
+                if (error == null && failure != ReportStatus.cancelled) {
+                    String messageKey = "report.reportstatus." + failure;
+                    if (failure == ReportStatus.userNotInCurrentStep) {
+                        messageKey = "report.massSign.userNotInCurrentStep";
+                    }
+                    error = messageSource.getMessage(messageKey, null, Locale.FRENCH);
+                }
+                continue;
+            }
+            StepStatus stepStatus = initSign(signRequest.getId(), null, null, null, password, signWith,
+                    sealCertificat, userShareId, userEppn, authUserEppn, false);
+            stepStatuses.add(stepStatus);
+            if (stepStatus == StepStatus.completed || stepStatus == StepStatus.last_end) {
+                reportService.addSignRequestToReport(report.getId(), signRequest.getId(), ReportStatus.signed, authUserEppn);
+            } else if (stepStatus != StepStatus.nexu_redirect) {
+                reportService.addSignRequestToReport(report.getId(), signRequest.getId(), ReportStatus.notCompleted, authUserEppn);
+                if (error == null) {
+                    error = messageSource.getMessage("report.reportstatus." + ReportStatus.notCompleted, null, Locale.FRENCH);
+                }
+            }
+        }
+        if (error == null && !cancelBatch && !stepStatuses.isEmpty()
+                && stepStatuses.stream().allMatch(s -> s == StepStatus.nexu_redirect)) {
+            reportService.delete(report.getId());
             return "initNexu";
         }
-        if(!stepStatuses.stream().allMatch(s -> s.equals(StepStatus.completed) || s.equals(StepStatus.last_end))) {
-            error = messageSource.getMessage("report.reportstatus." + ReportStatus.error, null, Locale.FRENCH);
+        if (error != null) {
+            logger.warn("Mass signature incomplete: reportId={}, signWith={}, stepStatuses={}, reason={}",
+                    report.getId(), signWith, stepStatuses, error);
         }
         return error;
+    }
+
+    @Transactional(readOnly = true)
+    public MassSignPreviewDto previewMassSign(String userEppn, String authUserEppn, String ids,
+                                             String signWith) throws IOException {
+        List<Long> selectedIds = objectMapper.readValue(ids, new TypeReference<List<Long>>() {});
+        Map<Long, SignBook> signBooks = new LinkedHashMap<>();
+        for (Long id : selectedIds) {
+            SignRequest signRequest = signRequestService.getById(id);
+            if (signRequest == null || signRequest.getParentSignBook() == null
+                    || !checkUserViewRights(userEppn, authUserEppn, signRequest.getParentSignBook().getId())) {
+                throw new AccessDeniedException("signRequestId");
+            }
+            signBooks.put(signRequest.getParentSignBook().getId(), signRequest.getParentSignBook());
+        }
+        MassSignPreviewDto massSignPreviewDto = new MassSignPreviewDto();
+        for (SignBook signBook : signBooks.values()) {
+            MassSignPreviewDto.SignBookDto signBookDto = new MassSignPreviewDto.SignBookDto();
+            signBookDto.setId(signBook.getId());
+            signBookDto.setSubject(signBook.getSubject());
+            for (SignRequest signRequest : signBook.getSignRequests()) {
+                MassSignPreviewDto.SignRequestDto signRequestDto = new MassSignPreviewDto.SignRequestDto();
+                signRequestDto.setId(signRequest.getId());
+                signRequestDto.setFileNames(signRequestService.getToSignDocuments(signRequest.getId()).stream()
+                        .map(Document::getFileName).toList());
+                signRequestDto.setFailure(validateMassSignRequest(signRequest, userEppn, authUserEppn, signWith));
+                if (signRequestDto.getFailure() != null) {
+                    signBookDto.setValid(false);
+                }
+                signBookDto.getSignRequests().add(signRequestDto);
+            }
+            massSignPreviewDto.getSignBooks().add(signBookDto);
+        }
+        return massSignPreviewDto;
+    }
+
+    private ReportStatus validateMassSignRequest(SignRequest signRequest, String userEppn,
+                                                 String authUserEppn, String signWith) {
+        if (signRequest.getStatus() != SignRequestStatus.pending || Boolean.TRUE.equals(signRequest.getDeleted())
+                || signRequest.hasExpired()) {
+            return ReportStatus.badStatus;
+        }
+        if (signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getRecipients().stream()
+                .noneMatch(r -> r.getUser().getEppn().equals(authUserEppn))) {
+            return ReportStatus.userNotInCurrentStep;
+        }
+        if (signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getSignType().getValue()
+                > SignWith.valueOf(signWith).getValue()) {
+            return ReportStatus.signTypeNotCompliant;
+        }
+        if (SignWith.nexuCert.name().equals(signWith)
+                && signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getSignType() != SignType.signature) {
+            return ReportStatus.signTypeNotCompliant;
+        }
+        if (signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getSignType() == SignType.signature
+                && !signWithService.getAuthorizedSignWiths(userEppn, signRequest,
+                SignWith.sealCert.name().equals(signWith) && signRequestService.isSigned(signRequest, null))
+                .contains(SignWith.valueOf(signWith))) {
+            return ReportStatus.signTypeNotCompliant;
+        }
+        SignType signType = signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getSignType();
+        SignWith effectiveMode = SignWith.valueOf(signWith);
+        if (signType == SignType.visa) {
+            effectiveMode = SignWith.imageStamp;
+        }
+        if (signType != SignType.hiddenVisa && effectiveMode == SignWith.imageStamp
+                && signRequestService.getCurrentStepSignRequestParams(signRequest, userEppn).isEmpty()) {
+            return ReportStatus.noSignField;
+        }
+        return null;
     }
 
     @Transactional

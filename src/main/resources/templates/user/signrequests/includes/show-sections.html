@@ -5,7 +5,7 @@
 <!--/*@thymesVar id="signRequestLight" type="org.esupportail.esupsignature.dto.page.user.signrequest.ShowSignRequestDto.SignRequestLightDto"*/-->
 <!--/*@thymesVar id="globalProperties" type="org.esupportail.esupsignature.config.GlobalProperties"*/-->
 
-<div th:fragment="breadcrumb-content(tabsId)" th:id="'es-id-document-subnav-content-' + ${tabsId}" class="es-document-subnav-content d-flex flex-grow-1 align-items-center border-0 ms-1">
+<div th:fragment="breadcrumb-content(tabsId)" th:id="'es-id-document-subnav-content-' + ${tabsId}" class="es-document-subnav-content d-flex flex-grow-1 align-items-center border-0 ms-1 ms-xxl-0">
     <button type="button"
             th:id="'es-id-document-circuit-toggle-' + ${tabsId}"
             th:if="${user.userType.name() != 'external' || !showSignRequest.workflow.disableSidebarForExternal}"
