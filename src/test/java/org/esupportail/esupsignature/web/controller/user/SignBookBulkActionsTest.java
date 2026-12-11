@@ -41,7 +41,7 @@ class SignBookBulkActionsTest {
         RedirectAttributesModelMap redirectAttributesModelMap = new RedirectAttributesModelMap();
         ResponseEntity<Boolean> responseEntity;
         if (action.equals("restore")) {
-            when(preAuthorizeService.signBookOwner(anyLong(), eq("alice"))).thenReturn(true);
+            when(preAuthorizeService.signBookRestore(anyLong(), eq("alice"))).thenReturn(true);
             if (failed) {
                 doThrow(new EsupSignatureRuntimeException("restore failed")).when(signBookService).restore(42L, "alice");
             }

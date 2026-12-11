@@ -184,6 +184,18 @@ public class PreAuthorizeService {
         return isManager;
     }
 
+    public boolean signBookRestore(Long id, String userEppn) {
+        if (userEppn != null) {
+            SignBook signBook = signBookService.getById(id);
+            if (signBook != null) {
+                return signBook.getCreateBy().getEppn().equals(userEppn)
+                        || (signBook.getLiveWorkflow() != null && signBook.getLiveWorkflow().getWorkflow() != null
+                        && workflowManage(signBook.getLiveWorkflow().getWorkflow().getId(), userEppn));
+            }
+        }
+        return false;
+    }
+
     public boolean signBookOwner(Long id, String userEppn) {
         if(userEppn != null) {
             SignBook signBook = signBookService.getById(id);

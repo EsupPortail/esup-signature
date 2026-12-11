@@ -26,6 +26,37 @@ import static org.mockito.ArgumentMatchers.any;
 class LogServiceTest {
 
     @Test
+    void intermediateStepAndDefinitiveCompletionHaveDistinctStatusLabels() {
+        Log log = new Log();
+        assertThat(log.getHistoryStatusMessageKey()).isNull();
+        log.setFinalStatus(SignRequestStatus.completed.name());
+        log.setEventType(BusinessActionType.STEP_COMPLETED.name());
+        assertThat(log.getHistoryStatusMessageKey()).isEqualTo("businessactiontype.STEP_COMPLETED");
+        log.setEventType(BusinessActionType.REQUEST_COMPLETED.name());
+        assertThat(log.getHistoryStatusMessageKey()).isEqualTo("signbook.status.completed");
+    }
+
+    @Test
+    void newStepEventRemainsIdentifiableForALegacyRequest() {
+        SignRequestService service = mock(SignRequestService.class, org.mockito.Mockito.CALLS_REAL_METHODS);
+        LogService logService = mock(LogService.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "logService", logService);
+        SignRequest request = new SignRequest();
+        request.setParentSignBook(new org.esupportail.esupsignature.entity.SignBook());
+        org.mockito.Mockito.doReturn(request).when(service).getById(42L);
+        Log log = new Log();
+        log.setFinalStatus(SignRequestStatus.completed.name());
+        when(logService.create(42L, null, null, SignRequestStatus.completed, "Step completed", null,
+                "SUCCESS", null, null, null, 1, "user", "actor")).thenReturn(log);
+
+        service.updateStatus(42L, SignRequestStatus.completed, BusinessActionType.STEP_COMPLETED,
+                "Step completed", null, "SUCCESS", null, null, null, 1, "user", "actor");
+
+        assertThat(log.getEventType()).isEqualTo(BusinessActionType.STEP_COMPLETED.name());
+        assertThat(log.getHistoryStatusMessageKey()).isEqualTo("businessactiontype.STEP_COMPLETED");
+    }
+
+    @Test
     void requestHistoryIsChronologicalAndExcludesBooksWithTheSameNumericId() {
         LogRepository repository = mock(LogRepository.class);
         Log first = new Log();

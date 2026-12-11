@@ -16,6 +16,8 @@ for (const renderScale of [2, 3.2]) {
             const pageDiv = element();
             const annotationLayer = element();
             const container = element();
+            container.querySelectorAll = () => [];
+            container.replaceChildren = () => {};
             container.querySelector = selector => ({
                 canvas, '.page': pageDiv, '.annotationLayer': annotationLayer
             })[selector];

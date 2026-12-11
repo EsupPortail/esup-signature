@@ -19,8 +19,8 @@
                 </a>
             </li>
             <li>
-                <form method="post" th:action="'/user/signbooks/restore/' + ${signBook.id}" class="d-inline" th:if="${signBook.deleted}"><button type="submit" class="btn es-btn-transparent text-dark text-left col-12" >
-                    <i class="fi fi-rr-trash-restore-alt pr-2"></i> <span th:text="#{signButtons.restore}"></span>
+                <form method="post" th:action="'/user/signbooks/restore/' + ${signBook.id}" class="d-inline" th:if="${signBook.deleted}"><button type="submit" class="btn es-btn-transparent text-primary text-left col-12" >
+                    <i class="fi fi-rr-trash-restore pr-2"></i> <span th:text="#{signButtons.restore}"></span>
                 </button></form>
             </li>
             <li>

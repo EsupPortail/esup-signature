@@ -22,6 +22,48 @@ import static org.mockito.Mockito.*;
 
 class SignRequestDraftDatasTest {
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {true, false})
+    void distinguishesAnIntermediateStepFromDefinitiveCompletion(boolean hasNextStep) {
+        SignBook signBook = request.getParentSignBook();
+        signBook.getSignRequests().add(request);
+        LiveWorkflow liveWorkflow = signBook.getLiveWorkflow();
+        liveWorkflow.getLiveWorkflowSteps().add(liveWorkflow.getCurrentStep());
+        if (hasNextStep) {
+            liveWorkflow.getLiveWorkflowSteps().add(new LiveWorkflowStep());
+        }
+        Action action = new Action();
+        action.setActionType(ActionType.signed);
+        request.getRecipientHasSigned().put(recipient, action);
+        org.springframework.context.support.ResourceBundleMessageSource messageSource = new org.springframework.context.support.ResourceBundleMessageSource();
+        messageSource.setBasename("i18n/messages");
+        ReflectionTestUtils.setField(service, "messageSource", messageSource);
+        doAnswer(invocation -> {
+            SignRequestStatus status = invocation.getArgument(1);
+            if (status != null) {
+                request.setStatus(status);
+            }
+            return null;
+        }).when(service).updateStatus(eq(42L), any(), any(BusinessActionType.class), anyString(),
+                nullable(String.class), anyString(), nullable(Integer.class), nullable(Integer.class),
+                nullable(Integer.class), nullable(Integer.class), anyString(), anyString());
+
+        org.esupportail.esupsignature.service.utils.StepStatus result = service.applyEndOfSignRules(
+                42L, "user@example.org", "user@example.org", SignType.signature, null);
+
+        if (hasNextStep) {
+            assertThat(result).isEqualTo(org.esupportail.esupsignature.service.utils.StepStatus.completed);
+            verify(service).updateStatus(eq(42L), eq(SignRequestStatus.completed), eq(BusinessActionType.STEP_COMPLETED),
+                    anyString(), isNull(), eq("SUCCESS"), isNull(), isNull(), isNull(), eq(1), anyString(), anyString());
+            verify(service, never()).completeSignRequests(anyList(), anyString());
+            assertThat(liveWorkflow.getCurrentStepNumber()).isEqualTo(2);
+        } else {
+            assertThat(result).isEqualTo(org.esupportail.esupsignature.service.utils.StepStatus.last_end);
+            verify(service).updateStatus(eq(42L), eq(SignRequestStatus.completed), eq(BusinessActionType.REQUEST_COMPLETED),
+                    anyString(), isNull(), eq("SUCCESS"), isNull(), isNull(), isNull(), isNull(), anyString(), anyString());
+        }
+    }
+
     private final SignRequestService service = mock(SignRequestService.class, CALLS_REAL_METHODS);
     private final SignRequest request = new SignRequest();
     private final Recipient recipient = new Recipient();

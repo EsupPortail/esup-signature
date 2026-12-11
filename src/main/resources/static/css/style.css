@@ -994,8 +994,8 @@ body.es-signrequest-page .es-add-doc-tab > .nav-link {
     justify-content: flex-start !important;
 }
 
-/* Keep action rails consistent, independently of navbar themes and text utilities. */
-.es-sign-buttons .btn:not(#es-id-sign-goto-next-switch, #es-id-trash-launch-button, #es-id-delete-multiple-button, #es-id-mass-sign-modal-button) {
+/* Keep action rails consistent while preserving explicit primary actions. */
+.es-sign-buttons .btn:not(.text-primary, #es-id-sign-goto-next-switch, #es-id-trash-launch-button, #es-id-delete-multiple-button, #es-id-mass-sign-modal-button) {
     color: var(--es-action-color) !important;
 }
 
@@ -3636,7 +3636,7 @@ body.es-signrequest-page #es-id-nav-tools #es-id-sign-action-buttons > #es-id-si
     body.es-signrequest-page.es-signature-inspector:not(.es-signature-panel-hidden):not(.es-signature-panel-modal-mode) #es-id-workspace-pdf {
         width: auto;
         min-width: 0;
-        margin-right: calc(22rem + 18px);
+        margin-right: calc(22rem + 20px);
     }
 
 }

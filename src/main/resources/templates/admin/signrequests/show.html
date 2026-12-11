@@ -145,7 +145,7 @@
             <div id="es-id-sign-buttons" class="es-sign-buttons es-fixed-action-btns active">
                 <ul id="es-id-button-list" class="list-unstyled">
                     <li th:if="${signRequestLight.createBy != null && signRequestLight.createBy.eppn == userEppn && signRequestLight.deleted}">
-                        <form method="post" th:action="'/admin/signbooks/restore/' + ${signBookLight.id}" class="d-inline"><button type="submit"  class="btn es-btn-transparent text-dark" th:title="#{signButtons.restore}">
+                        <form method="post" th:action="'/admin/signbooks/restore/' + ${signBookLight.id}" class="d-inline"><button type="submit"  class="btn es-btn-transparent text-primary" th:title="#{signButtons.restore}">
                             <i class="fi fi-rr-trash-restore"></i>
                         </button></form>
                     </li>

@@ -15,11 +15,12 @@ test('opening and closing extra tools preserves active resizing handles', () => 
     const end = source.indexOf('\n    #deleteAllPagesSigns()', start);
     const method = source.slice(start, end).replace('#displayMoreTools', 'displayMoreTools');
     let resizeCalls = 0;
-    const extraTools = nativeElement();
+    const extraTools = nativeElement({style: {removeProperty(name) { delete this[name]; }}});
     const moreTools = nativeElement();
     extraTools.classList.add('d-none');
     const toggle = vm.runInNewContext('({' + method + '}).displayMoreTools', {
         placementInteractions: {resize() { resizeCalls++; }},
+        window: {matchMedia: () => ({matches: false})},
         document: {getElementById: id => {
             assert.equal(id, "es-id-display-more-tools_0");
             return moreTools;
@@ -66,5 +67,36 @@ for (const [top, expectedTop, expectedBottom] of [
         assert.equal(tools.style.top, expectedTop);
         assert.equal(tools.style.bottom, expectedBottom);
         assert.equal(tools.style.zIndex, 1031);
+    });
+}
+
+for (const [right, desktop, expectedLeft] of [[650, true, undefined], [850, true, 'auto'], [850, false, undefined]]) {
+    test(`extra tools flip within the workspace: right=${right}, desktop=${desktop}`, () => {
+        const start = source.indexOf('    #displayMoreTools() {');
+        const end = source.indexOf('\n    #deleteAllPagesSigns()', start);
+        const method = source.slice(start, end).replace('#displayMoreTools', 'displayMoreTools');
+        const menu = nativeElement({
+            style: {removeProperty(name) { delete this[name]; }},
+            getBoundingClientRect: () => ({right})
+        });
+        menu.classList.add('d-none');
+        const toggle = vm.runInNewContext('({' + method + '}).displayMoreTools', {
+            setStyles,
+            window: {innerWidth: 1200, matchMedia: () => ({matches: desktop})},
+            document: {
+                querySelector: () => menu,
+                getElementById: id => {
+                    if (id === 'es-id-workspace-pdf') {
+                        return {getBoundingClientRect: () => ({right: 700})};
+                    }
+                    return nativeElement();
+                }
+            }
+        });
+        toggle.call({id: 0});
+        assert.equal(menu.style.left, expectedLeft);
+        toggle.call({id: 0});
+        assert.equal(menu.style.left, undefined);
+        assert.equal(menu.style.right, undefined);
     });
 }

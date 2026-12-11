@@ -39,6 +39,18 @@ class SignBookTrashNotificationTest {
     }
 
     @Test
+    void deletingBookSkipsDocumentsAlreadyInTrash() {
+        book.getSignRequests().get(0).setDeleted(true);
+
+        service.delete(42L, "creator");
+
+        verify(requests, never()).delete(1L, "creator", false);
+        verify(requests).delete(2L, "creator", false);
+        verify(requests).delete(3L, "creator", false);
+        assertThat(book.getSignRequests()).hasSize(3);
+    }
+
+    @Test
     void completedBookDoesNotSendNotification() {
         book.setStatus(SignRequestStatus.completed);
         service.delete(42L, "creator");
@@ -54,17 +66,15 @@ class SignBookTrashNotificationTest {
     }
 
     @Test
-    void restorationReplaysOnceAfterAllDocumentsAreRestored() throws Exception {
+    void restorationDoesNotReplayNotifications() throws Exception {
         book.setDeleted(true);
         book.getSignRequests().forEach(request -> request.setDeleted(true));
-        doAnswer(invocation -> {
-            assertThat(book.getDeleted()).isFalse();
-            assertThat(book.getSignRequests()).allMatch(request -> !request.getDeleted());
-            return null;
-        }).when(requests).sendReplayNotifications(book.getSignRequests().get(1));
+
         service.restore(42L, "creator");
-        verify(requests).sendReplayNotifications(book.getSignRequests().get(1));
-        verify(requests, times(1)).sendReplayNotifications(any());
+
+        assertThat(book.getDeleted()).isFalse();
+        assertThat(book.getSignRequests()).allMatch(request -> !request.getDeleted());
+        verify(requests, never()).sendReplayNotifications(any());
         verifyNoInteractions(mail);
     }
 

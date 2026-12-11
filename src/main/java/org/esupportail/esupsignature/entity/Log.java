@@ -295,6 +295,16 @@ public class Log {
         return "signRequest : Preuve de signature".equals(action)
                 ? "signRequestDetails.history.signatureProof" : getEventTypeMessageKey();
     }
+    @Transient
+    public String getHistoryStatusMessageKey() {
+        if (BusinessActionType.STEP_COMPLETED.name().equals(eventType)) {
+            return BusinessActionType.STEP_COMPLETED.getMessageKey();
+        }
+        if (finalStatus != null) {
+            return "signbook.status." + finalStatus;
+        }
+        return null;
+    }
     public String getScopeType() { return scopeType; }
     public void setScopeType(String scopeType) { this.scopeType = scopeType; }
     public Date getOccurredAt() { return occurredAt; }

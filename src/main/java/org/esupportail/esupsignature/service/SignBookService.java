@@ -1276,6 +1276,7 @@ public class SignBookService {
                 .anyMatch(request -> !request.getDeleted() && SignRequestStatus.pending.equals(request.getStatus()));
         List<Long> signRequestsIds = signBook.getSignRequests().stream()
                 .filter(Objects::nonNull)
+                .filter(signRequest -> !Boolean.TRUE.equals(signRequest.getDeleted()))
                 .map(SignRequest::getId)
                 .filter(Objects::nonNull)
                 .toList();
@@ -1314,12 +1315,8 @@ public class SignBookService {
     @Transactional
     public void restore(Long signBookId, String userEppn) {
         SignBook signBook = getById(signBookId);
-        SignRequest restoredPendingRequest = null;
         for(SignRequest signRequest : signBook.getSignRequests()) {
             if (signRequest.getDeleted()) {
-                if (restoredPendingRequest == null && SignRequestStatus.pending.equals(signRequest.getStatus())) {
-                    restoredPendingRequest = signRequest;
-                }
                 signRequest.setDeleted(false);
                 signBook.setDeleted(false);
                 signBook.setDeleteDate(null);
@@ -1327,13 +1324,6 @@ public class SignBookService {
                 for (Target target : signRequest.getParentSignBook().getLiveWorkflow().getTargets().stream().filter(t -> t != null && fsAccessFactoryService.getPathIOType(t.getTargetUri()).equals(DocumentIOType.rest)).toList()) {
                     targetService.sendRest(target.getTargetUri(), signRequest.getId().toString(), "restored", signRequest.getParentSignBook().getLiveWorkflow().getCurrentStepNumber().toString(), userEppn, "");
                 }
-            }
-        }
-        if (restoredPendingRequest != null && SignRequestStatus.pending.equals(signBook.getStatus())) {
-            try {
-                signRequestService.sendReplayNotifications(restoredPendingRequest);
-            } catch (EsupSignatureMailException e) {
-                throw new EsupSignatureRuntimeException(e.getMessage());
             }
         }
     }
@@ -1750,6 +1740,9 @@ public class SignBookService {
     private void updateStatus(SignBook signBook, SignRequestStatus signRequestStatus, BusinessActionType eventType,
                               String action, String returnCode, String comment, String userEppn, String authUserEppn) {
         SignRequestStatus initialStatus = signBook.getStatus();
+        if (eventType == BusinessActionType.REQUEST_COMPLETED && initialStatus == SignRequestStatus.completed) {
+            return;
+        }
         SignRequestStatus finalStatus = signRequestStatus != null ? signRequestStatus : initialStatus;
         if(signRequestStatus != null) {
             signBook.setStatus(signRequestStatus);
@@ -2697,6 +2690,7 @@ public class SignBookService {
      */
     @Transactional
     public StepStatus initSign(Long signRequestId, String signRequestParamsJsonString, String comment, String formData, String password, String signWith, String sealCertificat, Long userShareId, String userEppn, String authUserEppn, boolean keepSignFields) throws IOException, EsupSignatureRuntimeException {
+        signBookRepository.findBySignRequestIdForUpdate(signRequestId).orElseThrow();
         SignRequest signRequest = signRequestService.getById(signRequestId);
         if (signRequest.hasExpired()) {
             throw new AccessDeniedException(messageSource.getMessage("signRequest.error.expiredReadOnly", null, LocaleContextHolder.getLocale()));

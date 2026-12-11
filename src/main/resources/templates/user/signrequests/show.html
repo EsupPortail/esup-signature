@@ -71,8 +71,8 @@
                 )}"></div>
                 <div th:replace="~{user/signrequests/includes/workspace :: document-tools}"></div>
                 <div th:replace="~{user/signrequests/includes/workspace :: workspace}"></div>
-                <th:block th:with="deletedWithoutPreview=${showSignRequest.toSignDocumentContentType == null && signRequestLight.deleted},
-                                   documentsArchived=${showSignRequest.signBookLight.archiveStatus == T(org.esupportail.esupsignature.entity.enums.ArchiveStatus).cleaned}">
+                <th:block th:fragment="document-availability" th:with="deletedWithoutPreview=${showSignRequest.toSignDocumentContentType == null && signRequestLight.deleted},
+                                   documentsArchived=${showSignRequest.signBookLight.archiveStatus == T(org.esupportail.esupsignature.entity.enums.ArchiveStatus).cleaned || (showSignRequest.toSignDocumentContentType == null && showSignRequest.originalDocuments.isEmpty() && !#strings.isEmpty(showSignRequest.exportedDocumentURI))}">
                     <div id="es-id-alert-signrequest-deleted" th:if="${deletedWithoutPreview}" class="es-validation-surface m-3 p-3 d-flex flex-column align-items-center gap-2">
                         <div id="es-id-signrequest-deleted-message" class="d-flex align-items-center gap-2 text-danger" role="status">
                             <i class="fi fi-rr-triangle-warning" aria-hidden="true"></i>
@@ -92,6 +92,11 @@
                             <label class="form-label mt-2" for="es-id-signrequest-archive-location" th:text="#{signRequestSidebar.archiveLocation}"></label>
                             <input id="es-id-signrequest-archive-location" type="text" class="form-control" th:value="${showSignRequest.exportedDocumentURI}" readonly />
                         </th:block>
+                        <a id="es-id-signrequest-archive-download" class="btn btn-success d-inline-flex align-items-center gap-2 mt-3"
+                           th:href="'/ws-secure/global/get-last-file/' + ${signRequestLight.id}" target="_blank" rel="noopener">
+                            <i class="fi fi-rr-download" aria-hidden="true"></i>
+                            <span th:text="#{signRequestTools.downloadSignedDocument}"></span>
+                        </a>
                     </div>
                     <div id="es-id-signrequest-unavailable" th:if="${showSignRequest.toSignDocumentContentType == null && showSignRequest.originalDocuments.isEmpty() && !deletedWithoutPreview && !documentsArchived}" class="es-validation-surface m-3 p-3 d-flex justify-content-center">
                         <div id="es-id-signrequest-unavailable-message" class="d-flex align-items-center gap-2 text-danger" role="status">

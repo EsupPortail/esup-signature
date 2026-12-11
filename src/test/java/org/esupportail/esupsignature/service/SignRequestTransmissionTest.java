@@ -1,11 +1,17 @@
 package org.esupportail.esupsignature.service;
 
 import org.esupportail.esupsignature.entity.SignRequest;
+import org.esupportail.esupsignature.entity.SignBook;
 import org.esupportail.esupsignature.entity.User;
+import org.esupportail.esupsignature.entity.enums.BusinessActionType;
 import org.esupportail.esupsignature.entity.enums.SignRequestStatus;
 import org.esupportail.esupsignature.service.interfaces.fs.FsFile;
 import org.esupportail.esupsignature.service.mail.MailService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.InOrder;
+import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.context.support.StaticMessageSource;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -14,6 +20,70 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class SignRequestTransmissionTest {
+    @ParameterizedTest
+    @CsvSource({"true,true", "true,false", "false,true", "false,false"})
+    void recordsRecipientAndDiscussionOnlyAfterSuccessfulDelivery(boolean delivered, boolean structuredLog) throws Exception {
+        SignRequestService service = mock(SignRequestService.class, CALLS_REAL_METHODS);
+        org.esupportail.esupsignature.config.GlobalProperties properties = new org.esupportail.esupsignature.config.GlobalProperties();
+        properties.setEnableSendByEmail(true);
+        ReflectionTestUtils.setField(service, "globalProperties", properties);
+        UserService userService = mock(UserService.class);
+        MailService mailService = mock(MailService.class);
+        CommentService commentService = mock(CommentService.class);
+        LogService logService = mock(LogService.class);
+        ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
+        messageSource.setBasename("i18n/messages");
+        ReflectionTestUtils.setField(service, "userService", userService);
+        ReflectionTestUtils.setField(service, "mailService", mailService);
+        ReflectionTestUtils.setField(service, "commentService", commentService);
+        ReflectionTestUtils.setField(service, "logService", logService);
+        ReflectionTestUtils.setField(service, "messageSource", messageSource);
+        SignRequest request = new SignRequest();
+        request.setId(42L);
+        request.setStatus(SignRequestStatus.completed);
+        if (structuredLog) {
+            request.setBusinessLogVersion(SignRequest.CURRENT_BUSINESS_LOG_VERSION);
+        }
+        SignBook signBook = new SignBook();
+        signBook.setSubject("Document");
+        signBook.setWorkflowName("Workflow");
+        request.setParentSignBook(signBook);
+        User sender = new User();
+        FsFile file = new FsFile(new ByteArrayInputStream(new byte[]{1, 2}), "signed.pdf", "application/pdf");
+        doReturn(request).when(service).getById(42L);
+        doReturn(true).when(service).canDownloadDocument(request);
+        doReturn(file).when(service).getLastSignedFsFile(request);
+        when(userService.getByEppn("actual")).thenReturn(sender);
+        when(mailService.transmitSignedFile(request, file, "recipient@example.org", sender, "Comment")).thenReturn(delivered);
+
+        assertThat(service.transmitSignedDocument(42L, "recipient@example.org", "actual", "Comment")).isEqualTo(delivered);
+
+        if (delivered) {
+            String action = "Document transmis par email";
+            String discussion = "Document transmis par email à recipient@example.org.";
+            InOrder order = inOrder(mailService, logService, commentService);
+            order.verify(mailService).transmitSignedFile(request, file, "recipient@example.org", sender, "Comment");
+            if (structuredLog) {
+                order.verify(logService).appendSignRequestAction(request, BusinessActionType.DOCUMENT_TRANSMITTED_BY_EMAIL,
+                        SignRequestStatus.completed, SignRequestStatus.completed, action, discussion, "SUCCESS",
+                        null, null, null, null, "actual", "actual");
+            } else {
+                order.verify(logService).create(42L, "Document", "Workflow", null, action, discussion,
+                        "SUCCESS", null, null, null, null, "actual", "actual");
+            }
+            order.verify(commentService).create(42L, discussion, 0, 0, 0, null, false, null, "actual");
+            verifyNoMoreInteractions(logService, commentService);
+            assertThat(request.getStatus()).isEqualTo(SignRequestStatus.completed);
+        } else {
+            verifyNoInteractions(logService, commentService);
+            when(mailService.transmitSignedFile(request, file, "recipient@example.org", sender, "Comment"))
+                    .thenThrow(new jakarta.mail.MessagingException("SMTP failure"));
+            assertThatThrownBy(() -> service.transmitSignedDocument(42L, "recipient@example.org", "actual", "Comment"))
+                    .isInstanceOf(jakarta.mail.MessagingException.class);
+            verifyNoInteractions(logService, commentService);
+        }
+    }
+
     @Test
     void refusesAnUnfinishedDocumentBeforeOpeningItsFile() throws Exception {
         SignRequestService service = mock(SignRequestService.class, CALLS_REAL_METHODS);

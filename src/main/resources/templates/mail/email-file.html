@@ -16,10 +16,11 @@
             <td style="padding:8px 0 16px; background-color:transparent; color:#0f172a; font-size:14px; line-height:1.6;">
                 <th:block th:replace="~{mail/layout.html :: documentTitle(~{:: documentName})}">
                     <th:block th:fragment="documentName">
-                        <a th:href="${url}" style="color:#1e40af; text-decoration:none;">
+                        <a th:if="${url != null}" th:href="${url}" style="color:#1e40af; text-decoration:none;">
                             <span th:if="${forwardedFileName == null}" th:text="${signBook.signRequests.get(0).originalDocuments.get(0).getFileName()}"></span>
                             <span th:if="${forwardedFileName != null}" th:text="${forwardedFileName}"></span>
                         </a>
+                        <span th:if="${url == null}" th:text="${forwardedFileName}"></span>
                     </th:block>
                 </th:block>
                 <p style="margin:0;">
@@ -38,15 +39,17 @@
         </tr>
     </table>
     <br>
-    <p style="margin:0 0 8px;"><span th:text="${mailMessages.get('email.file.accessHelp')}"></span></p>
-    <th:block th:replace="~{mail/layout.html :: action(${url}, ${mailMessages.get('email.accessDocument')})}"></th:block>
+    <th:block th:if="${url != null}">
+        <p style="margin:0 0 8px;"><span th:text="${mailMessages.get('email.file.accessHelp')}"></span></p>
+        <th:block th:replace="~{mail/layout.html :: action(${url}, ${mailMessages.get('email.accessDocument')})}"></th:block>
+    </th:block>
     <p style="margin:0 0 16px;">
         <span th:text="${mailMessages.get('email.file.controlHelp')}"></span>
         <a th:href="${urlControl}" style="color:#1e40af; font-weight:bold; text-decoration:underline;" th:text="${mailMessages.get('email.file.control')}"></a>
     </p>
 </th:block>
 <th:block th:fragment="additional">
-    <p style="margin:0 0 12px; padding:0; color:#475569; font-size:14px;">
+    <p th:if="${url != null}" style="margin:0 0 12px; padding:0; color:#475569; font-size:14px;">
         <span th:text="${mailMessages.get('email.file.linkWarning')}"></span> <span style="color:#0f172a; word-break:break-all;" th:text="${url}"></span>
     </p>
     <p style="margin:0 0 12px; color:#475569; font-size:14px;"><span th:text="${mailMessages.get('email.learnMore')}"></span> <a href="https://code.gouv.fr/sill/detail?name=Esup-Signature" style="color:#1e40af; text-decoration:underline;" th:text="${mailMessages.get('email.learnMoreLink')}"></a></p>

@@ -416,6 +416,12 @@ export class PdfRendererController {
         return renderScale;
     }
 
+    clearPageContent(container) {
+        // Repeated signature previews belong to the placement, not to the PDF render cycle.
+        const previews = Array.from(container.querySelectorAll(':scope > [data-es-repeat-signature]'));
+        container.replaceChildren(...previews);
+    }
+
     async renderTask(page, i, configPromise, renderCycleId = this.viewer.renderCycleId) {
         return new Promise((resolve, reject) => {
             let container = document.getElementById(`es-id-page_${i}`);
@@ -428,7 +434,7 @@ export class PdfRendererController {
                 this.insertPageAtCorrectPosition(container, i);
             } else {
                 this.viewer.layerController.disposeLocalAnnotationInteractions(container);
-                container.innerHTML = "";
+                this.clearPageContent(container);
                 container.style.marginBottom = `${10 * this.viewer.scale}px`;
             }
             placementInteractions.drop(container, {
