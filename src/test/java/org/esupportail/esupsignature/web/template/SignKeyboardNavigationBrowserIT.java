@@ -394,7 +394,7 @@ class SignKeyboardNavigationBrowserIT {
         assertFalse(choices.contains("text: Signature image"));
         assertFalse(choices.contains("paragraph:"));
         assertThat(page.getByRole(com.microsoft.playwright.options.AriaRole.RADIO)).hasCount(3);
-        page.locator("label[for='certType-openPkiCert']").click();
+        page.locator("#es-id-signature-mode-choice-openPkiCert").click();
         assertThat(page.locator("#certType-openPkiCert")).isChecked();
         page.locator("#certType-openPkiCert").focus();
         page.keyboard().press("ArrowDown");

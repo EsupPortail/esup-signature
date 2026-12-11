@@ -119,3 +119,28 @@ test('client transport without jQuery dependency stays unchanged', t => {
     assert.equal(Nexu.getClientFunction('nexu_get_certificates'), scope.nexu_get_certificates);
     assert.equal(scope.callUrl, transport);
 });
+
+test('local client detection publishes availability for the navbar', t => {
+    const previousDocument = globalThis.document;
+    const previousCustomEvent = globalThis.CustomEvent;
+    const events = [];
+    globalThis.document = {dispatchEvent: event => events.push(event)};
+    globalThis.CustomEvent = class {
+        constructor(type, options) {
+            this.type = type;
+            this.detail = options.detail;
+        }
+    };
+    t.after(() => {
+        globalThis.document = previousDocument;
+        globalThis.CustomEvent = previousCustomEvent;
+    });
+    const notifications = [];
+    const nexu = Object.create(Nexu.prototype);
+    nexu.clientAvailabilityListener = available => notifications.push(available);
+    nexu.notifyClientAvailability(true);
+    nexu.notifyClientAvailability(false);
+    assert.deepEqual(events.map(event => event.type), ['es:nexu-client-availability', 'es:nexu-client-availability']);
+    assert.deepEqual(events.map(event => event.detail.available), [true, false]);
+    assert.deepEqual(notifications, [true, false]);
+});

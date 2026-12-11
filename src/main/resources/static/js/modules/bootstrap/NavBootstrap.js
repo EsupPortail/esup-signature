@@ -6,6 +6,33 @@ function initDssClientStatus() {
         return;
     }
 
+    let localClientAvailable = false;
+    let connectedDssClient = statusIndicator?.classList.contains("text-bg-success") === true;
+    const updateStatus = () => {
+        const available = connectedDssClient || localClientAvailable;
+        let badgeClass = "text-bg-secondary";
+        let badgeLabel = globalThis.esupMessage("nav.status.disconnected");
+        let statusLabel = globalThis.esupMessage("nav.dssClient.disconnected");
+        if (available) {
+            badgeClass = "text-bg-success";
+            badgeLabel = globalThis.esupMessage("nav.status.connected");
+            statusLabel = globalThis.esupMessage("nav.dssClient.connected");
+        }
+        const badge = statusContainer.querySelector(".badge");
+        badge.textContent = badgeLabel;
+        badge.className = `badge ${badgeClass}`;
+        if (statusIndicator) {
+            statusIndicator.classList.remove("text-bg-light", "text-muted");
+            statusIndicator.classList.toggle("text-bg-success", available);
+            statusIndicator.classList.toggle("text-bg-secondary", !available);
+            statusIndicator.title = statusLabel;
+            statusIndicator.querySelector(".visually-hidden").textContent = statusLabel;
+        }
+    };
+    document.addEventListener("es:nexu-client-availability", event => {
+        localClientAvailable = event.detail.available;
+        updateStatus();
+    });
     userInfos.addEventListener("show.bs.collapse", async () => {
         try {
             const response = await fetch("/nexu-sign/dss-client-status");
@@ -13,22 +40,10 @@ function initDssClientStatus() {
                 return;
             }
             const status = await response.json();
-            const badge = statusContainer.querySelector(".badge");
-            badge.textContent = status.hasConnectedDssClient
-                ? globalThis.esupMessage("nav.status.connected", "Connecté")
-                : globalThis.esupMessage("nav.status.disconnected", "Non connecté");
-            badge.className = `badge ${status.hasConnectedDssClient ? "text-bg-success" : "text-bg-secondary"}`;
-            if (statusIndicator) {
-                const statusLabel = status.hasConnectedDssClient
-                    ? globalThis.esupMessage("nav.dssClient.connected", "Esup-DSS-Client connecté")
-                    : globalThis.esupMessage("nav.dssClient.disconnected", "Esup-DSS-Client non connecté");
-                statusIndicator.classList.toggle("text-bg-success", status.hasConnectedDssClient);
-                statusIndicator.classList.toggle("text-bg-secondary", !status.hasConnectedDssClient);
-                statusIndicator.title = statusLabel;
-                statusIndicator.querySelector(".visually-hidden").textContent = statusLabel;
-            }
+            connectedDssClient = status.hasConnectedDssClient;
+            updateStatus();
         } catch (error) {
-            console.debug(globalThis.esupMessage("nav.dssClient.statusUnavailable", "Statut Esup-DSS-Client indisponible"), error);
+            console.debug(globalThis.esupMessage("nav.dssClient.statusUnavailable"), error);
         }
     });
 }
