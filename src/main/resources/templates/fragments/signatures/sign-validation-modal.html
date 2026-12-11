@@ -80,7 +80,8 @@
                                           data-choose-type-message=#{signModal.chooseTypeRequired}">
                                 <div id="es-id-signature-mode-choices" class="es-signature-mode-choices" role="radiogroup" aria-describedby="es-id-signature-mode-help" th:aria-label="#{signModal.mode}">
                                     <p id="es-id-signature-mode-help" hidden th:text="#{signatureKeyboard.modeHelp}"></p>
-                                    <div class="es-signature-mode-choice"
+                                    <label class="es-signature-mode-choice"
+                                         th:id="'es-id-signature-mode-choice-' + ${signWith}"
                                          th:each="signWith : ${signWiths}"
                                          th:if="${signWith.name != 'sealCert' || sealCertOK}"
                                          th:with="modeLevels=${signWithLevels.get(signWith)}"
@@ -93,7 +94,7 @@
                                                th:data-level="${modeLevels.isEmpty() ? signWith.value : modeLevels[modeLevels.size() - 1].value}"
                                                th:data-mode-available="${signWith.name != 'nexuCert'}"
                                                th:disabled="${signWith.name == 'nexuCert'}"/>
-                                        <label class="es-signature-mode-choice-label" aria-hidden="true" th:for="'certType-' + ${signWith}">
+                                        <span class="es-signature-mode-choice-label" aria-hidden="true">
                                             <th:block th:switch="${signWith.name}">
                                                 <i th:case="'imageStamp'" class="fi fi-rr-picture es-signature-mode-icon" aria-hidden="true"></i>
                                                 <i th:case="'userCert'" class="fi fi-rr-id-badge es-signature-mode-icon" aria-hidden="true"></i>
@@ -107,7 +108,7 @@
                                             <span class="es-signature-mode-copy">
                                                 <span th:id="'es-id-signature-mode-title-' + ${signWith}" class="es-signature-mode-title" th:text="#{'signwith.' + ${signWith}}"></span>
 <!--                                                <span th:if="${signWith.name == 'imageStamp'}" class="fw-normal small" th:text="#{signModal.imageDescription}"></span>-->
-                                                <div th:id="'es-id-signature-mode-details-' + ${signWith}" class="d-flex flex-wrap gap-1 align-items-center">
+                                                <span th:id="'es-id-signature-mode-details-' + ${signWith}" class="d-flex flex-wrap gap-1 align-items-center">
                                                     <span class="es-signature-mode-level"
                                                            th:hidden="${signWith.name == 'nexuCert'}">
                                                         <th:block th:each="level : ${modeLevels}">
@@ -120,10 +121,10 @@
                                                     <span th:if="${signWith.name == 'nexuCert'}"
                                                            class="es-signature-mode-unavailable text-danger"
                                                            th:text="#{signModal.dssClientNotDetected}"></span>
-                                                </div>
+                                                </span>
                                             </span>
-                                        </label>
-                                    </div>
+                                        </span>
+                                    </label>
                                 </div>
                             </div>
                             <div id="es-id-seal-choose" class="mb-3 d-none" th:if="${sealCertificatPropertieses != null && !sealCertificatPropertieses.isEmpty()}">

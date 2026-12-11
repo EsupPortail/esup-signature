@@ -255,6 +255,14 @@ root.addEventListener('click', async event => {
 });
 window.addEventListener('hashchange', () => navigate());
 
+const skipLink = document.getElementById('es-skip-link');
+skipLink?.addEventListener('click', event => {
+    if (event.defaultPrevented || event.button > 0 || event.ctrlKey || event.metaKey
+            || event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    document.getElementById('es-skip-target')?.focus({preventScroll: true});
+});
+
 root.addEventListener('input', dismissOperationResultOnChange);
 root.addEventListener('change', dismissOperationResultOnChange);
 root.addEventListener('click', event => {

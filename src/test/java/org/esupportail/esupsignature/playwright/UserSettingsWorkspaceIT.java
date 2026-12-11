@@ -297,6 +297,8 @@ class UserSettingsWorkspaceIT {
             page.keyboard().press("Enter");
             assertThat(page.locator("#es-skip-target")).isFocused();
             assertThat(page.locator("#es-settings-panel-saisies")).isVisible();
+            assertThat(page).hasURL("http://settings.test/user/users#saisies");
+            assertThat(page.locator("#es-settings-panel-preferences")).isHidden();
         }
         assertTrue(errors.isEmpty(), errors.toString());
     }
