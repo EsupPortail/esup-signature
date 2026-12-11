@@ -25,9 +25,10 @@ public class DssClientApiController {
     }
 
     @PostMapping("/pair")
-    public DssClientPairResponse pair(@RequestBody DssClientPairRequest request) {
+    public ResponseEntity<DssClientPairResponse> pair(@RequestBody DssClientPairRequest request) {
         DssClientDeviceService.PairingResult result = deviceService.pairClient(request.getPairingUrlOrCode(), request);
-        return new DssClientPairResponse(result.deviceId(), result.secret(), result.websocketUrl());
+        return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore())
+                .body(new DssClientPairResponse(result.deviceId(), result.secret(), result.websocketUrl()));
     }
 
     @PostMapping("/revoke")

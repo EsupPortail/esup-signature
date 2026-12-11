@@ -1,0 +1,20 @@
+[
+  {
+    "operation": "hello",
+    "secret": "0123456789abcdef",
+    "deviceId": "device-123",
+    "timestamp": "2026-12-11T12:34:56.789Z",
+    "nonce": "nonce-456",
+    "data": "dss-client:v2|hello|device-123|2026-12-11T12:34:56.789Z|nonce-456",
+    "hmac": "2e04d17ef9d9238f9f1cfd7a7dbf0fe9c5392d6421d6118c6ebd8ba6e4b16c4c"
+  },
+  {
+    "operation": "revoke",
+    "secret": "0123456789abcdef",
+    "deviceId": "device-123",
+    "timestamp": "2026-12-11T12:34:56.789Z",
+    "nonce": "nonce-456",
+    "data": "dss-client:v2|revoke|device-123|2026-12-11T12:34:56.789Z|nonce-456",
+    "hmac": "69ca9e8c9753a9d9c76eeb26b3d4370f3d3453f911c4dbf25a74d3605c566b55"
+  }
+]

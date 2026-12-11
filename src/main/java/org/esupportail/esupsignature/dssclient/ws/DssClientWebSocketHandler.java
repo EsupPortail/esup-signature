@@ -16,12 +16,9 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.*;
-import java.util.concurrent.atomic.AtomicInteger;
 
 @Component
 public class DssClientWebSocketHandler extends TextWebSocketHandler {
@@ -29,20 +26,19 @@ public class DssClientWebSocketHandler extends TextWebSocketHandler {
     private static final Logger logger = LoggerFactory.getLogger(DssClientWebSocketHandler.class);
     private static final int MAX_TEXT_MESSAGE_SIZE = 2 * 1024 * 1024;
     private static final Duration HELLO_TIMEOUT = Duration.ofSeconds(15);
-    private static final Duration FAILED_HELLO_WINDOW = Duration.ofMinutes(5);
-    private static final int MAX_FAILED_HELLOS_PER_WINDOW = 20;
+    private static final int MAX_HELLO_MESSAGE_SIZE = 4096;
 
     private final ObjectMapper objectMapper;
     private final DssClientDeviceService deviceService;
     private final DssClientConnectionRegistry connectionRegistry;
-    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
+    private final ScheduledThreadPoolExecutor scheduler = new ScheduledThreadPoolExecutor(1, runnable -> {
         Thread thread = new Thread(runnable, "dss-client-ws-timeout");
         thread.setDaemon(true);
         return thread;
     });
-    private final Map<String, FailedHelloCounter> failedHelloCounters = new ConcurrentHashMap<>();
 
     public DssClientWebSocketHandler(ObjectMapper objectMapper, DssClientDeviceService deviceService, DssClientConnectionRegistry connectionRegistry) {
+        scheduler.setRemoveOnCancelPolicy(true);
         this.objectMapper = objectMapper;
         this.deviceService = deviceService;
         this.connectionRegistry = connectionRegistry;
@@ -50,7 +46,7 @@ public class DssClientWebSocketHandler extends TextWebSocketHandler {
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
-		session.setTextMessageSizeLimit(MAX_TEXT_MESSAGE_SIZE);
+		session.setTextMessageSizeLimit(MAX_HELLO_MESSAGE_SIZE);
         ScheduledFuture<?> timeout = scheduler.schedule(() -> {
             if (session.isOpen() && session.getAttributes().get("deviceId") == null) {
                 try {
@@ -64,7 +60,9 @@ public class DssClientWebSocketHandler extends TextWebSocketHandler {
 
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) throws Exception {
-        if (message.getPayloadLength() > MAX_TEXT_MESSAGE_SIZE) {
+        boolean unauthenticated = session.getAttributes().get("deviceId") == null;
+        if (message.getPayloadLength() > MAX_TEXT_MESSAGE_SIZE
+                || (unauthenticated && message.getPayloadLength() > MAX_HELLO_MESSAGE_SIZE)) {
             session.close(CloseStatus.TOO_BIG_TO_PROCESS);
             return;
         }
@@ -107,7 +105,7 @@ public class DssClientWebSocketHandler extends TextWebSocketHandler {
     }
 
     private void handleHello(WebSocketSession session, String payload) throws IOException {
-        if (isRateLimited(session)) {
+        if (session.getAttributes().putIfAbsent("helloAttempted", Boolean.TRUE) != null) {
             session.close(CloseStatus.POLICY_VIOLATION);
             return;
         }
@@ -124,12 +122,11 @@ public class DssClientWebSocketHandler extends TextWebSocketHandler {
                 sendAndClose(session, "association_pending");
                 return;
             }
-            recordFailedHello(session);
             logger.debug("DSS client hello rejected for device {}", abbreviate(hello.getDeviceId()));
             sendAndClose(session, "authentication_failed");
             return;
         }
-        resetFailedHello(session);
+        session.setTextMessageSizeLimit(MAX_TEXT_MESSAGE_SIZE);
         cancelHelloTimeout(session);
         String userEppn = device.userEppn();
         session.getAttributes().put("deviceId", device.deviceId());
@@ -179,44 +176,4 @@ public class DssClientWebSocketHandler extends TextWebSocketHandler {
         }
     }
 
-    private boolean isRateLimited(WebSocketSession session) {
-        FailedHelloCounter counter = failedHelloCounters.get(remoteKey(session));
-        if (counter == null || counter.isExpired()) {
-            return false;
-        }
-        return counter.count().get() >= MAX_FAILED_HELLOS_PER_WINDOW;
-    }
-
-    private void recordFailedHello(WebSocketSession session) {
-        String key = remoteKey(session);
-        failedHelloCounters.compute(key, (ignored, counter) -> {
-            if (counter == null || counter.isExpired()) {
-                counter = new FailedHelloCounter(Instant.now().plus(FAILED_HELLO_WINDOW));
-            }
-            counter.count().incrementAndGet();
-            return counter;
-        });
-    }
-
-    private void resetFailedHello(WebSocketSession session) {
-        failedHelloCounters.remove(remoteKey(session));
-    }
-
-    private String remoteKey(WebSocketSession session) {
-        InetSocketAddress remoteAddress = session.getRemoteAddress();
-        if (remoteAddress == null || remoteAddress.getAddress() == null) {
-            return "unknown";
-        }
-        return remoteAddress.getAddress().getHostAddress();
-    }
-
-    private record FailedHelloCounter(Instant expiresAt, AtomicInteger count) {
-        private FailedHelloCounter(Instant expiresAt) {
-            this(expiresAt, new AtomicInteger());
-        }
-
-        private boolean isExpired() {
-            return expiresAt.isBefore(Instant.now());
-        }
-    }
 }

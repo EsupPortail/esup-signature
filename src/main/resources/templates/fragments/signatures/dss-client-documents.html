@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<div th:fragment="documents" id="es-dss-client-documents" class="my-3"
+     th:attr="data-preparation-id=${preparationId},data-error-message=#{dssclient.documents.unavailable}">
+    <div id="es-dss-client-documents-pending" th:if="${preparedDocuments == null}"
+         th:attr="hx-get=@{/nexu-sign/dss-client-documents(deviceId=${deviceId},ids=${ids},preparationId=${preparationId})}"
+         hx-trigger="every 500ms" hx-target="#es-dss-client-documents" hx-swap="outerHTML"></div>
+    <section th:if="${preparedDocuments != null}" aria-labelledby="es-dss-client-documents-title">
+        <h4 id="es-dss-client-documents-title" class="h6" th:text="#{dssclient.documents.title}"></h4>
+        <p class="small" th:text="#{dssclient.documents.counts(${preparedDocuments.signatureCount},${preparedDocuments.fileCount})}"></p>
+        <p class="small" th:text="#{dssclient.documents.explanation}"></p>
+        <ol class="list-group list-group-numbered">
+            <li class="list-group-item" th:each="group, signature : ${preparedDocuments.documents}">
+                <span th:text="#{dssclient.documents.signature(${signature.count})}"></span>
+                <ul class="list-unstyled mb-0">
+                    <li th:each="document, file : ${group}" class="my-2 text-break">
+                        <label class="form-label user-select-text" th:for="${'es-dss-document-' + signature.index + '-' + file.index}"
+                               th:text="${document.name}"></label>
+                        <textarea readonly rows="2" class="form-control font-monospace small user-select-text"
+                                  th:id="${'es-dss-document-' + signature.index + '-' + file.index}"
+                                  th:text="${document.sha256}"></textarea>
+                    </li>
+                </ul>
+            </li>
+        </ol>
+    </section>
+</div>
+</html>

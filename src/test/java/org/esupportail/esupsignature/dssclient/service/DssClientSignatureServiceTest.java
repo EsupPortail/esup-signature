@@ -1,0 +1,203 @@
+package org.esupportail.esupsignature.dssclient.service;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import eu.europa.esig.dss.model.ToBeSigned;
+import org.apache.commons.codec.digest.DigestUtils;
+import org.esupportail.esupsignature.config.GlobalProperties;
+import org.esupportail.esupsignature.dss.model.*;
+import org.esupportail.esupsignature.dssclient.dto.DssClientDocumentDto;
+import org.esupportail.esupsignature.entity.Document;
+import org.esupportail.esupsignature.entity.SignRequest;
+import org.esupportail.esupsignature.entity.DssClientDevice;
+import org.esupportail.esupsignature.repository.SignRequestRepository;
+import org.esupportail.esupsignature.service.*;
+import org.esupportail.esupsignature.service.security.PreAuthorizeService;
+import org.esupportail.esupsignature.service.utils.StepStatus;
+import org.esupportail.esupsignature.service.utils.sign.NexuService;
+import org.junit.jupiter.api.Test;
+import org.springframework.context.support.ResourceBundleMessageSource;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+class DssClientSignatureServiceTest {
+    @Test
+    void knownHashUsesOneStableReadAndIsolatesOriginalBytes() throws Exception {
+        Fixture fixture = new Fixture();
+        byte[] source;
+        try (java.io.InputStream input = new org.springframework.core.io.ClassPathResource(
+                "dss-client/sha256-reference.txt").getInputStream()) {
+            source = input.readAllBytes();
+        }
+        MultipartFile file = mock(MultipartFile.class);
+        when(file.getOriginalFilename()).thenReturn("convention.pdf");
+        when(file.getBytes()).thenReturn(source);
+        SignatureDocumentForm form = new SignatureDocumentForm();
+        form.setDocumentToSign(file);
+        List<DssClientDocumentDto> documents = fixture.service.prepareDocuments(form);
+        source[0] = 'x';
+        assertThat(documents.get(0).getSha256())
+                .isEqualTo("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        assertThat(form.getDocumentToSign().getBytes()).isEqualTo("abc".getBytes(StandardCharsets.UTF_8));
+        verify(file, times(1)).getBytes();
+    }
+
+    @Test
+    void invalidNamesAreRejected() throws Exception {
+        Fixture fixture = new Fixture();
+        for (String name : List.of("", " ", "bad\n.pdf", "x".repeat(256))) {
+            SignatureDocumentForm form = scalar(name, "abc");
+            assertThatThrownBy(() -> fixture.service.prepareDocuments(form)).hasMessageContaining("nom");
+        }
+    }
+
+    @Test
+    void scalarAndGroupedBatchKeepFileAndSignatureOrder() throws Exception {
+        Fixture fixture = new Fixture();
+        SignatureMultipleDocumentsForm grouped = new SignatureMultipleDocumentsForm();
+        grouped.setDocumentsToSign(List.of(file("convention.pdf", "abc"), file("annexe.pdf", "annexe")));
+        fixture.forms.put(1L, grouped);
+        fixture.forms.put(2L, scalar("autre.pdf", "autre"));
+        fixture.sign(List.of(1L, 2L));
+        assertThat(fixture.signMessage.path("dataToSign").size()).isEqualTo(2);
+        assertThat(fixture.signMessage.path("documents").size()).isEqualTo(2);
+        assertThat(fixture.signMessage.at("/documents/0/0/name").asText()).isEqualTo("convention.pdf");
+        assertThat(fixture.signMessage.at("/documents/0/1/name").asText()).isEqualTo("annexe.pdf");
+        assertThat(fixture.signMessage.at("/documents/1/0/name").asText()).isEqualTo("autre.pdf");
+        assertThat(fixture.signMessage.at("/documents/0/0/sha256").asText())
+                .isEqualTo(fixture.dssInputHashes.get(1L).get(0));
+        assertThat(fixture.signMessage.at("/documents/0/1/sha256").asText())
+                .isEqualTo(fixture.dssInputHashes.get(1L).get(1));
+        assertThat(fixture.signMessage.at("/documents/1/0/sha256").asText())
+                .isEqualTo(fixture.dssInputHashes.get(2L).get(0));
+        DssClientSignatureService.PreparedDocuments metadata =
+                fixture.service.getPreparedDocuments("device", List.of(1L, 2L), "attempt");
+        assertThat(metadata.getSignatureCount()).isEqualTo(2);
+        assertThat(metadata.getFileCount()).isEqualTo(3);
+        assertThat(fixture.service.getPreparedDocuments("device", List.of(1L, 2L), "old")).isNull();
+        verify(fixture.nexuService).getSignDocumentResponse(eq(1L), any(), same(grouped), eq("owner"));
+        verify(fixture.nexuService, never()).getAbstractSignatureForm(anyLong());
+    }
+
+    @Test
+    void scalarDataHasExactlyOneGroupAndKeepsPreviousPdfRevisions() throws Exception {
+        Fixture fixture = new Fixture();
+        fixture.forms.put(1L, scalar("signed.pdf", "%PDF-previous-revisions\n%%EOF"));
+        fixture.sign(List.of(1L));
+        assertThat(fixture.signMessage.path("dataToSign").isTextual()).isTrue();
+        assertThat(fixture.signMessage.path("documents").size()).isEqualTo(1);
+        assertThat(fixture.signMessage.at("/documents/0").size()).isEqualTo(1);
+        assertThat(fixture.signMessage.at("/documents/0/0/sha256").asText())
+                .isEqualTo(DigestUtils.sha256Hex("%PDF-previous-revisions\n%%EOF"));
+    }
+
+    @Test
+    void changedSourceInvalidatesPreparationAndRetryRebuildsTogether() throws Exception {
+        Fixture fixture = new Fixture();
+        fixture.forms.put(1L, scalar("document.pdf", "initial"));
+        fixture.changeDuringConfirmation = true;
+        assertThatThrownBy(() -> fixture.sign(List.of(1L))).hasMessageContaining("changé");
+        assertThat(fixture.service.getPreparedDocuments("device", List.of(1L), "attempt")).isNull();
+        verify(fixture.nexuService, never()).getSignDocumentResponse(anyLong(), any(), any(), anyString());
+        fixture.changeDuringConfirmation = false;
+        fixture.forms.put(1L, scalar("document.pdf", "changed"));
+        fixture.sign(List.of(1L));
+        assertThat(fixture.signMessage.at("/documents/0/0/sha256").asText()).isEqualTo(DigestUtils.sha256Hex("changed"));
+        verify(fixture.nexuService, times(2)).getDataToSign(eq(1L), eq("owner"), any());
+    }
+
+    private static DssMultipartFile file(String name, String content) {
+        return new DssMultipartFile("input", name, "application/pdf", content.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static SignatureDocumentForm scalar(String name, String content) {
+        SignatureDocumentForm form = new SignatureDocumentForm();
+        form.setDocumentToSign(file(name, content));
+        return form;
+    }
+
+    private static class Fixture {
+        private final DssClientConnectionRegistry registry = mock(DssClientConnectionRegistry.class);
+        private final DssClientDeviceService devices = mock(DssClientDeviceService.class);
+        private final NexuService nexuService = mock(NexuService.class);
+        private final SignRequestService requests = mock(SignRequestService.class);
+        private final SignRequestRepository repository = mock(SignRequestRepository.class);
+        private final DssClientErrorMessageResolver errors = mock(DssClientErrorMessageResolver.class);
+        private final PreAuthorizeService authorization = mock(PreAuthorizeService.class);
+        private final Map<Long, AbstractSignatureForm> forms = new HashMap<>();
+        private final DssClientSignatureService service;
+        private final ObjectMapper mapper = new ObjectMapper();
+        private ObjectNode signMessage;
+        private final Map<Long, List<String>> dssInputHashes = new HashMap<>();
+        private String source = "initial";
+        private boolean changeDuringConfirmation;
+
+        private Fixture() throws Exception {
+            ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
+            messages.setBasename("i18n/messages");
+            messages.setDefaultEncoding("UTF-8");
+            service = new DssClientSignatureService(registry, devices, nexuService, requests,
+                    mock(SignBookService.class), mock(ReportService.class), authorization, repository,
+                    errors, mock(GlobalProperties.class), messages);
+            when(devices.findActiveDevice("owner", "device")).thenReturn(Optional.of(new DssClientDevice()));
+            when(registry.findConnectedDevices("owner")).thenReturn(List.of("device"));
+            when(authorization.signRequestSign(anyLong(), eq("owner"), eq("owner"))).thenReturn(true);
+            when(repository.findById(anyLong())).thenAnswer(invocation -> Optional.of(mock(SignRequest.class)));
+            when(requests.getToSignDocuments(anyLong())).thenAnswer(invocation -> {
+                Document document = mock(Document.class);
+                when(document.getFileName()).thenReturn("source.pdf");
+                return List.of(document);
+            });
+            when(nexuService.getSourceFingerprints(anyLong())).thenAnswer(invocation -> List.of(DigestUtils.sha256Hex(source)));
+            when(nexuService.getSignatureForm(anyLong(), anyString(), any())).thenAnswer(invocation -> forms.get(invocation.getArgument(0)));
+            when(nexuService.getDataToSign(anyLong(), anyString(), any())).thenAnswer(invocation -> {
+                AbstractSignatureForm form = invocation.getArgument(2);
+                List<MultipartFile> files = new ArrayList<>();
+                if (form instanceof SignatureMultipleDocumentsForm multipleDocumentsForm) {
+                    files.addAll(multipleDocumentsForm.getDocumentsToSign());
+                } else {
+                    files.add(((SignatureDocumentForm) form).getDocumentToSign());
+                }
+                List<String> hashes = new ArrayList<>();
+                for (MultipartFile file : files) {
+                    hashes.add(DigestUtils.sha256Hex(file.getBytes()));
+                }
+                dssInputHashes.put(invocation.getArgument(0), hashes);
+                return new ToBeSigned(new byte[]{1, 2, 3});
+            });
+            when(requests.applyEndOfSignRules(anyLong(), anyString(), anyString(), any(), anyString())).thenReturn(StepStatus.last_end);
+            when(errors.resolveServerError(any())).thenAnswer(invocation -> invocation.getArgument(0));
+            when(registry.sendAndAwait(anyString(), anyString(), anyString(), anyMap(), any())).thenAnswer(invocation -> {
+                Map<String, Object> message = invocation.getArgument(3);
+                ObjectNode response = mapper.createObjectNode();
+                response.put("sessionId", (String) message.get("sessionId"));
+                if ("certificate_request".equals(message.get("type"))) {
+                    response.put("type", "certificate_response");
+                    response.put("certificate", "AQ==");
+                    response.put("encryptionAlgorithm", "RSA");
+                } else {
+                    signMessage = mapper.valueToTree(message);
+                    response.put("type", "sign_response");
+                    if (forms.size() == 1) {
+                        response.put("signatureValue", "AQ==");
+                    } else {
+                        response.putArray("signatureValues").add("AQ==").add("Ag==");
+                    }
+                    if (changeDuringConfirmation) {
+                        source = "changed";
+                    }
+                }
+                return response;
+            });
+        }
+
+        private void sign(List<Long> ids) {
+            service.sign("owner", "owner", ids, "device", null, "attempt");
+        }
+    }
+}

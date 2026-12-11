@@ -47,15 +47,16 @@ public class DssClientDeviceService {
     private final GlobalProperties globalProperties;
     private final MessageSource messageSource;
     private final SecureRandom secureRandom = new SecureRandom();
-    private final Map<String, Instant> usedHelloNonces = new ConcurrentHashMap<>();
+    private final DssClientNonceService dssClientNonceService;
     private final Map<String, AtomicInteger> approvalAttempts = new ConcurrentHashMap<>();
 
-    public DssClientDeviceService(DssClientDeviceRepository deviceRepository, DssClientPairingCodeRepository pairingCodeRepository, UserService userService, GlobalProperties globalProperties, MessageSource messageSource) {
+    public DssClientDeviceService(DssClientDeviceRepository deviceRepository, DssClientPairingCodeRepository pairingCodeRepository, UserService userService, GlobalProperties globalProperties, MessageSource messageSource, DssClientNonceService dssClientNonceService) {
         this.deviceRepository = deviceRepository;
         this.pairingCodeRepository = pairingCodeRepository;
         this.userService = userService;
         this.globalProperties = globalProperties;
         this.messageSource = messageSource;
+        this.dssClientNonceService = dssClientNonceService;
     }
 
     @Transactional
@@ -211,18 +212,18 @@ public class DssClientDeviceService {
 
     @Transactional(readOnly = true)
     public Optional<AuthenticatedDevice> authenticateHello(DssClientHelloMessage hello) {
-        return authenticateProjection(hello, EnumSet.of(DssClientDeviceStatus.ACTIVE), "websocket")
+        return authenticateProjection(hello, EnumSet.of(DssClientDeviceStatus.ACTIVE), "hello")
                 .map(device -> new AuthenticatedDevice(device.getDeviceId(), device.getUserEppn()));
     }
 
     @Transactional(readOnly = true)
     public boolean authenticatePendingHello(DssClientHelloMessage hello) {
-        return authenticateProjection(hello, EnumSet.of(DssClientDeviceStatus.PENDING), "websocket").isPresent();
+        return authenticateProjection(hello, EnumSet.of(DssClientDeviceStatus.PENDING), "hello").isPresent();
     }
 
     @Transactional(readOnly = true)
     public boolean authenticateRevokedHello(DssClientHelloMessage hello) {
-        return authenticateProjection(hello, EnumSet.of(DssClientDeviceStatus.REVOKED), "websocket").isPresent();
+        return authenticateProjection(hello, EnumSet.of(DssClientDeviceStatus.REVOKED), "hello").isPresent();
     }
 
     private Optional<DssClientDeviceRepository.DssClientHelloProjection> authenticateProjection(
@@ -231,6 +232,10 @@ public class DssClientDeviceService {
                 || !StringUtils.hasText(hello.getTimestamp()) || !StringUtils.hasText(hello.getNonce())
                 || !StringUtils.hasText(hello.getSignature())) {
             logAuthenticationFailure(hello, operation, acceptedStatuses, "missing_fields", null);
+            return Optional.empty();
+        }
+        if (!operation.equals(hello.getType())) {
+            logAuthenticationFailure(hello, operation, acceptedStatuses, "invalid_type", null);
             return Optional.empty();
         }
         Instant now = Instant.now();
@@ -249,11 +254,11 @@ public class DssClientDeviceService {
             logAuthenticationFailure(hello, operation, acceptedStatuses, "status_not_accepted", null);
             return Optional.empty();
         }
-        if (!verifyHelloSignature(device.getDeviceId(), device.getSecretHash(), hello.getTimestamp(), hello.getNonce(), hello.getSignature())) {
+        if (!verifySignature(operation, hello.getDeviceId(), device.getSecretHash(), hello.getTimestamp(), hello.getNonce(), hello.getSignature())) {
             logAuthenticationFailure(hello, operation, acceptedStatuses, "invalid_signature", null);
             return Optional.empty();
         }
-        if (!rememberNonce(device.getDeviceId(), hello.getNonce())) {
+        if (!dssClientNonceService.consume(device.getDeviceId(), hello.getNonce(), nonceExpiry(hello.getTimestamp()))) {
             logAuthenticationFailure(hello, operation, acceptedStatuses, "nonce_reused", null);
             return Optional.empty();
         }
@@ -312,32 +317,20 @@ public class DssClientDeviceService {
         }
     }
 
-    private boolean rememberNonce(String deviceId, String nonce) {
-        purgeExpiredNonces();
-        String key = deviceId + ":" + nonce;
-        Instant expiresAt = Instant.now().plus(HELLO_TIMESTAMP_TOLERANCE);
-        return usedHelloNonces.putIfAbsent(key, expiresAt) == null;
-    }
-
-    private void purgeExpiredNonces() {
-        Instant now = Instant.now();
-        usedHelloNonces.entrySet().removeIf(entry -> entry.getValue().isBefore(now));
-    }
-
-    public boolean verifyHelloSignature(DssClientDevice device, String timestamp, String nonce, String signature) {
-        if (device == null || device.getStatus() != DssClientDeviceStatus.ACTIVE || !StringUtils.hasText(timestamp)
-                || !StringUtils.hasText(nonce) || !StringUtils.hasText(signature)) {
-            return false;
+    private Instant nonceExpiry(String timestamp) {
+        try {
+            return Instant.parse(timestamp).plus(HELLO_TIMESTAMP_TOLERANCE);
+        } catch (DateTimeParseException exception) {
+            return Instant.ofEpochMilli(Long.parseLong(timestamp)).plus(HELLO_TIMESTAMP_TOLERANCE);
         }
-        return verifyHelloSignature(device.getDeviceId(), device.getSecretHash(), timestamp, nonce, signature);
     }
 
-    private boolean verifyHelloSignature(String deviceId, String secretHash, String timestamp, String nonce, String signature) {
+    private boolean verifySignature(String operation, String deviceId, String secretHash, String timestamp, String nonce, String signature) {
         if (!StringUtils.hasText(deviceId) || !StringUtils.hasText(secretHash) || !StringUtils.hasText(timestamp)
                 || !StringUtils.hasText(nonce) || !StringUtils.hasText(signature)) {
             return false;
         }
-        String data = deviceId + "|" + timestamp + "|" + nonce;
+        String data = "dss-client:v2|" + operation + "|" + deviceId + "|" + timestamp + "|" + nonce;
         String expected = hmacHex(secretHash, data);
         return MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8), signature.getBytes(StandardCharsets.UTF_8));
     }

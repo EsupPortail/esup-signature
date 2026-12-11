@@ -88,6 +88,27 @@ class DssClientWebSocketHandlerTest {
 		verify(connections).finishSignatureProgress("device", "request");
 	}
 
+    @Test
+    void unauthenticatedPayloadIsLimitedBeforeParsing() throws Exception {
+        WebSocketSession session = session();
+        handler.afterConnectionEstablished(session);
+        verify(session).setTextMessageSizeLimit(4096);
+        handler.handleTextMessage(session, new TextMessage("x".repeat(4097)));
+        verify(session).close(CloseStatus.TOO_BIG_TO_PROCESS);
+        verifyNoInteractions(devices);
+    }
+
+    @Test
+    void oneAttemptPerConnectionDoesNotBlockOtherConnections() throws Exception {
+        WebSocketSession first = session();
+        handler.handleTextMessage(first, hello());
+        handler.handleTextMessage(first, hello());
+        verify(devices, times(1)).authenticateHello(any());
+        WebSocketSession second = session();
+        handler.handleTextMessage(second, hello());
+        verify(devices, times(2)).authenticateHello(any());
+    }
+
     private WebSocketSession session() {
         WebSocketSession session = mock(WebSocketSession.class);
         Map<String, Object> attributes = new HashMap<>();

@@ -4,6 +4,14 @@ import com.fasterxml.jackson.databind.JsonNode;
 import eu.europa.esig.dss.model.ToBeSigned;
 import org.esupportail.esupsignature.config.GlobalProperties;
 import org.esupportail.esupsignature.dss.model.AbstractSignatureForm;
+import org.esupportail.esupsignature.dss.model.SignatureDocumentForm;
+import org.esupportail.esupsignature.dss.model.SignatureMultipleDocumentsForm;
+import org.esupportail.esupsignature.dss.model.DssMultipartFile;
+import org.esupportail.esupsignature.dssclient.dto.DssClientDocumentDto;
+import org.apache.commons.codec.digest.DigestUtils;
+import org.springframework.context.MessageSource;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.web.multipart.MultipartFile;
 import org.esupportail.esupsignature.dss.model.SignDocumentResponse;
 import org.esupportail.esupsignature.dss.model.SignResponse;
 import org.esupportail.esupsignature.dssclient.exception.DssClientSignatureException;
@@ -28,7 +36,9 @@ import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class DssClientSignatureService {
@@ -49,8 +59,11 @@ public class DssClientSignatureService {
     private final SignRequestRepository signRequestRepository;
     private final DssClientErrorMessageResolver errorMessageResolver;
     private final GlobalProperties globalProperties;
+    private final MessageSource messageSource;
+    private final Map<String, PreparedDocuments> preparedDocumentsByDevice = new ConcurrentHashMap<>();
+    private final Set<String> signingDevices = ConcurrentHashMap.newKeySet();
 
-    public DssClientSignatureService(DssClientConnectionRegistry connectionRegistry, DssClientDeviceService deviceService, NexuService nexuService, SignRequestService signRequestService, SignBookService signBookService, ReportService reportService, PreAuthorizeService preAuthorizeService, SignRequestRepository signRequestRepository, DssClientErrorMessageResolver errorMessageResolver, GlobalProperties globalProperties) {
+    public DssClientSignatureService(DssClientConnectionRegistry connectionRegistry, DssClientDeviceService deviceService, NexuService nexuService, SignRequestService signRequestService, SignBookService signBookService, ReportService reportService, PreAuthorizeService preAuthorizeService, SignRequestRepository signRequestRepository, DssClientErrorMessageResolver errorMessageResolver, GlobalProperties globalProperties, MessageSource messageSource) {
         this.connectionRegistry = connectionRegistry;
         this.deviceService = deviceService;
         this.nexuService = nexuService;
@@ -61,9 +74,10 @@ public class DssClientSignatureService {
         this.signRequestRepository = signRequestRepository;
         this.errorMessageResolver = errorMessageResolver;
         this.globalProperties = globalProperties;
+        this.messageSource = messageSource;
     }
 
-    public void sign(String userEppn, String authUserEppn, List<Long> ids, String deviceId, Long massSignReportId) {
+    public void sign(String userEppn, String authUserEppn, List<Long> ids, String deviceId, Long massSignReportId, String preparationId) {
         if (ids == null || ids.isEmpty()) {
             throw new EsupSignatureRuntimeException("Aucun document à signer");
         }
@@ -82,10 +96,18 @@ public class DssClientSignatureService {
             }
         }
         reportService.checkReportOwner(massSignReportId, authUserEppn);
-        signBatch(userEppn, authUserEppn, ids, deviceId, massSignReportId);
+        if (!signingDevices.add(deviceId)) {
+            throw documentError("busy");
+        }
+        preparedDocumentsByDevice.remove(deviceId);
+        try {
+            signBatch(userEppn, authUserEppn, ids, deviceId, massSignReportId, preparationId);
+        } finally {
+            signingDevices.remove(deviceId);
+        }
     }
 
-    private void signBatch(String userEppn, String authUserEppn, List<Long> ids, String deviceId, Long massSignReportId) {
+    private void signBatch(String userEppn, String authUserEppn, List<Long> ids, String deviceId, Long massSignReportId, String preparationId) {
 		String sessionId = UUID.randomUUID().toString();
         String certificateCorrelationId = UUID.randomUUID().toString();
         List<Long> pendingIds = new ArrayList<>(ids);
@@ -111,10 +133,13 @@ public class DssClientSignatureService {
 			long batchBytes = 0;
             for (int index = 0; index < ids.size(); index++) {
                 Long id = ids.get(index);
+                List<String> sourceFingerprints = nexuService.getSourceFingerprints(id);
                 AbstractSignatureForm signatureForm = nexuService.getSignatureForm(id, userEppn, signatureDate);
                 signatureForm.setCertificate(certificate);
                 signatureForm.setCertificateChain(certificateChain);
                 signatureForm.setEncryptionAlgorithm(encryptionAlgorithm);
+                List<DssClientDocumentDto> documents = prepareDocuments(signatureForm);
+                assertUnchanged(id, sourceFingerprints);
                 ToBeSigned dataToSign = nexuService.getDataToSign(id, userEppn, signatureForm);
 				if (dataToSign.getBytes().length > MAX_DATA_TO_SIGN_BYTES) {
 					throw new EsupSignatureRuntimeException("Les données à signer dépassent la limite autorisée");
@@ -124,21 +149,33 @@ public class DssClientSignatureService {
 					throw new EsupSignatureRuntimeException("Le lot de données à signer dépasse la limite autorisée");
 				}
                 nexuService.saveNexuSignature(id, signatureForm, userEppn);
-                String digestAlgorithm = signatureForm.getDigestAlgorithm() != null ? signatureForm.getDigestAlgorithm().getName() : "SHA256";
-                preparedSignatures.add(new PreparedSignature(id, dataToSign, digestAlgorithm));
+                String digestAlgorithm = "SHA256";
+                if (signatureForm.getDigestAlgorithm() != null) {
+                    digestAlgorithm = signatureForm.getDigestAlgorithm().getName();
+                }
+                preparedSignatures.add(new PreparedSignature(id, dataToSign, digestAlgorithm, signatureForm,
+                        documents, sourceFingerprints));
             }
 
-            String digestAlgorithm = preparedSignatures.get(0).digestAlgorithm();
-            if (preparedSignatures.stream().anyMatch(signature -> !digestAlgorithm.equals(signature.digestAlgorithm()))) {
+            String digestAlgorithm = preparedSignatures.get(0).getDigestAlgorithm();
+            if (preparedSignatures.stream().anyMatch(signature -> !digestAlgorithm.equals(signature.getDigestAlgorithm()))) {
                 throw new EsupSignatureRuntimeException("Les documents à signer n'utilisent pas le même algorithme de condensat");
             }
 
             String signCorrelationId = UUID.randomUUID().toString();
 			Map<String, Object> signMessage = clientMessage("sign_request", sessionId, signCorrelationId, documentNames);
             List<String> encodedDataToSign = preparedSignatures.stream()
-                    .map(signature -> Base64.getEncoder().encodeToString(signature.dataToSign().getBytes()))
+                    .map(signature -> Base64.getEncoder().encodeToString(signature.getDataToSign().getBytes()))
                     .toList();
-            signMessage.put("dataToSign", encodedDataToSign.size() == 1 ? encodedDataToSign.get(0) : encodedDataToSign);
+            if (encodedDataToSign.size() == 1) {
+                signMessage.put("dataToSign", encodedDataToSign.get(0));
+            } else {
+                signMessage.put("dataToSign", encodedDataToSign);
+            }
+            List<List<DssClientDocumentDto>> documents = preparedSignatures.stream()
+                    .map(PreparedSignature::getDocuments).toList();
+            signMessage.put("documents", documents);
+            preparedDocumentsByDevice.put(deviceId, new PreparedDocuments(ids, documents, preparationId));
             signMessage.put("digestAlgo", digestAlgorithm);
             connectionRegistry.startSignatureProgress(deviceId, signCorrelationId, encodedDataToSign.size());
 			JsonNode signResponseNode = connectionRegistry.sendAndAwait(deviceId, sessionId,
@@ -147,18 +184,22 @@ public class DssClientSignatureService {
 			assertSession(signResponseNode, sessionId);
             List<byte[]> signatureValues = readSignatureValues(signResponseNode, preparedSignatures.size());
 
+            for (PreparedSignature preparedSignature : preparedSignatures) {
+                assertUnchanged(preparedSignature.getId(), preparedSignature.sourceFingerprints);
+            }
             for (int index = 0; index < preparedSignatures.size(); index++) {
                 PreparedSignature preparedSignature = preparedSignatures.get(index);
                 SignResponse signResponse = new SignResponse();
                 signResponse.setSignatureValue(signatureValues.get(index));
-                AbstractSignatureForm abstractSignatureForm = nexuService.getAbstractSignatureForm(preparedSignature.id());
+                AbstractSignatureForm abstractSignatureForm = preparedSignature.signatureForm;
                 abstractSignatureForm.setSignatureValue(signResponse.getSignatureValue());
-                SignDocumentResponse ignored = nexuService.getSignDocumentResponse(preparedSignature.id(), signResponse, abstractSignatureForm, userEppn);
-                updateSignatureState(userEppn, authUserEppn, preparedSignature.id(), massSignReportId);
-                pendingIds.remove(preparedSignature.id());
-                logger.info("DSS client signature confirmed for user {} signRequest {} device {}", userEppn, preparedSignature.id(), deviceId);
+                SignDocumentResponse ignored = nexuService.getSignDocumentResponse(preparedSignature.getId(), signResponse, abstractSignatureForm, userEppn);
+                updateSignatureState(userEppn, authUserEppn, preparedSignature.getId(), massSignReportId);
+                pendingIds.remove(preparedSignature.getId());
+                logger.info("DSS client signature confirmed for user {} signRequest {} device {}", userEppn, preparedSignature.getId(), deviceId);
             }
         } catch (Exception e) {
+            preparedDocumentsByDevice.remove(deviceId);
 			cancelSessionQuietly(deviceId, sessionId);
             Exception resolvedError = errorMessageResolver.resolveServerError(e);
             handleSignatureError(pendingIds, massSignReportId, authUserEppn, resolvedError);
@@ -274,7 +315,100 @@ public class DssClientSignatureService {
         return result;
     }
 
-    private record PreparedSignature(Long id, ToBeSigned dataToSign, String digestAlgorithm) {}
+    private static class PreparedSignature {
+        private final Long id;
+        private final ToBeSigned dataToSign;
+        private final String digestAlgorithm;
+        private final AbstractSignatureForm signatureForm;
+        private final List<DssClientDocumentDto> documents;
+        private final List<String> sourceFingerprints;
+
+        private PreparedSignature(Long id, ToBeSigned dataToSign, String digestAlgorithm,
+                                  AbstractSignatureForm signatureForm, List<DssClientDocumentDto> documents,
+                                  List<String> sourceFingerprints) {
+            this.id = id;
+            this.dataToSign = dataToSign;
+            this.digestAlgorithm = digestAlgorithm;
+            this.signatureForm = signatureForm;
+            this.documents = documents;
+            this.sourceFingerprints = sourceFingerprints;
+        }
+        private Long getId() { return id; }
+        private ToBeSigned getDataToSign() { return dataToSign; }
+        private String getDigestAlgorithm() { return digestAlgorithm; }
+        private List<DssClientDocumentDto> getDocuments() { return documents; }
+    }
+
+    public static class PreparedDocuments {
+        private final List<Long> ids;
+        private final String preparationId;
+        private final List<List<DssClientDocumentDto>> documents;
+        private final Instant expiresAt = Instant.now().plus(Duration.ofMinutes(10));
+
+        private PreparedDocuments(List<Long> ids, List<List<DssClientDocumentDto>> documents, String preparationId) {
+            this.preparationId = preparationId;
+            this.ids = List.copyOf(ids);
+            this.documents = List.copyOf(documents);
+        }
+        public List<List<DssClientDocumentDto>> getDocuments() { return documents; }
+        public int getSignatureCount() { return documents.size(); }
+        public int getFileCount() { return documents.stream().mapToInt(List::size).sum(); }
+    }
+
+    public PreparedDocuments getPreparedDocuments(String deviceId, List<Long> ids, String preparationId) {
+        PreparedDocuments preparedDocuments = preparedDocumentsByDevice.get(deviceId);
+        if (preparedDocuments != null && preparedDocuments.expiresAt.isAfter(Instant.now())
+                && Objects.equals(preparedDocuments.preparationId, preparationId) && preparedDocuments.ids.equals(ids)) {
+            return preparedDocuments;
+        }
+        return null;
+    }
+
+    @Scheduled(fixedDelay = 60000)
+    public void cleanupPreparedDocuments() {
+        preparedDocumentsByDevice.entrySet().removeIf(entry -> entry.getValue().expiresAt.isBefore(Instant.now()));
+    }
+
+    List<DssClientDocumentDto> prepareDocuments(AbstractSignatureForm signatureForm) throws IOException {
+        List<DssClientDocumentDto> documents = new ArrayList<>();
+        if (signatureForm instanceof SignatureMultipleDocumentsForm multipleDocumentsForm) {
+            List<DssMultipartFile> snapshots = new ArrayList<>();
+            for (DssMultipartFile document : multipleDocumentsForm.getDocumentsToSign()) {
+                snapshots.add(snapshot(document, documents));
+            }
+            if (snapshots.isEmpty()) {
+                throw documentError("invalid");
+            }
+            multipleDocumentsForm.setDocumentsToSign(List.copyOf(snapshots));
+        } else {
+            SignatureDocumentForm documentForm = (SignatureDocumentForm) signatureForm;
+            documentForm.setDocumentToSign(snapshot(documentForm.getDocumentToSign(), documents));
+        }
+        return List.copyOf(documents);
+    }
+
+    private DssMultipartFile snapshot(MultipartFile document, List<DssClientDocumentDto> documents) throws IOException {
+        String name = document.getOriginalFilename();
+        if (name == null || name.isBlank() || name.length() > 255
+                || name.codePoints().anyMatch(Character::isISOControl)) {
+            throw documentError("invalid");
+        }
+        byte[] source = document.getBytes();
+        byte[] bytes = Arrays.copyOf(source, source.length);
+        documents.add(new DssClientDocumentDto(name, DigestUtils.sha256Hex(bytes)));
+        return new DssMultipartFile(name, name, document.getContentType(), bytes);
+    }
+
+    private void assertUnchanged(Long id, List<String> fingerprints) throws IOException {
+        if (!fingerprints.equals(nexuService.getSourceFingerprints(id))) {
+            throw documentError("changed");
+        }
+    }
+
+    private EsupSignatureRuntimeException documentError(String code) {
+        return new EsupSignatureRuntimeException(messageSource.getMessage(
+                "dssclient.documents." + code, null, Locale.getDefault()));
+    }
 
     private void assertMessageType(JsonNode message, String expectedType) {
         assertMessageType(message, expectedType, List.of());

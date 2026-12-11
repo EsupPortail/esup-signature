@@ -142,6 +142,22 @@ public class NexuProcessController implements Serializable {
 		return ResponseEntity.ok(dssClientConnectionRegistry.getSignatureProgress(deviceId));
 	}
 
+    @GetMapping("/dss-client-documents")
+    public String dssClientDocuments(@ModelAttribute("userEppn") String userEppn,
+                                     @RequestParam("deviceId") String deviceId,
+                                     @RequestParam("ids") List<Long> ids,
+                                     @RequestParam("preparationId") String preparationId, Model model) {
+        if (dssClientDeviceService.findActiveDevice(userEppn, deviceId).isEmpty()) {
+            throw new AccessDeniedException(userEppn);
+        }
+        model.addAttribute("preparedDocuments",
+                dssClientSignatureService.getPreparedDocuments(deviceId, ids, preparationId));
+        model.addAttribute("deviceId", deviceId);
+        model.addAttribute("ids", ids);
+        model.addAttribute("preparationId", preparationId);
+        return "fragments/signatures/dss-client-documents :: documents";
+    }
+
 	private Map<String, Object> buildDssClientStatus(String userEppn) {
 		boolean hasRegisteredDssClient = dssClientDeviceService.hasRegisteredDevice(userEppn);
 		List<String> connectedDeviceIds = dssClientConnectionRegistry.findConnectedDevices(userEppn);
@@ -162,9 +178,10 @@ public class NexuProcessController implements Serializable {
 										   @ModelAttribute("authUserEppn") String authUserEppn,
 										   @RequestParam("ids") List<Long> ids,
 										   @RequestParam("deviceId") String deviceId,
-										   @RequestParam(value = "massSignReportId", required = false) Long massSignReportId) {
+										   @RequestParam(value = "massSignReportId", required = false) Long massSignReportId,
+                                           @RequestParam("preparationId") String preparationId) {
 		try {
-			dssClientSignatureService.sign(userEppn, authUserEppn, ids, deviceId, massSignReportId);
+			dssClientSignatureService.sign(userEppn, authUserEppn, ids, deviceId, massSignReportId, preparationId);
 			return ResponseEntity.ok(Map.of("status", "signed"));
 		} catch (DssClientSignatureException e) {
 			Map<String, Object> body = new HashMap<>();

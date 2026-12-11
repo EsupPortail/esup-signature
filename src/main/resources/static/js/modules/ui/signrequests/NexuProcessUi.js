@@ -1,3 +1,4 @@
+import {htmx} from "../../utils/Htmx.js?version=@resource.version@";
 import {cloneTemplate} from "../../utils/DomTemplates.js?version=@resource.version@";
 import {Nexu} from "./Nexu.js?version=@resource.version@";
 
@@ -220,19 +221,31 @@ export class NexuProcessUi {
         }
         this.dssClientSignatureStarted = true;
         this.setProcessState('active');
-        Nexu.rootElement = this.rootElement;
-        Nexu.ids = ids;
-        Nexu.massSignReportId = massSignReportId ?? "";
-        Nexu.rootUrl = rootUrl;
-        Nexu.updateProgressBar("Signature avec Esup-DSS-Client", "35%");
-        const payload = new URLSearchParams();
-        ids.forEach(id => payload.append('ids', id));
-        payload.append('deviceId', selectedDevice);
-        if (massSignReportId != null) {
-            payload.append('massSignReportId', massSignReportId);
-        }
-        this.startDssClientProgressPolling(rootUrl, selectedDevice, ids.length);
         try {
+            Nexu.rootElement = this.rootElement;
+            Nexu.ids = ids;
+            Nexu.massSignReportId = massSignReportId ?? "";
+            Nexu.rootUrl = rootUrl;
+            Nexu.updateProgressBar("Signature avec Esup-DSS-Client", "35%");
+            const payload = new URLSearchParams();
+            ids.forEach(id => payload.append('ids', id));
+            payload.append('deviceId', selectedDevice);
+            const preparationId = Array.from(crypto.getRandomValues(new Uint8Array(16)),
+                value => value.toString(16).padStart(2, '0')).join('');
+            payload.append('preparationId', preparationId);
+            const documentParameters = new URLSearchParams(payload);
+            const documentsUrl = Nexu.serverUrl(rootUrl, '/nexu-sign/dss-client-documents') + '?' + documentParameters.toString();
+            const documentsElement = document.getElementById('es-dss-client-documents');
+            documentsElement?.replaceChildren();
+            await htmx.ajax('GET', documentsUrl,
+                {target: '#es-dss-client-documents', swap: 'outerHTML'});
+            if (document.getElementById('es-dss-client-documents')?.dataset.preparationId !== preparationId) {
+                throw new Error(documentsElement?.dataset.errorMessage);
+            }
+            if (massSignReportId != null) {
+                payload.append('massSignReportId', massSignReportId);
+            }
+            this.startDssClientProgressPolling(rootUrl, selectedDevice, ids.length);
             const response = await fetch(Nexu.serverUrl(rootUrl, '/nexu-sign/dss-client-sign'), {
                 method: 'POST',
                 headers: {...Nexu.csrfHeaders(), 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json'},
@@ -247,12 +260,22 @@ export class NexuProcessUi {
             this.stopDssClientProgressPolling();
             await this.completeDssClientProgress(ids.length);
             Nexu.updateProgressBar("Signature terminée", "100%");
-            window.location.href = ids.length === 1
-                ? '/' + urlProfil + '/signrequests/' + ids[0] : '/' + urlProfil + '/signbooks';
+            await htmx.ajax('GET', documentsUrl, {target: '#es-dss-client-documents', swap: 'outerHTML'});
+            this.setProcessState('success');
+            const returnLink = document.getElementById('es-id-return2');
+            if (returnLink && ids.length > 1) {
+                returnLink.href = '/' + urlProfil + '/signbooks';
+            }
         } catch (error) {
             this.stopDssClientProgressPolling();
             this.stopDssClientProgressAnimation();
             this.dssClientSignatureStarted = false;
+            const documentsElement = document.getElementById('es-dss-client-documents');
+            documentsElement?.replaceChildren();
+            documentsElement?.removeAttribute('hx-trigger');
+            if (documentsElement) {
+                htmx.process(documentsElement);
+            }
             Nexu.error({responseJSON: error.responseJSON || error});
         }
     }

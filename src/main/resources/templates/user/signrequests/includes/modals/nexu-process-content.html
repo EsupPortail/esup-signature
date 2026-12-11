@@ -12,6 +12,7 @@
                       data-legacy-nexu-enabled=${legacyNexuEnabled == null || legacyNexuEnabled}">
         <input th:each="nexuId : ${ids}" type="hidden" class="nexu-id" th:value="${nexuId}">
 
+        <div id="es-dss-client-documents" class="my-3" th:attr="data-error-message=#{dssclient.documents.unavailable}"></div>
         <div class="es-nexu-process__surface" aria-live="polite">
             <div class="es-nexu-process__view" data-nexu-view="active">
                 <div class="es-nexu-process__icon es-nexu-process__icon--primary" aria-hidden="true">

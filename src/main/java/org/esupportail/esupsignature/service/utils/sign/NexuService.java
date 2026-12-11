@@ -9,6 +9,7 @@ import eu.europa.esig.dss.signature.DocumentSignatureService;
 import eu.europa.esig.dss.signature.MultipleDocumentsSignatureService;
 import eu.europa.esig.dss.spi.DSSUtils;
 import eu.europa.esig.dss.validation.reports.Reports;
+import org.apache.commons.codec.digest.DigestUtils;
 import org.esupportail.esupsignature.dss.DssUtilsService;
 import org.esupportail.esupsignature.dss.model.*;
 import org.esupportail.esupsignature.entity.*;
@@ -59,6 +60,17 @@ public class NexuService {
         this.nexuSignatureRepository = nexuSignatureRepository;
         this.dssUtilsService = dssUtilsService;
         this.auditTrailService = auditTrailService;
+    }
+
+    @Transactional(readOnly = true)
+    public List<String> getSourceFingerprints(Long signRequestId) throws IOException {
+        List<String> fingerprints = new ArrayList<>();
+        for (Document document : signRequestService.getToSignDocuments(signRequestId)) {
+            try (InputStream input = document.getInputStream()) {
+                fingerprints.add(document.getId() + "|" + document.getFileName() + "|" + DigestUtils.sha256Hex(input));
+            }
+        }
+        return List.copyOf(fingerprints);
     }
 
 	@SuppressWarnings({ "rawtypes", "unchecked" })
