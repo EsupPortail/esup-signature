@@ -3039,6 +3039,9 @@ public class SignRequestService {
 	public List<SignRequestStepsWsDto> getStepsDto(Long id) {
 		List<SignRequestStepsWsDto> signRequestStepsWsDtos = new ArrayList<>();
 		SignRequest signRequest = getById(id);
+		if (signRequest == null) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+		}
 		int i = 1;
 		for(LiveWorkflowStep liveWorkflowStep : signRequest.getParentSignBook().getLiveWorkflow().getLiveWorkflowSteps()) {
 			SignRequestStepsWsDto signRequestStepsWsDto = new SignRequestStepsWsDto();

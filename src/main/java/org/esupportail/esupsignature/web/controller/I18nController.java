@@ -23,6 +23,7 @@ public class I18nController {
 
     private static final List<String> JAVASCRIPT_MESSAGE_KEYS = List.of(
             "common.action.cancel",
+            "report.massSign.error",
             "common.action.close",
             "common.action.confirm",
             "client.flow.passwordTitle",

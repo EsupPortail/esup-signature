@@ -1004,16 +1004,12 @@ export class ListSignBooksUi {
             });
             return;
         }
-        const massSignModal = document.getElementById('massSignModal');
-        if (massSignModal) bootstrap.Modal.getOrCreateInstance(massSignModal).hide();
         let signRequestIds = document.querySelectorAll('.sign-requests-ids:checked');
         let ids = [];
         let nbNotViewed = 0;
         for (let i = 0; i < signRequestIds.length ; i++) {
             let checkbox = signRequestIds[i];
-            if(checkbox.getAttribute("data-es-signrequest-status") === 'pending' && checkbox.getAttribute("data-es-signrequest-deleted") !== 'true') {
-                ids.push(signRequestIds[i].value);
-            }
+            ids.push(checkbox.value);
             if(checkbox.getAttribute("data-es-viewed") === 'false') {
                 nbNotViewed++;
             }
@@ -1032,59 +1028,113 @@ export class ListSignBooksUi {
                     },
                     callback: function (result) {
                         if (result) {
-                            self.massSign(ids);
+                            self.previewMassSign(ids);
                         }
                     }
                 });
             } else {
-                self.massSign(ids);
+                self.previewMassSign(ids);
             }
         } else {
             esupDialog.alert({dialogType: 'warning', message: globalThis.esupMessage('dialog.message.noSignableRequests')});
         }
     }
 
+    async previewMassSign(ids) {
+        const source = document.getElementById('es-id-mass-sign-preview-source');
+        if (!source || source.esPreviewPending) return;
+        const signWith = this.certTypeInputs.find(input => input.checked)?.value;
+        const signaturePanel = document.getElementById('es-id-signature-panel-host');
+        if (signaturePanel?.classList.contains('show')) {
+            await new Promise(resolve => {
+                signaturePanel.addEventListener('hidden.bs.modal', resolve, {once: true});
+                bootstrap.Modal.getOrCreateInstance(signaturePanel).hide();
+            });
+        }
+        source.esMassSignPreviewUi = this;
+        source.esMassSignPreviewRequest = {ids, signWith};
+        source.esPreviewPending = true;
+        document.getElementById('es-id-mass-sign-preview-content').replaceChildren(
+            cloneTemplate('es-id-mass-sign-preview-loading-template'));
+        const modalElement = document.getElementById('es-id-mass-sign-preview-modal');
+        source.esPreviewShown = new Promise(resolve => {
+            modalElement.addEventListener('shown.bs.modal', resolve, {once: true});
+            bootstrap.Modal.getOrCreateInstance(modalElement, {backdrop: 'static', keyboard: false}).show();
+        });
+        htmx.process(source);
+        htmx.trigger(source, 'es-mass-preview');
+    }
+
+    bindMassSignPreview() {
+        const button = document.getElementById('es-id-mass-sign-preview-continue');
+        button?.addEventListener('click', async () => {
+            if (button.disabled) return;
+            button.disabled = true;
+            const ids = button.dataset.esIds.split(',').filter(Boolean);
+            const modalElement = document.getElementById('es-id-mass-sign-preview-modal');
+            await document.getElementById('es-id-mass-sign-preview-source').esPreviewShown;
+            await new Promise(resolve => {
+                modalElement.addEventListener('hidden.bs.modal', resolve, {once: true});
+                bootstrap.Modal.getOrCreateInstance(modalElement).hide();
+            });
+            await this.massSign(ids);
+        });
+    }
+
     async massSign(ids) {
-        let waitModal = document.querySelector("#es-id-wait");
+        const waitModal = document.getElementById('es-id-wait');
         const modal = bootstrap.Modal.getOrCreateInstance(waitModal, {backdrop: 'static', keyboard: false});
-        modal.show();
-        this.ensureSealCertificateSelection();
-        let signRequestUrlParams;
-        signRequestUrlParams = {
-            "ids" : JSON.stringify(ids),
-            "signWith" : this.certTypeInputs.find(input => input.checked)?.value,
-            "password" : document.querySelector("#es-id-password")?.value,
-            "sealCertificat" : document.querySelector("#es-id-seal-certificat")?.value
-        };
-        this.reset();
-        let self = this;
+        const shown = new Promise(resolve => {
+            waitModal.addEventListener('shown.bs.modal', resolve, {once: true});
+            modal.show();
+        });
+        let errorMessage;
         try {
-            const response = await fetch("/" + this.mode + "/signbooks/mass-sign?" + self.csrf.parameterName + "=" + self.csrf.token, {
+            this.ensureSealCertificateSelection();
+            const params = {
+                ids: JSON.stringify(ids),
+                signWith: this.certTypeInputs.find(input => input.checked)?.value,
+                password: document.getElementById('es-id-password')?.value,
+                sealCertificat: document.getElementById('es-id-seal-certificat')?.value
+            };
+            this.reset();
+            const response = await fetch('/' + this.mode + '/signbooks/mass-sign?' + this.csrf.parameterName + '=' + this.csrf.token, {
                 method: 'POST',
                 headers: {
                     'X-Requested-With': 'XMLHttpRequest',
                     'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'
                 },
-                body: new URLSearchParams(Object.entries(signRequestUrlParams).map(([key, value]) => [key, value ?? '']))
+                body: new URLSearchParams(Object.entries(params).map(([key, value]) => [key, value ?? '']))
             });
+            const responseText = (await response.text()).trim();
+            if (response.status === 500 && responseText === 'initNexu') {
+                document.location.href = '/nexu-sign/start?ids=' + ids;
+                return;
+            }
             if (!response.ok) {
-                const responseText = await response.text();
-                const error = new Error(responseText || `HTTP ${response.status}`);
-                error.responseText = responseText;
-                throw error;
+                if (response.status === 500 && response.headers.get('Content-Type')?.startsWith('text/plain')) {
+                    errorMessage = responseText;
+                }
+                throw new Error(`HTTP ${response.status}`);
             }
             document.location.reload();
-        } catch (e) {
-            if (e.responseText === "initNexu") {
-                document.location.href = "/nexu-sign/start?ids=" + ids;
-            } else {
-                modal.hide();
-                this.markReportsDirty();
-                const reportsLink = document.getElementById('es-id-signbooks-reports-link');
-                if (reportsLink) {
-                    esupDialog.alert({dialogType: 'error', message: reportsLink.dataset.errorMessage});
-                }
+        } catch (error) {
+            this.markReportsDirty();
+            const fallback = globalThis.esupMessage('report.massSign.error');
+            if (!errorMessage) {
+                errorMessage = fallback;
             }
+        } finally {
+            await shown;
+            await new Promise(resolve => {
+                waitModal.addEventListener('hidden.bs.modal', resolve, {once: true});
+                modal.hide();
+            });
+        }
+        if (errorMessage) {
+            const message = document.createElement('span');
+            message.textContent = errorMessage;
+            esupDialog.alert({dialogType: 'error', message});
         }
     }
 
@@ -1182,4 +1232,32 @@ document.addEventListener('htmx:after:swap', event => {
 document.addEventListener('htmx:finally:request', event => {
     const ctx = event.detail.ctx;
     ctx.listSignBooksUi?.finishPageRequest(ctx);
+});
+
+document.addEventListener('htmx:config:request', event => {
+    const ctx = event.detail.ctx;
+    if (!ctx.sourceElement.esMassSignPreviewUi) return;
+    ctx.massSignPreviewUi = ctx.sourceElement.esMassSignPreviewUi;
+    const request = ctx.sourceElement.esMassSignPreviewRequest;
+    ctx.request.body.set('ids', JSON.stringify(request.ids));
+    ctx.request.body.set('signWith', request.signWith);
+});
+document.addEventListener('htmx:after:swap', event => {
+    const ctx = event.detail.ctx;
+    if (ctx.massSignPreviewUi && ctx.response?.raw.ok && !ctx.error) {
+        ctx.massSignPreviewUi.bindMassSignPreview();
+    }
+});
+document.addEventListener('htmx:finally:request', event => {
+    const ctx = event.detail.ctx;
+    if (!ctx.massSignPreviewUi) return;
+    ctx.sourceElement.esPreviewPending = false;
+    if (!ctx.response?.raw.ok || ctx.error || ctx.status !== 'swapped') {
+        const content = document.getElementById('es-id-mass-sign-preview-content');
+        const status = content.querySelector('[role="status"]');
+        if (status) {
+            status.textContent = globalThis.esupMessage('report.massSign.error');
+            status.classList.add('text-danger');
+        }
+    }
 });

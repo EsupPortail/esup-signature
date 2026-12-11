@@ -9,8 +9,8 @@
 <body>
 <main layout:fragment="page-main" role="main">
     <nav id="es-id-breadcrumb" th:aria-label="#{common.navigation.breadcrumb}" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase ps-2">
-        <ol id="es-id-breadcrumb-ol" class="breadcrumb">
-            <li class="breadcrumb-item es-breadcrumb-title active"><i class="fi fi-rr-file-signature"></i>&nbsp;Signature eIDAS</li>
+        <ol id="es-id-breadcrumb-ol" class="breadcrumb mb-0 flex-nowrap overflow-hidden">
+            <li aria-current="page" class="breadcrumb-item es-breadcrumb-title active gap-2"><i class="fi fi-rr-file-signature"></i>Signature eIDAS</li>
         </ol>
     </nav>
     <th:block layout:replace="~{fragments/layout/content :: document(contentClasses='flex-column align-content-center gap-1 gap-xxl-3')}">

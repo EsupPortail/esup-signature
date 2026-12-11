@@ -188,6 +188,40 @@ class UserSettingsWorkspaceIT {
         }
     }
 
+    @Test
+    void directDevicesLinkNeverDisplaysPreferences() {
+        page.addInitScript("""
+                window.preferencesWasVisible = false;
+                window.settingsHashes = [];
+                new MutationObserver(() => {
+                    const panel = document.getElementById('es-settings-panel-preferences');
+                    if (panel && !panel.hidden && panel.getBoundingClientRect().height > 0) {
+                        window.preferencesWasVisible = true;
+                    }
+                    if (location.hash) window.settingsHashes.push(location.hash);
+                }).observe(document, {subtree: true, childList: true, attributes: true});
+                """);
+        page.navigate("http://settings.test/user/users#appareils");
+        assertThat(page.locator("#es-settings-panel-appareils")).isVisible();
+        assertThat(page.locator("#es-settings-panel-preferences")).isHidden();
+        assertThat(page.locator("#es-id-user-settings-breadcrumb-title")).hasText(
+                messages.getMessage("settings.workspace.devices", null, Locale.FRENCH));
+        assertEquals("20px", page.locator("#es-id-breadcrumb .fi-rr-user")
+                .evaluate("element => getComputedStyle(element, '::before').fontSize"));
+        assertEquals("flex", page.locator("#es-id-breadcrumb .breadcrumb-item").first()
+                .evaluate("element => getComputedStyle(element).display"));
+        assertEquals("10px", page.locator("#es-id-breadcrumb a[href='/user/users#preferences']")
+                .evaluate("element => getComputedStyle(element).paddingLeft"));
+        assertEquals("32px", page.locator("#es-id-breadcrumb .es-breadcrumb-title")
+                .evaluate("element => getComputedStyle(element).height"));
+        assertEquals(false, page.evaluate("window.preferencesWasVisible"));
+        assertEquals(false, page.evaluate("window.settingsHashes.includes('#preferences')"));
+        assertEquals(0, reads.getOrDefault("/user/users/sections/preferences", 0));
+        select("preferences");
+        assertThat(page.locator("#es-settings-panel-preferences")).isVisible();
+        assertEquals(0, reads.getOrDefault("/user/users/sections/preferences", 0));
+    }
+
     private void open() {
         page.setViewportSize(1440, 900);
         page.navigate("http://settings.test/user/users");

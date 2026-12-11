@@ -9,9 +9,9 @@
 <body class="es-public-page">
 <main layout:fragment="page-main" role="main">
     <nav id="es-id-breadcrumb" th:aria-label="#{common.navigation.breadcrumb}" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase ps-2">
-        <ol id="es-id-breadcrumb-ol" class="breadcrumb">
-            <li th:if="${(auditTrail != null || simpleReport != null || (error != null && error))}" class="breadcrumb-item active"><a href="/public/control" th:text="#{common.action.back}"></a></li>
-            <li th:unless="${(auditTrail != null || simpleReport != null || (error != null && error))}" class="breadcrumb-item es-breadcrumb-title active"><i class="fi fi-rr-registration-paper"></i><span th:text="#{publicControl.title}"></span></li>
+        <ol id="es-id-breadcrumb-ol" class="breadcrumb mb-0 flex-nowrap overflow-hidden">
+            <li th:if="${(auditTrail != null || simpleReport != null || (error != null && error))}" class="breadcrumb-item"><a href="/public/control" th:text="#{common.action.back}"></a></li>
+            <li aria-current="page" th:unless="${(auditTrail != null || simpleReport != null || (error != null && error))}" class="breadcrumb-item es-breadcrumb-title active gap-2"><i class="fi fi-rr-registration-paper"></i><span th:text="#{publicControl.title}"></span></li>
         </ol>
     </nav>
     <th:block layout:replace="~{fragments/layout/content :: document(contentClasses='flex-column gap-2 gap-xxl-3 p-2')}">

@@ -247,19 +247,17 @@ class SignBookServiceTest {
         Report report = new Report();
         report.setId(3L);
         when(reportService.createReport("signer")).thenReturn(report);
-        doReturn(StepStatus.completed).when(service)
-                .initSign(1L, null, null, null, null, "imageStamp", null, null, "signer", "signer", false);
 
         service.initMassSign("signer", "signer", "[\"1\"]", new MockHttpSession(), null, "imageStamp", null);
 
         assertThat(originalParams).isEmpty();
-        verify(service).initSign(1L, null, null, null, null, "imageStamp", null, null, "signer", "signer", false);
-        verify(reportService).addSignRequestToReport(3L, 1L, ReportStatus.signed, "signer");
+        verify(service, never()).initSign(anyLong(), any(), any(), any(), any(), any(), any(), any(), any(), any(), anyBoolean());
+        verify(reportService).addSignRequestToReport(3L, 1L, ReportStatus.cancelled, "signer");
         verify(reportService).addSignRequestToReport(3L, 2L, ReportStatus.noSignField, "signer");
     }
 
     @Test
-    void massSignLogsSpecificReasonBeforeGenericFailure() throws Exception {
+    void massSignLogsAndPreservesSpecificReason() throws Exception {
         SignBookService service = mock(SignBookService.class, CALLS_REAL_METHODS);
         SignRequestService signRequestService = mock(SignRequestService.class);
         ReportService reportService = mock(ReportService.class);
@@ -278,10 +276,8 @@ class SignBookServiceTest {
         Report report = new Report();
         report.setId(3L);
         when(reportService.createReport("signer")).thenReturn(report);
-        when(messageSource.getMessage("report.reportstatus.userNotInCurrentStep", null, java.util.Locale.FRENCH))
+        when(messageSource.getMessage("report.massSign.userNotInCurrentStep", null, java.util.Locale.FRENCH))
                 .thenReturn("User not in current step");
-        when(messageSource.getMessage("report.reportstatus.error", null, java.util.Locale.FRENCH))
-                .thenReturn("Unknown error");
         ch.qos.logback.classic.Logger logger = (ch.qos.logback.classic.Logger)
                 org.slf4j.LoggerFactory.getLogger(SignBookService.class);
         ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> listAppender =
@@ -290,11 +286,11 @@ class SignBookServiceTest {
         logger.addAppender(listAppender);
         try {
             assertThat(service.initMassSign("signer", "signer", "[\"1\"]", new MockHttpSession(),
-                    "secret-password", "nexuCert", null)).isEqualTo("Unknown error");
+                    "secret-password", "nexuCert", null)).isEqualTo("User not in current step");
             assertThat(listAppender.list).anySatisfy(event -> {
                 assertThat(event.getLevel()).isEqualTo(ch.qos.logback.classic.Level.WARN);
                 assertThat(event.getFormattedMessage()).contains("reportId=3", "signWith=nexuCert",
-                        "stepStatuses=[not_completed]", "reason=User not in current step")
+                        "stepStatuses=[]", "reason=User not in current step")
                         .doesNotContain("secret-password");
             });
         } finally {

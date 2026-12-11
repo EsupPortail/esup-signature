@@ -996,14 +996,28 @@ class SelectUserBrowserIT {
         assertThat(page.locator("tfoot")).hasCount(0);
     }
 
-    @Test
-    void nativeMassSigningKeepsTheEncodedContractAndErrorFeedback() {
+    @ParameterizedTest
+    @ValueSource(strings = {"plain", "html", "network", "nexu"})
+    void nativeMassSigningKeepsTheEncodedContractAndErrorFeedback(String scenario) {
         page.addScriptTag(new Page.AddScriptTagOptions().setUrl("/vendor/bootstrap/dist/js/bootstrap.bundle.min.js"));
-        page.route("**/user/signbooks/mass-sign?*", route -> route.fulfill(new Route.FulfillOptions()
-                .setStatus(500).setBody("Failed")));
+        page.route("**/user/signbooks/mass-sign?*", route -> {
+            if ("network".equals(scenario)) {
+                route.abort();
+            } else if ("html".equals(scenario)) {
+                route.fulfill(new Route.FulfillOptions().setStatus(500).setContentType("text/html")
+                        .setBody("<html>initNexu</html>"));
+            } else if ("nexu".equals(scenario)) {
+                route.fulfill(new Route.FulfillOptions().setStatus(500).setContentType("text/plain")
+                        .setBody("initNexu\n"));
+            } else {
+                route.fulfill(new Route.FulfillOptions().setStatus(500).setContentType("text/plain").setBody("Failed"));
+            }
+        });
+        page.route("**/nexu-sign/start?*", route -> route.fulfill(new Route.FulfillOptions()
+                .setContentType("text/html").setBody("<html></html>")));
         page.evaluate("""
                 () => {
-                    document.body.innerHTML = `<div id="es-id-wait" class="modal"><div class="modal-dialog"><div class="modal-content"></div></div></div>
+                    document.body.innerHTML = `<div id="es-id-wait" class="modal fade"><div class="modal-dialog"><div class="modal-content"></div></div></div>
                         <input name="certType" type="radio" value="userCert" checked><input id="es-id-password" value="a&amp;b +é">
                         <select id="es-id-seal-certificat"><option value="8">Seal</option></select>
                         <div id="bar"></div><p id="es-id-bar-text"></p><span id="es-id-signbooks-reports-dirty" hidden>Rapports</span>
@@ -1011,16 +1025,27 @@ class SelectUserBrowserIT {
                     Object.assign(filtersUi, {csrf: {parameterName: '_csrf', token: 'test-token'},
                         certTypeInputs: Array.from(document.querySelectorAll('[name="certType"]')),
                         reportsDirtyStorageKey: 'es-test-reports-dirty'});
-                    window.esupDialog = {alert: options => window.signError = options.message};
+                    window.esupDialog = {alert: options => window.signError = options.message.textContent};
                 }
                 """);
+        if ("nexu".equals(scenario)) {
+            page.evaluate("() => { void filtersUi.massSign(['42', '43']); }");
+            page.waitForURL("**/nexu-sign/start?ids=42,43");
+            return;
+        }
         Request request = page.waitForRequest("**/user/signbooks/mass-sign?*", () ->
                 page.evaluate("() => filtersUi.massSign(['42', '43'])"));
         assertEquals("application/x-www-form-urlencoded; charset=UTF-8", request.headers().get("content-type"));
         assertEquals("XMLHttpRequest", request.headers().get("x-requested-with"));
         assertEquals("ids=%5B%2242%22%2C%2243%22%5D&signWith=userCert&password=a%26b+%2B%C3%A9&sealCertificat=8", request.postData());
         assertEquals(true, request.url().endsWith("?_csrf=test-token"));
-        assertEquals("Échec", page.evaluate("() => signError"));
+        String expectedMessage = "La signature en masse a rencontré une erreur. Consultez les rapports de signature en masse pour en connaître le résultat.";
+        if ("plain".equals(scenario)) {
+            expectedMessage = "Failed";
+        }
+        assertEquals(expectedMessage, page.evaluate("() => signError"));
+        assertThat(page.locator("#es-id-wait")).not().isVisible();
+        assertThat(page.locator(".modal-backdrop")).hasCount(0);
         assertThat(page.locator("#es-id-signbooks-reports-dirty")).isVisible();
         assertEquals("true", page.evaluate("() => sessionStorage.getItem('es-test-reports-dirty')"));
     }

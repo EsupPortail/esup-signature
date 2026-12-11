@@ -56,6 +56,39 @@ class ConsolidatedMigrationTest {
     }
 
     @Test
+    void cancelledReportStatusMigratesExistingConstraintWithoutChangingOldValues() throws Exception {
+        try (Connection connection = pgSimpleDataSource.getConnection(); Statement statement = connection.createStatement()) {
+            statement.execute("CREATE TABLE report_sign_request_report_status_map (report_id bigint, "
+                    + "sign_request_report_status_map_key bigint, sign_request_report_status_map smallint, "
+                    + "CONSTRAINT report_sign_request_report_s_sign_request_report_status_m_check "
+                    + "CHECK (sign_request_report_status_map BETWEEN 0 AND 7))");
+            statement.execute("INSERT INTO report_sign_request_report_status_map VALUES (1, 10, 0), (1, 11, 7)");
+            assertThatThrownBy(() -> statement.execute("INSERT INTO report_sign_request_report_status_map VALUES (1, 12, 8)"))
+                    .isInstanceOf(java.sql.SQLException.class);
+        }
+        Flyway flyway = Flyway.configure().dataSource(pgSimpleDataSource).defaultSchema(schema)
+                .baselineVersion("2.0.0").load();
+        flyway.baseline();
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1);
+        try (Connection connection = pgSimpleDataSource.getConnection(); Statement statement = connection.createStatement()) {
+            statement.execute("INSERT INTO report_sign_request_report_status_map VALUES (1, 12, 8)");
+            try (java.sql.ResultSet resultSet = statement.executeQuery(
+                    "SELECT sign_request_report_status_map FROM report_sign_request_report_status_map ORDER BY sign_request_report_status_map_key")) {
+                for (int expected : new int[]{0, 7, 8}) {
+                    assertThat(resultSet.next()).isTrue();
+                    assertThat(resultSet.getInt(1)).isEqualTo(expected);
+                }
+                assertThat(resultSet.next()).isFalse();
+            }
+            assertThatThrownBy(() -> statement.execute("INSERT INTO report_sign_request_report_status_map VALUES (1, 13, 9)"))
+                    .isInstanceOf(java.sql.SQLException.class);
+            org.springframework.jdbc.datasource.init.ScriptUtils.executeSqlScript(connection,
+                    new org.springframework.core.io.ClassPathResource("db/migration/V2.0.0.1__allow_cancelled_report_status.sql"));
+        }
+        assertThat(flyway.migrate().migrationsExecuted).isZero();
+    }
+
+    @Test
     void emptyDatabaseMigratesAndValidatesWithoutHibernateUpdate() throws Exception {
         Flyway flyway = flyway();
         LegacyFlywayMigrationConfiguration.LegacyFlywayMigrationStrategy legacyFlywayMigrationStrategy =
@@ -63,13 +96,13 @@ class ConsolidatedMigrationTest {
 
         legacyFlywayMigrationStrategy.migrate(flyway);
 
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("2.0.0");
-        assertThat(flyway.info().applied()).hasSize(2);
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("2.0.0.1");
+        assertThat(flyway.info().applied()).hasSize(3);
         validateHibernateSchema();
 
         legacyFlywayMigrationStrategy.migrate(flyway);
         assertThat(flyway.info().pending()).isEmpty();
-        assertThat(flyway.info().applied()).hasSize(2);
+        assertThat(flyway.info().applied()).hasSize(3);
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         validateHibernateSchema();
     }
@@ -112,7 +145,7 @@ class ConsolidatedMigrationTest {
             }
         }
         validateHibernateSchema();
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("2.0.0");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("2.0.0.1");
         assertThat(flyway.migrate().migrationsExecuted).isZero();
     }
 
@@ -125,8 +158,8 @@ class ConsolidatedMigrationTest {
         new LegacyFlywayMigrationConfiguration.LegacyFlywayMigrationStrategy().migrate(flyway);
 
         validateHibernateSchema();
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("2.0.0");
-        assertThat(flyway.info().applied()).hasSize(2);
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("2.0.0.1");
+        assertThat(flyway.info().applied()).hasSize(3);
     }
 
     @Test
@@ -180,8 +213,8 @@ class ConsolidatedMigrationTest {
         new LegacyFlywayMigrationConfiguration.LegacyFlywayMigrationStrategy().migrate(flyway);
 
         validateHibernateSchema(productionCopyDataSource);
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("2.0.0");
-        assertThat(flyway.info().applied()).hasSize(2);
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("2.0.0.1");
+        assertThat(flyway.info().applied()).hasSize(3);
 
         // Flyway has committed V2.0.0, but no Hibernate update has run before restarting.
         LegacyFlywayMigrationConfiguration.LegacyFlywayMigrationStrategy legacyFlywayMigrationStrategy =

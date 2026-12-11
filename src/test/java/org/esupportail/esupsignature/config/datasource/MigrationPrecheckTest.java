@@ -106,10 +106,10 @@ class MigrationPrecheckTest {
                 assertNoHistory();
             } else {
                 strategy.migrate(flyway);
-                assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("2.0.0");
+                assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("2.0.0.1");
                 // A restart must also validate the managed database through the same pool.
                 strategy.migrate(flyway);
-                assertThat(flyway.info().applied()).hasSize(2);
+                assertThat(flyway.info().applied()).hasSize(3);
             }
         }
     }
@@ -121,7 +121,7 @@ class MigrationPrecheckTest {
         assertThat(inspect().getErrors()).isEmpty();
         assertNoHistory();
         new LegacyFlywayMigrationConfiguration.LegacyFlywayMigrationStrategy().migrate(flyway());
-        assertThat(flyway().info().current().getVersion().getVersion()).isEqualTo("2.0.0");
+        assertThat(flyway().info().current().getVersion().getVersion()).isEqualTo("2.0.0.1");
         assertThat(flyway().info().applied()[0].getVersion().getVersion()).isEqualTo("1.37.20");
     }
 
@@ -267,7 +267,7 @@ class MigrationPrecheckTest {
             assertThat(new MigrationPrecheck().inspect(connection, schema, "MigrationHistory").getErrors()).isEmpty();
         }
         new LegacyFlywayMigrationConfiguration.LegacyFlywayMigrationStrategy().migrate(flyway);
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("2.0.0");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("2.0.0.1");
     }
 
     @Test
@@ -292,7 +292,7 @@ class MigrationPrecheckTest {
             MigrationTestSupport.prepareV2(connection, "1.37.35");
         }
         new LegacyFlywayMigrationConfiguration.LegacyFlywayMigrationStrategy().migrate(flyway);
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("2.0.0");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("2.0.0.1");
     }
 
     @Test

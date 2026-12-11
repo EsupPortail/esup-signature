@@ -5,10 +5,10 @@
 <main layout:fragment="page-main" role="main">
     <div class="es-wrapper">
         <nav id="es-id-breadcrumb" th:aria-label="#{common.navigation.breadcrumb}" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase ps-2">
-            <ol id="es-id-breadcrumb-ol" class="breadcrumb">
-                <li class="breadcrumb-item"><a href="/admin" class="d-flex align-items-center gap-2 lh-1"><i class="fi fi-rr-chess-queen" aria-hidden="true"></i><span th:text="#{common.label.administration}"></span></a></li>
-                <li class="breadcrumb-item active"><a href="/admin/dss" th:text="#{sidebar.admin.dssStatus}"></a></li>
-                <li class="breadcrumb-item active" ><span class="es-breadcrumb-title" th:text="#{${'label.country.code.'+ tlInfo.parsingCacheInfo.territory}}"></span></li>
+            <ol id="es-id-breadcrumb-ol" class="breadcrumb mb-0 flex-nowrap overflow-hidden">
+                <li class="breadcrumb-item"><a th:replace="~{fragments/widgets/breadcrumb :: link('/admin', 'fi-rr-chess-queen', #{common.label.administration})}"></a></li>
+                <li class="breadcrumb-item"><a href="/admin/dss" th:text="#{sidebar.admin.dssStatus}"></a></li>
+                <li aria-current="page" class="breadcrumb-item active" ><span class="es-breadcrumb-title" th:text="#{${'label.country.code.'+ tlInfo.parsingCacheInfo.territory}}"></span></li>
             </ol>
         </nav>
         <th:block layout:replace="~{fragments/layout/content :: workspace(contentClasses='', panelClasses='overflow-auto', sidebar=true)}">

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<th:block th:fragment="content">
+    <div id="es-id-mass-sign-preview-header" class="modal-header">
+        <h2 id="es-id-mass-sign-preview-title" class="modal-title fs-5 d-flex align-items-center gap-2">
+            <i class="fi fi-rr-signature" aria-hidden="true"></i>
+            <span th:text="#{massSign.preview.title}"></span>
+        </h2>
+    </div>
+    <div id="es-id-mass-sign-preview-body" class="modal-body">
+        <p class="text-body-secondary mb-4" th:text="#{massSign.preview.help}"></p>
+        <p th:if="${#lists.isEmpty(preview.validIds)}" class="alert alert-warning d-flex align-items-center gap-2">
+            <i class="fi fi-rr-info" aria-hidden="true"></i>
+            <span th:text="#{massSign.preview.none}"></span>
+        </p>
+        <section id="es-id-mass-sign-preview-kept" th:unless="${#lists.isEmpty(preview.validIds)}" aria-labelledby="es-id-mass-sign-preview-kept-title" class="mb-4">
+            <h3 id="es-id-mass-sign-preview-kept-title" class="fs-6 text-success d-flex align-items-center gap-2 mb-3">
+                <i class="fi fi-rr-check-circle" aria-hidden="true"></i>
+                <span th:text="#{massSign.preview.kept(${#lists.size(preview.validIds)})}"></span>
+            </h3>
+            <th:block th:replace="~{:: books(${preview.signBooks.?[valid]}, true)}"></th:block>
+        </section>
+        <section id="es-id-mass-sign-preview-excluded" th:unless="${#lists.isEmpty(preview.signBooks.?[!valid])}" aria-labelledby="es-id-mass-sign-preview-excluded-title">
+            <h3 id="es-id-mass-sign-preview-excluded-title" class="fs-6 text-danger d-flex align-items-center gap-2 mb-2">
+                <i class="fi fi-rr-cross-circle" aria-hidden="true"></i>
+                <span th:text="#{massSign.preview.excluded(${#lists.size(preview.signBooks.?[!valid])})}"></span>
+            </h3>
+            <p class="small text-body-secondary" th:text="#{massSign.preview.excludedBook}"></p>
+            <th:block th:replace="~{:: books(${preview.signBooks.?[!valid]}, false)}"></th:block>
+        </section>
+    </div>
+    <div id="es-id-mass-sign-preview-footer" class="modal-footer">
+        <button id="es-id-mass-sign-preview-cancel" type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
+        <button id="es-id-mass-sign-preview-continue" type="button" class="btn btn-success d-flex align-items-center gap-2"
+                th:disabled="${#lists.isEmpty(preview.validIds)}" th:attr="data-es-ids=${#strings.listJoin(preview.validIds, ',')}">
+            <span th:text="#{massSign.preview.continue}"></span>
+            <i class="fi fi-rr-arrow-right" aria-hidden="true"></i>
+        </button>
+    </div>
+</th:block>
+<th:block th:fragment="books(signBooks, kept)">
+    <div th:each="signBook : ${signBooks}" th:id="'es-id-mass-sign-preview-book-' + ${signBook.id}"
+         class="border rounded-3 mb-2 overflow-hidden">
+        <h4 class="fs-6 p-3 mb-0 d-flex align-items-center gap-2 bg-body-tertiary">
+            <i class="fi fi-rr-folder text-body-secondary" aria-hidden="true"></i>
+            <span th:text="${signBook.subject}"></span>
+        </h4>
+        <ul class="list-group list-group-flush">
+            <li th:each="signRequest : ${signBook.signRequests}" class="list-group-item border-0">
+                <div th:id="'es-id-mass-sign-preview-request-' + ${signRequest.id}" class="d-flex align-items-start gap-3 py-1">
+                    <i th:if="${kept}" class="fi fi-rr-check-circle text-success fs-5" aria-hidden="true"></i>
+                    <i th:if="${signRequest.failure != null}" class="fi fi-rr-cross-circle text-danger fs-5" aria-hidden="true"></i>
+                    <i th:if="${!kept and signRequest.failure == null}" class="fi fi-rr-ban text-secondary fs-5" aria-hidden="true"></i>
+                    <div th:id="'es-id-mass-sign-preview-detail-' + ${signRequest.id}" class="flex-grow-1">
+                        <span th:each="fileName : ${signRequest.fileNames}" class="fw-semibold text-break d-block" th:text="${fileName}"></span>
+                        <span th:if="${kept}" class="small text-success d-block" th:text="#{massSign.preview.ready}"></span>
+                        <span th:if="${signRequest.failure != null}" class="d-block small mt-1">
+                            <span class="text-body-secondary" th:text="#{massSign.preview.reason}"></span>
+                            <strong th:text="#{'massSign.preview.reason.' + ${signRequest.failure}}"></strong>
+                        </span>
+                        <span th:if="${signRequest.failure == null and !kept}" class="d-block small text-body-secondary mt-1" th:text="#{massSign.preview.excludedSibling}"></span>
+                    </div>
+                </div>
+            </li>
+        </ul>
+    </div>
+</th:block>
+</html>

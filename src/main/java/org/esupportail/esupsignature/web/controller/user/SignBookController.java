@@ -512,7 +512,14 @@ public class SignBookController {
         }
     }
 
-    @ResponseBody
+    @PostMapping(value = "/mass-sign-preview", produces = "text/html")
+    public String previewMassSign(@ModelAttribute("userEppn") String userEppn,
+                                  @ModelAttribute("authUserEppn") String authUserEppn,
+                                  @RequestParam String ids, @RequestParam String signWith, Model model) throws IOException {
+        model.addAttribute("preview", signBookService.previewMassSign(userEppn, authUserEppn, ids, signWith));
+        return "user/signbooks/mass-sign-preview :: content";
+    }
+
     @PostMapping(value = "/mass-sign")
     public ResponseEntity<String> massSign(@ModelAttribute("userEppn") String userEppn,
                                            @ModelAttribute("authUserEppn") String authUserEppn,

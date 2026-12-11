@@ -1,0 +1,7 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<a th:fragment="link(url, icon, label)" th:href="${url}" class="d-flex align-items-center gap-2 lh-1">
+    <i class="fi" th:classappend="${icon}" aria-hidden="true"></i>
+    <span th:text="${label}"></span>
+</a>
+</html>
