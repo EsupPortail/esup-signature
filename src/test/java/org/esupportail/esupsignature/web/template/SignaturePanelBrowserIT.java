@@ -146,6 +146,26 @@ class SignaturePanelBrowserIT {
     }
 
     @Test
+    void signatureModeCardGapsAndPaddingSelectTheRadio() {
+        Locator imageMode = page.locator("#es-id-signature-mode-choice-imageStamp");
+        Locator certificateMode = page.locator("#es-id-signature-mode-choice-openPkiCert");
+        BoundingBox card = imageMode.boundingBox();
+        BoundingBox radio = imageMode.locator("input").boundingBox();
+        BoundingBox icon = imageMode.locator(".es-signature-mode-icon").boundingBox();
+        certificateMode.click();
+        page.mouse().click((radio.x + radio.width + icon.x) / 2, radio.y + radio.height / 2);
+        assertThat(imageMode.locator("input")).isChecked();
+        certificateMode.click();
+        page.mouse().click(card.x + 3, card.y + card.height / 2);
+        assertThat(imageMode.locator("input")).isChecked();
+        Locator unavailableMode = page.locator("#es-id-signature-mode-choice-nexuCert");
+        BoundingBox unavailableCard = unavailableMode.boundingBox();
+        page.mouse().click(unavailableCard.x + 3, unavailableCard.y + unavailableCard.height / 2);
+        assertThat(unavailableMode.locator("input")).isDisabled();
+        assertThat(imageMode.locator("input")).isChecked();
+    }
+
+    @Test
     void customScrollbarsPreserveThePdfAndSignaturePanelScrollTargets() {
         page.waitForFunction("""
             () => ['es-id-workspace-pdf', 'es-id-signature-panel-body'].every(id => {
