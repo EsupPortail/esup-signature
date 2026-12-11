@@ -1298,6 +1298,13 @@ class PageLayoutBrowserIT {
                 Element breadcrumb = Jsoup.parse(Files.readString(path)).selectFirst("#es-id-breadcrumb");
                 if (breadcrumb == null || breadcrumb.select(".es-breadcrumb-title").isEmpty()) continue;
                 assertThat(breadcrumb.select(".breadcrumb-item.es-breadcrumb-title")).as(path.toString()).isEmpty();
+                Element administrationLink = breadcrumb.selectFirst(".breadcrumb-item a[th:replace]");
+                if (administrationLink != null) {
+                    administrationLink.attr("th:replace", administrationLink.attr("th:replace").replace("@{/admin}", "'/admin'"));
+                    administrationLink.replaceWith(Jsoup.parse(ContentLayoutTestSupport.render(
+                            administrationLink.outerHtml(), new Context(java.util.Locale.FRENCH, Map.of("workflowRole", "admin"))))
+                            .selectFirst("a"));
+                }
                 assertThat(breadcrumb.selectFirst(".breadcrumb-item").select(".fi-rr-chess-queen"))
                         .as(path + " administration icon").hasSize(1);
                 breadcrumb.select("[th:text]").forEach(element -> element.text("Titre"));

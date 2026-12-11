@@ -4,18 +4,36 @@ import com.fasterxml.jackson.databind.json.JsonMapper;
 import org.esupportail.esupsignature.entity.*;
 import org.esupportail.esupsignature.entity.enums.*;
 import org.esupportail.esupsignature.service.utils.StepStatus;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.support.ResourceBundleMessageSource;
+import org.springframework.context.i18n.LocaleContext;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
+import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 
 class MassSignNexuTest {
+    private LocaleContext localeContext;
+
+    @BeforeEach
+    void setLocale() {
+        localeContext = LocaleContextHolder.getLocaleContext();
+        LocaleContextHolder.setLocale(Locale.FRENCH);
+    }
+
+    @AfterEach
+    void restoreLocale() {
+        LocaleContextHolder.setLocaleContext(localeContext);
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
     void cancelsValidRequestWhenAnotherRequestIsNotSignable(boolean invalidFirst) throws Exception {
@@ -25,6 +43,7 @@ class MassSignNexuTest {
         ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
         messageSource.setBasename("i18n/messages");
         messageSource.setDefaultEncoding("UTF-8");
+        messageSource.setFallbackToSystemLocale(false);
         ReflectionTestUtils.setField(signBookService, "signRequestService", signRequestService);
         ReflectionTestUtils.setField(signBookService, "reportService", reportService);
         ReflectionTestUtils.setField(signBookService, "messageSource", messageSource);

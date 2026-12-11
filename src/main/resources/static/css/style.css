@@ -824,6 +824,11 @@ option[unavailable="unavailable"] {
     line-height: 1;
 }
 
+.es-breadcrumb-nav .es-breadcrumb-title {
+    height: auto;
+    min-height: 32px;
+}
+
 .es-breadcrumb-nav .es-breadcrumb-title,
 .es-document-folder {
     color: var(--bs-body-color);
