@@ -16,6 +16,7 @@ class I18nControllerTest {
         ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
         messageSource.setBasename("i18n/messages");
         messageSource.setDefaultEncoding("UTF-8");
+        messageSource.setFallbackToSystemLocale(false);
         I18nController controller = new I18nController(messageSource, new ObjectMapper());
 
         ResponseEntity<String> response = controller.messages(Locale.ENGLISH);
@@ -37,6 +38,7 @@ class I18nControllerTest {
         ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
         messageSource.setBasename("i18n/messages");
         messageSource.setDefaultEncoding("UTF-8");
+        messageSource.setFallbackToSystemLocale(false);
         I18nController controller = new I18nController(messageSource, new ObjectMapper());
         assertThat(controller.messages(Locale.FRENCH).getBody()).contains(
                 "\"report.massSign.error\":\"La signature en masse a rencontré une erreur. Consultez les rapports de signature en masse pour en connaître le résultat.\"");

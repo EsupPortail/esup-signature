@@ -50,7 +50,8 @@ class SigningWaitModalBrowserIT {
                 """;
         if (bulk) {
             fixture += """
-                    window.esupDialog = {alert: ({message}) => { window.signingAlert = message; }};
+                    window.esupMessage = () => document.getElementById('es-id-signbooks-reports-link').dataset.errorMessage;
+                    window.esupDialog = {alert: ({message}) => { window.signingAlert = message.textContent; }};
                     const ui = Object.create(ListSignBooksUi.prototype);
                     Object.assign(ui, {mode: 'user', csrf: {parameterName: '_csrf', token: 'test'},
                         ensureSealCertificateSelection() {}, certTypeInputs: []});
