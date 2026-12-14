@@ -217,11 +217,15 @@ public class SignBookController {
         return "mail/email-otp-download";
     }
 
-    @PreAuthorize("@preAuthorizeService.signBookOwner(#id, #authUserEppn)")
+    @PreAuthorize("@preAuthorizeService.signBookRestore(#id, #authUserEppn)")
     @PostMapping(value = "/restore/{id}", produces = "text/html")
-    public String restore(@ModelAttribute("authUserEppn") String authUserEppn, @PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
+    public String restore(@ModelAttribute("authUserEppn") String authUserEppn, @PathVariable("id") Long id, HttpServletRequest httpServletRequest, RedirectAttributes redirectAttributes) {
         signBookService.restore(id, authUserEppn);
         redirectAttributes.addFlashAttribute("message", new UiMessageDto("info", "Restauration effectuée"));
+        String referer = httpServletRequest.getHeader(HttpHeaders.REFERER);
+        if (StringUtils.hasText(referer)) {
+            return "redirect:" + referer;
+        }
         return "redirect:/user/signbooks/" + id;
     }
 
@@ -582,7 +586,7 @@ public class SignBookController {
     public ResponseEntity<Boolean> restoreMultiple(@ModelAttribute("authUserEppn") String authUserEppn, @RequestBody List<Long> ids, RedirectAttributes redirectAttributes) {
         boolean failed = false;
         for(Long id : ids) {
-            if(preAuthorizeService.signBookOwner(id, authUserEppn)) {
+            if(preAuthorizeService.signBookRestore(id, authUserEppn)) {
                 try {
                     signBookService.restore(id, authUserEppn);
                 } catch (EsupSignatureRuntimeException e) {

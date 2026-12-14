@@ -1092,6 +1092,7 @@ export class SignRequestParams extends EventFactory {
 
     showAfterInitialPlacement() {
         setStyles(this.cross, {visibility: ""});
+        this.#refreshAllPagesSigns();
     }
 
     #enableCanvas() {
@@ -2242,7 +2243,19 @@ export class SignRequestParams extends EventFactory {
     #displayMoreTools() {
         const extraTools = document.querySelector("#es-id-extra-tools_" + this.id);
         if (extraTools != null) {
+            extraTools.style.removeProperty("left");
+            extraTools.style.removeProperty("right");
             extraTools.classList.toggle("d-none");
+            if (!extraTools.classList.contains("d-none") && window.matchMedia("(min-width: 768px)").matches) {
+                const boundary = document.getElementById("es-id-workspace-pdf") ?? document.getElementById("es-id-pdf");
+                if (boundary != null) {
+                    const menuRect = extraTools.getBoundingClientRect();
+                    const boundaryRect = boundary.getBoundingClientRect();
+                    if (menuRect.right > Math.min(boundaryRect.right, window.innerWidth)) {
+                        setStyles(extraTools, {left: "auto", right: "calc(100% + 5px)"});
+                    }
+                }
+            }
             document.getElementById("es-id-display-more-tools_" + this.id)?.setAttribute("aria-expanded", String(!extraTools.classList.contains("d-none")));
         }
     }
@@ -2260,35 +2273,38 @@ export class SignRequestParams extends EventFactory {
             document.querySelector("#es-id-all-pages_" + this.id)?.classList.add("btn-outline-dark");
             this.allPages = true;
             document.querySelectorAll(".cross-ghost_" + this.id).forEach(element => element.remove());
-            let self = this;
-            const signTopOnPage = parseInt(getComputedStyle(self.cross).getPropertyValue('top')) - self.#getPageRelativeTop(self.signPageNumber);
-            const signLeftOnPage = parseInt(getComputedStyle(self.cross).getPropertyValue('left')) - self.#getPageRelativeLeft(self.signPageNumber);
-
-            document.querySelectorAll("[id^='es-id-page_'].es-pdf-page").forEach(page => {
-                const pageNum = parseInt(page.id.split('_')[1]);
-                if(pageNum === parseInt(self.signPageNumber)) {
-                    return;
-                }
-                const pageOffset = self.#getPageRelativeTop(pageNum);
-                const pageLeft = self.#getPageRelativeLeft(pageNum);
-                const ghostClone = self.cross?.cloneNode(true);
-                ghostClone?.setAttribute('class', 'cross-ghost_' + self.id);
-                setStyles(ghostClone, {
-                    'opacity': '0.8',
-                    'background-repeat': 'no-repeat',
-                    'pointer-events': 'none',
-                    'position': 'absolute',
-                    'top': (signTopOnPage + pageOffset) + 'px',
-                    'left': (signLeftOnPage + pageLeft) + 'px',
-                    'border': '1px dashed var(--color-rgba-0-0-0-02)',
-                    'filter': 'grayscale(100%)'
+            const signStyle = getComputedStyle(this.cross);
+            const signTopOnPage = parseFloat(signStyle.getPropertyValue('top')) - this.#getPageRelativeTop(this.signPageNumber);
+            const signLeftOnPage = parseFloat(signStyle.getPropertyValue('left')) - this.#getPageRelativeLeft(this.signPageNumber);
+            // Read all positions before inserting clones to avoid repeated layout recalculations.
+            const pages = Array.from(document.querySelectorAll("[id^='es-id-page_'].es-pdf-page"))
+                .filter(page => parseInt(page.id.split('_')[1], 10) !== parseInt(this.signPageNumber, 10))
+                .map(page => {
+                    const position = layoutPosition(page);
+                    return {page, top: Math.round(position?.top ?? 0), left: Math.round(position?.left ?? 0)};
                 });
-                ghostClone?.removeAttribute('id');
-                ghostClone?.classList.add(...String(self.cross?.getAttribute('class')).split(/\s+/).filter(Boolean));
-                ghostClone.querySelectorAll('[id]').forEach(element => element.removeAttribute('id'));
-                ghostClone.querySelectorAll('.es-cross-tools').forEach(element => element.remove());
-                ghostClone.querySelectorAll('.es-placement-resizable-handle, .es-placement-transformer').forEach(element => element.remove());
-                ghostClone.querySelectorAll("textarea").forEach(element => element.disabled = true);
+            // Strip interactive controls once, rather than cloning them for every PDF page.
+            const template = this.cross.cloneNode(true);
+            template.classList.add('cross-ghost_' + this.id);
+            template.setAttribute('data-es-repeat-signature', String(this.id));
+            template.removeAttribute('id');
+            template.querySelectorAll('[id]').forEach(element => element.removeAttribute('id'));
+            template.querySelectorAll('.es-cross-tools, .es-placement-resizable-handle, .es-placement-transformer').forEach(element => element.remove());
+            template.querySelectorAll("textarea").forEach(element => element.disabled = true);
+            setStyles(template, {
+                'opacity': '0.8',
+                'background-repeat': 'no-repeat',
+                'pointer-events': 'none',
+                'position': 'absolute',
+                'border': '1px dashed var(--color-rgba-0-0-0-02)',
+                'filter': 'grayscale(100%)'
+            });
+            pages.forEach(({page, top, left}) => {
+                const ghostClone = template.cloneNode(true);
+                setStyles(ghostClone, {
+                    'top': (signTopOnPage + top) + 'px',
+                    'left': (signLeftOnPage + left) + 'px'
+                });
                 page.append(ghostClone);
             });
         }
@@ -3063,6 +3079,7 @@ export class SignRequestParams extends EventFactory {
         setStyles(this.cross, {width: this.signWidth * this.currentScale + "px"});
         setStyles(this.cross, {height: this.signHeight * this.currentScale + "px"});
         this.#updateSpotFontSize();
+        this.#refreshAllPagesSigns();
     }
 
     updateScale(scale) {
@@ -3104,6 +3121,7 @@ export class SignRequestParams extends EventFactory {
         if(this.textareaPart != null) {
             this.#resizeText();
         }
+        this.#refreshAllPagesSigns();
     }
 
     lock() {

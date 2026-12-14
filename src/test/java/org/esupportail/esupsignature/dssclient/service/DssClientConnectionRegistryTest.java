@@ -63,4 +63,78 @@ class DssClientConnectionRegistryTest {
 
 		assertThat(response.path("sessionId").asText()).isEqualTo("session");
 	}
+
+    @Test
+    void workflowSharesDeadlineAndOnlyAcceptsMatchingForwardTransition() throws Exception {
+        DssClientConnectionRegistry registry = new DssClientConnectionRegistry(objectMapper);
+        WebSocketSession socket = mock(WebSocketSession.class);
+        when(socket.isOpen()).thenReturn(true);
+        registry.register("user", "device", socket);
+        doAnswer(invocation -> {
+            JsonNode sent = objectMapper.readTree(((TextMessage) invocation.getArgument(0)).getPayload());
+            long deadline = sent.path("deadlineEpochMs").asLong();
+            assertThat(deadline - sent.path("serverTimeEpochMs").asLong()).isEqualTo(10000);
+            assertThat(registry.getWorkflow("device")).containsEntry("phase", "documents_review")
+                    .containsEntry("deadlineEpochMs", deadline);
+            registry.updateWorkflowPhase("device", objectMapper.valueToTree(Map.of(
+                    "sessionId", "wrong", "correlationId", "request", "phase", "certificate_selection")));
+            assertThat(registry.getWorkflow("device")).containsEntry("phase", "documents_review");
+            registry.updateWorkflowPhase("device", objectMapper.valueToTree(Map.of(
+                    "sessionId", "session", "correlationId", "request", "phase", "certificate_selection")));
+            assertThat(registry.getWorkflow("device")).containsEntry("phase", "certificate_selection")
+                    .containsEntry("deadlineEpochMs", deadline);
+            registry.updateWorkflowPhase("device", objectMapper.valueToTree(Map.of(
+                    "sessionId", "session", "correlationId", "request", "phase", "documents_review")));
+            assertThat(registry.getWorkflow("device")).containsEntry("phase", "certificate_selection");
+            registry.completeResponse("device", objectMapper.valueToTree(Map.of(
+                    "sessionId", "session", "correlationId", "request", "type", "certificate_response")));
+            return null;
+        }).when(socket).sendMessage(any(TextMessage.class));
+        registry.sendAndAwait("device", "session", "request", Map.of("type", "certificate_request"), Duration.ofSeconds(10));
+        registry.setWorkflowPhase("device", "preparing");
+        assertThat(registry.getWorkflow("device")).containsEntry("deadlineEpochMs", 0L);
+        registry.clearWorkflow("device");
+        assertThat(registry.getWorkflow("device")).isEmpty();
+    }
+
+    @Test
+    void serverCancellationSignalsClientAndUnblocksWaitWithoutClientAcknowledgement() throws Exception {
+        DssClientConnectionRegistry registry = new DssClientConnectionRegistry(objectMapper);
+        WebSocketSession socket = mock(WebSocketSession.class);
+        when(socket.isOpen()).thenReturn(true);
+        registry.register("owner", "device", socket);
+        java.util.List<String> sentTypes = new java.util.ArrayList<>();
+        doAnswer(invocation -> {
+            JsonNode sent = objectMapper.readTree(((TextMessage) invocation.getArgument(0)).getPayload());
+            sentTypes.add(sent.path("type").asText());
+            if ("certificate_request".equals(sent.path("type").asText())) {
+                registry.cancelSession("device", "session");
+            }
+            return null;
+        }).when(socket).sendMessage(any(TextMessage.class));
+        JsonNode response = registry.sendAndAwait("device", "session", "certificate", Map.of("type", "certificate_request"), Duration.ofSeconds(1));
+        assertThat(response.path("type").asText()).isEqualTo("user_cancel");
+        assertThat(sentTypes).containsExactly("certificate_request", "cancel_session");
+        JsonNode lateRequest = registry.sendAndAwait("device", "session", "signature", Map.of("type", "sign_request"), Duration.ofSeconds(1));
+        assertThat(lateRequest.path("type").asText()).isEqualTo("user_cancel");
+        assertThat(sentTypes).hasSize(2);
+        registry.clearWorkflow("device");
+    }
+
+    @Test
+    void cancellationBeforeWorkflowInitializationIsFullyCleaned() throws Exception {
+        DssClientConnectionRegistry registry = new DssClientConnectionRegistry(objectMapper);
+        WebSocketSession socket = mock(WebSocketSession.class);
+        when(socket.isOpen()).thenReturn(true);
+        registry.register("owner", "device", socket);
+        registry.cancelSession("device", "session");
+        registry.clearWorkflow("device", "session");
+        doAnswer(invocation -> {
+            registry.completeResponse("device", objectMapper.valueToTree(Map.of(
+                    "type", "certificate_response", "sessionId", "session", "correlationId", "request")));
+            return null;
+        }).when(socket).sendMessage(any(TextMessage.class));
+        JsonNode response = registry.sendAndAwait("device", "session", "request", Map.of("type", "certificate_request"), Duration.ofSeconds(1));
+        assertThat(response.path("type").asText()).isEqualTo("certificate_response");
+    }
 }

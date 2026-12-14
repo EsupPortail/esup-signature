@@ -142,6 +142,33 @@ public class NexuProcessController implements Serializable {
 		return ResponseEntity.ok(dssClientConnectionRegistry.getSignatureProgress(deviceId));
 	}
 
+    @GetMapping("/dss-client-documents")
+    public String dssClientDocuments(@ModelAttribute("userEppn") String userEppn,
+                                     @RequestParam("deviceId") String deviceId,
+                                     @RequestParam("ids") List<Long> ids,
+                                     @RequestParam("preparationId") String preparationId,
+                                     @RequestParam(value = "statusOnly", defaultValue = "false") boolean statusOnly, Model model) {
+        if (dssClientDeviceService.findActiveDevice(userEppn, deviceId).isEmpty()) {
+            throw new AccessDeniedException(userEppn);
+        }
+        DssClientSignatureService.PreparedDocuments preparedDocuments =
+                dssClientSignatureService.getPreparedDocuments(deviceId, ids, preparationId);
+        model.addAttribute("preparedDocuments", preparedDocuments);
+        Map<String, Object> workflow = Map.of();
+        if (preparedDocuments != null) {
+            workflow = dssClientConnectionRegistry.getWorkflow(deviceId);
+        }
+        model.addAttribute("workflow", workflow);
+        model.addAttribute("signatureProgress", dssClientConnectionRegistry.getSignatureProgress(deviceId));
+        model.addAttribute("deviceId", deviceId);
+        model.addAttribute("ids", ids);
+        model.addAttribute("preparationId", preparationId);
+        if (statusOnly) {
+            return "fragments/signatures/dss-client-documents :: status";
+        }
+        return "fragments/signatures/dss-client-documents :: documents";
+    }
+
 	private Map<String, Object> buildDssClientStatus(String userEppn) {
 		boolean hasRegisteredDssClient = dssClientDeviceService.hasRegisteredDevice(userEppn);
 		List<String> connectedDeviceIds = dssClientConnectionRegistry.findConnectedDevices(userEppn);
@@ -156,15 +183,28 @@ public class NexuProcessController implements Serializable {
 		return status;
 	}
 
+    @PostMapping("/dss-client-cancel")
+    @ResponseBody
+    public ResponseEntity<Void> cancelDssClient(@ModelAttribute("userEppn") String userEppn,
+                                               @RequestParam("deviceId") String deviceId,
+                                               @RequestParam("preparationId") String preparationId) {
+        if (dssClientDeviceService.findActiveDevice(userEppn, deviceId).isEmpty()) {
+            throw new AccessDeniedException(userEppn);
+        }
+        dssClientSignatureService.cancel(userEppn, deviceId, preparationId);
+        return ResponseEntity.noContent().build();
+    }
+
 	@PostMapping(value = "/dss-client-sign")
 	@ResponseBody
 	public ResponseEntity<?> dssClientSign(@ModelAttribute("userEppn") String userEppn,
 										   @ModelAttribute("authUserEppn") String authUserEppn,
 										   @RequestParam("ids") List<Long> ids,
 										   @RequestParam("deviceId") String deviceId,
-										   @RequestParam(value = "massSignReportId", required = false) Long massSignReportId) {
+										   @RequestParam(value = "massSignReportId", required = false) Long massSignReportId,
+                                           @RequestParam("preparationId") String preparationId) {
 		try {
-			dssClientSignatureService.sign(userEppn, authUserEppn, ids, deviceId, massSignReportId);
+			dssClientSignatureService.sign(userEppn, authUserEppn, ids, deviceId, massSignReportId, preparationId);
 			return ResponseEntity.ok(Map.of("status", "signed"));
 		} catch (DssClientSignatureException e) {
 			Map<String, Object> body = new HashMap<>();

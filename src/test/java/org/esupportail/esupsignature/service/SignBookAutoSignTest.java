@@ -316,7 +316,10 @@ class SignBookAutoSignTest {
         });
         when(signRequestService.isCurrentStepCompleted(signRequest)).thenReturn(true);
 
+        SignBookRepository signBookRepository = mock(SignBookRepository.class);
+        when(signBookRepository.findBySignRequestIdForUpdate(100L)).thenReturn(Optional.of(signBook));
         SignBookService service = mock(SignBookService.class, CALLS_REAL_METHODS);
+        ReflectionTestUtils.setField(service, "signBookRepository", signBookRepository);
         ReflectionTestUtils.setField(service, "globalProperties", new GlobalProperties());
         ReflectionTestUtils.setField(service, "signRequestService", signRequestService);
         ReflectionTestUtils.setField(service, "userService", userService);

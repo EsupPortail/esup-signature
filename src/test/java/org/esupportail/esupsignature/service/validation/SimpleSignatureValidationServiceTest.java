@@ -10,16 +10,26 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDResources;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.common.PDStream;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationSquare;
 import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
 import org.apache.pdfbox.pdmodel.interactive.form.PDTextField;
+import org.apache.pdfbox.pdmodel.interactive.form.PDComboBox;
 import org.esupportail.esupsignature.config.GlobalProperties;
+import org.esupportail.esupsignature.exception.EsupSignatureRuntimeException;
 import org.esupportail.esupsignature.dto.validation.SimpleSignatureProof;
 import org.esupportail.esupsignature.dto.validation.SimpleSignatureValidationResult;
 import org.esupportail.esupsignature.dto.validation.SimpleSignatureValidationStatus;
+import org.esupportail.esupsignature.entity.Form;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import org.slf4j.LoggerFactory;
+import org.apache.pdfbox.rendering.PDFRenderer;
 import org.esupportail.esupsignature.entity.LiveWorkflow;
 import org.esupportail.esupsignature.entity.LiveWorkflowStep;
 import org.esupportail.esupsignature.entity.SignBook;
@@ -30,6 +40,9 @@ import org.esupportail.esupsignature.entity.enums.SignType;
 import org.esupportail.esupsignature.service.utils.file.FileService;
 import org.esupportail.esupsignature.service.utils.pdf.PdfService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.ByteArrayInputStream;
@@ -37,10 +50,12 @@ import java.io.InputStream;
 import java.awt.image.BufferedImage;
 import javax.imageio.ImageIO;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -50,6 +65,165 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.when;
 
 class SimpleSignatureValidationServiceTest {
+
+    @ParameterizedTest
+    @CsvSource({"Helvetica,missing,Helvetica", "Times-Roman,missing,Times-Roman", "Courier,missing,Courier",
+            "Helvetica,valid,Courier", "CustomFont,missing,LiberationSans", "CustomFont,damaged,LiberationSans",
+            "Helvetica,damaged,LiberationSans", "LiberationSans,damaged,LiberationSans",
+            "CustomFont,damagedStream,LiberationSans"})
+    void repairsFormFontsWithoutChangingPreviousProofRevisions(String fontName, String resourceState,
+                                                               String expectedFont) throws Exception {
+        byte[] original = createFormWithFont(fontName, resourceState, "Accord");
+        PdfService pdfService = new PdfService(null, null, new GlobalProperties(), mock(LogService.class), null);
+        String issuer = "https://signature.example.org";
+        byte[] previousDocument = pdfService.appendSimpleSignatureProof(original,
+                createProof(original, "previous-proof", issuer));
+
+        byte[] revision = pdfService.stampImagesAndFillFormIncrementally(previousDocument, createSignRequest(),
+                List.of(), createSigner(), new Date(223456789L), false, "layer_step_2", "new-proof", issuer,
+                Map.of("mention_drh", "Accord"), null);
+        byte[] finalDocument = pdfService.appendSimpleSignatureProof(revision,
+                createProof(revision, "new-proof", issuer));
+
+        assertThat(revision).startsWith(previousDocument);
+        assertThat(finalDocument).startsWith(revision);
+        List<SimpleSignatureProof> proofs = pdfService.readSimpleSignatureProofs(finalDocument);
+        assertThat(proofs).hasSize(2);
+        for (SimpleSignatureProof proof : proofs) {
+            assertThat(DigestUtils.sha3_256Hex(new ByteArrayInputStream(finalDocument, 0,
+                    proof.getRevisionLength().intValue()))).isEqualTo(proof.getDocumentDigest());
+        }
+        try (PDDocument document = Loader.loadPDF(finalDocument)) {
+            PDAcroForm acroForm = document.getDocumentCatalog().getAcroForm(null);
+            PDComboBox choice = (PDComboBox) acroForm.getField("mention_drh");
+            assertThat(choice.getValue()).containsExactly("Accord");
+            assertThat(choice.getDefaultAppearance()).isEqualTo("/" + fontName + " 0 Tf 0 g");
+            assertThat(choice.getWidgets().get(0).getNormalAppearanceStream()).isNotNull();
+            assertThat(acroForm.getDefaultResources().getFont(COSName.getPDFName(fontName)).getName())
+                    .isEqualTo(expectedFont);
+            assertThat(acroForm.getDefaultResources().getFont(COSName.HELV).getName()).isEqualTo("Helvetica");
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void ignoresMissingFieldsWithAnExplicitErrorAndPreservesExistingProofsAndVisibleFields(boolean fillPresentField)
+            throws Exception {
+        PdfService pdfService = new PdfService(null, null, new GlobalProperties(), mock(LogService.class), null);
+        String issuer = "https://signature.example.org";
+        byte[] original = createAcroFormPdf();
+        byte[] previousDocument = pdfService.appendSimpleSignatureProof(original,
+                createProof(original, "previous-proof", issuer));
+        SignRequest request = createSignRequest();
+        request.setId(42L);
+        Form form = new Form();
+        form.setId(7L);
+        Logger logger = (Logger) LoggerFactory.getLogger(PdfService.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        byte[] revision;
+        try {
+            Map<String, String> values = new LinkedHashMap<>();
+            values.put("FORMADE1_3", "private-value");
+            if (fillPresentField) {
+                values.put("step1", "Visible value");
+            }
+            revision = pdfService.stampImagesAndFillFormIncrementally(previousDocument, request, List.of(),
+                    createSigner(), new Date(223456789L), false, "layer_step_2", "new-proof", issuer, values, form);
+            assertThat(appender.list).filteredOn(event -> event.getLevel() == Level.ERROR)
+                    .singleElement().satisfies(event -> assertThat(event.getFormattedMessage())
+                            .contains("FORMADE1_3", "signRequestId=42", "formId=7", "Signature continues")
+                            .doesNotContain("private-value"));
+        } finally {
+            logger.detachAppender(appender);
+            appender.stop();
+        }
+        assertThat(revision).startsWith(previousDocument);
+        SimpleSignatureProof proof = pdfService.readSimpleSignatureProofs(revision).get(0);
+        assertThat(DigestUtils.sha3_256Hex(new ByteArrayInputStream(revision, 0,
+                proof.getRevisionLength().intValue()))).isEqualTo(proof.getDocumentDigest());
+        Map<String, String> referenceValues = Map.of();
+        if (fillPresentField) {
+            referenceValues = Map.of("step1", "Visible value");
+        }
+        byte[] reference = pdfService.stampImagesAndFillFormIncrementally(previousDocument, request, List.of(),
+                createSigner(), new Date(223456789L), false, "layer_step_2", "new-proof", issuer,
+                referenceValues, form);
+        try (PDDocument result = Loader.loadPDF(revision); PDDocument expected = Loader.loadPDF(reference)) {
+            String expectedValue = "";
+            if (fillPresentField) {
+                expectedValue = "Visible value";
+            }
+            assertThat(result.getDocumentCatalog().getAcroForm(null).getField("step1").getValueAsString())
+                    .isEqualTo(expectedValue);
+            BufferedImage actualImage = new PDFRenderer(result).renderImage(0);
+            BufferedImage expectedImage = new PDFRenderer(expected).renderImage(0);
+            assertThat(actualImage.getRGB(0, 0, actualImage.getWidth(), actualImage.getHeight(), null, 0,
+                    actualImage.getWidth())).isEqualTo(expectedImage.getRGB(0, 0, expectedImage.getWidth(),
+                    expectedImage.getHeight(), null, 0, expectedImage.getWidth()));
+        }
+    }
+
+    @Test
+    void blocksSigningWhenFallbackCannotGenerateTheAppearance() throws Exception {
+        byte[] original = createFormWithFont("CustomFont", "missing", "\u4e00");
+        PdfService pdfService = new PdfService(null, null, new GlobalProperties(), mock(LogService.class), null);
+        byte[] previousDocument = pdfService.appendSimpleSignatureProof(original,
+                createProof(original, "previous-proof", "https://signature.example.org"));
+        byte[] unchangedDocument = previousDocument.clone();
+
+        assertThatThrownBy(() -> pdfService.stampImagesAndFillFormIncrementally(previousDocument,
+                createSignRequest(), List.of(), createSigner(), new Date(), false, "layer_step_2",
+                "new-proof", "https://signature.example.org", Map.of("mention_drh", "\u4e00"), null))
+                .isInstanceOfAny(IllegalArgumentException.class, EsupSignatureRuntimeException.class)
+                .hasMessageContaining("No glyph");
+
+        assertThat(previousDocument).isEqualTo(unchangedDocument);
+        assertThat(pdfService.readSimpleSignatureProofs(previousDocument)).hasSize(1);
+    }
+
+    private byte[] createFormWithFont(String fontName, String resourceState, String option) throws Exception {
+        try (PDDocument document = Loader.loadPDF(createAcroFormPdf());
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            PDAcroForm acroForm = document.getDocumentCatalog().getAcroForm();
+            if ("valid".equals(resourceState)) {
+                acroForm.getDefaultResources().put(COSName.getPDFName(fontName),
+                        new PDType1Font(Standard14Fonts.FontName.COURIER));
+            } else if ("damaged".equals(resourceState)) {
+                COSDictionary damagedFont = new COSDictionary();
+                damagedFont.setItem(COSName.TYPE, COSName.FONT);
+                damagedFont.setItem(COSName.SUBTYPE, COSName.TYPE0);
+                acroForm.getDefaultResources().getCOSObject().getCOSDictionary(COSName.FONT)
+                        .setItem(COSName.getPDFName(fontName), damagedFont);
+            } else if ("damagedStream".equals(resourceState)) {
+                COSDictionary damagedFont = new COSDictionary();
+                damagedFont.setItem(COSName.TYPE, COSName.FONT);
+                damagedFont.setItem(COSName.SUBTYPE, COSName.TRUE_TYPE);
+                damagedFont.setName(COSName.BASE_FONT, fontName);
+                COSDictionary descriptor = new COSDictionary();
+                descriptor.setItem(COSName.TYPE, COSName.FONT_DESC);
+                descriptor.setName(COSName.FONT_NAME, fontName);
+                descriptor.setItem(COSName.FONT_FILE2,
+                        new PDStream(document, new ByteArrayInputStream(new byte[]{0, 1, 2, 3})));
+                damagedFont.setItem(COSName.FONT_DESC, descriptor);
+                acroForm.getDefaultResources().getCOSObject().getCOSDictionary(COSName.FONT)
+                        .setItem(COSName.getPDFName(fontName), damagedFont);
+                assertThat(acroForm.getDefaultResources().getFont(COSName.getPDFName(fontName)).isDamaged()).isTrue();
+            }
+            PDComboBox choice = new PDComboBox(acroForm);
+            choice.setPartialName("mention_drh");
+            choice.setOptions(List.of(option, "Refus"));
+            choice.setDefaultAppearance("/" + fontName + " 0 Tf 0 g");
+            PDAnnotationWidget widget = choice.getWidgets().get(0);
+            widget.setRectangle(new PDRectangle(50, 520, 200, 25));
+            widget.setPage(document.getPage(0));
+            document.getPage(0).getAnnotations().add(widget);
+            acroForm.getFields().add(choice);
+            document.save(output);
+            return output.toByteArray();
+        }
+    }
 
     @Test
     void writesAllSignatureObjectsInOneIncrementalRevision() throws Exception {

@@ -10,6 +10,7 @@ import org.esupportail.esupsignature.entity.enums.SignRequestStatus;
 import org.esupportail.esupsignature.entity.enums.SignType;
 import org.esupportail.esupsignature.service.SignBookService;
 import org.esupportail.esupsignature.service.UserService;
+import org.esupportail.esupsignature.service.WorkflowService;
 import org.esupportail.esupsignature.service.security.PreAuthorizeService;
 import org.esupportail.esupsignature.web.controller.user.SignBookController;
 import org.esupportail.esupsignature.web.SecurityControllerAdvice;
@@ -64,8 +65,12 @@ class SignBookStepAuthorizationTest {
         doReturn(book).when(books).getById(7L);
         doNothing().when(books).addLiveStep(anyLong(), any(), anyInt(), anyString());
         ReflectionTestUtils.setField(books, "userService", users);
+        WorkflowService workflowService = mock(WorkflowService.class, CALLS_REAL_METHODS);
+        book.getLiveWorkflow().getWorkflow().setId(3L);
+        doReturn(book.getLiveWorkflow().getWorkflow()).when(workflowService).getById(3L);
+        ReflectionTestUtils.setField(workflowService, "userService", users);
         PreAuthorizeService authorization = new PreAuthorizeService(users, books, null, null,
-                null, null, null, null, null, null);
+                null, null, workflowService, null, null, null);
         context = new AnnotationConfigApplicationContext();
         context.register(MethodSecurityConfiguration.class);
         context.registerBean("preAuthorizeService", PreAuthorizeService.class, () -> authorization);
@@ -135,6 +140,51 @@ class SignBookStepAuthorizationTest {
 
         controller.downloadMultipleWithReport("viewer", List.of(7L), request, response);
         verify(books).getMultipleSignedDocumentsWithReport(List.of(7L), request, response);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"creator,1", "named,1", "role,1", "creator,2", "named,2", "role,2"})
+    void creatorAndSupervisorsCanRestoreIndividuallyAndInBulk(String eppn, int requestCount) {
+        User user = authenticate(eppn, Set.of("ROLE_SUPERVISOR"));
+        if ("named".equals(eppn)) {
+            book.getLiveWorkflow().getWorkflow().getManagers().add(user.getEmail());
+        }
+        if ("role".equals(eppn)) {
+            book.getLiveWorkflow().getWorkflow().getDashboardRoles().add("ROLE_SUPERVISOR");
+        }
+        if (requestCount == 2) {
+            book.getSignRequests().add(new SignRequest());
+        }
+        doNothing().when(books).restore(7L, eppn);
+
+        controller.restore(eppn, 7L, new MockHttpServletRequest(), new RedirectAttributesModelMap());
+        controller.restoreMultiple(eppn, List.of(7L), new RedirectAttributesModelMap());
+
+        verify(books, times(2)).restore(7L, eppn);
+    }
+
+    @Test
+    void unrelatedUserCannotRestoreIndividuallyOrInBulk() {
+        authenticate("viewer", Set.of("ROLE_USER"));
+        book.getLiveWorkflow().getWorkflow().getDashboardRoles().add("ROLE_SUPERVISOR");
+
+        assertThatThrownBy(() -> controller.restore("viewer", 7L, new MockHttpServletRequest(), new RedirectAttributesModelMap()))
+                .isInstanceOf(AccessDeniedException.class);
+        controller.restoreMultiple("viewer", List.of(7L), new RedirectAttributesModelMap());
+
+        verify(books, never()).restore(anyLong(), anyString());
+    }
+
+    @Test
+    void roleSupervisorPassesIndividualAndBulkDeletionAuthorization() {
+        authenticate("supervisor", Set.of("ROLE_SUPERVISOR"));
+        book.getLiveWorkflow().getWorkflow().getDashboardRoles().add("ROLE_SUPERVISOR");
+        doReturn(false).when(books).delete(7L, "supervisor");
+
+        controller.delete("supervisor", 7L, new MockHttpServletRequest(), new RedirectAttributesModelMap());
+        controller.deleteMultiple("supervisor", List.of(7L), new RedirectAttributesModelMap());
+
+        verify(books, times(2)).delete(7L, "supervisor");
     }
 
     private User authenticate(String eppn, Set<String> roles) {

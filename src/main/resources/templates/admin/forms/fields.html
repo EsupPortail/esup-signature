@@ -24,6 +24,11 @@
             </div>
             <div id="es-id-form-fields-panel" layout:fragment="content-panel" class="flex-grow-1 d-flex flex-column overflow-hidden p-2">
                 <div id="es-id-form-fields-content" class="es-main-content-admin d-flex flex-column gap-2">
+                    <div id="es-form-fields-missing-warning" class="alert alert-warning mb-0" role="status"
+                         th:if="${missingPdfFields != null and !#lists.isEmpty(missingPdfFields)}"
+                         th:text="#{adminForm.missingPdfFields}"></div>
+                    <div id="es-form-fields-check-warning" class="alert alert-warning mb-0" role="status"
+                         th:if="${pdfFieldsCheckFailed == true}" th:text="#{adminForm.pdfFieldsCheckFailed}"></div>
                     <ul class="nav nav-tabs es-signrequest-workspace-header es-admin-signrequest-tabs es-workflow-tabs gap-1 border-0 flex-grow-0 flex-shrink-0">
                         <li class="nav-item es-ws-tab">
                             <a class="nav-link bg-light text-dark" th:href="'/' + ${workflowRole} + '/forms/update/' + ${form.id}"><i class="fi fi-rr-settings-sliders"></i> <span th:text="#{common.label.settings}"></span></a>
@@ -93,7 +98,12 @@
                             <th:block th:each="field : ${form.fields}">
                                 <tr>
                                     <form th:name="field-update" th:id="${field.id}" th:action="'/' + ${workflowRole} + '/forms/' + ${form.id} + '/fields/' + ${field.id} + '/update'" th:method="'post'">
-                                        <td><span th:text="${field.name}"></span></td>
+                                        <td>
+                                            <span th:text="${field.name}"></span>
+                                            <span th:id="'es-form-field-missing-' + ${field.id}" class="badge text-bg-warning"
+                                                  th:if="${missingPdfFields != null and #lists.contains(missingPdfFields, field.name)}"
+                                                  th:text="#{adminForm.missingPdfField}"></span>
+                                        </td>
                                         <td><input type="text" class="form-control" name="description" th:value="${field.description}"/></td>
                                         <td>
                                             <select name="fieldType" class="form-select">

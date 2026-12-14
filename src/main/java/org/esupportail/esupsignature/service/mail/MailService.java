@@ -570,7 +570,7 @@ public class MailService {
             senderName = sender.getEppn();
         }
         context.setVariable("senderName", senderName);
-        context.setVariable("url", globalProperties.getRootUrl() + "/user/signrequests/" + signRequest.getId());
+        context.setVariable("url", null);
         context.setVariable("urlControl", globalProperties.getRootUrl() + "/public/control/" + signRequest.getToken());
         MimeMessageHelper message = new MimeMessageHelper(getMailSender().createMimeMessage(), true, "UTF-8");
         message.setSubject(mailMessages(context).subject("email.file.subject", signRequest.getTitle()));

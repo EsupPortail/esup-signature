@@ -1,6 +1,9 @@
 package org.esupportail.esupsignature.service;
 
 import org.esupportail.esupsignature.service.utils.WebUtilsService;
+import org.esupportail.esupsignature.service.interfaces.fs.FsAccessFactoryService;
+import org.esupportail.esupsignature.service.interfaces.fs.FsAccessService;
+import org.esupportail.esupsignature.service.interfaces.fs.FsFile;
 import org.esupportail.esupsignature.service.security.PreAuthorizeService;
 import org.esupportail.esupsignature.entity.Document;
 import org.esupportail.esupsignature.entity.LiveWorkflow;
@@ -129,6 +132,41 @@ class SignRequestDownloadTest {
 
         verify(webUtilsService).copyFileStreamToHttpResponse("document.pdf", "application/pdf", "inline", content, previewResponse);
         verify(webUtilsService).copyFileStreamToHttpResponse("document.pdf", "application/pdf", "attachment", content, managerResponse);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ArchiveStatus.class, names = {"none", "archived", "cleaned"})
+    void downloadsFromArchiveWhenLocalDocumentsAreMissing(ArchiveStatus archiveStatus) throws Exception {
+        signRequest.setStatus(SignRequestStatus.completed);
+        signRequest.getParentSignBook().setArchiveStatus(archiveStatus);
+        signRequest.setExportedDocumentURI("smb://archive/signed.pdf");
+        doReturn(List.of()).when(service).getToSignDocuments(42L);
+        FsAccessFactoryService fsAccessFactoryService = mock(FsAccessFactoryService.class);
+        FsAccessService fsAccessService = mock(FsAccessService.class);
+        WebUtilsService webUtilsService = mock(WebUtilsService.class);
+        ReflectionTestUtils.setField(service, "fsAccessFactoryService", fsAccessFactoryService);
+        ReflectionTestUtils.setField(service, "webUtilsService", webUtilsService);
+        when(fsAccessFactoryService.getFsAccessService("smb://archive/signed.pdf")).thenReturn(fsAccessService);
+        ByteArrayInputStream content = new ByteArrayInputStream(new byte[]{1, 2, 3});
+        when(fsAccessService.getFileFromURI("smb://archive/signed.pdf"))
+                .thenReturn(new FsFile(content, "signed.pdf", "application/pdf"));
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        service.getToSignFileResponse(42L, "attachment", response, false);
+
+        verify(webUtilsService).copyFileStreamToHttpResponse("signed.pdf", "application/pdf", "attachment", content, response);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "mailto:recipient@example.org"})
+    void missingLocalFileWithoutReadableArchiveReturnsNotFound(String uri) {
+        signRequest.setStatus(SignRequestStatus.completed);
+        signRequest.setExportedDocumentURI(uri);
+        doReturn(List.of()).when(service).getToSignDocuments(42L);
+
+        assertThatThrownBy(() -> service.getToSignFileResponse(42L, "attachment", new MockHttpServletResponse(), false))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        exception -> assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
     }
 
     @Test

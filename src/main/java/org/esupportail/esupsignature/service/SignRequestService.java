@@ -680,7 +680,14 @@ public class SignRequestService {
 			for (Recipient recipient : signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getRecipients()) {
 				recipient.getDataDrafts().removeIf(draft -> Objects.equals(draft.getSignRequest().getId(), signRequestId));
 			}
-			completeSignRequests(Collections.singletonList(signRequest), authUserEppn);
+			if (isMoreWorkflowStep(signRequest.getParentSignBook())) {
+				String action = messageSource.getMessage(BusinessActionType.STEP_COMPLETED.getMessageKey(), null, LocaleContextHolder.getLocale());
+				updateStatus(signRequest.getId(), SignRequestStatus.completed, BusinessActionType.STEP_COMPLETED,
+						action, null, "SUCCESS", null, null, null,
+						signRequest.getParentSignBook().getLiveWorkflow().getCurrentStepNumber(), userEppn, authUserEppn);
+			} else {
+				completeSignRequests(Collections.singletonList(signRequest), authUserEppn);
+			}
 			if (isCurrentStepCompleted(signRequest)) {
 				for (Recipient recipient : signRequest.getRecipientHasSigned().keySet()) {
 					recipient.setSigned(!signRequest.getRecipientHasSigned().get(recipient).getActionType().equals(ActionType.none));
@@ -1075,7 +1082,7 @@ public class SignRequestService {
 	@Transactional
 	public void completeSignRequests(List<SignRequest> signRequests, String authUserEppn) {
 		for(SignRequest signRequest : signRequests) {
-			if(!signRequest.getStatus().isRefusedOrExpired()) {
+			if(!signRequest.getStatus().isRefusedOrExpired() && signRequest.getStatus() != SignRequestStatus.completed) {
 				updateStatus(signRequest.getId(), SignRequestStatus.completed, BusinessActionType.REQUEST_COMPLETED, "Terminé", null,"SUCCESS", null, null, null, null, authUserEppn, authUserEppn);
 			}
 		}
@@ -1171,14 +1178,22 @@ public class SignRequestService {
 	 */
 	@Transactional
 	public FsFile getLastSignedFsFile(SignRequest signRequest) throws EsupSignatureFsException {
-		if (!signRequest.getParentSignBook().getArchiveStatus().equals(ArchiveStatus.none)) {
-			if (signRequest.getExportedDocumentURI() != null && !signRequest.getExportedDocumentURI().startsWith("mail")) {
+		if (!ArchiveStatus.none.equals(signRequest.getParentSignBook().getArchiveStatus())
+                || (signRequest.getOriginalDocuments().isEmpty() && signRequest.getSignedDocuments().isEmpty())) {
+			if (StringUtils.hasText(signRequest.getExportedDocumentURI()) && !signRequest.getExportedDocumentURI().startsWith("mail")) {
 				try (FsAccessService fsAccessService = fsAccessFactoryService.getFsAccessService(signRequest.getExportedDocumentURI())) {
 					return fsAccessService.getFileFromURI(signRequest.getExportedDocumentURI());
 				}
 			}
 		}
-		Document lastSignedDocument = getToSignDocuments(signRequest.getId()).get(0);
+        List<Document> documents = getToSignDocuments(signRequest.getId());
+        if (documents.isEmpty()) {
+            documents = signRequest.getOriginalDocuments();
+        }
+        if (documents.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        Document lastSignedDocument = documents.get(0);
 		return new FsFile(lastSignedDocument.getInputStream(), lastSignedDocument.getFileName(), lastSignedDocument.getContentType());
 	}
 
@@ -1219,7 +1234,11 @@ public class SignRequestService {
 		SignRequest signRequest = getById(signRequestId);
 		SignBook signBook = signRequest.getParentSignBook();
 		if (!signRequest.usesStructuredBusinessLog()) {
-			return logService.create(signRequestId, signBook.getSubject(), signBook.getWorkflowName(), signRequestStatus, action, comment, returnCode, pageNumber, posX, posY, stepNumber, userEppn, authUserEppn);
+			Log log = logService.create(signRequestId, signBook.getSubject(), signBook.getWorkflowName(), signRequestStatus, action, comment, returnCode, pageNumber, posX, posY, stepNumber, userEppn, authUserEppn);
+			if (log != null && eventType == BusinessActionType.STEP_COMPLETED) {
+				log.setEventType(eventType.name());
+			}
+			return log;
 		}
 		SignRequestStatus initialStatus = signRequest.getStatus();
 		SignRequestStatus finalStatus = signRequestStatus != null ? signRequestStatus : initialStatus;
@@ -1256,20 +1275,21 @@ public class SignRequestService {
 		} else {
 			boolean interrupted = SignRequestStatus.pending.equals(signRequest.getStatus())
 					&& SignRequestStatus.pending.equals(signRequest.getParentSignBook().getStatus());
-			updateStatus(signRequest.getId(), SignRequestStatus.deleted, BusinessActionType.REQUEST_TRASHED, "Mise à la corbeille du document par l'utilisateur", "", "SUCCESS", null, null, null, null, userEppn, userEppn);
-			if (signRequest.getStatus().equals(SignRequestStatus.exported) || signRequest.getArchiveStatus().equals(ArchiveStatus.archived)) {
-				logger.info("nettoyage des documents archivés ou exportés");
-				signRequest.getOriginalDocuments().clear();
-				signRequest.getSignedDocuments().clear();
-				updateStatus(signRequest.getId(), SignRequestStatus.deleted, BusinessActionType.REQUEST_TRASHED, "Nettoyage des documents déjà archivés", "", "SUCCESS", null, null, null, null, userEppn, userEppn);
-			}
-			if(signRequest.getParentSignBook().getSignRequests().stream().allMatch(SignRequest::getDeleted)) {
-				signRequest.getParentSignBook().setDeleted(true);
-				signRequest.getParentSignBook().setDeleteDate(new Date());
-				signRequest.getParentSignBook().setUpdateBy(userEppn);
-				updateStatus(signRequest.getId(), SignRequestStatus.deleted, BusinessActionType.REQUEST_TRASHED, "Mise à la corbeille de la demande par l'utilisateur", "", "SUCCESS", null, null, null, null, userEppn, userEppn);
-			}
 			signRequest.setDeleted(true);
+			String documentAction = messageSource.getMessage(BusinessActionType.REQUEST_TRASHED.getMessageKey(), null, LocaleContextHolder.getLocale());
+			updateStatus(signRequest.getId(), signRequest.getStatus(), BusinessActionType.REQUEST_TRASHED, documentAction, "", "SUCCESS", null, null, null, null, userEppn, userEppn);
+			SignBook signBook = signRequest.getParentSignBook();
+			if(!signBook.getDeleted() && signBook.getSignRequests().stream().allMatch(SignRequest::getDeleted)) {
+				signBook.setDeleted(true);
+				signBook.setDeleteDate(new Date());
+				signBook.setUpdateBy(userEppn);
+				String signBookAction = messageSource.getMessage(BusinessActionType.SIGN_BOOK_TRASHED.getMessageKey(), null, LocaleContextHolder.getLocale());
+				if (signBook.getSignRequests().stream().allMatch(request -> !request.usesStructuredBusinessLog())) {
+					logService.appendLegacySignBookAction(signBook, signBook.getStatus(), signBook.getStatus(), signBookAction, "", "SUCCESS", userEppn, userEppn);
+				} else {
+					logService.appendSignBookAction(signBook, BusinessActionType.SIGN_BOOK_TRASHED, signBook.getStatus(), signBook.getStatus(), signBookAction, "", "SUCCESS", userEppn, userEppn);
+				}
+			}
 			for (Target target : signRequest.getParentSignBook().getLiveWorkflow().getTargets().stream().filter(t -> t != null && fsAccessFactoryService.getPathIOType(t.getTargetUri()).equals(DocumentIOType.rest)).toList()) {
 				try {
 					targetService.sendRest(target.getTargetUri(), signRequest.getId().toString(), "deleted", signRequest.getParentSignBook().getLiveWorkflow().getCurrentStepNumber().toString(), userEppn, "");
@@ -2229,19 +2249,22 @@ public class SignRequestService {
 		if (!force && !canDownloadDocument(signRequest)) {
 			throw new ResponseStatusException(HttpStatus.FORBIDDEN);
 		}
-		if (!signRequest.getParentSignBook().getArchiveStatus().equals(ArchiveStatus.cleaned)) {
-			List<Document> documents = getToSignDocuments(signRequest.getId());
-			Document document;
-			if(!documents.isEmpty()) {
-				document = documents.get(0);
-			} else {
-				document = signRequest.getOriginalDocuments().get(0);
-			}
-			webUtilsService.copyFileStreamToHttpResponse(document.getFileName(), document.getContentType(), disposition, document.getInputStream(), httpServletResponse);
-		} else {
-			FsFile fsFile = getLastSignedFsFile(signRequest);
-			webUtilsService.copyFileStreamToHttpResponse(fsFile.getName(), fsFile.getContentType(), disposition, fsFile.getInputStream(), httpServletResponse);
-		}
+        if (!ArchiveStatus.cleaned.equals(signRequest.getParentSignBook().getArchiveStatus())) {
+            List<Document> documents = getToSignDocuments(signRequest.getId());
+            if (documents.isEmpty()) {
+                documents = signRequest.getOriginalDocuments();
+            }
+            if (!documents.isEmpty()) {
+                Document document = documents.get(0);
+                webUtilsService.copyFileStreamToHttpResponse(document.getFileName(), document.getContentType(), disposition, document.getInputStream(), httpServletResponse);
+                return;
+            }
+        }
+        FsFile fsFile = getLastSignedFsFile(signRequest);
+        if (fsFile == null || fsFile.getInputStream() == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        webUtilsService.copyFileStreamToHttpResponse(fsFile.getName(), fsFile.getContentType(), disposition, fsFile.getInputStream(), httpServletResponse);
 	}
 
 	@Transactional(readOnly = true)
@@ -2346,8 +2369,16 @@ public class SignRequestService {
         }
         FsFile file = getLastSignedFsFile(request);
         try (InputStream input = file.getInputStream()) {
-            return mailService.transmitSignedFile(request, file, recipient, sender, comment);
+            if (!mailService.transmitSignedFile(request, file, recipient, sender, comment)) {
+                return false;
+            }
         }
+        String action = messageSource.getMessage(BusinessActionType.DOCUMENT_TRANSMITTED_BY_EMAIL.getMessageKey(), null, LocaleContextHolder.getLocale());
+        String transmissionComment = messageSource.getMessage("signRequest.transmit.discussion", new Object[]{recipient}, LocaleContextHolder.getLocale());
+        updateStatus(id, null, BusinessActionType.DOCUMENT_TRANSMITTED_BY_EMAIL, action, transmissionComment,
+                "SUCCESS", null, null, null, null, authUserEppn, authUserEppn);
+        commentService.create(id, transmissionComment, 0, 0, 0, null, false, null, authUserEppn);
+        return true;
     }
 
 	/**

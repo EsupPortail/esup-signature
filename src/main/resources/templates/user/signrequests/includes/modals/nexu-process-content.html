@@ -3,7 +3,9 @@
 <div th:fragment="content">
     <template id="es-id-dss-client-device-template"><label class="list-group-item d-flex align-items-center gap-2"><input class="form-check-input dss-client-device" type="radio" name="dssClientDeviceId"><span><strong></strong><span class="text-muted" data-device-host></span></span></label></template>
     <section class="js-nexu-process es-nexu-process"
-             th:attr="data-nexu-url-profil=${urlProfil},
+             th:attr="data-csrf-parameter=${_csrf?.parameterName},
+                      data-cancel-message=#{dssclient.error.user.cancel},
+                      data-nexu-url-profil=${urlProfil},
                       data-nexu-root-url=${rootUrl},
                       data-nexu-mass-sign-report-id=${massSignReportId},
                       data-nexu-add-extra=${addExtra != null ? addExtra : false},
@@ -12,8 +14,10 @@
                       data-legacy-nexu-enabled=${legacyNexuEnabled == null || legacyNexuEnabled}">
         <input th:each="nexuId : ${ids}" type="hidden" class="nexu-id" th:value="${nexuId}">
 
-        <div class="es-nexu-process__surface" aria-live="polite">
-            <div class="es-nexu-process__view" data-nexu-view="active">
+        <div id="es-dss-client-documents" class="my-3" th:attr="data-error-message=#{dssclient.documents.unavailable}"></div>
+        <div id="es-nexu-process-surface" class="es-nexu-process__surface" aria-live="polite">
+            <div class="es-nexu-process__view" data-nexu-view="active"
+                 th:if="${hasRegisteredDssClient == null || !hasRegisteredDssClient}">
                 <div class="es-nexu-process__icon es-nexu-process__icon--primary" aria-hidden="true">
                     <i class="fi fi-rr-file-signature"></i>
                 </div>

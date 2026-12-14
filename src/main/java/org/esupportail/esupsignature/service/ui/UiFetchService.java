@@ -23,6 +23,7 @@ import org.esupportail.esupsignature.entity.enums.EmailAlertFrequency;
 import org.esupportail.esupsignature.entity.enums.ShareType;
 import org.esupportail.esupsignature.entity.enums.UiParams;
 import org.esupportail.esupsignature.exception.EsupSignatureUserException;
+import org.esupportail.esupsignature.exception.EsupSignatureRuntimeException;
 import org.esupportail.esupsignature.repository.custom.SessionRepositoryCustom;
 import org.esupportail.esupsignature.service.*;
 import org.esupportail.esupsignature.service.interfaces.prefill.PreFill;
@@ -330,7 +331,7 @@ public class UiFetchService {
         Form form = formService.getById(formId);
         PreFill preFill = preFillService.getPreFillServiceByName(form.getPreFillType());
         Map<String, List<String>> preFillTypeOptions = preFill != null ? preFill.getTypes() : Collections.emptyMap();
-        return uiAdminFormMapper.toAdminFormDetailViewDto(
+        AdminFormDetailViewDto view = uiAdminFormMapper.toAdminFormDetailViewDto(
                 workflowRole,
                 form,
                 List.of(),
@@ -344,6 +345,13 @@ public class UiFetchService {
                 null,
                 getFormStepUsers(form)
         );
+        try {
+            view.setMissingPdfFields(formService.getMissingPdfFields(form));
+        } catch (IOException | EsupSignatureRuntimeException e) {
+            logger.error("Unable to check PDF fields for formId={}", formId, e);
+            view.setPdfFieldsCheckFailed(true);
+        }
+        return view;
     }
 
     @Transactional(readOnly = true)

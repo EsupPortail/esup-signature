@@ -131,7 +131,7 @@
                                     <span th:if="${log.userFor != null}" th:text="${log.userFor.firstname + ' ' + log.userFor.name}"></span>
                                     <span th:if="${log.userFor == null}" th:text="${log.eppnFor}"></span>
                                 </td>
-                                <td><span th:if="${log.finalStatus != null}" class="badge text-bg-light border" th:text="${#messages.msg('signbook.status.' + log.finalStatus)}"></span></td>
+                                <td><span th:if="${log.historyStatusMessageKey != null}" class="badge text-bg-light border" th:text="${#messages.msg(log.historyStatusMessageKey)}"></span></td>
                             </tr>
                         </tbody>
                     </table>

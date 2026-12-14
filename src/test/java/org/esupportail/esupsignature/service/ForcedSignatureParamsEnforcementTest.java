@@ -12,6 +12,7 @@ import org.esupportail.esupsignature.entity.SignRequestParams;
 import org.esupportail.esupsignature.entity.WorkflowStep;
 import org.esupportail.esupsignature.entity.enums.SignRequestStatus;
 import org.esupportail.esupsignature.entity.enums.SignType;
+import org.esupportail.esupsignature.repository.SignBookRepository;
 import org.esupportail.esupsignature.repository.SignRequestParamsRepository;
 import org.esupportail.esupsignature.repository.SignRequestRepository;
 import org.esupportail.esupsignature.service.utils.StepStatus;
@@ -56,7 +57,10 @@ class ForcedSignatureParamsEnforcementTest {
         when(users.getSignRequestParamsesFromJson("injected", "alice")).thenReturn(List.of(injected));
         when(signing.sign(eq(request), any(), any(), any(), any(), any(), any(), any(), any(), any(), anyBoolean()))
                 .thenReturn(StepStatus.not_completed);
+        SignBookRepository signBookRepository = mock(SignBookRepository.class);
+        when(signBookRepository.findBySignRequestIdForUpdate(10L)).thenReturn(Optional.of(request.getParentSignBook()));
         SignBookService books = mock(SignBookService.class, CALLS_REAL_METHODS);
+        ReflectionTestUtils.setField(books, "signBookRepository", signBookRepository);
         ReflectionTestUtils.setField(books, "globalProperties", new GlobalProperties());
         ReflectionTestUtils.setField(books, "signRequestService", signing);
         ReflectionTestUtils.setField(books, "userService", users);
@@ -104,7 +108,10 @@ class ForcedSignatureParamsEnforcementTest {
         when(users.getSignRequestParamsesFromJson("injected", "alice")).thenReturn(submitted);
         doThrow(new org.springframework.security.access.AccessDeniedException("Denied"))
                 .when(signing).checkAnnotationPermission(request, submitted, "alice");
+        SignBookRepository signBookRepository = mock(SignBookRepository.class);
+        when(signBookRepository.findBySignRequestIdForUpdate(10L)).thenReturn(Optional.of(request.getParentSignBook()));
         SignBookService books = mock(SignBookService.class, CALLS_REAL_METHODS);
+        ReflectionTestUtils.setField(books, "signBookRepository", signBookRepository);
         ReflectionTestUtils.setField(books, "globalProperties", new GlobalProperties());
         ReflectionTestUtils.setField(books, "signRequestService", signing);
         ReflectionTestUtils.setField(books, "userService", users);

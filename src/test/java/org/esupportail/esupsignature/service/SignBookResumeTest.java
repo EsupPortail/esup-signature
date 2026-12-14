@@ -239,6 +239,25 @@ class SignBookResumeTest {
     }
 
     @Test
+    void resumesWithObsoleteFieldsWhileRestoringTheFieldsPresentInThePdf() throws Exception {
+        Data data = new Data();
+        data.getDatas().put("FORMADE1", "newer-value");
+        data.getDatas().put("FORMADE1_3", "stored-value");
+        when(datas.getBySignBookForUpdate(book)).thenReturn(data);
+        Field field = new Field();
+        field.setName("FORMADE1");
+        field.setDefaultValue("restored-value");
+        doReturn(List.of(field)).when(pdfs).getAcroFormFields(any(byte[].class));
+
+        service.resumeSignBook(1L, 2, null, "creator", null);
+
+        assertEquals("restored-value", data.getDatas().get("FORMADE1"));
+        assertEquals("stored-value", data.getDatas().get("FORMADE1_3"));
+        assertEquals(SignRequestStatus.pending, data.getStatus());
+        assertEquals(SignRequestStatus.pending, book.getStatus());
+    }
+
+    @Test
     void rejectsSignedDocumentsWhoseApplicationLayersHaveDisappeared() throws Exception {
         book.getSignRequests().get(0).getSignedDocuments().clear();
         book.getSignRequests().get(0).getSignedDocuments().add(document(PdfResumeTest.original()));

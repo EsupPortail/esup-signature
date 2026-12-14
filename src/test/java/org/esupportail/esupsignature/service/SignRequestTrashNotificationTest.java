@@ -1,6 +1,10 @@
 package org.esupportail.esupsignature.service;
 
 import org.esupportail.esupsignature.entity.LiveWorkflow;
+import org.esupportail.esupsignature.entity.Document;
+import org.esupportail.esupsignature.entity.enums.ArchiveStatus;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.esupportail.esupsignature.entity.SignBook;
 import org.esupportail.esupsignature.entity.SignRequest;
 import org.esupportail.esupsignature.entity.enums.SignRequestStatus;
@@ -24,6 +28,10 @@ class SignRequestTrashNotificationTest {
 
     @BeforeEach
     void setUp() {
+        org.springframework.context.support.ResourceBundleMessageSource messageSource = new org.springframework.context.support.ResourceBundleMessageSource();
+        messageSource.setBasename("i18n/messages");
+        ReflectionTestUtils.setField(service, "messageSource", messageSource);
+        ReflectionTestUtils.setField(service, "logService", mock(LogService.class));
         book.setId(42L);
         book.setStatus(SignRequestStatus.pending);
         book.setLiveWorkflow(new LiveWorkflow());
@@ -47,10 +55,56 @@ class SignRequestTrashNotificationTest {
     }
 
     @Test
+    void parapheurIsLoggedOnlyWhenItsLastDocumentIsTrashed() {
+        LogService logService = mock(LogService.class);
+        ReflectionTestUtils.setField(service, "logService", logService);
+        request.setBusinessLogVersion(SignRequest.CURRENT_BUSINESS_LOG_VERSION);
+        SignRequest secondRequest = new SignRequest();
+        secondRequest.setId(2L);
+        secondRequest.setStatus(SignRequestStatus.pending);
+        secondRequest.setParentSignBook(book);
+        book.getSignRequests().add(secondRequest);
+        doReturn(secondRequest).when(service).getById(2L);
+        doReturn(true).when(service).isDeletetable(secondRequest, "creator");
+
+        service.delete(1L, "creator", false);
+        assertThat(book.getDeleted()).isFalse();
+        verifyNoInteractions(logService);
+
+        service.delete(2L, "creator", false);
+        assertThat(book.getDeleted()).isTrue();
+        verify(logService).appendSignBookAction(book,
+                org.esupportail.esupsignature.entity.enums.BusinessActionType.SIGN_BOOK_TRASHED,
+                SignRequestStatus.pending, SignRequestStatus.pending, "Parapheur placé dans la corbeille", "", "SUCCESS", "creator", "creator");
+        verifyNoMoreInteractions(logService);
+    }
+
+    @Test
     void completedRequestDoesNotNotify() {
         request.setStatus(SignRequestStatus.completed);
         service.delete(1L, "creator");
         verifyNoInteractions(mail);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"completed,archived", "exported,none"})
+    void trashPreservesDocumentsForRestoration(SignRequestStatus status, ArchiveStatus archiveStatus) {
+        request.setStatus(status);
+        request.setArchiveStatus(archiveStatus);
+        Document original = new Document();
+        Document signed = new Document();
+        request.getOriginalDocuments().add(original);
+        request.getSignedDocuments().add(signed);
+        request.setExportedDocumentURI("smb://archive/signed.pdf");
+
+        service.delete(1L, "creator");
+
+        assertThat(request.getDeleted()).isTrue();
+        assertThat(request.getOriginalDocuments()).containsExactly(original);
+        assertThat(request.getSignedDocuments()).containsExactly(signed);
+        assertThat(request.getExportedDocumentURI()).isEqualTo("smb://archive/signed.pdf");
+        assertThat(request.getStatus()).isEqualTo(status);
+        assertThat(request.getArchiveStatus()).isEqualTo(archiveStatus);
     }
 
     @Test

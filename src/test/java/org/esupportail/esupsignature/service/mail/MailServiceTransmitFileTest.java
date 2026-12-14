@@ -103,7 +103,7 @@ class MailServiceTransmitFileTest {
         }
         assertThat(((jakarta.mail.internet.InternetAddress) email.getReplyTo()[0]).getAddress()).isEqualTo(expectedAddress);
         assertThat(findHtml(email.getContent())).contains("Transmis par", "Alice", "&lt;script&gt;", "signed.pdf", "/public/control/selected-token")
-                .doesNotContain("<script>");
+                .doesNotContain("<script>", "/user/signrequests/", "/user/signbooks/", "href=\"null\"");
         String html = findHtml(email.getContent());
         if (withComment) {
             assertThat(html).contains("es-email-forwarded-comment", "Bonjour &lt;script&gt;alert(1)&lt;/script&gt;\nVoici le document signé.")

@@ -20,7 +20,10 @@ public enum BusinessActionType {
     ATTACHMENT_ADDED,
     ATTACHMENT_REMOVED,
     REQUEST_RESTORED,
-    DOCUMENT_ANNOTATED;
+    DOCUMENT_ANNOTATED,
+    DOCUMENT_TRANSMITTED_BY_EMAIL,
+    SIGN_BOOK_TRASHED,
+    STEP_COMPLETED;
 
     public String getMessageKey() {
         return "businessactiontype." + name();

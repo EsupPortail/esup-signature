@@ -10,8 +10,8 @@
                 </a>
             </li>
             <li>
-                <form method="post" th:action="'/admin/signbooks/restore/' + ${signBook.id}" class="d-inline" th:if="${signRequest.deleted && signBook.createByEppn == userEppn}"><button type="submit" class="btn btn-sm es-btn-transparent text-danger text-left col-12"  th:aria-label="#{signButtons.restore}" th:title="#{signButtons.restore}">
-                    <i aria-hidden="true" class="fi fi-rr-trash-restore-alt "></i> <span th:text="#{signButtons.restore}"></span>
+                <form method="post" th:action="'/admin/signbooks/restore/' + ${signBook.id}" class="d-inline" th:if="${signRequest.deleted && signBook.createByEppn == userEppn}"><button type="submit" class="btn btn-sm es-btn-transparent text-primary text-left col-12"  th:aria-label="#{signButtons.restore}" th:title="#{signButtons.restore}">
+                    <i aria-hidden="true" class="fi fi-rr-trash-restore"></i> <span th:text="#{signButtons.restore}"></span>
                 </button></form>
             </li>
             <li>
@@ -26,8 +26,8 @@
         <a th:unless="${signRequest.status == 'pending' && statusFilter == 'toSign'}" class="btn btn-sm es-btn-transparent text-dark" th:aria-label="#{signbooks.actions.consult}" th:title="#{signbooks.actions.consult}" role="button" th:href="'/admin/signrequests/' + ${signRequest.id}">
                     <i aria-hidden="true" class="fi fi-rr-eye"></i> <span class="visually-hidden" th:text="#{signbooks.actions.consult}"></span>
                 </a>
-        <form method="post" th:action="'/admin/signbooks/restore/' + ${signBook.id}" class="d-inline" th:if="${signRequest.deleted && signBook.createByEppn == userEppn}"><button type="submit" class="btn btn-sm es-btn-transparent text-danger"  th:aria-label="#{signButtons.restore}" th:title="#{signButtons.restore}">
-                    <i aria-hidden="true" class="fi fi-rr-trash-restore-alt "></i> <span class="visually-hidden" th:text="#{signButtons.restore}"></span>
+        <form method="post" th:action="'/admin/signbooks/restore/' + ${signBook.id}" class="d-inline" th:if="${signRequest.deleted && signBook.createByEppn == userEppn}"><button type="submit" class="btn btn-sm es-btn-transparent text-primary"  th:aria-label="#{signButtons.restore}" th:title="#{signButtons.restore}">
+                    <i aria-hidden="true" class="fi fi-rr-trash-restore"></i> <span class="visually-hidden" th:text="#{signButtons.restore}"></span>
                 </button></form>
         <a class="btn btn-sm es-btn-transparent text-danger" th:href="'#modal-warning-' + ${signBook.id}" role="button" th:aria-label="#{common.action.delete}" th:title="#{common.action.delete}" data-bs-toggle="modal" th:data-bs-target="'#modal-warning-' + ${signBook.id}">
                     <i aria-hidden="true" class="fi fi-rr-trash"></i> <span class="visually-hidden" th:unless="${signRequest.deleted}" th:text="#{signButtons.trash}"></span><span class="visually-hidden" th:if="${signRequest.deleted}" th:text="#{common.action.delete}"></span>

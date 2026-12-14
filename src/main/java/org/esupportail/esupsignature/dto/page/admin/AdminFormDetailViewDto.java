@@ -23,6 +23,24 @@ public class AdminFormDetailViewDto {
     private List<SignRequestParamsFrontDto> spots;
     private Map<Integer, Long> srpMap;
     private Integer defaultSignImageNumber;
+    private List<String> missingPdfFields = List.of();
+    private boolean pdfFieldsCheckFailed;
+
+    public List<String> getMissingPdfFields() {
+        return missingPdfFields;
+    }
+
+    public void setMissingPdfFields(List<String> missingPdfFields) {
+        this.missingPdfFields = missingPdfFields;
+    }
+
+    public boolean isPdfFieldsCheckFailed() {
+        return pdfFieldsCheckFailed;
+    }
+
+    public void setPdfFieldsCheckFailed(boolean pdfFieldsCheckFailed) {
+        this.pdfFieldsCheckFailed = pdfFieldsCheckFailed;
+    }
 
     public String getWorkflowRole() {
         return workflowRole;

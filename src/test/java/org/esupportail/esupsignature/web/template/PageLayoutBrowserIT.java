@@ -52,6 +52,31 @@ import static org.esupportail.esupsignature.web.template.RgaaLotOneTestSupport.t
 /** Tests the page shells independently of included fragments and application data. */
 class PageLayoutBrowserIT {
     @ParameterizedTest
+    @ValueSource(strings = {"", "es-sign-buttons-expanded"})
+    void restoreActionKeepsPrimaryColor(String panelClass) {
+        String html = """
+                <!doctype html><html><head>
+                <link rel="stylesheet" href="/bootstrap.css"><link rel="stylesheet" href="/css/app.css">
+                </head><body>
+                <div id="es-test-restore-actions" class="es-sign-buttons %s" style="--es-action-color: rgb(1, 2, 3)">
+                    <button id="es-test-restore-button" class="btn es-btn-transparent text-primary">
+                        <i class="fi fi-rr-trash-restore"></i>
+                    </button>
+                </div>
+                <span id="es-test-primary-reference" class="text-primary"></span>
+                </body></html>
+                """.formatted(panelClass);
+        try (Page page = browser.newPage()) {
+            page.route("http://layout.test/**", route -> serveResource(route, html));
+            page.navigate("http://layout.test/");
+            String primaryColor = (String) page.locator("#es-test-primary-reference")
+                    .evaluate("element => getComputedStyle(element).color");
+            PlaywrightAssertions.assertThat(page.locator("#es-test-restore-button")).hasCSS("color", primaryColor);
+            PlaywrightAssertions.assertThat(page.locator("#es-test-restore-button i")).hasCSS("color", primaryColor);
+        }
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"tags/list.html", "users/list.html", "forms/list.html", "workflows/list.html", "ws-access-token/list.html", "certificats/list.html", "messages.html", "roles-managers.html", "forms/fields.html", "forms/signs.html", "workflows/targets.html", "tasks.html", "currentsessions.html", "configs/list.html"})
     void adminTablesUseConsistentActions(String template) throws Exception {
         Document document = Jsoup.parse(Files.readString(TEMPLATES.resolve("admin/" + template)));

@@ -44,5 +44,7 @@ class PdfAcroFormFieldsTest {
         assertThat(fields.get(1).getType()).isEqualTo(FieldType.checkbox);
         assertThat(fields.get(1).getDefaultValue()).isEqualTo("off");
         assertThat(fields.get(1).getEditable()).isFalse();
+        assertThat(service.getMissingFormFieldNames(bytes, List.of("name", "checkbox", "FORMADE1_3", "signature")))
+                .containsExactly("FORMADE1_3", "signature");
     }
 }

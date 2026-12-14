@@ -31,6 +31,17 @@ class DssClientWebSocketHandlerTest {
     }
 
     @Test
+    void workflowProgressIsForwardedWithoutCompletingPendingRequest() throws Exception {
+        WebSocketSession session = session();
+        session.getAttributes().put("deviceId", "device");
+        handler.handleTextMessage(session, new TextMessage("""
+                {"type":"workflow_progress","sessionId":"session","correlationId":"request","phase":"certificate_selection"}
+                """));
+        verify(connections).updateWorkflowPhase(eq("device"), any());
+        verify(connections, never()).completeResponse(anyString(), any());
+    }
+
+    @Test
     void validPendingHelloReceivesPendingStatusAndCloses() throws Exception {
         WebSocketSession session = session();
         when(devices.authenticateHello(any())).thenReturn(Optional.empty());
@@ -87,6 +98,27 @@ class DssClientWebSocketHandlerTest {
 		verify(connections).completeResponse(eq("device"), any());
 		verify(connections).finishSignatureProgress("device", "request");
 	}
+
+    @Test
+    void unauthenticatedPayloadIsLimitedBeforeParsing() throws Exception {
+        WebSocketSession session = session();
+        handler.afterConnectionEstablished(session);
+        verify(session).setTextMessageSizeLimit(4096);
+        handler.handleTextMessage(session, new TextMessage("x".repeat(4097)));
+        verify(session).close(CloseStatus.TOO_BIG_TO_PROCESS);
+        verifyNoInteractions(devices);
+    }
+
+    @Test
+    void oneAttemptPerConnectionDoesNotBlockOtherConnections() throws Exception {
+        WebSocketSession first = session();
+        handler.handleTextMessage(first, hello());
+        handler.handleTextMessage(first, hello());
+        verify(devices, times(1)).authenticateHello(any());
+        WebSocketSession second = session();
+        handler.handleTextMessage(second, hello());
+        verify(devices, times(2)).authenticateHello(any());
+    }
 
     private WebSocketSession session() {
         WebSocketSession session = mock(WebSocketSession.class);

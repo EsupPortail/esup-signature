@@ -99,6 +99,107 @@ class SigningControllersBrowserIT {
         }
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"hide.bs.modal", "popstate", "pagehide", "beforeunload"})
+    void leavingWssSendsOneCancellationBeaconAndRemovesListeners(String eventName) {
+        page.evaluate("""
+                () => {
+                    window.cancellationBeacons = [];
+                    Object.defineProperty(navigator, 'sendBeacon', {configurable:true, value:(url, body) => {
+                        cancellationBeacons.push({url, body: body.toString()});
+                        return true;
+                    }});
+                    const root = document.getElementById('es-id-nexu-process-modal-content');
+                    window.processUi = new NexuProcessUi(root);
+                    window.attempt = processUi.bindDssClientCancellation('device', 'a'.repeat(32), 'http://signing.test');
+                }
+                """);
+        page.evaluate("""
+                eventName => {
+                    if (eventName === 'hide.bs.modal') {
+                        document.getElementById('es-id-nexu-process-modal').dispatchEvent(new Event(eventName));
+                    } else {
+                        window.dispatchEvent(new Event(eventName));
+                    }
+                    window.dispatchEvent(new Event('pagehide'));
+                }
+                """, eventName);
+        assertEquals(1, page.evaluate("cancellationBeacons.length"));
+        assertEquals(true, page.evaluate("attempt.cancelled"));
+        assertEquals(true, page.evaluate("cancellationBeacons[0].url.endsWith('/nexu-sign/dss-client-cancel')"));
+        assertEquals(true, page.evaluate("cancellationBeacons[0].body.includes('deviceId=device') && cancellationBeacons[0].body.includes('preparationId=' + 'a'.repeat(32))"));
+        page.evaluate("""
+                () => {
+                    attempt.cleanup();
+                    window.nextAttempt = processUi.bindDssClientCancellation('device', 'b'.repeat(32), 'http://signing.test');
+                    nextAttempt.cleanup();
+                    window.dispatchEvent(new Event('popstate'));
+                }
+                """);
+        assertEquals(false, page.evaluate("nextAttempt.cancelled"));
+        assertEquals(1, page.evaluate("cancellationBeacons.length"));
+    }
+
+    @Test
+    void cancellationRevealsTheErrorPanelAfterWssSigning() {
+        page.route("**/nexu-sign/dss-client-documents?*", route -> {
+            String preparationId = java.net.URI.create(route.request().url()).getQuery().split("preparationId=")[1].split("&")[0];
+            route.fulfill(new Route.FulfillOptions().setContentType("text/html").setBody(
+                    "<div id='es-dss-client-documents' data-preparation-id='" + preparationId + "'></div>"));
+        });
+        page.route("**/nexu-sign/dss-client-sign", route -> route.fulfill(new Route.FulfillOptions()
+                .setStatus(400).setContentType("application/json").setBody("""
+                        {"errorCode":"user.cancel","userMessage":"Signature annulée"}
+                        """)));
+        page.evaluate("""
+                async () => {
+                    const root = document.getElementById('es-id-nexu-process-modal-content');
+                    root.innerHTML = `
+                        <input class="dss-client-device" type="radio" checked value="device">
+                        <div id="es-dss-client-documents"></div>
+                        <div id="es-nexu-process-surface">
+                            <div id="es-id-error" data-nexu-view="error" style="display:none">
+                                <h3 id="es-id-error-text"></h3>
+                                <p id="es-id-error-description"></p>
+                                <details id="es-id-collapse-error"><textarea id="es-id-errorcontent"></textarea></details>
+                            </div>
+                        </div>
+                        <button id="es-test-wss-retry" data-nexu-action-state="error" class="d-none">Retry</button>`;
+                    window.processUi = new NexuProcessUi(root);
+                    processUi.getConfig = () => ({dssClientMode:true, ids:[1], rootUrl:'http://signing.test', urlProfil:'user'});
+                    processUi.setProcessState('active');
+                    window.surfaceWasHidden = root.querySelector('#es-nexu-process-surface').classList.contains('d-none');
+                    await processUi.startDssClientSignature();
+                }
+                """);
+        assertEquals(true, page.evaluate("surfaceWasHidden"));
+        assertThat(page.locator("#es-nexu-process-surface")).isVisible();
+        assertThat(page.locator("#es-id-error-text")).isVisible();
+        assertThat(page.locator("#es-id-error-text")).hasText("Signature annulée");
+        assertThat(page.locator("#es-id-error-description")).isVisible();
+        assertThat(page.locator("#es-test-wss-retry")).isVisible();
+        assertEquals(false, page.evaluate("processUi.dssClientSignatureStarted"));
+    }
+
+    @Test
+    void onlyWssUsesTheWideComparisonDialog() {
+        page.evaluate("""
+                () => {
+                    const root = document.getElementById('es-id-nexu-process-modal-content');
+                    window.processUi = new NexuProcessUi(root);
+                    processUi.getConfig = () => ({dssClientMode: true});
+                    processUi.startNexu();
+                }
+                """);
+        assertThat(page.locator("#es-id-nexu-process-modal .modal-dialog")).hasClass(
+                java.util.regex.Pattern.compile(".*es-dss-client-dialog.*"));
+        page.evaluate("processUi.getConfig = () => ({dssClientMode: false, legacyNexuEnabled: false}); processUi.startNexu()");
+        assertEquals(false, page.locator("#es-id-nexu-process-modal .modal-dialog").evaluate(
+                "dialog => dialog.classList.contains('es-dss-client-dialog')"));
+        assertEquals(false, page.locator("#es-id-nexu-process-modal .modal-dialog").evaluate(
+                "dialog => dialog.classList.contains('modal-fullscreen-lg-down')"));
+    }
+
     @Test
     void nexuDetectsTheClientAndKeepsScopedStatesAndProgress() {
         page.route("http://127.0.0.1:9795/nexu-info", route -> route.fulfill(new Route.FulfillOptions()

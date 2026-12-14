@@ -175,7 +175,7 @@
            target="_blank"
            th:title="#{signButtons.print}"><i class="fi fi-rr-print"></i></button>
         <form method="post" th:action="'/user/signbooks/restore/' + ${showSignRequest.signBookLight.id}" class="d-inline" th:if="${(signRequestLight.createBy.eppn == userEppn || signRequestFull.manager) && signRequestLight.deleted}"><button type="submit" tabindex="0"  class="d-flex justify-content-center btn es-btn-transparent text-primary me-1" th:title="#{signButtons.restore}">
-            <i class="fi fi-rr-trash-restore-alt " style="margin-top: 10px;"></i>
+            <i class="fi fi-rr-trash-restore" style="margin-top: 10px;"></i>
         </button></form>
         <th:block id="es-id-signrequest-delete-action" th:replace="~{user/signrequests/includes/show-sections :: delete-button('es-id-trash-launch-button', 'w-100 d-flex justify-content-center es-btn-transparent text-danger')}"></th:block>
         <div class="btn-group me-2 ms-auto" role="group" th:aria-label="#{signButtons.enableAutoOpenNext}" th:if="${showSignRequest.nextSignRequestId != null}">

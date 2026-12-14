@@ -420,7 +420,7 @@ class DocumentMessagesBrowserIT {
     }
 
     @Test
-    void opensAndFocusesTheStatusMessageAfterLoadingWithoutReopeningOnRefresh() {
+    void opensTheStatusMessageAfterLoadingWithoutMovingFocusOrReopeningOnRefresh() {
         for (String status : List.of("refused", "expired", "completed")) {
             requestStatus = SignRequestStatus.valueOf(status);
             loadingWorkspace = true;
@@ -444,12 +444,12 @@ class DocumentMessagesBrowserIT {
             page.evaluate("""
                 () => {
                     document.body.classList.remove('es-pdf-render-mode');
-                    document.dispatchEvent(new CustomEvent('es-signrequest-workspace-ready'));
                     document.getElementById('es-id-message-header-toggle').focus();
+                    document.dispatchEvent(new CustomEvent('es-signrequest-workspace-ready'));
                 }
                 """);
             assertThat(page.locator("#es-id-message-body")).isVisible();
-            assertThat(page.locator("#es-message-comment-15")).isFocused();
+            assertThat(page.locator("#es-id-message-header-toggle")).isFocused();
             assertFalse(acknowledgements.contains(40L));
             assertThat(page.locator("#es-message-context-comment-15 .badge")).hasText(expectedBadge);
             assertTrue((Boolean) page.evaluate("""

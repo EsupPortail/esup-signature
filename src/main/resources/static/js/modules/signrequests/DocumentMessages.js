@@ -218,8 +218,6 @@ if (panel) {
         if (!message) return;
         opened = true;
         setOpen(true, false);
-        message.tabIndex = -1;
-        message.focus({preventScroll: true});
         scroll.scrollTop += message.getBoundingClientRect().top - scroll.getBoundingClientRect().top - 16;
     }
 

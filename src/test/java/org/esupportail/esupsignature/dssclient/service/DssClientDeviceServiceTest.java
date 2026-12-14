@@ -120,7 +120,7 @@ class DssClientDeviceServiceTest {
         device.setDeviceId("device");
         device.setStatus(DssClientDeviceStatus.ACTIVE);
         when(fixture.devices.findByDeviceId("device")).thenReturn(Optional.of(device));
-        DssClientHelloMessage request = signedRequest("device", "secret");
+        DssClientHelloMessage request = signedOperation("device", "secret", Instant.now().toString(), "revoke");
 
         assertThat(fixture.service.revokeAuthenticatedDevice(request)).isPresent();
 
@@ -139,6 +139,7 @@ class DssClientDeviceServiceTest {
         when(projection.getStatus()).thenReturn(DssClientDeviceStatus.ACTIVE);
         when(fixture.devices.findHelloProjectionByDeviceId("device")).thenReturn(Optional.of(projection));
         DssClientHelloMessage request = new DssClientHelloMessage();
+        request.setType("revoke");
         request.setDeviceId("device");
         request.setTimestamp(Instant.now().toString());
         request.setNonce("nonce");
@@ -193,16 +194,16 @@ class DssClientDeviceServiceTest {
         logger.setLevel(Level.DEBUG);
         try {
             String deviceId = "12345678-private-device";
-            DssClientHelloMessage request = signedRequest(deviceId, "sensitive-secret");
+            DssClientHelloMessage request = signedOperation(deviceId, "sensitive-secret", Instant.now().toString(), "revoke");
             assertThat(fixture.service.revokeAuthenticatedDevice(null)).isEmpty();
             request.setSignature(null);
             assertThat(fixture.service.revokeAuthenticatedDevice(request)).isEmpty();
-            request = signedRequest(deviceId, "sensitive-secret");
+            request = signedOperation(deviceId, "sensitive-secret", Instant.now().toString(), "revoke");
             request.setTimestamp("invalid-clock");
             assertThat(fixture.service.revokeAuthenticatedDevice(request)).isEmpty();
             request.setTimestamp("2000-01-01T00:00:00Z");
             assertThat(fixture.service.revokeAuthenticatedDevice(request)).isEmpty();
-            request = signedRequest(deviceId, "sensitive-secret");
+            request = signedOperation(deviceId, "sensitive-secret", Instant.now().toString(), "revoke");
             assertThat(fixture.service.revokeAuthenticatedDevice(request)).isEmpty();
             DssClientDeviceRepository.DssClientHelloProjection projection =
                     mock(DssClientDeviceRepository.DssClientHelloProjection.class);
@@ -210,8 +211,10 @@ class DssClientDeviceServiceTest {
             when(projection.getSecretHash()).thenReturn("sensitive-secret");
             when(projection.getStatus()).thenReturn(DssClientDeviceStatus.PENDING);
             when(fixture.devices.findHelloProjectionByDeviceId(deviceId)).thenReturn(Optional.of(projection));
+            request.setType("hello");
             assertThat(fixture.service.authenticateHello(request)).isEmpty();
             when(projection.getStatus()).thenReturn(DssClientDeviceStatus.ACTIVE);
+            request.setType("revoke");
             request.setSignature("sensitive-invalid-signature");
             assertThat(fixture.service.revokeAuthenticatedDevice(request)).isEmpty();
             request = signedRequest(deviceId, "sensitive-secret");
@@ -229,7 +232,7 @@ class DssClientDeviceServiceTest {
             assertThat(messages).anyMatch(message -> message.contains("reason=invalid_signature")
                     && message.contains("operation=revoke") && message.contains("device=12345678"));
             assertThat(messages).anyMatch(message -> message.contains("reason=nonce_reused")
-                    && message.contains("operation=websocket"));
+                    && message.contains("operation=hello"));
             assertThat(String.join("\n", messages)).doesNotContain("sensitive-secret",
                     "sensitive-invalid-signature", request.getNonce(), request.getSignature(), deviceId);
             assertThat(appender.list.get(0).getLevel()).isEqualTo(Level.WARN);
@@ -244,14 +247,49 @@ class DssClientDeviceServiceTest {
         }
     }
 
+    @Test
+    void futureTimestampRetainsNonceUntilEndOfSignedValidity() throws Exception {
+        Fixture fixture = new Fixture();
+        DssClientDeviceRepository.DssClientHelloProjection projection =
+                mock(DssClientDeviceRepository.DssClientHelloProjection.class);
+        when(projection.getDeviceId()).thenReturn("device");
+        when(projection.getSecretHash()).thenReturn("secret");
+        when(projection.getStatus()).thenReturn(DssClientDeviceStatus.ACTIVE);
+        when(fixture.devices.findHelloProjectionByDeviceId("device")).thenReturn(Optional.of(projection));
+        Instant future = Instant.now().plusSeconds(110);
+        assertThat(fixture.service.authenticateHello(signedRequest("device", "secret", future.toString()))).isPresent();
+        verify(fixture.nonces).consume("device", "unique-revocation-nonce", future.plusSeconds(120));
+        assertThat(fixture.service.authenticateHello(signedRequest("device", "secret",
+                Instant.now().plusSeconds(180).toString()))).isEmpty();
+    }
+
+    @Test
+    void entityAndListDtoNeverSerializeCredential() throws Exception {
+        DssClientDevice device = new DssClientDevice();
+        device.setSecretHash("sensitive-secret");
+        com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        assertThat(mapper.writeValueAsString(device)).doesNotContain("secretHash", "sensitive-secret");
+        assertThat(mapper.writeValueAsString(
+                org.esupportail.esupsignature.dssclient.dto.DssClientDeviceDto.from(device, false)))
+                .doesNotContain("secretHash", "sensitive-secret");
+    }
+
     private DssClientHelloMessage signedRequest(String deviceId, String secret) throws Exception {
-        String timestamp = Instant.now().toString();
+        return signedRequest(deviceId, secret, Instant.now().toString());
+    }
+
+    private DssClientHelloMessage signedRequest(String deviceId, String secret, String timestamp) throws Exception {
+        return signedOperation(deviceId, secret, timestamp, "hello");
+    }
+
+    private DssClientHelloMessage signedOperation(String deviceId, String secret, String timestamp, String operation) throws Exception {
         String nonce = "unique-revocation-nonce";
         Mac mac = Mac.getInstance("HmacSHA256");
         mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
         String signature = HexFormat.of().formatHex(mac.doFinal(
-                (deviceId + "|" + timestamp + "|" + nonce).getBytes(StandardCharsets.UTF_8)));
+                ("dss-client:v2|" + operation + "|" + deviceId + "|" + timestamp + "|" + nonce).getBytes(StandardCharsets.UTF_8)));
         DssClientHelloMessage request = new DssClientHelloMessage();
+        request.setType(operation);
         request.setDeviceId(deviceId);
         request.setTimestamp(timestamp);
         request.setNonce(nonce);
@@ -264,8 +302,14 @@ class DssClientDeviceServiceTest {
         private final DssClientPairingCodeRepository pairingCodes = mock(DssClientPairingCodeRepository.class);
         private final UserService users = mock(UserService.class);
         private final GlobalProperties properties = mock(GlobalProperties.class);
+        private final DssClientNonceService nonces = mock(DssClientNonceService.class);
+        {
+            java.util.Set<String> consumed = java.util.concurrent.ConcurrentHashMap.newKeySet();
+            when(nonces.consume(anyString(), anyString(), any())).thenAnswer(invocation ->
+                    consumed.add(invocation.getArgument(0) + ":" + invocation.getArgument(1)));
+        }
         private final DssClientDeviceService service =
-                new DssClientDeviceService(devices, pairingCodes, users, properties, messageSource());
+                new DssClientDeviceService(devices, pairingCodes, users, properties, messageSource(), nonces);
 
         private static ResourceBundleMessageSource messageSource() {
             ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();

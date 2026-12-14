@@ -20,6 +20,8 @@ import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.SystemUtils;
 import org.apache.batik.parser.AWTPathProducer;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.pdfparser.PDFStreamParser;
 import org.apache.pdfbox.cos.COSArray;
 import org.apache.pdfbox.cos.COSBase;
 import org.apache.pdfbox.cos.COSDictionary;
@@ -223,7 +225,7 @@ public class PdfService {
                 ocProperties.addGroup(ocg);
             }
             Set<PDPage> updatedPages = new LinkedHashSet<>();
-            fillFormFieldsIncrementally(pdDocument, formDatas, form, ocg, updatedPages);
+            fillFormFieldsIncrementally(pdDocument, formDatas, form, signRequest.getId(), ocg, updatedPages);
             for (SignRequestParams signRequestParams : signRequestParamses) {
                 if(liveWorkflowStep.getRecipients().size() == 1 && !liveWorkflowStep.getRecipients().get(0).getUser().equals(user)) {
                     signRequestParams.setSignScale(.5f);
@@ -268,7 +270,8 @@ public class PdfService {
     }
 
     private void fillFormFieldsIncrementally(PDDocument document, Map<String, String> formDatas, Form form,
-                                             PDOptionalContentGroup ocg, Set<PDPage> updatedPages) throws IOException {
+                                             Long signRequestId, PDOptionalContentGroup ocg,
+                                             Set<PDPage> updatedPages) throws IOException {
         if (formDatas == null || formDatas.isEmpty()) {
             return;
         }
@@ -282,10 +285,13 @@ public class PdfService {
             acroForm.setDefaultResources(resources);
         }
         COSName fontName = COSName.getPDFName("LiberationSans");
-        if (resources.getFont(fontName) == null) {
-            PDFont font = PDType0Font.load(document,
-                    new ClassPathResource("/static/fonts/LiberationSans-Regular.ttf").getInputStream(), false);
-            resources.put(fontName, font);
+        PDFont fallbackFont = getReadableFormFont(resources, fontName);
+        if (fallbackFont == null) {
+            try (InputStream fontStream = new ClassPathResource("/static/fonts/LiberationSans-Regular.ttf").getInputStream()) {
+                fallbackFont = PDType0Font.load(document, fontStream, false);
+            }
+            resources.put(fontName, fallbackFont);
+            resources.getCOSObject().getCOSDictionary(COSName.FONT).setNeedToBeUpdated(true);
         }
         acroForm.setDefaultAppearance("/LiberationSans 10 Tf 0 g");
         acroForm.setNeedAppearances(false);
@@ -301,9 +307,17 @@ public class PdfService {
         for (Map.Entry<String, String> entry : formDatas.entrySet()) {
             List<PDField> matchingFields = fieldsByName.get(entry.getKey());
             if (matchingFields == null || matchingFields.isEmpty()) {
-                throw new EsupSignatureRuntimeException("Champ AcroForm introuvable : " + entry.getKey());
+                Long formId = null;
+                if (form != null) {
+                    formId = form.getId();
+                }
+                logger.error("PDF form field '{}' not found: signRequestId={}, formId={}. "
+                        + "Signature continues; this field value is not written to the PDF.",
+                        entry.getKey(), signRequestId, formId);
+                continue;
             }
             for (PDField field : matchingFields) {
+                repairFormFonts(field, resources, fallbackFont);
                 updateFormFieldValue(field, entry.getValue());
                 updatedFields.add(field);
                 for (PDAnnotationWidget widget : field.getWidgets()) {
@@ -335,6 +349,61 @@ public class PdfService {
 
     private String normalizeFormFieldName(String fieldName) {
         return fieldName == null ? "" : fieldName.split("\\$|#|!")[0];
+    }
+
+    public Set<String> getMissingFormFieldNames(byte[] pdfBytes, Collection<String> fieldNames) throws IOException {
+        Set<String> missingFields = new LinkedHashSet<>(fieldNames);
+        try (PDDocument document = Loader.loadPDF(pdfBytes)) {
+            PDAcroForm acroForm = document.getDocumentCatalog().getAcroForm(null);
+            if (acroForm != null) {
+                for (PDField field : acroForm.getFieldTree()) {
+                    if (!(field instanceof PDSignatureField)) {
+                        missingFields.remove(normalizeFormFieldName(field.getPartialName()));
+                    }
+                }
+            }
+        }
+        return missingFields;
+    }
+
+    private PDFont getReadableFormFont(PDResources resources, COSName fontName) {
+        try {
+            PDFont font = resources.getFont(fontName);
+            if (font != null && !font.isDamaged()) {
+                return font;
+            }
+            return null;
+        } catch (IOException | IllegalArgumentException e) {
+            logger.debug("Unable to read form font {}", fontName.getName(), e);
+            return null;
+        }
+    }
+
+    private void repairFormFonts(PDField field, PDResources resources, PDFont fallbackFont) throws IOException {
+        if (field instanceof PDVariableText variableText && variableText.getDefaultAppearance() != null) {
+            PDFStreamParser parser = new PDFStreamParser(
+                    variableText.getDefaultAppearance().getBytes(StandardCharsets.ISO_8859_1));
+            try {
+                List<Object> tokens = parser.parse();
+                for (int i = 2; i < tokens.size(); i++) {
+                    if (tokens.get(i) instanceof Operator operator && "Tf".equals(operator.getName())
+                            && tokens.get(i - 2) instanceof COSName fontName
+                            && getReadableFormFont(resources, fontName) == null) {
+                        // Keep the field appearance and append the missing resource in the new revision.
+                        PDFont replacementFont = fallbackFont;
+                        if (Standard14Fonts.containsName(fontName.getName())
+                                && !resources.getCOSObject().getCOSDictionary(COSName.FONT).containsKey(fontName)) {
+                            replacementFont = new PDType1Font(Standard14Fonts.getMappedFontName(fontName.getName()));
+                        }
+                        resources.put(fontName, replacementFont);
+                        resources.getCOSObject().getCOSDictionary(COSName.FONT).setNeedToBeUpdated(true);
+                        resources.getCOSObject().setNeedToBeUpdated(true);
+                    }
+                }
+            } finally {
+                parser.close();
+            }
+        }
     }
 
     private void updateFormFieldValue(PDField field, String value) throws IOException {

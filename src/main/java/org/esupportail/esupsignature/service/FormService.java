@@ -343,6 +343,19 @@ public class FormService {
 		}
 	}
 
+    public List<String> getMissingPdfFields(Form form) throws IOException {
+        if (form.getDocument() != null && form.getDocument().getId() != null && form.getDocument().isPdf()) {
+            try (InputStream inputStream = form.getDocument().getInputStream()) {
+                if (inputStream == null) {
+                    throw new IOException();
+                }
+                return new ArrayList<>(pdfService.getMissingFormFieldNames(inputStream.readAllBytes(),
+                        form.getFields().stream().map(Field::getName).toList()));
+            }
+        }
+        return List.of();
+    }
+
 	private List<Field> getFields(InputStream inputStream, Workflow workflow) throws IOException, EsupSignatureRuntimeException {
 		List<Field> fields = new ArrayList<>();
 		List<Field> fieldsOrdered = new LinkedList<>();
