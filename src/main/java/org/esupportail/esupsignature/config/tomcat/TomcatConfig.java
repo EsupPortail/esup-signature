@@ -55,6 +55,7 @@ public class TomcatConfig {
                 return super.getWebServer(initializers);
             }
         };
+        tomcat.addEngineValves(new MdcRequestValve());
         if (tomcatAjpProperties.getPort() == null) {
             return tomcat;
         }
