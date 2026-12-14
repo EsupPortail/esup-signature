@@ -5,9 +5,9 @@
 <!--/*@thymesVar id="suUsers" type="java.util.List<org.esupportail.esupsignature.entity.User>"*/-->
 <!--/*@thymesVar id="globalProperties" type="org.esupportail.esupsignature.config.GlobalProperties"*/-->
 <!--/*@thymesVar id="keystoreFileName" type="java.lang.String"*/-->
-<header id="es-id-header" th:fragment="nav" class="fixed-top" th:with="isUserOnSu = ${userEppn != null && authUserEppn != null && userEppn != authUserEppn && #authentication != null && #authentication.authenticated && #authentication.name != 'anonymousUser'}, effectiveNavbarDark=${(navbarDark == true) != isUserOnSu}, navbarThemes=${ {true: 'dark', false: 'light'}}, currentPage=${ {true: 'page', false: null}}, currentSection=${ {true: 'true', false: null}}">
+<header id="es-id-header" th:fragment="nav" class="fixed-top" th:with="isUserOnSu = ${userEppn != null && authUserEppn != null && userEppn != authUserEppn && #authentication != null && #authentication.authenticated && #authentication.name != 'anonymousUser'}, isSwitchUser=${#authorization.expression('hasAuthority(''ROLE_PREVIOUS_ADMINISTRATOR'')')}, effectiveNavbarDark=${!isSwitchUser && ((navbarDark == true) != isUserOnSu)}, navbarThemes=${ {true: 'dark', false: 'light'}}, currentPage=${ {true: 'page', false: null}}, currentSection=${ {true: 'true', false: null}}">
 <form id="es-default-sign-image-form" method="post" th:action="@{/user/users}" class="d-none"></form>
-    <nav id="es-id-navbar" th:data-bs-theme="${navbarThemes[effectiveNavbarDark]}" class="nav nav-pills navbar navbar-expand-lg border-bottom" th:classappend="${ {true: 'bg-danger'}[#authorization.expression('hasAuthority(''ROLE_PREVIOUS_ADMINISTRATOR'')')]}">
+    <nav id="es-id-navbar" th:data-bs-theme="${navbarThemes[effectiveNavbarDark]}" class="nav nav-pills navbar navbar-expand-lg border-bottom" th:data-es-switch-user="${isSwitchUser}" th:classappend="${ {true: 'bg-danger-subtle text-danger-emphasis border-danger'}[isSwitchUser]}">
         <button id="es-id-navbar-circuit-toggle" type="button"
                 th:if="${activeMenu == 'signbooks' || (showSignRequest != null && (user.userType.name() != 'external' || !showSignRequest.workflow.disableSidebarForExternal))}"
                 th:with="sidebarLabelKey=${ {true: 'signbooks.filters.open', false: 'signRequestSidebar.showCircuit'}[activeMenu == 'signbooks']}"
@@ -86,7 +86,7 @@
                         </div>
                     </div>
                 </li>
-                <li class="nav-item" th:if="${isUserOnSu && globalProperties.shareMode > 0}">
+                <li class="nav-item" th:if="${isUserOnSu && !isSwitchUser && globalProperties.shareMode > 0}">
                     <div id="es-id-delegation-alert" class="es-form-dirty-indicator d-flex align-items-center gap-2 bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-3 px-2 lh-sm" role="status">
                         <i class="fi fi-rr-users flex-shrink-0" aria-hidden="true"></i>
                         <div id="es-id-delegation-identity" class="small overflow-hidden">
@@ -124,10 +124,23 @@
                 </li>
             </ul>
             <ul id="es-id-user-buttons" class="navbar-nav">
-                <li class="d-flex align-items-center" th:if="${#authorization.expression('hasAuthority(''ROLE_PREVIOUS_ADMINISTRATOR'')')}" th:title="#{nav.leaveImpersonation}">
-                    <form th:action="'/su-logout'" method="POST">
-                        <button id="es-id-link-su" th:title="#{nav.leaveImpersonation}" th:aria-label="#{nav.leaveImpersonation}" type="submit" class="btn text-nowrap btn-outline-secondary"><i class="fi fi-rr-spy"></i></button>
-                    </form>
+                <li class="nav-item d-flex align-items-center" th:if="${isSwitchUser}">
+                    <div id="es-id-switch-user-alert" class="d-flex align-items-center gap-2 border border-danger rounded-3 px-2 lh-sm" role="status">
+                        <i class="fi fi-rr-spy flex-shrink-0" aria-hidden="true"></i>
+                        <div id="es-id-switch-user-identity" class="small overflow-hidden">
+                            <strong class="badge text-bg-danger" th:text="#{nav.switchUser.active}"></strong>
+                            <span id="es-id-switch-user-actors" class="d-block text-truncate"
+                                  th:with="originalAuthentication=${#authentication.authorities.?[authority == 'ROLE_PREVIOUS_ADMINISTRATOR'][0].source}"
+                                  th:text="#{nav.delegation.actors(${originalAuthentication.name}, ${user.firstname + ' ' + user.name})}"
+                                  th:title="#{nav.delegation.actors(${originalAuthentication.name}, ${user.firstname + ' ' + user.name})}"></span>
+                        </div>
+                        <form th:action="'/su-logout'" method="POST" class="ms-auto flex-shrink-0">
+                            <button id="es-id-link-su" th:title="#{nav.leaveImpersonation}" th:aria-label="#{nav.leaveImpersonation}" type="submit" class="btn btn-sm btn-danger d-flex align-items-center gap-2 text-nowrap">
+                                <i class="fi fi-rr-user-slash" aria-hidden="true"></i>
+                                <span th:text="#{nav.switchUser.leave}"></span>
+                            </button>
+                        </form>
+                    </div>
                 </li>
                 <li class="nav-item d-flex align-items-center justify-content-between gap-2">
                     <div th:replace="~{fragments/layout/language-selector :: language-selector}"></div>
@@ -150,7 +163,7 @@
                             <i class="fi fi-rr-usb-pendrive" aria-hidden="true"></i>
                             <span class="visually-hidden" th:text="${hasConnectedDssClient} ? #{nav.dssClient.connected} : #{nav.dssClient.disconnected}"></span>
                         </span> 
-                        <span id="es-id-navbar-delegation-badge" th:if="${isUserOnSu}" class="badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle me-1" th:text="#{nav.delegation.badge}"></span>
+                        <span id="es-id-navbar-delegation-badge" th:if="${isUserOnSu && !isSwitchUser}" class="badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle me-1" th:text="#{nav.delegation.badge}"></span>
                         <b id="es-id-navbar-user-display-name" class="es-nav-item-label d-none d-xl-inline">
                             <span id="es-id-navbar-user-name" th:with="hasName=${!#strings.isEmpty(user.name) && !#strings.isEmpty(user.firstname)}">
                                 <th:block th:if="${hasName}" th:text="${user.firstname + ' ' + user.name}"></th:block>

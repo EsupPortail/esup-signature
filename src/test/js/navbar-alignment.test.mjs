@@ -16,8 +16,8 @@ test('navbar centers desktop actions and keeps the mobile language menu visible 
     assert.match(dssClientStatus, /id="es-id-navbar-dss-client-status"/);
     const navLabels = [...template.matchAll(/<(?:span|b)([^>]*class="es-nav-item-label[^"]*"[^>]*)>/g)]
         .map(([, attributes]) => '<span' + attributes + '>A</span>').join('');
-    assert.ok(template.includes('effectiveNavbarDark=${(navbarDark == true) != isUserOnSu}'));
-    assert.match(template, /id="es-id-navbar-delegation-badge" th:if="\$\{isUserOnSu\}"/);
+    assert.ok(template.includes('effectiveNavbarDark=${!isSwitchUser && ((navbarDark == true) != isUserOnSu)}'));
+    assert.match(template, /id="es-id-navbar-delegation-badge" th:if="\$\{isUserOnSu && !isSwitchUser\}"/);
     for (const head of ['head.html', 'head-lite.html', 'head-full.html']) {
         const headTemplate = readFileSync(new URL('templates/fragments/layout/' + head, resources), 'utf8');
         assert.ok(headTemplate.includes("navigationTemplate == 'nav' && userEppn != null && authUserEppn != null && userEppn != authUserEppn && #authentication != null && #authentication.authenticated && #authentication.name != 'anonymousUser'"));
@@ -238,6 +238,47 @@ test('desktop user name opens and closes its panel without navigation and is dis
         const output = execFileSync(process.env.CHROMIUM_PATH || '/usr/bin/chromium', ['--headless', '--no-sandbox', '--disable-gpu', '--virtual-time-budget=2000', '--dump-dom', 'file://' + join(directory, 'test.html')], {encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore']});
         assert.deepEqual(JSON.parse(output.match(/<pre id="result">(.*?)<\/pre>/s)[1]),
             {opened: true, closed: true, submitted: false, navigated: false, disabledClosed: true});
+    } finally {
+        rmSync(directory, {recursive: true, force: true});
+    }
+});
+
+test('switch user keeps Bootstrap danger colors and an explicit exit in both configured themes', () => {
+    const resources = new URL('../../main/resources/', import.meta.url);
+    const template = readFileSync(new URL('templates/fragments/layout/nav.html', resources), 'utf8');
+    const alert = template.match(/<div id="es-id-switch-user-alert"[\s\S]*?<\/form>\s*<\/div>/)[0]
+        .replace(/\s+th:[\w-]+="[^"]*"/g, '')
+        .replace(/(<strong[^>]*>)(<\/strong>)/, '$1Mode switch user actif$2')
+        .replace(/(<span id="es-id-switch-user-actors"[^>]*>)(<\/span>)/, '$1administrator agit pour Démo Esup$2')
+        .replace('<span></span>', '<span>Revenir à mon compte</span>');
+    const bootstrap = readFileSync('node_modules/bootstrap/dist/css/bootstrap.min.css', 'utf8');
+    const layout = readFileSync(new URL('static/css/layout.css', resources), 'utf8');
+    const directory = mkdtempSync(join(tmpdir(), 'es-switch-user-'));
+    try {
+        for (const theme of ['light', 'dark']) {
+            const themeCss = readFileSync(new URL('static/css/navbar-' + theme + '.css', resources), 'utf8');
+            writeFileSync(join(directory, 'test.html'), `<!doctype html><style>${bootstrap}\n${layout}\n${themeCss}</style>
+                <nav id="es-id-navbar" data-bs-theme="light" data-es-switch-user="true" class="bg-danger-subtle text-danger-emphasis border-danger d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center">
+                    ${alert}<button id="es-test-link" class="btn es-btn-transparent">Accueil</button>
+                </nav><pre id="result"></pre><script>
+                const navbar = getComputedStyle(document.getElementById('es-id-navbar'));
+                const link = getComputedStyle(document.getElementById('es-test-link'));
+                const exit = document.getElementById('es-id-link-su');
+                document.getElementById('result').textContent = JSON.stringify({
+                    background: navbar.backgroundColor, color: link.color, exit: exit.textContent.trim(),
+                    visible: exit.getBoundingClientRect().width > 100,
+                    overflow: document.documentElement.scrollWidth > innerWidth
+                });</script>`);
+            for (const width of [390, 1200]) {
+                const output = execFileSync(process.env.CHROMIUM_PATH || '/usr/bin/chromium', [
+                    '--headless', '--no-sandbox', '--disable-gpu', '--window-size=' + width + ',800',
+                    '--dump-dom', 'file://' + join(directory, 'test.html')
+                ], {encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore']});
+                const result = JSON.parse(output.match(/<pre id="result">(.*?)<\/pre>/s)[1]);
+                assert.deepEqual(result, {background: 'rgb(248, 215, 218)', color: 'rgb(88, 21, 28)',
+                    exit: 'Revenir à mon compte', visible: true, overflow: false}, theme + ' at ' + width);
+            }
+        }
     } finally {
         rmSync(directory, {recursive: true, force: true});
     }
