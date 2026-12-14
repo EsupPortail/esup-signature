@@ -35,6 +35,8 @@ jobs:
 
   build:
     runs-on: ubuntu-latest
+    env:
+      SPRING_FLYWAY_ENABLED: "true"
 
     steps:
       - uses: actions/checkout@v4

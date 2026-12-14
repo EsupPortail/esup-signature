@@ -50,6 +50,7 @@ class ExternalAttachmentPermissionTest {
         ReflectionTestUtils.setField(service, "documentService", documentService);
         ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
         messageSource.setBasename("i18n/messages");
+        messageSource.setDefaultEncoding("UTF-8");
         ReflectionTestUtils.setField(service, "messageSource", messageSource);
     }
 

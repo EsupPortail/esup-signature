@@ -82,6 +82,7 @@ class BusinessHistoryTransactionTest {
             doReturn(true).when(target).isDeletetable(request, "operator");
             org.springframework.context.support.ResourceBundleMessageSource messageSource = new org.springframework.context.support.ResourceBundleMessageSource();
             messageSource.setBasename("i18n/messages");
+            messageSource.setDefaultEncoding("UTF-8");
             ReflectionTestUtils.setField(target, "messageSource", messageSource);
             MailService mailService = mock(MailService.class);
             ReflectionTestUtils.setField(target, "mailService", mailService);

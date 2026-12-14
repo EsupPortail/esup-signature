@@ -51,6 +51,7 @@ class SignBookTrashRoundTripTest {
         ReflectionTestUtils.setField(signRequestService, "logService", logService);
         org.springframework.context.support.ResourceBundleMessageSource messageSource = new org.springframework.context.support.ResourceBundleMessageSource();
         messageSource.setBasename("i18n/messages");
+        messageSource.setDefaultEncoding("UTF-8");
         ReflectionTestUtils.setField(signRequestService, "messageSource", messageSource);
         ReflectionTestUtils.setField(signRequestService, "mailService", mailService);
         ReflectionTestUtils.setField(signBookService, "signRequestService", signRequestService);

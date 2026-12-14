@@ -192,6 +192,7 @@ class DssClientHmacTest {
                     consumed.add(invocation.getArgument(0) + ":" + invocation.getArgument(1)));
             ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
             messageSource.setBasename("i18n/messages");
+            messageSource.setDefaultEncoding("UTF-8");
             service = new DssClientDeviceService(deviceRepository, mock(DssClientPairingCodeRepository.class),
                     mock(UserService.class), mock(GlobalProperties.class), messageSource, nonces);
             controller = new DssClientApiController(service, mock(DssClientConnectionRegistry.class));

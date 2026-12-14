@@ -64,6 +64,7 @@ class DssClientPostgresqlTest {
         when(deviceRepository.findHelloProjectionByDeviceId("device")).thenReturn(Optional.of(projection));
         ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
         messageSource.setBasename("i18n/messages");
+        messageSource.setDefaultEncoding("UTF-8");
         return new DssClientDeviceService(deviceRepository, mock(DssClientPairingCodeRepository.class),
                 mock(UserService.class), mock(GlobalProperties.class), messageSource, nonces);
     }
