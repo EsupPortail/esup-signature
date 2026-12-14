@@ -42,11 +42,8 @@
                          th:if="${pdfFieldsCheckFailed == true}" th:text="#{adminForm.pdfFieldsCheckFailed}"></div>
                     <div id="es-id-alert-form-fields-workflow-required" th:if="${form.workflow == null}" class="alert alert-warning mb-0 flex-shrink-0" th:text="#{adminForm.configureWorkflow}"></div>
                     <div id="es-id-form-fields-container" class="es-main-content-admin es-table-fix-head scrollbar-style rounded-3 es-admin-table-container position-relative" aria-busy="true">
-                        <div id="es-form-fields-loading" class="position-absolute top-0 start-0 w-100 p-3 placeholder-glow" role="status">
-                            <span class="small text-body-secondary" th:text="#{common.state.loading}"></span>
-                            <span class="placeholder placeholder-lg d-block w-100 my-3" aria-hidden="true"></span>
-                            <span class="placeholder placeholder-lg d-block w-100 my-3" aria-hidden="true"></span>
-                            <span class="placeholder placeholder-lg d-block w-100 my-3" aria-hidden="true"></span>
+                        <div id="es-form-fields-loading" class="position-absolute top-0 start-0 w-100 h-100 overflow-hidden">
+                            <div th:replace="~{fragments/widgets/skeleton :: list('es-form-fields-skeleton')}"></div>
                         </div>
                         <table id="es-form-fields-table" inert class="opacity-0 table table-hover align-middle">
                             <thead >
