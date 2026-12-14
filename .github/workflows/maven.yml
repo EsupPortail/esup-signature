@@ -49,7 +49,14 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y docker-compose ghostscript postgresql-client ldap-utils curl
+          sudo apt-get install -y ghostscript postgresql-client ldap-utils curl
+
+      - name: Configure Docker Compose compatibility for Maven
+        run: |
+          docker compose version
+          printf '%s\n' '#!/bin/sh' 'exec docker compose "$@"' | sudo tee /usr/local/bin/docker-compose > /dev/null
+          sudo chmod +x /usr/local/bin/docker-compose
+          docker-compose version
 
       - name: Create temporary directory for tests
         run: |
@@ -91,8 +98,8 @@ jobs:
         if: failure()
         run: |
           docker ps -a
-          docker-compose ps || true
-          docker-compose logs --tail=200 || true
+          docker-compose -f src/test/resources/docker-compose.yml ps || true
+          docker-compose -f src/test/resources/docker-compose.yml logs --tail=200 || true
 
       - name: Upload Surefire reports
         if: always()
