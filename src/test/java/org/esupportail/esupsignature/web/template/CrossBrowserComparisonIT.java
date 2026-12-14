@@ -51,6 +51,8 @@ class CrossBrowserComparisonIT {
 
     @Test
     void compareWithChromeDebian() throws Exception {
+        // Both application suites use the same test database and must run sequentially.
+        assertThat(System.getProperty("playwright.forkCount", "1")).isEqualTo("1");
         String referenceFile = System.getProperty("browser.comparison.reference");
         boolean referenceOnly = Boolean.getBoolean("browser.comparison.referenceOnly");
         if (referenceFile != null && referenceOnly) {

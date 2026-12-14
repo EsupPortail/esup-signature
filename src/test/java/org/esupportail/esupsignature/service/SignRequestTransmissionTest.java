@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.InOrder;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.context.support.StaticMessageSource;
 import org.springframework.security.access.AccessDeniedException;
@@ -31,13 +32,14 @@ class SignRequestTransmissionTest {
         MailService mailService = mock(MailService.class);
         CommentService commentService = mock(CommentService.class);
         LogService logService = mock(LogService.class);
-        ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
-        messageSource.setBasename("i18n/messages");
+        ResourceBundleMessageSource resourceBundleMessageSource = new ResourceBundleMessageSource();
+        resourceBundleMessageSource.setBasename("i18n/messages");
+        resourceBundleMessageSource.setDefaultEncoding("UTF-8");
         ReflectionTestUtils.setField(service, "userService", userService);
         ReflectionTestUtils.setField(service, "mailService", mailService);
         ReflectionTestUtils.setField(service, "commentService", commentService);
         ReflectionTestUtils.setField(service, "logService", logService);
-        ReflectionTestUtils.setField(service, "messageSource", messageSource);
+        ReflectionTestUtils.setField(service, "messageSource", resourceBundleMessageSource);
         SignRequest request = new SignRequest();
         request.setId(42L);
         request.setStatus(SignRequestStatus.completed);
@@ -59,8 +61,10 @@ class SignRequestTransmissionTest {
         assertThat(service.transmitSignedDocument(42L, "recipient@example.org", "actual", "Comment")).isEqualTo(delivered);
 
         if (delivered) {
-            String action = "Document transmis par email";
-            String discussion = "Document transmis par email à recipient@example.org.";
+            String action = resourceBundleMessageSource.getMessage(
+                    BusinessActionType.DOCUMENT_TRANSMITTED_BY_EMAIL.getMessageKey(), null, LocaleContextHolder.getLocale());
+            String discussion = resourceBundleMessageSource.getMessage(
+                    "signRequest.transmit.discussion", new Object[]{"recipient@example.org"}, LocaleContextHolder.getLocale());
             InOrder order = inOrder(mailService, logService, commentService);
             order.verify(mailService).transmitSignedFile(request, file, "recipient@example.org", sender, "Comment");
             if (structuredLog) {

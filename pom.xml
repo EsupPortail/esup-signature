@@ -26,6 +26,7 @@
 		<dss.version>6.5.1</dss.version>
 	    <pdfbox.version>3.0.8</pdfbox.version>
 		<playwright.version>1.65.0</playwright.version>
+		<playwright.forkCount>4</playwright.forkCount>
 		<rgaa.version>4.1.2</rgaa.version>
 		<rgaa.axe.tag>RGAAv4</rgaa.axe.tag>
 		<axe-core.version>4.14.1</axe-core.version>
@@ -803,12 +804,16 @@
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-failsafe-plugin</artifactId>
 				<configuration>
+					<forkCount>${playwright.forkCount}</forkCount>
+					<reuseForks>true</reuseForks>
 					<includes>
 						<include>**/*IT.java</include>
 					</includes>
 					<systemPropertyVariables>
 						<spring.config.location>src/test/resources/application-test.yml</spring.config.location>
-						<playwright.artifacts.dir>${project.build.directory}/playwright-artifacts</playwright.artifacts.dir>
+						<playwright.artifacts.dir>${project.build.directory}/playwright-artifacts/fork-${surefire.forkNumber}</playwright.artifacts.dir>
+						<playwright.forkCount>${playwright.forkCount}</playwright.forkCount>
+						<junit.jupiter.execution.parallel.enabled>false</junit.jupiter.execution.parallel.enabled>
 					</systemPropertyVariables>
 					<testFailureIgnore>false</testFailureIgnore>
 				</configuration>
