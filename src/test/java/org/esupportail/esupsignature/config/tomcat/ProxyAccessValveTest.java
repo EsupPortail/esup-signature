@@ -192,8 +192,9 @@ class ProxyAccessValveTest {
         try {
             Valve first = server.getTomcat().getEngine().getPipeline().getFirst();
             assertThat(first).isInstanceOf(ProxyAccessValve.class);
-            assertThat(first.getNext()).isInstanceOf(RemoteIpValve.class);
-            RemoteIpValve remoteIpValve = (RemoteIpValve) first.getNext();
+            assertThat(first.getNext()).isInstanceOf(MdcRequestValve.class);
+            assertThat(first.getNext().getNext()).isInstanceOf(RemoteIpValve.class);
+            RemoteIpValve remoteIpValve = (RemoteIpValve) first.getNext().getNext();
             assertThat(remoteIpValve.getInternalProxies()).isNullOrEmpty();
             assertThat(remoteIpValve.getState()).isEqualTo(LifecycleState.STARTED);
             if (existingRemoteIpValve) {

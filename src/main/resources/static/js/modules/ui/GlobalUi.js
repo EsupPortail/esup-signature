@@ -338,7 +338,91 @@ export class GlobalUi {
         document.dispatchEvent(new CustomEvent('adminUiStatusLoaded', {detail: status}));
     }
 
+    initOpaqueErrorDiagnostics() {
+        // Only fixed technical categories enter this in-memory buffer. Never read
+        // element IDs, text, values, raw URLs, key names or document contents.
+        const events = [];
+        let errorEvent = null;
+        const startedAt = performance.now();
+        const sourceCategory = source => {
+            if (!source) return 'none';
+            try {
+                const url = new URL(source, window.location.href);
+                if (url.protocol === 'blob:') return 'blob';
+                if (url.origin === window.location.origin) return 'same-origin';
+                return 'external';
+            } catch (error) {
+                return 'unknown';
+            }
+        };
+        const remember = event => {
+            let tag = 'other';
+            if (['BUTTON', 'A', 'INPUT', 'SELECT', 'TEXTAREA', 'CANVAS'].includes(event.target?.tagName)) {
+                tag = event.target.tagName;
+            }
+            const entry = [event.type, tag, Math.round(performance.now() - startedAt)];
+            if (event.type === 'pagehide' || event.type === 'pageshow') entry.push(event.persisted === true);
+            if (event.type === 'visibilitychange') entry.push(document.visibilityState);
+            if (events.at(-1)?.[0] === event.type && event.type !== 'click') events.pop();
+            events.push(entry);
+            if (events.length > 5) events.shift();
+        };
+        document.addEventListener('click', remember, {capture: true, passive: true});
+        document.addEventListener('visibilitychange', remember);
+        window.addEventListener('pagehide', remember);
+        window.addEventListener('pageshow', remember);
+        window.addEventListener('blur', remember);
+        window.addEventListener('focus', remember);
+        window.addEventListener('resize', remember, {passive: true});
+        window.addEventListener('error', event => {
+            errorEvent = null;
+            if (event.message === 'Script error.') {
+                errorEvent = {
+                    trusted: event.isTrusted === true,
+                    source: sourceCategory(event.filename),
+                    hasError: event.error != null
+                };
+            }
+        }, {capture: true});
+        let browser = 'other';
+        const userAgent = navigator.userAgent;
+        for (const family of ['CriOS', 'FxiOS', 'Edg', 'Chrome', 'Firefox', 'Version']) {
+            const match = userAgent.match(new RegExp(family + '/([0-9]{1,3})\\b'));
+            if (match) {
+                browser = family + '/' + match[1];
+                break;
+            }
+        }
+        this.opaqueErrorDiagnostics = () => {
+            let page = 'other';
+            if (/^\/user\/signrequests\/\d+\/?$/.test(window.location.pathname)) page = 'signrequest';
+            const scripts = {sameOrigin: 0, external: 0, blob: 0};
+            for (const script of document.scripts) {
+                const category = sourceCategory(script.src);
+                if (category === 'same-origin') scripts.sameOrigin++;
+                if (category === 'external') scripts.external++;
+                if (category === 'blob') scripts.blob++;
+            }
+            const currentErrorEvent = errorEvent;
+            errorEvent = null;
+            return {
+                page,
+                browser,
+                touch: navigator.maxTouchPoints > 0,
+                visibility: document.visibilityState,
+                viewport: [window.innerWidth, window.innerHeight],
+                focused: document.hasFocus(),
+                online: navigator.onLine,
+                elapsedMs: Math.round(performance.now() - startedAt),
+                events: events.slice(),
+                scripts,
+                errorEvent: currentErrorEvent
+            };
+        };
+    }
+
     initListeners() {
+        this.initOpaqueErrorDiagnostics();
         document.addEventListener('es:user-settings-saved', () => this.refreshUiFetchData());
         document.addEventListener('es:user-settings-loaded', event => {
             if (document.documentElement.dataset.globalUiReady !== 'true') return;
@@ -357,6 +441,12 @@ export class GlobalUi {
             };
             const diagnostics = window.esResizeObserverDiagnostics;
             const originalMessage = clientSideError.msg;
+            if (originalMessage === 'Script error.') {
+                const context = this.opaqueErrorDiagnostics();
+                clientSideError.msg += ' | OpaqueErrorDiagnostics: ' + JSON.stringify(context);
+                clientSideError.url = context.page;
+                clientSideError.error = null;
+            }
             const traceResizeObserver = originalMessage.startsWith('ResizeObserver loop') && diagnostics;
             if (diagnostics) diagnostics.record?.('error-handler-enter');
             if (traceResizeObserver) {

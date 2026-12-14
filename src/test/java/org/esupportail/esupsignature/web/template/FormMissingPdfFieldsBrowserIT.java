@@ -12,6 +12,7 @@ import org.springframework.context.support.ResourceBundleMessageSource;
 import org.thymeleaf.context.Context;
 import org.thymeleaf.spring6.SpringTemplateEngine;
 import org.thymeleaf.templateresolver.StringTemplateResolver;
+import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -33,9 +34,29 @@ class FormMissingPdfFieldsBrowserIT {
         String container = template.select("#es-id-form-fields-container").first().outerHtml();
         Document fixture = Jsoup.parse(container);
         fixture.select("#es-form-fields-table").html("<tbody><tr><td><input id='es-test-field'></td></tr></tbody>");
+        SpringTemplateEngine engine = new SpringTemplateEngine();
+        StringTemplateResolver inline = new StringTemplateResolver();
+        inline.setOrder(2);
+        engine.addTemplateResolver(inline);
+        ClassLoaderTemplateResolver fragments = new ClassLoaderTemplateResolver();
+        fragments.setOrder(1);
+        fragments.setResolvablePatterns(java.util.Set.of("fragments/*"));
+        fragments.setPrefix("templates/");
+        fragments.setSuffix(".html");
+        engine.addTemplateResolver(fragments);
+        ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
+        messages.setBasename("i18n/messages");
+        messages.setDefaultEncoding("UTF-8");
+        messages.setFallbackToSystemLocale(false);
+        engine.setTemplateEngineMessageSource(messages);
+        fixture.getElementsByTag("th:block").remove();
+        String rendered = engine.process(fixture.body().html(), new Context(Locale.FRENCH));
         try (Playwright playwright = Playwright.create(); Browser browser = playwright.chromium().launch()) {
             Page page = browser.newPage();
-            page.setContent(fixture.body().html() + "<div id='es-form-fields-actions' inert><button>Save</button></div>");
+            page.setContent(rendered + "<div id='es-form-fields-actions' inert><button>Save</button></div>");
+            page.addStyleTag(new Page.AddStyleTagOptions().setPath(Path.of("src/main/resources/static/css/overrides.css")));
+            assertThat(page.locator("#es-form-fields-skeleton.es-skeleton-list")).isVisible();
+            assertThat(page.locator("#es-form-fields-skeleton .placeholder")).hasCount(15);
             page.evaluate("ready => { if (ready) document.documentElement.dataset.globalUiReady = 'true'; }", alreadyReady);
             page.addScriptTag(new Page.AddScriptTagOptions().setContent(
                     "class FormFieldsUi {} class FormManualAdd {}\n" + bootstrap));

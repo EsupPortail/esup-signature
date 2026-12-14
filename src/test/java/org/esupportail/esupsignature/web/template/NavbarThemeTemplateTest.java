@@ -3,6 +3,7 @@ package org.esupportail.esupsignature.web.template;
 import org.esupportail.esupsignature.playwright.PlaywrightTestSupport;
 import org.esupportail.esupsignature.config.GlobalProperties;
 import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
 import org.esupportail.esupsignature.dto.ui.global.UiGlobalPropertiesDto;
 import org.esupportail.esupsignature.entity.User;
 import org.esupportail.esupsignature.entity.enums.UserType;
@@ -20,6 +21,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.csrf.DefaultCsrfToken;
+import org.springframework.security.web.authentication.switchuser.SwitchUserGrantedAuthority;
 import org.thymeleaf.context.WebContext;
 import org.thymeleaf.extras.springsecurity6.dialect.SpringSecurityDialect;
 import org.thymeleaf.spring6.SpringTemplateEngine;
@@ -27,6 +29,7 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 import org.thymeleaf.web.servlet.JakartaServletWebApplication;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -110,6 +113,45 @@ class NavbarThemeTemplateTest {
             assertThat(html).contains("/css/navbar-" + theme + ".css?version=" + PlaywrightTestSupport.resourceVersion())
                     .doesNotContain("/css/navbar-" + ("dark".equals(theme) ? "light" : "dark") + ".css");
         }
+    }
+
+    @Test
+    void switchUserDisplaysOriginalIdentityAndExplicitExit() {
+        ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
+        resolver.setPrefix("templates/");
+        resolver.setSuffix(".html");
+        SpringTemplateEngine engine = new SpringTemplateEngine();
+        engine.setTemplateResolver(resolver);
+        engine.addDialect(new SpringSecurityDialect());
+        ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
+        messages.setBasename("i18n/messages");
+        messages.setFallbackToSystemLocale(false);
+        messages.setDefaultEncoding("UTF-8");
+        engine.setTemplateEngineMessageSource(messages);
+        MockServletContext servletContext = new MockServletContext();
+        MockHttpServletRequest request = new MockHttpServletRequest(servletContext);
+        request.addPreferredLocale(Locale.FRENCH);
+        WebContext context = new WebContext(JakartaServletWebApplication.buildApplication(servletContext)
+                .buildExchange(request, new MockHttpServletResponse()), Locale.FRENCH);
+        User target = user("target");
+        target.setFirstname("Démo");
+        target.setName("Esup");
+        context.setVariable("user", target);
+        UsernamePasswordAuthenticationToken original = new UsernamePasswordAuthenticationToken(
+                "administrator", "unused", List.of(new SimpleGrantedAuthority("ROLE_ADMIN")));
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                "target", "unused", List.of(new SwitchUserGrantedAuthority(
+                        "ROLE_PREVIOUS_ADMINISTRATOR", original))));
+
+        String html = engine.process("fragments/layout/nav", Set.of("#es-id-switch-user-alert"), context);
+        Document document = Jsoup.parse(html);
+        assertThat(document.selectFirst("#es-id-switch-user-actors").text())
+                .isEqualTo("administrator agit pour Démo Esup");
+        assertThat(document.selectFirst("#es-id-switch-user-alert strong").text()).isEqualTo("Mode switch user actif");
+        assertThat(document.selectFirst("form").attr("action")).isEqualTo("/su-logout");
+        assertThat(document.selectFirst("form").attr("method")).isEqualToIgnoringCase("post");
+        assertThat(document.selectFirst("#es-id-link-su").text()).isEqualTo("Sortir du SU");
+        assertThat(document.selectFirst("#es-id-link-su").hasClass("btn-danger")).isTrue();
     }
 
     @Test

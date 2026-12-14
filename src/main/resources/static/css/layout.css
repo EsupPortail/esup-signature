@@ -1104,12 +1104,14 @@ label[for="es-id-signbooks-display-mode-switch"] {
     margin-top: 4px;
 }
 
-#es-id-delegation-alert {
+#es-id-delegation-alert,
+#es-id-switch-user-alert {
     height: 44px;
     max-width: 32rem;
 }
 
-#es-id-delegation-identity {
+#es-id-delegation-identity,
+#es-id-switch-user-identity {
     min-width: 0;
 }
 
@@ -1119,11 +1121,21 @@ label[for="es-id-signbooks-display-mode-switch"] {
 }
 
 @media (min-width: 992px) {
-    #es-id-delegation-alert {
+    #es-id-delegation-alert,
+    #es-id-switch-user-alert {
         max-width: clamp(16rem, 34vw, 32rem);
     }
 }
 
 #es-id-accessibility-contrast-icon {
     color: var(--es-navbar-color);
+}
+
+#es-id-navbar[data-es-switch-user="true"] {
+    --es-navbar-bg: var(--bs-danger-bg-subtle);
+    --es-navbar-color: var(--bs-danger-text-emphasis);
+    --es-navbar-active-bg: var(--bs-danger-border-subtle);
+    --es-navbar-hover-bg: var(--bs-danger-border-subtle);
+    --es-navbar-border-color: var(--bs-danger-border-subtle);
+    --es-navbar-focus-color: var(--bs-danger);
 }
