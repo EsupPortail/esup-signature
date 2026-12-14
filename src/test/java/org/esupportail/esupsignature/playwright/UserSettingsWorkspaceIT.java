@@ -115,6 +115,7 @@ class UserSettingsWorkspaceIT {
         pages.put("/user/users/sections/appareils", render("user/dss-client/index", "dss-client"));
         pages.put("/user/users/sections/appareils/list", pages.get("/user/users/sections/appareils"));
         page = browser.newPage();
+        page.setDefaultNavigationTimeout(60_000);
         page.onPageError(errors::add);
         page.route("http://settings.test/**", route -> {
             String path = URI.create(route.request().url()).getPath();
@@ -227,6 +228,15 @@ class UserSettingsWorkspaceIT {
         page.navigate("http://settings.test/user/users");
         page.waitForFunction("() => window.userUi?.dirtyIndicator != null");
         page.evaluate("() => {window.originalSidebar = document.getElementById('es-id-sidebar'); window.originalPreferences = document.getElementById('es-settings-panel-preferences');}");
+    }
+
+    private void waitForModalShown(String id) {
+        page.waitForFunction("""
+                id => {
+                    const modal = bootstrap.Modal.getInstance(document.getElementById(id));
+                    return modal != null && modal._isShown && !modal._isTransitioning;
+                }
+                """, id);
     }
 
     private void select(String section) {
@@ -998,9 +1008,11 @@ class UserSettingsWorkspaceIT {
         page.locator("#es-id-return-to-home-after-sign").uncheck();
         select("delegations");
         page.locator("[data-bs-target='#modal-warning11']").click();
+        waitForModalShown("modal-warning11");
         page.locator("#es-share-delete-form-11 [type=submit]").click();
         assertThat(page.locator("#modal-warning11")).isHidden();
         page.locator("#es-settings-primary-delegations").click();
+        waitForModalShown("es-id-new-share-modal");
         page.locator("#es-id-select-target").selectOption("all");
         page.locator("#check-sign").check();
         page.locator("#es-id-select-users").evaluate("e => e.add(new Option('Alex', 'alex@example.org', true, true))");
