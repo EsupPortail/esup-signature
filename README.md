@@ -164,11 +164,13 @@ Le navigateur Chromium utilisé par Playwright est téléchargé automatiquement
 mvn verify -Djava.io.tmpdir=/opt/esup-signature-test-work/tmp -DskipSurefire=true -DskipDockerCompose=false
 ```
 
+Les tests Playwright sont exécutés séquentiellement par défaut, dans un seul processus JVM, pour limiter la charge et privilégier la stabilité.
+
 Artefacts utiles après exécution :
 
  * rapports JUnit/Failsafe : `target/failsafe-reports/`
  * captures, traces et vidéos Playwright en cas d'échec : `target/playwright-artifacts/`
- * index HTML local pour parcourir les échecs téléchargés depuis GitHub : `target/playwright-artifacts/index.html`
+ * index HTML local pour parcourir les échecs téléchargés depuis GitHub : `target/playwright-artifacts/fork-1/index.html`
 
 Convention Maven retenue :
 

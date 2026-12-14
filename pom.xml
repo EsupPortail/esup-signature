@@ -26,7 +26,7 @@
 		<dss.version>6.5.1</dss.version>
 	    <pdfbox.version>3.0.8</pdfbox.version>
 		<playwright.version>1.65.0</playwright.version>
-		<playwright.forkCount>4</playwright.forkCount>
+		<playwright.forkCount>1</playwright.forkCount>
 		<rgaa.version>4.1.2</rgaa.version>
 		<rgaa.axe.tag>RGAAv4</rgaa.axe.tag>
 		<axe-core.version>4.14.1</axe-core.version>
