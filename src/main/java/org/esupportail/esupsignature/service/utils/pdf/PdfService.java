@@ -225,7 +225,7 @@ public class PdfService {
                 ocProperties.addGroup(ocg);
             }
             Set<PDPage> updatedPages = new LinkedHashSet<>();
-            fillFormFieldsIncrementally(pdDocument, formDatas, form, ocg, updatedPages);
+            fillFormFieldsIncrementally(pdDocument, formDatas, form, signRequest.getId(), ocg, updatedPages);
             for (SignRequestParams signRequestParams : signRequestParamses) {
                 if(liveWorkflowStep.getRecipients().size() == 1 && !liveWorkflowStep.getRecipients().get(0).getUser().equals(user)) {
                     signRequestParams.setSignScale(.5f);
@@ -270,7 +270,8 @@ public class PdfService {
     }
 
     private void fillFormFieldsIncrementally(PDDocument document, Map<String, String> formDatas, Form form,
-                                             PDOptionalContentGroup ocg, Set<PDPage> updatedPages) throws IOException {
+                                             Long signRequestId, PDOptionalContentGroup ocg,
+                                             Set<PDPage> updatedPages) throws IOException {
         if (formDatas == null || formDatas.isEmpty()) {
             return;
         }
@@ -306,7 +307,14 @@ public class PdfService {
         for (Map.Entry<String, String> entry : formDatas.entrySet()) {
             List<PDField> matchingFields = fieldsByName.get(entry.getKey());
             if (matchingFields == null || matchingFields.isEmpty()) {
-                throw new EsupSignatureRuntimeException("Champ AcroForm introuvable : " + entry.getKey());
+                Long formId = null;
+                if (form != null) {
+                    formId = form.getId();
+                }
+                logger.error("PDF form field '{}' not found: signRequestId={}, formId={}. "
+                        + "Signature continues; this field value is not written to the PDF.",
+                        entry.getKey(), signRequestId, formId);
+                continue;
             }
             for (PDField field : matchingFields) {
                 repairFormFonts(field, resources, fallbackFont);
@@ -341,6 +349,21 @@ public class PdfService {
 
     private String normalizeFormFieldName(String fieldName) {
         return fieldName == null ? "" : fieldName.split("\\$|#|!")[0];
+    }
+
+    public Set<String> getMissingFormFieldNames(byte[] pdfBytes, Collection<String> fieldNames) throws IOException {
+        Set<String> missingFields = new LinkedHashSet<>(fieldNames);
+        try (PDDocument document = Loader.loadPDF(pdfBytes)) {
+            PDAcroForm acroForm = document.getDocumentCatalog().getAcroForm(null);
+            if (acroForm != null) {
+                for (PDField field : acroForm.getFieldTree()) {
+                    if (!(field instanceof PDSignatureField)) {
+                        missingFields.remove(normalizeFormFieldName(field.getPartialName()));
+                    }
+                }
+            }
+        }
+        return missingFields;
     }
 
     private PDFont getReadableFormFont(PDResources resources, COSName fontName) {

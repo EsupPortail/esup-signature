@@ -23,6 +23,13 @@ import org.esupportail.esupsignature.exception.EsupSignatureRuntimeException;
 import org.esupportail.esupsignature.dto.validation.SimpleSignatureProof;
 import org.esupportail.esupsignature.dto.validation.SimpleSignatureValidationResult;
 import org.esupportail.esupsignature.dto.validation.SimpleSignatureValidationStatus;
+import org.esupportail.esupsignature.entity.Form;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import org.slf4j.LoggerFactory;
+import org.apache.pdfbox.rendering.PDFRenderer;
 import org.esupportail.esupsignature.entity.LiveWorkflow;
 import org.esupportail.esupsignature.entity.LiveWorkflowStep;
 import org.esupportail.esupsignature.entity.SignBook;
@@ -35,6 +42,7 @@ import org.esupportail.esupsignature.service.utils.pdf.PdfService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.ByteArrayInputStream;
@@ -42,6 +50,7 @@ import java.io.InputStream;
 import java.awt.image.BufferedImage;
 import javax.imageio.ImageIO;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -93,6 +102,66 @@ class SimpleSignatureValidationServiceTest {
             assertThat(acroForm.getDefaultResources().getFont(COSName.getPDFName(fontName)).getName())
                     .isEqualTo(expectedFont);
             assertThat(acroForm.getDefaultResources().getFont(COSName.HELV).getName()).isEqualTo("Helvetica");
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void ignoresMissingFieldsWithAnExplicitErrorAndPreservesExistingProofsAndVisibleFields(boolean fillPresentField)
+            throws Exception {
+        PdfService pdfService = new PdfService(null, null, new GlobalProperties(), mock(LogService.class), null);
+        String issuer = "https://signature.example.org";
+        byte[] original = createAcroFormPdf();
+        byte[] previousDocument = pdfService.appendSimpleSignatureProof(original,
+                createProof(original, "previous-proof", issuer));
+        SignRequest request = createSignRequest();
+        request.setId(42L);
+        Form form = new Form();
+        form.setId(7L);
+        Logger logger = (Logger) LoggerFactory.getLogger(PdfService.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        byte[] revision;
+        try {
+            Map<String, String> values = new LinkedHashMap<>();
+            values.put("FORMADE1_3", "private-value");
+            if (fillPresentField) {
+                values.put("step1", "Visible value");
+            }
+            revision = pdfService.stampImagesAndFillFormIncrementally(previousDocument, request, List.of(),
+                    createSigner(), new Date(223456789L), false, "layer_step_2", "new-proof", issuer, values, form);
+            assertThat(appender.list).filteredOn(event -> event.getLevel() == Level.ERROR)
+                    .singleElement().satisfies(event -> assertThat(event.getFormattedMessage())
+                            .contains("FORMADE1_3", "signRequestId=42", "formId=7", "Signature continues")
+                            .doesNotContain("private-value"));
+        } finally {
+            logger.detachAppender(appender);
+            appender.stop();
+        }
+        assertThat(revision).startsWith(previousDocument);
+        SimpleSignatureProof proof = pdfService.readSimpleSignatureProofs(revision).get(0);
+        assertThat(DigestUtils.sha3_256Hex(new ByteArrayInputStream(revision, 0,
+                proof.getRevisionLength().intValue()))).isEqualTo(proof.getDocumentDigest());
+        Map<String, String> referenceValues = Map.of();
+        if (fillPresentField) {
+            referenceValues = Map.of("step1", "Visible value");
+        }
+        byte[] reference = pdfService.stampImagesAndFillFormIncrementally(previousDocument, request, List.of(),
+                createSigner(), new Date(223456789L), false, "layer_step_2", "new-proof", issuer,
+                referenceValues, form);
+        try (PDDocument result = Loader.loadPDF(revision); PDDocument expected = Loader.loadPDF(reference)) {
+            String expectedValue = "";
+            if (fillPresentField) {
+                expectedValue = "Visible value";
+            }
+            assertThat(result.getDocumentCatalog().getAcroForm(null).getField("step1").getValueAsString())
+                    .isEqualTo(expectedValue);
+            BufferedImage actualImage = new PDFRenderer(result).renderImage(0);
+            BufferedImage expectedImage = new PDFRenderer(expected).renderImage(0);
+            assertThat(actualImage.getRGB(0, 0, actualImage.getWidth(), actualImage.getHeight(), null, 0,
+                    actualImage.getWidth())).isEqualTo(expectedImage.getRGB(0, 0, expectedImage.getWidth(),
+                    expectedImage.getHeight(), null, 0, expectedImage.getWidth()));
         }
     }
 

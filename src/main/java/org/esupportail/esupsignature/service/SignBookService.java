@@ -1534,11 +1534,19 @@ public class SignBookService {
         Map<String, String> formValues = null;
         if (data != null) {
             try {
-                for (byte[] bytes : restored.values()) {
-                    Map<String, String> values = pdfService.getAcroFormFields(bytes).stream().collect(Collectors.toMap(
+                for (Map.Entry<Long, byte[]> entry : restored.entrySet()) {
+                    Map<String, String> values = pdfService.getAcroFormFields(entry.getValue()).stream().collect(Collectors.toMap(
                             Field::getName, field -> field.getDefaultValue() == null ? "" : field.getDefaultValue(), (first, second) -> first));
-                    if (!values.keySet().containsAll(data.getDatas().keySet()) || formValues != null && !formValues.equals(values)) {
+                    if (values.isEmpty() && !data.getDatas().isEmpty()
+                            || formValues != null && !formValues.equals(values)) {
                         throw new EsupSignatureRuntimeException(resumeMessage("signbook.resume.formUnavailable"));
+                    }
+                    for (String fieldName : data.getDatas().keySet()) {
+                        if (!values.containsKey(fieldName)) {
+                            logger.error("PDF form field '{}' not found: signRequestId={}, signBookId={}. "
+                                    + "Resume continues; the stored value is retained without writing it to the PDF.",
+                                    fieldName, entry.getKey(), signBookId);
+                        }
                     }
                     formValues = values;
                 }
@@ -1590,7 +1598,9 @@ public class SignBookService {
             }
         }
         if (data != null && formValues != null) {
-            data.setDatas(formValues);
+            Map<String, String> restoredDatas = new LinkedHashMap<>(data.getDatas());
+            restoredDatas.putAll(formValues);
+            data.setDatas(restoredDatas);
             data.setStatus(SignRequestStatus.pending);
         }
         Integer delay;

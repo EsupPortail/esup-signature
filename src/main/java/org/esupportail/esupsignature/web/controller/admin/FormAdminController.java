@@ -183,6 +183,8 @@ public class FormAdminController {
 		model.addAttribute("form", view.getForm());
 		model.addAttribute("workflow", view.getWorkflow());
 		model.addAttribute("preFillTypes", view.getPreFillTypeOptions());
+        model.addAttribute("missingPdfFields", view.getMissingPdfFields());
+        model.addAttribute("pdfFieldsCheckFailed", view.isPdfFieldsCheckFailed());
         model.addAttribute("fieldAttributeSuggestions", getFieldAttributeSuggestions());
 		model.addAttribute("document", view.getDocument());
 		return "admin/forms/fields";
