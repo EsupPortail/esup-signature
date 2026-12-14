@@ -67,6 +67,11 @@ boucle locale ou une adresse IP d’une interface locale. Les hôtes distants, l
 non reconnus et les URL à plusieurs hôtes sont ignorés sans connexion ni résolution DNS.
 Sans chemin configuré ou en cas d’échec de mesure, la carte est masquée et la page reste accessible.
 
+Le contrôle de disponibilité SOAP de Sympa utilise `authenticateRemoteAppAndRun` avec
+`checkCookie`, sans consulter de liste. L’application de confiance doit autoriser ce
+service et fournir `USER_EMAIL` (comme pour `review`). Les résultats du contrôle Sympa,
+succès comme échecs, sont conservés pendant 30 secondes à compter du début de la sonde.
+
 # Compilation
 
 Depuis le répertoire contenant `pom.xml`, indiquez explicitement le fichier

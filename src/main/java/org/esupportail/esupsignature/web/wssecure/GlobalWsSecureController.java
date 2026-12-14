@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import org.apache.commons.io.IOUtils;
+import org.apache.catalina.connector.ClientAbortException;
 import org.esupportail.esupsignature.config.GlobalProperties;
 import org.esupportail.esupsignature.dto.ui.global.UiMessageDto;
 import org.esupportail.esupsignature.entity.Document;
@@ -25,6 +26,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
@@ -316,6 +318,9 @@ public class GlobalWsSecureController {
         try {
             signRequestService.getToSignFileResponseWithCode(id, httpServletResponse);
             return ResponseEntity.ok().build();
+        } catch (ClientAbortException | AsyncRequestNotUsableException e) {
+            logger.warn(e.getMessage());
+            return null;
         } catch (Exception e) {
             logger.error(e.getMessage(), e);
         }

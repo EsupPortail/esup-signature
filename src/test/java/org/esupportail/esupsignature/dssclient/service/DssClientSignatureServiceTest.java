@@ -52,7 +52,7 @@ class DssClientSignatureServiceTest {
         Fixture fixture = new Fixture();
         for (String name : List.of("", " ", "bad\n.pdf", "x".repeat(256))) {
             SignatureDocumentForm form = scalar(name, "abc");
-            assertThatThrownBy(() -> fixture.service.prepareDocuments(form)).hasMessageContaining("nom");
+            assertThatThrownBy(() -> fixture.service.prepareDocuments(form)).hasMessage(fixture.documentErrorMessage("invalid"));
         }
     }
 
@@ -101,7 +101,7 @@ class DssClientSignatureServiceTest {
         Fixture fixture = new Fixture();
         fixture.forms.put(1L, scalar("document.pdf", "initial"));
         fixture.changeDuringConfirmation = true;
-        assertThatThrownBy(() -> fixture.sign(List.of(1L))).hasMessageContaining("changé");
+        assertThatThrownBy(() -> fixture.sign(List.of(1L))).hasMessage(fixture.documentErrorMessage("changed"));
         assertThat(fixture.service.getPreparedDocuments("device", List.of(1L), "attempt")).isNull();
         verify(fixture.nexuService, never()).getSignDocumentResponse(anyLong(), any(), any(), anyString());
         fixture.changeDuringConfirmation = false;
@@ -127,7 +127,7 @@ class DssClientSignatureServiceTest {
         Fixture fixture = new Fixture();
         fixture.forms.put(1L, scalar("document.pdf", "reviewed"));
         fixture.changeDuringCertificate = true;
-        assertThatThrownBy(() -> fixture.sign(List.of(1L))).hasMessageContaining("changé");
+        assertThatThrownBy(() -> fixture.sign(List.of(1L))).hasMessage(fixture.documentErrorMessage("changed"));
         verify(fixture.nexuService, never()).getDataToSign(anyLong(), anyString(), any());
         assertThat(fixture.service.getPreparedDocuments("device", List.of(1L), "attempt")).isNull();
         verify(fixture.registry).clearWorkflow(eq("device"), anyString());
@@ -207,13 +207,18 @@ class DssClientSignatureServiceTest {
         private String source = "initial";
         private boolean changeDuringConfirmation;
 
+        private final ResourceBundleMessageSource resourceBundleMessageSource = new ResourceBundleMessageSource();
+
+        private String documentErrorMessage(String code) {
+            return resourceBundleMessageSource.getMessage("dssclient.documents." + code, null, Locale.getDefault());
+        }
+
         private Fixture() throws Exception {
-            ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
-            messages.setBasename("i18n/messages");
-            messages.setDefaultEncoding("UTF-8");
+            resourceBundleMessageSource.setBasename("i18n/messages");
+            resourceBundleMessageSource.setDefaultEncoding("UTF-8");
             service = new DssClientSignatureService(registry, devices, nexuService, requests,
                     mock(SignBookService.class), mock(ReportService.class), authorization, repository,
-                    errors, mock(GlobalProperties.class), messages);
+                    errors, mock(GlobalProperties.class), resourceBundleMessageSource);
             when(devices.findActiveDevice("owner", "device")).thenReturn(Optional.of(new DssClientDevice()));
             when(registry.findConnectedDevices("owner")).thenReturn(List.of("device"));
             when(authorization.signRequestSign(anyLong(), eq("owner"), eq("owner"))).thenReturn(true);

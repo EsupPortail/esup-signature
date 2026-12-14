@@ -512,13 +512,13 @@ class SignaturePanelBrowserIT {
     }
 
     @Test
-    void technicalCancellationUnlocksWithoutRememberingChoice() {
+    void technicalCancellationUnlocksAndPreservesExplicitChoice() {
         page.locator("input[name='certType'][value='openPkiCert']").check();
         page.evaluate("() => flow.requestContextualInfo = () => Promise.resolve(false)");
         page.locator("#es-id-signature-panel-submit").evaluate("element => element.click()");
         assertThat(page.locator("#es-id-signature-panel-submit")).isEnabled();
         assertThat(page.evaluate("() => submissions.length")).isEqualTo(0);
-        assertThat(page.evaluate("() => localStorage.getItem(ui.signaturePanel.selection.key)")).isNull();
+        assertThat(page.evaluate("() => localStorage.getItem(ui.signaturePanel.selection.key)")).isEqualTo("openPkiCert");
     }
 
     @Test
@@ -556,7 +556,7 @@ class SignaturePanelBrowserIT {
     void desktopWorkspaceReservesTheSignaturePanelWidth() {
         assertThat(page.locator("#es-id-workspace")).hasCount(1);
         assertThat(page.locator("#es-id-workspace > #es-id-workspace-pdf")).hasCount(1);
-        assertThat(page.locator("#es-id-workspace-pdf")).hasCSS("margin-right", "370px");
+        assertThat(page.locator("#es-id-workspace-pdf")).hasCSS("margin-right", "372px");
         page.waitForFunction("() => ui.workspace.pdfViewer.zoomConstraintCalls === 1");
         assertThat(page.evaluate("() => ui.workspace.pdfViewer.zoomConstraintCalls")).isEqualTo(1);
         double panelLimit = ((Number) page.evaluate("""
@@ -1225,7 +1225,7 @@ class SignaturePanelBrowserIT {
                 certTypeInputs: Array.from(document.querySelectorAll("input[name='certType']")), sealCertificatSelect: document.getElementById('es-id-seal-certificat'), signLaunchButton: document.getElementById('es-id-signature-panel-submit'),
                 signTypeLabel: document.getElementById('es-id-sign-type-label'), wait: document.getElementById('es-id-wait'),
                 csrf: {}, workspace: {workflow: false, signType: 'signature', currentSignRequestParamses: [],
-                    checkSignsPositions: () => null, saveData: () => {},
+                    checkSignsPositions: () => null, saveData: () => {}, waitForDraftSaves: () => Promise.resolve(),
                     pdfViewer: {promiseSaveValues: () => Promise.resolve(), zoomConstraintCalls: 0,
                         constrainZoomToWorkspace() { this.zoomConstraintCalls++; }},
                     signPlacementController: {getActiveSigns: () => [], addEventListener: () => {}, hasInvalidSignaturePlacement: () => false,

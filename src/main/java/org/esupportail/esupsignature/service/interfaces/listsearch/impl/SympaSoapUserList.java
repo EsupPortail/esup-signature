@@ -28,7 +28,6 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.UUID;
 import java.util.Map;
 
 @Component
@@ -78,8 +77,8 @@ public class SympaSoapUserList implements UserList {
     }
 
     public boolean testConnection() {
-        // Sympa returns "Unknown list" after authenticating the remote application.
-        run(true, "review", "esup-monitoring-" + UUID.randomUUID().toString().substring(0, 8));
+        // Check the authenticated identity without looking up a list or its subscribers.
+        run(true, "checkCookie");
         return true;
     }
 
@@ -116,12 +115,21 @@ public class SympaSoapUserList implements UserList {
                 }
             }
             if (response.getSOAPBody().hasFault()) {
-                if (service.equals("review")
+                if (!healthCheck && service.equals("review")
                         && "Unknown list".equals(response.getSOAPBody().getFault().getFaultString())) {
                     return new ArrayList<>();
                 }
                 throw new SOAPException(response.getSOAPBody().getFault().getFaultCode() + ": "
                         + response.getSOAPBody().getFault().getFaultString());
+            }
+            if (healthCheck) {
+                NodeList results = response.getSOAPBody().getElementsByTagNameNS("*", "result");
+                if (results.getLength() != 1
+                        || !StringUtils.hasText(resolve((Element) results.item(0), response).getTextContent())) {
+                    throw new SOAPException(messageSource.getMessage("error.sympa.soap.response", null,
+                            LocaleContextHolder.getLocale()));
+                }
+                return new ArrayList<>();
             }
             NodeList returns = response.getSOAPBody().getElementsByTagNameNS("*", "return");
             if (returns.getLength() == 0) {
