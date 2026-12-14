@@ -5,6 +5,7 @@ stages:
 seda_exporter_test:
   stage: test
   script:
+    - sudo systemctl stop esup-signature-test.service
     - mvn -B -f seda-exporter/pom.xml clean verify
   only:
     - test
@@ -24,6 +25,7 @@ integration_test:
   resource_group: esup-signature-tests
   script:
     - set -e
+    - sudo systemctl stop esup-signature-test.service
     - mvn clean package -Dspring.config.location=/opt/esup-signature-test-work/application.yml -Djava.io.tmpdir=/opt/esup-signature-test-work/tmp
   artifacts:
     when: always
@@ -46,6 +48,7 @@ playright_test:
     PLAYWRIGHT_HEADLESS: "true"
   script:
     - set -e
+    - sudo systemctl stop esup-signature-test.service
     - mvn verify -Dspring.config.location=src/test/resources/application-test.yml -Djava.io.tmpdir=/opt/esup-signature-test-work/tmp -DskipSurefire=true -DskipDockerCompose=false
   after_script:
     - docker-compose -f src/test/resources/docker-compose.yml down -v --remove-orphans
