@@ -22,6 +22,42 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 
 class FormMissingPdfFieldsBrowserIT {
     @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void preventsEditingUntilGlobalControlsAreReady(boolean alreadyReady) throws Exception {
+        Document template = Jsoup.parse(Files.readString(Path.of("src/main/resources/templates/admin/forms/fields.html")));
+        org.junit.jupiter.api.Assertions.assertTrue(template.select("#es-form-fields-missing-warning").first()
+                .previousElementSibling().hasClass("nav-tabs"));
+        org.junit.jupiter.api.Assertions.assertTrue(template.select("#es-form-fields-missing-warning.small").size() == 1);
+        String bootstrap = Files.readString(Path.of("src/main/resources/static/js/modules/bootstrap/AdminFormFieldsBootstrap.js"))
+                .replaceAll("(?m)^import .*;\\R", "");
+        String container = template.select("#es-id-form-fields-container").first().outerHtml();
+        Document fixture = Jsoup.parse(container);
+        fixture.select("#es-form-fields-table").html("<tbody><tr><td><input id='es-test-field'></td></tr></tbody>");
+        try (Playwright playwright = Playwright.create(); Browser browser = playwright.chromium().launch()) {
+            Page page = browser.newPage();
+            page.setContent(fixture.body().html() + "<div id='es-form-fields-actions' inert><button>Save</button></div>");
+            page.evaluate("ready => { if (ready) document.documentElement.dataset.globalUiReady = 'true'; }", alreadyReady);
+            page.addScriptTag(new Page.AddScriptTagOptions().setContent(
+                    "class FormFieldsUi {} class FormManualAdd {}\n" + bootstrap));
+            if (!alreadyReady) {
+                assertThat(page.locator("#es-id-form-fields-container")).hasAttribute("aria-busy", "true");
+                assertThat(page.locator("#es-form-fields-loading")).hasCount(1);
+                assertThat(page.locator("#es-form-fields-table")).hasAttribute("inert", "");
+                page.keyboard().press("Tab");
+                page.keyboard().type("blocked");
+                assertThat(page.locator("#es-test-field")).hasValue("");
+                page.evaluate("document.dispatchEvent(new CustomEvent('globalUiReady'))");
+            }
+            assertThat(page.locator("#es-id-form-fields-container")).hasAttribute("aria-busy", "false");
+            assertThat(page.locator("#es-form-fields-loading")).hasCount(0);
+            org.junit.jupiter.api.Assertions.assertEquals(false,
+                    page.locator("#es-form-fields-actions").evaluate("element => element.inert"));
+            page.locator("#es-test-field").fill("ready");
+            assertThat(page.locator("#es-test-field")).hasValue("ready");
+        }
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"missing", "valid", "unreadable"})
     void showsTheWarningOnlyForTheMissingFieldAndDistinguishesAnUnreadablePdf(String state) throws Exception {
         Document template = Jsoup.parse(Files.readString(Path.of("src/main/resources/templates/admin/forms/fields.html")));

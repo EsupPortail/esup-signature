@@ -303,3 +303,23 @@ test('the document paste listener leaves unrelated keystrokes to the browser', t
     assert.equal(document.dispatchEvent(event), true);
     assert.equal(event.defaultPrevented, false);
 });
+
+test('placement save failures remain visible to the signing barrier and a later save can retry', async () => {
+    let attempts = 0;
+    const controller = Object.assign(Object.create(SignPlacementController.prototype), {
+        signRequestId: 42,
+        draftSavePromise: Promise.resolve(),
+        buildDraftSignRequestParams: () => [],
+        saveDraftSignRequestParams: async () => {
+            attempts++;
+            if (attempts === 1) throw new Error('HTTP 409');
+        }
+    });
+    controller.scheduleDraftSave();
+    await Promise.resolve();
+    await assert.rejects(controller.draftSavePromise, /HTTP 409/);
+    controller.scheduleDraftSave();
+    await Promise.resolve();
+    await controller.draftSavePromise;
+    assert.equal(attempts, 2);
+});

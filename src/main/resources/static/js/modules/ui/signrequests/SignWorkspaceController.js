@@ -100,6 +100,7 @@ export class SignWorkspaceController {
         this.scrollTop = 0;
         this.refreshWorkspaceTimer = null;
         this.nextCommand = "none";
+        this.dataSavePromise = Promise.resolve();
         this.dataDraftSavePromise = Promise.resolve();
         this.toolsLoadingStateReleased = false;
         this.draftRestorationStarted = false;
@@ -970,20 +971,30 @@ export class SignWorkspaceController {
         }
     }
 
-    async saveData() {
-        try {
-            let promises = [];
-            for(let i = 1; i < this.pdfViewer.pdfDoc.numPages + 1; i++) {
-                let promise = this.pdfViewer.pdfDoc.getPage(i)
+    saveData() {
+        this.dataSavePromise = Promise.resolve(this.dataSavePromise).catch(() => {}).then(async () => {
+            const promises = [];
+            for (let i = 1; i <= this.pdfViewer.pdfDoc.numPages; i++) {
+                promises.push(this.pdfViewer.pdfDoc.getPage(i)
                     .then(page => page.getAnnotations())
-                    .then(items => this.pdfViewer.saveValues(items));
-                promises.push(promise);
+                    .then(items => this.pdfViewer.saveValues(items)));
             }
             await Promise.all(promises);
             await this.pushData(false);
-        } catch(error) {
-            console.error('Erreur lors de la sauvegarde:', error);
-        }
+        });
+        return this.dataSavePromise.catch(error => console.error('Erreur lors de la sauvegarde:', error));
+    }
+
+    async waitForDraftSaves() {
+        let pending;
+        do {
+            // Let scheduled placement saves join their queue before reading it.
+            await Promise.resolve();
+            pending = [this.dataSavePromise, this.dataDraftSavePromise, this.signPlacementController?.draftSavePromise];
+            await Promise.all(pending);
+        } while (pending[0] !== this.dataSavePromise
+            || pending[1] !== this.dataDraftSavePromise
+            || pending[2] !== this.signPlacementController?.draftSavePromise);
     }
 
     async pushData(redirect) {

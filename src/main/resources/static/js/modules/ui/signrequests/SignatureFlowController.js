@@ -17,6 +17,7 @@ export class SignatureFlowController {
         this.disabledImageStampMode = null;
         this.skipRestoreOnNextSignModalHide = false;
         this.inFlight = false;
+        this.signatureSubmissionStarted = false;
         this.launchButtonHtml = null;
         this.initGotoNextToolbarPreferenceBinding();
         this.initSignModalLifecycle();
@@ -498,6 +499,9 @@ export class SignatureFlowController {
 
     setLaunchButtonsDisabled(disabled) {
         this.inFlight = Boolean(disabled);
+        if (!disabled) {
+            this.signatureSubmissionStarted = false;
+        }
         document.querySelectorAll("#es-id-signature-panel-submit, #es-id-check-validate-advanced-sign-button, #es-id-launch-no-infinite-sign-button, #es-id-launch-infinite-sign-button, #es-id-check-validate-sign-button-next, #es-id-check-validate-sign-button-end").forEach(element => element.disabled = disabled);
         const launchButton = document.getElementById("es-id-signature-panel-submit");
         if (launchButton != null) {
@@ -683,6 +687,10 @@ export class SignatureFlowController {
     }
 
     launchSign(e) {
+        if (this.signatureSubmissionStarted) {
+            return;
+        }
+        this.signatureSubmissionStarted = true;
         const signUi = this.signUi;
         this.setLaunchButtonsDisabled(true);
         const signModal = document.querySelector('#es-id-signature-panel-host');
@@ -745,6 +753,15 @@ export class SignatureFlowController {
         const signUi = this.signUi;
         let signaturesCheck = true;
         let formData = { };
+        try {
+            await signUi.workspace?.waitForDraftSaves();
+        } catch (error) {
+            console.error("Unable to save drafts before signing", error);
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('es-id-wait')).hide();
+            this.setLaunchButtonsDisabled(false);
+            esupDialog.alert({dialogType: 'error', message: globalThis.esupMessage('dialog.message.draftSaveFailed')});
+            return;
+        }
         try {
             await signUi.workspace?.signPlacementController?.persistMobileSignaturePreviews?.();
         } catch (error) {

@@ -24,11 +24,6 @@
             </div>
             <div id="es-id-form-fields-panel" layout:fragment="content-panel" class="flex-grow-1 d-flex flex-column overflow-hidden p-2">
                 <div id="es-id-form-fields-content" class="es-main-content-admin d-flex flex-column gap-2">
-                    <div id="es-form-fields-missing-warning" class="alert alert-warning mb-0" role="status"
-                         th:if="${missingPdfFields != null and !#lists.isEmpty(missingPdfFields)}"
-                         th:text="#{adminForm.missingPdfFields}"></div>
-                    <div id="es-form-fields-check-warning" class="alert alert-warning mb-0" role="status"
-                         th:if="${pdfFieldsCheckFailed == true}" th:text="#{adminForm.pdfFieldsCheckFailed}"></div>
                     <ul class="nav nav-tabs es-signrequest-workspace-header es-admin-signrequest-tabs es-workflow-tabs gap-1 border-0 flex-grow-0 flex-shrink-0">
                         <li class="nav-item es-ws-tab">
                             <a class="nav-link bg-light text-dark" th:href="'/' + ${workflowRole} + '/forms/update/' + ${form.id}"><i class="fi fi-rr-settings-sliders"></i> <span th:text="#{common.label.settings}"></span></a>
@@ -40,9 +35,20 @@
                             <a class="nav-link bg-light text-dark" th:href="'/' + ${workflowRole} + '/forms/' + ${form.id} + '/signs'"><i class="fi fi-rr-digital-signature"></i> <span th:text="#{adminForm.signaturesConfiguration}"></span></a>
                         </li>
                     </ul>
+                    <div id="es-form-fields-missing-warning" class="small text-warning-emphasis mb-0" role="status"
+                         th:if="${missingPdfFields != null and !#lists.isEmpty(missingPdfFields)}"
+                         th:text="#{adminForm.missingPdfFields}"></div>
+                    <div id="es-form-fields-check-warning" class="small text-warning-emphasis mb-0" role="status"
+                         th:if="${pdfFieldsCheckFailed == true}" th:text="#{adminForm.pdfFieldsCheckFailed}"></div>
                     <div id="es-id-alert-form-fields-workflow-required" th:if="${form.workflow == null}" class="alert alert-warning mb-0 flex-shrink-0" th:text="#{adminForm.configureWorkflow}"></div>
-                    <div id="es-id-form-fields-container" class="es-main-content-admin es-table-fix-head scrollbar-style rounded-3 es-admin-table-container">
-                        <table class="table table-hover align-middle">
+                    <div id="es-id-form-fields-container" class="es-main-content-admin es-table-fix-head scrollbar-style rounded-3 es-admin-table-container position-relative" aria-busy="true">
+                        <div id="es-form-fields-loading" class="position-absolute top-0 start-0 w-100 p-3 placeholder-glow" role="status">
+                            <span class="small text-body-secondary" th:text="#{common.state.loading}"></span>
+                            <span class="placeholder placeholder-lg d-block w-100 my-3" aria-hidden="true"></span>
+                            <span class="placeholder placeholder-lg d-block w-100 my-3" aria-hidden="true"></span>
+                            <span class="placeholder placeholder-lg d-block w-100 my-3" aria-hidden="true"></span>
+                        </div>
+                        <table id="es-form-fields-table" inert class="opacity-0 table table-hover align-middle">
                             <thead >
                             <tr>
                                 <th class="align-middle es-th-fixed" th:text="#{common.label.name}"></th>
@@ -187,7 +193,7 @@
                 </div>
             </div>
         <th:block layout:fragment="content-actions">
-            <div class="es-sign-buttons es-fixed-action-btns active">
+            <div id="es-form-fields-actions" inert class="es-sign-buttons es-fixed-action-btns active">
                 <ul class="list-unstyled">
                     <li>
                         <a th:if="${form.document == null}" th:title="#{adminForm.addField}" data-bs-toggle="modal" data-bs-target="#es-id-new-manual-form" class="btn es-btn-transparent text-dark"><i class="fi fi-rr-plus"></i></a></li>
