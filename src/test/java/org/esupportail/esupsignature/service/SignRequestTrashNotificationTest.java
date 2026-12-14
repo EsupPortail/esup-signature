@@ -16,6 +16,8 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.context.support.ResourceBundleMessageSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
@@ -26,11 +28,13 @@ class SignRequestTrashNotificationTest {
     private final SignBook book = new SignBook();
     private final SignRequest request = new SignRequest();
 
+    private final ResourceBundleMessageSource resourceBundleMessageSource = new ResourceBundleMessageSource();
+
     @BeforeEach
     void setUp() {
-        org.springframework.context.support.ResourceBundleMessageSource messageSource = new org.springframework.context.support.ResourceBundleMessageSource();
-        messageSource.setBasename("i18n/messages");
-        ReflectionTestUtils.setField(service, "messageSource", messageSource);
+        resourceBundleMessageSource.setBasename("i18n/messages");
+        resourceBundleMessageSource.setDefaultEncoding("UTF-8");
+        ReflectionTestUtils.setField(service, "messageSource", resourceBundleMessageSource);
         ReflectionTestUtils.setField(service, "logService", mock(LogService.class));
         book.setId(42L);
         book.setStatus(SignRequestStatus.pending);
@@ -75,7 +79,11 @@ class SignRequestTrashNotificationTest {
         assertThat(book.getDeleted()).isTrue();
         verify(logService).appendSignBookAction(book,
                 org.esupportail.esupsignature.entity.enums.BusinessActionType.SIGN_BOOK_TRASHED,
-                SignRequestStatus.pending, SignRequestStatus.pending, "Parapheur placé dans la corbeille", "", "SUCCESS", "creator", "creator");
+                SignRequestStatus.pending, SignRequestStatus.pending,
+                resourceBundleMessageSource.getMessage(
+                        org.esupportail.esupsignature.entity.enums.BusinessActionType.SIGN_BOOK_TRASHED.getMessageKey(),
+                        null, LocaleContextHolder.getLocale()),
+                "", "SUCCESS", "creator", "creator");
         verifyNoMoreInteractions(logService);
     }
 

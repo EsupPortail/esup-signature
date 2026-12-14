@@ -364,6 +364,7 @@ class UserSettingsWorkspaceIT {
         page.mouse().up();
         page.waitForFunction("() => !window.userUi.userSignaturePad.signaturePad.isEmpty()");
         String drawing = (String) page.evaluate("() => JSON.stringify(window.userUi.userSignaturePad.signaturePad.toData())");
+        String image = (String) page.evaluate("() => document.getElementById('es-id-canvas').toDataURL().split(',')[1]");
         assertThat(page.locator("#es-id-signature-gallery #es-id-my-signs")).isVisible();
         assertThat(page.locator("#es-id-signature-gallery .es-signature-default-choice")).hasCount(2);
         assertThat(page.locator("#es-id-signature-gallery table")).hasCount(0);
@@ -383,7 +384,6 @@ class UserSettingsWorkspaceIT {
         page.locator("#es-id-draw-tab").click();
         assertEquals(drawing, page.evaluate("() => JSON.stringify(window.userUi.userSignaturePad.signaturePad.toData())"));
         page.locator("#es-id-upload-tab").click();
-        String image = (String) page.evaluate("() => document.getElementById('es-id-canvas').toDataURL().split(',')[1]");
         page.locator("#es-id-vanilla-upload").setInputFiles(new com.microsoft.playwright.options.FilePayload(
                 "signature.png", "image/png", java.util.Base64.getDecoder().decode(image)));
         page.waitForFunction("() => Boolean(window.userUi.userSignatureCrop.signImageBase64)");
