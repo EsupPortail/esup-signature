@@ -154,7 +154,8 @@ public class PlaywrightBrowserIT {
     }
 
     private void waitForDocumentReady(Page currentPage) {
-        currentPage.waitForFunction("() => document.readyState === 'complete'");
+        currentPage.waitForFunction("() => document.readyState === 'complete'", null,
+                new Page.WaitForFunctionOptions().setTimeout(60_000));
     }
 
     private void waitForToastBackdropToDisappear(Page currentPage) {

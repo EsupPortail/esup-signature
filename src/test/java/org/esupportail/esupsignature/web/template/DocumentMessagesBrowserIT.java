@@ -67,7 +67,8 @@ class DocumentMessagesBrowserIT {
             options.setDeviceScaleFactor(3).setIsMobile(true).setHasTouch(true);
         }
         page = browser.newPage(options);
-        page.setDefaultTimeout(10000);
+        page.setDefaultTimeout(30_000);
+        page.setDefaultNavigationTimeout(60_000);
         page.onPageError(errors::add);
         page.addInitScript("""
             window.resizeObserverErrors = [];

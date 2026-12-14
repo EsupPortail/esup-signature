@@ -37,14 +37,16 @@ class WizardModalScrollingBrowserIT {
             for (Locator wizardModal : page.locator(".modal").all()) {
                 String id = wizardModal.getAttribute("id");
                 page.evaluate("""
-                        id => {
+                        async id => {
                             const modal = document.getElementById(id);
                             modal.querySelector('.modal-content').innerHTML =
                                 '<div class="modal-header"><h2>Wizard</h2><button>Début</button></div>'
                                 + '<div class="modal-body">' + '<p>Contenu du formulaire</p>'.repeat(100)
                                 + '<input aria-label="Dernier champ"></div>'
                                 + '<div class="modal-footer"><button data-bs-dismiss="modal">Fermer</button></div>';
+                            const shown = new Promise(resolve => modal.addEventListener('shown.bs.modal', resolve, {once: true}));
                             bootstrap.Modal.getOrCreateInstance(modal).show();
+                            await shown;
                         }
                         """, id);
                 Locator modal = page.locator("#" + id);

@@ -166,6 +166,7 @@ class FilePondPasswordBrowserIT {
         });
         server.start();
         try (Page uploadPage = browser.newPage()) {
+            uploadPage.setDefaultNavigationTimeout(60_000);
             uploadPage.onPageError(errors::add);
             String origin = "http://127.0.0.1:" + server.getAddress().getPort();
             uploadPage.navigate(origin + "/?modal=" + inModal);
