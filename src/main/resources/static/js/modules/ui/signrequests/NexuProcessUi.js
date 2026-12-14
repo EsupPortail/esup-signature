@@ -9,12 +9,6 @@ export class NexuProcessUi {
         this.root = rootElement;
         this.nexu = null;
         this.dssClientSignatureStarted = false;
-        this.dssClientProgressTimer = null;
-        this.dssClientProgressAnimationTimer = null;
-        this.dssClientProgressDisplayed = 0;
-        this.dssClientProgressTarget = 0;
-        this.dssClientProgressTotal = 0;
-        this.dssClientProgressResolvers = [];
     }
 
     static collectRootElements(container = document) {
@@ -80,6 +74,8 @@ export class NexuProcessUi {
     }
 
     setProcessState(state) {
+        this.root.querySelector('#es-nexu-process-surface')?.classList.toggle(
+            'd-none', this.getConfig().dssClientMode && state === 'active');
         this.root.querySelectorAll('[data-nexu-view]').forEach(element => {
             element.style.display = 'none';
         });
@@ -96,6 +92,10 @@ export class NexuProcessUi {
 
     startNexu() {
         const {addExtra, ids, urlProfil, massSignReportId, rootUrl, dssClientMode, legacyNexuEnabled} = this.getConfig();
+        this.rootElement.classList.toggle('mw-100', dssClientMode);
+        const dialog = this.rootElement.closest('.modal-dialog');
+        dialog?.classList.toggle('modal-fullscreen-lg-down', dssClientMode);
+        dialog?.classList.toggle('es-dss-client-dialog', dssClientMode);
         if (dssClientMode) {
             this.root.querySelectorAll('#es-id-current-doc-num').forEach(element => {
                 element.innerHTML = '1';
@@ -210,6 +210,39 @@ export class NexuProcessUi {
         this.setProcessState('active');
     }
 
+    bindDssClientCancellation(deviceId, preparationId, rootUrl) {
+        const attempt = {cancelled: false, completed: false};
+        const cancel = () => {
+            if (attempt.cancelled || attempt.completed) return;
+            attempt.cancelled = true;
+            const payload = new URLSearchParams({deviceId, preparationId});
+            const csrfToken = document.querySelector('meta[name="_csrf"]')?.content;
+            if (csrfToken) payload.append(this.rootElement.dataset.csrfParameter || '_csrf', csrfToken);
+            const url = Nexu.serverUrl(rootUrl, '/nexu-sign/dss-client-cancel');
+            if (!navigator.sendBeacon?.(url, payload)) {
+                fetch(url, {method: 'POST', body: payload, credentials: 'same-origin', keepalive: true}).catch(() => {});
+            }
+            document.getElementById('es-dss-client-documents')?.querySelectorAll('[hx-get]').forEach(element => {
+                htmx.trigger(element, 'htmx:abort');
+                element.remove();
+            });
+        };
+        const modal = this.rootElement.closest('.modal');
+        const cancelOnLink = event => {
+            if (event.target.closest('a[href]')) cancel();
+        };
+        modal?.addEventListener('hide.bs.modal', cancel);
+        this.rootElement.addEventListener('click', cancelOnLink);
+        const departureEvents = ['pagehide', 'popstate', 'beforeunload'];
+        departureEvents.forEach(name => window.addEventListener(name, cancel));
+        attempt.cleanup = () => {
+            modal?.removeEventListener('hide.bs.modal', cancel);
+            this.rootElement.removeEventListener('click', cancelOnLink);
+            departureEvents.forEach(name => window.removeEventListener(name, cancel));
+        };
+        return attempt;
+    }
+
     async startDssClientSignature() {
         if (this.dssClientSignatureStarted) {
             return;
@@ -221,17 +254,17 @@ export class NexuProcessUi {
         }
         this.dssClientSignatureStarted = true;
         this.setProcessState('active');
+        const preparationId = Array.from(crypto.getRandomValues(new Uint8Array(16)),
+            value => value.toString(16).padStart(2, '0')).join('');
+        const attempt = this.bindDssClientCancellation(selectedDevice, preparationId, rootUrl);
         try {
             Nexu.rootElement = this.rootElement;
             Nexu.ids = ids;
             Nexu.massSignReportId = massSignReportId ?? "";
             Nexu.rootUrl = rootUrl;
-            Nexu.updateProgressBar("Signature avec Esup-DSS-Client", "35%");
             const payload = new URLSearchParams();
             ids.forEach(id => payload.append('ids', id));
             payload.append('deviceId', selectedDevice);
-            const preparationId = Array.from(crypto.getRandomValues(new Uint8Array(16)),
-                value => value.toString(16).padStart(2, '0')).join('');
             payload.append('preparationId', preparationId);
             const documentParameters = new URLSearchParams(payload);
             const documentsUrl = Nexu.serverUrl(rootUrl, '/nexu-sign/dss-client-documents') + '?' + documentParameters.toString();
@@ -239,13 +272,17 @@ export class NexuProcessUi {
             documentsElement?.replaceChildren();
             await htmx.ajax('GET', documentsUrl,
                 {target: '#es-dss-client-documents', swap: 'outerHTML'});
+            if (attempt.cancelled) {
+                const error = new Error();
+                error.responseJSON = {errorCode: 'user.cancel', userMessage: this.rootElement.dataset.cancelMessage};
+                throw error;
+            }
             if (document.getElementById('es-dss-client-documents')?.dataset.preparationId !== preparationId) {
                 throw new Error(documentsElement?.dataset.errorMessage);
             }
             if (massSignReportId != null) {
                 payload.append('massSignReportId', massSignReportId);
             }
-            this.startDssClientProgressPolling(rootUrl, selectedDevice, ids.length);
             const response = await fetch(Nexu.serverUrl(rootUrl, '/nexu-sign/dss-client-sign'), {
                 method: 'POST',
                 headers: {...Nexu.csrfHeaders(), 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json'},
@@ -257,9 +294,7 @@ export class NexuProcessUi {
                 error.responseJSON = await response.json();
                 throw error;
             }
-            this.stopDssClientProgressPolling();
-            await this.completeDssClientProgress(ids.length);
-            Nexu.updateProgressBar("Signature terminée", "100%");
+            attempt.completed = true;
             await htmx.ajax('GET', documentsUrl, {target: '#es-dss-client-documents', swap: 'outerHTML'});
             this.setProcessState('success');
             const returnLink = document.getElementById('es-id-return2');
@@ -267,8 +302,9 @@ export class NexuProcessUi {
                 returnLink.href = '/' + urlProfil + '/signbooks';
             }
         } catch (error) {
-            this.stopDssClientProgressPolling();
-            this.stopDssClientProgressAnimation();
+            if (attempt.cancelled && !error.responseJSON) {
+                error.responseJSON = {errorCode: 'user.cancel', userMessage: this.rootElement.dataset.cancelMessage};
+            }
             this.dssClientSignatureStarted = false;
             const documentsElement = document.getElementById('es-dss-client-documents');
             documentsElement?.replaceChildren();
@@ -276,99 +312,12 @@ export class NexuProcessUi {
             if (documentsElement) {
                 htmx.process(documentsElement);
             }
+            this.setProcessState('error');
             Nexu.error({responseJSON: error.responseJSON || error});
+        } finally {
+            attempt.completed = true;
+            attempt.cleanup();
         }
-    }
-
-    startDssClientProgressPolling(rootUrl, deviceId, total) {
-        this.stopDssClientProgressPolling();
-        this.stopDssClientProgressAnimation();
-        this.dssClientProgressDisplayed = 0;
-        this.dssClientProgressTarget = 0;
-        this.dssClientProgressTotal = Math.max(total, 1);
-        this.dssClientProgressResolvers = [];
-        this.renderDssClientProgress();
-        const refresh = async () => {
-            try {
-                const response = await fetch(rootUrl + '/nexu-sign/dss-client-sign-progress?deviceId=' + encodeURIComponent(deviceId), {
-                    credentials: 'same-origin',
-                    cache: 'no-store',
-                    headers: {Accept: 'application/json'}
-                });
-                if (!response.ok) throw new Error(`HTTP ${response.status}`);
-                const progress = await response.json();
-                if (progress?.active !== true || progress.total < 1) return;
-                this.queueDssClientProgress(progress.completed, progress.total);
-            } catch (error) {
-                console.debug('Progression Esup-DSS-Client indisponible', error);
-            }
-        };
-
-        refresh();
-        this.dssClientProgressTimer = window.setInterval(refresh, 150);
-    }
-
-    queueDssClientProgress(completed, total) {
-        this.dssClientProgressTotal = Math.max(Number(total) || 1, 1);
-        this.dssClientProgressTarget = Math.max(
-            this.dssClientProgressTarget,
-            Math.min(Number(completed) || 0, this.dssClientProgressTotal)
-        );
-        if (this.dssClientProgressDisplayed >= this.dssClientProgressTarget
-            || this.dssClientProgressAnimationTimer != null) {
-            return;
-        }
-        this.dssClientProgressAnimationTimer = window.setInterval(() => {
-            if (this.dssClientProgressDisplayed < this.dssClientProgressTarget) {
-                this.dssClientProgressDisplayed++;
-                this.renderDssClientProgress();
-            }
-            if (this.dssClientProgressDisplayed >= this.dssClientProgressTarget) {
-                window.clearInterval(this.dssClientProgressAnimationTimer);
-                this.dssClientProgressAnimationTimer = null;
-                this.resolveDssClientProgressWaiters();
-            }
-        }, 120);
-    }
-
-    renderDssClientProgress() {
-        const total = Math.max(this.dssClientProgressTotal, 1);
-        const completed = Math.min(this.dssClientProgressDisplayed, total);
-        const percent = Math.min(90, 35 + Math.round((completed / total) * 55));
-        const action = completed === 0
-            ? `Préparation de ${total} document${total > 1 ? 's' : ''} : 0 / ${total}`
-            : `Signature des documents : ${completed} / ${total}`;
-        Nexu.updateProgressBar(action, percent + '%');
-    }
-
-    completeDssClientProgress(total) {
-        this.queueDssClientProgress(total, total);
-        if (this.dssClientProgressDisplayed >= this.dssClientProgressTotal) {
-            return Promise.resolve();
-        }
-        return new Promise(resolve => this.dssClientProgressResolvers.push(resolve));
-    }
-
-    resolveDssClientProgressWaiters() {
-        if (this.dssClientProgressDisplayed < this.dssClientProgressTotal) {
-            return;
-        }
-        this.dssClientProgressResolvers.splice(0).forEach(resolve => resolve());
-    }
-
-    stopDssClientProgressPolling() {
-        if (this.dssClientProgressTimer != null) {
-            window.clearInterval(this.dssClientProgressTimer);
-            this.dssClientProgressTimer = null;
-        }
-    }
-
-    stopDssClientProgressAnimation() {
-        if (this.dssClientProgressAnimationTimer != null) {
-            window.clearInterval(this.dssClientProgressAnimationTimer);
-            this.dssClientProgressAnimationTimer = null;
-        }
-        this.dssClientProgressResolvers.splice(0).forEach(resolve => resolve());
     }
 
     shouldAutoStartDssClientSignature(status) {

@@ -87,6 +87,10 @@ public class DssClientWebSocketHandler extends TextWebSocketHandler {
             deviceService.touchDevice(deviceId);
             return;
         }
+        if ("workflow_progress".equals(type)) {
+            connectionRegistry.updateWorkflowPhase(deviceId, json);
+            return;
+        }
         if ("sign_progress".equals(type)) {
             connectionRegistry.updateSignatureProgress(deviceId, json);
             return;

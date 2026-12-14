@@ -111,6 +111,73 @@ class DssClientSignatureServiceTest {
         verify(fixture.nexuService, times(2)).getDataToSign(eq(1L), eq("owner"), any());
     }
 
+    @Test
+    void documentReviewPrecedesCertificateAndReusesFrozenFiles() throws Exception {
+        Fixture fixture = new Fixture();
+        fixture.forms.put(1L, scalar("document.pdf", "reviewed"));
+        fixture.sign(List.of(1L));
+        assertThat(fixture.certificateMessage.get("documents")).isEqualTo(fixture.signMessage.get("documents"));
+        assertThat(fixture.dssInputHashes.get(1L)).containsExactly(DigestUtils.sha256Hex("reviewed"));
+        verify(fixture.nexuService, times(1)).getSignatureForm(eq(1L), eq("owner"), any());
+        verify(fixture.registry).clearWorkflow(eq("device"), anyString());
+    }
+
+    @Test
+    void sourceChangedDuringCertificateSelectionAbortsBeforeCryptographicPreparation() throws Exception {
+        Fixture fixture = new Fixture();
+        fixture.forms.put(1L, scalar("document.pdf", "reviewed"));
+        fixture.changeDuringCertificate = true;
+        assertThatThrownBy(() -> fixture.sign(List.of(1L))).hasMessageContaining("changé");
+        verify(fixture.nexuService, never()).getDataToSign(anyLong(), anyString(), any());
+        assertThat(fixture.service.getPreparedDocuments("device", List.of(1L), "attempt")).isNull();
+        verify(fixture.registry).clearWorkflow(eq("device"), anyString());
+    }
+
+    @Test
+    void cancellationArrivingBeforeSigningPreventsAnyClientRequest() throws Exception {
+        Fixture fixture = new Fixture();
+        String preparationId = "a".repeat(32);
+        fixture.service.cancel("owner", "device", preparationId);
+        assertThatThrownBy(() -> fixture.service.sign("owner", "owner", List.of(1L), "device", null, preparationId))
+                .isInstanceOf(org.esupportail.esupsignature.dssclient.exception.DssClientSignatureException.class);
+        verify(fixture.registry, never()).sendAndAwait(anyString(), anyString(), anyString(), anyMap(), any());
+    }
+
+    @Test
+    void staleCancellationDoesNotCancelAnotherAttempt() throws Exception {
+        Fixture fixture = new Fixture();
+        fixture.forms.put(1L, scalar("document.pdf", "reviewed"));
+        fixture.service.cancel("owner", "device", "a".repeat(32));
+        fixture.sign(List.of(1L));
+        verify(fixture.nexuService).getSignDocumentResponse(anyLong(), any(), any(), anyString());
+    }
+
+    @Test
+    void timeoutSendsCancelSessionToTheClient() throws Exception {
+        Fixture fixture = new Fixture();
+        fixture.forms.put(1L, scalar("document.pdf", "reviewed"));
+        when(fixture.registry.isConnected("device")).thenReturn(true);
+        when(fixture.registry.sendAndAwait(anyString(), anyString(), anyString(), anyMap(), any()))
+                .thenThrow(new org.esupportail.esupsignature.exception.EsupSignatureRuntimeException(
+                        "timeout", new java.util.concurrent.TimeoutException()));
+        assertThatThrownBy(() -> fixture.sign(List.of(1L))).isInstanceOf(RuntimeException.class);
+        org.mockito.ArgumentCaptor<Map<String, Object>> message = org.mockito.ArgumentCaptor.forClass(Map.class);
+        verify(fixture.registry).send(eq("device"), message.capture());
+        assertThat(message.getValue()).containsEntry("type", "cancel_session").containsKey("sessionId");
+        verify(fixture.nexuService, never()).getSignDocumentResponse(anyLong(), any(), any(), anyString());
+    }
+
+    @Test
+    void cancellationDuringCertificateSelectionStopsTheBatch() throws Exception {
+        Fixture fixture = new Fixture();
+        fixture.forms.put(1L, scalar("document.pdf", "reviewed"));
+        fixture.cancelDuringCertificate = true;
+        assertThatThrownBy(() -> fixture.service.sign("owner", "owner", List.of(1L), "device", null, "a".repeat(32)))
+                .isInstanceOf(org.esupportail.esupsignature.dssclient.exception.DssClientSignatureException.class);
+        verify(fixture.registry).cancelSession(eq("device"), anyString());
+        verify(fixture.nexuService, never()).getDataToSign(anyLong(), anyString(), any());
+    }
+
     private static DssMultipartFile file(String name, String content) {
         return new DssMultipartFile("input", name, "application/pdf", content.getBytes(StandardCharsets.UTF_8));
     }
@@ -133,6 +200,9 @@ class DssClientSignatureServiceTest {
         private final DssClientSignatureService service;
         private final ObjectMapper mapper = new ObjectMapper();
         private ObjectNode signMessage;
+        private ObjectNode certificateMessage;
+        private boolean changeDuringCertificate;
+        private boolean cancelDuringCertificate;
         private final Map<Long, List<String>> dssInputHashes = new HashMap<>();
         private String source = "initial";
         private boolean changeDuringConfirmation;
@@ -177,6 +247,15 @@ class DssClientSignatureServiceTest {
                 ObjectNode response = mapper.createObjectNode();
                 response.put("sessionId", (String) message.get("sessionId"));
                 if ("certificate_request".equals(message.get("type"))) {
+                    if (cancelDuringCertificate) {
+                        service.cancel("owner", "device", "a".repeat(32));
+                    }
+                    certificateMessage = mapper.valueToTree(message);
+                    assertThat(certificateMessage.path("documents").isArray()).isTrue();
+                    assertThat(certificateMessage.path("documents").size()).isEqualTo(forms.size());
+                    if (changeDuringCertificate) {
+                        source = "changed";
+                    }
                     response.put("type", "certificate_response");
                     response.put("certificate", "AQ==");
                     response.put("encryptionAlgorithm", "RSA");

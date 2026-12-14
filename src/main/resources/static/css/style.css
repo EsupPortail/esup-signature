@@ -2223,6 +2223,18 @@ button.close {
     margin: 0 auto;
 }
 
+/* Equal comparison panels and wider dialog apply only to the WSS workflow. */
+.es-dss-client-panel {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+@media (min-width: 992px) {
+    .modal-dialog.es-dss-client-dialog {
+        max-width: min(96vw, 112rem);
+    }
+}
+
 .es-nexu-process__surface {
     overflow: hidden;
     border: 1px solid var(--bs-border-color);

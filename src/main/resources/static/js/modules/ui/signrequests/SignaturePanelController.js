@@ -264,6 +264,9 @@ export class SignaturePanelController {
 
     handlePrimaryLaunch(event) {
         event?.preventDefault();
+        const selectedMode = this.ui.getSelectedCertType();
+        this.selection.select(selectedMode);
+        this.selection.commit(selectedMode);
         if ((this.hiddenOnDesktop || !this.media.matches) && !this.modal.classList.contains('show')) {
             if (!this.canSign()) {
                 this.openModal();

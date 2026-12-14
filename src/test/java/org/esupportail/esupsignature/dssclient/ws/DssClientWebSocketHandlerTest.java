@@ -31,6 +31,17 @@ class DssClientWebSocketHandlerTest {
     }
 
     @Test
+    void workflowProgressIsForwardedWithoutCompletingPendingRequest() throws Exception {
+        WebSocketSession session = session();
+        session.getAttributes().put("deviceId", "device");
+        handler.handleTextMessage(session, new TextMessage("""
+                {"type":"workflow_progress","sessionId":"session","correlationId":"request","phase":"certificate_selection"}
+                """));
+        verify(connections).updateWorkflowPhase(eq("device"), any());
+        verify(connections, never()).completeResponse(anyString(), any());
+    }
+
+    @Test
     void validPendingHelloReceivesPendingStatusAndCloses() throws Exception {
         WebSocketSession session = session();
         when(devices.authenticateHello(any())).thenReturn(Optional.empty());

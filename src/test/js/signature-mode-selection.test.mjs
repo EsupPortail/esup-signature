@@ -1,5 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {SignaturePanelController} from '../../main/resources/static/js/modules/ui/signrequests/SignaturePanelController.js';
 import {SignatureModeSelection, stageNexuPreference, commitNexuPreference} from '../../main/resources/static/js/modules/ui/signrequests/SignatureModeSelection.js';
 
 const modes = [
@@ -51,7 +52,7 @@ test('unavailable preference falls back and returns when available', () => {
     assert.equal(policy.choose(modes.map(mode => ({...mode, available: mode.value !== 'nexuCert'})), 3).value, 'userCert');
     assert.equal(policy.choose(modes, 3).value, 'nexuCert');
 });
-test('explicit choice is not persisted before successful completion', () => {
+test('explicit choice is not persisted before commit', () => {
     const policy = selection('nexuCert');
     policy.select('userCert');
     assert.equal(policy.choose(modes, 2).value, 'userCert');
@@ -59,6 +60,31 @@ test('explicit choice is not persisted before successful completion', () => {
     policy.commit('userCert');
     assert.equal(policy.read(), 'userCert');
 });
+for (const remember of [true, false]) {
+    test(`panel submit persists the selected mode before launch when remember is ${remember}`, () => {
+        const policy = selection('imageStamp');
+        policy.setRemember(remember);
+        const panel = {
+            selection: policy,
+            hiddenOnDesktop: false,
+            media: {matches: true},
+            ui: {
+                getSelectedCertType: () => 'nexuCert',
+                signatureFlowController: {
+                    launchFromPanel() {
+                        if (remember) {
+                            assert.equal(policy.read(), 'nexuCert');
+                        } else {
+                            assert.equal(policy.read(), null);
+                        }
+                    }
+                }
+            }
+        };
+        SignaturePanelController.prototype.handlePrimaryLaunch.call(panel, {preventDefault() {}});
+        assert.equal(new SignatureModeSelection(policy.storage, 42).read(), policy.read());
+    });
+}
 test('storage failure does not prevent selection or signing', () => {
     const policy = new SignatureModeSelection({getItem() {throw Error();}, setItem() {throw Error();}}, 42);
     assert.equal(policy.choose(modes, 2).value, 'imageStamp');

@@ -146,15 +146,26 @@ public class NexuProcessController implements Serializable {
     public String dssClientDocuments(@ModelAttribute("userEppn") String userEppn,
                                      @RequestParam("deviceId") String deviceId,
                                      @RequestParam("ids") List<Long> ids,
-                                     @RequestParam("preparationId") String preparationId, Model model) {
+                                     @RequestParam("preparationId") String preparationId,
+                                     @RequestParam(value = "statusOnly", defaultValue = "false") boolean statusOnly, Model model) {
         if (dssClientDeviceService.findActiveDevice(userEppn, deviceId).isEmpty()) {
             throw new AccessDeniedException(userEppn);
         }
-        model.addAttribute("preparedDocuments",
-                dssClientSignatureService.getPreparedDocuments(deviceId, ids, preparationId));
+        DssClientSignatureService.PreparedDocuments preparedDocuments =
+                dssClientSignatureService.getPreparedDocuments(deviceId, ids, preparationId);
+        model.addAttribute("preparedDocuments", preparedDocuments);
+        Map<String, Object> workflow = Map.of();
+        if (preparedDocuments != null) {
+            workflow = dssClientConnectionRegistry.getWorkflow(deviceId);
+        }
+        model.addAttribute("workflow", workflow);
+        model.addAttribute("signatureProgress", dssClientConnectionRegistry.getSignatureProgress(deviceId));
         model.addAttribute("deviceId", deviceId);
         model.addAttribute("ids", ids);
         model.addAttribute("preparationId", preparationId);
+        if (statusOnly) {
+            return "fragments/signatures/dss-client-documents :: status";
+        }
         return "fragments/signatures/dss-client-documents :: documents";
     }
 
@@ -171,6 +182,18 @@ public class NexuProcessController implements Serializable {
 		status.put("devices", dssClientDevices);
 		return status;
 	}
+
+    @PostMapping("/dss-client-cancel")
+    @ResponseBody
+    public ResponseEntity<Void> cancelDssClient(@ModelAttribute("userEppn") String userEppn,
+                                               @RequestParam("deviceId") String deviceId,
+                                               @RequestParam("preparationId") String preparationId) {
+        if (dssClientDeviceService.findActiveDevice(userEppn, deviceId).isEmpty()) {
+            throw new AccessDeniedException(userEppn);
+        }
+        dssClientSignatureService.cancel(userEppn, deviceId, preparationId);
+        return ResponseEntity.noContent().build();
+    }
 
 	@PostMapping(value = "/dss-client-sign")
 	@ResponseBody
