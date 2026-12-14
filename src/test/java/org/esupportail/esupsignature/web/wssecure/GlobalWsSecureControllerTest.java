@@ -17,6 +17,13 @@ import org.esupportail.esupsignature.service.SignRequestService;
 import org.esupportail.esupsignature.service.export.SedaExportService;
 import org.esupportail.esupsignature.service.utils.StepStatus;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.apache.catalina.connector.ClientAbortException;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
+import ch.qos.logback.classic.Level;
+import java.io.IOException;
+import java.util.stream.Stream;
 import org.slf4j.LoggerFactory;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
@@ -32,6 +39,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -39,6 +47,64 @@ class GlobalWsSecureControllerTest {
 
     @RegisterExtension
     final ExpectedErrorLogsExtension expectedLogs = new ExpectedErrorLogsExtension(GlobalWsSecureController.class);
+
+    static Stream<IOException> disconnectedResponses() {
+        return Stream.of(new ClientAbortException("Connection reset"),
+                new AsyncRequestNotUsableException("Write failed", new ClientAbortException("Connection reset")));
+    }
+
+    @ParameterizedTest
+    @MethodSource("disconnectedResponses")
+    void logsOnlyWarnWithoutReturningAResponseOnClientDisconnect(IOException failure) throws Exception {
+        SignRequestService signRequestService = mock(SignRequestService.class);
+        GlobalWsSecureController controller = new GlobalWsSecureController(null, signRequestService, null, null, null, null, null, null);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        response.getOutputStream().write(1);
+        response.flushBuffer();
+        doThrow(failure).when(signRequestService).getToSignFileResponseWithCode(42L, response);
+        Logger logger = (Logger) LoggerFactory.getLogger(GlobalWsSecureController.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            assertNull(controller.printWithCode("user", "user", 42L, response));
+
+            assertEquals(200, response.getStatus());
+            assertEquals(1, appender.list.size());
+            ILoggingEvent event = appender.list.get(0);
+            assertEquals(Level.WARN, event.getLevel());
+            assertEquals(failure.getMessage(), event.getFormattedMessage());
+            assertNull(event.getThrowableProxy());
+        } finally {
+            logger.detachAppender(appender);
+            appender.stop();
+        }
+    }
+
+    @Test
+    void preservesErrorLoggingForPrintFailures() throws Exception {
+        SignRequestService signRequestService = mock(SignRequestService.class);
+        GlobalWsSecureController controller = new GlobalWsSecureController(null, signRequestService, null, null, null, null, null, null);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        IOException failure = new IOException("PDF processing failed");
+        doThrow(failure).when(signRequestService).getToSignFileResponseWithCode(42L, response);
+        Logger logger = (Logger) LoggerFactory.getLogger(GlobalWsSecureController.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            ResponseEntity<Void> result = controller.printWithCode("user", "user", 42L, response);
+
+            assertEquals(404, result.getStatusCode().value());
+            assertEquals(1, appender.list.size());
+            ILoggingEvent event = appender.list.get(0);
+            assertEquals(Level.ERROR, event.getLevel());
+            assertEquals(failure.getMessage(), event.getThrowableProxy().getMessage());
+        } finally {
+            logger.detachAppender(appender);
+            appender.stop();
+        }
+    }
 
     @Test
     void returnsAndLogsTheUploadFailure() throws Exception {

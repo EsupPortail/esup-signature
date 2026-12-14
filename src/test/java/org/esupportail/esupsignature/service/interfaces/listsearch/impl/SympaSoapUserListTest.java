@@ -89,13 +89,32 @@ class SympaSoapUserListTest {
     }
 
     @Test
-    void healthProbeUsesAuthenticatedReadAndRecognizesAnUnknownList() {
-        responseStatus = 500;
-        response = envelope("<soap:Fault><faultcode>soap:Server</faultcode><faultstring>Unknown list</faultstring></soap:Fault>");
+    void healthProbeChecksAuthenticatedIdentityWithoutLookingUpAList() {
+        response = envelope("<s:authenticateRemoteAppAndRunResponse xmlns:s='urn:sympasoap'>"
+                + "<result href='#identity'/></s:authenticateRemoteAppAndRunResponse>"
+                + "<multiRef id='identity'>service@example.org</multiRef>");
         assertTrue(userList.testConnection());
-        assertTrue(request.get().contains(">review</service>"));
-        assertTrue(request.get().contains("esup-monitoring-"));
-        response = envelope("<soap:Fault><faultcode>soap:Server</faultcode><faultstring>denied</faultstring></soap:Fault>");
+        assertTrue(request.get().contains(">checkCookie</service>"));
+        assertTrue(request.get().contains("xsd:string[0]"));
+        assertTrue(request.get().contains(">java-annuaire</appname>"));
+        assertFalse(request.get().contains(">review</service>"));
+        assertFalse(request.get().contains("esup-monitoring-"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Unknown list", "User not authenticated", "Authentication failed", "denied"})
+    void healthProbeRejectsSoapFaults(String fault) {
+        responseStatus = 500;
+        response = envelope("<soap:Fault><faultcode>soap:Server</faultcode><faultstring>"
+                + fault + "</faultstring></soap:Fault>");
+        assertThrows(EsupSignatureRuntimeException.class, userList::testConnection);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"<unexpected/>", "<result/>", "<result> </result>",
+            "<result>a@example.org</result><result>b@example.org</result>"})
+    void healthProbeRejectsMissingOrAmbiguousIdentity(String body) {
+        response = envelope(body);
         assertThrows(EsupSignatureRuntimeException.class, userList::testConnection);
     }
 

@@ -7,6 +7,8 @@ import org.esupportail.esupsignature.service.interfaces.listsearch.impl.SympaSoa
 import org.esupportail.esupsignature.service.interfaces.listsearch.impl.SympaUserList;
 import org.esupportail.esupsignature.service.interfaces.sms.impl.SMSUSmsService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.health.contributor.HealthIndicator;
 import org.springframework.boot.health.contributor.Status;
@@ -16,6 +18,9 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.Callable;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -67,6 +72,44 @@ class ConnectorHealthConfigTest {
                     assertThat(context.getBean("vfsHealthIndicator", HealthIndicator.class).health().getStatus()).isEqualTo(Status.UP);
                     assertThat(context.getBean("cmisHealthIndicator", HealthIndicator.class).health().getStatus()).isEqualTo(Status.UP);
                 });
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void sympaHealthCachesSuccessAndFailure(boolean available) {
+        SympaSoapUserList sympaSoapUserList = mock(SympaSoapUserList.class);
+        when(sympaSoapUserList.testConnection()).thenReturn(available);
+        contextRunner.withPropertyValues("global.sympa-url=http://127.0.0.1/sympa")
+                .withBean(SympaSoapUserList.class, () -> sympaSoapUserList)
+                .run(context -> {
+                    HealthIndicator indicator = context.getBean("sympaHealthIndicator", HealthIndicator.class);
+                    Status expected = Status.DOWN;
+                    if (available) {
+                        expected = Status.UP;
+                    }
+                    assertThat(indicator.health().getStatus()).isEqualTo(expected);
+                    assertThat(indicator.health().getStatus()).isEqualTo(expected);
+                    verify(sympaSoapUserList).testConnection();
+                });
+    }
+
+    @Test
+    void cachedExceptionExpiresAndProbeCanRecover() throws Exception {
+        Callable<Boolean> check = mock(Callable.class);
+        when(check.call()).thenThrow(new IOException()).thenReturn(true);
+        AtomicLong now = new AtomicLong();
+        long cacheDuration = TimeUnit.SECONDS.toNanos(30);
+        HealthIndicator indicator = new ConnectorHealthConfig.ConnectorHealthIndicator(check, cacheDuration, now::get);
+
+        assertThat(indicator.health().getStatus()).isEqualTo(Status.DOWN);
+        now.set(cacheDuration - 1);
+        assertThat(indicator.health().getStatus()).isEqualTo(Status.DOWN);
+        verify(check).call();
+        now.set(cacheDuration);
+        assertThat(indicator.health().getStatus()).isEqualTo(Status.UP);
+        org.mockito.Mockito.verify(check, org.mockito.Mockito.times(2)).call();
+        assertThat(indicator.health().getStatus()).isEqualTo(Status.UP);
+        verifyNoMoreInteractions(check);
     }
 
     @Test

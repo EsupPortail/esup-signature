@@ -231,7 +231,8 @@ class SignaturePlacementInteropBrowserIT {
                     document.body.insertAdjacentHTML('beforeend', '<form id="es-id-sign-form"><input name="same" value="first"><input name="same" value="last"><input name="disabled" disabled value="excluded"><fieldset disabled><input name="fieldset" value="excluded"></fieldset><input type="checkbox" name="checked" value="yes" checked><input type="checkbox" name="unchecked" value="no"><input name="commentIgnored" value="excluded"><textarea name="multiline"></textarea><select name="multiple" multiple><option value="A" selected>A</option><option value="B" selected>B</option></select><input type="file" name="file"><button name="submitter" value="excluded"></button></form><textarea id="es-id-sign-comment">Comment</textarea><select id="es-id-seal-certificat"><option value="certificate">Certificate</option></select>');
                     document.querySelector('[name="multiline"]').value = 'First' + String.fromCharCode(10) + 'Second';
                     const ui = {state: {}, isPdf: true, currentSignType: 'signature', formId: 7,
-                        workspace: {signPlacementController: {signRequestParamses: new Map([[params.id, params]])},
+                        workspace: {waitForDraftSaves: () => Promise.resolve(),
+                            signPlacementController: {signRequestParamses: new Map([[params.id, params]])},
                             pdfViewer: {rotation: 0, savedFields: new Map([['acroForm', ['A', 'B']]])}},
                         getSelectedCertType: () => 'imageStamp', signatureUiConfig: {},
                         normalizeInteger: SignUi.prototype.normalizeInteger, normalizeFloat: SignUi.prototype.normalizeFloat,

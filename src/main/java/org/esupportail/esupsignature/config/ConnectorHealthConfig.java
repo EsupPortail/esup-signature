@@ -15,6 +15,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
 
+import java.util.function.LongSupplier;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
@@ -46,7 +47,7 @@ public class ConnectorHealthConfig {
                 return sql.testConnection();
             }
             return soap != null;
-        });
+        }, TimeUnit.SECONDS.toNanos(30), System::nanoTime);
     }
 
     @Bean
@@ -81,12 +82,21 @@ public class ConnectorHealthConfig {
         }
     }
 
-    private static class ConnectorHealthIndicator implements HealthIndicator {
+    static class ConnectorHealthIndicator implements HealthIndicator {
         private final Callable<Boolean> check;
+        private final long cacheDurationNanos;
+        private final LongSupplier nanoTime;
         private FutureTask<Boolean> running;
+        private long startedAt;
 
         ConnectorHealthIndicator(Callable<Boolean> check) {
+            this(check, 0, System::nanoTime);
+        }
+
+        ConnectorHealthIndicator(Callable<Boolean> check, long cacheDurationNanos, LongSupplier nanoTime) {
             this.check = check;
+            this.cacheDurationNanos = cacheDurationNanos;
+            this.nanoTime = nanoTime;
         }
 
         @Override
@@ -105,7 +115,8 @@ public class ConnectorHealthConfig {
 
         private synchronized FutureTask<Boolean> startCheck() {
             // Reuse an in-flight check even after a caller's deadline has expired.
-            if (running == null || running.isDone()) {
+            if (running == null || (running.isDone() && nanoTime.getAsLong() - startedAt >= cacheDurationNanos)) {
+                startedAt = nanoTime.getAsLong();
                 running = new FutureTask<>(check);
                 Thread.startVirtualThread(running);
             }
