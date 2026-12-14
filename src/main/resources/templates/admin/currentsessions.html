@@ -19,12 +19,12 @@
                 <div id="es-sessions-content" class="es-table-list-content p-0 m-2">
                     <div id="es-id-alert-active-sessions" class="d-flex flex-wrap align-items-center justify-content-between gap-2 border rounded bg-body p-2 mb-2">
                         <div id="es-sessions-summary" class="d-flex flex-wrap gap-2 small fw-semibold text-body-secondary">
+                            <span class="bg-success-subtle text-success-emphasis rounded-pill px-3" th:text="#{admin.sessions.activeCount(${httpSessionsAlive.size()})}"></span>
                             <span th:text="#{admin.sessions.openCount(${totalCount})}"></span>
                             <span th:text="#{admin.sessions.identifiedCount(${identifiedCount})}"></span>
                             <span th:text="#{admin.sessions.anonymousCount(${anonymousCount})}"></span>
                             <span th:text="#{admin.sessions.userCount(${userCount})}"></span>
                             <span th:text="#{admin.sessions.singleAccessCount(${singleAccessCount})}"></span>
-                            <span class="badge bg-success-subtle text-success-emphasis rounded-pill" th:text="#{admin.sessions.activeCount(${httpSessionsAlive.size()})}"></span>
                         </div>
                     </div>
                     <form id="es-sessions-filters" method="get" th:action="@{/admin/currentsessions}" class="d-flex flex-wrap align-items-end gap-2 mb-2">

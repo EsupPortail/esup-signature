@@ -441,8 +441,9 @@ export class SignPlacementController extends EventFactory {
             this.draftSaveScheduled = false;
             const draft = this.buildDraftSignRequestParams();
             this.draftSavePromise = this.draftSavePromise
-                .then(() => this.saveDraftSignRequestParams(draft))
-                .catch(error => console.error("Unable to save signature draft", error));
+                .catch(() => {})
+                .then(() => this.saveDraftSignRequestParams(draft));
+            this.draftSavePromise.catch(error => console.error("Unable to save signature draft", error));
         });
     }
 

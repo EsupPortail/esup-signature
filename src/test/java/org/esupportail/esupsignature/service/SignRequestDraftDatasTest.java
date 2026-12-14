@@ -1,5 +1,12 @@
 package org.esupportail.esupsignature.service;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.support.ResourceBundleMessageSource;
+
 import org.esupportail.esupsignature.entity.*;
 import org.esupportail.esupsignature.entity.enums.ActionType;
 import org.esupportail.esupsignature.entity.enums.BusinessActionType;
@@ -35,7 +42,7 @@ class SignRequestDraftDatasTest {
         Action action = new Action();
         action.setActionType(ActionType.signed);
         request.getRecipientHasSigned().put(recipient, action);
-        org.springframework.context.support.ResourceBundleMessageSource messageSource = new org.springframework.context.support.ResourceBundleMessageSource();
+        ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
         messageSource.setBasename("i18n/messages");
         ReflectionTestUtils.setField(service, "messageSource", messageSource);
         doAnswer(invocation -> {
@@ -72,6 +79,9 @@ class SignRequestDraftDatasTest {
 
     @BeforeEach
     void setUp() throws Exception {
+        ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
+        messageSource.setBasename("i18n/messages");
+        ReflectionTestUtils.setField(service, "messageSource", messageSource);
         request.setId(42L);
         request.setStatus(SignRequestStatus.pending);
         User user = new User();
@@ -156,6 +166,36 @@ class SignRequestDraftDatasTest {
         assertThatThrownBy(() -> service.saveDraftDatas(42L, Map.of("name", "Alice"), "user@example.org"))
                 .isInstanceOf(ResponseStatusException.class);
         assertThat(recipient.getDataDrafts()).isEmpty();
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {true, false})
+    void returnsConflictWhenRecipientIsNoLongerInTheCurrentStep(boolean hasCurrentStep) throws Exception {
+        service.saveDraftDatas(42L, Map.of("name", "Alice"), "user@example.org");
+        if (hasCurrentStep) {
+            request.getParentSignBook().getLiveWorkflow().setCurrentStep(new LiveWorkflowStep());
+        } else {
+            request.getParentSignBook().getLiveWorkflow().setCurrentStep(null);
+        }
+        Logger logger = (Logger) LoggerFactory.getLogger(SignRequestService.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            assertThatThrownBy(() -> service.saveDraftDatas(42L, Map.of("name", "Changed"), "user@example.org"))
+                    .isInstanceOfSatisfying(ResponseStatusException.class,
+                            exception -> assertThat(exception.getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.CONFLICT));
+            assertThat(appender.list).singleElement().satisfies(event -> {
+                assertThat(event.getLevel()).isEqualTo(Level.ERROR);
+                assertThat(event.getFormattedMessage()).contains("409", "signRequestId=42", "userEppn=user@example.org");
+                assertThat(event.getThrowableProxy()).isNull();
+            });
+        } finally {
+            logger.detachAppender(appender);
+            appender.stop();
+        }
+        assertThat(recipient.getDataDrafts()).hasSize(1);
+        assertThat(recipient.getDataDrafts().get(0).getDatas()).containsEntry("name", "Alice");
     }
 
     @Test

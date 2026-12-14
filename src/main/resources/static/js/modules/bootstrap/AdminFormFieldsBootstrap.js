@@ -56,6 +56,22 @@ function applyWorkflowStepsToAll(selectedValues) {
     });
 }
 
+function revealFormFields() {
+    const container = document.getElementById('es-id-form-fields-container');
+    const table = document.getElementById('es-form-fields-table');
+    table?.removeAttribute('inert');
+    table?.classList.remove('opacity-0');
+    container?.setAttribute('aria-busy', 'false');
+    document.getElementById('es-form-fields-loading')?.remove();
+    document.getElementById('es-form-fields-actions')?.removeAttribute('inert');
+}
+
+if (document.documentElement.dataset.globalUiReady === 'true') {
+    revealFormFields();
+} else {
+    document.addEventListener('globalUiReady', revealFormFields, {once: true});
+}
+
 const bodyData = document.body.dataset;
 new FormFieldsUi(
     bodyData.esupWorkflowRole,

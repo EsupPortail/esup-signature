@@ -2104,14 +2104,23 @@ public class SignRequestService {
 	}
 
 	private Recipient getCurrentRecipient(SignRequest signRequest, String userEppn) {
-		if(signRequest == null || signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep() == null) {
-			throw new EsupSignatureRuntimeException("Aucune étape de signature en cours");
+		Recipient recipient = null;
+		if (signRequest != null && signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep() != null) {
+			recipient = signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getRecipients().stream()
+					.filter(currentRecipient -> currentRecipient.getUser() != null)
+					.filter(currentRecipient -> Objects.equals(currentRecipient.getUser().getEppn(), userEppn))
+					.findFirst().orElse(null);
 		}
-		return signRequest.getParentSignBook().getLiveWorkflow().getCurrentStep().getRecipients().stream()
-				.filter(recipient -> recipient.getUser() != null)
-				.filter(recipient -> Objects.equals(recipient.getUser().getEppn(), userEppn))
-				.findFirst()
-				.orElseThrow(() -> new EsupSignatureRuntimeException("Destinataire introuvable dans l'étape en cours"));
+		if (recipient == null) {
+			Long signRequestId = null;
+			if (signRequest != null) {
+				signRequestId = signRequest.getId();
+			}
+			logger.error(messageSource.getMessage("signRequest.error.currentRecipientConflict", null, LocaleContextHolder.getLocale()),
+					signRequestId, userEppn);
+			throw new ResponseStatusException(HttpStatus.CONFLICT);
+		}
+		return recipient;
 	}
 
 	/**
