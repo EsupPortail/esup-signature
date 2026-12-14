@@ -150,7 +150,7 @@ class NavbarThemeTemplateTest {
         assertThat(document.selectFirst("#es-id-switch-user-alert strong").text()).isEqualTo("Mode switch user actif");
         assertThat(document.selectFirst("form").attr("action")).isEqualTo("/su-logout");
         assertThat(document.selectFirst("form").attr("method")).isEqualToIgnoringCase("post");
-        assertThat(document.selectFirst("#es-id-link-su").text()).isEqualTo("Revenir à mon compte");
+        assertThat(document.selectFirst("#es-id-link-su").text()).isEqualTo("Sortir du SU");
         assertThat(document.selectFirst("#es-id-link-su").hasClass("btn-danger")).isTrue();
     }
 

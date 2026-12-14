@@ -250,7 +250,7 @@ test('switch user keeps Bootstrap danger colors and an explicit exit in both con
         .replace(/\s+th:[\w-]+="[^"]*"/g, '')
         .replace(/(<strong[^>]*>)(<\/strong>)/, '$1Mode switch user actif$2')
         .replace(/(<span id="es-id-switch-user-actors"[^>]*>)(<\/span>)/, '$1administrator agit pour Démo Esup$2')
-        .replace('<span></span>', '<span>Revenir à mon compte</span>');
+        .replace('<span></span>', '<span>Sortir du SU</span>');
     const bootstrap = readFileSync('node_modules/bootstrap/dist/css/bootstrap.min.css', 'utf8');
     const layout = readFileSync(new URL('static/css/layout.css', resources), 'utf8');
     const directory = mkdtempSync(join(tmpdir(), 'es-switch-user-'));
@@ -276,7 +276,7 @@ test('switch user keeps Bootstrap danger colors and an explicit exit in both con
                 ], {encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore']});
                 const result = JSON.parse(output.match(/<pre id="result">(.*?)<\/pre>/s)[1]);
                 assert.deepEqual(result, {background: 'rgb(248, 215, 218)', color: 'rgb(88, 21, 28)',
-                    exit: 'Revenir à mon compte', visible: true, overflow: false}, theme + ' at ' + width);
+                    exit: 'Sortir du SU', visible: true, overflow: false}, theme + ' at ' + width);
             }
         }
     } finally {
