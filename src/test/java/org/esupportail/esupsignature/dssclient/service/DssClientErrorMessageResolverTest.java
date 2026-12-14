@@ -17,6 +17,7 @@ class DssClientErrorMessageResolverTest {
     void serverAlertsProvideTranslatedTitleAndOriginalDetail() {
         ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
         messageSource.setBasename("i18n/messages");
+        messageSource.setDefaultEncoding("UTF-8");
         messageSource.setFallbackToSystemLocale(false);
         DssClientErrorMessageResolver resolver = new DssClientErrorMessageResolver(messageSource);
         Locale previousLocale = LocaleContextHolder.getLocale();

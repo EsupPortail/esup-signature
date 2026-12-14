@@ -44,6 +44,7 @@ class SignRequestDraftDatasTest {
         request.getRecipientHasSigned().put(recipient, action);
         ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
         messageSource.setBasename("i18n/messages");
+        messageSource.setDefaultEncoding("UTF-8");
         ReflectionTestUtils.setField(service, "messageSource", messageSource);
         doAnswer(invocation -> {
             SignRequestStatus status = invocation.getArgument(1);
@@ -81,6 +82,7 @@ class SignRequestDraftDatasTest {
     void setUp() throws Exception {
         ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
         messageSource.setBasename("i18n/messages");
+        messageSource.setDefaultEncoding("UTF-8");
         ReflectionTestUtils.setField(service, "messageSource", messageSource);
         request.setId(42L);
         request.setStatus(SignRequestStatus.pending);

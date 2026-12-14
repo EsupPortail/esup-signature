@@ -66,6 +66,7 @@ class HomeSearchEscapingTest {
         springTemplateEngine.setTemplateResolver(classLoaderTemplateResolver);
         ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
         messageSource.setBasename("i18n/messages");
+        messageSource.setDefaultEncoding("UTF-8");
         springTemplateEngine.setTemplateEngineMessageSource(messageSource);
         Context context = new Context(Locale.FRENCH);
         context.setVariable("results", List.of(result));

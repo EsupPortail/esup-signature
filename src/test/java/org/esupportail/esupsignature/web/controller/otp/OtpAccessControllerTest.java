@@ -245,6 +245,7 @@ class OtpAccessControllerTest {
         when(service.isOidcAllowed("link", ExternalAuth.franceconnect)).thenReturn(true);
         ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
         messages.setBasename("i18n/messages");
+        messages.setDefaultEncoding("UTF-8");
         OtpAccessController controller = new OtpAccessController(new GlobalProperties(), service, signBooks,
                 mock(UserService.class), List.of(franceConnect), clients, messages);
 

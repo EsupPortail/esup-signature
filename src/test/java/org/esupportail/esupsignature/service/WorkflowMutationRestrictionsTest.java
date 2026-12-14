@@ -52,6 +52,7 @@ class WorkflowMutationRestrictionsTest {
         doReturn(true).when(signBookService).checkUserSignRights(signRequest, "creator", "creator");
         ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
         messageSource.setBasename("i18n/messages");
+        messageSource.setDefaultEncoding("UTF-8");
         ReflectionTestUtils.setField(signBookService, "messageSource", messageSource);
         ReflectionTestUtils.setField(signBookService, "userService", userService);
         ReflectionTestUtils.setField(signBookService, "signRequestService", signRequestService);
@@ -93,6 +94,7 @@ class WorkflowMutationRestrictionsTest {
         ReflectionTestUtils.setField(requestService, "userService", userService);
         ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
         messageSource.setBasename("i18n/messages");
+        messageSource.setDefaultEncoding("UTF-8");
         ReflectionTestUtils.setField(requestService, "messageSource", messageSource);
         assertThatThrownBy(() -> requestService.deleteDefinitive(42L, "creator"))
                 .isInstanceOf(AccessDeniedException.class);
