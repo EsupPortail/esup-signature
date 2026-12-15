@@ -24,13 +24,13 @@ import static org.mockito.Mockito.*;
 
 class LiveWorkflowStepSignLevelsTest {
     private final LiveWorkflowStep step = new LiveWorkflowStep();
+    private final LiveWorkflow workflow = new LiveWorkflow();
     private final RecipientService recipientService = mock(RecipientService.class);
     private final LiveWorkflowStepService service = mock(LiveWorkflowStepService.class, CALLS_REAL_METHODS);
 
     LiveWorkflowStepSignLevelsTest() throws EsupSignatureException {
         step.setSignType(SignType.signature);
         step.setAutoSign(true);
-        LiveWorkflow workflow = new LiveWorkflow();
         workflow.setLiveWorkflowSteps(List.of(step));
         workflow.setCurrentStep(step);
         SignBook book = new SignBook();
@@ -53,6 +53,24 @@ class LiveWorkflowStepSignLevelsTest {
         service.replaceRecipientsToWorkflowStep(7L, 1, List.of(), "creator", minimum, maximum);
         assertThat(step.getMinSignLevel()).isEqualTo(minimum);
         assertThat(step.getMaxSignLevel()).isEqualTo(maximum);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true,false", "false,true"})
+    void changesWhetherAllRecipientsMustSign(boolean previous, boolean selected) throws Exception {
+        workflow.setLiveWorkflowSteps(List.of(step, new LiveWorkflowStep()));
+        step.setAllSignToComplete(previous);
+        service.replaceRecipientsToWorkflowStep(7L, 1, List.of(), "creator", null, null, selected);
+        assertThat(step.getAllSignToComplete()).isEqualTo(selected);
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {true, false})
+    void preservesCompletionRuleWhenOmitted(boolean previous) throws Exception {
+        workflow.setLiveWorkflowSteps(List.of(step, new LiveWorkflowStep()));
+        step.setAllSignToComplete(previous);
+        service.replaceRecipientsToWorkflowStep(7L, 1, List.of(), "creator");
+        assertThat(step.getAllSignToComplete()).isEqualTo(previous);
     }
 
     @Test

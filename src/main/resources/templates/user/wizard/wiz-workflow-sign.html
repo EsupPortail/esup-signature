@@ -104,7 +104,7 @@
     <button id="es-id-wiz-start-button" hx:post="'/user/wizard/wiz-new-step'" hx-trigger="es-wizard-next" hx-target="closest .es-wiz-transition" hx-swap="innerHTML scroll:top scrollTarget:'find .modal-body'" data-es-wizard-action="next-step" type="button" class="btn btn-success float-end m-1">
         <div class="send-form-spinner es-spinner es-spinner-sm d-none" aria-hidden="true">
         </div>
-        <span th:text="#{common.navigation.next}"></span>
+        <span th:text="#{common.navigation.next}"></span> <i class="fi fi-rr-angle-small-right"></i>
     </button>
     <p th:replace="~{fragments/widgets/file-preview :: processingStatus(${processingStatusId})}"></p>
 </div>

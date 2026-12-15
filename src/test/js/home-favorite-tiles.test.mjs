@@ -54,6 +54,17 @@ test('favorite tiles keep their star in the corner and follow favorite state', {
                 if (root.querySelectorAll('button, a').length !== 1 || indicator.getAttribute('aria-hidden') !== 'true') errors.push('single control');
                 const bounds = link.getBoundingClientRect();
                 const star = indicator.getBoundingClientRect();
+                const heading = root.querySelector('h6');
+                const tileIcon = heading.querySelector('i:first-child');
+                for (const width of [160, 210]) {
+                    link.style.setProperty('width', width + 'px', 'important');
+                    for (const label of ['sign_cachet', 'Circuit de David Lemaignent']) {
+                        heading.querySelector('span').textContent = label;
+                        const headingBounds = heading.getBoundingClientRect();
+                        const iconBounds = tileIcon.getBoundingClientRect();
+                        if (headingBounds.bottom < iconBounds.bottom) errors.push('clipped tile icon at ' + width + ': ' + label);
+                    }
+                }
                 if (Math.abs(star.right - bounds.right) > 2 || Math.abs(star.top - bounds.top) > 2) errors.push('corner');
                 if (getComputedStyle(indicator).padding !== '0px' || getComputedStyle(icon).fontSize !== '20px') errors.push('indicator size');
                 icon.click();

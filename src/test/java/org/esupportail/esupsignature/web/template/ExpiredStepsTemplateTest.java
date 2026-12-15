@@ -92,7 +92,21 @@ class ExpiredStepsTemplateTest {
                 .doesNotContain("es-step-replay-internal-");
     }
 
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {true, false})
+    void editingStepDisplaysItsCompletionRule(boolean allSignToComplete) {
+        String html = render("stepscard", SignRequestStatus.pending, 1, SignRequestStatus.pending, true, allSignToComplete);
+        assertThat(html).contains("id=\"es-id-all-sign-to-complete-div-1\"", "for=\"es-id-update-all-sign-to-complete-1\"", "fastSign.allMustSign");
+        Matcher checkbox = Pattern.compile("<input[^>]*name=\"allSignToComplete\"[^>]*id=\"es-id-update-all-sign-to-complete-1\"[^>]*>").matcher(html);
+        assertThat(checkbox.find()).isTrue();
+        assertThat(checkbox.group().contains("checked=\"checked\"")).isEqualTo(allSignToComplete);
+    }
+
     String render(String template, SignRequestStatus requestStatus, int currentStep, SignRequestStatus bookStatus, boolean editable) {
+        return render(template, requestStatus, currentStep, bookStatus, editable, false);
+    }
+
+    String render(String template, SignRequestStatus requestStatus, int currentStep, SignRequestStatus bookStatus, boolean editable, boolean allSignToComplete) {
         ShowSignRequestDto show = mock(ShowSignRequestDto.class);
         SignBookLightDto book = new SignBookLightDto();
         book.setId(7L);
@@ -110,6 +124,7 @@ class ExpiredStepsTemplateTest {
         when(show.isCanReplayNotif()).thenReturn(editable);
         when(show.getWorkflow()).thenReturn(mock(ShowSignRequestDto.WorkflowMetaDto.class));
         ShowSignRequestDto.StepDto firstStep = step(1L);
+        firstStep.setAllSignToComplete(allSignToComplete);
         if (editable) {
             firstStep.getRecipients().getFirst().setSigned(true);
             firstStep.getRecipients().getFirst().getUser().setUserType(UserType.external);

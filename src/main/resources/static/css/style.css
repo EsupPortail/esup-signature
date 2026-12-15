@@ -1686,6 +1686,7 @@ progress:before {
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 5;
     height: auto !important;
+    min-height: 44px;
     margin: 0;
     font-size: inherit !important;
     line-height: inherit;

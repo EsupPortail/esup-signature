@@ -616,6 +616,7 @@ public class SignBookController {
                                    @RequestParam Integer stepNumber,
                                    @RequestParam(required = false) SignLevel minSignLevel,
                                    @RequestParam(required = false) SignLevel maxSignLevel,
+                                   @RequestParam(defaultValue = "false") boolean allSignToComplete,
                                    HttpServletRequest httpServletRequest,
                                    RedirectAttributes redirectAttributes) {
         List<RecipientWsDto> recipientWsDtos = new ArrayList<>();
@@ -637,7 +638,7 @@ public class SignBookController {
             recipientWsDtos.add(recipientWsDto);
         }
         try {
-            liveWorkflowStepService.replaceRecipientsToWorkflowStep(id, stepNumber, recipientWsDtos, authUserEppn, minSignLevel, maxSignLevel);
+            liveWorkflowStepService.replaceRecipientsToWorkflowStep(id, stepNumber, recipientWsDtos, authUserEppn, minSignLevel, maxSignLevel, allSignToComplete);
         } catch (EsupSignatureException | EsupSignatureRuntimeException e) {
             redirectAttributes.addFlashAttribute("message", new UiMessageDto("error", e.getMessage()));
         }
