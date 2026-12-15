@@ -66,6 +66,104 @@ class SignRequestReplayNotifTest {
         doReturn(request).when(service).getById(1L);
     }
 
+    private void prepareAutoReplay() {
+        Workflow workflow = new Workflow();
+        workflow.setNbDaysBeforeAutoReplay(2);
+        book.getLiveWorkflow().setWorkflow(workflow);
+        book.setUpdateDate(Date.from(Instant.now().minus(3, ChronoUnit.DAYS)));
+        book.getSignRequests().add(request);
+        SignBookRepository signBookRepository = mock(SignBookRepository.class);
+        when(signBookRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(book));
+        ReflectionTestUtils.setField(service, "signBookRepository", signBookRepository);
+    }
+
+    @Test
+    void autoReplaySendsOncePerBookAndDoesNotRepeatAfterNotification() throws Exception {
+        prepareAutoReplay();
+        SignRequest secondRequest = new SignRequest();
+        secondRequest.setStatus(SignRequestStatus.pending);
+        book.getSignRequests().add(secondRequest);
+        doAnswer(invocation -> {
+            book.setLastNotifDate(new Date());
+            return null;
+        }).when(mailService).sendSignRequestReplayAlert(anyList(), eq(request));
+        service.autoReplaySignBook(1L);
+        service.autoReplaySignBook(1L);
+        verify(mailService, times(1)).sendSignRequestReplayAlert(anyList(), eq(request));
+    }
+
+    @Test
+    void autoReplayWaitsAfterRecentModificationOrNotification() throws Exception {
+        prepareAutoReplay();
+        Date oldDate = book.getUpdateDate();
+        book.setLastNotifDate(new Date());
+        service.autoReplaySignBook(1L);
+        book.setLastNotifDate(oldDate);
+        book.setUpdateDate(new Date());
+        service.autoReplaySignBook(1L);
+        verifyNoInteractions(mailService);
+    }
+
+    @Test
+    void autoReplayExcludesExpiredAndFinishedBooks() throws Exception {
+        prepareAutoReplay();
+        book.setExpireDate(new Date());
+        service.autoReplaySignBook(1L);
+        book.setExpireDate(null);
+        book.setStatus(SignRequestStatus.completed);
+        service.autoReplaySignBook(1L);
+        book.setStatus(SignRequestStatus.expired);
+        service.autoReplaySignBook(1L);
+        verifyNoInteractions(mailService);
+    }
+
+    @Test
+    void autoReplayRequiresWorkflowAndPositiveDelay() throws Exception {
+        prepareAutoReplay();
+        Workflow workflow = book.getLiveWorkflow().getWorkflow();
+        for (Integer days : java.util.Arrays.asList(null, 0, -1)) {
+            workflow.setNbDaysBeforeAutoReplay(days);
+            service.autoReplaySignBook(1L);
+        }
+        book.getLiveWorkflow().setWorkflow(null);
+        service.autoReplaySignBook(1L);
+        book.setLiveWorkflow(null);
+        service.autoReplaySignBook(1L);
+        verifyNoInteractions(mailService);
+    }
+
+    @Test
+    void autoReplayUsesNotificationDateWhenModificationDateIsMissing() throws Exception {
+        prepareAutoReplay();
+        book.setUpdateDate(null);
+        book.setLastNotifDate(Date.from(Instant.now().minus(3, ChronoUnit.DAYS)));
+        book.setExpireDate(Date.from(Instant.now().plus(1, ChronoUnit.DAYS)));
+        service.autoReplaySignBook(1L);
+        verify(mailService).sendSignRequestReplayAlert(anyList(), eq(request));
+    }
+
+    @Test
+    void autoReplaySkipsFinishedAndDeletedRequests() throws Exception {
+        prepareAutoReplay();
+        request.setStatus(SignRequestStatus.completed);
+        service.autoReplaySignBook(1L);
+        request.setStatus(SignRequestStatus.pending);
+        request.setDeleted(true);
+        service.autoReplaySignBook(1L);
+        verifyNoInteractions(mailService);
+    }
+
+    @Test
+    void autoReplayHandlesMissingDatesAndExcludesDeletedBooks() throws Exception {
+        prepareAutoReplay();
+        book.setUpdateDate(null);
+        service.autoReplaySignBook(1L);
+        book.setLastNotifDate(Date.from(Instant.now().minus(3, ChronoUnit.DAYS)));
+        book.setDeleted(true);
+        service.autoReplaySignBook(1L);
+        verifyNoInteractions(mailService);
+    }
+
     @Test
     void soleParticipantCannotReplayRegardlessOfDelay() throws Exception {
         step.getRecipients().getFirst().setUser(creator);

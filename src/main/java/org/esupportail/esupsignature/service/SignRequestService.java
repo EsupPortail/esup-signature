@@ -2541,6 +2541,35 @@ public class SignRequestService {
 		return new ArrayList<>(signRequest.getAttachments());
 	}
 
+    @Transactional
+    public void autoReplaySignBook(Long id) throws EsupSignatureMailException {
+        SignBook signBook = signBookRepository.findByIdForUpdate(id).orElse(null);
+        Date now = new Date();
+        if (signBook != null && SignRequestStatus.pending.equals(signBook.getStatus())
+                && !Boolean.TRUE.equals(signBook.getDeleted())
+                && (signBook.getExpireDate() == null || signBook.getExpireDate().after(now))
+                && signBook.getLiveWorkflow() != null && signBook.getLiveWorkflow().getWorkflow() != null
+                && signBook.getLiveWorkflow().getWorkflow().getNbDaysBeforeAutoReplay() != null
+                && signBook.getLiveWorkflow().getWorkflow().getNbDaysBeforeAutoReplay() > 0) {
+            Date referenceDate = signBook.getUpdateDate();
+            if (signBook.getLastNotifDate() != null
+                    && (referenceDate == null || signBook.getLastNotifDate().after(referenceDate))) {
+                referenceDate = signBook.getLastNotifDate();
+            }
+            int days = signBook.getLiveWorkflow().getWorkflow().getNbDaysBeforeAutoReplay();
+            if (referenceDate != null
+                    && !referenceDate.toInstant().plus(days, ChronoUnit.DAYS).isAfter(now.toInstant())) {
+                for (SignRequest signRequest : signBook.getSignRequests()) {
+                    if (SignRequestStatus.pending.equals(signRequest.getStatus())
+                            && !Boolean.TRUE.equals(signRequest.getDeleted())) {
+                        sendReplayNotifications(signRequest, getNotifiableRecipients(signBook));
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
 	/**
 	 * Relance une notification pour une demande de signature si les conditions sont remplies.
 	 *

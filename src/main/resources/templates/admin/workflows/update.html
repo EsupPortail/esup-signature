@@ -302,6 +302,12 @@
                                                            th:field="*{nbDaysBeforeExpire}" aria-describedby="es-id-workflow-nb-days-before-expire-help"/>
                                                     <div id="es-id-workflow-nb-days-before-expire-help" class="form-text" th:text="#{adminWorkflow.nbDaysBeforeExpire.help}"></div>
                                                 </div>
+                                                <div class="mb-3">
+                                                    <label for="es-id-workflow-nb-days-before-auto-replay" class="form-label" th:text="#{adminWorkflow.nbDaysBeforeAutoReplay}"></label>
+                                                    <input id="es-id-workflow-nb-days-before-auto-replay" type="number" min="-1" step="1" class="form-control"
+                                                           th:field="*{nbDaysBeforeAutoReplay}" aria-describedby="es-id-workflow-nb-days-before-auto-replay-help"/>
+                                                    <div id="es-id-workflow-nb-days-before-auto-replay-help" class="form-text" th:text="#{adminWorkflow.nbDaysBeforeAutoReplay.help}"></div>
+                                                </div>
                                                 <h5 class="fs-6 fw-semibold text-body text-uppercase border-bottom pb-2 mb-3  mt-4" th:text="#{adminWorkflow.externalRights}"></h5>
                                                 <div class="form-check mb-2">
                                                     <input id="es-id-external-can-reader-annotations" type="checkbox" class="form-check-input" th:field="*{externalCanReaderAnnotations}"/>

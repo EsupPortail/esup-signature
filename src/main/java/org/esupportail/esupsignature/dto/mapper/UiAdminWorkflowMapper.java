@@ -113,6 +113,7 @@ public class UiAdminWorkflowMapper {
         dto.setDisableEmailAlerts(workflow.getDisableEmailAlerts());
         dto.setForbidDownloadsBeforeEnd(workflow.getForbidDownloadsBeforeEnd());
         dto.setNbDaysBeforeExpire(workflow.getNbDaysBeforeExpire());
+        dto.setNbDaysBeforeAutoReplay(workflow.getNbDaysBeforeAutoReplay());
         dto.setAuthorizeClone(workflow.getAuthorizeClone());
         dto.setExternalCanReaderAnnotations(workflow.getExternalCanReaderAnnotations());
         dto.setExternalCanEdit(workflow.getExternalCanEdit());

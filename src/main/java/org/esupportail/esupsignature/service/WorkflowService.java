@@ -700,6 +700,7 @@ public class WorkflowService {
         workflowToUpdate.setAuthorizeReplayByCreator(workflow.getAuthorizeReplayByCreator());
         workflowToUpdate.setForbidDownloadsBeforeEnd(workflow.getForbidDownloadsBeforeEnd());
         workflowToUpdate.setNbDaysBeforeExpire(workflow.getNbDaysBeforeExpire());
+        workflowToUpdate.setNbDaysBeforeAutoReplay(workflow.getNbDaysBeforeAutoReplay());
         workflowToUpdate.setScanPdfMetadatas(workflow.getScanPdfMetadatas());
         workflowToUpdate.setSendAlertToAllRecipients(workflow.getSendAlertToAllRecipients());
         workflowToUpdate.setExternalCanReaderAnnotations(workflow.getExternalCanReaderAnnotations());

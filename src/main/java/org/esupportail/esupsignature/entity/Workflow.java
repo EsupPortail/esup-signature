@@ -72,6 +72,8 @@ public class Workflow {
 
     private Integer nbDaysBeforeExpire;
 
+    private Integer nbDaysBeforeAutoReplay;
+
     @ElementCollection(targetClass = String.class, fetch = FetchType.EAGER)
     private Set<String> managers = new HashSet<>();
 
@@ -566,5 +568,13 @@ public class Workflow {
 
     public void setNbDaysBeforeExpire(Integer nbDaysBeforeExpire) {
         this.nbDaysBeforeExpire = nbDaysBeforeExpire;
+    }
+
+    public Integer getNbDaysBeforeAutoReplay() {
+        return nbDaysBeforeAutoReplay;
+    }
+
+    public void setNbDaysBeforeAutoReplay(Integer nbDaysBeforeAutoReplay) {
+        this.nbDaysBeforeAutoReplay = nbDaysBeforeAutoReplay;
     }
 }

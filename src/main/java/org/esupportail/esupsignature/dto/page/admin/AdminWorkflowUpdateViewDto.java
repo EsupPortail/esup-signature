@@ -89,6 +89,7 @@ public class AdminWorkflowUpdateViewDto {
         private Boolean disableEmailAlerts;
         private Boolean forbidDownloadsBeforeEnd;
         private Integer nbDaysBeforeExpire;
+        private Integer nbDaysBeforeAutoReplay;
         private Boolean authorizeClone;
         private Boolean externalCanReaderAnnotations;
         private Boolean externalCanEdit;
@@ -235,6 +236,8 @@ public class AdminWorkflowUpdateViewDto {
         public void setForbidDownloadsBeforeEnd(Boolean forbidDownloadsBeforeEnd) { this.forbidDownloadsBeforeEnd = forbidDownloadsBeforeEnd; }
         public Integer getNbDaysBeforeExpire() { return nbDaysBeforeExpire; }
         public void setNbDaysBeforeExpire(Integer nbDaysBeforeExpire) { this.nbDaysBeforeExpire = nbDaysBeforeExpire; }
+        public Integer getNbDaysBeforeAutoReplay() { return nbDaysBeforeAutoReplay; }
+        public void setNbDaysBeforeAutoReplay(Integer nbDaysBeforeAutoReplay) { this.nbDaysBeforeAutoReplay = nbDaysBeforeAutoReplay; }
         public Boolean getAuthorizeClone() { return authorizeClone; }
         public void setAuthorizeClone(Boolean authorizeClone) { this.authorizeClone = authorizeClone; }
         public Boolean getExternalCanReaderAnnotations() { return externalCanReaderAnnotations; }
