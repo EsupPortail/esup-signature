@@ -161,12 +161,28 @@ class DssClientDocumentsBrowserIT {
             assertThat(page.locator("#es-dss-client-status").getAttribute("hx-target")).isEqualTo("this");
             assertThat(page.locator("#es-dss-client-status").getAttribute("hx-get")).contains("statusOnly=true");
             assertThat(page.locator("#es-dss-client-document-list").getAttribute("hx-preserve")).isNotNull();
+            assertThat(page.locator("#es-dss-client-document-list").getAttribute("tabindex")).isEqualTo("0");
+            if ("preparing".equals(phase)) {
+                com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-status .es-spinner")).isVisible();
+                assertThat(page.locator("#es-dss-client-status .es-spinner").getAttribute("aria-hidden")).isEqualTo("true");
+            } else {
+                assertThat(page.locator("#es-dss-client-status .es-spinner").count()).isZero();
+            }
             assertThat(page.locator("#es-dss-client-steps li").count()).isEqualTo(3);
             assertThat(page.locator("#es-dss-client-steps li[aria-current=true] .badge").innerText()).isEqualTo(Integer.toString(activeStep));
             assertThat(page.locator("#es-dss-client-main #es-dss-client-countdown").count()).isEqualTo(1);
             assertThat(page.locator("#es-dss-client-workflow #es-dss-client-countdown").count()).isZero();
             assertThat(page.locator("#es-dss-client-workflow").getAttribute("hx-preserve")).isNotNull();
-            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-spinner")).isVisible();
+            if ("finalizing".equals(phase)) {
+                com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-spinner")).isVisible();
+                assertThat(page.locator("#es-dss-client-spinner").boundingBox().width).isGreaterThanOrEqualTo(48);
+            } else {
+                com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-spinner")).not().isVisible();
+                page.locator("#es-dss-client-status").evaluate("element => element.dataset.phase = 'finalizing'");
+                com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-spinner")).isVisible();
+                page.locator("#es-dss-client-status").evaluate("(element, phase) => element.dataset.phase = phase", phase);
+            }
+            assertThat(page.content()).doesNotContain("Gardez la fenêtre Esup-DSS-Client ouverte");
             for (int width : List.of(1280, 1920)) {
                 page.setViewportSize(width, 1000);
                 com.microsoft.playwright.options.BoundingBox documents = page.locator("#es-dss-client-main").boundingBox();
@@ -191,6 +207,17 @@ class DssClientDocumentsBrowserIT {
             if ("certificate_selection".equals(phase)) {
                 page.screenshot(new Page.ScreenshotOptions().setPath(java.nio.file.Path.of("target/playwright-artifacts/dss-client-comparison-mobile.png")));
             }
+            page.locator("#es-dss-client-document-list > ol").evaluate("""
+                    list => {
+                        for (let index = 0; index < 20; index++) {
+                            list.append(list.firstElementChild.cloneNode(true));
+                        }
+                    }
+                    """);
+            assertThat(page.locator("#es-dss-client-document-list").evaluate("element => element.scrollHeight > element.clientHeight")).isEqualTo(true);
+            page.locator("#es-dss-client-document-list").focus();
+            page.keyboard().press("End");
+            page.waitForFunction("() => document.getElementById('es-dss-client-document-list').scrollTop > 0");
         }
     }
 

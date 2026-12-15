@@ -64,21 +64,23 @@
     </div>
 
     <div id="es-id-nexu-process-modal" class="modal fade es-modal-specialized" role="dialog" aria-labelledby="es-id-nexu-process-modal-label" aria-hidden="true">
-        <div class="modal-dialog modal-xl modal-dialog-scrollable modal-dialog-centered" role="document">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable modal-dialog-centered modal-fullscreen-lg-down es-dss-client-dialog" role="document">
             <div class="modal-content">
                 <div class="modal-header">
                     <h2 id="es-id-nexu-process-modal-label" class="modal-title"><i class="fi fi-rr-file-signature"></i> <span th:text="#{requestModal.dss.title}"></span></h2>
                     <button type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal" th:aria-label="#{common.action.close}"></button>
                 </div>
-                <div class="modal-body">
-                    <div id="es-id-nexu-process-modal-loading" class="d-flex flex-column align-items-center justify-content-center gap-2 py-5">
-                        <div class="es-spinner" role="status">
-                            <span class="visually-hidden" th:text="#{requestModal.loading}"></span>
+                <div class="modal-body d-flex flex-column overflow-hidden">
+                    <div id="es-id-nexu-process-modal-stage" class="es-section d-flex flex-column flex-grow-1 overflow-auto p-4">
+                        <div id="es-id-nexu-process-modal-loading" class="d-flex flex-column flex-grow-1 align-items-center justify-content-center gap-2 py-5">
+                            <div class="es-spinner" role="status">
+                                <span class="visually-hidden" th:text="#{requestModal.loading}"></span>
+                            </div>
+                            <p class="text-muted mb-0" th:text="#{requestModal.dss.loading}"></p>
                         </div>
-                        <p class="text-muted mb-0" th:text="#{requestModal.dss.loading}"></p>
+                        <div id="es-id-nexu-process-modal-error" class="d-none"></div>
+                        <div id="es-id-nexu-process-modal-content" hx:get="'/nexu-sign/start-fragment'" hx-trigger="es-nexu-open" hx-target="this" hx-swap="innerHTML" hx-sync="this:queue"></div>
                     </div>
-                    <div id="es-id-nexu-process-modal-error" class="alert alert-danger d-none" role="alert"></div>
-                    <div id="es-id-nexu-process-modal-content" hx:get="'/nexu-sign/start-fragment'" hx-trigger="es-nexu-open" hx-target="this" hx-swap="innerHTML" hx-sync="this:queue"></div>
                 </div>
             </div>
         </div>

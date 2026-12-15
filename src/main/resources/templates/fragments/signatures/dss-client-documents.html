@@ -5,13 +5,16 @@
     <div id="es-dss-client-documents-pending" th:if="${preparedDocuments == null}"
          th:attr="hx-get=@{/nexu-sign/dss-client-documents(deviceId=${deviceId},ids=${ids},preparationId=${preparationId})}"
          hx-trigger="every 500ms" hx-target="#es-dss-client-documents" hx-swap="outerHTML"></div>
-    <p th:if="${preparedDocuments == null}" role="status" th:text="#{dssclient.workflow.preparing}"></p>
+    <div id="es-dss-client-preparing" th:if="${preparedDocuments == null}" class="d-flex align-items-center gap-3" role="status">
+        <span class="es-spinner" aria-hidden="true"></span>
+        <p class="mb-0" th:text="#{dssclient.workflow.preparing}"></p>
+    </div>
     <div id="es-dss-client-comparison" class="d-flex flex-column flex-lg-row gap-4 align-items-stretch">
         <section id="es-dss-client-main" th:if="${preparedDocuments != null}"
                  class="es-dss-client-panel d-flex flex-column border rounded-4 p-4 bg-body-tertiary"
                  aria-labelledby="es-dss-client-documents-title">
             <div th:fragment="status" id="es-dss-client-status" class="mb-4" th:if="${workflow != null && !workflow.isEmpty()}"
-                    th:attr="hx-get=@{/nexu-sign/dss-client-documents(deviceId=${deviceId},ids=${ids},preparationId=${preparationId},statusOnly=true)}"
+                    th:attr="data-phase=${workflow.phase},hx-get=@{/nexu-sign/dss-client-documents(deviceId=${deviceId},ids=${ids},preparationId=${preparationId},statusOnly=true)}"
                     hx-trigger="every 1s" hx-target="this" hx-swap="outerHTML">
                 <div id="es-dss-client-status-summary" class="pb-3 mb-4 border-bottom">
                 <ol id="es-dss-client-steps" class="list-unstyled d-flex justify-content-between gap-2 mb-3">
@@ -32,14 +35,15 @@
                    th:text="#{dssclient.workflow.progress(${completedSignatureCount},${preparedDocuments.signatureCount})}"></p>
                 </div>
                 <header class="d-flex align-items-center gap-3">
-                    <span class="es-nexu-process__icon es-nexu-process__icon--primary mb-0 flex-shrink-0" aria-hidden="true"><i class="fi fi-rr-process"></i></span>
+                    <span th:if="${workflow.phase == 'preparing'}" class="es-spinner" aria-hidden="true"></span>
+                    <span th:unless="${workflow.phase == 'preparing'}" class="es-nexu-process__icon es-nexu-process__icon--primary mb-0 flex-shrink-0" aria-hidden="true"><i class="fi fi-rr-process"></i></span>
                     <div id="es-dss-client-step-heading">
                         <h4 id="es-dss-client-documents-title" class="h6 mb-2" th:text="#{${'dssclient.workflow.instruction.' + workflow.phase}}"></h4>
                         <p class="small text-body-secondary mb-0" th:text="#{dssclient.documents.counts(${preparedDocuments.signatureCount},${preparedDocuments.fileCount})}"></p>
                     </div>
                 </header>
             </div>
-            <section id="es-dss-client-document-list" hx-preserve class="d-flex flex-column flex-grow-1" aria-labelledby="es-dss-client-documents-title">
+            <section id="es-dss-client-document-list" hx-preserve class="d-flex flex-column flex-grow-1 overflow-y-auto" tabindex="0" aria-labelledby="es-dss-client-documents-title">
                 <header class="d-flex align-items-center gap-3 mb-4" th:if="${workflow == null || workflow.isEmpty()}">
                     <span class="es-nexu-process__icon es-nexu-process__icon--primary mb-0 flex-shrink-0" aria-hidden="true"><i class="fi fi-rr-document"></i></span>
                     <div id="es-dss-client-documents-heading">
@@ -75,8 +79,7 @@
             <h4 id="es-dss-client-workflow-title" class="es-nexu-process__title" th:text="#{dssclient.workflow.companion.title}"></h4>
             <p class="es-nexu-process__description" th:text="#{dssclient.workflow.companion.explanation}"></p>
             <p class="es-nexu-process__description" th:text="#{dssclient.workflow.companion.instructions}"></p>
-            <div id="es-dss-client-spinner" class="es-spinner my-4" aria-hidden="true"></div>
-            <p class="small text-body-secondary mb-0" th:text="#{dssclient.workflow.companion.keepOpen}"></p>
+            <div id="es-dss-client-spinner" class="es-spinner es-spinner-lg my-4" aria-hidden="true"></div>
         </section>
     </div>
 </div>

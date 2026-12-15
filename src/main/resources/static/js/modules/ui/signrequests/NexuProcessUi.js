@@ -94,8 +94,10 @@ export class NexuProcessUi {
         const {addExtra, ids, urlProfil, massSignReportId, rootUrl, dssClientMode, legacyNexuEnabled} = this.getConfig();
         this.rootElement.classList.toggle('mw-100', dssClientMode);
         const dialog = this.rootElement.closest('.modal-dialog');
-        dialog?.classList.toggle('modal-fullscreen-lg-down', dssClientMode);
-        dialog?.classList.toggle('es-dss-client-dialog', dssClientMode);
+        if (dialog && this.rootElement.closest('.modal')?.id !== 'es-id-nexu-process-modal') {
+            dialog.classList.toggle('modal-fullscreen-lg-down', dssClientMode);
+            dialog.classList.toggle('es-dss-client-dialog', dssClientMode);
+        }
         if (dssClientMode) {
             this.root.querySelectorAll('#es-id-current-doc-num').forEach(element => {
                 element.innerHTML = '1';
@@ -247,7 +249,7 @@ export class NexuProcessUi {
         if (this.dssClientSignatureStarted) {
             return;
         }
-        const {ids, massSignReportId, rootUrl, urlProfil} = this.getConfig();
+        const {ids, massSignReportId, rootUrl} = this.getConfig();
         const selectedDevice = this.root.querySelector('.dss-client-device:checked')?.value;
         if (selectedDevice == null || selectedDevice === '') {
             return;
@@ -300,11 +302,7 @@ export class NexuProcessUi {
                 completedDocuments.querySelectorAll('[hx-get]').forEach(element => htmx.trigger(element, 'htmx:abort'));
                 htmx.swap({sourceElement: completedDocuments, target: completedDocuments, text: '', swap: 'delete'});
             }
-            this.setProcessState('success');
-            const returnLink = document.getElementById('es-id-return2');
-            if (returnLink && ids.length > 1) {
-                returnLink.href = '/' + urlProfil + '/signbooks';
-            }
+            this.completeSignature();
         } catch (error) {
             if (attempt.cancelled && !error.responseJSON) {
                 error.responseJSON = {errorCode: 'user.cancel', userMessage: this.rootElement.dataset.cancelMessage};
@@ -330,6 +328,21 @@ export class NexuProcessUi {
         }
         const connectedDevices = (status.devices || []).filter(device => device.connected === true);
         return connectedDevices.length === 1;
+    }
+
+    completeSignature() {
+        const {ids, massSignReportId, urlProfil} = this.getConfig();
+        const returnLink = this.root.querySelector('#es-id-return2');
+        if (returnLink && (massSignReportId != null || ids.length > 1)) {
+            returnLink.href = '/' + urlProfil + '/signbooks';
+        }
+        this.setProcessState('success');
+        if (returnLink) {
+            const returnUrl = returnLink.href;
+            this.rootElement.closest('.modal')?.addEventListener('hidden.bs.modal', () => {
+                window.location.href = returnUrl;
+            }, {once: true});
+        }
     }
 
     handleReloadRequest() {

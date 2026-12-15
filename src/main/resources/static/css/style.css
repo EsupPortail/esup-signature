@@ -2230,9 +2230,28 @@ button.close {
     min-width: 0;
 }
 
+#es-dss-client-document-list {
+    max-height: min(26rem, 50vh);
+}
+
 @media (min-width: 992px) {
     .modal-dialog.es-dss-client-dialog {
         max-width: min(96vw, 112rem);
+    }
+}
+
+#es-id-nexu-process-modal .modal-content {
+    height: min(56rem, calc(100dvh - 2 * var(--bs-modal-margin)));
+}
+
+#es-id-nexu-process-modal .modal-body,
+#es-id-nexu-process-modal-stage {
+    min-height: 0;
+}
+
+@media (max-width: 991.98px) {
+    #es-id-nexu-process-modal .modal-content {
+        height: 100dvh;
     }
 }
 
@@ -4372,3 +4391,25 @@ body.es-signrequest-page #es-id-nav-tools #es-id-sign-action-buttons > #es-id-si
 .es-placement-resizable-nw { cursor: nw-resize; }
 .es-autocomplete-list { z-index: 1100; max-height: 18rem; min-width: 10rem; }
 .es-autocomplete-list [aria-selected="true"] { background-color: var(--bs-primary); color: var(--bs-white); }
+
+#es-dss-client-comparison:not(:has(#es-dss-client-status[data-phase="finalizing"])) #es-dss-client-spinner {
+    display: none;
+}
+
+#es-id-mass-sign-options,
+#es-id-mass-sign-preview-dialog {
+    min-width: 0;
+}
+
+@media (min-width: 992px) {
+    #es-id-signature-panel-body:has(#es-id-mass-sign-preview-dialog) {
+        overflow: hidden;
+    }
+
+    #es-id-mass-sign-options,
+    #es-id-mass-sign-preview-dialog {
+        flex: 1 1 0;
+        min-height: 0;
+        overflow-y: auto;
+    }
+}

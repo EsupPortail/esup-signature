@@ -1,18 +1,14 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
 <th:block th:fragment="content">
-    <div id="es-id-mass-sign-preview-header" class="modal-header">
-        <h2 id="es-id-mass-sign-preview-title" class="modal-title fs-5 d-flex align-items-center gap-2">
+    <div id="es-id-mass-sign-preview-header" class="mb-3">
+        <h2 id="es-id-mass-sign-preview-title" class="fs-5 d-flex align-items-center gap-2">
             <i class="fi fi-rr-signature" aria-hidden="true"></i>
             <span th:text="#{massSign.preview.title}"></span>
         </h2>
     </div>
-    <div id="es-id-mass-sign-preview-body" class="modal-body">
+    <div id="es-id-mass-sign-preview-body" th:attr="data-es-ids=${#strings.listJoin(preview.validIds, ',')}">
         <p class="text-body-secondary mb-4" th:text="#{massSign.preview.help}"></p>
-        <p th:if="${#lists.isEmpty(preview.validIds)}" class="alert alert-warning d-flex align-items-center gap-2">
-            <i class="fi fi-rr-info" aria-hidden="true"></i>
-            <span th:text="#{massSign.preview.none}"></span>
-        </p>
         <section id="es-id-mass-sign-preview-kept" th:unless="${#lists.isEmpty(preview.validIds)}" aria-labelledby="es-id-mass-sign-preview-kept-title" class="mb-4">
             <h3 id="es-id-mass-sign-preview-kept-title" class="fs-6 text-success d-flex align-items-center gap-2 mb-3">
                 <i class="fi fi-rr-check-circle" aria-hidden="true"></i>
@@ -28,14 +24,6 @@
             <p class="small text-body-secondary" th:text="#{massSign.preview.excludedBook}"></p>
             <th:block th:replace="~{:: books(${preview.signBooks.?[!valid]}, false)}"></th:block>
         </section>
-    </div>
-    <div id="es-id-mass-sign-preview-footer" class="modal-footer">
-        <button id="es-id-mass-sign-preview-cancel" type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
-        <button id="es-id-mass-sign-preview-continue" type="button" class="btn btn-success d-flex align-items-center gap-2"
-                th:disabled="${#lists.isEmpty(preview.validIds)}" th:attr="data-es-ids=${#strings.listJoin(preview.validIds, ',')}">
-            <span th:text="#{massSign.preview.continue}"></span>
-            <i class="fi fi-rr-arrow-right" aria-hidden="true"></i>
-        </button>
     </div>
 </th:block>
 <th:block th:fragment="books(signBooks, kept)">

@@ -299,7 +299,7 @@
                         <tfoot th:if="${infiniteScrolling}">
                             <tr>
                                 <td colspan="100">
-                                    <button id="es-id-more-sign-request" hx:get="${manageSignBooks == true ? signbooksPath + '/list-ws' : (adminSignBooks == true ? '/admin/signbooks/list-ws' : '/user/signbooks/list-ws')}" hx-trigger="click, es-next-page" hx-target="#es-id-sign-request-table" hx-swap="append" hx-sync="this:drop" type="button" class="btn es-btn-transparent text-dark" th:text="#{common.action.showMore}"></button>
+                                    <button id="es-id-more-sign-request" hx:get="${manageSignBooks == true ? signbooksPath + '/list-ws' : (adminSignBooks == true ? '/admin/signbooks/list-ws' : '/user/signbooks/list-ws')}" hx-trigger="click, es-next-page" hx-target="#es-id-sign-request-table" hx-swap="append" hx-sync="this:replace" type="button" class="btn es-btn-transparent text-dark" th:text="#{common.action.showMore}"></button>
                                     <span id="es-id-loader" class="es-spinner ms-2" style="display: none;" role="status">
                                         <span class="visually-hidden" th:text="#{common.state.loading}"></span>
                                     </span>
@@ -330,7 +330,6 @@
                     </li>
                     <li th:unless="${adminSignBooks == true}">
                         <a id="es-id-mass-sign-modal-button" type="button"
-                           data-bs-toggle="modal" data-bs-target="#es-id-signature-panel-host"
                            th:title="#{signButtons.massSign}"
                            class="btn es-btn-transparent text-success d-none">
                             <i class="fi fi-rr-signature-lock" ></i>
@@ -411,28 +410,12 @@
     panel=${false}
 )}"></div>
 <form id="es-id-mass-sign-preview-source" hidden hx:post="'/user/signbooks/mass-sign-preview'"
-      hx-trigger="es-mass-preview" hx-target="#es-id-mass-sign-preview-content" hx-swap="innerHTML" hx-sync="this:drop"></form>
-<div id="es-id-mass-sign-preview-modal" class="modal fade" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="es-id-mass-sign-preview-title">
-    <div id="es-id-mass-sign-preview-dialog" class="modal-dialog modal-lg modal-dialog-scrollable">
-        <div id="es-id-mass-sign-preview-content" class="modal-content">
-            <div id="es-id-mass-sign-preview-loading-header" class="modal-header">
-                <h2 id="es-id-mass-sign-preview-title" class="modal-title fs-5" th:text="#{massSign.preview.title}"></h2>
-            </div>
-            <div id="es-id-mass-sign-preview-loading" class="modal-body" role="status" th:text="#{massSign.preview.loading}"></div>
-            <div id="es-id-mass-sign-preview-loading-footer" class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
-            </div>
-        </div>
-    </div>
-</div>
+      hx-trigger="es-mass-preview" hx-target="#es-id-mass-sign-preview-content" hx-swap="innerHTML" hx-sync="this:replace"></form>
+<section id="es-id-mass-sign-preview-dialog" hidden aria-labelledby="es-id-mass-sign-preview-title" class="border rounded p-3">
+    <div id="es-id-mass-sign-preview-content" aria-live="polite"></div>
+</section>
 <template id="es-id-mass-sign-preview-loading-template">
-    <div id="es-id-mass-sign-preview-reload-header" class="modal-header">
-        <h2 id="es-id-mass-sign-preview-title" class="modal-title fs-5" th:text="#{massSign.preview.title}"></h2>
-    </div>
-    <div id="es-id-mass-sign-preview-reload-body" class="modal-body" role="status" th:text="#{massSign.preview.loading}"></div>
-    <div id="es-id-mass-sign-preview-reload-footer" class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
-    </div>
+    <p id="es-id-mass-sign-preview-loading" role="status" th:text="#{massSign.preview.loading}"></p>
 </template>
 <div id="es-id-wait" class="modal fade es-modal-specialized"  role="dialog" data-keyboard="false" data-backdrop="static" tabindex="-1" aria-hidden="true" aria-labelledby="es-id-sign-progress-title">
     <div class="modal-dialog modal-lg modal-dialog-centered" role="document">

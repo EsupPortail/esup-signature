@@ -104,11 +104,17 @@
         </div>
 
         <div class="es-nexu-process__actions">
-            <a th:if="${fullScreen != null && fullScreen}"
-               th:href="'/' + ${urlProfil} + '/signrequests/' + ${ids.get(0)}"
-               class="btn btn-secondary" data-nexu-action-state="active dss-unavailable choose-client legacy-unavailable error" th:text="#{nexuModal.back}"></a>
+            <th:block th:if="${fullScreen != null && fullScreen}">
+                <a th:if="${massSignReportId != null || ids.size() > 1}" th:href="'/' + ${urlProfil} + '/signbooks'"
+                   class="btn btn-secondary" data-nexu-action-state="active dss-unavailable choose-client legacy-unavailable error" th:text="#{nexuModal.returnDashboard}"></a>
+                <a th:unless="${massSignReportId != null || ids.size() > 1}" th:href="'/' + ${urlProfil} + '/signrequests/' + ${ids.get(0)}"
+                   class="btn btn-secondary" data-nexu-action-state="active dss-unavailable choose-client legacy-unavailable error" th:text="#{nexuModal.back}"></a>
+            </th:block>
             <button th:unless="${fullScreen != null && fullScreen}" type="button" class="btn btn-secondary"
-                    data-bs-dismiss="modal" data-nexu-action-state="active dss-unavailable choose-client legacy-unavailable error" th:text="#{nexuModal.back}"></button>
+                    data-bs-dismiss="modal" data-nexu-action-state="active dss-unavailable choose-client legacy-unavailable error">
+                <span th:if="${massSignReportId != null || ids.size() > 1}" th:text="#{nexuModal.returnDashboard}"></span>
+                <span th:unless="${massSignReportId != null || ids.size() > 1}" th:text="#{nexuModal.back}"></span>
+            </button>
 
             <a id="es-id-dss-client-config-action" href="/user/dss-client" target="_blank" class="btn btn-link d-none"
                data-nexu-action-state="dss-unavailable legacy-unavailable" th:text="#{nexuModal.configure}"></a>
@@ -119,7 +125,10 @@
             <button type="button" class="btn btn-primary js-nexu-process-reload d-none"
                     data-nexu-action-state="error" th:text="#{nexuModal.retry}"></button>
             <a id="es-id-return2" th:href="'/' + ${urlProfil} + '/signrequests/' + ${ids.get(0)}" class="btn btn-success d-none"
-               data-nexu-action-state="success" th:text="#{nexuModal.viewDocument}"></a>
+               data-nexu-action-state="success">
+                <span th:if="${massSignReportId != null || ids.size() > 1}" th:text="#{nexuModal.returnDashboard}"></span>
+                <span th:unless="${massSignReportId != null || ids.size() > 1}" th:text="#{nexuModal.viewDocument}"></span>
+            </a>
         </div>
     </section>
 </div>
