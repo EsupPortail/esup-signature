@@ -75,6 +75,40 @@ class SignBookTagColumnsBrowserIT {
     }
 
     @Test
+    void dueDateCanBeShownHiddenAndSortedInBothDirections() throws Exception {
+        for (String direction : List.of("asc", "desc")) {
+            String html = fixture(null, false, "pending", false, false,
+                    Map.of("sort", "expireDate," + direction));
+            try (BrowserContext context = browser.newContext()) {
+                Page page = context.newPage();
+                serve(page, html, html);
+                page.navigate("http://signature.test/user/signbooks?statusFilter=pending&sort=expireDate," + direction);
+                page.locator("#es-tag-columns-toggle").click();
+                page.locator("#es-column-visible-expires").check();
+                assertThat(page.locator("#es-column-header-expires")).isVisible();
+                assertThat(page.locator("#es-id-sign-request-table [data-es-column='expires']"))
+                        .isVisible();
+                assertThat(page.locator("#es-id-sign-request-table [data-es-column='expires']"))
+                        .hasText("15/12/2026 18:00");
+                page.reload();
+                assertThat(page.locator("#es-column-header-expires")).isVisible();
+                page.locator("#es-column-header-expires a").focus();
+                page.locator("#es-column-header-expires a").press("Enter");
+                String nextDirection = "asc";
+                if (direction.equals("asc")) {
+                    nextDirection = "desc";
+                }
+                assertEquals("expireDate," + nextDirection,
+                        page.evaluate("() => new URLSearchParams(location.search).get('sort')"));
+                page.locator("#es-tag-columns-toggle").click();
+                page.locator("#es-column-visible-expires").uncheck();
+                assertThat(page.locator("#es-column-header-expires")).isHidden();
+                assertThat(page.locator("#es-id-sign-request-table [data-es-column='expires']")).isHidden();
+            }
+        }
+    }
+
+    @Test
     void columnsCanBeHiddenRestoredAndFilteredWithoutLosingOtherParameters() throws Exception {
         try (BrowserContext browserContext = browser.newContext()) {
             Page page = browserContext.newPage();
@@ -272,7 +306,7 @@ class SignBookTagColumnsBrowserIT {
             assertThat(page.locator("thead [data-es-column='3']")).isHidden();
             assertThat(page.locator("thead [data-es-column='creator']")).isHidden();
             page.locator("#es-tag-columns-toggle").click();
-            assertThat(page.locator("#es-tag-columns-menu input")).hasCount(14);
+            assertThat(page.locator("#es-tag-columns-menu input")).hasCount(15);
             page.locator("#es-column-visible-title").uncheck();
             page.locator("#es-column-visible-status").uncheck();
             page.locator("#es-column-visible-creator").check();
@@ -309,7 +343,7 @@ class SignBookTagColumnsBrowserIT {
             assertEquals(page.locator("thead [data-es-column]").evaluateAll("cells => cells.map(cell => cell.dataset.esColumn)"),
                     page.locator("#es-id-sign-request-table [data-es-column]").evaluateAll("cells => cells.map(cell => cell.dataset.esColumn)"));
             page.locator("#es-tag-columns-toggle").click();
-            assertThat(page.locator("#es-tag-columns-menu input")).hasCount(12);
+            assertThat(page.locator("#es-tag-columns-menu input")).hasCount(13);
             assertThat(page.locator("#es-column-visible-actions")).isDisabled();
             assertThat(page.locator("thead [data-es-column='actions']")).isVisible();
             assertThat(page.locator("#es-id-sign-request-table [data-es-column='actions']")).isVisible();
@@ -662,7 +696,9 @@ class SignBookTagColumnsBrowserIT {
     private void serve(Page page, String html, String filteredHtml) {
         page.route("**/*", route -> {
             String path = java.net.URI.create(route.request().url()).getPath();
-            if (path.equals("/layout.css")) {
+            if (path.equals("/overrides.css")) {
+                route.fulfill(new Route.FulfillOptions().setContentType("text/css").setBody(resource("static/css/overrides.css")));
+            } else if (path.equals("/layout.css")) {
                 route.fulfill(new Route.FulfillOptions().setContentType("text/css").setBody(resource("static/css/layout.css")));
             } else if (path.equals("/medias.css")) {
                 route.fulfill(new Route.FulfillOptions().setContentType("text/css").setBody(resource("static/css/medias.css")));
@@ -723,6 +759,7 @@ class SignBookTagColumnsBrowserIT {
         SignBook signBook = new SignBook();
         signBook.setId(7L);
         signBook.setSubject("Document");
+        signBook.setExpireDate(java.sql.Timestamp.valueOf("2026-12-15 18:00:00"));
         signBook.setStatus(org.esupportail.esupsignature.entity.enums.SignRequestStatus.pending);
         signBook.setLiveWorkflow(liveWorkflow);
         if (statusFilter.equals("deleted")) {
@@ -740,6 +777,12 @@ class SignBookTagColumnsBrowserIT {
             context.setVariable("tagColumns", List.of());
         }
         PageImpl<SignBookFullDto> signBooks = new PageImpl<>(List.of(uiSignBookMapper.toSignBookListItemDto(signBook, "owner", metadata)));
+        if (dateParams.containsKey("sort")) {
+            String[] sort = dateParams.get("sort").split(",");
+            signBooks = new PageImpl<>(signBooks.getContent(), PageRequest.of(0, 10,
+                    org.springframework.data.domain.Sort.by(
+                            org.springframework.data.domain.Sort.Direction.fromString(sort[1]), sort[0])), 1);
+        }
         context.setVariable("signBooks", signBooks);
         context.setVariable("statusFilter", statusFilter);
         context.setVariable("dateFilterParams", dateParams);
@@ -752,6 +795,7 @@ class SignBookTagColumnsBrowserIT {
         classLoaderTemplateResolver.setSuffix(".html");
         SpringTemplateEngine springTemplateEngine = new SpringTemplateEngine();
         springTemplateEngine.setTemplateResolver(classLoaderTemplateResolver);
+        springTemplateEngine.addDialect(new SpringDataDialect());
         ResourceBundleMessageSource resourceBundleMessageSource = new ResourceBundleMessageSource();
         resourceBundleMessageSource.setBasename("i18n/messages");
         resourceBundleMessageSource.setDefaultEncoding("UTF-8");
@@ -804,6 +848,7 @@ class SignBookTagColumnsBrowserIT {
                     null, "equal", true, null, pageable, requestParams, request, rowsModel));
         }
         context.setVariables(pageModel.asMap());
+        context.setVariable("page", signBooks);
         String rows = springTemplateEngine.process(fragment, context);
         if (!rowsModel.isEmpty()) {
             Context rowsContext = new Context(Locale.FRENCH, rowsModel.asMap());
@@ -817,7 +862,7 @@ class SignBookTagColumnsBrowserIT {
                 .replaceAll("(?m)^import .*;\\s*", "").replace("export class ListSignBooksUi", "window.ListSignBooksUi = class ListSignBooksUi");
         String slimSelect = Files.readString(Path.of("src/main/resources/static/js/modules/utils/SlimSelect.js"))
                 .replace("export function", "function");
-        return "<!doctype html><html><head><link rel='stylesheet' href='/slimselect.css'><script src='/slimselect.js'></script><link rel='stylesheet' href='/bootstrap.css'><link rel='stylesheet' href='/layout.css'><link rel='stylesheet' href='/medias.css'><script src='/bootstrap.js'></script></head><body class='signbooks-list-page' data-esup-user-id='42'>"
+        return "<!doctype html><html><head><link rel='stylesheet' href='/slimselect.css'><script src='/slimselect.js'></script><link rel='stylesheet' href='/bootstrap.css'><link rel='stylesheet' href='/layout.css'><link rel='stylesheet' href='/medias.css'><link rel='stylesheet' href='/overrides.css'><script src='/bootstrap.js'></script></head><body class='signbooks-list-page' data-esup-user-id='42'>"
                 + settings + "<section id='es-signbooks-list-panel' style='container: signbooks-list / inline-size'><div id='es-id-list-sign-request-table'><table class='table' style='margin-top:110px'>" + header
                 + "<tbody id='es-id-sign-request-table'>" + rows + "</tbody></table></div></section>"
                 + "<script>globalThis.esupMessage = key => key;" + slimSelect + controller + """

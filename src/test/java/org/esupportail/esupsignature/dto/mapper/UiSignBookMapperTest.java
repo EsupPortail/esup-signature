@@ -63,6 +63,18 @@ class UiSignBookMapperTest {
     }
 
     @Test
+    void mapsTheOptionalDueDateForTheDashboard() {
+        SignBook book = new SignBook();
+        book.setStatus(SignRequestStatus.pending);
+        UiSignBookMapper mapper = new UiSignBookMapper(mock(UiFetchSignRequestMapper.class));
+        SignBookListMetadataProjection metadata = mock(SignBookListMetadataProjection.class);
+        assertThat(mapper.toSignBookListItemDto(book, "owner", metadata).getExpireDateLabel()).isNull();
+        book.setExpireDate(java.sql.Timestamp.valueOf("2026-12-15 18:00:00"));
+        assertThat(mapper.toSignBookListItemDto(book, "owner", metadata).getExpireDateLabel())
+                .isEqualTo("15/12/2026 18:00");
+    }
+
+    @Test
     void preservesCreatorForReplayEligibility() {
         HomeSignRequestItemProjection projection = mock(org.esupportail.esupsignature.dto.projection.jpa.HomeSignRequestItemProjection.class);
         when(projection.getSignRequestId()).thenReturn(42L);

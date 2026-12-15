@@ -154,6 +154,7 @@ public class UiSignBookMapper {
                 liveWorkflowTargets
         );
         dto.setCreateDateLabel(formatDate(signBook.getCreateDate()));
+        dto.setExpireDateLabel(formatDate(signBook.getExpireDate()));
         dto.setUpdateDateLabel(formatDate(resolveUpdateDate(signBook, primarySignRequest)));
         dto.setSignRequestCount(signRequestCount);
         return dto;

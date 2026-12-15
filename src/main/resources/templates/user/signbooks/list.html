@@ -89,7 +89,7 @@
                                 </button>
                             </li>
                             <li aria-hidden="true"><hr class="dropdown-divider mx-2"></li>
-                            <li th:each="column : ${ {'selection', 'annotations', 'title', 'workflow', 'creator', 'created', 'participants', 'ended', 'updated', 'deleted', 'status', 'archive', 'actions'} }"
+                            <li th:each="column : ${ {'selection', 'annotations', 'title', 'workflow', 'creator', 'created', 'expires', 'participants', 'ended', 'updated', 'deleted', 'status', 'archive', 'actions'} }"
                                 th:if="${(manageSignBooks != true or (column != 'selection' and column != 'annotations')) and (column != 'deleted' or (adminSignBooks != true and manageSignBooks != true and statusFilter == 'deleted'))}">
                                 <label class="form-check form-switch d-flex align-items-center justify-content-between gap-3 rounded-2 px-2 py-2 mb-0 small" th:for="'es-column-visible-' + ${column}">
                                     <span class="text-break" th:text="${#messages.msg('signbooks.columns.' + column)}"></span>
@@ -236,6 +236,12 @@
                             </th>
                             <th id="es-column-header-created" data-es-column="created" class="d-none d-sm-table-cell" style="width: 12.5rem;">
                                 <th:block th:replace="~{user/signbooks/includes/date-filter :: controls('es-signbooks-date', 'dateFilter', 'dateOperator', ${dateFilter}, ${dateOperator}, 'createDate', #{signbooks.columns.created})}"></th:block>
+                            </th>
+                            <th id="es-column-header-expires" data-es-column="expires" class="d-none d-xxxl-table-cell">
+                                <div id="es-signbooks-expires-heading" class="es-signbooks-column-label d-flex align-items-center gap-1">
+                                    <span th:text="#{signbooks.columns.expires}"></span>
+                                    <a th:replace="~{user/signbooks/includes/list-sort :: link('expireDate', #{signbooks.dateFilter.sort(#{signbooks.columns.expires})})}"></a>
+                                </div>
                             </th>
                             <th id="es-column-header-participants" data-es-column="participants" class="d-none d-md-table-cell" style="width: 18rem">
                                 <span th:if="${adminSignBooks == true}" class="es-signbooks-column-label d-block" th:text="#{signbooks.columns.participants}"></span>

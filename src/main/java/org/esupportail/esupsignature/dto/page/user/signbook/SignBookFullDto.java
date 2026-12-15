@@ -26,6 +26,7 @@ public class SignBookFullDto {
     private String currentSignType;
     private List<ParticipantStepDto> participantSteps;
     private String createDateLabel;
+    private String expireDateLabel;
     private String updateDateLabel;
     private String endDateLabel;
     private String deletedDateLabel;
@@ -116,6 +117,8 @@ public class SignBookFullDto {
     public void setCurrentSignType(String currentSignType) { this.currentSignType = currentSignType; }
     public List<ParticipantStepDto> getParticipantSteps() { return participantSteps; }
     public void setParticipantSteps(List<ParticipantStepDto> participantSteps) { this.participantSteps = participantSteps; }
+    public String getExpireDateLabel() { return expireDateLabel; }
+    public void setExpireDateLabel(String expireDateLabel) { this.expireDateLabel = expireDateLabel; }
     public String getCreateDateLabel() { return createDateLabel; }
     public void setCreateDateLabel(String createDateLabel) { this.createDateLabel = createDateLabel; }
     public String getUpdateDateLabel() { return updateDateLabel; }
