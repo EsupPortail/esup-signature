@@ -162,6 +162,7 @@ export class PdfRendererController {
         if (this.viewer.layoutZoomMode === 'auto') {
             this.viewer.scale = this.viewer.getMobileFitScale() ?? this.viewer.scale;
         }
+        this.viewer.scale = Math.min(this.viewer.scale, this.viewer.getMaxZoomLimit());
         for (let i = 1; i <= this.viewer.numPages; i++) {
             const page = this.viewer.pages[i - 1];
             const pageRotation = this.viewer.getPageRotation(page);

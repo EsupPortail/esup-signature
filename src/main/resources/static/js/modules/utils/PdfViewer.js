@@ -476,37 +476,27 @@ export class PdfViewer extends EventFactory {
         this.adjustZoom();
     }
 
-    getWorkspaceWidthMetrics() {
-        const workspace = document.getElementById('es-id-workspace-pdf');
-        const workspaceWidth = workspace ? workspace.clientWidth : window.innerWidth;
-        const signaturePanel = document.getElementById('es-id-signature-panel-host');
-        const panelVisible = signaturePanel != null
-            && !signaturePanel.hidden
-            && window.getComputedStyle(signaturePanel).display !== 'none';
-        const panelWidth = panelVisible ? signaturePanel.getBoundingClientRect().width : 0;
-        return {
-            workspaceWidth,
-            panelWidth,
-            availableWidth: Math.max(1, workspaceWidth - panelWidth)
-        };
-    }
-
     getAvailableWorkspaceWidth() {
-        return this.getWorkspaceWidthMetrics().availableWidth;
+        const workspace = document.getElementById('es-id-workspace-pdf');
+        if (workspace) {
+            return workspace.clientWidth;
+        }
+        return window.innerWidth;
     }
 
     getMaxZoomLimit() {
-        const {workspaceWidth, panelWidth} = this.getWorkspaceWidthMetrics();
-        const baseLimit = (Math.round(workspaceWidth / 600 * 10) - 1) / 10;
-        if (panelWidth > 0) {
-            return Math.floor(Math.min(3.2, Math.max(baseLimit, 0.8)) * 10) / 10;
+        if (!this.pages.length) {
+            return 1.2;
         }
-        // On small screens, allow controlled overflow so text stays readable.
-        let overflowBonus = 0;
-        if (workspaceWidth < 1200) {
-            overflowBonus = ((1200 - workspaceWidth) / 1200) * 1.2;
+        const widestPage = Math.max(...this.pages.map(page =>
+            page.getViewport({scale: 1, rotation: this.getPageRotation(page)}).width));
+        const workspace = document.getElementById('es-id-workspace-pdf');
+        let availableWidth = this.getAvailableWorkspaceWidth();
+        if (workspace) {
+            const style = window.getComputedStyle(workspace);
+            availableWidth -= parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
         }
-        return Math.floor(Math.min(3.2, Math.max(baseLimit + overflowBonus, 1.8)) * 10) / 10;
+        return Math.max(0.01, Math.floor((availableWidth - 1) / widestPage * 10) / 10);
     }
 
     constrainZoomToWorkspace() {
