@@ -2665,12 +2665,6 @@ button.close {
     transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
-.es-step-vertical-content.es-step-vertical-content-hover {
-    background-color: color-mix(in srgb, var(--bs-warning-bg-subtle) 30%, var(--bs-body-bg)) !important;
-    border-color: var(--bs-warning) !important;
-    box-shadow: none;
-}
-
 .es-step-vertical-content {
     font-size: .875rem;
 }
@@ -2691,6 +2685,12 @@ button.close {
 
 .es-step-vertical.refused .es-step-vertical-content {
     border-color: color-mix(in srgb, var(--bs-danger-border-subtle) 50%, var(--bs-border-color)) !important;
+}
+
+.es-step-vertical .es-step-vertical-content.es-step-vertical-content-hover {
+    background-color: var(--bs-primary-bg-subtle) !important;
+    border-color: var(--bs-primary) !important;
+    box-shadow: none;
 }
 
 .es-step-vertical.refused .es-step-vertical-icon {

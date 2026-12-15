@@ -55,6 +55,55 @@ class SignaturePlacementInteropBrowserIT {
     }
 
     @Test
+    void newAndRestoredSlotsUseStepNamesAndNumberedFallbacks() throws Exception {
+        open();
+        page.evaluate("""
+                async () => {
+                    const {SignSpaceManager} = await import('/js/modules/ui/signrequests/SignSpaceManager.js?version=@resource.version@');
+                    const labels = document.createElement('div');
+                    labels.id = 'es-sign-step-labels';
+                    labels.hidden = true;
+                    const label = document.createElement('span');
+                    label.dataset.esStepNumber = '2';
+                    label.textContent = 'Pour l’étape 2 : Validation <direction>';
+                    labels.append(label);
+                    const recipient = document.createElement('span');
+                    recipient.dataset.esRecipientStepNumber = '2';
+                    recipient.dataset.esRecipientId = '11';
+                    recipient.textContent = 'Alice <Martin>';
+                    labels.append(recipient);
+                    document.body.append(labels);
+                    document.getElementById('es-id-sign-space-content-template').content
+                        .querySelector('.es-sign-text').dataset.stepLabel = 'Pour l’étape {0}';
+                    const slot = document.createElement('div');
+                    slot.id = 'es-test-named-slot';
+                    slot.dataset.esRecipientId = '11';
+                    document.body.append(slot);
+                    const manager = new SignSpaceManager({});
+                    manager.updateSignSpaceFontSize = () => {};
+                    manager.renderSignSpaceContent(slot, {stepNumber: 2});
+                    window.labelManager = manager;
+                }
+                """);
+        assertThat(page.locator("#es-test-named-slot [data-sign-step]")).hasText("Pour l’étape 2 : Validation <direction>");
+        assertThat(page.locator("#es-test-named-slot direction")).hasCount(0);
+        assertThat(page.locator("#es-test-named-slot [data-sign-recipient]")).isVisible();
+        assertThat(page.locator("#es-test-named-slot [data-sign-recipient-name]")).hasText("Alice <Martin>");
+        assertThat(page.locator("#es-test-named-slot [data-sign-recipient] br")).hasCount(1);
+        assertThat(page.locator("#es-test-named-slot Martin")).hasCount(0);
+        page.evaluate("params.spotStepNumber = 2; params.spotRecipientId = 11; params.transformToDisplayedSpot(77)");
+        assertThat(page.locator("#es-id-sign-space_spot_77 [data-sign-step]")).hasText("Pour l’étape 2 : Validation <direction>");
+        assertThat(page.locator("#es-id-sign-space_spot_77 [data-sign-recipient-name]")).hasText("Alice <Martin>");
+        assertThat(page.locator("#es-id-sign-space_spot_77")).hasAttribute("data-es-step-number", "2");
+        page.evaluate("labelManager.renderSignSpaceContent(document.getElementById('es-test-named-slot'), {stepNumber: 3})");
+        assertThat(page.locator("#es-test-named-slot [data-sign-step]")).hasText("Pour l’étape 3");
+        assertThat(page.locator("#es-test-named-slot [data-sign-recipient]")).isHidden();
+        page.evaluate("delete document.getElementById('es-test-named-slot').dataset.esRecipientId; labelManager.renderSignSpaceContent(document.getElementById('es-test-named-slot'), {stepNumber: 2})");
+        assertThat(page.locator("#es-test-named-slot [data-sign-step]")).hasText("Pour l’étape 2 : Validation <direction>");
+        assertThat(page.locator("#es-test-named-slot [data-sign-recipient]")).isHidden();
+    }
+
+    @Test
     void nativeAllPagesCopiesRemainUniqueAcrossZoomAndRepeatedToggles() throws Exception {
         open();
         for (int attempt = 0; attempt < 3; attempt++) {

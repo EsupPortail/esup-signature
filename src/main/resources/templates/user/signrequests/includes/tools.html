@@ -33,7 +33,7 @@
             <div th:if="${signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).draft || signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).pending}" class="border border-secondary-subtle ms-2 me-2" style="height: 20px;"></div>
         </div>
         <a id="es-id-start-button" tabindex="0" role="button" class="btn btn-success pulse-success es-tools-halo" th:title="#{requestModal.startWorkflow}" data-bs-toggle="modal" data-bs-target="#es-id-send-modal" th:if="${!isInterrupted && !signRequestFull.signable && signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).draft}">
-            <i class="fi fi-rr-play-alt" style="margin-top: 0"></i> <span th:text="#{signRequestTools.sendRequest}"></span>
+            <i class="fi fi-rr-paper-plane" style="margin-top: 0"></i> <span th:text="#{signRequestTools.sendRequest}"></span>
         </a>
         <div class="dropdown" th:if="${isInterrupted && showSignRequest.clonedSignRequests != null && !showSignRequest.clonedSignRequests.isEmpty()}">
             <button class="btn btn-secondary dropdown-toggle es-tools-halo" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="fi fi-rr-clone"></i> <span th:text="#{signRequestTools.viewRelaunchedRequests}"></span></button>

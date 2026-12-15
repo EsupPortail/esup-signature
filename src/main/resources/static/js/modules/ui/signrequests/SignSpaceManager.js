@@ -1,3 +1,4 @@
+import {renderSignStepLabel} from "./SignStepLabel.js?version=@resource.version@";
 import {setStyles} from "../../utils/DomGeometry.js?version=@resource.version@";
 import {cloneTemplate} from "../../utils/DomTemplates.js?version=@resource.version@";
 export class SignSpaceManager {
@@ -83,6 +84,9 @@ export class SignSpaceManager {
             if (!(this.options.isManager() && !isGhostField && spotId != null)) slot.querySelector('button').remove();
             const data = {esDisplayMode: displayMode, esSpotId: spotId ?? '', esStepNumber: Number.isFinite(resolvedStepNumber) ? resolvedStepNumber : '', esPosPage: currentSignRequestParams.signPageNumber, esPosX: currentSignRequestParams.xPos, esSignName: currentSignRequestParams.pdSignatureFieldName || '', esPosY: currentSignRequestParams.yPos, esSignWidth: currentSignRequestParams.signWidth, esSignHeight: currentSignRequestParams.signHeight};
             Object.assign(slot.dataset, data);
+            if (currentSignRequestParams.recipientId != null) {
+                slot.dataset.esRecipientId = currentSignRequestParams.recipientId;
+            }
             if (documentOverlayZIndex && !isGhostField) {
                 slot.style.setProperty('--es-document-overlay-z-index', documentOverlayZIndex);
             }
@@ -141,7 +145,9 @@ export class SignSpaceManager {
 		} else {
 			const parsedStepNumber = parseInt(stepNumber, 10);
             const content = cloneTemplate('es-id-sign-space-content-template');
-            if (Number.isFinite(parsedStepNumber)) content.querySelector('[data-sign-step]').textContent = ' ' + content.querySelector('.es-sign-text').dataset.stepLabel + ' ' + parsedStepNumber;
+            if (Number.isFinite(parsedStepNumber)) {
+                renderSignStepLabel(content, parsedStepNumber, signSpaceDiv.dataset.esRecipientId);
+            }
             signSpaceDiv.append(content);
 		}
 		this.updateSignSpaceFontSize(signSpaceDiv);

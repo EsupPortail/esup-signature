@@ -4,6 +4,9 @@
 <!--/*@thymesVar id="spots" type="java.util.List<org.esupportail.esupsignature.entity.SignRequestParams>"*/-->
 <!--/*@thymesVar id="form" type="java.util.List<org.esupportail.esupsignature.entity.Form>"*/-->
 <div id="es-id-workspace-pdf" th:fragment="workspace" tabindex="1" class="border rounded-3 bg-body p-2 justify-content-center es-workspace-pdf h-100 overflow-auto">
+    <div id="es-sign-step-labels" hidden>
+        <span th:each="step, iterator : ${workflow.workflowSteps}" th:data-es-step-number="${iterator.index + 1}"><th:block th:replace="~{fragments/signatures/placement-templates :: stepLabel(${step}, ${iterator.index + 1})}"></th:block></span>
+    </div>
     <form id="es-id-sign-form" th:action="''" th:if="${workflow != null}">
         <input id="es-id-check-data-submit" type="submit" style="display: none;"/>
         <div id="es-id-pdf" tabindex="0" class="mx-auto" style="position: relative !important;"></div>
@@ -110,7 +113,7 @@
                                 <option data-placeholder="true" value="">Choisir une étape</option>
                                 <th:block th:each="step, iterator : ${workflow.workflowSteps}">
                                     <option th:if="${step.signType != T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa}"
-                                            th:text="'Etape ' + ${iterator.index + 1}"
+                                            th:insert="~{fragments/signatures/placement-templates :: stepLabel(${step}, ${iterator.index + 1})}"
                                             th:value="${iterator.index + 1}"
                                             th:disabled="${step.multiSign == false && srpMap.containsKey(iterator.index + 1)}"
                                             th:attr="data-es-multi-sign=${step.multiSign}"></option>

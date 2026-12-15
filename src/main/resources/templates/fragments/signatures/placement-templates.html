@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
+    <th:block th:fragment="stepLabel(step, stepNumber)" th:with="stepName=${#strings.trim(step.description)}"><th:block th:if="${#strings.isEmpty(stepName)}" th:text="#{client.placement.forStep(${stepNumber})}"></th:block><th:block th:unless="${#strings.isEmpty(stepName)}" th:text="#{client.placement.namedStep(${stepNumber}, ${stepName})}"></th:block></th:block>
     <th:block th:fragment="templates">
         <template id="es-id-sign-space-template">
             <div class="es-sign-space" th:title="#{client.placement.slot}">
@@ -11,11 +12,12 @@
         </template>
         <template id="es-id-sign-space-content-template">
             <div class="es-sign-content">
-                <span class="es-sign-text" th:data-step-label="#{client.placement.step}">
+                <span class="es-sign-text" th:data-step-label="#{client.placement.forStep}">
                     <span th:text="#{client.placement.slot}">
                     </span>
                     <span data-sign-step="">
                     </span>
+                    <span data-sign-recipient="" hidden><br/><span data-sign-recipient-name=""></span></span>
                 </span>
             </div>
         </template>
