@@ -2224,6 +2224,64 @@ button.close {
     margin: 0 auto;
 }
 
+/* Keep every full-page step in the same frame; only its content scrolls. */
+#es-nexu-page-panel {
+    min-height: 0;
+    min-width: 0;
+}
+
+#es-nexu-page-panel > div,
+#es-nexu-page-panel .es-nexu-process {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    max-width: 112rem;
+}
+
+#es-nexu-page-panel #es-nexu-process-surface {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    align-content: center;
+    border-radius: var(--bs-border-radius-xl);
+    background: var(--bs-body-bg);
+}
+
+#es-nexu-page-panel #es-dss-client-documents:empty {
+    display: none;
+}
+
+#es-nexu-page-panel #es-dss-client-documents {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    margin: 0 !important;
+    overflow-y: auto;
+}
+
+#es-nexu-page-panel #es-dss-client-comparison {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+#es-nexu-page-panel .es-nexu-process__actions {
+    flex-shrink: 0;
+}
+
+@media (min-width: 992px) {
+    #es-nexu-page-panel #es-dss-client-document-list {
+        min-height: 0;
+        max-height: none;
+    }
+
+    #es-nexu-page-panel .es-dss-client-panel {
+        overflow-y: auto;
+    }
+}
+
 /* Equal comparison panels and wider dialog apply only to the WSS workflow. */
 .es-dss-client-panel {
     flex: 1 1 0;
@@ -4392,7 +4450,7 @@ body.es-signrequest-page #es-id-nav-tools #es-id-sign-action-buttons > #es-id-si
 .es-autocomplete-list { z-index: 1100; max-height: 18rem; min-width: 10rem; }
 .es-autocomplete-list [aria-selected="true"] { background-color: var(--bs-primary); color: var(--bs-white); }
 
-#es-dss-client-comparison:not(:has(#es-dss-client-status[data-phase="finalizing"])) #es-dss-client-spinner {
+#es-dss-client-comparison:not(:has(#es-dss-client-status[data-phase="finalizing"])) #es-dss-client-finalization {
     display: none;
 }
 

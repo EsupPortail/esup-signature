@@ -2980,7 +2980,9 @@ public class SignBookService {
                 signRequestDto.setId(signRequest.getId());
                 signRequestDto.setFileNames(signRequestService.getToSignDocuments(signRequest.getId()).stream()
                         .map(Document::getFileName).toList());
-                signRequestDto.setFailure(validateMassSignRequest(signRequest, userEppn, authUserEppn, signWith));
+                if (signWith != null && !signWith.isBlank()) {
+                    signRequestDto.setFailure(validateMassSignRequest(signRequest, userEppn, authUserEppn, signWith));
+                }
                 if (signRequestDto.getFailure() != null) {
                     signBookDto.setValid(false);
                 }

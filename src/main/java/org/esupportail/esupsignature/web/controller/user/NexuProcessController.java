@@ -167,6 +167,16 @@ public class NexuProcessController implements Serializable {
             completedSignatureCount = ((Number) signatureProgress.getOrDefault("completed", 0)).intValue();
         }
         model.addAttribute("completedSignatureCount", completedSignatureCount);
+        int finalizedDocuments = ((Number) workflow.getOrDefault("finalizedDocuments", 0)).intValue();
+        int totalDocuments = ((Number) workflow.getOrDefault("totalDocuments", 0)).intValue();
+        int finalizationPercent = 0;
+        if (totalDocuments > 0) {
+            finalizationPercent = finalizedDocuments * 100 / totalDocuments;
+        }
+        model.addAttribute("finalizedDocuments", finalizedDocuments);
+        model.addAttribute("totalDocuments", totalDocuments);
+        model.addAttribute("finalizationPercent", finalizationPercent);
+        model.addAttribute("statusOnly", statusOnly);
         model.addAttribute("deviceId", deviceId);
         model.addAttribute("ids", ids);
         model.addAttribute("preparationId", preparationId);

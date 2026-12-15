@@ -109,7 +109,7 @@ class DssClientDocumentsBrowserIT {
     }
 
     @ParameterizedTest
-    @CsvSource({"documents_review,1,0", "certificate_selection,2,0", "preparing,3,0", "signing,3,0", "signing,3,1", "finalizing,3,1"})
+    @CsvSource({"documents_review,1,0", "certificate_selection,2,0", "preparing,3,0", "signing,3,0", "signing,3,1", "finalizing,3,0", "finalizing,3,1"})
     void workflowDisplaysThreeStepsAndDeadlineInTheDocumentPanel(String phase, int activeStep, int completed) throws Exception {
         PreparedDocuments preparedDocuments = mock(PreparedDocuments.class);
         when(preparedDocuments.getDocuments()).thenReturn(List.of(List.of(new DssClientDocumentDto("document.pdf", "a".repeat(64)))));
@@ -123,6 +123,9 @@ class DssClientDocumentsBrowserIT {
         context.setVariables(Map.of("preparedDocuments", preparedDocuments, "deviceId", "device", "ids", List.of(1L),
                 "preparationId", "attempt", "completedSignatureCount", completed, "workflow", Map.of("phase", phase,
                         "deadlineEpochMs", 123456789L, "remainingSeconds", 247L)));
+        context.setVariable("finalizedDocuments", completed);
+        context.setVariable("totalDocuments", 2);
+        context.setVariable("finalizationPercent", completed * 50);
         String html = render("fragments/signatures/dss-client-documents", context,
                 "#es-dss-client-documents").selectFirst("#es-dss-client-documents").outerHtml();
         try (Playwright playwright = Playwright.create(); Browser browser = playwright.chromium().launch()) {
@@ -174,12 +177,14 @@ class DssClientDocumentsBrowserIT {
             assertThat(page.locator("#es-dss-client-workflow #es-dss-client-countdown").count()).isZero();
             assertThat(page.locator("#es-dss-client-workflow").getAttribute("hx-preserve")).isNotNull();
             if ("finalizing".equals(phase)) {
-                com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-spinner")).isVisible();
-                assertThat(page.locator("#es-dss-client-spinner").boundingBox().width).isGreaterThanOrEqualTo(48);
+                com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-finalization")).isVisible();
+                assertThat(page.locator("#es-dss-client-finalization-bar").getAttribute("aria-valuenow")).isEqualTo(Integer.toString(completed * 50));
+                assertThat(page.locator("#es-dss-client-finalization-label").innerText()).isEqualTo("Documents finalisés : " + completed + " / 2");
+                assertThat(page.locator("#es-dss-client-spinner").count()).isZero();
             } else {
-                com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-spinner")).not().isVisible();
+                com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-finalization")).not().isVisible();
                 page.locator("#es-dss-client-status").evaluate("element => element.dataset.phase = 'finalizing'");
-                com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-spinner")).isVisible();
+                com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-finalization")).isVisible();
                 page.locator("#es-dss-client-status").evaluate("(element, phase) => element.dataset.phase = phase", phase);
             }
             assertThat(page.content()).doesNotContain("Gardez la fenêtre Esup-DSS-Client ouverte");
@@ -218,6 +223,111 @@ class DssClientDocumentsBrowserIT {
             page.locator("#es-dss-client-document-list").focus();
             page.keyboard().press("End");
             page.waitForFunction("() => document.getElementById('es-dss-client-document-list').scrollTop > 0");
+            verifyFullPageLayout(page);
+
+        }
+    }
+
+    private void verifyFullPageLayout(Page page) throws Exception {
+        try (InputStream input = getClass().getClassLoader().getResourceAsStream("static/css/layout.css")) {
+            page.addStyleTag(new Page.AddStyleTagOptions().setContent(new String(input.readAllBytes(), StandardCharsets.UTF_8)));
+        }
+        page.evaluate("""
+                () => {
+                    const process = document.querySelector('.es-nexu-process');
+                    const main = document.createElement('main');
+                    main.innerHTML = `<div id="es-id-content" class="es-page-layout es-layout-viewport es-main-content d-flex">
+                        <div id="es-id-main-panel" class="flex-grow-1 d-flex">
+                        <div id="es-nexu-page-panel" class="d-flex flex-grow-1 p-2 p-lg-3"><div></div></div></div></div>`;
+                    main.querySelector('#es-nexu-page-panel > div').append(process);
+                    document.querySelector('.modal').remove();
+                    document.body.id = 'es-id-page';
+                    document.body.className = 'd-flex flex-column';
+                    document.body.style.setProperty('--es-navbar-height', '50px');
+                    document.body.append(main);
+                    const surface = document.createElement('div');
+                    surface.id = 'es-nexu-process-surface';
+                    surface.className = 'es-nexu-process__surface d-none';
+                    surface.innerHTML = '<div class="es-nexu-process__view">Result</div>';
+                    process.append(surface);
+                    const actions = document.createElement('div');
+                    actions.className = 'es-nexu-process__actions';
+                    actions.innerHTML = '<button class="btn btn-primary">Continue</button>';
+                    process.append(actions);
+                }
+                """);
+        for (int width : List.of(375, 1280, 1920)) {
+            page.setViewportSize(width, 812);
+            page.locator("#es-dss-client-documents").evaluate("element => element.classList.remove('d-none')");
+            page.locator("#es-nexu-process-surface").evaluate("element => element.classList.add('d-none')");
+            assertThat(page.evaluate("() => document.documentElement.scrollHeight <= innerHeight")).isEqualTo(true);
+            assertThat(page.evaluate("() => document.documentElement.scrollWidth <= innerWidth")).isEqualTo(true);
+            double actionsY = page.locator(".es-nexu-process__actions").boundingBox().y;
+            page.locator("#es-dss-client-documents").evaluate("element => element.classList.add('d-none')");
+            page.locator("#es-nexu-process-surface").evaluate("element => element.classList.remove('d-none')");
+            assertThat(page.locator(".es-nexu-process__actions").boundingBox().y)
+                    .isCloseTo(actionsY, org.assertj.core.data.Offset.offset(1.0));
+            assertThat(page.evaluate("() => document.documentElement.scrollHeight <= innerHeight")).isEqualTo(true);
+        }
+    }
+
+    @Test
+    void statusPollingUpdatesFinalizationInsidePreservedPanel() throws Exception {
+        PreparedDocuments preparedDocuments = mock(PreparedDocuments.class);
+        when(preparedDocuments.getDocuments()).thenReturn(List.of(List.of(new DssClientDocumentDto("document.pdf", "a".repeat(64)))));
+        when(preparedDocuments.getSignatureCount()).thenReturn(1);
+        when(preparedDocuments.getFileCount()).thenReturn(3);
+        org.springframework.mock.web.MockServletContext servletContext = new org.springframework.mock.web.MockServletContext();
+        org.thymeleaf.context.WebContext context = new org.thymeleaf.context.WebContext(
+                org.thymeleaf.web.servlet.JakartaServletWebApplication.buildApplication(servletContext).buildExchange(
+                        new org.springframework.mock.web.MockHttpServletRequest(servletContext),
+                        new org.springframework.mock.web.MockHttpServletResponse()), Locale.FRENCH);
+        context.setVariables(Map.of("preparedDocuments", preparedDocuments, "deviceId", "device", "ids", List.of(1L),
+                "preparationId", "attempt", "completedSignatureCount", 1, "workflow", Map.of("phase", "finalizing", "deadlineEpochMs", 0L),
+                "finalizedDocuments", 0, "totalDocuments", 3, "finalizationPercent", 0));
+        String initial = render("fragments/signatures/dss-client-documents", context,
+                "#es-dss-client-documents").selectFirst("#es-dss-client-documents").outerHtml();
+        context.setVariable("statusOnly", true);
+        context.setVariable("finalizedDocuments", 2);
+        context.setVariable("finalizationPercent", 66);
+        String status = render("fragments/signatures/dss-client-documents", context,
+                "#es-dss-client-status").selectFirst("#es-dss-client-status").outerHtml();
+        try (Playwright playwright = Playwright.create(); Browser browser = playwright.chromium().launch()) {
+            Page page = browser.newPage();
+            List<String> errors = new ArrayList<>();
+            page.onPageError(errors::add);
+            page.route("**/*", route -> {
+                String path = java.net.URI.create(route.request().url()).getPath();
+                if (path.equals("/")) {
+                    route.fulfill(new Route.FulfillOptions().setContentType("text/html").setBody("<html><body>" + initial
+                            + "<script type='module' src='/bootstrap.js'></script></body></html>"));
+                } else if (path.equals("/bootstrap.js")) {
+                    route.fulfill(new Route.FulfillOptions().setContentType("text/javascript")
+                            .setBody("import {htmx} from '/js/modules/utils/Htmx.js'; window.testHtmx = htmx;"));
+                } else if (path.equals("/nexu-sign/dss-client-documents")) {
+                    route.fulfill(new Route.FulfillOptions().setContentType("text/html").setBody(status));
+                } else {
+                    String resource = "static" + path;
+                    if (path.startsWith("/vendor/")) {
+                        resource = PlaywrightTestSupport.vendorResource(path);
+                    }
+                    try (InputStream input = getClass().getClassLoader().getResourceAsStream(resource)) {
+                        route.fulfill(new Route.FulfillOptions().setContentType("text/javascript")
+                                .setBody(new String(input.readAllBytes(), StandardCharsets.UTF_8)));
+                    } catch (Exception exception) {
+                        throw new IllegalStateException(exception);
+                    }
+                }
+            });
+            page.navigate("http://localhost/");
+            page.waitForFunction("() => window.testHtmx != null");
+            page.evaluate("window.preservedWorkflow = document.getElementById('es-dss-client-workflow')");
+            page.evaluate("async () => await testHtmx.ajax('GET', '/nexu-sign/dss-client-documents', {target: '#es-dss-client-status', swap: 'outerHTML'})");
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-finalization-bar")).hasAttribute("aria-valuenow", "66");
+            assertThat(page.locator("#es-dss-client-finalization-label").innerText()).isEqualTo("Documents finalisés : 2 / 3");
+            assertThat(page.locator("#es-dss-client-finalization").count()).isEqualTo(1);
+            assertThat(page.evaluate("() => preservedWorkflow === document.getElementById('es-dss-client-workflow')")).isEqualTo(true);
+            assertThat(errors).isEmpty();
         }
     }
 

@@ -19,6 +19,24 @@ class DssClientConnectionRegistryTest {
 
 	private final ObjectMapper objectMapper = new ObjectMapper();
 
+    @Test
+    void finalizationCountsCompletedFilesAndClearsWithWorkflow() {
+        DssClientConnectionRegistry registry = new DssClientConnectionRegistry(objectMapper);
+        registry.beginWorkflow("device", "session");
+        registry.startFinalization("device", 3);
+        assertThat(registry.getWorkflow("device")).containsEntry("finalizedDocuments", 0).containsEntry("totalDocuments", 3);
+        registry.advanceFinalization("device", 2);
+        assertThat(registry.getWorkflow("device")).containsEntry("finalizedDocuments", 2);
+        registry.advanceFinalization("device", 1);
+        assertThat(registry.getWorkflow("device")).containsEntry("finalizedDocuments", 3);
+        registry.clearWorkflow("device");
+        registry.advanceFinalization("device", 1);
+        assertThat(registry.getWorkflow("device")).isEmpty();
+        registry.beginWorkflow("device", "next-session");
+        registry.startFinalization("device", 1);
+        assertThat(registry.getWorkflow("device")).containsEntry("finalizedDocuments", 0);
+    }
+
 	@Test
 	void responseCanArriveWhileRequestIsBeingSent() throws Exception {
 		DssClientConnectionRegistry registry = new DssClientConnectionRegistry(objectMapper);

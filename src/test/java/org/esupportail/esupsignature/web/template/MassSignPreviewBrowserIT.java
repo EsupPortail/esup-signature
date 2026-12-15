@@ -58,7 +58,7 @@ class MassSignPreviewBrowserIT {
                     previewRequests++;
                     assertEquals("POST", route.request().method());
                     org.assertj.core.api.Assertions.assertThat(route.request().postData()).startsWith("ids=%5B%221%22%2C%223%22%5D&signWith=");
-                    previewModes.add(route.request().postData().split("signWith=")[1]);
+                    previewModes.add(route.request().postData().split("signWith=", -1)[1]);
                     assertEquals("test-token", route.request().headers().get("x-csrf-token"));
                     if (holdPreview) {
                         pendingPreview = route;
@@ -100,6 +100,8 @@ class MassSignPreviewBrowserIT {
     void distinguishesExcludedAndReadyRequestsAndSignsOnlyKeptBooks(boolean excluded) {
         allExcluded = excluded;
         openPreview();
+        assertThat(page.locator("#es-id-signature-panel-host")).not().containsText("Seules les demandes de la section");
+        assertThat(page.locator("#es-id-signature-panel-host")).not().containsText("Un parapheur est écarté en entier");
         assertThat(page.locator("#es-id-mass-sign-preview-content input[type=checkbox]")).hasCount(0);
         if (!excluded) {
             assertThat(page.locator("#es-id-mass-sign-preview-request-1 .fi-rr-ban.text-secondary")).isVisible();
@@ -107,9 +109,12 @@ class MassSignPreviewBrowserIT {
         assertThat(page.locator("#es-id-mass-sign-preview-request-2 .fi-rr-cross-circle.text-danger")).isVisible();
         assertThat(page.locator("#es-id-mass-sign-preview-content")).not().containsText("Les cases sont verrouillées");
         assertThat(page.locator("#es-id-mass-sign-preview-request-2")).containsText("pas en cours de signature");
+        assertThat(page.locator("#es-id-bulk-signature-footer #es-id-mass-sign-preview-legend")).isVisible();
+        assertThat(page.locator("#es-id-bulk-signature-footer #es-id-mass-sign-preview-excluded-title")).containsText("Parapheurs écartés");
+        assertThat(page.locator("#es-id-mass-sign-preview-content #es-id-mass-sign-preview-kept-title")).hasCount(0);
         if (excluded) {
             assertThat(page.locator("#es-id-check-validate-sign-button-end")).isDisabled();
-            page.locator("#es-id-test-cancel").click();
+            page.locator("#es-id-mass-sign-cancel").click();
             assertThat(page.locator("#es-id-signature-panel-host")).not().isVisible();
             assertEquals(null, page.evaluate("window.launched"));
         } else {
@@ -142,7 +147,7 @@ class MassSignPreviewBrowserIT {
         openPreview();
         page.evaluate("() => document.getElementById('es-id-mass-sign-preview-source').esPreviewShown");
         assertThat(page.locator("#es-id-check-validate-sign-button-end")).isInViewport();
-        assertThat(page.locator("#es-id-test-cancel")).isInViewport();
+        assertThat(page.locator("#es-id-mass-sign-cancel")).isInViewport();
         org.assertj.core.api.Assertions.assertThat((Boolean) page.evaluate(
                 "() => document.getElementById('es-id-mass-sign-preview-body').scrollWidth <= document.getElementById('es-id-mass-sign-preview-body').clientWidth")).isTrue();
     }
@@ -161,7 +166,7 @@ class MassSignPreviewBrowserIT {
     @Test
     void cancellationDoesNotSignAndPreviewCanBeOpenedAgain() {
         openPreview();
-        page.locator("#es-id-test-cancel").click();
+        page.locator("#es-id-mass-sign-cancel").click();
         assertThat(page.locator("#es-id-signature-panel-host")).not().isVisible();
         assertEquals(null, page.evaluate("window.launched"));
         page.evaluate("() => ui.openMassSign(['1', '3'])");
@@ -178,7 +183,7 @@ class MassSignPreviewBrowserIT {
         assertThat(page.locator("#es-id-mass-sign-preview-content [role='status']")).containsText("La signature en masse a rencontré une erreur.");
         assertThat(page.locator("#es-id-check-validate-sign-button-end")).isDisabled();
         assertEquals(null, page.evaluate("window.launched"));
-        page.locator("#es-id-test-cancel").click();
+        page.locator("#es-id-mass-sign-cancel").click();
         assertThat(page.locator("#es-id-signature-panel-host")).not().isVisible();
     }
 
@@ -206,13 +211,30 @@ class MassSignPreviewBrowserIT {
         assertEquals(3, previewRequests);
     }
 
-    @Test
-    void noSelectedModeDisablesSigningWithoutRequestingAnotherPreview() {
-        openPreview();
-        page.evaluate("() => {document.getElementById('es-id-test-mode').checked=false;ui.checkAfterChangeSignType();}");
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void noSelectedModeDisplaysDocumentsWithUnknownStatus(boolean initiallySelected) {
+        if (initiallySelected) {
+            openPreview();
+            page.evaluate("() => {document.getElementById('es-id-test-mode').checked=false;ui.checkAfterChangeSignType();}");
+        } else {
+            page.navigate("http://signature.test/");
+            page.waitForFunction("window.ui !== undefined");
+            page.evaluate("() => {document.getElementById('es-id-test-mode').checked=false;ui.beginMassSign();}");
+        }
         assertThat(page.locator("#es-id-check-validate-sign-button-end")).isDisabled();
-        assertThat(page.locator("#es-id-mass-sign-preview-content")).containsText("Choisissez un mode");
-        assertEquals(1, previewRequests);
+        assertThat(page.locator("#es-id-mass-sign-preview-pending")).containsText("Document 1.pdf");
+        assertThat(page.locator("#es-id-mass-sign-preview-request-1 .text-secondary.fs-5")).hasText("?");
+        assertThat(page.locator("#es-id-mass-sign-preview-request-2 .text-danger")).hasCount(0);
+        assertThat(page.locator("#es-id-mass-sign-preview-kept-title")).hasText("À signer (?)");
+        int expectedRequests = 1;
+        if (initiallySelected) {
+            expectedRequests = 2;
+        }
+        assertEquals(expectedRequests, previewRequests);
+        page.locator("#es-id-test-other-mode").check();
+        assertThat(page.locator("#es-id-mass-sign-preview-kept-title")).hasText("À signer (1)");
+        assertThat(page.locator("#es-id-check-validate-sign-button-end")).isEnabled();
     }
 
     @Test
@@ -279,13 +301,15 @@ class MassSignPreviewBrowserIT {
                 + document.getElementById("es-id-mass-sign-preview-dialog").outerHtml()
                 + document.getElementById("es-id-mass-sign-preview-loading-template").outerHtml()
                 + Jsoup.parse(new ClassPathResource("templates/fragments/signbooks/client-templates.html").getContentAsString(StandardCharsets.UTF_8)).getElementById("es-id-signbook-unviewed-template").outerHtml();
+        String cancelButton = Jsoup.parse(new ClassPathResource("templates/fragments/signatures/sign-validation-modal.html")
+                .getContentAsString(StandardCharsets.UTF_8)).getElementById("es-id-mass-sign-cancel").outerHtml();
         return "<html><head><link rel='stylesheet' href='/css/style.css'><link rel='stylesheet' href='/vendor/bootstrap/dist/css/bootstrap.min.css'><link rel='stylesheet' href='/vendor/@flaticon/flaticon-uicons/css/regular/rounded.css'><meta name='_csrf_header' content='X-CSRF-TOKEN'><meta name='_csrf' content='test-token'></head><body>"
                 + render(modal, null)
                 + "<div id='es-id-signature-panel-host' class='modal fade' tabindex='-1'><div class='modal-dialog modal-lg modal-dialog-scrollable'><div class='modal-content'>"
                 + "<div id='es-id-signature-panel-body' class='modal-body'><div id='es-id-select-type-div' data-choose-type-message='Choisissez un mode'>"
                 + "<input id='es-id-test-mode' type='radio' name='certType' value='userCert' checked>"
                 + "<input id='es-id-test-other-mode' type='radio' name='certType' value='nexuCert'></div></div>"
-                + "<div class='modal-footer'><button id='es-id-test-cancel' data-bs-dismiss='modal'>Cancel</button><button id='es-id-check-validate-sign-button-end'>Sign</button></div></div></div></div>"
+                + "<div id='es-id-bulk-signature-footer' class='modal-footer'><div id='es-id-mass-sign-preview-legend' class='d-flex flex-wrap align-items-center gap-3 me-auto small'></div>" + render(cancelButton, null) + "<button id='es-id-check-validate-sign-button-end'>Sign</button></div></div></div></div>"
                 + "<input class='sign-requests-ids' type='checkbox' value='1' checked data-es-viewed='true'>"
                 + "<input class='sign-requests-ids' type='checkbox' value='3' checked data-es-viewed='true'>"
                 + "<script src='/vendor/bootstrap/dist/js/bootstrap.bundle.min.js'></script><script>"
@@ -296,6 +320,7 @@ class MassSignPreviewBrowserIT {
     }
 
     private String preview() throws Exception {
+        String signWith = previewModes.get(previewModes.size() - 1);
         MassSignPreviewDto massSignPreviewDto = new MassSignPreviewDto();
         for (long id : new long[]{7, 8}) {
             MassSignPreviewDto.SignBookDto signBookDto = new MassSignPreviewDto.SignBookDto();
@@ -319,7 +344,7 @@ class MassSignPreviewBrowserIT {
         }
         org.esupportail.esupsignature.service.SignBookService signBookService =
                 org.mockito.Mockito.mock(org.esupportail.esupsignature.service.SignBookService.class);
-        org.mockito.Mockito.when(signBookService.previewMassSign("user", "authenticated", "[1,3]", "userCert"))
+        org.mockito.Mockito.when(signBookService.previewMassSign("user", "authenticated", "[1,3]", signWith))
                 .thenReturn(massSignPreviewDto);
         org.esupportail.esupsignature.web.controller.user.SignBookController signBookController =
                 new org.esupportail.esupsignature.web.controller.user.SignBookController(null, null, null, null, null,
@@ -342,7 +367,7 @@ class MassSignPreviewBrowserIT {
                         .post("/user/signbooks/mass-sign-preview")
                         .flashAttr("userEppn", "user").flashAttr("authUserEppn", "authenticated")
                         .header("HX-Request", "true").header("Accept-Language", "fr")
-                        .param("ids", "[1,3]").param("signWith", "userCert"))
+                        .param("ids", "[1,3]").param("signWith", signWith))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.view()
                         .name("user/signbooks/mass-sign-preview :: content"))

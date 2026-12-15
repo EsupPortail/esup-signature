@@ -213,7 +213,8 @@ public class DssClientSignatureService {
             assertMessageType(signResponseNode, "sign_response", documentNames);
 			assertSession(signResponseNode, sessionId);
             assertNotCancelled(deviceId, true);
-            connectionRegistry.setWorkflowPhase(deviceId, "finalizing");
+            connectionRegistry.startFinalization(deviceId, preparedSignatures.stream()
+                    .mapToInt(preparedSignature -> preparedSignature.getDocuments().size()).sum());
             List<byte[]> signatureValues = readSignatureValues(signResponseNode, preparedSignatures.size());
 
             for (PreparedSignature preparedSignature : preparedSignatures) {
@@ -228,6 +229,7 @@ public class DssClientSignatureService {
                 SignDocumentResponse ignored = nexuService.getSignDocumentResponse(preparedSignature.getId(), signResponse, abstractSignatureForm, userEppn);
                 updateSignatureState(userEppn, authUserEppn, preparedSignature.getId(), massSignReportId);
                 pendingIds.remove(preparedSignature.getId());
+                connectionRegistry.advanceFinalization(deviceId, preparedSignature.getDocuments().size());
                 logger.info("DSS client signature confirmed for user {} signRequest {} device {}", userEppn, preparedSignature.getId(), deviceId);
             }
         } catch (Exception e) {

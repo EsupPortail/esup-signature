@@ -1094,13 +1094,6 @@ export class ListSignBooksUi {
         const signWith = this.certTypeInputs.find(input => input.checked && !input.disabled)?.value;
         const content = document.getElementById('es-id-mass-sign-preview-content');
         content.replaceChildren(cloneTemplate('es-id-mass-sign-preview-loading-template'));
-        if (!signWith) {
-            source.esMassSignPreviewRequest = null;
-            htmx.trigger(source, 'htmx:abort');
-            source.esPreviewPending = false;
-            content.querySelector('[role="status"]').textContent = document.getElementById('es-id-select-type-div')?.dataset.chooseTypeMessage || '';
-            return;
-        }
         source.esMassSignPreviewUi = this;
         source.esMassSignPreviewRequest = {ids, signWith};
         source.esPreviewPending = true;
@@ -1111,7 +1104,9 @@ export class ListSignBooksUi {
     bindMassSignPreview(request) {
         if (request !== document.getElementById('es-id-mass-sign-preview-source').esMassSignPreviewRequest) return;
         const body = document.getElementById('es-id-mass-sign-preview-body');
-        this.massSignValidIds = body?.dataset.esIds?.split(',').filter(Boolean) || [];
+        if (request.signWith) {
+            this.massSignValidIds = body?.dataset.esIds?.split(',').filter(Boolean) || [];
+        }
         this.massSignPreviewMode = request.signWith;
         document.getElementById('es-id-check-validate-sign-button-end').disabled = !this.massSignValidIds.length;
     }
@@ -1276,7 +1271,7 @@ document.addEventListener('htmx:config:request', event => {
     const request = ctx.sourceElement.esMassSignPreviewRequest;
     ctx.massSignPreviewRequest = request;
     ctx.request.body.set('ids', JSON.stringify(request.ids));
-    ctx.request.body.set('signWith', request.signWith);
+    ctx.request.body.set('signWith', request.signWith || '');
 });
 document.addEventListener('htmx:after:swap', event => {
     const ctx = event.detail.ctx;

@@ -8,22 +8,27 @@
         </h2>
     </div>
     <div id="es-id-mass-sign-preview-body" th:attr="data-es-ids=${#strings.listJoin(preview.validIds, ',')}">
-        <p class="text-body-secondary mb-4" th:text="#{massSign.preview.help}"></p>
-        <section id="es-id-mass-sign-preview-kept" th:unless="${#lists.isEmpty(preview.validIds)}" aria-labelledby="es-id-mass-sign-preview-kept-title" class="mb-4">
-            <h3 id="es-id-mass-sign-preview-kept-title" class="fs-6 text-success d-flex align-items-center gap-2 mb-3">
-                <i class="fi fi-rr-check-circle" aria-hidden="true"></i>
-                <span th:text="#{massSign.preview.kept(${#lists.size(preview.validIds)})}"></span>
-            </h3>
+        <section id="es-id-mass-sign-preview-pending" th:if="${pendingSignWith == true}" aria-labelledby="es-id-mass-sign-preview-title">
+            <th:block th:replace="~{:: books(${preview.signBooks}, false)}"></th:block>
+        </section>
+        <section th:if="${pendingSignWith != true}" id="es-id-mass-sign-preview-kept" th:unless="${#lists.isEmpty(preview.validIds)}" aria-labelledby="es-id-mass-sign-preview-kept-title" class="mb-4">
             <th:block th:replace="~{:: books(${preview.signBooks.?[valid]}, true)}"></th:block>
         </section>
-        <section id="es-id-mass-sign-preview-excluded" th:unless="${#lists.isEmpty(preview.signBooks.?[!valid])}" aria-labelledby="es-id-mass-sign-preview-excluded-title">
-            <h3 id="es-id-mass-sign-preview-excluded-title" class="fs-6 text-danger d-flex align-items-center gap-2 mb-2">
-                <i class="fi fi-rr-cross-circle" aria-hidden="true"></i>
-                <span th:text="#{massSign.preview.excluded(${#lists.size(preview.signBooks.?[!valid])})}"></span>
-            </h3>
-            <p class="small text-body-secondary" th:text="#{massSign.preview.excludedBook}"></p>
+        <section th:if="${pendingSignWith != true}" id="es-id-mass-sign-preview-excluded" th:unless="${#lists.isEmpty(preview.signBooks.?[!valid])}" aria-labelledby="es-id-mass-sign-preview-excluded-title">
             <th:block th:replace="~{:: books(${preview.signBooks.?[!valid]}, false)}"></th:block>
         </section>
+    </div>
+    <div id="es-id-mass-sign-preview-legend" class="d-flex flex-wrap align-items-center gap-3 me-auto small" hx-swap-oob="outerHTML">
+        <span id="es-id-mass-sign-preview-kept-title" class="text-success d-flex align-items-center gap-2">
+            <i class="fi fi-rr-check-circle" aria-hidden="true"></i>
+            <span th:if="${pendingSignWith == true}" th:text="#{massSign.preview.pendingKept}"></span>
+            <span th:if="${pendingSignWith != true}" th:text="#{massSign.preview.kept(${#lists.size(preview.validIds)})}"></span>
+        </span>
+        <span id="es-id-mass-sign-preview-excluded-title" class="text-danger d-flex align-items-center gap-2">
+            <i class="fi fi-rr-cross-circle" aria-hidden="true"></i>
+            <span th:if="${pendingSignWith == true}" th:text="#{massSign.preview.pendingExcluded}"></span>
+            <span th:if="${pendingSignWith != true}" th:text="#{massSign.preview.excluded(${#lists.size(preview.signBooks.?[!valid])})}"></span>
+        </span>
     </div>
 </th:block>
 <th:block th:fragment="books(signBooks, kept)">
@@ -36,17 +41,18 @@
         <ul class="list-group list-group-flush">
             <li th:each="signRequest : ${signBook.signRequests}" class="list-group-item border-0">
                 <div th:id="'es-id-mass-sign-preview-request-' + ${signRequest.id}" class="d-flex align-items-start gap-3 py-1">
-                    <i th:if="${kept}" class="fi fi-rr-check-circle text-success fs-5" aria-hidden="true"></i>
-                    <i th:if="${signRequest.failure != null}" class="fi fi-rr-cross-circle text-danger fs-5" aria-hidden="true"></i>
-                    <i th:if="${!kept and signRequest.failure == null}" class="fi fi-rr-ban text-secondary fs-5" aria-hidden="true"></i>
+                    <span th:if="${pendingSignWith == true}" class="text-secondary fs-5" th:text="#{massSign.preview.unknown}" th:title="#{signModal.chooseType}"></span>
+                    <i th:if="${kept && pendingSignWith != true}" class="fi fi-rr-check-circle text-success fs-5" aria-hidden="true"></i>
+                    <i th:if="${pendingSignWith != true && signRequest.failure != null}" class="fi fi-rr-cross-circle text-danger fs-5" aria-hidden="true"></i>
+                    <i th:if="${pendingSignWith != true && !kept and signRequest.failure == null}" class="fi fi-rr-ban text-secondary fs-5" aria-hidden="true"></i>
                     <div th:id="'es-id-mass-sign-preview-detail-' + ${signRequest.id}" class="flex-grow-1">
                         <span th:each="fileName : ${signRequest.fileNames}" class="fw-semibold text-break d-block" th:text="${fileName}"></span>
                         <span th:if="${kept}" class="small text-success d-block" th:text="#{massSign.preview.ready}"></span>
-                        <span th:if="${signRequest.failure != null}" class="d-block small mt-1">
+                        <span th:if="${pendingSignWith != true && signRequest.failure != null}" class="d-block small mt-1">
                             <span class="text-body-secondary" th:text="#{massSign.preview.reason}"></span>
                             <strong th:text="#{'massSign.preview.reason.' + ${signRequest.failure}}"></strong>
                         </span>
-                        <span th:if="${signRequest.failure == null and !kept}" class="d-block small text-body-secondary mt-1" th:text="#{massSign.preview.excludedSibling}"></span>
+                        <span th:if="${pendingSignWith != true && signRequest.failure == null and !kept}" class="d-block small text-body-secondary mt-1" th:text="#{massSign.preview.excludedSibling}"></span>
                     </div>
                 </div>
             </li>

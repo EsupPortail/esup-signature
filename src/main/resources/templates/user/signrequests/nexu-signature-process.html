@@ -13,13 +13,13 @@
             <li aria-current="page" class="breadcrumb-item es-breadcrumb-title active gap-2"><i class="fi fi-rr-file-signature"></i>Signature eIDAS</li>
         </ol>
     </nav>
-    <th:block layout:replace="~{fragments/layout/content :: document(contentClasses='flex-column align-content-center gap-1 gap-xxl-3')}">
-<div layout:fragment="content">
-        <div class="col-12 col-xl-10 mx-auto p-2">
-            <div th:replace="~{user/signrequests/includes/modals/nexu-process-content :: content}"></div>
+    <th:block layout:replace="~{fragments/layout/content :: workspace(contentClasses='es-layout-mobile-breadcrumb', panelClasses='d-flex', sidebar=false)}">
+        <div layout:fragment="content-panel">
+            <div id="es-nexu-page-panel" class="d-flex flex-grow-1 p-2 p-lg-3">
+                <div th:replace="~{user/signrequests/includes/modals/nexu-process-content :: content}"></div>
+            </div>
         </div>
-    </div>
-</th:block>
+    </th:block>
 </main>
 <th:block layout:fragment="page-footer">
     <footer th:replace="~{fragments/layout/footer :: footer}"></footer>

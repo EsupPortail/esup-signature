@@ -328,6 +328,9 @@
                 </div>
             </div>
             <div id="es-id-bulk-signature-footer" class="modal-footer" th:if="${signRequest == null && (signType == T(org.esupportail.esupsignature.entity.enums.SignType).visa || signType == T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa || signWiths.size() > 0)}">
+                <div id="es-id-mass-sign-preview-legend" class="d-flex flex-wrap align-items-center gap-3 me-auto small"></div>
+                <button id="es-id-mass-sign-cancel" type="button" class="btn btn-outline-secondary"
+                        data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
                 <button id="es-id-check-validate-sign-button-end"
                         class="btn btn-success me-1" th:value="${signRequest != null ? signRequest.id : ''}" autofocus>
                     <span th:unless="${signType == T(org.esupportail.esupsignature.entity.enums.SignType).visa || signType == T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa}" th:text="#{common.action.sign}"></span>

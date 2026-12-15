@@ -65,4 +65,17 @@ class NexuProcessCancellationTest {
         controller.dssClientDocuments("owner", "device", java.util.List.of(1L, 2L), "attempt", true, model);
         assertThat(model.get("completedSignatureCount")).isEqualTo(expectedCompleted);
     }
+    @Test
+    void finalizationExposesRealFileProgressForHtmx() {
+        when(dssClientDeviceService.findActiveDevice("owner", "device")).thenReturn(Optional.of(new DssClientDevice()));
+        DssClientSignatureService.PreparedDocuments preparedDocuments = mock(DssClientSignatureService.PreparedDocuments.class);
+        when(dssClientSignatureService.getPreparedDocuments("device", java.util.List.of(1L), "attempt")).thenReturn(preparedDocuments);
+        when(dssClientConnectionRegistry.getWorkflow("device")).thenReturn(java.util.Map.of(
+                "phase", "finalizing", "finalizedDocuments", 2, "totalDocuments", 3));
+        org.springframework.ui.ExtendedModelMap model = new org.springframework.ui.ExtendedModelMap();
+        controller.dssClientDocuments("owner", "device", java.util.List.of(1L), "attempt", true, model);
+        assertThat(model).containsEntry("finalizedDocuments", 2).containsEntry("totalDocuments", 3)
+                .containsEntry("finalizationPercent", 66).containsEntry("statusOnly", true);
+    }
+
 }

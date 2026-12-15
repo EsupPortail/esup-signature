@@ -229,6 +229,28 @@ public class DssClientConnectionRegistry {
                 "sessionId", current.get("sessionId"), "phase", phase, "deadlineEpochMs", 0L));
     }
 
+    public void startFinalization(String deviceId, int totalDocuments) {
+        workflowByDevice.computeIfPresent(deviceId, (ignored, current) -> Map.of(
+                "sessionId", current.get("sessionId"), "phase", "finalizing", "deadlineEpochMs", 0L,
+                "finalizedDocuments", 0, "totalDocuments", totalDocuments));
+    }
+
+    public void advanceFinalization(String deviceId, int documentCount) {
+        if (documentCount <= 0) {
+            return;
+        }
+        workflowByDevice.computeIfPresent(deviceId, (ignored, current) -> {
+            if (!"finalizing".equals(current.get("phase"))) {
+                return current;
+            }
+            int completed = ((Number) current.get("finalizedDocuments")).intValue();
+            int total = ((Number) current.get("totalDocuments")).intValue();
+            Map<String, Object> updated = new LinkedHashMap<>(current);
+            updated.put("finalizedDocuments", Math.min(total, completed + documentCount));
+            return Map.copyOf(updated);
+        });
+    }
+
     public Map<String, Object> getWorkflow(String deviceId) {
         Map<String, Object> current = workflowByDevice.get(deviceId);
         if (current == null) {
