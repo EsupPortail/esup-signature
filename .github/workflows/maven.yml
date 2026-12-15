@@ -92,6 +92,7 @@ jobs:
       - name: Maven Failsafe Playwright UI tests
         run: >
           mvn -B verify
+          -Dspring.config.location=src/test/resources/application-test.yml
           -Djava.io.tmpdir=/opt/esup-signature-test-work/tmp
           -DskipSurefire=true
           -DskipDockerCompose=false
