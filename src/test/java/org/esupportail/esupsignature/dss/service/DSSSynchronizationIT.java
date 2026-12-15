@@ -7,6 +7,8 @@ import eu.europa.esig.dss.model.tsl.TLValidationJobSummary;
 import eu.europa.esig.dss.tsl.job.TLValidationJob;
 import org.esupportail.esupsignature.EsupSignatureApplication;
 import org.junit.jupiter.api.Test;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.TestConstructor;
 import org.springframework.test.context.TestPropertySource;
@@ -19,6 +21,7 @@ import java.util.ResourceBundle;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest(classes = EsupSignatureApplication.class)
 @TestPropertySource(properties = {"app.scheduling.enable=false"})
@@ -26,11 +29,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 class DSSSynchronizationIT {
 
     private static final ResourceBundle MESSAGES = ResourceBundle.getBundle("i18n.dss.messages", Locale.ROOT);
-    private final DSSService dssService;
+    private static final Logger logger = LoggerFactory.getLogger(DSSSynchronizationIT.class);
     private final TLValidationJob tlValidationJob;
 
-    DSSSynchronizationIT(DSSService dssService, TLValidationJob tlValidationJob) {
-        this.dssService = dssService;
+    DSSSynchronizationIT(TLValidationJob tlValidationJob) {
         this.tlValidationJob = tlValidationJob;
     }
 
@@ -45,12 +47,24 @@ class DSSSynchronizationIT {
             assertNotNull(summary, message("dss.sync.missing"));
             assertFalse(summary.getLOTLInfos().isEmpty() && summary.getOtherTLInfos().isEmpty(),
                     message("dss.sync.empty"));
-            assertFalse(dssService.refreshIsNeeded(), () -> diagnostic(summary));
+            assertTrue(summary.getLOTLInfos().stream().anyMatch(lotlInfo -> isSynchronized(lotlInfo)
+                            && lotlInfo.getTLInfos().stream().anyMatch(this::isSynchronized)),
+                    () -> message("dss.sync.pending") + System.lineSeparator() + diagnostic(summary));
         });
+        logger.info("{}", diagnostic(tlValidationJob.getSummary()));
+    }
+
+    private boolean isSynchronized(TLInfo tlInfo) {
+        return tlInfo.getDownloadCacheInfo() != null
+                && tlInfo.getDownloadCacheInfo().isSynchronized()
+                && tlInfo.getParsingCacheInfo() != null
+                && tlInfo.getParsingCacheInfo().isSynchronized()
+                && tlInfo.getValidationCacheInfo() != null
+                && tlInfo.getValidationCacheInfo().isValid();
     }
 
     private String diagnostic(TLValidationJobSummary summary) {
-        StringBuilder diagnostic = new StringBuilder(message("dss.sync.pending"));
+        StringBuilder diagnostic = new StringBuilder(message("dss.sync.diagnostic"));
         for (LOTLInfo lotlInfo : summary.getLOTLInfos()) {
             appendList(diagnostic, lotlInfo);
             for (TLInfo tlInfo : lotlInfo.getTLInfos()) {

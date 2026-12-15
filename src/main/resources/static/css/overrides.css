@@ -840,7 +840,7 @@ body.signbooks-list-page.signbooks-list-loading #es-signbooks-initial-loader {
 
 .modal:not(.es-signrequest-sidepanel):not(.file-zoom-dialog) .modal-header,
 .es-dialog-heading[data-es-dialog-variant="action"] {
-    border-bottom: var(--bs-border-width) solid var(--bs-border-color);
+    /*border-bottom: var(--bs-border-width) solid var(--bs-border-color);*/
 }
 
 .es-dialog-heading[data-es-dialog-variant="action"] {
@@ -852,7 +852,7 @@ body.signbooks-list-page.signbooks-list-loading #es-signbooks-initial-loader {
     flex-shrink: 0;
     justify-content: flex-end;
     flex-wrap: wrap !important;
-    border-top: var(--bs-border-width) solid var(--bs-border-color) !important;
+    /*border-top: var(--bs-border-width) solid var(--bs-border-color) !important;*/
 }
 
 .modal:is(.es-modal-message, :has(.es-dialog-heading[data-es-dialog-variant="message"])) {

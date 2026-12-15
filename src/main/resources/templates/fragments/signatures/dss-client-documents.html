@@ -10,9 +10,10 @@
         <section id="es-dss-client-main" th:if="${preparedDocuments != null}"
                  class="es-dss-client-panel d-flex flex-column border rounded-4 p-4 bg-body-tertiary"
                  aria-labelledby="es-dss-client-documents-title">
-            <header th:fragment="status" id="es-dss-client-status" class="mb-4 pb-3 border-bottom" th:if="${workflow != null && !workflow.isEmpty()}"
+            <div th:fragment="status" id="es-dss-client-status" class="mb-4" th:if="${workflow != null && !workflow.isEmpty()}"
                     th:attr="hx-get=@{/nexu-sign/dss-client-documents(deviceId=${deviceId},ids=${ids},preparationId=${preparationId},statusOnly=true)}"
                     hx-trigger="every 1s" hx-target="this" hx-swap="outerHTML">
+                <div id="es-dss-client-status-summary" class="pb-3 mb-4 border-bottom">
                 <ol id="es-dss-client-steps" class="list-unstyled d-flex justify-content-between gap-2 mb-3">
                     <li class="d-flex flex-column flex-sm-row align-items-center gap-2 small"
                         th:each="phase, step : ${ {'documents_review', 'certificate_selection', 'signing'} }"
@@ -27,12 +28,19 @@
                 <p id="es-dss-client-countdown" class="font-monospace small text-body-secondary mb-2" th:if="${workflow.deadlineEpochMs > 0}"
                    th:attr="data-deadline-epoch-ms=${workflow.deadlineEpochMs}"
                    th:text="#{dssclient.workflow.remaining(${workflow.remainingSeconds})}"></p>
-                <p id="es-dss-client-current-phase" class="small fw-semibold mb-0" th:if="${workflow.phase != 'documents_review'}" th:text="#{${'dssclient.workflow.' + workflow.phase}}"></p>
-                <p id="es-dss-client-signature-progress" class="small mb-0 mt-2" th:if="${workflow.phase == 'signing' && signatureProgress != null && signatureProgress.active}"
-                   th:text="#{dssclient.workflow.progress(${signatureProgress.completed},${signatureProgress.total})}"></p>
-            </header>
+                <p id="es-dss-client-signature-progress" class="small mb-0 mt-2"
+                   th:text="#{dssclient.workflow.progress(${completedSignatureCount},${preparedDocuments.signatureCount})}"></p>
+                </div>
+                <header class="d-flex align-items-center gap-3">
+                    <span class="es-nexu-process__icon es-nexu-process__icon--primary mb-0 flex-shrink-0" aria-hidden="true"><i class="fi fi-rr-process"></i></span>
+                    <div id="es-dss-client-step-heading">
+                        <h4 id="es-dss-client-documents-title" class="h6 mb-2" th:text="#{${'dssclient.workflow.instruction.' + workflow.phase}}"></h4>
+                        <p class="small text-body-secondary mb-0" th:text="#{dssclient.documents.counts(${preparedDocuments.signatureCount},${preparedDocuments.fileCount})}"></p>
+                    </div>
+                </header>
+            </div>
             <section id="es-dss-client-document-list" hx-preserve class="d-flex flex-column flex-grow-1" aria-labelledby="es-dss-client-documents-title">
-                <header class="d-flex align-items-center gap-3 mb-4">
+                <header class="d-flex align-items-center gap-3 mb-4" th:if="${workflow == null || workflow.isEmpty()}">
                     <span class="es-nexu-process__icon es-nexu-process__icon--primary mb-0 flex-shrink-0" aria-hidden="true"><i class="fi fi-rr-document"></i></span>
                     <div id="es-dss-client-documents-heading">
                         <h4 id="es-dss-client-documents-title" class="h6 mb-2" th:text="#{dssclient.documents.compare}"></h4>
@@ -44,8 +52,9 @@
                         <p class="es-nexu-process__eyebrow mb-3" th:text="#{dssclient.documents.signature(${signature.count})}"></p>
                         <ul class="list-unstyled mb-0">
                             <li th:each="document, file : ${group}" class="my-2 text-break">
-                                <label class="form-label fw-semibold user-select-text" th:for="${'es-dss-document-' + signature.index + '-' + file.index}"
-                                       th:text="${document.name}"></label>
+                                <p class="fw-semibold user-select-text mb-1" th:text="${document.name}"></p>
+                                <label class="form-label fw-normal user-select-text" th:for="${'es-dss-document-' + signature.index + '-' + file.index}"
+                                       th:text="#{dssclient.documents.fingerprint}"></label>
                                 <input type="text" readonly class="form-control font-monospace small user-select-text" spellcheck="false"
                                           th:id="${'es-dss-document-' + signature.index + '-' + file.index}"
                                           th:value="${document.sha256}">

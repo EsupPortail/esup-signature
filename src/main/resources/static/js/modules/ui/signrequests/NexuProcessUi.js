@@ -295,7 +295,11 @@ export class NexuProcessUi {
                 throw error;
             }
             attempt.completed = true;
-            await htmx.ajax('GET', documentsUrl, {target: '#es-dss-client-documents', swap: 'outerHTML'});
+            const completedDocuments = document.getElementById('es-dss-client-documents');
+            if (completedDocuments) {
+                completedDocuments.querySelectorAll('[hx-get]').forEach(element => htmx.trigger(element, 'htmx:abort'));
+                htmx.swap({sourceElement: completedDocuments, target: completedDocuments, text: '', swap: 'delete'});
+            }
             this.setProcessState('success');
             const returnLink = document.getElementById('es-id-return2');
             if (returnLink && ids.length > 1) {

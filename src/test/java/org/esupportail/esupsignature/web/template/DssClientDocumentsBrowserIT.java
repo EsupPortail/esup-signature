@@ -20,12 +20,13 @@ import static org.esupportail.esupsignature.web.template.RgaaLotOneTestSupport.r
 class DssClientDocumentsBrowserIT {
     @ParameterizedTest
     @CsvSource({"localhost,false", "signature.test,false", "signature.test,true"})
-    void signingKeepsMetadataVisibleAtResultWithoutAnotherConfirmation(String host, boolean metadataFails) {
+    void signingRemovesDocumentsAtResultWithoutAnotherConfirmation(String host, boolean metadataFails) {
         try (Playwright playwright = Playwright.create();
              Browser browser = playwright.chromium().launch()) {
             Page page = browser.newPage();
             List<String> errors = new ArrayList<>();
             java.util.concurrent.atomic.AtomicInteger signRequests = new java.util.concurrent.atomic.AtomicInteger();
+            java.util.concurrent.atomic.AtomicInteger documentRequests = new java.util.concurrent.atomic.AtomicInteger();
             page.onPageError(errors::add);
             page.route("**/*", route -> {
                 String path = java.net.URI.create(route.request().url()).getPath();
@@ -62,6 +63,7 @@ class DssClientDocumentsBrowserIT {
                             .containsPattern("preparationId=[0-9a-f]{32}");
                     route.fulfill(new Route.FulfillOptions().setContentType("application/json").setBody("{\"status\":\"signed\"}"));
                 } else if (path.equals("/nexu-sign/dss-client-documents")) {
+                    documentRequests.incrementAndGet();
                     assertThat(route.request().url()).contains("preparationId=");
                     if (metadataFails) {
                         route.fulfill(new Route.FulfillOptions().setStatus(500));
@@ -95,8 +97,8 @@ class DssClientDocumentsBrowserIT {
                 assertThat(page.evaluate("() => window.signingError === true")).isEqualTo(true);
                 assertThat(page.evaluate("() => window.retryAvailable")).isEqualTo(true);
             } else {
-                com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(
-                        page.locator("#es-dss-client-documents input[type=text]")).hasValue("test-hash");
+                assertThat(page.locator("#es-dss-client-documents").count()).isZero();
+                assertThat(documentRequests.get()).isEqualTo(1);
                 assertThat(page.locator("body").getAttribute("data-state")).isEqualTo("success");
                 assertThat(page.locator("#es-id-return2").getAttribute("href")).isEqualTo("/user/signbooks");
                 assertThat(page.evaluate("() => window.signingError === true")).isEqualTo(false);
@@ -107,8 +109,8 @@ class DssClientDocumentsBrowserIT {
     }
 
     @ParameterizedTest
-    @CsvSource({"documents_review,1", "certificate_selection,2", "preparing,3", "signing,3", "finalizing,3"})
-    void workflowDisplaysThreeStepsAndDeadlineInTheDocumentPanel(String phase, int activeStep) throws Exception {
+    @CsvSource({"documents_review,1,0", "certificate_selection,2,0", "preparing,3,0", "signing,3,0", "signing,3,1", "finalizing,3,1"})
+    void workflowDisplaysThreeStepsAndDeadlineInTheDocumentPanel(String phase, int activeStep, int completed) throws Exception {
         PreparedDocuments preparedDocuments = mock(PreparedDocuments.class);
         when(preparedDocuments.getDocuments()).thenReturn(List.of(List.of(new DssClientDocumentDto("document.pdf", "a".repeat(64)))));
         when(preparedDocuments.getSignatureCount()).thenReturn(1);
@@ -119,7 +121,7 @@ class DssClientDocumentsBrowserIT {
                         new org.springframework.mock.web.MockHttpServletRequest(servletContext),
                         new org.springframework.mock.web.MockHttpServletResponse()), Locale.FRENCH);
         context.setVariables(Map.of("preparedDocuments", preparedDocuments, "deviceId", "device", "ids", List.of(1L),
-                "preparationId", "attempt", "workflow", Map.of("phase", phase,
+                "preparationId", "attempt", "completedSignatureCount", completed, "workflow", Map.of("phase", phase,
                         "deadlineEpochMs", 123456789L, "remainingSeconds", 247L)));
         String html = render("fragments/signatures/dss-client-documents", context,
                 "#es-dss-client-documents").selectFirst("#es-dss-client-documents").outerHtml();
@@ -147,14 +149,11 @@ class DssClientDocumentsBrowserIT {
                     page.addStyleTag(new Page.AddStyleTagOptions().setContent(new String(input.readAllBytes(), StandardCharsets.UTF_8)));
                 }
             }
-            if ("documents_review".equals(phase)) {
-                assertThat(page.locator("#es-dss-client-current-phase").count()).isZero();
-            } else {
-                assertThat(page.locator("#es-dss-client-current-phase").innerText()).isEqualTo(
-                        RgaaLotOneTestSupport.translatedMessage("dssclient.workflow." + phase));
-            }
             assertThat(page.locator("#es-dss-client-documents-title").innerText()).isEqualTo(
-                    RgaaLotOneTestSupport.translatedMessage("dssclient.documents.compare"));
+                    RgaaLotOneTestSupport.translatedMessage("dssclient.workflow.instruction." + phase));
+            assertThat(page.locator("#es-dss-client-status #es-dss-client-documents-title").count()).isEqualTo(1);
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-signature-progress")).isVisible();
+            assertThat(page.locator("#es-dss-client-signature-progress").innerText()).isEqualTo("Signatures effectuées : " + completed + " / 1");
             assertThat(page.locator("#es-dss-client-countdown").innerText()).contains("247 s");
             assertThat(page.locator("#es-dss-client-countdown").getAttribute("data-deadline-epoch-ms")).isEqualTo("123456789");
             assertThat(page.locator("#es-dss-client-documents-pending").count()).isZero();
@@ -166,7 +165,6 @@ class DssClientDocumentsBrowserIT {
             assertThat(page.locator("#es-dss-client-steps li[aria-current=true] .badge").innerText()).isEqualTo(Integer.toString(activeStep));
             assertThat(page.locator("#es-dss-client-main #es-dss-client-countdown").count()).isEqualTo(1);
             assertThat(page.locator("#es-dss-client-workflow #es-dss-client-countdown").count()).isZero();
-            assertThat(page.locator("#es-dss-client-workflow #es-dss-client-current-phase").count()).isZero();
             assertThat(page.locator("#es-dss-client-workflow").getAttribute("hx-preserve")).isNotNull();
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-spinner")).isVisible();
             for (int width : List.of(1280, 1920)) {
@@ -253,7 +251,10 @@ class DssClientDocumentsBrowserIT {
             Locator input = page.locator("#es-dss-document-0-0");
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(input).hasValue(hash);
             assertThat(page.locator("#es-dss-client-documents").innerText()).contains("2 signature(s), 3 fichier(s)");
-            assertThat(page.locator("label").first().innerText()).contains("<img");
+            assertThat(page.locator("#es-dss-client-document-list .fw-semibold").first().innerText()).contains("<img");
+            assertThat(page.locator("#es-dss-client-document-list label").allTextContents())
+                    .containsExactly("Empreinte avant signature", "Empreinte avant signature", "Empreinte avant signature");
+            assertThat(page.locator("label[for='es-dss-document-0-0']").count()).isEqualTo(1);
             assertThat(page.locator("#es-dss-client-documents img").count()).isZero();
             assertThat(page.locator("#es-dss-client-documents [hx-trigger]").count()).isZero();
             assertThat(input.getAttribute("type")).isEqualTo("text");
