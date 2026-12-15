@@ -687,6 +687,7 @@ public class MailService {
         ctx.setVariable("url", globalProperties.getRootUrl() + "/user/signbooks/"+ signBook.getId());
         ctx.setVariable("urlControl", globalProperties.getRootUrl() + "/public/control/" + signBook.getSignRequests().get(0).getToken());
         ctx.setVariable("signBook", signBook);
+        ctx.setVariable("requestComment", StringUtils.trimToNull(signBook.getDescription()));
         ctx.setVariable("signRequests", signBook.getSignRequests());
         PersonLdap personLdap = userService.findPersonLdapByUser(signBook.getCreateBy());
         if(personLdap != null) {

@@ -135,6 +135,7 @@ public class UiAdminWorkflowMapper {
         dto.setWorkflowSteps(workflow.getWorkflowSteps() == null ? List.of() : workflow.getWorkflowSteps().stream().map(step -> toAdminWorkflowStepDetailDto(step, WorkflowStepUserDto.forStep(step, usersByStep))).toList());
         dto.setFromCode(workflow.getFromCode());
         dto.setMessage(workflow.getMessage());
+        dto.setDefaultCommentMessage(workflow.getDefaultCommentMessage());
         return dto;
     }
 

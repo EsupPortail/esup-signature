@@ -30,6 +30,9 @@ public class Workflow {
     @Column(columnDefinition = "TEXT")
     private String message;
 
+    @Column(columnDefinition = "TEXT")
+    private String defaultCommentMessage;
+
     private Boolean disableEmailAlerts = false;
 
     private String mailFrom;
@@ -577,4 +580,12 @@ public class Workflow {
     public void setNbDaysBeforeAutoReplay(Integer nbDaysBeforeAutoReplay) {
         this.nbDaysBeforeAutoReplay = nbDaysBeforeAutoReplay;
     }
+    public String getDefaultCommentMessage() {
+        return defaultCommentMessage;
+    }
+
+    public void setDefaultCommentMessage(String defaultCommentMessage) {
+        this.defaultCommentMessage = defaultCommentMessage;
+    }
+
 }

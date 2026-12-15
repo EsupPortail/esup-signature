@@ -83,7 +83,7 @@
             <div class="form-group mb-3">
                 <div>
                     <label for="es-id-comment-wiz" class="form-label" th:text="#{fastSign.comment}"></label>
-                    <textarea id="es-id-comment-wiz" type="text" th:placeholder="#{fastSign.commentPlaceholder}" name="comment" class="form-control"></textarea>
+                    <textarea id="es-id-comment-wiz" type="text" th:placeholder="#{fastSign.commentPlaceholder}" name="comment" class="form-control" th:text="${workflow?.defaultCommentMessage}"></textarea>
                 </div>
             </div>
             <div class="form-group mb-3">

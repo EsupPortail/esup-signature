@@ -109,6 +109,8 @@ public class AdminWorkflowUpdateViewDto {
         private Boolean fromCode;
         private String message;
 
+        private String defaultCommentMessage;
+
         public WorkflowDto() {
         }
 
@@ -272,6 +274,9 @@ public class AdminWorkflowUpdateViewDto {
         public void setWorkflowSteps(List<WorkflowStepDto> workflowSteps) { this.workflowSteps = workflowSteps; }
         public Boolean getFromCode() { return fromCode; }
         public void setFromCode(Boolean fromCode) { this.fromCode = fromCode; }
+        public String getDefaultCommentMessage() { return defaultCommentMessage; }
+        public void setDefaultCommentMessage(String defaultCommentMessage) { this.defaultCommentMessage = defaultCommentMessage; }
+
         public String getMessage() { return message; }
         public void setMessage(String message) { this.message = message; }
     }
