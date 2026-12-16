@@ -177,3 +177,120 @@ test('edit permission preserves the annotation restrictions of the current step'
     placement.currentStepSingleSignWithAnnotation = true;
     assert.equal(placement.canAddAnnotations(), true);
 });
+
+function withAddSignButton(action) {
+    const previousDocument = globalThis.document;
+    function element(classes = []) {
+        const values = new Set(classes);
+        return {
+            textContent: '',
+            attributes: new Map(),
+            classList: {
+                contains: value => values.has(value),
+                toggle(value, enabled) {
+                    if (enabled) {
+                        values.add(value);
+                    } else {
+                        values.delete(value);
+                    }
+                }
+            },
+            setAttribute(name, value) { this.attributes.set(name, value); }
+        };
+    }
+    const button = element(['btn-outline-primary']);
+    const badge = element(['d-none']);
+    const count = element();
+    button.querySelector = () => ({textContent: 'Signature'});
+    badge.querySelector = selector => {
+        if (selector === '.es-add-sign-count') {
+            return count;
+        }
+        return {textContent: 'placed'};
+    };
+    globalThis.document = {
+        getElementById(id) {
+            if (id === 'es-id-add-sign-button') {
+                return button;
+            }
+            return badge;
+        }
+    };
+    const placement = controller({
+        currentStepMultiSign: false,
+        currentSignRequestParamses: [],
+        getActiveSigns: () => [],
+        syncAddSignButtonState: SignPlacementController.prototype.syncAddSignButtonState
+    });
+    try {
+        action(placement, button, badge, count);
+    } finally {
+        globalThis.document = previousDocument;
+    }
+}
+
+test('imposed slots show progress and turn green only when all are filled', () => {
+    withAddSignButton((placement, button, badge, count) => {
+        placement.currentSignRequestParamses = [{ready: false}, {ready: false}];
+        placement.syncAddSignButtonState();
+        assert.equal(count.textContent, '0/2');
+        assert.equal(badge.classList.contains('d-none'), false);
+        assert.equal(badge.classList.contains('bg-secondary'), true);
+        assert.equal(badge.classList.contains('badge-success'), false);
+        placement.currentSignRequestParamses[0].ready = true;
+        placement.syncAddSignButtonState();
+        assert.equal(count.textContent, '1/2');
+        assert.equal(badge.classList.contains('badge-success'), false);
+        placement.currentSignRequestParamses[1].ready = true;
+        placement.syncAddSignButtonState();
+        assert.equal(count.textContent, '2/2');
+        assert.equal(badge.classList.contains('badge-success'), true);
+        assert.equal(badge.classList.contains('bg-secondary'), false);
+        placement.currentSignRequestParamses[0].ready = false;
+        placement.syncAddSignButtonState();
+        assert.equal(badge.classList.contains('badge-success'), false);
+        assert.equal(button.classList.contains('btn-outline-primary'), true);
+    });
+});
+
+test('single signature maximum hides the badge and uses light without disabling the button', () => {
+    withAddSignButton((placement, button, badge, count) => {
+        placement.syncAddSignButtonState();
+        assert.equal(badge.classList.contains('d-none'), true);
+        assert.equal(button.classList.contains('btn-light'), false);
+        placement.getActiveSigns = () => [{}];
+        placement.syncAddSignButtonState();
+        assert.equal(badge.classList.contains('d-none'), true);
+        assert.equal(count.textContent, '');
+        assert.equal(button.classList.contains('btn-light'), true);
+        assert.equal(button.classList.contains('btn-outline-primary'), false);
+        assert.equal(button.attributes.has('disabled'), false);
+        assert.equal(button.disabled, undefined);
+        assert.equal(button.attributes.get('aria-label'), 'Signature');
+        placement.getActiveSigns = () => [];
+        placement.syncAddSignButtonState();
+        assert.equal(button.classList.contains('btn-light'), false);
+        assert.equal(button.classList.contains('btn-outline-primary'), true);
+    });
+});
+
+test('unlimited signatures keep the primary button without a badge', () => {
+    withAddSignButton((placement, button, badge) => {
+        placement.currentStepMultiSign = true;
+        placement.getActiveSigns = () => [{}, {}];
+        placement.syncAddSignButtonState();
+        assert.equal(badge.classList.contains('d-none'), true);
+        assert.equal(button.classList.contains('btn-outline-primary'), true);
+    });
+});
+
+test('single signature insertion keeps the add button available when annotations are allowed', () => {
+    withAddSignButton((placement, button) => {
+        placement.signsList = [];
+        placement.signRequestParamses = new Map([[7, {}]]);
+        placement.currentStepSingleSignWithAnnotation = true;
+        placement.setSingleSignInsertionState(7, false);
+        assert.equal(button.attributes.has('aria-disabled'), false);
+        assert.deepEqual(placement.signsList, [7]);
+    });
+});

@@ -235,6 +235,11 @@ public class LiveWorkflowStepService {
 
     @Transactional
     public void replaceRecipientsToWorkflowStep(Long signBookId, Integer stepNumber, List<RecipientWsDto> recipientWsDtos, String authUserEppn, SignLevel minSignLevel, SignLevel maxSignLevel) throws EsupSignatureException {
+        replaceRecipientsToWorkflowStep(signBookId, stepNumber, recipientWsDtos, authUserEppn, minSignLevel, maxSignLevel, null);
+    }
+
+    @Transactional
+    public void replaceRecipientsToWorkflowStep(Long signBookId, Integer stepNumber, List<RecipientWsDto> recipientWsDtos, String authUserEppn, SignLevel minSignLevel, SignLevel maxSignLevel, Boolean allSignToComplete) throws EsupSignatureException {
         SignBook signBook = signBookRepository.findByIdForUpdate(signBookId).orElseThrow();
         LiveWorkflowStep liveWorkflowStep = signBook.getLiveWorkflow().getLiveWorkflowSteps().get(stepNumber - 1);
         if (signBook.getLiveWorkflow().getLiveWorkflowSteps().indexOf(liveWorkflowStep) + 1 < signBook.getLiveWorkflow().getCurrentStepNumber()) {
@@ -290,6 +295,9 @@ public class LiveWorkflowStepService {
             liveWorkflowStep.setMaxSignLevel(SignLevel.qualified);
             liveWorkflowStep.setMinSignLevel(minimum);
             liveWorkflowStep.setMaxSignLevel(maximum);
+        }
+        if (allSignToComplete != null) {
+            liveWorkflowStep.setAllSignToComplete(allSignToComplete);
         }
         String newRecipientsLabel = recipientsToLogLabel(recipients);
         if (signBook.getLiveWorkflow().getCurrentStep().equals(liveWorkflowStep)) {

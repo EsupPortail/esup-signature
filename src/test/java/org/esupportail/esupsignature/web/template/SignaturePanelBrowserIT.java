@@ -166,6 +166,20 @@ class SignaturePanelBrowserIT {
     }
 
     @Test
+    void rememberChoicesSwitchAndLabelAreVerticallyCentered() {
+        for (int width : List.of(1600, 390)) {
+            page.setViewportSize(width, 1000);
+            if (width == 390) {
+                page.locator("#es-id-signature-panel-submit").evaluate("element => element.click()");
+            }
+            assertThat(page.locator("#es-id-remember-signature-choices")).isVisible();
+            BoundingBox input = page.locator("#es-id-remember-signature-choices").boundingBox();
+            BoundingBox label = page.locator("label[for='es-id-remember-signature-choices']").boundingBox();
+            assertThat(Math.abs(input.y + input.height / 2 - label.y - label.height / 2)).isLessThan(1.0);
+        }
+    }
+
+    @Test
     void customScrollbarsPreserveThePdfAndSignaturePanelScrollTargets() {
         page.waitForFunction("""
             () => ['es-id-workspace-pdf', 'es-id-signature-panel-body'].every(id => {

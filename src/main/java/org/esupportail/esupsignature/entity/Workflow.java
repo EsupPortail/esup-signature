@@ -30,6 +30,9 @@ public class Workflow {
     @Column(columnDefinition = "TEXT")
     private String message;
 
+    @Column(columnDefinition = "TEXT")
+    private String defaultCommentMessage;
+
     private Boolean disableEmailAlerts = false;
 
     private String mailFrom;
@@ -71,6 +74,8 @@ public class Workflow {
     private Boolean forbidDownloadsBeforeEnd = false;
 
     private Integer nbDaysBeforeExpire;
+
+    private Integer nbDaysBeforeAutoReplay;
 
     @ElementCollection(targetClass = String.class, fetch = FetchType.EAGER)
     private Set<String> managers = new HashSet<>();
@@ -567,4 +572,20 @@ public class Workflow {
     public void setNbDaysBeforeExpire(Integer nbDaysBeforeExpire) {
         this.nbDaysBeforeExpire = nbDaysBeforeExpire;
     }
+
+    public Integer getNbDaysBeforeAutoReplay() {
+        return nbDaysBeforeAutoReplay;
+    }
+
+    public void setNbDaysBeforeAutoReplay(Integer nbDaysBeforeAutoReplay) {
+        this.nbDaysBeforeAutoReplay = nbDaysBeforeAutoReplay;
+    }
+    public String getDefaultCommentMessage() {
+        return defaultCommentMessage;
+    }
+
+    public void setDefaultCommentMessage(String defaultCommentMessage) {
+        this.defaultCommentMessage = defaultCommentMessage;
+    }
+
 }

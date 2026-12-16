@@ -272,22 +272,6 @@ export class SignatureFlowController {
         return true;
     }
 
-    disableImageStampModeTemporarily() {
-        const imageStampInput = Array.from(document.querySelectorAll('input[name="certType"]'))
-            .find(input => input.value === "imageStamp");
-        if (imageStampInput == null || this.disabledImageStampMode != null) {
-            return;
-        }
-
-        this.disabledImageStampMode = {
-            wasAvailable: imageStampInput?.getAttribute("data-mode-available") === "true",
-            wasSelected: (imageStampInput?.checked === true)
-        };
-
-        this.signUi.setSignatureModeAvailability("imageStamp", false);
-        this.signUi.syncSignatureStepUi();
-    }
-
     restoreDisabledImageStampMode() {
         const disabledImageStampMode = this.disabledImageStampMode;
         if (disabledImageStampMode == null) {
@@ -305,6 +289,17 @@ export class SignatureFlowController {
 
         this.signUi.syncSignatureStepUi();
         this.signUi.updateMobileCertTypeVisibility();
+    }
+
+    canSignWithoutImage() {
+        if (this.signUi.currentSignType === 'hiddenVisa') {
+            return true;
+        }
+        const selectedMode = document.querySelector('#es-id-signature-mode-choices input[name="certType"]:checked');
+        return selectedMode != null
+            && selectedMode.dataset.modeAvailable !== 'false'
+            && selectedMode.dataset.compatible !== 'false'
+            && Number(selectedMode.dataset.level) >= 3;
     }
 
     prepareLaunchSign(forcePanel = false) {
@@ -327,7 +322,8 @@ export class SignatureFlowController {
                 if (result === "ok") {
                     let signId = signUi.workspace.checkSignsPositions();
                     if (signId != null) {
-                        if(signUi.workspace.currentSignRequestParamses.length > 0 || signUi.stepRepeatable) {
+                        if (signUi.workspace.currentSignRequestParamses.length > 0
+                            || (signUi.stepRepeatable && signPlacementController.getActiveSigns().length > 0)) {
                             esupDialog.alert({
                                 dialogType: 'warning',
                                 message: globalThis.esupMessage('dialog.message.placeSignature'),
@@ -340,7 +336,7 @@ export class SignatureFlowController {
                                 }.bind(this)
                             });
                         } else {
-                            if(signUi.currentSignType === 'signature') {
+                            if (this.canSignWithoutImage()) {
                                 esupDialog.confirm({
                                     dialogType: 'warning',
                                     title: document.getElementById('es-id-sign-without-image-template').dataset.title,
@@ -355,29 +351,29 @@ export class SignatureFlowController {
                                             className: 'btn-outline-secondary'
                                         }
                                     },
-                                    callback: result => {
+                                    callback: (result, event) => {
                                         if (result) {
                                             this.checkAttachement().then(canContinue => {
                                                 if (canContinue) {
-                                                    this.disableImageStampModeTemporarily();
-                                                    this.confirmLaunchSignModal(true);
+                                                    this.confirmLaunchSignModal(false);
                                                 } else {
                                                     this.setLaunchButtonsDisabled(false);
                                                 }
                                             });
                                         } else {
                                             this.setLaunchButtonsDisabled(false);
-                                            this.activateAddSignButton();
+                                            if (event?.target?.closest('.bootbox-cancel') != null) {
+                                                this.activateAddSignButton();
+                                            }
                                         }
                                     }
                                 });
                             } else {
                                 esupDialog.alert({
                                     dialogType: 'warning',
-                                    message: globalThis.esupMessage('dialog.message.visaImageRequired'),
+                                    message: globalThis.esupMessage('dialog.message.placeSignature'),
                                     callback: function () {
                                         this.setLaunchButtonsDisabled(false);
-                                        this.activateAddSignButton();
                                     }.bind(this)
                                 });
                             }
@@ -593,6 +589,10 @@ export class SignatureFlowController {
             this.setContextualPassword("");
         }
 
+        if (selectedCertType === 'nexuCert' && signUi.nexuProcessModal) {
+            return signUi.showNexuPreparation(needsSignAll);
+        }
+
         if (!needsPassword && !needsSignAll) {
             return Promise.resolve(true);
         }
@@ -702,7 +702,7 @@ export class SignatureFlowController {
             this.setLaunchButtonsDisabled(false);
             return;
         }
-        if (signUi.isPdf && signUi.workspace.checkSignsPositions() != null && signUi.workspace.signType !== "hiddenVisa" && signUi.getSelectedCertType() === 'imageStamp') {
+        if (signUi.isPdf && signUi.workspace.checkSignsPositions() != null && signUi.currentSignType !== "hiddenVisa" && !this.canSignWithoutImage()) {
             esupDialog.alert({dialogType: 'warning', message: globalThis.esupMessage('dialog.message.placeSignature')});
             if ((signModal?.classList.contains('show') ?? false)) bootstrap.Modal.getOrCreateInstance(signModal).hide();
             this.setLaunchButtonsDisabled(false);
@@ -736,9 +736,13 @@ export class SignatureFlowController {
                     return;
                 }
                 console.log('launch sign for : ' + signUi.signRequestId);
-                bootstrap.Modal.getOrCreateInstance(document.getElementById('es-id-wait'), {backdrop: 'static', keyboard: false}).show();
+                if (!signUi.nexuPreparing) {
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById('es-id-wait'), {backdrop: 'static', keyboard: false}).show();
+                }
                 if(signUi.isPdf) {
-                    signUi.workspace.pdfViewer.promiseSaveValues().then(() => this.submitSignRequest());
+                    signUi.workspace.pdfViewer.promiseSaveValues().then(() => this.submitSignRequest()).catch(() => {
+                        this.showPreparationError(globalThis.esupMessage('dialog.message.draftSaveFailed'));
+                    });
                 } else {
                     this.submitSignRequest();
                 }
@@ -749,6 +753,17 @@ export class SignatureFlowController {
         }
     }
 
+    showPreparationError(message) {
+        this.signatureSubmissionStarted = false;
+        this.setLaunchButtonsDisabled(false);
+        if (this.signUi.nexuPreparing) {
+            this.signUi.showNexuPreparationError(message);
+            return;
+        }
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('es-id-wait')).hide();
+        esupDialog.alert({dialogType: 'error', message});
+    }
+
     async submitSignRequest() {
         const signUi = this.signUi;
         let signaturesCheck = true;
@@ -757,18 +772,14 @@ export class SignatureFlowController {
             await signUi.workspace?.waitForDraftSaves();
         } catch (error) {
             console.error("Unable to save drafts before signing", error);
-            bootstrap.Modal.getOrCreateInstance(document.getElementById('es-id-wait')).hide();
-            this.setLaunchButtonsDisabled(false);
-            esupDialog.alert({dialogType: 'error', message: globalThis.esupMessage('dialog.message.draftSaveFailed')});
+            this.showPreparationError(globalThis.esupMessage('dialog.message.draftSaveFailed'));
             return;
         }
         try {
             await signUi.workspace?.signPlacementController?.persistMobileSignaturePreviews?.();
         } catch (error) {
             console.error("Unable to persist mobile signature preview", error);
-            bootstrap.Modal.getOrCreateInstance(document.getElementById('es-id-wait')).hide();
-            this.setLaunchButtonsDisabled(false);
-            esupDialog.alert({dialogType: 'error', message: globalThis.esupMessage('dialog.message.mobileSignatureFailed')});
+            this.showPreparationError(globalThis.esupMessage('dialog.message.mobileSignatureFailed'));
             return;
         }
         if(signUi.isPdf) {
@@ -876,6 +887,8 @@ export class SignatureFlowController {
         }
         if(signaturesCheck) {
             this.sendData(this.state.signRequestUrlParams);
+        } else if (signUi.nexuPreparing) {
+            this.showPreparationError(globalThis.esupMessage('dialog.message.emptySignature'));
         } else {
             esupDialog.alert({dialogType: 'warning', message: globalThis.esupMessage('dialog.message.emptySignature')});
             this.setLaunchButtonsDisabled(false);
@@ -908,7 +921,7 @@ export class SignatureFlowController {
             if (nexuSignRequestIds != null) {
                 stageNexuPreference(signUi.signaturePanel?.selection, nexuSignRequestIds);
                 signUi.openNexuProcessModal(nexuSignRequestIds).then(opened => {
-                    if (!opened) {
+                    if (!opened && !signUi.nexuProcessModal) {
                         const params = new URLSearchParams();
                         nexuSignRequestIds.forEach(id => params.append('ids', id));
                         document.location.href = "/nexu-sign/start?" + params;
@@ -941,6 +954,10 @@ export class SignatureFlowController {
                 }
             }
         } catch (data) {
+            if (signUi.nexuPreparing) {
+                this.showPreparationError(data.responseText || globalThis.esupMessage('nexu.error.loadInterface'));
+                return;
+            }
             this.setContextualPassword("");
             this.setLaunchButtonsDisabled(false);
             document.querySelector("#es-id-sign-spinner")?.style.setProperty('display', 'none');

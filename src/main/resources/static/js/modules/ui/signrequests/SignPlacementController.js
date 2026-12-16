@@ -204,8 +204,6 @@ export class SignPlacementController extends EventFactory {
         }
         if (this.currentStepSingleSignWithAnnotation === false) {
             document.getElementById('insert-btn')?.setAttribute('disabled', 'disabled');
-        } else {
-            document.getElementById('es-id-add-sign-button')?.setAttribute('aria-disabled', 'true');
         }
     }
 
@@ -823,15 +821,27 @@ export class SignPlacementController extends EventFactory {
         }
         const count = this.getPlacedSignatureCount();
         const limit = this.getSignaturePlacementLimit();
-        const label = this.signType === "visa" ? "Insérer un visa" : "Insérer une signature";
-        addSignButton.setAttribute("aria-label", limit == null
-                ? label
-                : `${label}. ${count} sur ${limit} en place.`);
+        const hasSignSpots = this.hasCurrentStepSignSpots();
+        const maximumReached = !hasSignSpots && limit != null && count >= limit;
+        addSignButton.classList.toggle("btn-light", maximumReached);
+        addSignButton.classList.toggle("btn-outline-primary", !maximumReached);
+        const label = addSignButton.querySelector(".es-add-sign-button-label")?.textContent.trim() ?? "";
         const countBadge = document.getElementById("es-id-add-sign-button-count");
-        countBadge?.classList.add("badge-success");
-        countBadge?.classList.toggle("d-none", limit == null);
-        if (countBadge?.querySelector(".es-add-sign-count") != null) countBadge.querySelector(".es-add-sign-count").textContent = `${count}/${limit ?? ""}`;
-        if (countBadge?.querySelector(".visually-hidden") != null) countBadge.querySelector(".visually-hidden").textContent = limit == null ? "" : ` signature${limit > 1 ? "s" : ""} en place sur ${limit}`;
+        countBadge?.classList.toggle("badge-success", hasSignSpots && count === limit);
+        countBadge?.classList.toggle("bg-secondary", hasSignSpots && count !== limit);
+        countBadge?.classList.toggle("d-none", !hasSignSpots);
+        const countLabel = countBadge?.querySelector(".es-add-sign-count");
+        if (countLabel != null) {
+            countLabel.textContent = "";
+            if (hasSignSpots) {
+                countLabel.textContent = `${count}/${limit}`;
+            }
+        }
+        let accessibleLabel = label;
+        if (hasSignSpots) {
+            accessibleLabel = `${label}. ${count}/${limit} ${countBadge?.querySelector(".visually-hidden")?.textContent.trim() ?? ""}`;
+        }
+        addSignButton.setAttribute("aria-label", accessibleLabel);
     }
 
     hasPendingSignaturePlacement() {

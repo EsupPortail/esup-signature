@@ -175,6 +175,7 @@ export class ListSignBooksUi {
         this.initTagColumns();
         document.querySelector("#refresh-certType")?.addEventListener('click', e => this.checkSignOptions(), options);
         this.certTypeInputs.forEach(input => input.addEventListener("change", e => this.checkAfterChangeSignType(), options));
+        document.getElementById('es-id-mass-sign-modal-button')?.addEventListener('click', () => this.beginMassSign(), options);
         document.querySelector('#es-id-check-validate-sign-button-end')?.addEventListener('click', e => this.launchMassSign(), options);
         document.querySelector('#workflowFilter')?.addEventListener('change', e => this.buildUrlFilter(), options);
         this.initFilterSelect('#es-id-creator-filter');
@@ -478,8 +479,8 @@ export class ListSignBooksUi {
 
     async createNexuClient() {
         const status = await Nexu.getDssClientStatus();
-        if (status?.hasRegisteredDssClient === true) {
-            this.setNexuCertAvailability(status.hasConnectedDssClient === true);
+        if (status?.hasConnectedDssClient === true) {
+            this.setNexuCertAvailability(true);
             return;
         }
         return new Nexu(null, null, null, null, null, null, null,
@@ -514,6 +515,7 @@ export class ListSignBooksUi {
     }
 
     checkAfterChangeSignType() {
+        if (this.massSignIds) this.previewMassSign(this.massSignIds);
         let value = this.certTypeInputs.find(input => input.checked)?.value;
         setVisible(document.querySelector("#es-id-alert-sign-present"), false);
         if(value === "userCert") {
@@ -996,14 +998,22 @@ export class ListSignBooksUi {
         return value;
     }
 
-    launchMassSign() {
-        if (this.certTypeInputs.length && !this.certTypeInputs.some(input => input.checked && !input.matches(':disabled'))) {
-            esupDialog.alert({
-                dialogType: 'warning',
-                message: document.getElementById('es-id-select-type-div')?.dataset.chooseTypeMessage || ''
-            });
-            return;
-        }
+    async launchMassSign() {
+        const source = document.getElementById('es-id-mass-sign-preview-source');
+        const mode = this.certTypeInputs.find(input => input.checked && !input.disabled)?.value;
+        if (source?.esPreviewPending || !mode || mode !== this.massSignPreviewMode || !this.massSignValidIds?.length) return;
+        const ids = [...this.massSignValidIds];
+        document.getElementById('es-id-check-validate-sign-button-end').disabled = true;
+        const modalElement = document.getElementById('es-id-signature-panel-host');
+        await source.esPreviewShown;
+        await new Promise(resolve => {
+            modalElement.addEventListener('hidden.bs.modal', resolve, {once: true});
+            bootstrap.Modal.getOrCreateInstance(modalElement).hide();
+        });
+        await this.massSign(ids);
+    }
+
+    beginMassSign() {
         let signRequestIds = document.querySelectorAll('.sign-requests-ids:checked');
         let ids = [];
         let nbNotViewed = 0;
@@ -1017,6 +1027,7 @@ export class ListSignBooksUi {
         let self = this;
         if(ids.length > 0) {
             if(nbNotViewed > 0) {
+                let confirmed = false;
                 esupDialog.confirm({
                     dialogType: 'warning',
                     message: this.unviewedWarning(nbNotViewed),
@@ -1026,59 +1037,78 @@ export class ListSignBooksUi {
                             className: 'btn-success'
                         }
                     },
-                    callback: function (result) {
-                        if (result) {
-                            self.previewMassSign(ids);
-                        }
+                    callback: result => { confirmed = result; },
+                    onHidden: () => {
+                        if (confirmed) self.openMassSign(ids);
                     }
                 });
             } else {
-                self.previewMassSign(ids);
+                self.openMassSign(ids);
             }
         } else {
             esupDialog.alert({dialogType: 'warning', message: globalThis.esupMessage('dialog.message.noSignableRequests')});
         }
     }
 
-    async previewMassSign(ids) {
+    async openMassSign(ids) {
+        const modalElement = document.getElementById('es-id-signature-panel-host');
+        if (modalElement.classList.contains('show')) return;
         const source = document.getElementById('es-id-mass-sign-preview-source');
-        if (!source || source.esPreviewPending) return;
-        const signWith = this.certTypeInputs.find(input => input.checked)?.value;
-        const signaturePanel = document.getElementById('es-id-signature-panel-host');
-        if (signaturePanel?.classList.contains('show')) {
-            await new Promise(resolve => {
-                signaturePanel.addEventListener('hidden.bs.modal', resolve, {once: true});
-                bootstrap.Modal.getOrCreateInstance(signaturePanel).hide();
-            });
+        await source.esPreviewClosed;
+        this.massSignIds = ids;
+        const preview = document.getElementById('es-id-mass-sign-preview-dialog');
+        const body = document.getElementById('es-id-signature-panel-body');
+        if (!document.getElementById('es-id-mass-sign-options')) {
+            const options = document.createElement('section');
+            options.id = 'es-id-mass-sign-options';
+            options.append(...body.childNodes);
+            body.append(options);
         }
+        body.style.removeProperty('overflow-y');
+        body.classList.add('d-flex', 'flex-column', 'flex-lg-row', 'gap-3');
+        modalElement.querySelector('.modal-dialog').classList.add('modal-xl', 'modal-dialog-scrollable');
+        body.append(preview);
+        preview.hidden = false;
+        source.esPreviewShown = new Promise(resolve => {
+            modalElement.addEventListener('shown.bs.modal', resolve, {once: true});
+            bootstrap.Modal.getOrCreateInstance(modalElement).show();
+        });
+        source.esPreviewClosed = new Promise(resolve => {
+            modalElement.addEventListener('hidden.bs.modal', () => {
+                this.massSignIds = null;
+                this.massSignValidIds = [];
+                source.esMassSignPreviewRequest = null;
+                htmx.trigger(source, 'htmx:abort');
+                resolve();
+            }, {once: true});
+        });
+        this.previewMassSign(ids);
+    }
+
+    previewMassSign(ids) {
+        const source = document.getElementById('es-id-mass-sign-preview-source');
+        if (!source) return;
+        this.massSignValidIds = [];
+        this.massSignPreviewMode = null;
+        document.getElementById('es-id-check-validate-sign-button-end').disabled = true;
+        const signWith = this.certTypeInputs.find(input => input.checked && !input.disabled)?.value;
+        const content = document.getElementById('es-id-mass-sign-preview-content');
+        content.replaceChildren(cloneTemplate('es-id-mass-sign-preview-loading-template'));
         source.esMassSignPreviewUi = this;
         source.esMassSignPreviewRequest = {ids, signWith};
         source.esPreviewPending = true;
-        document.getElementById('es-id-mass-sign-preview-content').replaceChildren(
-            cloneTemplate('es-id-mass-sign-preview-loading-template'));
-        const modalElement = document.getElementById('es-id-mass-sign-preview-modal');
-        source.esPreviewShown = new Promise(resolve => {
-            modalElement.addEventListener('shown.bs.modal', resolve, {once: true});
-            bootstrap.Modal.getOrCreateInstance(modalElement, {backdrop: 'static', keyboard: false}).show();
-        });
         htmx.process(source);
         htmx.trigger(source, 'es-mass-preview');
     }
 
-    bindMassSignPreview() {
-        const button = document.getElementById('es-id-mass-sign-preview-continue');
-        button?.addEventListener('click', async () => {
-            if (button.disabled) return;
-            button.disabled = true;
-            const ids = button.dataset.esIds.split(',').filter(Boolean);
-            const modalElement = document.getElementById('es-id-mass-sign-preview-modal');
-            await document.getElementById('es-id-mass-sign-preview-source').esPreviewShown;
-            await new Promise(resolve => {
-                modalElement.addEventListener('hidden.bs.modal', resolve, {once: true});
-                bootstrap.Modal.getOrCreateInstance(modalElement).hide();
-            });
-            await this.massSign(ids);
-        });
+    bindMassSignPreview(request) {
+        if (request !== document.getElementById('es-id-mass-sign-preview-source').esMassSignPreviewRequest) return;
+        const body = document.getElementById('es-id-mass-sign-preview-body');
+        if (request.signWith) {
+            this.massSignValidIds = body?.dataset.esIds?.split(',').filter(Boolean) || [];
+        }
+        this.massSignPreviewMode = request.signWith;
+        document.getElementById('es-id-check-validate-sign-button-end').disabled = !this.massSignValidIds.length;
     }
 
     async massSign(ids) {
@@ -1239,18 +1269,19 @@ document.addEventListener('htmx:config:request', event => {
     if (!ctx.sourceElement.esMassSignPreviewUi) return;
     ctx.massSignPreviewUi = ctx.sourceElement.esMassSignPreviewUi;
     const request = ctx.sourceElement.esMassSignPreviewRequest;
+    ctx.massSignPreviewRequest = request;
     ctx.request.body.set('ids', JSON.stringify(request.ids));
-    ctx.request.body.set('signWith', request.signWith);
+    ctx.request.body.set('signWith', request.signWith || '');
 });
 document.addEventListener('htmx:after:swap', event => {
     const ctx = event.detail.ctx;
     if (ctx.massSignPreviewUi && ctx.response?.raw.ok && !ctx.error) {
-        ctx.massSignPreviewUi.bindMassSignPreview();
+        ctx.massSignPreviewUi.bindMassSignPreview(ctx.massSignPreviewRequest);
     }
 });
 document.addEventListener('htmx:finally:request', event => {
     const ctx = event.detail.ctx;
-    if (!ctx.massSignPreviewUi) return;
+    if (!ctx.massSignPreviewUi || ctx.massSignPreviewRequest !== ctx.sourceElement.esMassSignPreviewRequest) return;
     ctx.sourceElement.esPreviewPending = false;
     if (!ctx.response?.raw.ok || ctx.error || ctx.status !== 'swapped') {
         const content = document.getElementById('es-id-mass-sign-preview-content');

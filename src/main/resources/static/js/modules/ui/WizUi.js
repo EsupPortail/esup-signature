@@ -750,7 +750,7 @@ export class WizUi {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    Accept: 'text/plain',
+                    Accept: 'application/json, text/plain',
                     'X-Requested-With': 'XMLHttpRequest'
                 },
                 body: JSON.stringify(steps)

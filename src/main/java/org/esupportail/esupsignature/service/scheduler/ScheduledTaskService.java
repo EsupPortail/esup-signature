@@ -71,6 +71,26 @@ public class ScheduledTaskService {
 	}
 
     @Scheduled(initialDelay = 12000, fixedDelay = 60000)
+    public void autoReplaySignBooks() {
+        Date now = new Date();
+        long lastProcessedId = 0;
+        List<Long> signBookIds;
+        do {
+            signBookIds = signBookRepository.findIdsForAutoReplay(lastProcessedId, now, PageRequest.of(0, 100));
+            for (Long signBookId : signBookIds) {
+                try {
+                    signRequestService.autoReplaySignBook(signBookId);
+                } catch (Exception e) {
+                    logger.error("Unable to automatically replay signbook {}", signBookId, e);
+                }
+            }
+            if (!signBookIds.isEmpty()) {
+                lastProcessedId = signBookIds.getLast();
+            }
+        } while (signBookIds.size() == 100);
+    }
+
+    @Scheduled(initialDelay = 12000, fixedDelay = 60000)
     public void notifySignRequestCommentsAndPurgeReadStates() {
         Date processingDate = new Date();
         long lastProcessedId = 0;

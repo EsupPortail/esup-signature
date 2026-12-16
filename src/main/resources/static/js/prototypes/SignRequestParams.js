@@ -1,3 +1,4 @@
+import {renderSignStepLabel} from "../modules/ui/signrequests/SignStepLabel.js?version=@resource.version@";
 import {layoutSize, layoutPosition, setStyles} from "../modules/utils/DomGeometry.js?version=@resource.version@";
 import {annotationStrokeLimits, annotationStrokeWidth, renderVectorAnnotation} from "../modules/ui/signrequests/VectorAnnotationRenderer.js?version=@resource.version@";
 import {layoutTextAnnotation, textAnnotationDisplay, reconcileTextAnnotationInput} from "../modules/ui/signrequests/TextAnnotationLayout.js?version=@resource.version@";
@@ -889,7 +890,9 @@ export class SignRequestParams extends EventFactory {
         Object.assign(spot.dataset, {esSpotId: parsedSpotId, esStepNumber: Number.isFinite(spotStepNumber) ? spotStepNumber : '', esPosPage: this.signPageNumber, esPosX: this.xPos, esPosY: this.yPos, esSignWidth: pdfWidth, esSignHeight: pdfHeight});
         if (this.spotRecipientId != null) spot.dataset.esRecipientId = this.spotRecipientId;
         const content = cloneTemplate('es-id-sign-space-content-template');
-        if (Number.isFinite(spotStepNumber)) content.querySelector('[data-sign-step]').textContent = ' ' + content.querySelector('.es-sign-text').dataset.stepLabel + ' ' + spotStepNumber;
+        if (Number.isFinite(spotStepNumber)) {
+            renderSignStepLabel(content, spotStepNumber, this.spotRecipientId);
+        }
         spot.append(content);
         const documentOverlayZIndex = this.cross.style.getPropertyValue('--es-document-overlay-z-index');
         spot.style.setProperty('--es-document-overlay-z-index', documentOverlayZIndex);

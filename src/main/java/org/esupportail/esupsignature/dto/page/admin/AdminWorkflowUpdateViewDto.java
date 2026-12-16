@@ -89,6 +89,7 @@ public class AdminWorkflowUpdateViewDto {
         private Boolean disableEmailAlerts;
         private Boolean forbidDownloadsBeforeEnd;
         private Integer nbDaysBeforeExpire;
+        private Integer nbDaysBeforeAutoReplay;
         private Boolean authorizeClone;
         private Boolean externalCanReaderAnnotations;
         private Boolean externalCanEdit;
@@ -107,6 +108,8 @@ public class AdminWorkflowUpdateViewDto {
         private List<WorkflowStepDto> workflowSteps;
         private Boolean fromCode;
         private String message;
+
+        private String defaultCommentMessage;
 
         public WorkflowDto() {
         }
@@ -235,6 +238,8 @@ public class AdminWorkflowUpdateViewDto {
         public void setForbidDownloadsBeforeEnd(Boolean forbidDownloadsBeforeEnd) { this.forbidDownloadsBeforeEnd = forbidDownloadsBeforeEnd; }
         public Integer getNbDaysBeforeExpire() { return nbDaysBeforeExpire; }
         public void setNbDaysBeforeExpire(Integer nbDaysBeforeExpire) { this.nbDaysBeforeExpire = nbDaysBeforeExpire; }
+        public Integer getNbDaysBeforeAutoReplay() { return nbDaysBeforeAutoReplay; }
+        public void setNbDaysBeforeAutoReplay(Integer nbDaysBeforeAutoReplay) { this.nbDaysBeforeAutoReplay = nbDaysBeforeAutoReplay; }
         public Boolean getAuthorizeClone() { return authorizeClone; }
         public void setAuthorizeClone(Boolean authorizeClone) { this.authorizeClone = authorizeClone; }
         public Boolean getExternalCanReaderAnnotations() { return externalCanReaderAnnotations; }
@@ -269,6 +274,9 @@ public class AdminWorkflowUpdateViewDto {
         public void setWorkflowSteps(List<WorkflowStepDto> workflowSteps) { this.workflowSteps = workflowSteps; }
         public Boolean getFromCode() { return fromCode; }
         public void setFromCode(Boolean fromCode) { this.fromCode = fromCode; }
+        public String getDefaultCommentMessage() { return defaultCommentMessage; }
+        public void setDefaultCommentMessage(String defaultCommentMessage) { this.defaultCommentMessage = defaultCommentMessage; }
+
         public String getMessage() { return message; }
         public void setMessage(String message) { this.message = message; }
     }

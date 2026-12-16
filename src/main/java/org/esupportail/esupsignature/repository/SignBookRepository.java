@@ -97,6 +97,14 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
             + "and (sb.deleted is null or sb.deleted = false) and sb.expireDate <= :now")
     List<Long> findIdsToExpire(@Param("now") Date now);
 
+    @Query("select sb.id from SignBook sb join sb.liveWorkflow lw join lw.workflow w "
+            + "where sb.id > :afterId and sb.status = 'pending' "
+            + "and (sb.deleted is null or sb.deleted = false) "
+            + "and w.nbDaysBeforeAutoReplay > 0 and (sb.expireDate is null or sb.expireDate > :now) "
+            + "order by sb.id")
+    List<Long> findIdsForAutoReplay(@Param("afterId") Long afterId, @Param("now") Date now,
+                                    Pageable pageable);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select sb from SignBook sb where sb.id = :id")
     Optional<SignBook> findByIdForUpdate(@Param("id") Long id);

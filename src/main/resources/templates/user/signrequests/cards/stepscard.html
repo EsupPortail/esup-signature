@@ -359,21 +359,21 @@
                                                     </a>
                                                 </li>
                                             </th:block>
+                                            <li th:if="${canUpdateStep}">
+                                                <button class="d-flex align-items-center btn es-btn-transparent text-dark w-100 text-left"
+                                                        type="button"
+                                                        data-bs-toggle="modal"
+                                                        th:data-bs-target="'#modal-update-' + ${stepNumber}">
+                                                    <i class="fi fi-rr-pencil"></i> <span th:text="#{stepsCard.editStep}"></span>
+                                                </button>
+                                            </li>
                                              <li th:if="${canAddStep}">
                                                  <button class="d-flex align-items-center btn es-btn-transparent text-dark w-100 text-left"
                                                          type="button"
                                                          data-bs-toggle="modal"
                                                          data-bs-target="#es-id-add-step"
                                                          th:attr="data-step-number=${stepNumber}">
-                                                     <i class="fi fi-rr-plus"></i> <span th:text="#{stepsCard.addStepAfter}"></span>
-                                                 </button>
-                                             </li>
-                                             <li th:if="${canUpdateStep}">
-                                                 <button class="d-flex align-items-center btn es-btn-transparent text-dark w-100 text-left"
-                                                         type="button"
-                                                         data-bs-toggle="modal"
-                                                         th:data-bs-target="'#modal-update-' + ${stepNumber}">
-                                                     <i class="fi fi-rr-pencil"></i> <span th:text="#{stepsCard.editStep}"></span>
+                                                     <i class="fi fi-rr-shoe-prints"></i> <span th:text="#{stepsCard.addStepAfter}"></span>
                                                  </button>
                                              </li>
                                              <li th:if="${canDeleteStep}">
@@ -479,6 +479,10 @@
                                                         <div th:replace="~{fragments/widgets/skeleton :: userSelect(('es-id-recipients-emails-' + ${stepNumber}) + '-skeleton')}"></div>
                                                     </div>
                                                     <div th:id="'es-id-recipients-emails-' + ${stepNumber} + '-external-users'"></div>
+                                                </div>
+                                                <div th:id="'es-id-all-sign-to-complete-div-' + ${stepNumber}" class="form-check form-switch form-switch-md mb-3">
+                                                    <input type="checkbox" class="form-check-input" name="allSignToComplete" th:id="'es-id-update-all-sign-to-complete-' + ${stepNumber}" th:checked="${liveWorkflowStep.allSignToComplete}">
+                                                    <label class="form-check-label" th:for="'es-id-update-all-sign-to-complete-' + ${stepNumber}" th:text="#{fastSign.allMustSign}"></label>
                                                 </div>
                                             </div>
                                             <div class="modal-footer">

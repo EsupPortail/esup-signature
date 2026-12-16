@@ -167,3 +167,55 @@ test('failed value capture leaves the existing pages available for a later rende
     assert.equal(viewer.isRendering, false);
     assert.equal(viewer.renderedPageNums.has(1), true);
 });
+
+test('maximum zoom fits the widest page including rotation, padding and signature panel', () => {
+    context.document = {getElementById: () => ({})};
+    context.window = {getComputedStyle: () => ({paddingLeft: '16px', paddingRight: '16px'})};
+    const viewer = Object.assign(Object.create(context.PdfViewer.prototype), {
+        pages: [
+            {getViewport: () => ({width: 595})},
+            {getViewport({scale, rotation}) {
+                assert.equal(scale, 1);
+                assert.equal(rotation, 90);
+                return {width: 842};
+            }}
+        ],
+        getPageRotation: () => 90,
+        getAvailableWorkspaceWidth: () => 1000
+    });
+    assert.equal(viewer.getMaxZoomLimit(), 1.1);
+    viewer.getAvailableWorkspaceWidth = () => 700;
+    assert.equal(viewer.getMaxZoomLimit(), 0.7);
+    viewer.scale = 0.6;
+    viewer.navigationController = {getScrollTop: () => 0};
+    viewer.fireEvent = () => {};
+    viewer.zoomIn();
+    assert.equal(viewer.scale, 0.7);
+    viewer.zoomIn();
+    assert.equal(viewer.scale, 0.7);
+});
+
+test('maximum zoom has a safe initial value before pages are loaded', () => {
+    const viewer = Object.assign(Object.create(context.PdfViewer.prototype), {pages: []});
+    assert.equal(viewer.getMaxZoomLimit(), 1.2);
+});
+
+
+test('workspace width already excludes the signature panel reserved by CSS', () => {
+    context.document = {getElementById(id) {
+        if (id === 'es-id-workspace-pdf') {
+            return {clientWidth: 1000};
+        }
+        if (id === 'es-id-signature-panel-host') {
+            throw new Error('The panel must not be subtracted from the PDF workspace');
+        }
+        return null;
+    }};
+    context.window = {getComputedStyle: () => ({paddingLeft: '16px', paddingRight: '16px'})};
+    const viewer = Object.assign(Object.create(context.PdfViewer.prototype), {
+        pages: [{getViewport: () => ({width: 1000})}],
+        getPageRotation: () => 0
+    });
+    assert.equal(viewer.getAvailableWorkspaceWidth(), 1000);
+    assert.equal(viewer.getMaxZoomLimit(), 0.9);
+});

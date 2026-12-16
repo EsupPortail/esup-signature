@@ -83,6 +83,7 @@
         <td data-es-column="created" th:classappend="${(adminSignBooks == true or manageSignBooks == true or signRequest.viewedByCurrentUser)} ? '' : 'fw-bold'" class="es-clickable-td d-none d-sm-table-cell">
             <span th:text="${signBook.createDateLabel}"></span>
         </td>
+        <td data-es-column="expires" class="es-clickable-td d-none d-xxxl-table-cell" th:text="${signBook.expireDateLabel}"></td>
         <td data-es-column="participants" class="d-none d-md-table-cell no-row-navigation">
             <div th:if="${signBook.hasParticipants()}">
                 <div th:with="currentParticipantStep=${signBook.currentParticipantStep}">
@@ -208,6 +209,7 @@
         </td>
         <td data-es-column="creator" class="d-none es-d-xxxxl-table-cell" th:text="${manageSignBooks == true} ? ${signBook.createByDisplayName}"></td>
         <td data-es-column="created" class="d-none d-sm-table-cell" th:text="${signBook.createDateLabel}"></td>
+        <td data-es-column="expires" class="es-clickable-td d-none d-xxxl-table-cell" th:text="${signBook.expireDateLabel}"></td>
         <td data-es-column="participants" class="d-none d-md-table-cell no-row-navigation">
             <div th:if="${signBook.hasParticipants()}">
                 <div th:with="currentParticipantStep=${signBook.currentParticipantStep}">

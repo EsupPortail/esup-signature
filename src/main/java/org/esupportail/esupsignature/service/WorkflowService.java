@@ -700,6 +700,7 @@ public class WorkflowService {
         workflowToUpdate.setAuthorizeReplayByCreator(workflow.getAuthorizeReplayByCreator());
         workflowToUpdate.setForbidDownloadsBeforeEnd(workflow.getForbidDownloadsBeforeEnd());
         workflowToUpdate.setNbDaysBeforeExpire(workflow.getNbDaysBeforeExpire());
+        workflowToUpdate.setNbDaysBeforeAutoReplay(workflow.getNbDaysBeforeAutoReplay());
         workflowToUpdate.setScanPdfMetadatas(workflow.getScanPdfMetadatas());
         workflowToUpdate.setSendAlertToAllRecipients(workflow.getSendAlertToAllRecipients());
         workflowToUpdate.setExternalCanReaderAnnotations(workflow.getExternalCanReaderAnnotations());
@@ -734,6 +735,7 @@ public class WorkflowService {
         workflowToUpdate.setUpdateBy(user.getEppn());
         workflowToUpdate.setUpdateDate(new Date());
         workflowToUpdate.setMessage(workflow.getMessage());
+        workflowToUpdate.setDefaultCommentMessage(workflow.getDefaultCommentMessage());
         workflowToUpdate.setMailFrom(workflow.getMailFrom());
         workflowToUpdate.setDisableEmailAlerts(workflow.getDisableEmailAlerts());
         workflowToUpdate.setSignRequestParamsDetectionPattern(workflow.getSignRequestParamsDetectionPattern());

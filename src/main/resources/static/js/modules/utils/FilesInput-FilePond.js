@@ -229,7 +229,7 @@ class FilePondFilesInputAdapter {
 
     usesNativeMultipartSubmit() {
         const formAction = this.filesInput.form?.getAttribute("action") || "";
-        return formAction.includes("/signrequests/clone/");
+        return formAction.includes("/signrequests/clone/") || formAction.includes("/signbooks/add-docs/");
     }
 
     command(command, ...args) {

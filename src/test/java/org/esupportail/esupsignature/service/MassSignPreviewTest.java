@@ -112,6 +112,15 @@ class MassSignPreviewTest {
     }
 
     @Test
+    void previewWithoutModeListsDocumentsWithoutEvaluatingEligibility() throws Exception {
+        MassSignPreviewDto preview = signBookService.previewMassSign("signer", "signer", "[1,3]", "");
+        assertThat(preview.getSignBooks()).hasSize(2);
+        assertThat(preview.getSignBooks().get(0).getSignRequests()).hasSize(2);
+        assertThat(preview.getSignBooks().get(0).getSignRequests().get(1).getFailure()).isNull();
+        verifyNoInteractions(signWithService);
+    }
+
+    @Test
     void rejectsInvisibleRequestsAndReportsNoValidIdsWhenAllBooksAreExcluded() throws Exception {
         assertThat(signBookService.previewMassSign("signer", "signer", "[1]", "nexuCert").getValidIds()).isEmpty();
         doReturn(false).when(signBookService).checkUserViewRights("signer", "signer", 8L);

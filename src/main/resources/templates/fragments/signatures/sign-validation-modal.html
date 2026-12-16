@@ -25,8 +25,8 @@
                 <button th:unless="${panel}" type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal" th:aria-label="#{common.action.close}"></button>
             </div>
             <div id="es-id-signature-panel-body" class="modal-body p-2" style="overflow-y: scroll;">
-                <div id="es-id-signature-preferences" class="form-check form-switch d-flex align-items-center gap-4 bg-body-light border-bottom pb-2" th:if="${signType != T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa && !#authorization.expression('hasRole(''ROLE_OTP'')')}">
-                    <input id="es-id-remember-signature-choices" type="checkbox" class="form-check-input" role="switch" checked>
+                <div id="es-id-signature-preferences" class="form-check form-switch d-flex align-items-center gap-4 bg-body-light border-bottom pt-1 pb-2" th:if="${signType != T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa && !#authorization.expression('hasRole(''ROLE_OTP'')')}">
+                    <input id="es-id-remember-signature-choices" type="checkbox" class="form-check-input mt-0 flex-shrink-0" role="switch" checked>
                     <label for="es-id-remember-signature-choices" class="form-check-label" th:text="#{signModal.rememberChoices}"></label>
                 </div>
                 <details id="es-id-otp-steps" open th:if="${panel && steps != null && #authorization.expression('hasRole(''ROLE_OTP'')')}">
@@ -50,7 +50,7 @@
                 </details>
                 <div id="es-id-signature-mode-wrapper" class="position-relative">
                     <details id="es-id-signature-mode-section" class="border-bottom mb-2 overflow-hidden" open>
-                        <summary class="bg-body-light py-1 ps-2 pe-5 small text-body" th:text="#{signModal.mode}"></summary>
+                        <summary class="bg-body-light py-1 ps-2 pe-5 text-body" th:text="#{signModal.mode}"></summary>
                         <div id="es-id-signature-mode-content" class="p-2">
                             <div id="es-id-visa-form-confirm" th:if="${signType == T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa}">
                                 <div id="es-id-alert-sign-validation-no-visual-trace" class="alert alert-primary mb-1 small">
@@ -328,6 +328,9 @@
                 </div>
             </div>
             <div id="es-id-bulk-signature-footer" class="modal-footer" th:if="${signRequest == null && (signType == T(org.esupportail.esupsignature.entity.enums.SignType).visa || signType == T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa || signWiths.size() > 0)}">
+                <div id="es-id-mass-sign-preview-legend" class="d-flex flex-wrap align-items-center gap-3 me-auto small"></div>
+                <button id="es-id-mass-sign-cancel" type="button" class="btn btn-outline-secondary"
+                        data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
                 <button id="es-id-check-validate-sign-button-end"
                         class="btn btn-success me-1" th:value="${signRequest != null ? signRequest.id : ''}" autofocus>
                     <span th:unless="${signType == T(org.esupportail.esupsignature.entity.enums.SignType).visa || signType == T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa}" th:text="#{common.action.sign}"></span>

@@ -2,6 +2,8 @@ package org.esupportail.esupsignature.web.controller.user;
 
 import org.esupportail.esupsignature.dto.page.user.signbook.MassSignPreviewDto;
 import org.esupportail.esupsignature.service.SignBookService;
+import org.esupportail.esupsignature.service.LiveWorkflowStepService;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -19,6 +21,25 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 class SignBookControllerTest {
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void stepUpdatePassesTheCompletionRuleToTheService(boolean allSignToComplete) throws Exception {
+        LiveWorkflowStepService liveWorkflowStepService = mock(LiveWorkflowStepService.class);
+        SignBookController signBookController = new SignBookController(null, null, liveWorkflowStepService, null, null,
+                null, null, null, null, null, null, null, null, null);
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(signBookController).build();
+        MockHttpServletRequestBuilder request = post("/user/signbooks/update-recipients/7")
+                .contentType(org.springframework.http.MediaType.MULTIPART_FORM_DATA)
+                .flashAttr("authUserEppn", "creator")
+                .param("stepNumber", "1")
+                .header("Referer", "/user/signrequests/42");
+        if (allSignToComplete) {
+            request.param("allSignToComplete", "on");
+        }
+        mockMvc.perform(request).andExpect(status().is3xxRedirection());
+        verify(liveWorkflowStepService).replaceRecipientsToWorkflowStep(7L, 1, List.of(), "creator", null, null, allSignToComplete);
+    }
 
     @Test
     void massSignPreviewResolvesTheThymeleafFragmentInsteadOfReturningItsNameAsText() throws Exception {

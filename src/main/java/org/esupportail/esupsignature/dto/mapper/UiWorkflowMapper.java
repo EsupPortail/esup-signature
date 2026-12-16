@@ -39,6 +39,7 @@ public class UiWorkflowMapper {
         dto.setSendAlertToAllRecipients(workflow.getSendAlertToAllRecipients());
         dto.setFromCode(workflow.getFromCode());
         dto.setMessageToDisplay(messageToDisplay);
+        dto.setDefaultCommentMessage(workflow.getDefaultCommentMessage());
         dto.setNamingTemplateDefined(workflow.getNamingTemplate() != null);
         dto.setTargets(workflow.getTargets() == null ? List.of() : workflow.getTargets().stream().map(this::toWorkflowTargetViewDto).toList());
         dto.setViewers(workflow.getViewers() == null ? List.of() : workflow.getViewers().stream().map(this::toWorkflowUserDto).toList());

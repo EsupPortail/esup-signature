@@ -32,7 +32,8 @@ test('initial infinite loading starts even before HTMX processes the page', () =
 
 for (const scenario of [
     {name: 'connected WSS client', status: {hasRegisteredDssClient: true, hasConnectedDssClient: true}, available: true},
-    {name: 'disconnected registered WSS client', status: {hasRegisteredDssClient: true, hasConnectedDssClient: false}, available: false},
+    {name: 'disconnected registered WSS client with local client', status: {hasRegisteredDssClient: true, hasConnectedDssClient: false}, legacy: true},
+    {name: 'disconnected registered WSS client without local client', status: {hasRegisteredDssClient: true, hasConnectedDssClient: false}, legacy: true, localAvailable: false},
     {name: 'legacy client without WSS registration', status: {hasRegisteredDssClient: false}, legacy: true},
     {name: 'legacy fallback when status fails', status: null, legacy: true}
 ]) {
@@ -42,7 +43,7 @@ for (const scenario of [
             static async getDssClientStatus() { return scenario.status; }
             constructor(...args) {
                 probes++;
-                args[7](true);
+                args[7](scenario.localAvailable !== false);
             }
         }
         const level = {};
@@ -60,7 +61,7 @@ for (const scenario of [
         context.list.certTypeInputs = [input];
         await context.list.createNexuClient();
         let available = scenario.available;
-        if (scenario.legacy) available = true;
+        if (scenario.legacy) available = scenario.localAvailable !== false;
         assert.equal(input.dataset.modeAvailable, String(available));
         assert.equal(input.disabled, !available);
         assert.equal(level.hidden, !available);

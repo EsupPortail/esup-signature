@@ -810,6 +810,9 @@ public class SignBookService {
         signBook.setUpdateDate(createdAt);
         setExpireDateFromWorkflow(signBook, workflow);
         signBook.setLiveWorkflow(liveWorkflowService.create(workflowName, workflow));
+        if (comment == null && workflow != null) {
+            comment = workflow.getDefaultCommentMessage();
+        }
         signBook.setDescription(comment);
         signBook.setSubject(subject);
         signBookRepository.save(signBook);
@@ -2394,15 +2397,15 @@ public class SignBookService {
     public Map<SignBook, String> sendSignBook(SignBook signBook, Boolean pending, String comment, List<WorkflowStepDto> steps, String userEppn, String authUserEppn, boolean forceSendEmail) throws EsupSignatureRuntimeException, EsupSignatureException {
         logger.info(userEppn + " envoi d'une demande de signature à " + StringUtils.collectionToCommaDelimitedString(steps.stream().map(WorkflowStepDto::getRecipients).flatMap(List::stream).map(RecipientWsDto::getEmail).flatMap(String::lines).toList()));
         importWorkflowFromWorkflowStepDto(signBook.getId(), steps, userEppn);
+        if (comment != null && !comment.isEmpty()) {
+            signBook.setDescription(comment);
+        }
         String message = null;
         if (pending == null || pending) {
             pendingSignBook(signBook, null, userEppn, authUserEppn, forceSendEmail, true);
         } else {
             updateStatus(signBook, SignRequestStatus.draft, BusinessActionType.REQUEST_CREATED, "Création de la demande " + signBook.getId(), "SUCCESS", null, userEppn, authUserEppn);
             message = "Après vérification/annotation, vous devez cliquer sur 'Démarrer le circuit' pour transmettre la demande aux participants";
-        }
-        if (comment != null && !comment.isEmpty()) {
-            signBook.setDescription(comment);
         }
         Map<SignBook, String> signBookStringMap = new HashMap<>();
         signBookStringMap.put(signBook, message);
@@ -2977,7 +2980,9 @@ public class SignBookService {
                 signRequestDto.setId(signRequest.getId());
                 signRequestDto.setFileNames(signRequestService.getToSignDocuments(signRequest.getId()).stream()
                         .map(Document::getFileName).toList());
-                signRequestDto.setFailure(validateMassSignRequest(signRequest, userEppn, authUserEppn, signWith));
+                if (signWith != null && !signWith.isBlank()) {
+                    signRequestDto.setFailure(validateMassSignRequest(signRequest, userEppn, authUserEppn, signWith));
+                }
                 if (signRequestDto.getFailure() != null) {
                     signBookDto.setValid(false);
                 }

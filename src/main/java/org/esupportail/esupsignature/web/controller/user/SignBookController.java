@@ -519,7 +519,8 @@ public class SignBookController {
     @PostMapping(value = "/mass-sign-preview", produces = "text/html")
     public String previewMassSign(@ModelAttribute("userEppn") String userEppn,
                                   @ModelAttribute("authUserEppn") String authUserEppn,
-                                  @RequestParam String ids, @RequestParam String signWith, Model model) throws IOException {
+                                  @RequestParam String ids, @RequestParam(defaultValue = "") String signWith, Model model) throws IOException {
+        model.addAttribute("pendingSignWith", signWith.isBlank());
         model.addAttribute("preview", signBookService.previewMassSign(userEppn, authUserEppn, ids, signWith));
         return "user/signbooks/mass-sign-preview :: content";
     }
@@ -616,6 +617,7 @@ public class SignBookController {
                                    @RequestParam Integer stepNumber,
                                    @RequestParam(required = false) SignLevel minSignLevel,
                                    @RequestParam(required = false) SignLevel maxSignLevel,
+                                   @RequestParam(defaultValue = "false") boolean allSignToComplete,
                                    HttpServletRequest httpServletRequest,
                                    RedirectAttributes redirectAttributes) {
         List<RecipientWsDto> recipientWsDtos = new ArrayList<>();
@@ -637,7 +639,7 @@ public class SignBookController {
             recipientWsDtos.add(recipientWsDto);
         }
         try {
-            liveWorkflowStepService.replaceRecipientsToWorkflowStep(id, stepNumber, recipientWsDtos, authUserEppn, minSignLevel, maxSignLevel);
+            liveWorkflowStepService.replaceRecipientsToWorkflowStep(id, stepNumber, recipientWsDtos, authUserEppn, minSignLevel, maxSignLevel, allSignToComplete);
         } catch (EsupSignatureException | EsupSignatureRuntimeException e) {
             redirectAttributes.addFlashAttribute("message", new UiMessageDto("error", e.getMessage()));
         }

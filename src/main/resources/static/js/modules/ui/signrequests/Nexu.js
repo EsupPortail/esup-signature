@@ -464,11 +464,12 @@ export class Nexu {
             let failures = 0;
             let detected = false;
             ports.forEach(async port => {
-                const url = 'http://127.0.0.1:' + port.trim() + '/nexu-info';
+                const url = 'http://localhost:' + port.trim() + '/nexu-info';
                 try {
                     const response = await fetch(url, {
                         headers: {Accept: 'application/json'},
-                        cache: 'no-store'
+                        cache: 'no-store',
+                        signal: AbortSignal.timeout(2000)
                     });
                     if (!response.ok) throw new Error(`HTTP ${response.status}`);
                     const data = await response.json();
@@ -501,7 +502,7 @@ export class Nexu {
     }
 
     loadScript() {
-        let url = "http://127.0.0.1:" + this.detectedPort + "/nexu.js";
+        let url = "http://localhost:" + this.detectedPort + "/nexu.js";
         console.info("loading esup-dss-client script : " + url);
         if (Nexu.find("#es-id-current-doc-num")) Nexu.find("#es-id-current-doc-num").innerHTML = "1";
 

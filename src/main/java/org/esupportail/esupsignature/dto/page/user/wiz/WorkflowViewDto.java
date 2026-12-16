@@ -15,6 +15,8 @@ public class WorkflowViewDto {
     private Boolean sendAlertToAllRecipients;
     private Boolean fromCode;
     private String messageToDisplay;
+
+    private String defaultCommentMessage;
     private boolean namingTemplateDefined;
     private List<TargetDto> targets;
     private List<UserDto> viewers;
@@ -453,4 +455,12 @@ public class WorkflowViewDto {
             this.id = id;
         }
     }
+    public String getDefaultCommentMessage() {
+        return defaultCommentMessage;
+    }
+
+    public void setDefaultCommentMessage(String defaultCommentMessage) {
+        this.defaultCommentMessage = defaultCommentMessage;
+    }
+
 }

@@ -93,9 +93,14 @@ export class NexuProcessUi {
     startNexu() {
         const {addExtra, ids, urlProfil, massSignReportId, rootUrl, dssClientMode, legacyNexuEnabled} = this.getConfig();
         this.rootElement.classList.toggle('mw-100', dssClientMode);
+        this.root.querySelectorAll('#es-dss-client-documents').forEach(element => {
+            element.classList.toggle('d-none', !dssClientMode);
+        });
         const dialog = this.rootElement.closest('.modal-dialog');
-        dialog?.classList.toggle('modal-fullscreen-lg-down', dssClientMode);
-        dialog?.classList.toggle('es-dss-client-dialog', dssClientMode);
+        if (dialog && this.rootElement.closest('.modal')?.id !== 'es-id-nexu-process-modal') {
+            dialog.classList.toggle('modal-fullscreen-lg-down', dssClientMode);
+            dialog.classList.toggle('es-dss-client-dialog', dssClientMode);
+        }
         if (dssClientMode) {
             this.root.querySelectorAll('#es-id-current-doc-num').forEach(element => {
                 element.innerHTML = '1';
@@ -109,6 +114,7 @@ export class NexuProcessUi {
             this.setProcessState('dss-unavailable');
             return;
         }
+        this.setProcessState('active');
         // reset client-side Nexu flags so that after a user cancel the flow can be retried
         try {
             if (typeof Nexu !== 'undefined') {
@@ -142,7 +148,7 @@ export class NexuProcessUi {
     }
 
     applyDssClientStatus(status) {
-        if (status == null || status.hasRegisteredDssClient !== true) {
+        if (this.rootElement.dataset.nexuTransport === 'legacy' || status?.hasConnectedDssClient !== true) {
             this.rootElement.dataset.dssClientMode = 'false';
             this.root.querySelectorAll('#es-id-dss-client-panel').forEach(element => {
                 element.style.display = 'none';
@@ -243,11 +249,37 @@ export class NexuProcessUi {
         return attempt;
     }
 
+    startFinalizationProgress() {
+        let lastFrameAt = null;
+        let progress = 0;
+        let animationFrame;
+        const advance = now => {
+            if (!this.rootElement.isConnected) return;
+            const bar = this.root.querySelector('#es-dss-client-finalization-bar');
+            const status = this.root.querySelector('#es-dss-client-status');
+            if (bar && status?.dataset.phase === 'finalizing') {
+                if (lastFrameAt === null) lastFrameAt = now;
+                const elapsed = now - lastFrameAt;
+                lastFrameAt = now;
+                const actualProgress = Number(bar.getAttribute('aria-valuenow')) || 0;
+                progress = Math.max(progress, Math.min(90, actualProgress), 3);
+                progress = Math.min(99, progress + (99 - progress) * (1 - Math.exp(-elapsed / 60000)));
+                bar.style.width = progress + '%';
+            } else {
+                lastFrameAt = null;
+                progress = 0;
+            }
+            animationFrame = requestAnimationFrame(advance);
+        };
+        animationFrame = requestAnimationFrame(advance);
+        return () => cancelAnimationFrame(animationFrame);
+    }
+
     async startDssClientSignature() {
         if (this.dssClientSignatureStarted) {
             return;
         }
-        const {ids, massSignReportId, rootUrl, urlProfil} = this.getConfig();
+        const {ids, massSignReportId, rootUrl} = this.getConfig();
         const selectedDevice = this.root.querySelector('.dss-client-device:checked')?.value;
         if (selectedDevice == null || selectedDevice === '') {
             return;
@@ -257,6 +289,7 @@ export class NexuProcessUi {
         const preparationId = Array.from(crypto.getRandomValues(new Uint8Array(16)),
             value => value.toString(16).padStart(2, '0')).join('');
         const attempt = this.bindDssClientCancellation(selectedDevice, preparationId, rootUrl);
+        const stopFinalizationProgress = this.startFinalizationProgress();
         try {
             Nexu.rootElement = this.rootElement;
             Nexu.ids = ids;
@@ -295,12 +328,12 @@ export class NexuProcessUi {
                 throw error;
             }
             attempt.completed = true;
-            await htmx.ajax('GET', documentsUrl, {target: '#es-dss-client-documents', swap: 'outerHTML'});
-            this.setProcessState('success');
-            const returnLink = document.getElementById('es-id-return2');
-            if (returnLink && ids.length > 1) {
-                returnLink.href = '/' + urlProfil + '/signbooks';
+            const completedDocuments = document.getElementById('es-dss-client-documents');
+            if (completedDocuments) {
+                completedDocuments.querySelectorAll('[hx-get]').forEach(element => htmx.trigger(element, 'htmx:abort'));
+                htmx.swap({sourceElement: completedDocuments, target: completedDocuments, text: '', swap: 'delete'});
             }
+            this.completeSignature();
         } catch (error) {
             if (attempt.cancelled && !error.responseJSON) {
                 error.responseJSON = {errorCode: 'user.cancel', userMessage: this.rootElement.dataset.cancelMessage};
@@ -315,17 +348,33 @@ export class NexuProcessUi {
             this.setProcessState('error');
             Nexu.error({responseJSON: error.responseJSON || error});
         } finally {
+            stopFinalizationProgress();
             attempt.completed = true;
             attempt.cleanup();
         }
     }
 
     shouldAutoStartDssClientSignature(status) {
-        if (status == null || status.hasRegisteredDssClient !== true) {
+        if (this.rootElement.dataset.nexuTransport === 'legacy' || status?.hasConnectedDssClient !== true) {
             return false;
         }
         const connectedDevices = (status.devices || []).filter(device => device.connected === true);
         return connectedDevices.length === 1;
+    }
+
+    completeSignature() {
+        const {ids, massSignReportId, urlProfil} = this.getConfig();
+        const returnLink = this.root.querySelector('#es-id-return2');
+        if (returnLink && (massSignReportId != null || ids.length > 1)) {
+            returnLink.href = '/' + urlProfil + '/signbooks';
+        }
+        this.setProcessState('success');
+        if (returnLink) {
+            const returnUrl = returnLink.href;
+            this.rootElement.closest('.modal')?.addEventListener('hidden.bs.modal', () => {
+                window.location.href = returnUrl;
+            }, {once: true});
+        }
     }
 
     handleReloadRequest() {

@@ -159,11 +159,29 @@ public class NexuProcessController implements Serializable {
             workflow = dssClientConnectionRegistry.getWorkflow(deviceId);
         }
         model.addAttribute("workflow", workflow);
-        model.addAttribute("signatureProgress", dssClientConnectionRegistry.getSignatureProgress(deviceId));
+        int completedSignatureCount = 0;
+        if (preparedDocuments != null && "finalizing".equals(workflow.get("phase"))) {
+            completedSignatureCount = preparedDocuments.getSignatureCount();
+        } else if (preparedDocuments != null && "signing".equals(workflow.get("phase"))) {
+            Map<String, Object> signatureProgress = dssClientConnectionRegistry.getSignatureProgress(deviceId);
+            completedSignatureCount = ((Number) signatureProgress.getOrDefault("completed", 0)).intValue();
+        }
+        model.addAttribute("completedSignatureCount", completedSignatureCount);
+        int finalizedDocuments = ((Number) workflow.getOrDefault("finalizedDocuments", 0)).intValue();
+        int totalDocuments = ((Number) workflow.getOrDefault("totalDocuments", 0)).intValue();
+        int finalizationPercent = 0;
+        if (totalDocuments > 0) {
+            finalizationPercent = finalizedDocuments * 100 / totalDocuments;
+        }
+        model.addAttribute("finalizedDocuments", finalizedDocuments);
+        model.addAttribute("totalDocuments", totalDocuments);
+        model.addAttribute("finalizationPercent", finalizationPercent);
+        model.addAttribute("statusOnly", statusOnly);
         model.addAttribute("deviceId", deviceId);
         model.addAttribute("ids", ids);
         model.addAttribute("preparationId", preparationId);
         if (statusOnly) {
+            model.addAttribute("finalizationSwapOob", "true");
             return "fragments/signatures/dss-client-documents :: status";
         }
         return "fragments/signatures/dss-client-documents :: documents";
