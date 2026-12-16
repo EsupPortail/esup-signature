@@ -87,11 +87,11 @@
     </div>
 </div>
 <div th:fragment="finalizationProgress" id="es-dss-client-finalization" class="w-100 my-4"
-     th:attr="hx-swap-oob=${statusOnly == true}">
+     th:attr="hx-swap-oob=${finalizationSwapOob}">
     <div id="es-dss-client-finalization-track" class="progress">
         <div id="es-dss-client-finalization-bar" class="progress-bar bg-dark" role="progressbar"
              aria-labelledby="es-dss-client-finalization-label" aria-valuemin="0" aria-valuemax="100"
-             th:attr="aria-valuenow=${finalizationPercent}" th:style="'width: ' + ${finalizationPercent} + '%'"></div>
+             th:attr="aria-valuenow=${finalizationPercent}" th:style="'width: ' + ${T(java.lang.Math).min(finalizationPercent, 90)} + '%'"></div>
         <span id="es-dss-client-finalization-label" class="es-progress-label" role="status" aria-atomic="true"
               th:text="#{dssclient.workflow.finalizationProgress(${finalizedDocuments},${totalDocuments})}"></span>
     </div>

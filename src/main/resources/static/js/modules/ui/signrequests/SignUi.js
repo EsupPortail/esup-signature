@@ -315,7 +315,7 @@ export class SignUi {
             this.ensureSealCertificateSelection();
             this.updateMobileCertTypeVisibility();
             this.refreshDssClientSignStatus().then(status => {
-                if (status?.hasRegisteredDssClient === true) {
+                if (status?.hasConnectedDssClient === true) {
                     this.applyDssClientSignStatus(status);
                     return;
                 }
@@ -332,6 +332,7 @@ export class SignUi {
 
     applyDssClientSignStatus(status) {
         this.dssClientStatus = status;
+        this.legacyNexuAvailable = false;
         if (status?.hasConnectedDssClient === true) {
             this.setNexuCertAvailability(true);
             if (this.currentSignType === 'nexuSign') {
@@ -347,7 +348,10 @@ export class SignUi {
 
     createNexuClient() {
         return new Nexu(null, null, this.currentSignType, null, null, null, null,
-            available => this.setNexuCertAvailability(available));
+            available => {
+                this.legacyNexuAvailable = available;
+                this.setNexuCertAvailability(available);
+            });
     }
 
     setNexuCertAvailability(available) {
@@ -513,20 +517,8 @@ export class SignUi {
             return;
         }
         if(value === "nexuCert") {
-            if (this.dssClientStatus?.hasRegisteredDssClient === true) {
-                if (this.dssClientStatus?.hasConnectedDssClient === true) {
-                    this.setNexuCertAvailability(true);
-                } else {
-                    this.setNexuCertAvailability(false);
-                    esupDialog.alert({
-                        dialogType: 'warning',
-                        message: cloneTemplate('es-id-dss-unavailable-template').firstElementChild,
-                        callback: () => {
-                            this.selectCertType("");
-                            this.checkAfterChangeSignType();
-                        }
-                    });
-                }
+            if (this.dssClientStatus?.hasConnectedDssClient === true) {
+                this.setNexuCertAvailability(true);
                 this.syncSignatureStepUi();
                 this.updateMobileCertTypeVisibility();
                 this.updateSignTypeLabel();
@@ -534,7 +526,7 @@ export class SignUi {
             }
             if (this.nexu == null) {
                 this.refreshDssClientSignStatus().then(status => {
-                    if (status?.hasRegisteredDssClient === true) {
+                    if (status?.hasConnectedDssClient === true) {
                         this.applyDssClientSignStatus(status);
                         return;
                     }
@@ -680,6 +672,11 @@ document.addEventListener('htmx:after:swap', event => {
     if (!ctx.nexuUi || !ctx.response?.raw.ok || ctx.error) return;
     try {
         ctx.nexuUi.nexuProcessLoading?.classList.add('d-none');
+        if (ctx.nexuUi.legacyNexuAvailable === true) {
+            ctx.nexuUi.nexuProcessModal.querySelectorAll('.js-nexu-process').forEach(element => {
+                element.dataset.nexuTransport = 'legacy';
+            });
+        }
         NexuProcessUi.initWithin(ctx.nexuUi.nexuProcessModal);
     } catch (error) { ctx.error = error; }
 });

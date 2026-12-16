@@ -207,26 +207,48 @@ public class DssClientConnectionRegistry {
 
     public void updateWorkflowPhase(String deviceId, JsonNode message) {
         String correlationId = message.path("correlationId").asText("");
-        PendingResponse pendingResponse = pendingResponses.get(correlationId);
-        if (pendingResponse != null && pendingResponse.deviceId().equals(deviceId)
-                && Objects.equals(pendingResponse.sessionId(), message.path("sessionId").asText(null))
-                && !pendingResponse.future().isDone() && "certificate_selection".equals(message.path("phase").asText())) {
-            workflowByDevice.computeIfPresent(deviceId, (ignored, current) -> {
-                if (correlationId.equals(current.get("correlationId"))
-                        && "documents_review".equals(current.get("phase"))
-                        && (long) current.get("deadlineEpochMs") > Instant.now().toEpochMilli()) {
-                    Map<String, Object> updated = new LinkedHashMap<>(current);
-                    updated.put("phase", "certificate_selection");
-                    return Map.copyOf(updated);
-                }
-                return current;
-            });
+        String phase = message.path("phase").asText("");
+        synchronized (cancelledSessions) {
+            PendingResponse pendingResponse = pendingResponses.get(correlationId);
+            if (pendingResponse != null && pendingResponse.deviceId().equals(deviceId)
+                    && Objects.equals(pendingResponse.sessionId(), message.path("sessionId").asText(null))
+                    && !cancelledSessions.contains(pendingResponse.sessionId())
+                    && ("certificate_selection".equals(phase) || "secret_requested".equals(phase))) {
+                workflowByDevice.computeIfPresent(deviceId, (ignored, current) -> {
+                    String currentPhase = (String) current.get("phase");
+                    if (!pendingResponse.future().isDone()
+                            && Objects.equals(pendingResponse.sessionId(), current.get("sessionId"))
+                            && correlationId.equals(current.get("correlationId"))
+                            && ("documents_review".equals(currentPhase) || "certificate_selection".equals(currentPhase))
+                            && !current.containsKey("visiblePhase")
+                            && (long) current.get("deadlineEpochMs") > Instant.now().toEpochMilli()) {
+                        Map<String, Object> updated = new LinkedHashMap<>(current);
+                        if ("secret_requested".equals(phase)) {
+                            updated.put("visiblePhase", "signing");
+                        } else if ("documents_review".equals(currentPhase)) {
+                            updated.put("phase", "certificate_selection");
+                        } else {
+                            return current;
+                        }
+                        return Map.copyOf(updated);
+                    }
+                    return current;
+                });
+            }
         }
     }
 
     public void setWorkflowPhase(String deviceId, String phase) {
-        workflowByDevice.computeIfPresent(deviceId, (ignored, current) -> Map.of(
-                "sessionId", current.get("sessionId"), "phase", phase, "deadlineEpochMs", 0L));
+        workflowByDevice.computeIfPresent(deviceId, (ignored, current) -> {
+            Map<String, Object> updated = new LinkedHashMap<>();
+            updated.put("sessionId", current.get("sessionId"));
+            updated.put("phase", phase);
+            updated.put("deadlineEpochMs", 0L);
+            if (current.containsKey("visiblePhase")) {
+                updated.put("visiblePhase", current.get("visiblePhase"));
+            }
+            return Map.copyOf(updated);
+        });
     }
 
     public void startFinalization(String deviceId, int totalDocuments) {
@@ -257,6 +279,8 @@ public class DssClientConnectionRegistry {
             return Map.of();
         }
         Map<String, Object> result = new LinkedHashMap<>(current);
+        result.put("phase", current.getOrDefault("visiblePhase", current.get("phase")));
+        result.remove("visiblePhase");
         long remaining = Math.max(0, (long) current.get("deadlineEpochMs") - Instant.now().toEpochMilli());
         result.put("remainingSeconds", (remaining + 999) / 1000);
         return result;

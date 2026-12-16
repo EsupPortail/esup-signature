@@ -75,7 +75,17 @@ class NexuProcessCancellationTest {
         org.springframework.ui.ExtendedModelMap model = new org.springframework.ui.ExtendedModelMap();
         controller.dssClientDocuments("owner", "device", java.util.List.of(1L), "attempt", true, model);
         assertThat(model).containsEntry("finalizedDocuments", 2).containsEntry("totalDocuments", 3)
-                .containsEntry("finalizationPercent", 66).containsEntry("statusOnly", true);
+                .containsEntry("finalizationPercent", 66).containsEntry("statusOnly", true)
+                .containsEntry("finalizationSwapOob", "true");
+    }
+
+    @Test
+    void initialDocumentsDoNotRequestAnOutOfBandSwap() {
+        when(dssClientDeviceService.findActiveDevice("owner", "device")).thenReturn(Optional.of(new DssClientDevice()));
+        org.springframework.ui.ExtendedModelMap model = new org.springframework.ui.ExtendedModelMap();
+        assertThat(controller.dssClientDocuments("owner", "device", java.util.List.of(1L), "attempt", false, model))
+                .isEqualTo("fragments/signatures/dss-client-documents :: documents");
+        assertThat(model).doesNotContainKey("finalizationSwapOob");
     }
 
 }

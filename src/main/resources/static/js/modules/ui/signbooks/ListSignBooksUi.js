@@ -479,8 +479,8 @@ export class ListSignBooksUi {
 
     async createNexuClient() {
         const status = await Nexu.getDssClientStatus();
-        if (status?.hasRegisteredDssClient === true) {
-            this.setNexuCertAvailability(status.hasConnectedDssClient === true);
+        if (status?.hasConnectedDssClient === true) {
+            this.setNexuCertAvailability(true);
             return;
         }
         return new Nexu(null, null, null, null, null, null, null,

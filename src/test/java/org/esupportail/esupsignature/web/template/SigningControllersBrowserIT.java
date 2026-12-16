@@ -415,10 +415,15 @@ class SigningControllersBrowserIT {
             page.evaluate("() => { window.choice = ui.showNexuPreparation(true); }");
             page.waitForFunction("() => !bootstrap.Modal.getInstance(ui.nexuProcessModal)._isTransitioning");
             com.microsoft.playwright.options.BoundingBox initial = page.locator("#es-id-nexu-process-modal .modal-content").boundingBox();
+            com.microsoft.playwright.options.BoundingBox close = page.locator("#es-nexu-process-close").boundingBox();
+            com.microsoft.playwright.options.BoundingBox title = page.locator("#es-id-nexu-process-modal-label").boundingBox();
+            assertEquals(true, close.x < title.x);
+            assertThat(page.locator("#es-nexu-process-modal-heading > #es-nexu-process-modal-subtitle")).hasCount(1);
+            assertThat(page.locator("#es-nexu-process-modal-subtitle")).hasAttribute("th:text", "#{requestModal.dss.subtitle}");
             assertThat(page.locator("#es-id-nexu-process-modal-stage #es-id-sign-context-scope")).isVisible();
             page.locator("#es-id-nexu-context-continue").click();
             assertThat(page.locator("#es-id-nexu-process-modal-stage .es-spinner")).isVisible();
-            assertEquals("16px", page.locator("#es-id-nexu-process-modal-stage").evaluate("element => getComputedStyle(element).borderTopLeftRadius"));
+            assertEquals("0px", page.locator("#es-id-nexu-process-modal-stage").evaluate("element => getComputedStyle(element).borderTopWidth"));
             page.evaluate("""
                     () => {
                         ui.setNexuPreparing(false);
@@ -428,7 +433,7 @@ class SigningControllersBrowserIT {
                         process.startNexu();
                     }
                     """);
-            assertEquals(true, page.locator("#es-id-nexu-process-modal-stage").evaluate("element => element.scrollHeight > element.clientHeight"));
+            assertEquals(false, page.locator("#es-id-nexu-process-modal-stage").evaluate("element => element.scrollHeight > element.clientHeight"));
             com.microsoft.playwright.options.BoundingBox documents = page.locator("#es-id-nexu-process-modal .modal-content").boundingBox();
             assertEquals(initial.width, documents.width, 1.0);
             assertEquals(initial.height, documents.height, 1.0);
@@ -437,6 +442,30 @@ class SigningControllersBrowserIT {
             com.microsoft.playwright.options.BoundingBox error = page.locator("#es-id-nexu-process-modal .modal-content").boundingBox();
             assertEquals(initial.width, error.width, 1.0);
             assertEquals(initial.height, error.height, 1.0);
+            org.jsoup.nodes.Element processContent = org.jsoup.Jsoup.parse(new ClassPathResource(
+                    "templates/user/signrequests/includes/modals/nexu-process-content.html").getContentAsString(StandardCharsets.UTF_8))
+                    .selectFirst("section");
+            processContent.getElementsByTag("th:block").remove();
+            page.evaluate("""
+                    content => {
+                        ui.nexuProcessError.classList.add('d-none');
+                        ui.nexuProcessContent.innerHTML = '<div>' + content + '</div>';
+                        window.processUi = new NexuProcessUi(ui.nexuProcessContent.querySelector('section'));
+                    }
+                    """, processContent.outerHtml());
+            for (String state : List.of("active", "error", "success")) {
+                page.evaluate("state => processUi.setProcessState(state)", state);
+                com.microsoft.playwright.options.BoundingBox actions = page.locator("#es-nexu-process-actions").boundingBox();
+                com.microsoft.playwright.options.BoundingBox stage = page.locator("#es-id-nexu-process-modal-stage").boundingBox();
+                assertEquals(stage.y + stage.height - 24, actions.y + actions.height, 2.0);
+                assertEquals("1px", page.locator("#es-nexu-process-surface").evaluate("element => getComputedStyle(element).borderTopWidth"));
+                com.microsoft.playwright.options.BoundingBox surface = page.locator("#es-nexu-process-surface").boundingBox();
+                assertEquals(true, actions.y >= surface.y + surface.height);
+                assertEquals(initial.height, page.locator("#es-id-nexu-process-modal .modal-content").boundingBox().height, 1.0);
+            }
+            page.locator("#es-id-success").evaluate("element => element.style.height = '1400px'");
+            assertEquals(true, page.locator("#es-nexu-process-surface").evaluate("element => element.scrollHeight > element.clientHeight"));
+            assertThat(page.locator("#es-nexu-process-actions")).isInViewport();
             assertEquals(true, page.evaluate("() => document.documentElement.scrollWidth <= innerWidth"));
         }
     }
@@ -454,11 +483,11 @@ class SigningControllersBrowserIT {
         assertEquals(1, page.evaluate("initializations"));
         assertThat(page.locator("#es-test-loaded-nexu")).hasText("Ready");
         assertThat(page.locator("#es-id-nexu-process-modal-loading")).isHidden();
-        assertThat(page.locator("#es-id-nexu-process-modal-stage")).hasClass(java.util.regex.Pattern.compile(".*es-section.*"));
+        assertEquals(false, page.locator("#es-id-nexu-process-modal-stage").evaluate("element => element.classList.contains('es-section')"));
         page.route("**/nexu-sign/start-fragment?**", route -> route.fulfill(new Route.FulfillOptions().setStatus(500)));
         assertEquals(false, page.evaluate("async () => await ui.openNexuProcessModal([42])"));
         assertThat(page.locator("#es-id-nexu-process-modal-error")).hasText("nexu.error.loadInterface");
-        assertThat(page.locator("#es-id-nexu-process-modal-stage")).hasClass(java.util.regex.Pattern.compile(".*es-section.*"));
+        assertEquals(false, page.locator("#es-id-nexu-process-modal-stage").evaluate("element => element.classList.contains('es-section')"));
         assertThat(page.locator("#es-id-nexu-process-modal-error > #es-id-nexu-preparation-error-message")).hasClass("alert alert-danger mb-0");
         assertThat(page.locator("#es-id-nexu-preparation-error-message")).hasAttribute("role", "alert");
         assertThat(page.locator("#es-id-nexu-process-modal-error")).isVisible();
@@ -627,7 +656,7 @@ class SigningControllersBrowserIT {
                 <form id="es-id-sign-form"><input id="es-test-pdf-value"><select id="es-test-pdf-select"><option value="a">A</option></select>
                 <textarea id="es-test-pdf-text"></textarea><input id="dataId"><button id="es-test-pdf-submit" type="submit">Submit</button>
                 <input id="es-test-pdf-button" type="button" value="Button"></form>
-                <div id="es-id-nexu-process-modal" class="modal"><div class="modal-dialog es-dss-client-dialog modal-fullscreen-lg-down"><div class="modal-content"><div id="es-id-nexu-process-modal-stage" class="es-section">
+                <div id="es-id-nexu-process-modal" class="modal"><div class="modal-dialog es-dss-client-dialog modal-fullscreen-lg-down"><div class="modal-content"><div id="es-id-nexu-process-modal-stage">
                 <div id="es-id-nexu-process-modal-loading"></div><div id="es-id-nexu-process-modal-error" class="d-none"></div>
                 <div id="es-id-nexu-process-modal-content" hx-get="/nexu-sign/start-fragment" hx-trigger="es-nexu-open" hx-target="this">
                 <div id="es-test-nexu-active" data-nexu-view="active" style="display:flex">Active</div>

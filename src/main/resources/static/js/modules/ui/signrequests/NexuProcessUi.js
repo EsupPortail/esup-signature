@@ -93,6 +93,9 @@ export class NexuProcessUi {
     startNexu() {
         const {addExtra, ids, urlProfil, massSignReportId, rootUrl, dssClientMode, legacyNexuEnabled} = this.getConfig();
         this.rootElement.classList.toggle('mw-100', dssClientMode);
+        this.root.querySelectorAll('#es-dss-client-documents').forEach(element => {
+            element.classList.toggle('d-none', !dssClientMode);
+        });
         const dialog = this.rootElement.closest('.modal-dialog');
         if (dialog && this.rootElement.closest('.modal')?.id !== 'es-id-nexu-process-modal') {
             dialog.classList.toggle('modal-fullscreen-lg-down', dssClientMode);
@@ -111,6 +114,7 @@ export class NexuProcessUi {
             this.setProcessState('dss-unavailable');
             return;
         }
+        this.setProcessState('active');
         // reset client-side Nexu flags so that after a user cancel the flow can be retried
         try {
             if (typeof Nexu !== 'undefined') {
@@ -144,7 +148,7 @@ export class NexuProcessUi {
     }
 
     applyDssClientStatus(status) {
-        if (status == null || status.hasRegisteredDssClient !== true) {
+        if (this.rootElement.dataset.nexuTransport === 'legacy' || status?.hasConnectedDssClient !== true) {
             this.rootElement.dataset.dssClientMode = 'false';
             this.root.querySelectorAll('#es-id-dss-client-panel').forEach(element => {
                 element.style.display = 'none';
@@ -245,6 +249,32 @@ export class NexuProcessUi {
         return attempt;
     }
 
+    startFinalizationProgress() {
+        let lastFrameAt = null;
+        let progress = 0;
+        let animationFrame;
+        const advance = now => {
+            if (!this.rootElement.isConnected) return;
+            const bar = this.root.querySelector('#es-dss-client-finalization-bar');
+            const status = this.root.querySelector('#es-dss-client-status');
+            if (bar && status?.dataset.phase === 'finalizing') {
+                if (lastFrameAt === null) lastFrameAt = now;
+                const elapsed = now - lastFrameAt;
+                lastFrameAt = now;
+                const actualProgress = Number(bar.getAttribute('aria-valuenow')) || 0;
+                progress = Math.max(progress, Math.min(90, actualProgress), 3);
+                progress = Math.min(99, progress + (99 - progress) * (1 - Math.exp(-elapsed / 60000)));
+                bar.style.width = progress + '%';
+            } else {
+                lastFrameAt = null;
+                progress = 0;
+            }
+            animationFrame = requestAnimationFrame(advance);
+        };
+        animationFrame = requestAnimationFrame(advance);
+        return () => cancelAnimationFrame(animationFrame);
+    }
+
     async startDssClientSignature() {
         if (this.dssClientSignatureStarted) {
             return;
@@ -259,6 +289,7 @@ export class NexuProcessUi {
         const preparationId = Array.from(crypto.getRandomValues(new Uint8Array(16)),
             value => value.toString(16).padStart(2, '0')).join('');
         const attempt = this.bindDssClientCancellation(selectedDevice, preparationId, rootUrl);
+        const stopFinalizationProgress = this.startFinalizationProgress();
         try {
             Nexu.rootElement = this.rootElement;
             Nexu.ids = ids;
@@ -317,13 +348,14 @@ export class NexuProcessUi {
             this.setProcessState('error');
             Nexu.error({responseJSON: error.responseJSON || error});
         } finally {
+            stopFinalizationProgress();
             attempt.completed = true;
             attempt.cleanup();
         }
     }
 
     shouldAutoStartDssClientSignature(status) {
-        if (status == null || status.hasRegisteredDssClient !== true) {
+        if (this.rootElement.dataset.nexuTransport === 'legacy' || status?.hasConnectedDssClient !== true) {
             return false;
         }
         const connectedDevices = (status.devices || []).filter(device => device.connected === true);

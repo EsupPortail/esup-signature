@@ -109,7 +109,7 @@ class DssClientDocumentsBrowserIT {
     }
 
     @ParameterizedTest
-    @CsvSource({"documents_review,1,0", "certificate_selection,2,0", "preparing,3,0", "signing,3,0", "signing,3,1", "finalizing,3,0", "finalizing,3,1"})
+    @CsvSource({"documents_review,1,0", "certificate_selection,2,0", "preparing,3,0", "signing,3,0", "signing,3,1", "finalizing,3,0", "finalizing,3,1", "finalizing,3,2"})
     void workflowDisplaysThreeStepsAndDeadlineInTheDocumentPanel(String phase, int activeStep, int completed) throws Exception {
         PreparedDocuments preparedDocuments = mock(PreparedDocuments.class);
         when(preparedDocuments.getDocuments()).thenReturn(List.of(List.of(new DssClientDocumentDto("document.pdf", "a".repeat(64)))));
@@ -179,6 +179,8 @@ class DssClientDocumentsBrowserIT {
             if ("finalizing".equals(phase)) {
                 com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-finalization")).isVisible();
                 assertThat(page.locator("#es-dss-client-finalization-bar").getAttribute("aria-valuenow")).isEqualTo(Integer.toString(completed * 50));
+                assertThat(page.locator("#es-dss-client-finalization-bar").evaluate("element => parseFloat(element.style.width)"))
+                        .isEqualTo(Math.min(completed * 50, 90));
                 assertThat(page.locator("#es-dss-client-finalization-label").innerText()).isEqualTo("Documents finalisés : " + completed + " / 2");
                 assertThat(page.locator("#es-dss-client-spinner").count()).isZero();
             } else {
@@ -263,11 +265,29 @@ class DssClientDocumentsBrowserIT {
             assertThat(page.evaluate("() => document.documentElement.scrollHeight <= innerHeight")).isEqualTo(true);
             assertThat(page.evaluate("() => document.documentElement.scrollWidth <= innerWidth")).isEqualTo(true);
             double actionsY = page.locator(".es-nexu-process__actions").boundingBox().y;
+            com.microsoft.playwright.options.BoundingBox frame = page.locator(".es-nexu-process").boundingBox();
+            com.microsoft.playwright.options.BoundingBox panel = page.locator("#es-nexu-page-panel > div").boundingBox();
+            assertThat(frame.width).isCloseTo(panel.width, org.assertj.core.data.Offset.offset(1.0));
+            for (String phase : List.of("documents_review", "certificate_selection", "preparing", "signing", "finalizing")) {
+                page.locator("#es-dss-client-status").evaluate("(element, phase) => element.dataset.phase = phase", phase);
+                page.locator("#es-dss-client-documents-title").evaluate("(element, text) => element.textContent = text",
+                        RgaaLotOneTestSupport.translatedMessage("dssclient.workflow.instruction." + phase));
+                com.microsoft.playwright.options.BoundingBox current = page.locator(".es-nexu-process").boundingBox();
+                assertThat(current.x).isCloseTo(frame.x, org.assertj.core.data.Offset.offset(1.0));
+                assertThat(current.y).isCloseTo(frame.y, org.assertj.core.data.Offset.offset(1.0));
+                assertThat(current.width).isCloseTo(frame.width, org.assertj.core.data.Offset.offset(1.0));
+                assertThat(current.height).isCloseTo(frame.height, org.assertj.core.data.Offset.offset(1.0));
+                assertThat(page.locator(".es-nexu-process__actions").boundingBox().y)
+                        .isCloseTo(actionsY, org.assertj.core.data.Offset.offset(1.0));
+            }
             page.locator("#es-dss-client-documents").evaluate("element => element.classList.add('d-none')");
             page.locator("#es-nexu-process-surface").evaluate("element => element.classList.remove('d-none')");
             assertThat(page.locator(".es-nexu-process__actions").boundingBox().y)
                     .isCloseTo(actionsY, org.assertj.core.data.Offset.offset(1.0));
             assertThat(page.evaluate("() => document.documentElement.scrollHeight <= innerHeight")).isEqualTo(true);
+            com.microsoft.playwright.options.BoundingBox result = page.locator(".es-nexu-process").boundingBox();
+            assertThat(result.x).isCloseTo(frame.x, org.assertj.core.data.Offset.offset(1.0));
+            assertThat(result.width).isCloseTo(frame.width, org.assertj.core.data.Offset.offset(1.0));
         }
     }
 
@@ -283,11 +303,15 @@ class DssClientDocumentsBrowserIT {
                         new org.springframework.mock.web.MockHttpServletRequest(servletContext),
                         new org.springframework.mock.web.MockHttpServletResponse()), Locale.FRENCH);
         context.setVariables(Map.of("preparedDocuments", preparedDocuments, "deviceId", "device", "ids", List.of(1L),
-                "preparationId", "attempt", "completedSignatureCount", 1, "workflow", Map.of("phase", "finalizing", "deadlineEpochMs", 0L),
+                "preparationId", "attempt", "completedSignatureCount", 1, "workflow", Map.of("phase", "documents_review", "deadlineEpochMs", 0L),
                 "finalizedDocuments", 0, "totalDocuments", 3, "finalizationPercent", 0));
         String initial = render("fragments/signatures/dss-client-documents", context,
                 "#es-dss-client-documents").selectFirst("#es-dss-client-documents").outerHtml();
+        context.setVariable("workflow", Map.of("phase", "finalizing", "deadlineEpochMs", 0L));
         context.setVariable("statusOnly", true);
+        context.setVariable("finalizationSwapOob", "true");
+        String finalizing = render("fragments/signatures/dss-client-documents", context,
+                "#es-dss-client-status").selectFirst("#es-dss-client-status").outerHtml();
         context.setVariable("finalizedDocuments", 2);
         context.setVariable("finalizationPercent", 66);
         String status = render("fragments/signatures/dss-client-documents", context,
@@ -299,13 +323,23 @@ class DssClientDocumentsBrowserIT {
             page.route("**/*", route -> {
                 String path = java.net.URI.create(route.request().url()).getPath();
                 if (path.equals("/")) {
-                    route.fulfill(new Route.FulfillOptions().setContentType("text/html").setBody("<html><body>" + initial
+                    route.fulfill(new Route.FulfillOptions().setContentType("text/html").setBody("<html><body><div id='es-dss-client-documents'></div>"
                             + "<script type='module' src='/bootstrap.js'></script></body></html>"));
                 } else if (path.equals("/bootstrap.js")) {
                     route.fulfill(new Route.FulfillOptions().setContentType("text/javascript")
-                            .setBody("import {htmx} from '/js/modules/utils/Htmx.js'; window.testHtmx = htmx;"));
+                            .setBody("import {htmx} from '/js/modules/utils/Htmx.js';"
+                                    + "import {NexuProcessUi} from '/js/modules/ui/signrequests/NexuProcessUi.js';"
+                                    + "window.testHtmx = htmx; window.processUi = new NexuProcessUi(document.body);"
+                                    + "window.stopProgress = processUi.startFinalizationProgress();"));
                 } else if (path.equals("/nexu-sign/dss-client-documents")) {
-                    route.fulfill(new Route.FulfillOptions().setContentType("text/html").setBody(status));
+                    String body = initial;
+                    if (route.request().url().contains("statusOnly=true")) {
+                        body = status;
+                        if (route.request().url().contains("completed=0")) {
+                            body = finalizing;
+                        }
+                    }
+                    route.fulfill(new Route.FulfillOptions().setContentType("text/html").setBody(body));
                 } else {
                     String resource = "static" + path;
                     if (path.startsWith("/vendor/")) {
@@ -313,7 +347,7 @@ class DssClientDocumentsBrowserIT {
                     }
                     try (InputStream input = getClass().getClassLoader().getResourceAsStream(resource)) {
                         route.fulfill(new Route.FulfillOptions().setContentType("text/javascript")
-                                .setBody(new String(input.readAllBytes(), StandardCharsets.UTF_8)));
+                                .setBody(new String(input.readAllBytes(), StandardCharsets.UTF_8).replaceAll("\\?version=[^\"']+", "")));
                     } catch (Exception exception) {
                         throw new IllegalStateException(exception);
                     }
@@ -321,12 +355,64 @@ class DssClientDocumentsBrowserIT {
             });
             page.navigate("http://localhost/");
             page.waitForFunction("() => window.testHtmx != null");
+            for (String resource : List.of("static/vendor/bootstrap/dist/css/bootstrap.min.css", "static/css/style.css", "static/css/overrides.css")) {
+                try (InputStream input = getClass().getClassLoader().getResourceAsStream(resource)) {
+                    page.addStyleTag(new Page.AddStyleTagOptions().setContent(new String(input.readAllBytes(), StandardCharsets.UTF_8)));
+                }
+            }
+            page.evaluate("async () => await testHtmx.ajax('GET', '/nexu-sign/dss-client-documents', {target: '#es-dss-client-documents', swap: 'outerHTML'})");
+            assertThat(page.locator("#es-dss-client-workflow #es-dss-client-finalization").count()).isEqualTo(1);
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-finalization-bar")).hasAttribute("aria-valuenow", "0");
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-finalization")).not().isVisible();
+            assertThat(page.locator("#es-dss-client-finalization").getAttribute("hx-swap-oob")).isNull();
             page.evaluate("window.preservedWorkflow = document.getElementById('es-dss-client-workflow')");
-            page.evaluate("async () => await testHtmx.ajax('GET', '/nexu-sign/dss-client-documents', {target: '#es-dss-client-status', swap: 'outerHTML'})");
+            page.evaluate("window.preservedDocumentList = document.getElementById('es-dss-client-document-list')");
+            page.evaluate("async () => await testHtmx.ajax('GET', '/nexu-sign/dss-client-documents?statusOnly=true&completed=0', {target: '#es-dss-client-status', swap: 'outerHTML'})");
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-workflow #es-dss-client-finalization")).isVisible();
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-finalization-bar")).hasAttribute("aria-valuenow", "0");
+            page.waitForFunction("() => parseFloat(document.getElementById('es-dss-client-finalization-bar').style.width) > 3.1");
+            assertThat((Double) page.locator("#es-dss-client-finalization-bar").evaluate("element => parseFloat(element.style.width)"))
+                    .isLessThan(95);
+            page.evaluate("async () => await testHtmx.ajax('GET', '/nexu-sign/dss-client-documents?statusOnly=true', {target: '#es-dss-client-status', swap: 'outerHTML'})");
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-finalization-bar")).hasAttribute("aria-valuenow", "66");
             assertThat(page.locator("#es-dss-client-finalization-label").innerText()).isEqualTo("Documents finalisés : 2 / 3");
+            page.waitForFunction("() => parseFloat(document.getElementById('es-dss-client-finalization-bar').style.width) >= 66");
+            page.evaluate("() => document.getElementById('es-dss-client-finalization-bar').setAttribute('aria-valuenow', '0')");
+            page.waitForFunction("() => parseFloat(document.getElementById('es-dss-client-finalization-bar').style.width) >= 66");
+            page.evaluate("() => document.getElementById('es-dss-client-finalization-bar').setAttribute('aria-valuenow', '100')");
+            page.waitForFunction("() => parseFloat(document.getElementById('es-dss-client-finalization-bar').style.width) > 90");
+            assertThat((Double) page.locator("#es-dss-client-finalization-bar").evaluate("element => parseFloat(element.style.width)"))
+                    .isLessThanOrEqualTo(99);
+            page.evaluate("() => stopProgress()");
+            assertThat(page.evaluate("""
+                    () => {
+                        const originalRequest = window.requestAnimationFrame;
+                        const originalCancel = window.cancelAnimationFrame;
+                        let nextFrame;
+                        window.requestAnimationFrame = callback => { nextFrame = callback; return 1; };
+                        window.cancelAnimationFrame = () => {};
+                        try {
+                            const stop = processUi.startFinalizationProgress();
+                            const bar = document.getElementById('es-dss-client-finalization-bar');
+                            nextFrame(0);
+                            const initial = parseFloat(bar.style.width);
+                            nextFrame(60000);
+                            const afterOneMinute = parseFloat(bar.style.width);
+                            nextFrame(600000);
+                            const afterTenMinutes = parseFloat(bar.style.width);
+                            stop();
+                            return initial === 90 && afterOneMinute > initial
+                                && afterTenMinutes > afterOneMinute && afterTenMinutes <= 99;
+                        } finally {
+                            window.requestAnimationFrame = originalRequest;
+                            window.cancelAnimationFrame = originalCancel;
+                        }
+                    }
+                    """)).isEqualTo(true);
             assertThat(page.locator("#es-dss-client-finalization").count()).isEqualTo(1);
             assertThat(page.evaluate("() => preservedWorkflow === document.getElementById('es-dss-client-workflow')")).isEqualTo(true);
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-workflow #es-dss-client-finalization")).isVisible();
+            assertThat(page.evaluate("() => preservedDocumentList === document.getElementById('es-dss-client-document-list')")).isEqualTo(true);
             assertThat(errors).isEmpty();
         }
     }

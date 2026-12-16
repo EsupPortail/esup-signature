@@ -181,6 +181,7 @@ public class NexuProcessController implements Serializable {
         model.addAttribute("ids", ids);
         model.addAttribute("preparationId", preparationId);
         if (statusOnly) {
+            model.addAttribute("finalizationSwapOob", "true");
             return "fragments/signatures/dss-client-documents :: status";
         }
         return "fragments/signatures/dss-client-documents :: documents";

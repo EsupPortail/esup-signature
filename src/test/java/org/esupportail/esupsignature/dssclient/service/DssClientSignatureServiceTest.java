@@ -81,13 +81,26 @@ class DssClientSignatureServiceTest {
         assertThat(metadata.getFileCount()).isEqualTo(3);
         assertThat(fixture.service.getPreparedDocuments("device", List.of(1L, 2L), "old")).isNull();
         verify(fixture.nexuService).getSignDocumentResponse(eq(1L), any(), same(grouped), eq("owner"));
-        org.mockito.InOrder finalizationOrder = inOrder(fixture.registry, fixture.nexuService);
-        finalizationOrder.verify(fixture.registry).startFinalization("device", 3);
+        org.mockito.InOrder finalizationOrder = inOrder(fixture.registry, fixture.nexuService, fixture.requests);
+        finalizationOrder.verify(fixture.registry).startFinalization("device", 2);
         finalizationOrder.verify(fixture.nexuService).getSignDocumentResponse(eq(1L), any(), same(grouped), eq("owner"));
-        finalizationOrder.verify(fixture.registry).advanceFinalization("device", 2);
+        finalizationOrder.verify(fixture.registry).advanceFinalization("device", 1);
+        finalizationOrder.verify(fixture.requests).applyEndOfSignRules(eq(1L), eq("owner"), eq("owner"), any(), eq(""));
         finalizationOrder.verify(fixture.nexuService).getSignDocumentResponse(eq(2L), any(), any(), eq("owner"));
         finalizationOrder.verify(fixture.registry).advanceFinalization("device", 1);
         verify(fixture.nexuService, never()).getAbstractSignatureForm(anyLong());
+    }
+
+    @Test
+    void failedFileIsNotCountedAsFinalized() throws Exception {
+        Fixture fixture = new Fixture();
+        fixture.forms.put(1L, scalar("first.pdf", "first"));
+        fixture.forms.put(2L, scalar("second.pdf", "second"));
+        when(fixture.nexuService.getSignDocumentResponse(eq(2L), any(), any(), eq("owner")))
+                .thenThrow(new IllegalStateException("Storage failed"));
+        assertThatThrownBy(() -> fixture.sign(List.of(1L, 2L))).hasRootCauseMessage("Storage failed");
+        verify(fixture.registry).startFinalization("device", 2);
+        verify(fixture.registry, times(1)).advanceFinalization("device", 1);
     }
 
     @Test

@@ -2237,7 +2237,9 @@ button.close {
     flex: 1 1 auto;
     min-height: 0;
     min-width: 0;
+    width: 100%;
     max-width: 112rem;
+    margin: 0 auto;
 }
 
 #es-nexu-page-panel #es-nexu-process-surface {
@@ -2305,6 +2307,40 @@ button.close {
 #es-id-nexu-process-modal .modal-body,
 #es-id-nexu-process-modal-stage {
     min-height: 0;
+}
+
+#es-id-nexu-process-modal-content,
+#es-id-nexu-process-modal-content > div,
+#es-id-nexu-process-modal .es-nexu-process {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    width: 100%;
+    max-width: none;
+}
+
+#es-id-nexu-process-modal #es-nexu-process-surface {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    align-content: center;
+}
+
+#es-id-nexu-process-modal #es-dss-client-documents:empty {
+    display: none;
+}
+
+#es-id-nexu-process-modal #es-dss-client-documents {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    margin: 0 !important;
+}
+
+#es-id-nexu-process-modal .es-nexu-process__actions {
+    flex-shrink: 0;
 }
 
 @media (max-width: 991.98px) {
