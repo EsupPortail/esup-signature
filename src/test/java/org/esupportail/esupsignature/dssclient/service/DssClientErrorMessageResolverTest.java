@@ -42,6 +42,27 @@ class DssClientErrorMessageResolverTest {
         }
     }
 
+    @Test
+    void localSigningErrorsAndSessionExpirationHaveTranslatedMessages() {
+        ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
+        messageSource.setBasename("i18n/messages");
+        messageSource.setDefaultEncoding("UTF-8");
+        DssClientErrorMessageResolver resolver = new DssClientErrorMessageResolver(messageSource);
+        com.fasterxml.jackson.databind.ObjectMapper objectMapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        for (String code : java.util.List.of("protocol.invalid", "protocol.unsupported", "session.invalid", "documents.mismatch",
+                "mode.unknown", "mode.unavailable", "client.busy", "command.replay_conflict")) {
+            DssClientSignatureException exception = resolver.toException(objectMapper.createObjectNode()
+                    .put("type", "error").put("errorCode", code), "certificate_response");
+            assertThat(exception.getErrorCode()).isEqualTo(code);
+            assertThat(exception.getMessage()).isNotBlank().doesNotContain("dssclient.error.");
+        }
+        assertThat(resolver.toException(objectMapper.createObjectNode().put("type", "session_expired"), "certificate_response")
+                .getErrorCode()).isEqualTo("timeout");
+        assertThat(((DssClientSignatureException) resolver.resolveServerError(
+                new org.esupportail.esupsignature.exception.EsupSignatureRuntimeException("protocol.invalid")))
+                .getErrorCode()).isEqualTo("protocol.invalid");
+    }
+
     private void assertAlert(DssClientErrorMessageResolver resolver, String detail, String code, String title) {
         Exception result = resolver.resolveServerError(new RuntimeException(new AlertException(detail)));
         assertThat(result).isInstanceOf(DssClientSignatureException.class);

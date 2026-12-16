@@ -3,6 +3,8 @@ package org.esupportail.esupsignature.dssclient.ws;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.core.StreamReadFeature;
+import com.fasterxml.jackson.core.JsonFactory;
 import jakarta.annotation.PreDestroy;
 import org.esupportail.esupsignature.dssclient.dto.DssClientHelloMessage;
 import org.esupportail.esupsignature.dssclient.service.DssClientConnectionRegistry;
@@ -17,6 +19,7 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.concurrent.*;
 
@@ -29,6 +32,8 @@ public class DssClientWebSocketHandler extends TextWebSocketHandler {
     private static final int MAX_HELLO_MESSAGE_SIZE = 4096;
 
     private final ObjectMapper objectMapper;
+    private final ObjectMapper protocolObjectMapper = new ObjectMapper(JsonFactory.builder()
+            .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build());
     private final DssClientDeviceService deviceService;
     private final DssClientConnectionRegistry connectionRegistry;
     private final ScheduledThreadPoolExecutor scheduler = new ScheduledThreadPoolExecutor(1, runnable -> {
@@ -61,15 +66,22 @@ public class DssClientWebSocketHandler extends TextWebSocketHandler {
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) throws Exception {
         boolean unauthenticated = session.getAttributes().get("deviceId") == null;
-        if (message.getPayloadLength() > MAX_TEXT_MESSAGE_SIZE
-                || (unauthenticated && message.getPayloadLength() > MAX_HELLO_MESSAGE_SIZE)) {
+        int payloadBytes = message.getPayload().getBytes(StandardCharsets.UTF_8).length;
+        if (payloadBytes > MAX_TEXT_MESSAGE_SIZE
+                || (unauthenticated && payloadBytes > MAX_HELLO_MESSAGE_SIZE)) {
             session.close(CloseStatus.TOO_BIG_TO_PROCESS);
             return;
         }
         JsonNode json;
         try {
-            json = objectMapper.readTree(message.getPayload());
+            json = protocolObjectMapper.readTree(message.getPayload());
         } catch (JsonProcessingException e) {
+            session.close(CloseStatus.BAD_DATA);
+            return;
+        }
+        if (json == null || !json.isObject() || !json.path("type").isTextual()
+                || (json.has("correlationId") && !json.path("correlationId").isTextual())
+                || (json.has("sessionId") && !json.path("sessionId").isTextual())) {
             session.close(CloseStatus.BAD_DATA);
             return;
         }
@@ -83,6 +95,14 @@ public class DssClientWebSocketHandler extends TextWebSocketHandler {
             return;
         }
         String deviceId = (String) session.getAttributes().get("deviceId");
+        if ("protocol_capabilities_response".equals(type)) {
+            connectionRegistry.acceptCapabilities(deviceId, json);
+            return;
+        }
+        if ("session_result_ack".equals(type)) {
+            connectionRegistry.acknowledgeResult(deviceId, json);
+            return;
+        }
         if ("heartbeat".equals(type)) {
             deviceService.touchDevice(deviceId);
             return;
@@ -96,11 +116,15 @@ public class DssClientWebSocketHandler extends TextWebSocketHandler {
             return;
         }
 		if ("session_expired".equals(type)) {
-			connectionRegistry.completeResponse(deviceId, json);
+			connectionRegistry.expireSession(deviceId, json);
 			connectionRegistry.finishSignatureProgress(deviceId, json.path("correlationId").asText(null));
 			return;
 		}
-        if ("certificate_response".equals(type) || "sign_response".equals(type) || "user_cancel".equals(type) || "error".equals(type)) {
+        if ("error".equals(type) && "command.replay_conflict".equals(json.path("errorCode").asText())) {
+            return;
+        }
+        if ("local_modes_response".equals(type) || "local_pkcs12_add_response".equals(type)
+                || "local_pkcs12_add_cancel_ack".equals(type) || "certificate_response".equals(type) || "sign_response".equals(type) || "user_cancel".equals(type) || "error".equals(type)) {
             connectionRegistry.completeResponse(deviceId, json);
             if ("sign_response".equals(type) || "user_cancel".equals(type) || "error".equals(type)) {
                 connectionRegistry.finishSignatureProgress(deviceId, json.path("correlationId").asText(null));
@@ -138,6 +162,7 @@ public class DssClientWebSocketHandler extends TextWebSocketHandler {
         connectionRegistry.register(userEppn, device.deviceId(), session);
         deviceService.touchDevice(device.deviceId());
         session.sendMessage(new TextMessage(objectMapper.writeValueAsString(Map.of("type", "authenticated"))));
+        connectionRegistry.negotiate(device.deviceId());
         logger.debug("DSS client connected for user {} device {}", userEppn, device.deviceId());
     }
 

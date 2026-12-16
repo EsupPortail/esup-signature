@@ -45,6 +45,42 @@ class NexuProcessCancellationTest {
     }
 
     @Test
+    void localModeOperationsRequireTheActiveDeviceOwner() {
+        org.springframework.ui.ExtendedModelMap model = new org.springframework.ui.ExtendedModelMap();
+        assertThatThrownBy(() -> controller.dssClientModes("other", "device", model))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> controller.addDssClientPkcs12("other", "device", "command", model))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> controller.cancelDssClientPkcs12("other", "device", "command"))
+                .isInstanceOf(AccessDeniedException.class);
+        verifyNoInteractions(dssClientSignatureService);
+    }
+
+    @Test
+    void negotiationAndIncompatibilityNeverTriggerDiscovery() {
+        when(dssClientDeviceService.findActiveDevice("owner", "device")).thenReturn(Optional.of(new DssClientDevice()));
+        for (String state : java.util.List.of("NEGOTIATING", "INCOMPATIBLE")) {
+            when(dssClientConnectionRegistry.getProtocolState("device")).thenReturn(state);
+            org.springframework.ui.ExtendedModelMap model = new org.springframework.ui.ExtendedModelMap();
+            assertThat(controller.dssClientModes("owner", "device", model)).isEqualTo("fragments/signatures/dss-client-modes :: modes");
+            assertThat(model).containsEntry("protocolState", state).doesNotContainKey("inventory");
+        }
+        verifyNoInteractions(dssClientSignatureService);
+    }
+
+    @Test
+    void successfulAdditionRefreshesTheInventoryAndSigningCarriesTheExplicitSelection() {
+        when(dssClientDeviceService.findActiveDevice("owner", "device")).thenReturn(Optional.of(new DssClientDevice()));
+        when(dssClientConnectionRegistry.getProtocolState("device")).thenReturn("COMPATIBLE");
+        controller.addDssClientPkcs12("owner", "device", "add-command", new org.springframework.ui.ExtendedModelMap());
+        org.mockito.InOrder order = inOrder(dssClientSignatureService);
+        order.verify(dssClientSignatureService).addPkcs12("device", "add-command");
+        order.verify(dssClientSignatureService).localModes("device");
+        controller.dssClientSign("owner", "owner", java.util.List.of(1L), "device", null, "attempt", "inventory", "mode");
+        verify(dssClientSignatureService).sign("owner", "owner", java.util.List.of(1L), "device", null, "attempt", "inventory", "mode");
+    }
+
+    @Test
     void statusPollingReturnsOnlyTheDynamicFragment() {
         when(dssClientDeviceService.findActiveDevice("owner", "device")).thenReturn(Optional.of(new DssClientDevice()));
         org.springframework.ui.ExtendedModelMap model = new org.springframework.ui.ExtendedModelMap();

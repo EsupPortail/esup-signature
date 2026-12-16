@@ -49,10 +49,14 @@ public class DssClientErrorMessageResolver {
 
     public DssClientSignatureException toException(JsonNode message, String expectedType, List<String> documentNames) {
         Integer failedIndex = readFailedIndex(message);
-        String failedDocumentName = failedIndex != null && failedIndex < documentNames.size()
-                ? documentNames.get(failedIndex)
-                : null;
+        String failedDocumentName = null;
+        if (failedIndex != null && failedIndex < documentNames.size()) {
+            failedDocumentName = documentNames.get(failedIndex);
+        }
         String type = message.path("type").asText();
+        if ("session_expired".equals(type)) {
+            return exception("timeout", null, failedIndex, failedDocumentName);
+        }
         if ("user_cancel".equals(type)) {
             return exception("user.cancel", null, failedIndex, failedDocumentName);
         }
@@ -61,8 +65,7 @@ public class DssClientErrorMessageResolver {
             String errorCode = readErrorCode(message, technicalDetail);
             return exception(errorCode, technicalDetail, failedIndex, failedDocumentName);
         }
-        String technicalDetail = "Expected message type " + expectedType + ", received " +
-                (StringUtils.hasText(type) ? type : "<empty>");
+        String technicalDetail = "Expected message type " + expectedType + ", received " + type;
         return exception("unexpected.response", technicalDetail, failedIndex, failedDocumentName);
     }
 
@@ -88,6 +91,10 @@ public class DssClientErrorMessageResolver {
                 }
                 return exception(code, detail, null, null);
             }
+            if (cause instanceof org.esupportail.esupsignature.exception.EsupSignatureRuntimeException
+                    && "protocol.invalid".equals(cause.getMessage())) {
+                return exception("protocol.invalid", null, null, null);
+            }
             if (cause instanceof TimeoutException) {
                 return exception("timeout", cause.getMessage(), null, null);
             }
@@ -108,7 +115,10 @@ public class DssClientErrorMessageResolver {
         String errorCode = message.path("errorCode").asText(null);
         if (StringUtils.hasText(errorCode)) {
             String normalizedCode = errorCode.trim().toLowerCase(Locale.ROOT);
-            return VALID_ERROR_CODE.matcher(normalizedCode).matches() ? normalizedCode : GENERIC_ERROR_CODE;
+            if (VALID_ERROR_CODE.matcher(normalizedCode).matches()) {
+                return normalizedCode;
+            }
+            return GENERIC_ERROR_CODE;
         }
         if (!StringUtils.hasText(technicalDetail)) {
             return GENERIC_ERROR_CODE;

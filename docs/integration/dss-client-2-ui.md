@@ -1,62 +1,58 @@
-# Consignes à transmettre à l’agent DSS-Client 2
+# Parcours local-signing-v1
 
-Le design d’esup-signature est validé. Harmoniser maintenant la fenêtre DSS-Client avec cette présentation, sans modifier le parcours NexU localhost.
+Le navigateur pilote le choix du poste et du mode disponible. La découverte et l’ajout P12 utilisent des fragments HTMX/Thymeleaf. Aucun fichier P12 ni secret ne transite par le serveur.
 
-## Présentation
+Le client ouvre une fenêtre unique, compacte et redimensionnable, sans bandeau de navigation par étapes. Elle conserve initialement les informations et protections existantes : provenance issue de l’association, groupes documentaires, empreintes complètes sélectionnables et copiables, certificat, consentement, PIN ou mot de passe, erreurs et tentatives restantes lorsqu’elles sont connues. Les documents restent consultables pendant les interactions suivantes.
 
-- Conserver une fenêtre compacte, redimensionnable, adaptée à un placement à côté du navigateur. Éviter la très grande zone vide sous les documents visible dans la capture actuelle : dimensionner la fenêtre selon le contenu et limiter sa hauteur à l’écran, avec défilement pour les lots.
-- Présenter en haut trois étapes sur une même ligne : **1. Contrôle**, **2. Certificat**, **3. Signature**. Utiliser une pastille numérotée bleue et un libellé bleu pour l’étape active, des pastilles et des libellés gris pour les autres.
-- Placer le temps restant juste sous ces étapes, aligné à gauche. Libellé : « Temps restant pour cette demande : … s ». Ne pas repousser cette information dans le pied de fenêtre.
-- Utiliser des panneaux aux coins arrondis, des bordures fines gris clair, un fond gris très léger et des cartes de documents blanches. Reprendre la typographie, les espacements et la hiérarchie visuelle du navigateur avec les composants et les styles déjà disponibles dans le client, sans nouvelle dépendance.
-- Afficher un titre clair selon l’étape : « Contrôle des documents », « Choix du certificat », puis « Signature en cours ». Éviter le titre générique « Confirmer la signature électronique » lors du contrôle.
-- Présenter chaque signature dans une carte, avec « Signature 1 », « Signature 2 », etc., puis les fichiers dans l’ordre reçu. Afficher le nom du fichier en gras et son empreinte en dessous.
-- Afficher les SHA-256 dans des **champs texte d’une ligne, en lecture seule**, police monospace, sélectionnables et copiables. Conserver intégralement les 64 caractères hexadécimaux en minuscules, sans espaces ajoutés, sans troncature par des points de suspension et sans découpage imposé. Prévoir un défilement horizontal du champ si nécessaire. Ne pas réinitialiser la sélection ou le focus lors du rafraîchissement du compte à rebours.
-- Afficher les totaux de signatures et de fichiers en texte secondaire. Présenter la provenance en information discrète, sans la confondre avec une vérification indépendante des empreintes.
-- Garder les boutons « Annuler » et « Suivant » dans un pied de fenêtre compact. Au contrôle, « Suivant » valide explicitement le contrôle avant d’ouvrir le choix du certificat.
-- Pour les attentes, reprendre visuellement le spinner habituel d’esup-signature (`es-spinner`, défini dans `src/main/resources/static/css/overrides.css`), et non le spinner Bootstrap `spinner-border`. Adapter cette animation aux composants du client ; respecter la préférence de réduction des animations si elle est disponible. Ne pas recréer le spinner à chaque tick du compte à rebours.
+La modale web garde les mêmes dimensions depuis le choix du mode jusqu’au résultat. Elle ne présente pas de bandeau numéroté « Contrôle / Certificat / Signature » : seuls l’état courant, les délais et la progression réelle sont actualisés. Le choix du mode reste intégré au panneau, sans sélection de poste visible lorsqu’un seul client est connecté. Chaque ouverture réinitialise la position avant affichage, sans translation d’entrée. Sur ordinateur, la modale compacte reste centrée pendant le choix du dispositif, puis glisse à gauche au lancement du parcours local. Toute sortie du parcours actif recentre la modale, notamment la réussite, l’annulation, l’erreur et le retour au choix. La transition est désactivée si la réduction des animations est demandée. Les consignes et la progression occupent le bloc supérieur ; les empreintes sont regroupées dessous dans une liste à hauteur limitée avec défilement, sans répéter la consigne.
 
-La vue du client peut rester sur une seule colonne : le navigateur fournit déjà les deux panneaux égaux. Le but est de rapprocher les champs documentaires et la progression des deux applications, sans doubler une grande zone de communication dans la fenêtre du client.
+La fenêtre native ne doit pas conserver une navigation « Suivant / Retour » entre des pages de contrôle, de certificat et de secret. Le consentement explicite au lot reste obligatoire ; il est recueilli dans la vue unique où sont aussi présentés le certificat et la saisie locale du secret, selon les contraintes du support. Une validation documentaire qui ouvre ensuite l’ancien assistant ne satisfait pas ce parcours. Ce comportement relève de l’interface d’esup-dss-client et ne peut pas être obtenu en modifiant seulement les messages WSS ou le web.
 
-## Ordre et synchronisation
+Le contenu évolue selon le support : contrôle du lot, déverrouillage, sélection du certificat, préparation DSS côté serveur, signature puis finalisation serveur. Les étapes techniques ne doivent pas être supprimées. Les phases réelles sont transmises au web selon [le contrat WSS](dss-client-2-wss.md).
 
-Appliquer le contrat de [dss-client-2-wss.md](dss-client-2-wss.md) :
+Après calcul de tout le lot, les connexions au support et les secrets sont libérés avant l’envoi de `sign_response`. La fenêtre attend le résultat serveur sans annoncer de succès anticipé. Seul `SUCCEEDED` la ferme automatiquement. Les autres résultats restent consultables avant fermeture manuelle.
 
-1. `certificate_request.documents` fournit les documents préparés avant le choix du certificat.
-2. Après validation du contrôle, envoyer `workflow_progress` avec `phase: "certificate_selection"`, `sessionId` et le `correlationId` de `certificate_request`.
-3. Envoyer `certificate_response` après le choix du certificat.
-4. À réception de `sign_request`, vérifier strictement que les groupes, fichiers, noms, ordres et SHA-256 correspondent à ceux contrôlés. Refuser toute divergence.
-5. Signer et conserver les notifications `sign_progress` existantes.
+Après déconnexion ou dépassement du délai de résultat, présenter un résultat inconnu à vérifier dans le web, sans relancer la signature. Le nettoyage libère le verrou même si cette information reste visible. Un résultat tardif valide ne rouvre pas une fenêtre et ne remplace jamais l’interface d’une autre session.
 
-La préparation DSS et l’enregistrement côté serveur sont inclus dans la troisième étape visuelle, « Signature ». Le navigateur affiche leur détail dans le panneau gauche. Le panneau droit du navigateur est uniquement un accompagnement statique avec icône verte, texte explicatif et spinner.
+Conserver le compte à rebours uniquement pour la demande interactive active, sans remise à zéro lors du changement de phase. Ne pas afficher le compte à rebours d’une ancienne demande pendant les attentes serveur. Respecter les préférences de réduction des animations et préserver le focus ainsi que la sélection des empreintes lors des mises à jour.
 
-Utiliser `serverTimeEpochMs` et `deadlineEpochMs` pour le compte à rebours. Le contrôle et le choix du certificat partagent la même échéance ; le passage au certificat ne la réinitialise pas. `sign_request` apporte une nouvelle échéance. Ne pas dépendre de l’heure murale du poste pour calculer la durée restante.
+Vérifier sur chaque système la fermeture des sélecteurs natifs lors d’une annulation, expiration ou déconnexion. Les appels matériels engagés peuvent ne pas être interruptibles ; ils ne doivent pas poursuivre un lot abandonné.
 
-## Annulation serveur : indispensable
+## Correction à réaliser côté esup-dss-client : supprimer réellement l’assistant
 
-Esup-signature envoie ce message lorsque l’utilisateur annule depuis le navigateur ou lorsque le serveur interrompt la tentative, notamment après un timeout :
+### Constat vérifié dans les sources du client
 
-```json
-{
-  "type": "cancel_session",
-  "sessionId": "session-uuid"
-}
-```
+Les messages `local-signing-v1` sont en place, mais la présentation WSS réutilise encore un parcours séquentiel :
 
-Le client doit :
+- Dans `DssClientWebSocketService`, le traitement de `certificate_request` appelle `confirmSignature(...)`, attend sa réponse, passe à `DssClientSigningStep.CERTIFICATE`, puis appelle `api.getCertificate(request)`.
+- `StandaloneUIDisplay.confirmDssClientSignature(...)` construit un écran documentaire avec un bouton issu de `DssClientSigningStep.CONFIRMATION.getButtonLabel()`.
+- Les valeurs `CONFIRMATION` et `CERTIFICATE` de cet enum utilisent toujours `button.next`.
+- `useLocalSigningPresentation(...)` masque le bandeau numéroté, mais `showPanel(...)` continue de remplacer le contenu central par les panneaux des opérations. Après la confirmation documentaire, les documents sont déplacés à gauche.
 
-- traiter ce message pendant le contrôle, le choix du certificat, l’attente du PIN et la signature ;
-- fermer la vue et les dialogues de cette session, arrêter le compte à rebours et les tâches encore annulables, vider les données temporaires de session et revenir à l’état disponible ;
-- empêcher le lancement de nouvelles signatures du lot annulé ; si un appel au périphérique est déjà engagé et non interruptible, ignorer sa réponse tardive pour cette session et ne pas poursuivre le lot ;
-- accepter le message plusieurs fois sans erreur, y compris si sa propre échéance a déjà expiré ou si la session est déjà terminée ;
-- ignorer une annulation visant une autre session, notamment une session plus ancienne ;
-- ne pas attendre un nouvel échange pour fermer sa vue. Un éventuel `user_cancel` en réponse peut reprendre la corrélation de la demande en cours, mais le serveur n’attend pas cet accusé pour débloquer son traitement.
+Cela explique le bouton « Suivant » de la capture. Masquer un bandeau, conserver un seul `Stage` ou renommer ce bouton ne suffit pas à supprimer l’assistant.
 
-Le navigateur notifie le serveur à la fermeture de la modale, au clic de retour dans le parcours, ainsi que sur `popstate`, `pagehide` et `beforeunload`, avec un envoi `sendBeacon` et un secours `fetch keepalive`. Ces notifications de départ restent un meilleur effort : le client doit conserver son propre timeout et le serveur sa propre échéance. Elles ne constituent pas une garantie en cas d’arrêt brutal du navigateur ou de perte réseau.
+### Comportement demandé pour le mode WSS
 
-Une annulation ne peut pas retirer une signature déjà exécutée ni revenir sur l’enregistrement commencé côté serveur.
+Réutiliser les mécanismes techniques existants, mais présenter une seule vue de session persistante. Le parcours local hors WSS garde son fonctionnement actuel.
 
-## Validation attendue
+1. À `certificate_request`, ouvrir cette vue avec la provenance de l’association, tous les documents et leurs empreintes. Présenter directement la zone du mode imposé par le web. Aucun premier écran de contrôle avec « Suivant ».
+2. Si le certificat ne peut être lu sans secret, présenter dans cette même vue la saisie et une action « Déverrouiller ». Cette action ne vaut pas autorisation de signer. Si le certificat est accessible sans secret, l’afficher directement.
+3. Afficher la sélection du certificat lorsqu’elle est nécessaire, puis ses informations. Envoyer `certificate_response` après sa sélection effective. Garder la vue et les documents en place pendant la préparation serveur.
+4. À `sign_request`, vérifier le lot, la session et le certificat selon le contrat existant. Présenter une action explicite « Signer ce lot » dans cette même vue. Elle n’est disponible que lorsque les données et le certificat sont prêts. Cette action recueille le consentement au lot et au certificat affichés ; ne lancer aucune signature avant ce consentement.
+5. Demander le PIN ou le mot de passe dans la zone locale si le support l’impose encore. Si le support a déjà été déverrouillé, réutiliser sa connexion lorsque le pilote le permet. Les erreurs et tentatives restantes restent dans cette vue, sans ouverture d’une nouvelle page.
+6. Après l’action de signature, afficher la progression réelle et bloquer toute nouvelle validation. Fermer le support et libérer les secrets avant `sign_response`, puis attendre `session_result` sans changer de fenêtre.
 
-Tester : contrôle puis certificat ; trois étapes et échéance commune ; comparaison et copie d’une empreinte sans perte de sélection ; un document et des lots ; petites fenêtres ; annulation depuis les deux applications ; retour navigateur ; timeout serveur et timeout client ; annulation répétée ; réponse tardive ; nouvelle tentative après annulation ; annulation d’une ancienne session pendant une nouvelle.
+Les actions « Déverrouiller », « Sélectionner le certificat » ou « Signer ce lot » correspondent à des besoins techniques ou au consentement. Elles ne doivent pas naviguer entre des pages. Aucun bouton « Suivant » ou « Retour » de l’assistant dans ce parcours WSS.
 
-Renvoyer des captures du contrôle, du choix du certificat et de la signature pour valider l’harmonisation visuelle.
+Conserver intégralement les garanties existantes : autorisation limitée au lot présenté et au certificat choisi, comparaison stricte du lot, échéances non renouvelées par une interaction, annulations idempotentes, exclusion entre associations, aucune reprise automatique, résultats inconnus/tardifs et absence de transmission de signatures cryptographiques partielles. Aucun changement de message WSS n’est nécessaire pour cette correction d’interface.
+
+### Critères d’acceptation à transmettre avec le correctif
+
+- Tester la vraie vue JavaFX du parcours WSS, pas seulement la présence des ressources et le masquage du bandeau.
+- Vérifier l’absence de « Suivant / Retour » et de navigation entre panneaux de contrôle, de certificat et de secret.
+- Vérifier que le conteneur de session et la liste documentaire restent les mêmes pendant tout le parcours ; seules les zones utiles changent d’état. La sélection et la copie des empreintes restent possibles.
+- Couvrir un P12 nécessitant un mot de passe avant le certificat, un certificat accessible sans déverrouillage préalable, plusieurs certificats et un lot de plusieurs signatures.
+- Vérifier qu’aucune signature n’est exécutée avant le consentement explicite et qu’un double clic n’exécute pas deux signatures.
+- Couvrir PIN incorrect, tentatives connues, support retiré, expiration, annulation pendant le déverrouillage, déconnexion et résultat serveur tardif.
+- Vérifier l’absence de régression du parcours local hors WSS.
+- Fournir des captures de la vue initiale, du déverrouillage, du certificat prêt et de la finalisation. Vérifier également l’exécutable réellement lancé et ses ressources compilées.

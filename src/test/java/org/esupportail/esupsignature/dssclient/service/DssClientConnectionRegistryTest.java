@@ -84,7 +84,7 @@ class DssClientConnectionRegistryTest {
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.CsvSource({"false,false", "true,false", "true,true"})
-    void certificateAndSignatureProtocolPreservesVisibleProgress(boolean secretRequested, boolean certificateSelected) throws Exception {
+    void certificateAndSignatureProtocolReportsRealPhases(boolean secretRequested, boolean certificateSelected) throws Exception {
         DssClientConnectionRegistry registry = new DssClientConnectionRegistry(objectMapper);
         WebSocketSession socket = mock(WebSocketSession.class);
         when(socket.isOpen()).thenReturn(true);
@@ -98,12 +98,12 @@ class DssClientConnectionRegistryTest {
                     registry.updateWorkflowPhase("device", progress("session", correlationId, "certificate_selection"));
                 }
                 if (secretRequested) {
-                    registry.updateWorkflowPhase("device", progress("session", correlationId, "secret_requested"));
-                    assertThat(registry.getWorkflow("device")).containsEntry("phase", "signing")
+                    registry.updateWorkflowPhase("device", progress("session", correlationId, "unlocking"));
+                    assertThat(registry.getWorkflow("device")).containsEntry("phase", "unlocking")
                             .containsEntry("deadlineEpochMs", deadline);
-                    registry.updateWorkflowPhase("device", progress("session", correlationId, "secret_requested"));
+                    registry.updateWorkflowPhase("device", progress("session", correlationId, "unlocking"));
                     registry.updateWorkflowPhase("device", progress("session", correlationId, "certificate_selection"));
-                    assertThat(registry.getWorkflow("device")).containsEntry("phase", "signing")
+                    assertThat(registry.getWorkflow("device")).containsEntry("phase", "certificate_selection")
                             .containsEntry("deadlineEpochMs", deadline);
                 } else {
                     assertThat(registry.getWorkflow("device")).containsEntry("phase", "documents_review");
@@ -114,8 +114,8 @@ class DssClientConnectionRegistryTest {
                 assertThat(sent.path("type").asText()).isEqualTo("sign_request");
                 assertThat(registry.getWorkflow("device")).containsEntry("phase", "signing");
                 registry.updateWorkflowPhase("device", progress("session", "certificate", "certificate_selection"));
-                registry.updateWorkflowPhase("device", progress("session", correlationId, "secret_requested"));
-                assertThat(registry.getWorkflow("device")).containsEntry("phase", "signing");
+                registry.updateWorkflowPhase("device", progress("session", correlationId, "unlocking"));
+                assertThat(registry.getWorkflow("device")).containsEntry("phase", "unlocking");
                 registry.completeResponse("device", objectMapper.valueToTree(Map.of(
                         "sessionId", "session", "correlationId", correlationId, "type", "sign_response")));
             }
@@ -125,20 +125,16 @@ class DssClientConnectionRegistryTest {
                 Map.of("type", "certificate_request", "sessionId", "session", "correlationId", "certificate"), Duration.ofSeconds(10));
         assertThat(certificate.path("type").asText()).isEqualTo("certificate_response");
         registry.setWorkflowPhase("device", "preparing");
-        if (secretRequested) {
-            assertThat(registry.getWorkflow("device")).containsEntry("phase", "signing");
-        } else {
-            assertThat(registry.getWorkflow("device")).containsEntry("phase", "preparing");
-        }
+        assertThat(registry.getWorkflow("device")).containsEntry("phase", "preparing");
         assertThat(registry.getWorkflow("device")).containsEntry("deadlineEpochMs", 0L);
         JsonNode signature = registry.sendAndAwait("device", "session", "signature",
                 Map.of("type", "sign_request", "sessionId", "session", "correlationId", "signature"), Duration.ofSeconds(10));
         assertThat(signature.path("type").asText()).isEqualTo("sign_response");
         registry.startFinalization("device", 1);
-        registry.updateWorkflowPhase("device", progress("session", "certificate", "secret_requested"));
+        registry.updateWorkflowPhase("device", progress("session", "certificate", "unlocking"));
         assertThat(registry.getWorkflow("device")).containsEntry("phase", "finalizing");
         registry.clearWorkflow("device", "session");
-        registry.updateWorkflowPhase("device", progress("session", "certificate", "secret_requested"));
+        registry.updateWorkflowPhase("device", progress("session", "certificate", "unlocking"));
         assertThat(registry.getWorkflow("device")).isEmpty();
     }
 
@@ -158,18 +154,18 @@ class DssClientConnectionRegistryTest {
                 return null;
             }
             String deviceId = "device";
-            JsonNode notification = progress("session", "certificate", "secret_requested");
+            JsonNode notification = progress("session", "certificate", "unlocking");
             switch (scenario) {
                 case "foreign-device" -> deviceId = "other";
-                case "foreign-session" -> notification = progress("other", "certificate", "secret_requested");
-                case "foreign-correlation" -> notification = progress("session", "other", "secret_requested");
+                case "foreign-session" -> notification = progress("other", "certificate", "unlocking");
+                case "foreign-correlation" -> notification = progress("session", "other", "unlocking");
                 case "cancelled" -> registry.cancelSession("device", "session");
                 case "answered" -> registry.completeResponse("device", objectMapper.valueToTree(Map.of(
                         "sessionId", "session", "correlationId", "certificate", "type", "certificate_response")));
                 case "cleared" -> registry.clearWorkflow("device", "session");
                 case "replaced" -> registry.beginWorkflow("device", "next-session");
                 case "unknown-phase" -> notification = progress("session", "certificate", "unknown");
-                case "missing-identifiers" -> notification = objectMapper.createObjectNode().put("phase", "secret_requested");
+                case "missing-identifiers" -> notification = objectMapper.createObjectNode().put("phase", "unlocking");
                 default -> { }
             }
             Map<String, Object> before = new java.util.LinkedHashMap<>(registry.getWorkflow("device"));
@@ -195,7 +191,7 @@ class DssClientConnectionRegistryTest {
     }
 
     @Test
-    void workflowSharesDeadlineAndOnlyAcceptsMatchingForwardTransition() throws Exception {
+    void workflowSharesDeadlineAndAcceptsMatchingSupportTransitions() throws Exception {
         DssClientConnectionRegistry registry = new DssClientConnectionRegistry(objectMapper);
         WebSocketSession socket = mock(WebSocketSession.class);
         when(socket.isOpen()).thenReturn(true);
@@ -215,7 +211,7 @@ class DssClientConnectionRegistryTest {
                     .containsEntry("deadlineEpochMs", deadline);
             registry.updateWorkflowPhase("device", objectMapper.valueToTree(Map.of(
                     "sessionId", "session", "correlationId", "request", "phase", "documents_review")));
-            assertThat(registry.getWorkflow("device")).containsEntry("phase", "certificate_selection");
+            assertThat(registry.getWorkflow("device")).containsEntry("phase", "documents_review");
             registry.completeResponse("device", objectMapper.valueToTree(Map.of(
                     "sessionId", "session", "correlationId", "request", "type", "certificate_response")));
             return null;

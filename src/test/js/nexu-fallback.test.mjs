@@ -47,14 +47,12 @@ for (const transport of ['legacy', undefined]) {
         ui.applyDssClientStatus(status);
         ui.startNexu();
         assert.equal(localStarts, 1);
-        assert.equal(ui.shouldAutoStartDssClientSignature(status), false);
         // A WSS reconnection must not override the local client already selected on show.
         if (transport === 'legacy') {
             status.hasConnectedDssClient = true;
             status.devices = [{connected: true}];
             ui.applyDssClientStatus(status);
             assert.equal(root.dataset.dssClientMode, 'false');
-            assert.equal(ui.shouldAutoStartDssClientSignature(status), false);
         }
     });
 }
@@ -103,15 +101,18 @@ for (const connected of [false, true]) {
         let localStarts = 0;
         let hidden = false;
         let documentsHidden = false;
-        const documents = {classList: {toggle(name, value) { assert.equal(name, 'd-none'); documentsHidden = value; }}};
-        const surface = {classList: {toggle(name, value) { assert.equal(name, 'd-none'); hidden = value; }}};
+        const documents = {classList: {toggle(name, value) { assert.equal(name, 'd-none'); documentsHidden = value; }, add() {documentsHidden = true;}}};
+        const surface = {classList: {toggle(name, value) { if (name === 'd-none') hidden = value; }}};
         const progress = {style: {}};
         const NexuProcessUi = load('NexuProcessUi', {Nexu: class {
             constructor() { localStarts++; }
         }});
         const root = {
             dataset: {dssClientMode: 'true', nexuRootUrl: 'http://localhost'}, closest: () => null,
-            classList: {toggle() {}}, querySelector: () => surface,
+            classList: {toggle() {}}, querySelector: selector => {
+                if (selector === '#es-dss-client-documents') return documents;
+                return surface;
+            },
             querySelectorAll(selector) {
                 if (selector === '#es-dss-client-documents') return [documents];
                 if (selector === '[data-nexu-view]' || selector === '[data-nexu-view~="active"]') return [progress];
@@ -129,3 +130,18 @@ for (const connected of [false, true]) {
         if (!connected) assert.equal(progress.style.display, '');
     });
 }
+
+
+test('a connected WSS client does not start signing before explicit mode selection', async () => {
+    const NexuProcessUi = load('NexuProcessUi', {Nexu: {}});
+    const root = {dataset: {}, addEventListener() {}, querySelectorAll: () => []};
+    const ui = new NexuProcessUi(root);
+    let signatures = 0;
+    ui.setProcessState = () => {};
+    ui.refreshDssClientStatus = async () => ({hasConnectedDssClient: true, devices: [{connected: true}]});
+    ui.startNexu = () => {};
+    ui.startDssClientSignature = () => {signatures++;};
+    ui.init();
+    await Promise.resolve();
+    assert.equal(signatures, 0);
+});

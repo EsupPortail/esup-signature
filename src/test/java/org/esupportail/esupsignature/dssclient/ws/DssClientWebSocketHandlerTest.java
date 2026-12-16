@@ -65,6 +65,7 @@ class DssClientWebSocketHandlerTest {
         handler.handleTextMessage(session, hello());
 
         verify(connections).register("owner", "device", session);
+        verify(connections).negotiate("device");
         ArgumentCaptor<TextMessage> response = ArgumentCaptor.forClass(TextMessage.class);
         verify(session).sendMessage(response.capture());
         assertThat(response.getValue().getPayload()).contains("authenticated");
@@ -95,7 +96,7 @@ class DssClientWebSocketHandlerTest {
 				{"type":"session_expired","sessionId":"session","correlationId":"request"}
 				"""));
 
-		verify(connections).completeResponse(eq("device"), any());
+		verify(connections).expireSession(eq("device"), any());
 		verify(connections).finishSignatureProgress("device", "request");
 	}
 
@@ -110,6 +111,15 @@ class DssClientWebSocketHandlerTest {
     }
 
     @Test
+    void authenticatedPayloadLimitCountsUtf8BytesRatherThanCharacters() throws Exception {
+        WebSocketSession session = session();
+        session.getAttributes().put("deviceId", "device");
+        handler.handleTextMessage(session, new TextMessage("{\"type\":\"error\",\"data\":\"" + "é".repeat(1024 * 1024) + "\"}"));
+        verify(session).close(CloseStatus.TOO_BIG_TO_PROCESS);
+        verifyNoInteractions(connections);
+    }
+
+    @Test
     void oneAttemptPerConnectionDoesNotBlockOtherConnections() throws Exception {
         WebSocketSession first = session();
         handler.handleTextMessage(first, hello());
@@ -118,6 +128,38 @@ class DssClientWebSocketHandlerTest {
         WebSocketSession second = session();
         handler.handleTextMessage(second, hello());
         verify(devices, times(2)).authenticateHello(any());
+    }
+
+    @Test
+    void capabilitiesAndResultsAreRoutedSeparatelyFromSignatureResponses() throws Exception {
+        WebSocketSession session = session();
+        session.getAttributes().put("deviceId", "device");
+        handler.handleTextMessage(session, new TextMessage("{\"type\":\"protocol_capabilities_response\",\"correlationId\":\"request\",\"extensions\":[\"local-signing-v1\"]}"));
+        handler.handleTextMessage(session, new TextMessage("{\"type\":\"session_result_ack\",\"sessionId\":\"session\",\"correlationId\":\"result\"}"));
+        verify(connections).acceptCapabilities(eq("device"), any());
+        verify(connections).acknowledgeResult(eq("device"), any());
+        verify(connections, never()).completeResponse(anyString(), any());
+    }
+
+    @Test
+    void conflictingReplayCannotFinishAnActiveSignature() throws Exception {
+        WebSocketSession session = session();
+        session.getAttributes().put("deviceId", "device");
+        handler.handleTextMessage(session, new TextMessage("{\"type\":\"error\",\"errorCode\":\"command.replay_conflict\",\"correlationId\":\"request\"}"));
+        verifyNoInteractions(connections);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {
+            "{\"type\":\"heartbeat\",\"type\":\"error\"}",
+            "{\"type\":\"error\",\"correlationId\":7}", "[]", "null"
+    })
+    void malformedProtocolObjectsAreRejected(String payload) throws Exception {
+        WebSocketSession session = session();
+        session.getAttributes().put("deviceId", "device");
+        handler.handleTextMessage(session, new TextMessage(payload));
+        verify(session).close(CloseStatus.BAD_DATA);
+        verifyNoInteractions(connections);
     }
 
     private WebSocketSession session() {

@@ -255,7 +255,7 @@ body.es-admin-form-signs-page #es-id-admin-form-signs-pdf-host {
 @media (min-width: 768px) {
     #es-id-admin-form-signs-steps {
         flex: 0 0 300px;
-        max-height: none;
+        max-height: min(18rem, 35vh);
     }
 }
 
@@ -2273,30 +2273,45 @@ button.close {
     flex-shrink: 0;
 }
 
-@media (min-width: 992px) {
-    #es-nexu-page-panel #es-dss-client-document-list {
-        min-height: 0;
-        max-height: none;
-    }
-
-    #es-nexu-page-panel .es-dss-client-panel {
-        overflow-y: auto;
-    }
-}
-
-/* Equal comparison panels and wider dialog apply only to the WSS workflow. */
-.es-dss-client-panel {
-    flex: 1 1 0;
-    min-width: 0;
-}
-
 #es-dss-client-document-list {
-    max-height: min(26rem, 50vh);
+    min-height: 0;
+    max-height: min(18rem, 35vh);
 }
 
 @media (min-width: 992px) {
     .modal-dialog.es-dss-client-dialog {
-        max-width: min(96vw, 112rem);
+        max-width: min(52rem, calc(100vw - 2 * var(--bs-modal-margin)));
+        margin-left: max(var(--bs-modal-margin), calc((100% - 52rem) / 2));
+        margin-right: auto;
+
+    }
+
+    .modal-dialog.es-dss-client-dialog.es-dss-client-dialog-local {
+        margin-left: var(--bs-modal-margin);
+    }
+
+    #es-id-nexu-process-modal .es-dss-client-dialog .modal-content {
+        height: min(44rem, calc(100dvh - 2 * var(--bs-modal-margin)));
+    }
+}
+
+@media (min-width: 992px) {
+    #es-id-nexu-process-modal .modal-dialog.es-dss-client-dialog {
+        transition: margin-left 300ms ease;
+    }
+}
+
+#es-id-nexu-process-modal .modal-dialog {
+    transform: none;
+}
+
+#es-id-nexu-process-modal:not(.show) .modal-dialog {
+    transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #es-id-nexu-process-modal .modal-dialog.es-dss-client-dialog {
+        transition: none;
     }
 }
 
@@ -2351,7 +2366,6 @@ button.close {
 
 .es-nexu-process__surface {
     overflow: hidden;
-    border: 1px solid var(--bs-border-color);
     border-radius: 0.5rem;
     background: var(--bs-white);
 }
@@ -2543,7 +2557,7 @@ button.close {
     #es-id-user-infos {
         position: static !important;
         width: 100%;
-        max-height: none;
+        max-height: min(18rem, 35vh);
         margin-right: 0;
     }
 
@@ -4493,6 +4507,11 @@ body.es-signrequest-page #es-id-nav-tools #es-id-sign-action-buttons > #es-id-si
 #es-id-mass-sign-options,
 #es-id-mass-sign-preview-dialog {
     min-width: 0;
+}
+
+.es-mass-sign-preview-status {
+    min-height: 1rem;
+    line-height: 1rem;
 }
 
 @media (min-width: 992px) {

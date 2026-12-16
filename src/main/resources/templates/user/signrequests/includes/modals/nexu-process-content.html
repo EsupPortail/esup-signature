@@ -10,11 +10,15 @@
                       data-nexu-mass-sign-report-id=${massSignReportId},
                       data-nexu-add-extra=${addExtra != null ? addExtra : false},
                       data-nexu-fullscreen=${fullScreen != null ? fullScreen : false},
+                      data-local-mode-title=#{dssclient.modes.choose},
+                      data-client-unavailable-title=#{nexuModal.notFound},
+                      data-client-unavailable-description=#{nexuModal.openAndRetry},
+                      data-client-default-name=#{dssclient.name},
                       data-dss-client-mode=${hasRegisteredDssClient != null && hasRegisteredDssClient},
                       data-legacy-nexu-enabled=${legacyNexuEnabled == null || legacyNexuEnabled}">
         <input th:each="nexuId : ${ids}" type="hidden" class="nexu-id" th:value="${nexuId}">
 
-        <div id="es-dss-client-documents" class="my-3" th:attr="data-error-message=#{dssclient.documents.unavailable}"></div>
+        <div id="es-dss-client-documents" class="my-3 d-none" th:attr="data-error-message=#{dssclient.documents.unavailable}"></div>
         <div id="es-nexu-process-surface" class="es-nexu-process__surface" aria-live="polite">
             <div id="es-id-nexu-local-progress" class="es-nexu-process__view" data-nexu-view="active">
                 <div id="es-id-nexu-local-spinner" class="es-spinner mx-auto mb-3" role="status">
@@ -48,7 +52,7 @@
                 </details>
             </div>
 
-            <div id="es-id-dss-client-panel" class="es-nexu-process__view" data-nexu-view="dss-unavailable choose-client" style="display: none;">
+            <div id="es-id-dss-client-panel" class="es-nexu-process__view p-4" data-nexu-view="dss-unavailable choose-client" style="display: none;">
                 <div id="es-id-dss-client-panel-icon" class="es-nexu-process__icon es-nexu-process__icon--warning" aria-hidden="true">
                     <i class="fi fi-rr-usb-pendrive"></i>
                 </div>
@@ -65,6 +69,9 @@
                             <span class="text-muted" th:text="${device.hostname != null ? ' — ' + device.hostname : ''}"></span>
                         </span>
                     </label>
+                </div>
+                <div id="es-dss-client-mode-workspace" class="es-nexu-process__devices w-100" hx-sync="#es-dss-client-mode-workspace:replace">
+                    <div id="es-dss-client-modes" class="d-none"></div>
                 </div>
             </div>
 
@@ -102,7 +109,7 @@
             </div>
         </div>
 
-        <div id="es-nexu-process-actions" class="es-nexu-process__actions justify-content-start">
+        <div id="es-nexu-process-actions" class="es-nexu-process__actions">
             <th:block th:if="${fullScreen != null && fullScreen}">
                 <a th:if="${massSignReportId != null || ids.size() > 1}" th:href="'/' + ${urlProfil} + '/signbooks'"
                    class="btn btn-secondary" data-nexu-action-state="active dss-unavailable choose-client legacy-unavailable error" th:text="#{nexuModal.returnDashboard}"></a>
@@ -119,7 +126,7 @@
                data-nexu-action-state="dss-unavailable legacy-unavailable" th:text="#{nexuModal.configure}"></a>
             <button id="es-id-refresh-cert-type2" type="button" class="btn btn-primary d-none"
                     data-nexu-action-state="dss-unavailable legacy-unavailable" th:text="#{common.action.retry}"></button>
-            <button id="es-id-dss-client-sign-button" type="button" class="btn btn-primary d-none"
+            <button id="es-id-dss-client-sign-button" type="button" disabled class="btn btn-primary d-none"
                     data-nexu-action-state="choose-client" th:text="#{common.action.continue}"></button>
             <button type="button" class="btn btn-primary js-nexu-process-reload d-none"
                     data-nexu-action-state="error" th:text="#{nexuModal.retry}"></button>

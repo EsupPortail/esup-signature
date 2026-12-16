@@ -74,6 +74,14 @@ export class NexuProcessUi {
     }
 
     setProcessState(state) {
+        const dialog = this.rootElement.closest('.modal-dialog');
+        if (dialog && this.getConfig().dssClientMode) {
+            dialog.classList.toggle('es-dss-client-dialog-local', state === 'active');
+        }
+        this.root.querySelector('#es-nexu-process-surface')?.classList.toggle('align-content-start', state === 'choose-client');
+        this.root.querySelector('#es-dss-client-documents')?.classList.toggle(
+            'd-none', !this.getConfig().dssClientMode || state !== 'active');
+        this.root.querySelector('#es-dss-client-modes')?.classList.toggle('d-none', state !== 'choose-client');
         this.root.querySelector('#es-nexu-process-surface')?.classList.toggle(
             'd-none', this.getConfig().dssClientMode && state === 'active');
         this.root.querySelectorAll('[data-nexu-view]').forEach(element => {
@@ -93,9 +101,11 @@ export class NexuProcessUi {
     startNexu() {
         const {addExtra, ids, urlProfil, massSignReportId, rootUrl, dssClientMode, legacyNexuEnabled} = this.getConfig();
         this.rootElement.classList.toggle('mw-100', dssClientMode);
-        this.root.querySelectorAll('#es-dss-client-documents').forEach(element => {
-            element.classList.toggle('d-none', !dssClientMode);
-        });
+        if (!dssClientMode) {
+            this.root.querySelectorAll('#es-dss-client-documents').forEach(element => {
+                element.classList.add('d-none');
+            });
+        }
         const dialog = this.rootElement.closest('.modal-dialog');
         if (dialog && this.rootElement.closest('.modal')?.id !== 'es-id-nexu-process-modal') {
             dialog.classList.toggle('modal-fullscreen-lg-down', dssClientMode);
@@ -174,10 +184,11 @@ export class NexuProcessUi {
             panelIcon?.classList.remove('es-nexu-process__icon--primary');
             panelIcon?.classList.add('es-nexu-process__icon--warning');
             this.root.querySelectorAll('#es-id-dss-client-panel-title').forEach(element => {
-                element.textContent = 'Esup-DSS-Client est introuvable';
+                element.textContent = this.rootElement.dataset.clientUnavailableTitle;
             });
             this.root.querySelectorAll('#es-id-dss-client-panel-description').forEach(element => {
-                element.textContent = 'Ouvrez l\u2019application sur votre ordinateur, puis réessayez.';
+                element.classList.remove('d-none');
+                element.textContent = this.rootElement.dataset.clientUnavailableDescription;
             });
             this.setProcessState('dss-unavailable');
             return;
@@ -189,31 +200,93 @@ export class NexuProcessUi {
             const radio = fragment.querySelector('input');
             radio.value = device.deviceId;
             radio.checked = index === 0;
-            fragment.querySelector('strong').textContent = device.displayName || 'Esup-DSS-Client';
+            fragment.querySelector('strong').textContent = device.displayName || this.rootElement.dataset.clientDefaultName;
             const host = fragment.querySelector('[data-device-host]');
             if (device.hostname) host.textContent = ' - ' + device.hostname;
             else host.remove();
+            radio.addEventListener('change', () => {
+                if (radio.checked) this.loadDssClientModes(device.deviceId);
+            });
             list?.append(fragment);
         });
         if (notConnected) notConnected.style.display = 'none';
-        if (signButton) signButton.disabled = false;
-
-        if (connectedDevices.length > 1) {
-            panelIcon?.classList.remove('es-nexu-process__icon--warning');
-            panelIcon?.classList.add('es-nexu-process__icon--primary');
-            this.root.querySelectorAll('#es-id-dss-client-panel-title').forEach(element => {
-                element.textContent = 'Où souhaitez-vous signer ?';
-            });
-            this.root.querySelectorAll('#es-id-dss-client-panel-description').forEach(element => {
-                element.textContent = 'Plusieurs ordinateurs sont disponibles. Choisissez celui sur lequel Esup-DSS-Client est ouvert.';
-            });
-            if (list) list.style.display = '';
-            this.setProcessState('choose-client');
-            return;
-        }
+        if (signButton) signButton.disabled = true;
 
         if (list) list.style.display = 'none';
-        this.setProcessState('active');
+        if (list && connectedDevices.length > 1) list.style.display = '';
+        panelIcon?.classList.remove('es-nexu-process__icon--warning');
+        panelIcon?.classList.add('es-nexu-process__icon--primary');
+        this.root.querySelector('#es-id-dss-client-panel-title').textContent = this.rootElement.dataset.localModeTitle;
+        this.root.querySelector('#es-id-dss-client-panel-description').classList.add('d-none');
+        this.setProcessState('choose-client');
+        this.loadDssClientModes(connectedDevices[0].deviceId);
+    }
+
+    loadDssClientModes(deviceId) {
+        const {rootUrl} = this.getConfig();
+        const target = this.root.querySelector('#es-dss-client-modes');
+        if (!target) return;
+        target.replaceChildren();
+        this.updateDssClientContinue();
+        target.dataset.deviceId = deviceId;
+        const url = Nexu.serverUrl(rootUrl, '/nexu-sign/dss-client-modes') + '?' + new URLSearchParams({deviceId});
+        htmx.ajax('GET', url, {source: target, target, swap: 'outerHTML'});
+    }
+
+    getDssClientModeStorageKey() {
+        const userId = document.body.dataset.esupUserId;
+        const deviceId = this.root.querySelector('#es-dss-client-modes')?.dataset.deviceId;
+        if (!userId || !deviceId) return null;
+        return `esup-signature.local-mode.${userId}.${deviceId}`;
+    }
+
+    rememberDssClientMode(mode) {
+        const key = this.getDssClientModeStorageKey();
+        if (!key || !mode.checked || mode.disabled) return;
+        try {
+            window.localStorage.setItem(key, mode.value);
+        } catch { /* The preference is optional when browser storage is unavailable. */ }
+    }
+
+    restoreDssClientMode() {
+        const key = this.getDssClientModeStorageKey();
+        if (!key || this.root.querySelector('.dss-client-mode:checked')) return;
+        try {
+            const modeId = window.localStorage.getItem(key);
+            const mode = Array.from(this.root.querySelectorAll('.dss-client-mode'))
+                .find(input => input.value === modeId && !input.disabled);
+            if (mode) mode.checked = true;
+        } catch { /* Signing remains available without remembering a preference. */ }
+    }
+
+    updateDssClientContinue() {
+        const button = this.root.querySelector('#es-id-dss-client-sign-button');
+        const selectedMode = this.root.querySelector('.dss-client-mode:checked');
+        if (button) button.disabled = !selectedMode || selectedMode.disabled;
+    }
+
+    bindPkcs12Departure(form) {
+        const cancelButton = form.querySelector('#es-dss-client-add-cancel');
+        cancelButton.disabled = false;
+        cancelButton.classList.remove('d-none');
+        const {rootUrl} = this.getConfig();
+        const payload = new URLSearchParams(new FormData(form));
+        const cancel = () => {
+            const url = Nexu.serverUrl(rootUrl, '/nexu-sign/dss-client-pkcs12-cancel');
+            if (!navigator.sendBeacon?.(url, payload)) {
+                fetch(url, {method: 'POST', body: payload, credentials: 'same-origin', keepalive: true}).catch(() => {});
+            }
+        };
+        const modal = this.rootElement.closest('.modal');
+        const events = ['pagehide', 'popstate', 'beforeunload'];
+        events.forEach(name => window.addEventListener(name, cancel));
+        modal?.addEventListener('hide.bs.modal', cancel);
+        form.addEventListener('htmx:finally:request', () => {
+            cancelButton.disabled = true;
+            cancelButton.classList.add('d-none');
+            events.forEach(name => window.removeEventListener(name, cancel));
+            modal?.removeEventListener('hide.bs.modal', cancel);
+        }, {once: true});
     }
 
     bindDssClientCancellation(deviceId, preparationId, rootUrl) {
@@ -256,15 +329,17 @@ export class NexuProcessUi {
         const advance = now => {
             if (!this.rootElement.isConnected) return;
             const bar = this.root.querySelector('#es-dss-client-finalization-bar');
+            const finalization = this.root.querySelector('#es-dss-client-finalization');
             const status = this.root.querySelector('#es-dss-client-status');
-            if (bar && status?.dataset.phase === 'finalizing') {
+            if (bar && finalization && status?.dataset.phase === 'finalizing') {
                 if (lastFrameAt === null) lastFrameAt = now;
                 const elapsed = now - lastFrameAt;
-                lastFrameAt = now;
-                const actualProgress = Number(bar.getAttribute('aria-valuenow')) || 0;
+                const actualProgress = Number(finalization.dataset.finalizationPercent) || 0;
                 progress = Math.max(progress, Math.min(90, actualProgress), 3);
                 progress = Math.min(99, progress + (99 - progress) * (1 - Math.exp(-elapsed / 60000)));
+                lastFrameAt = now;
                 bar.style.width = progress + '%';
+                bar.setAttribute('aria-valuenow', String(Math.round(progress)));
             } else {
                 lastFrameAt = null;
                 progress = 0;
@@ -281,6 +356,10 @@ export class NexuProcessUi {
         }
         const {ids, massSignReportId, rootUrl} = this.getConfig();
         const selectedDevice = this.root.querySelector('.dss-client-device:checked')?.value;
+        const modes = this.root.querySelector('#es-dss-client-modes');
+        const modeId = this.root.querySelector('.dss-client-mode:checked')?.value;
+        const inventoryId = this.root.querySelector('#es-dss-client-inventory-id')?.value;
+        if (!modeId || !inventoryId || modes?.dataset.deviceId !== selectedDevice) return;
         if (selectedDevice == null || selectedDevice === '') {
             return;
         }
@@ -299,6 +378,8 @@ export class NexuProcessUi {
             ids.forEach(id => payload.append('ids', id));
             payload.append('deviceId', selectedDevice);
             payload.append('preparationId', preparationId);
+            payload.append('modeId', modeId);
+            payload.append('inventoryId', inventoryId);
             const documentParameters = new URLSearchParams(payload);
             const documentsUrl = Nexu.serverUrl(rootUrl, '/nexu-sign/dss-client-documents') + '?' + documentParameters.toString();
             const documentsElement = document.getElementById('es-dss-client-documents');
@@ -331,6 +412,10 @@ export class NexuProcessUi {
             const completedDocuments = document.getElementById('es-dss-client-documents');
             if (completedDocuments) {
                 completedDocuments.querySelectorAll('[hx-get]').forEach(element => htmx.trigger(element, 'htmx:abort'));
+            }
+            stopFinalizationProgress();
+            await this.showFinalizationComplete();
+            if (completedDocuments) {
                 htmx.swap({sourceElement: completedDocuments, target: completedDocuments, text: '', swap: 'delete'});
             }
             this.completeSignature();
@@ -354,12 +439,12 @@ export class NexuProcessUi {
         }
     }
 
-    shouldAutoStartDssClientSignature(status) {
-        if (this.rootElement.dataset.nexuTransport === 'legacy' || status?.hasConnectedDssClient !== true) {
-            return false;
-        }
-        const connectedDevices = (status.devices || []).filter(device => device.connected === true);
-        return connectedDevices.length === 1;
+    async showFinalizationComplete() {
+        const bar = this.root.querySelector('#es-dss-client-finalization-bar');
+        if (bar == null) return;
+        bar.style.width = '100%';
+        bar.setAttribute('aria-valuenow', '100');
+        await new Promise(resolve => window.setTimeout(resolve, 500));
     }
 
     completeSignature() {
@@ -391,20 +476,40 @@ export class NexuProcessUi {
 
     init() {
         this.rootElement.dataset.nexuInitialized = 'true';
-        Nexu.rootElement = this.rootElement;
-        this.setProcessState('active');
-        this.refreshDssClientStatus().then(status => {
-            this.startNexu();
-            if (this.shouldAutoStartDssClientSignature(status)) {
-                this.startDssClientSignature();
+        this.rootElement.addEventListener('change', event => {
+            if (event.target.matches('.dss-client-mode')) {
+                this.rememberDssClientMode(event.target);
+                this.updateDssClientContinue();
             }
         });
+        this.rootElement.addEventListener('htmx:after:swap', () => {
+            this.restoreDssClientMode();
+            this.updateDssClientContinue();
+        });
+        this.rootElement.addEventListener('htmx:before:request', event => {
+            const source = event.detail.ctx.sourceElement;
+            if (source.closest('#es-dss-client-modes')) {
+                const button = this.root.querySelector('#es-id-dss-client-sign-button');
+                if (button) button.disabled = true;
+                source.addEventListener('htmx:finally:request', () => {
+                    queueMicrotask(() => {
+                        this.restoreDssClientMode();
+                        this.updateDssClientContinue();
+                    });
+                }, {once: true});
+            }
+            if (source.id === 'es-dss-client-add-form') {
+                this.bindPkcs12Departure(source);
+            }
+        });
+        Nexu.rootElement = this.rootElement;
+        this.setProcessState('active');
+        this.refreshDssClientStatus().then(() => {
+            this.startNexu();
+        });
         this.root.querySelectorAll('#es-id-refresh-cert-type2').forEach(element => {
-            element.addEventListener('click', () => this.refreshDssClientStatus().then(status => {
+            element.addEventListener('click', () => this.refreshDssClientStatus().then(() => {
                 this.startNexu();
-                if (this.shouldAutoStartDssClientSignature(status)) {
-                    this.startDssClientSignature();
-                }
             }));
         });
         this.root.querySelectorAll('#es-id-dss-client-sign-button').forEach(element => {

@@ -34,6 +34,9 @@ class DssClientDocumentsBrowserIT {
                     route.fulfill(new Route.FulfillOptions().setContentType("text/html").setBody("""
                             <html><body><section id="es-test-root">
                             <input class="dss-client-device" type="radio" checked value="device">
+                            <div id="es-dss-client-modes" data-device-id="device">
+                            <input id="es-dss-client-inventory-id" value="inventory">
+                            <input id="es-dss-client-mode-0" class="dss-client-mode" type="radio" name="localSigningMode" value="mode" checked></div>
                             <div id="es-dss-client-documents" data-error-message="Metadata unavailable"></div><a id="es-id-return2" href="/user/signrequests/1"></a>
                             </section><script type="module" src="/test-start.js"></script></body></html>
                             """));
@@ -60,6 +63,7 @@ class DssClientDocumentsBrowserIT {
                 } else if (path.equals("/nexu-sign/dss-client-sign")) {
                     signRequests.incrementAndGet();
                     assertThat(route.request().postData()).contains("deviceId=device", "ids=1", "ids=2")
+                            .contains("modeId=mode", "inventoryId=inventory")
                             .containsPattern("preparationId=[0-9a-f]{32}");
                     route.fulfill(new Route.FulfillOptions().setContentType("application/json").setBody("{\"status\":\"signed\"}"));
                 } else if (path.equals("/nexu-sign/dss-client-documents")) {
@@ -109,8 +113,8 @@ class DssClientDocumentsBrowserIT {
     }
 
     @ParameterizedTest
-    @CsvSource({"documents_review,1,0", "certificate_selection,2,0", "preparing,3,0", "signing,3,0", "signing,3,1", "finalizing,3,0", "finalizing,3,1", "finalizing,3,2"})
-    void workflowDisplaysThreeStepsAndDeadlineInTheDocumentPanel(String phase, int activeStep, int completed) throws Exception {
+    @CsvSource({"documents_review,0", "certificate_selection,0", "unlocking,0", "ready_to_sign,0", "preparing,0", "signing,0", "signing,1", "finalizing,0", "finalizing,1", "finalizing,2"})
+    void workflowDisplaysCurrentPhaseAndDeadlineWithoutWizardSteps(String phase, int completed) throws Exception {
         PreparedDocuments preparedDocuments = mock(PreparedDocuments.class);
         when(preparedDocuments.getDocuments()).thenReturn(List.of(List.of(new DssClientDocumentDto("document.pdf", "a".repeat(64)))));
         when(preparedDocuments.getSignatureCount()).thenReturn(1);
@@ -144,7 +148,7 @@ class DssClientDocumentsBrowserIT {
             });
             page.setContent("<base href='http://comparison.test/'>"
                     + "<link rel='stylesheet' href='/vendor/@flaticon/flaticon-uicons/css/regular/rounded.css'>"
-                    + "<div class='modal d-block'><div class='modal-dialog modal-xl es-dss-client-dialog'>"
+                    + "<div class='modal d-block'><div class='modal-dialog modal-xl es-dss-client-dialog es-dss-client-dialog-local'>"
                     + "<div class='modal-content'><div class='modal-body'><section class='es-nexu-process mw-100'>"
                     + html + "</section></div></div></div></div>");
             for (String resource : List.of("static/vendor/bootstrap/dist/css/bootstrap.min.css", "static/css/style.css", "static/css/overrides.css")) {
@@ -154,6 +158,13 @@ class DssClientDocumentsBrowserIT {
             }
             assertThat(page.locator("#es-dss-client-documents-title").innerText()).isEqualTo(
                     RgaaLotOneTestSupport.translatedMessage("dssclient.workflow.instruction." + phase));
+            if ("certificate_selection".equals(phase)) {
+                assertThat(page.locator("#es-dss-client-documents-title").innerText())
+                        .isEqualTo("Contrôlez les empreintes des documents et saisissez votre code PIN dans la fenêtre Esup-DSS-Client.");
+                assertThat(page.locator("#es-dss-client-workflow").innerText())
+                        .doesNotContain("sélectionner votre certificat", "Choisissez l’un des moyens de signature")
+                        .contains("Contrôlez les empreintes des documents et saisissez votre code PIN");
+            }
             assertThat(page.locator("#es-dss-client-status #es-dss-client-documents-title").count()).isEqualTo(1);
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-signature-progress")).isVisible();
             assertThat(page.locator("#es-dss-client-signature-progress").innerText()).isEqualTo("Signatures effectuées : " + completed + " / 1");
@@ -171,10 +182,10 @@ class DssClientDocumentsBrowserIT {
             } else {
                 assertThat(page.locator("#es-dss-client-status .es-spinner").count()).isZero();
             }
-            assertThat(page.locator("#es-dss-client-steps li").count()).isEqualTo(3);
-            assertThat(page.locator("#es-dss-client-steps li[aria-current=true] .badge").innerText()).isEqualTo(Integer.toString(activeStep));
-            assertThat(page.locator("#es-dss-client-main #es-dss-client-countdown").count()).isEqualTo(1);
-            assertThat(page.locator("#es-dss-client-workflow #es-dss-client-countdown").count()).isZero();
+            assertThat(page.locator("#es-dss-client-steps").count()).isZero();
+            assertThat(page.locator("#es-dss-client-status .badge").count()).isZero();
+            assertThat(page.locator("#es-dss-client-main #es-dss-client-status").count()).isZero();
+            assertThat(page.locator("#es-dss-client-workflow #es-dss-client-countdown").count()).isEqualTo(1);
             assertThat(page.locator("#es-dss-client-workflow").getAttribute("hx-preserve")).isNotNull();
             if ("finalizing".equals(phase)) {
                 com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-finalization")).isVisible();
@@ -194,13 +205,11 @@ class DssClientDocumentsBrowserIT {
                 page.setViewportSize(width, 1000);
                 com.microsoft.playwright.options.BoundingBox documents = page.locator("#es-dss-client-main").boundingBox();
                 com.microsoft.playwright.options.BoundingBox workflow = page.locator("#es-dss-client-workflow").boundingBox();
-                assertThat(workflow.x).isGreaterThan(documents.x);
-                List<com.microsoft.playwright.options.BoundingBox> steps = page.locator("#es-dss-client-steps li").all().stream()
-                        .map(com.microsoft.playwright.Locator::boundingBox).toList();
-                assertThat(steps.get(0).y).isCloseTo(steps.get(2).y, org.assertj.core.data.Offset.offset(1.0));
+                assertThat(documents.y).isGreaterThanOrEqualTo(workflow.y + workflow.height);
+                assertThat(workflow.x).isCloseTo(documents.x, org.assertj.core.data.Offset.offset(1.0));
                 assertThat(workflow.width).isCloseTo(documents.width, org.assertj.core.data.Offset.offset(1.0));
-                assertThat(workflow.height).isCloseTo(documents.height, org.assertj.core.data.Offset.offset(1.0));
-                assertThat(page.locator(".modal-dialog").boundingBox().width).isGreaterThan(width * 0.9);
+                assertThat(page.locator(".modal-dialog").boundingBox().width).isLessThanOrEqualTo(832);
+                assertThat(page.locator(".modal-dialog").boundingBox().x).isLessThan(40);
                 assertThat(page.evaluate("() => document.documentElement.scrollWidth <= innerWidth")).isEqualTo(true);
             }
             page.evaluate("() => document.fonts.ready");
@@ -208,8 +217,8 @@ class DssClientDocumentsBrowserIT {
                 page.screenshot(new Page.ScreenshotOptions().setPath(java.nio.file.Path.of("target/playwright-artifacts/dss-client-comparison-desktop.png")));
             }
             page.setViewportSize(375, 812);
-            assertThat(page.locator("#es-dss-client-workflow").boundingBox().y)
-                    .isGreaterThan(page.locator("#es-dss-client-document-list").boundingBox().y);
+            assertThat(page.locator("#es-dss-client-document-list").boundingBox().y)
+                    .isGreaterThan(page.locator("#es-dss-client-workflow").boundingBox().y);
             assertThat(page.evaluate("() => document.documentElement.scrollWidth <= innerWidth")).isEqualTo(true);
             if ("certificate_selection".equals(phase)) {
                 page.screenshot(new Page.ScreenshotOptions().setPath(java.nio.file.Path.of("target/playwright-artifacts/dss-client-comparison-mobile.png")));
@@ -307,8 +316,11 @@ class DssClientDocumentsBrowserIT {
                 "finalizedDocuments", 0, "totalDocuments", 3, "finalizationPercent", 0));
         String initial = render("fragments/signatures/dss-client-documents", context,
                 "#es-dss-client-documents").selectFirst("#es-dss-client-documents").outerHtml();
-        context.setVariable("workflow", Map.of("phase", "finalizing", "deadlineEpochMs", 0L));
+        context.setVariable("workflow", Map.of("phase", "certificate_selection", "deadlineEpochMs", 0L));
         context.setVariable("statusOnly", true);
+        String certificateStatus = render("fragments/signatures/dss-client-documents", context,
+                "#es-dss-client-status").selectFirst("#es-dss-client-status").outerHtml();
+        context.setVariable("workflow", Map.of("phase", "finalizing", "deadlineEpochMs", 0L));
         context.setVariable("finalizationSwapOob", "true");
         String finalizing = render("fragments/signatures/dss-client-documents", context,
                 "#es-dss-client-status").selectFirst("#es-dss-client-status").outerHtml();
@@ -337,6 +349,9 @@ class DssClientDocumentsBrowserIT {
                         body = status;
                         if (route.request().url().contains("completed=0")) {
                             body = finalizing;
+                        }
+                        if (route.request().url().contains("phase=certificate_selection")) {
+                            body = certificateStatus;
                         }
                     }
                     route.fulfill(new Route.FulfillOptions().setContentType("text/html").setBody(body));
@@ -367,6 +382,11 @@ class DssClientDocumentsBrowserIT {
             assertThat(page.locator("#es-dss-client-finalization").getAttribute("hx-swap-oob")).isNull();
             page.evaluate("window.preservedWorkflow = document.getElementById('es-dss-client-workflow')");
             page.evaluate("window.preservedDocumentList = document.getElementById('es-dss-client-document-list')");
+            page.evaluate("async () => await testHtmx.ajax('GET', '/nexu-sign/dss-client-documents?statusOnly=true&phase=certificate_selection', {target: '#es-dss-client-status', swap: 'outerHTML'})");
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-documents-title"))
+                    .hasText("Contrôlez les empreintes des documents et saisissez votre code PIN dans la fenêtre Esup-DSS-Client.");
+            assertThat(page.locator("#es-dss-client-status").innerText()).doesNotContain("Choisissez l’un des moyens de signature");
+            assertThat(page.evaluate("() => window.preservedDocumentList === document.getElementById('es-dss-client-document-list')")).isEqualTo(true);
             page.evaluate("async () => await testHtmx.ajax('GET', '/nexu-sign/dss-client-documents?statusOnly=true&completed=0', {target: '#es-dss-client-status', swap: 'outerHTML'})");
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-workflow #es-dss-client-finalization")).isVisible();
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-finalization-bar")).hasAttribute("aria-valuenow", "0");

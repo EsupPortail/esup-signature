@@ -5,6 +5,8 @@ import {cloneTemplate} from "../../utils/DomTemplates.js?version=@resource.versi
 import {CsrfToken} from "../../../prototypes/CsrfToken.js?version=@resource.version@";
 import {Nexu} from "../signrequests/Nexu.js?version=@resource.version@";
 
+const MASS_SIGN_PREVIEW_DEBOUNCE_MS = 200;
+
 // The first column in each list is the date to show at every screen width.
 const filteredUserColumns = {
     toSign: ['updated', 'created', 'creator', 'workflow', 'participants'],
@@ -59,6 +61,7 @@ export class ListSignBooksUi {
         this.certTypeInputs = Array.from(document.querySelectorAll("input[name='certType']"));
         this.isLoadingPage = false;
         this.initialLoadPending = true;
+        this.massSignPreviewTimer = null;
         setVisible(document.querySelector("#es-id-password"), false);
         this.createNexuClient();
         const initialize = () => {
@@ -515,7 +518,7 @@ export class ListSignBooksUi {
     }
 
     checkAfterChangeSignType() {
-        if (this.massSignIds) this.previewMassSign(this.massSignIds);
+        if (this.massSignIds) this.previewMassSign(this.massSignIds, MASS_SIGN_PREVIEW_DEBOUNCE_MS);
         let value = this.certTypeInputs.find(input => input.checked)?.value;
         setVisible(document.querySelector("#es-id-alert-sign-present"), false);
         if(value === "userCert") {
@@ -1075,30 +1078,56 @@ export class ListSignBooksUi {
         });
         source.esPreviewClosed = new Promise(resolve => {
             modalElement.addEventListener('hidden.bs.modal', () => {
+                window.clearTimeout(this.massSignPreviewTimer);
+                this.massSignPreviewTimer = null;
                 this.massSignIds = null;
                 this.massSignValidIds = [];
                 source.esMassSignPreviewRequest = null;
+                source.esPreviewPending = false;
                 htmx.trigger(source, 'htmx:abort');
+                document.getElementById('es-id-mass-sign-preview-content').setAttribute('aria-busy', 'false');
+                document.getElementById('es-id-mass-sign-preview-loading').hidden = true;
                 resolve();
             }, {once: true});
         });
         this.previewMassSign(ids);
     }
 
-    previewMassSign(ids) {
+    previewMassSign(ids, delay = 0) {
         const source = document.getElementById('es-id-mass-sign-preview-source');
         if (!source) return;
+        window.clearTimeout(this.massSignPreviewTimer);
         this.massSignValidIds = [];
         this.massSignPreviewMode = null;
         document.getElementById('es-id-check-validate-sign-button-end').disabled = true;
-        const signWith = this.certTypeInputs.find(input => input.checked && !input.disabled)?.value;
         const content = document.getElementById('es-id-mass-sign-preview-content');
-        content.replaceChildren(cloneTemplate('es-id-mass-sign-preview-loading-template'));
+        const loading = document.getElementById('es-id-mass-sign-preview-loading');
+        const wasPending = source.esPreviewPending;
+        const request = {
+            ids,
+            signWith: this.certTypeInputs.find(input => input.checked && !input.disabled)?.value
+        };
         source.esMassSignPreviewUi = this;
-        source.esMassSignPreviewRequest = {ids, signWith};
+        source.esMassSignPreviewRequest = request;
         source.esPreviewPending = true;
-        htmx.process(source);
-        htmx.trigger(source, 'es-mass-preview');
+        content.setAttribute('aria-busy', 'true');
+        loading.replaceChildren(cloneTemplate('es-id-mass-sign-preview-loading-template'));
+        loading.classList.remove('text-danger');
+        loading.hidden = false;
+        if (wasPending) htmx.trigger(source, 'htmx:abort');
+
+        const triggerPreview = () => {
+            this.massSignPreviewTimer = null;
+            if (source.esMassSignPreviewRequest !== request || !this.massSignIds) return;
+            htmx.process(source);
+            htmx.trigger(source, 'es-mass-preview');
+        };
+
+        if (delay > 0) {
+            this.massSignPreviewTimer = window.setTimeout(triggerPreview, delay);
+        } else {
+            triggerPreview();
+        }
     }
 
     bindMassSignPreview(request) {
@@ -1283,12 +1312,14 @@ document.addEventListener('htmx:finally:request', event => {
     const ctx = event.detail.ctx;
     if (!ctx.massSignPreviewUi || ctx.massSignPreviewRequest !== ctx.sourceElement.esMassSignPreviewRequest) return;
     ctx.sourceElement.esPreviewPending = false;
+    const content = document.getElementById('es-id-mass-sign-preview-content');
+    const loading = document.getElementById('es-id-mass-sign-preview-loading');
+    content.setAttribute('aria-busy', 'false');
     if (!ctx.response?.raw.ok || ctx.error || ctx.status !== 'swapped') {
-        const content = document.getElementById('es-id-mass-sign-preview-content');
-        const status = content.querySelector('[role="status"]');
-        if (status) {
-            status.textContent = globalThis.esupMessage('report.massSign.error');
-            status.classList.add('text-danger');
-        }
+        loading.textContent = globalThis.esupMessage('report.massSign.error');
+        loading.classList.add('text-danger');
+        loading.hidden = false;
+        return;
     }
+    loading.hidden = true;
 });

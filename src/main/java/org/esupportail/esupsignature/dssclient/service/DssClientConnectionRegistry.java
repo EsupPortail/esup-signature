@@ -16,6 +16,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
+import java.nio.charset.StandardCharsets;
+import org.springframework.scheduling.annotation.Scheduled;
 import java.util.concurrent.*;
 
 @Service
@@ -30,6 +33,100 @@ public class DssClientConnectionRegistry {
     private final Map<String, Map<String, Object>> workflowByDevice = new ConcurrentHashMap<>();
 
     private final Set<String> cancelledSessions = ConcurrentHashMap.newKeySet();
+
+    private final Map<String, Negotiation> negotiations = new ConcurrentHashMap<>();
+    private final Map<String, RetainedResult> retainedResults = new ConcurrentHashMap<>();
+
+    public void negotiate(String deviceId) {
+        Negotiation negotiation = new Negotiation();
+        negotiations.put(deviceId, negotiation);
+        send(deviceId, Map.of("type", "protocol_capabilities_request", "correlationId", negotiation.correlationId,
+                "supportedExtensions", List.of("local-signing-v1")));
+    }
+
+    public String getProtocolState(String deviceId) {
+        Negotiation negotiation = negotiations.get(deviceId);
+        if (negotiation == null) {
+            return "INCOMPATIBLE";
+        }
+        if (negotiation.compatible) {
+            return "COMPATIBLE";
+        }
+        if (!negotiation.responded && negotiation.expiresAt.isAfter(Instant.now())) {
+            return "NEGOTIATING";
+        }
+        return "INCOMPATIBLE";
+    }
+
+    public void acceptCapabilities(String deviceId, JsonNode message) {
+        Negotiation negotiation = negotiations.get(deviceId);
+        if (negotiation == null || negotiation.responded || !negotiation.expiresAt.isAfter(Instant.now())
+                || !negotiation.correlationId.equals(message.path("correlationId").asText())) {
+            return;
+        }
+        negotiation.responded = true;
+        JsonNode extensions = message.path("extensions");
+        if (extensions.isArray()) {
+            for (JsonNode extension : extensions) {
+                if ("local-signing-v1".equals(extension.asText())) {
+                    negotiation.compatible = true;
+                }
+            }
+        }
+        if (negotiation.compatible) {
+            retainedResults.values().stream().filter(result -> result.deviceId.equals(deviceId)
+                    && result.expiresAt.isAfter(Instant.now())).forEach(result -> send(deviceId, result.message));
+        }
+    }
+
+    public void retainResult(String deviceId, String sessionId, String status, List<Integer> finalizedIndexes) {
+        Map<String, Object> message = Map.of("type", "session_result", "sessionId", sessionId,
+                "correlationId", UUID.randomUUID().toString(), "status", status,
+                "finalizedIndexes", List.copyOf(finalizedIndexes));
+        RetainedResult result = new RetainedResult(deviceId, message);
+        retainedResults.put(sessionId, result);
+        if (isConnected(deviceId) && "COMPATIBLE".equals(getProtocolState(deviceId))) {
+            try {
+                send(deviceId, message);
+            } catch (RuntimeException ignored) {
+                // The result remains available after reconnecting; transport failure is not a signing failure.
+            }
+        }
+    }
+
+    public void acknowledgeResult(String deviceId, JsonNode message) {
+        String sessionId = message.path("sessionId").asText();
+        retainedResults.computeIfPresent(sessionId, (ignored, result) -> {
+            if (result.deviceId.equals(deviceId)
+                    && result.message.get("correlationId").equals(message.path("correlationId").asText())) {
+                return null;
+            }
+            return result;
+        });
+    }
+
+    @Scheduled(fixedDelay = 60000)
+    public void cleanupResults() {
+        retainedResults.entrySet().removeIf(entry -> !entry.getValue().expiresAt.isAfter(Instant.now()));
+    }
+
+    private static class Negotiation {
+        private final String correlationId = UUID.randomUUID().toString();
+        private final Instant expiresAt = Instant.now().plusSeconds(5);
+        private volatile boolean responded;
+        private volatile boolean compatible;
+    }
+
+    private static class RetainedResult {
+        private final String deviceId;
+        private final Map<String, Object> message;
+        private final Instant expiresAt = Instant.now().plusSeconds(900);
+
+        private RetainedResult(String deviceId, Map<String, Object> message) {
+            this.deviceId = deviceId;
+            this.message = message;
+        }
+    }
 
     public DssClientConnectionRegistry(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
@@ -50,6 +147,7 @@ public class DssClientConnectionRegistry {
 
     public void unregisterDevice(String deviceId) {
         DeviceSession deviceSession = sessionsByDevice.remove(deviceId);
+        negotiations.remove(deviceId);
         signatureProgressByDevice.remove(deviceId);
         clearWorkflow(deviceId);
 		pendingResponses.forEach((correlationId, pending) -> {
@@ -89,7 +187,13 @@ public class DssClientConnectionRegistry {
             throw new EsupSignatureRuntimeException("Client Esup-DSS-Client non connecté");
         }
         try {
-            deviceSession.session().sendMessage(new TextMessage(objectMapper.writeValueAsString(message)));
+            String payload = objectMapper.writeValueAsString(message);
+            if (payload.getBytes(StandardCharsets.UTF_8).length > 2 * 1024 * 1024) {
+                throw new EsupSignatureRuntimeException("protocol.invalid");
+            }
+            synchronized (deviceSession.session()) {
+                deviceSession.session().sendMessage(new TextMessage(payload));
+            }
         } catch (IOException e) {
             throw new EsupSignatureRuntimeException("Impossible d'envoyer un message au client Esup-DSS-Client", e);
         }
@@ -97,7 +201,7 @@ public class DssClientConnectionRegistry {
 
     public JsonNode sendAndAwait(String deviceId, String sessionId, String correlationId, Map<String, Object> message, Duration timeout) {
         CompletableFuture<JsonNode> future = new CompletableFuture<>();
-		PendingResponse pending = new PendingResponse(deviceId, sessionId, future);
+		PendingResponse pending = new PendingResponse(deviceId, sessionId, future, String.valueOf(message.get("type")));
 		if (pendingResponses.putIfAbsent(correlationId, pending) != null) {
 			throw new EsupSignatureRuntimeException("Identifiant de corrélation Esup-DSS-Client déjà utilisé");
 		}
@@ -111,10 +215,12 @@ public class DssClientConnectionRegistry {
             Map<String, Object> timedMessage = new LinkedHashMap<>(message);
             timedMessage.put("serverTimeEpochMs", serverTime);
             timedMessage.put("deadlineEpochMs", deadline);
-            workflowByDevice.put(deviceId, Map.of("sessionId", sessionId, "correlationId", correlationId,
-                    "phase", phase, "deadlineEpochMs", deadline));
+            if (sessionId != null) {
+                workflowByDevice.put(deviceId, Map.of("sessionId", sessionId, "correlationId", correlationId,
+                        "phase", phase, "deadlineEpochMs", deadline));
+            }
             synchronized (cancelledSessions) {
-                if (cancelledSessions.contains(sessionId)) {
+                if (sessionId != null && cancelledSessions.contains(sessionId)) {
                     return cancelledResponse(sessionId, correlationId);
                 }
                 send(deviceId, timedMessage);
@@ -140,7 +246,7 @@ public class DssClientConnectionRegistry {
                 send(deviceId, Map.of("type", "cancel_session", "sessionId", sessionId));
             } finally {
                 pendingResponses.forEach((correlationId, pendingResponse) -> {
-                    if (pendingResponse.deviceId().equals(deviceId) && pendingResponse.sessionId().equals(sessionId)) {
+                    if (pendingResponse.deviceId().equals(deviceId) && Objects.equals(pendingResponse.sessionId(), sessionId)) {
                         pendingResponse.future().complete(cancelledResponse(sessionId, correlationId));
                     }
                 });
@@ -153,16 +259,34 @@ public class DssClientConnectionRegistry {
     }
 
     public void completeResponse(String deviceId, JsonNode message) {
+        if ("command.replay_conflict".equals(message.path("errorCode").asText())) {
+            return;
+        }
         JsonNode correlationId = message.get("correlationId");
-        if (correlationId == null || correlationId.isNull()) {
+        if (correlationId == null || !correlationId.isTextual()) {
             return;
         }
         PendingResponse pendingResponse = pendingResponses.get(correlationId.asText());
 		String sessionId = message.path("sessionId").asText(null);
         if (pendingResponse != null && pendingResponse.deviceId().equals(deviceId)
-				&& Objects.equals(pendingResponse.sessionId(), sessionId)) {
+				&& Objects.equals(pendingResponse.sessionId(), sessionId)
+                && pendingResponse.accepts(message.path("type").asText())) {
             pendingResponse.future().complete(message);
         }
+    }
+
+    public void expireSession(String deviceId, JsonNode message) {
+        Map<String, Object> workflow = workflowByDevice.get(deviceId);
+        String sessionId = message.path("sessionId").asText(null);
+        if (workflow != null && sessionId != null && sessionId.equals(workflow.get("sessionId"))
+                && "preparing".equals(workflow.get("phase"))) {
+            cancelledSessions.add(sessionId);
+        }
+        completeResponse(deviceId, message);
+    }
+
+    public boolean isSessionCancelled(String sessionId) {
+        return cancelledSessions.contains(sessionId);
     }
 
     public void startSignatureProgress(String deviceId, String correlationId, int total) {
@@ -176,10 +300,12 @@ public class DssClientConnectionRegistry {
         if (correlationId == null || completed < 0 || total < 1 || completed > total) {
             return;
         }
-        signatureProgressByDevice.computeIfPresent(deviceId, (ignored, current) ->
-                current.correlationId().equals(correlationId)
-                        ? new SignatureProgress(correlationId, completed, total)
-                        : current);
+        signatureProgressByDevice.computeIfPresent(deviceId, (ignored, current) -> {
+            if (current.correlationId().equals(correlationId)) {
+                return new SignatureProgress(correlationId, completed, total);
+            }
+            return current;
+        });
     }
 
     public Map<String, Object> getSignatureProgress(String deviceId) {
@@ -197,8 +323,12 @@ public class DssClientConnectionRegistry {
         if (correlationId == null) {
             return;
         }
-        signatureProgressByDevice.computeIfPresent(deviceId, (ignored, current) ->
-                current.correlationId().equals(correlationId) ? null : current);
+        signatureProgressByDevice.computeIfPresent(deviceId, (ignored, current) -> {
+            if (current.correlationId().equals(correlationId)) {
+                return null;
+            }
+            return current;
+        });
     }
 
     public void beginWorkflow(String deviceId, String sessionId) {
@@ -210,26 +340,17 @@ public class DssClientConnectionRegistry {
         String phase = message.path("phase").asText("");
         synchronized (cancelledSessions) {
             PendingResponse pendingResponse = pendingResponses.get(correlationId);
-            if (pendingResponse != null && pendingResponse.deviceId().equals(deviceId)
+            if (pendingResponse != null && pendingResponse.sessionId() != null && pendingResponse.deviceId().equals(deviceId)
                     && Objects.equals(pendingResponse.sessionId(), message.path("sessionId").asText(null))
                     && !cancelledSessions.contains(pendingResponse.sessionId())
-                    && ("certificate_selection".equals(phase) || "secret_requested".equals(phase))) {
+                    && Set.of("documents_review", "certificate_selection", "unlocking", "ready_to_sign", "signing").contains(phase)) {
                 workflowByDevice.computeIfPresent(deviceId, (ignored, current) -> {
-                    String currentPhase = (String) current.get("phase");
                     if (!pendingResponse.future().isDone()
                             && Objects.equals(pendingResponse.sessionId(), current.get("sessionId"))
                             && correlationId.equals(current.get("correlationId"))
-                            && ("documents_review".equals(currentPhase) || "certificate_selection".equals(currentPhase))
-                            && !current.containsKey("visiblePhase")
                             && (long) current.get("deadlineEpochMs") > Instant.now().toEpochMilli()) {
                         Map<String, Object> updated = new LinkedHashMap<>(current);
-                        if ("secret_requested".equals(phase)) {
-                            updated.put("visiblePhase", "signing");
-                        } else if ("documents_review".equals(currentPhase)) {
-                            updated.put("phase", "certificate_selection");
-                        } else {
-                            return current;
-                        }
+                        updated.put("phase", phase);
                         return Map.copyOf(updated);
                     }
                     return current;
@@ -244,9 +365,6 @@ public class DssClientConnectionRegistry {
             updated.put("sessionId", current.get("sessionId"));
             updated.put("phase", phase);
             updated.put("deadlineEpochMs", 0L);
-            if (current.containsKey("visiblePhase")) {
-                updated.put("visiblePhase", current.get("visiblePhase"));
-            }
             return Map.copyOf(updated);
         });
     }
@@ -279,8 +397,6 @@ public class DssClientConnectionRegistry {
             return Map.of();
         }
         Map<String, Object> result = new LinkedHashMap<>(current);
-        result.put("phase", current.getOrDefault("visiblePhase", current.get("phase")));
-        result.remove("visiblePhase");
         long remaining = Math.max(0, (long) current.get("deadlineEpochMs") - Instant.now().toEpochMilli());
         result.put("remainingSeconds", (remaining + 999) / 1000);
         return result;
@@ -308,7 +424,58 @@ public class DssClientConnectionRegistry {
         }
     }
 
-    private record DeviceSession(String userEppn, String deviceId, WebSocketSession session) {}
-    private record PendingResponse(String deviceId, String sessionId, CompletableFuture<JsonNode> future) {}
-    private record SignatureProgress(String correlationId, int completed, int total) {}
+    private static class DeviceSession {
+        private final String userEppn;
+        private final String deviceId;
+        private final WebSocketSession session;
+
+        private DeviceSession(String userEppn, String deviceId, WebSocketSession session) {
+            this.userEppn = userEppn;
+            this.deviceId = deviceId;
+            this.session = session;
+        }
+
+        private String userEppn() { return userEppn; }
+        private String deviceId() { return deviceId; }
+        private WebSocketSession session() { return session; }
+    }
+
+    private static class PendingResponse {
+        private final String deviceId;
+        private final String sessionId;
+        private final CompletableFuture<JsonNode> future;
+        private final String requestType;
+
+        private PendingResponse(String deviceId, String sessionId, CompletableFuture<JsonNode> future, String requestType) {
+            this.deviceId = deviceId;
+            this.sessionId = sessionId;
+            this.future = future;
+            this.requestType = requestType;
+        }
+
+        private String deviceId() { return deviceId; }
+        private String sessionId() { return sessionId; }
+        private CompletableFuture<JsonNode> future() { return future; }
+
+        private boolean accepts(String type) {
+            return Set.of("error", "user_cancel", "session_expired").contains(type)
+                    || type.equals(requestType.replace("_request", "_response"));
+        }
+    }
+
+    private static class SignatureProgress {
+        private final String correlationId;
+        private final int completed;
+        private final int total;
+
+        private SignatureProgress(String correlationId, int completed, int total) {
+            this.correlationId = correlationId;
+            this.completed = completed;
+            this.total = total;
+        }
+
+        private String correlationId() { return correlationId; }
+        private int completed() { return completed; }
+        private int total() { return total; }
+    }
 }

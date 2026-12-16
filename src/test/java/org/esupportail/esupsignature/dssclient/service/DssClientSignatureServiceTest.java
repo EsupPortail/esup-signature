@@ -64,6 +64,7 @@ class DssClientSignatureServiceTest {
         fixture.forms.put(1L, grouped);
         fixture.forms.put(2L, scalar("autre.pdf", "autre"));
         fixture.sign(List.of(1L, 2L));
+        verify(fixture.registry).retainResult(eq("device"), anyString(), eq("SUCCEEDED"), eq(List.of(0, 1)));
         assertThat(fixture.signMessage.path("dataToSign").size()).isEqualTo(2);
         assertThat(fixture.signMessage.path("documents").size()).isEqualTo(2);
         assertThat(fixture.signMessage.at("/documents/0/0/name").asText()).isEqualTo("convention.pdf");
@@ -99,6 +100,7 @@ class DssClientSignatureServiceTest {
         when(fixture.nexuService.getSignDocumentResponse(eq(2L), any(), any(), eq("owner")))
                 .thenThrow(new IllegalStateException("Storage failed"));
         assertThatThrownBy(() -> fixture.sign(List.of(1L, 2L))).hasRootCauseMessage("Storage failed");
+        verify(fixture.registry).retainResult(eq("device"), anyString(), eq("PARTIALLY_SUCCEEDED"), eq(List.of(0)));
         verify(fixture.registry).startFinalization("device", 2);
         verify(fixture.registry, times(1)).advanceFinalization("device", 1);
     }
@@ -135,6 +137,7 @@ class DssClientSignatureServiceTest {
         Fixture fixture = new Fixture();
         fixture.forms.put(1L, scalar("document.pdf", "reviewed"));
         fixture.sign(List.of(1L));
+        assertThat(fixture.certificateMessage.at("/selectedMode/modeId").asText()).isEqualTo("mode");
         assertThat(fixture.certificateMessage.get("documents")).isEqualTo(fixture.signMessage.get("documents"));
         assertThat(fixture.dssInputHashes.get(1L)).containsExactly(DigestUtils.sha256Hex("reviewed"));
         verify(fixture.nexuService, times(1)).getSignatureForm(eq(1L), eq("owner"), any());
@@ -157,7 +160,7 @@ class DssClientSignatureServiceTest {
         Fixture fixture = new Fixture();
         String preparationId = "a".repeat(32);
         fixture.service.cancel("owner", "device", preparationId);
-        assertThatThrownBy(() -> fixture.service.sign("owner", "owner", List.of(1L), "device", null, preparationId))
+        assertThatThrownBy(() -> fixture.service.sign("owner", "owner", List.of(1L), "device", null, preparationId, "inventory", "mode"))
                 .isInstanceOf(org.esupportail.esupsignature.dssclient.exception.DssClientSignatureException.class);
         verify(fixture.registry, never()).sendAndAwait(anyString(), anyString(), anyString(), anyMap(), any());
     }
@@ -191,7 +194,7 @@ class DssClientSignatureServiceTest {
         Fixture fixture = new Fixture();
         fixture.forms.put(1L, scalar("document.pdf", "reviewed"));
         fixture.cancelDuringCertificate = true;
-        assertThatThrownBy(() -> fixture.service.sign("owner", "owner", List.of(1L), "device", null, "a".repeat(32)))
+        assertThatThrownBy(() -> fixture.service.sign("owner", "owner", List.of(1L), "device", null, "a".repeat(32), "inventory", "mode"))
                 .isInstanceOf(org.esupportail.esupsignature.dssclient.exception.DssClientSignatureException.class);
         verify(fixture.registry).cancelSession(eq("device"), anyString());
         verify(fixture.nexuService, never()).getDataToSign(anyLong(), anyString(), any());
@@ -205,6 +208,66 @@ class DssClientSignatureServiceTest {
         SignatureDocumentForm form = new SignatureDocumentForm();
         form.setDocumentToSign(file(name, content));
         return form;
+    }
+
+    @Test
+    void lastBusinessRuleFailureCannotProduceAPartialResultContainingTheWholeBatch() throws Exception {
+        Fixture fixture = new Fixture();
+        fixture.forms.put(1L, scalar("document.pdf", "document"));
+        when(fixture.requests.applyEndOfSignRules(anyLong(), anyString(), anyString(), any(), anyString()))
+                .thenThrow(new IllegalStateException("Business rule failed"));
+        assertThatThrownBy(() -> fixture.sign(List.of(1L))).hasRootCauseMessage("Business rule failed");
+        verify(fixture.registry).retainResult(eq("device"), anyString(), eq("FAILED"), eq(List.of()));
+        verify(fixture.registry, never()).send(anyString(), any());
+    }
+
+    @Test
+    void incompatibleClientCannotStartSigning() throws Exception {
+        Fixture fixture = new Fixture();
+        when(fixture.registry.getProtocolState("device")).thenReturn("INCOMPATIBLE");
+        assertThatThrownBy(() -> fixture.sign(List.of(1L)))
+                .isInstanceOf(org.esupportail.esupsignature.dssclient.exception.DssClientSignatureException.class)
+                .extracting("errorCode").isEqualTo("protocol.unsupported");
+        verify(fixture.registry, never()).sendAndAwait(any(), any(), any(), anyMap(), any());
+    }
+
+    @Test
+    void cryptographicFailureDoesNotFinalizeAnyDocument() throws Exception {
+        Fixture fixture = new Fixture();
+        fixture.forms.put(1L, scalar("first.pdf", "first"));
+        fixture.forms.put(2L, scalar("second.pdf", "second"));
+        when(fixture.registry.sendAndAwait(anyString(), anyString(), anyString(), argThat(message ->
+                message != null && "sign_request".equals(message.get("type"))), any()))
+                .thenReturn(fixture.mapper.createObjectNode().put("type", "error").put("errorCode", "token.removed").put("failedIndex", 1));
+        assertThatThrownBy(() -> fixture.sign(List.of(1L, 2L))).isInstanceOf(RuntimeException.class);
+        verify(fixture.nexuService, never()).getSignDocumentResponse(anyLong(), any(), any(), anyString());
+        verify(fixture.registry, never()).retainResult(anyString(), anyString(), anyString(), anyList());
+    }
+
+    @Test
+    void discoveryAndPkcs12CommandsUseSessionlessCorrelationsAndValidateInventory() throws Exception {
+        Fixture fixture = new Fixture();
+        when(fixture.registry.sendAndAwait(eq("device"), isNull(), anyString(), anyMap(), any()))
+                .thenReturn(fixture.mapper.readTree("""
+                        {"type":"local_modes_response","inventoryId":"inventory","canAddPkcs12":true,
+                         "modes":[{"modeId":"mode","kind":"FUTURE_KIND","displayName":"Local", "availability":"REQUIRES_INTERACTION"}]}
+                        """));
+        assertThat(fixture.service.localModes("device").path("modes").size()).isEqualTo(1);
+        when(fixture.registry.sendAndAwait(eq("device"), isNull(), anyString(), anyMap(), any()))
+                .thenReturn(fixture.mapper.readTree("""
+                        {"type":"local_modes_response","inventoryId":"inventory","canAddPkcs12":true,"modes":[{}]}
+                        """));
+        assertThatThrownBy(() -> fixture.service.localModes("device")).extracting("errorCode").isEqualTo("protocol.invalid");
+        String correlationId = UUID.randomUUID().toString();
+        when(fixture.registry.sendAndAwait(eq("device"), isNull(), eq(correlationId), anyMap(), any()))
+                .thenReturn(fixture.mapper.createObjectNode().put("type", "local_pkcs12_add_response").put("modeId", "new-mode"));
+        fixture.service.addPkcs12("device", correlationId);
+        fixture.service.cancelPkcs12("device", correlationId);
+        org.mockito.ArgumentCaptor<Map<String, Object>> cancellation = org.mockito.ArgumentCaptor.forClass(Map.class);
+        verify(fixture.registry).send(eq("device"), cancellation.capture());
+        assertThat(cancellation.getValue()).containsEntry("targetCorrelationId", correlationId)
+                .containsEntry("type", "local_pkcs12_add_cancel");
+        assertThat(cancellation.getValue().get("correlationId")).isNotEqualTo(correlationId);
     }
 
     private static class Fixture {
@@ -239,6 +302,7 @@ class DssClientSignatureServiceTest {
                     mock(SignBookService.class), mock(ReportService.class), authorization, repository,
                     errors, mock(GlobalProperties.class), resourceBundleMessageSource);
             when(devices.findActiveDevice("owner", "device")).thenReturn(Optional.of(new DssClientDevice()));
+            when(registry.getProtocolState("device")).thenReturn("COMPATIBLE");
             when(registry.findConnectedDevices("owner")).thenReturn(List.of("device"));
             when(authorization.signRequestSign(anyLong(), eq("owner"), eq("owner"))).thenReturn(true);
             when(repository.findById(anyLong())).thenAnswer(invocation -> Optional.of(mock(SignRequest.class)));
@@ -268,6 +332,7 @@ class DssClientSignatureServiceTest {
             when(errors.resolveServerError(any())).thenAnswer(invocation -> invocation.getArgument(0));
             when(registry.sendAndAwait(anyString(), anyString(), anyString(), anyMap(), any())).thenAnswer(invocation -> {
                 Map<String, Object> message = invocation.getArgument(3);
+                if (message == null) return null;
                 ObjectNode response = mapper.createObjectNode();
                 response.put("sessionId", (String) message.get("sessionId"));
                 if ("certificate_request".equals(message.get("type"))) {
@@ -300,7 +365,7 @@ class DssClientSignatureServiceTest {
         }
 
         private void sign(List<Long> ids) {
-            service.sign("owner", "owner", ids, "device", null, "attempt");
+            service.sign("owner", "owner", ids, "device", null, "attempt", "inventory", "mode");
         }
     }
 }
