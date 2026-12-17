@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -50,7 +51,12 @@ class MessageBundlesTest {
         Map<String, String> french = loadBundle("messages.properties");
         for (String name : BUNDLE_NAMES) {
             Map<String, String> translated = loadBundle(name);
+            Set<String> missingKeys = new TreeSet<>(french.keySet());
+            missingKeys.removeAll(translated.keySet());
+            Set<String> unexpectedKeys = new TreeSet<>(translated.keySet());
+            unexpectedKeys.removeAll(french.keySet());
             assertThat(translated.keySet()).as(name)
+                    .withFailMessage("%s%nMissing keys: %s%nUnexpected keys: %s", name, missingKeys, unexpectedKeys)
                     .containsExactlyInAnyOrderElementsOf(french.keySet());
             for (String key : french.keySet()) {
                 assertThat(arguments(translated.get(key))).as("%s: %s", name, key)
