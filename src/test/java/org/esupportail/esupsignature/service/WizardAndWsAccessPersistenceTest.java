@@ -2,6 +2,9 @@ package org.esupportail.esupsignature.service;
 
 import org.springframework.context.ApplicationEventPublisher;
 
+import java.util.ArrayList;
+import org.esupportail.esupsignature.entity.Document;
+
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityManager;
 import org.esupportail.esupsignature.config.GlobalProperties;
@@ -97,6 +100,7 @@ class WizardAndWsAccessPersistenceTest {
                 .applySetting("hibernate.connection.password", "")
                 .applySetting("hibernate.hbm2ddl.auto", "create-drop")
                 .applySetting("hibernate.hbm2ddl.halt_on_error", "true")
+                .applySetting("hibernate.implicit_naming_strategy", "org.springframework.boot.hibernate.SpringImplicitNamingStrategy")
                 .applySetting("hibernate.physical_naming_strategy", "org.hibernate.boot.model.naming.PhysicalNamingStrategySnakeCaseImpl")
                 .applySetting("hibernate.generate_statistics", "true")
                 .applySetting("hibernate.cache.use_second_level_cache", "false")
@@ -224,9 +228,8 @@ class WizardAndWsAccessPersistenceTest {
                 entityManager.persist(workflow);
                 workflowIds.add(workflow.getId());
                 if (i == 1) {
-                    entityManager.flush();
-                    entityManager.createNativeQuery("insert into workflow_user_account (workflow_id, shared_to_users_id, viewers_id) values (:workflowId, :userId, :userId)")
-                            .setParameter("workflowId", workflow.getId()).setParameter("userId", removed.getId()).executeUpdate();
+                    workflow.getSharedToUsers().add(removed);
+                    workflow.getViewers().add(removed);
                 }
             }
             return workflowIds;
@@ -322,10 +325,8 @@ class WizardAndWsAccessPersistenceTest {
                 entityManager.persist(workflow);
                 workflowIds.add(workflow.getId());
                 if (i == 2) {
-                    entityManager.flush();
-                    // Both implicit user associations share this table in generated Hibernate test metadata.
-                    entityManager.createNativeQuery("insert into workflow_user_account (workflow_id, shared_to_users_id, viewers_id) values (:workflowId, :userId, :userId)")
-                            .setParameter("workflowId", workflow.getId()).setParameter("userId", user.getId()).executeUpdate();
+                    workflow.getSharedToUsers().add(user);
+                    workflow.getViewers().add(user);
                 }
                 Form form = new Form();
                 form.setWorkflow(workflow);
@@ -697,6 +698,42 @@ class WizardAndWsAccessPersistenceTest {
         user.setEmail("owner@example.invalid");
         entityManager.persist(user);
         return user;
+    }
+
+    @Test
+    void reorderingDocumentsPreservesRequestsAndSupportsRepeatedPermutations() {
+        SignBook book = createSignBook();
+        List<Long> documentIds = transaction.execute(status -> {
+            SignBook persisted = entityManager.find(SignBook.class, book.getId());
+            List<Long> ids = new ArrayList<>();
+            for (int i = 0; i < 3; i++) {
+                Document document = new Document();
+                entityManager.persist(document);
+                SignRequest request = new SignRequest();
+                request.setParentSignBook(persisted);
+                request.getOriginalDocuments().add(document);
+                entityManager.persist(request);
+                persisted.getSignRequests().add(request);
+                ids.add(document.getId());
+            }
+            return ids;
+        });
+        for (List<Long> order : List.of(
+                List.of(documentIds.get(1), documentIds.get(0), documentIds.get(2)),
+                List.of(documentIds.get(2), documentIds.get(1), documentIds.get(0)),
+                documentIds)) {
+            signBooks.reorderSignRequestsByDocumentIds(book.getId(), order);
+            transaction.executeWithoutResult(status -> {
+                SignBook persisted = entityManager.find(SignBook.class, book.getId());
+                assertThat(persisted.getSignRequests()).hasSize(3);
+                assertThat(persisted.getSignRequests().stream()
+                        .map(request -> request.getOriginalDocuments().getFirst().getId()).toList())
+                        .containsExactlyElementsOf(order);
+                for (SignRequest request : persisted.getSignRequests()) {
+                    assertThat(entityManager.find(SignRequest.class, request.getId())).isNotNull();
+                }
+            });
+        }
     }
 
     private SignBook createSignBook() {

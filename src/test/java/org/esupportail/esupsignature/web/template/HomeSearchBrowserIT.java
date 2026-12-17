@@ -1,5 +1,6 @@
 package org.esupportail.esupsignature.web.template;
 
+import org.esupportail.esupsignature.service.I18nMessageService;
 import org.esupportail.esupsignature.playwright.PlaywrightTestSupport;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -201,7 +202,7 @@ class HomeSearchBrowserIT {
         messages.setDefaultEncoding("UTF-8");
         messages.setFallbackToSystemLocale(false);
         String fixture = fixture();
-        String translations = new I18nController(messages, mapper).messages(Locale.FRENCH).getBody();
+        String translations = new I18nController(new I18nMessageService(messages), mapper).messages(Locale.FRENCH).getBody();
         page = browser.newPage();
         page.onPageError(errors::add);
         page.route("http://signature.test/**", route -> {

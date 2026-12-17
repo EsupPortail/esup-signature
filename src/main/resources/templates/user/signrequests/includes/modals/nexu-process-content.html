@@ -5,16 +5,42 @@
     <section class="js-nexu-process es-nexu-process"
              th:attr="data-csrf-parameter=${_csrf?.parameterName},
                       data-cancel-message=#{dssclient.error.user.cancel},
+                      data-result-failed=#{dssclient.result.failed},
+                      data-result-partial=#{dssclient.result.partial},
+                      data-result-cancelled=#{dssclient.result.cancelled},
+                      data-result-unknown=#{dssclient.result.unknown},
+                      data-result-verify=#{dssclient.result.verify},
                       data-nexu-url-profil=${urlProfil},
                       data-nexu-root-url=${rootUrl},
                       data-nexu-mass-sign-report-id=${massSignReportId},
                       data-nexu-add-extra=${addExtra != null ? addExtra : false},
                       data-nexu-fullscreen=${fullScreen != null ? fullScreen : false},
+                      data-local-mode-title=#{dssclient.modes.choose},
+                      data-client-unavailable-title=#{nexuModal.notFound},
+                      data-client-unavailable-description=#{nexuModal.openAndRetry},
+                      data-client-default-name=#{dssclient.name},
                       data-dss-client-mode=${hasRegisteredDssClient != null && hasRegisteredDssClient},
                       data-legacy-nexu-enabled=${legacyNexuEnabled == null || legacyNexuEnabled}">
         <input th:each="nexuId : ${ids}" type="hidden" class="nexu-id" th:value="${nexuId}">
 
-        <div id="es-dss-client-documents" class="my-3" th:attr="data-error-message=#{dssclient.documents.unavailable}"></div>
+        <div id="es-dss-client-stepper" class="px-3 pt-3 pb-2 flex-shrink-0 d-none">
+            <div id="es-dss-client-progress" class="es-steps-horizontal-v2 es-steps-horizontal-v2--progress es-wizard-progress w-100 d-flex justify-content-center" th:aria-label="#{dssclient.presentation.steps}">
+                <div id="es-dss-client-step-1" class="es-step-horizontal-v2 d-flex gap-1 align-items-center disabled">
+                    <div id="es-dss-client-step-1-icon" class="es-step-horizontal-v2-icon"><i class="fi fi-rr-usb-pendrive" aria-hidden="true"></i></div>
+                    <div id="es-dss-client-step-1-content" class="es-step-horizontal-v2-content"><span class="text-xs font-bold" th:text="#{dssclient.presentation.step.1}"></span></div>
+                </div>
+                <div id="es-dss-client-step-2" class="es-step-horizontal-v2 d-flex gap-1 align-items-center disabled">
+                    <div id="es-dss-client-step-2-icon" class="es-step-horizontal-v2-icon"><i class="fi fi-rr-key" aria-hidden="true"></i></div>
+                    <div id="es-dss-client-step-2-content" class="es-step-horizontal-v2-content"><span class="text-xs font-bold" th:text="#{dssclient.presentation.step.2}"></span></div>
+                </div>
+                <div id="es-dss-client-step-3" class="es-step-horizontal-v2 d-flex gap-1 align-items-center disabled">
+                    <div id="es-dss-client-step-3-icon" class="es-step-horizontal-v2-icon"><i class="fi fi-rr-check" aria-hidden="true"></i></div>
+                    <div id="es-dss-client-step-3-content" class="es-step-horizontal-v2-content"><span class="text-xs font-bold" th:text="#{dssclient.presentation.step.3}"></span></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="es-dss-client-documents" class="my-3 d-none" th:attr="data-error-message=#{dssclient.documents.unavailable}"></div>
         <div id="es-nexu-process-surface" class="es-nexu-process__surface" aria-live="polite">
             <div id="es-id-nexu-local-progress" class="es-nexu-process__view" data-nexu-view="active">
                 <div id="es-id-nexu-local-spinner" class="es-spinner mx-auto mb-3" role="status">
@@ -48,11 +74,11 @@
                 </details>
             </div>
 
-            <div id="es-id-dss-client-panel" class="es-nexu-process__view" data-nexu-view="dss-unavailable choose-client" style="display: none;">
-                <div id="es-id-dss-client-panel-icon" class="es-nexu-process__icon es-nexu-process__icon--warning" aria-hidden="true">
-                    <i class="fi fi-rr-usb-pendrive"></i>
+            <div id="es-id-dss-client-panel" class="es-nexu-process__view p-3" data-nexu-view="dss-unavailable choose-client" style="display: none;">
+                <div id="es-dss-client-panel-heading" class="es-signing-tip d-flex align-items-center gap-2 bg-light text-primary-emphasis border rounded-3 px-2 py-1 lh-sm mb-3">
+                    <i class="fi fi-rr-usb-pendrive text-info-emphasis flex-shrink-0" aria-hidden="true"></i>
+                    <h3 id="es-id-dss-client-panel-title" class="es-signing-tip fw-normal mb-0 text-start" th:text="#{nexuModal.notFound}"></h3>
                 </div>
-                <h3 id="es-id-dss-client-panel-title" class="es-nexu-process__title" th:text="#{nexuModal.notFound}"></h3>
                 <p id="es-id-dss-client-panel-description" class="es-nexu-process__description" th:text="#{nexuModal.openAndRetry}"></p>
 
                 <div id="es-id-dss-client-not-connected" class="es-nexu-process__hint" th:text="#{nexuModal.checkVersion}"></div>
@@ -65,6 +91,9 @@
                             <span class="text-muted" th:text="${device.hostname != null ? ' — ' + device.hostname : ''}"></span>
                         </span>
                     </label>
+                </div>
+                <div id="es-dss-client-mode-workspace" class="es-nexu-process__devices w-100 mw-100" hx-sync="#es-dss-client-mode-workspace:replace">
+                    <div id="es-dss-client-modes" class="d-none"></div>
                 </div>
             </div>
 
@@ -92,7 +121,7 @@
                 </details>
             </div>
 
-            <div id="es-id-success" class="es-nexu-process__view" data-nexu-view="success" style="display: none;" role="status">
+            <div id="es-id-success" class="es-nexu-process__view p-3" data-nexu-view="success" style="display: none;" role="status">
                 <div class="es-nexu-process__icon es-nexu-process__icon--success" aria-hidden="true">
                     <i class="fi fi-rr-check-circle"></i>
                 </div>
@@ -102,14 +131,14 @@
             </div>
         </div>
 
-        <div id="es-nexu-process-actions" class="es-nexu-process__actions justify-content-start">
+        <div id="es-nexu-process-actions" class="es-nexu-process__actions">
             <th:block th:if="${fullScreen != null && fullScreen}">
-                <a th:if="${massSignReportId != null || ids.size() > 1}" th:href="'/' + ${urlProfil} + '/signbooks'"
+                <a id="es-nexu-process-cancel" th:if="${massSignReportId != null || ids.size() > 1}" th:href="'/' + ${urlProfil} + '/signbooks'"
                    class="btn btn-secondary" data-nexu-action-state="active dss-unavailable choose-client legacy-unavailable error" th:text="#{nexuModal.returnDashboard}"></a>
-                <a th:unless="${massSignReportId != null || ids.size() > 1}" th:href="'/' + ${urlProfil} + '/signrequests/' + ${ids.get(0)}"
+                <a id="es-nexu-process-cancel" th:unless="${massSignReportId != null || ids.size() > 1}" th:href="'/' + ${urlProfil} + '/signrequests/' + ${ids.get(0)}"
                    class="btn btn-secondary" data-nexu-action-state="active dss-unavailable choose-client legacy-unavailable error" th:text="#{nexuModal.back}"></a>
             </th:block>
-            <button th:unless="${fullScreen != null && fullScreen}" type="button" class="btn btn-secondary"
+            <button id="es-nexu-process-cancel" th:unless="${fullScreen != null && fullScreen}" type="button" class="btn btn-secondary"
                     data-bs-dismiss="modal" data-nexu-action-state="active dss-unavailable choose-client legacy-unavailable error">
                 <span th:if="${massSignReportId != null || ids.size() > 1}" th:text="#{nexuModal.returnDashboard}"></span>
                 <span th:unless="${massSignReportId != null || ids.size() > 1}" th:text="#{nexuModal.back}"></span>
@@ -119,14 +148,16 @@
                data-nexu-action-state="dss-unavailable legacy-unavailable" th:text="#{nexuModal.configure}"></a>
             <button id="es-id-refresh-cert-type2" type="button" class="btn btn-primary d-none"
                     data-nexu-action-state="dss-unavailable legacy-unavailable" th:text="#{common.action.retry}"></button>
-            <button id="es-id-dss-client-sign-button" type="button" class="btn btn-primary d-none"
+            <button id="es-id-dss-client-sign-button" type="button" disabled class="btn btn-primary d-none"
                     data-nexu-action-state="choose-client" th:text="#{common.action.continue}"></button>
-            <button type="button" class="btn btn-primary js-nexu-process-reload d-none"
+            <button id="es-nexu-process-retry" type="button" class="btn btn-primary js-nexu-process-reload d-none"
                     data-nexu-action-state="error" th:text="#{nexuModal.retry}"></button>
-            <a id="es-id-return2" th:href="'/' + ${urlProfil} + '/signrequests/' + ${ids.get(0)}" class="btn btn-success d-none"
+            <a id="es-id-return2" th:href="'/' + ${urlProfil} + '/signrequests/' + ${ids.get(0)}" class="btn btn-success d-none position-relative overflow-hidden"
                data-nexu-action-state="success">
                 <span th:if="${massSignReportId != null || ids.size() > 1}" th:text="#{nexuModal.returnDashboard}"></span>
                 <span th:unless="${massSignReportId != null || ids.size() > 1}" th:text="#{nexuModal.viewDocument}"></span>
+                <span id="es-dss-client-return-progress" class="position-absolute bottom-0 start-0 w-100 bg-white"
+                      style="height: 2px; transform-origin: left;" aria-hidden="true"></span>
             </a>
         </div>
     </section>

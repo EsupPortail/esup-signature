@@ -165,3 +165,32 @@ test('retry hides the previous error and reuses the same alert on failure', () =
     assert.equal(elements[0].textContent, 'Second failure');
     assert.equal(elements[0].hidden, false);
 });
+
+for (const fails of [false, true]) {
+    test(`validated upload freezes controls through order synchronization and restores them (failure=${fails})`, async () => {
+        const {adapter} = createAdapter();
+        let completeUpload;
+        let completeOrder;
+        const uploading = new Promise(resolve => {completeUpload = resolve;});
+        const ordering = new Promise((resolve, reject) => {completeOrder = {resolve, reject};});
+        adapter.cleanupAbortedUploads = async () => {};
+        adapter.getFilesToProcess = () => [{}];
+        adapter.pond.processFiles = () => uploading;
+        adapter.synchronizeDocumentOrder = () => ordering;
+        adapter.triggerBatchUploadSuccess = () => {};
+        const result = adapter.upload();
+        assert.equal(adapter.pond.element.inert, true);
+        await new Promise(resolve => setImmediate(resolve));
+        completeUpload([]);
+        await new Promise(resolve => setImmediate(resolve));
+        assert.equal(adapter.pond.element.inert, true);
+        if (fails) {
+            completeOrder.reject(new Error('reorder failed'));
+        } else {
+            completeOrder.resolve();
+        }
+        await result;
+        assert.equal(adapter.pond.element.inert, false);
+        assert.equal(adapter.locked, false);
+    });
+}

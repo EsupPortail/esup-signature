@@ -411,11 +411,13 @@
 )}"></div>
 <form id="es-id-mass-sign-preview-source" hidden hx:post="'/user/signbooks/mass-sign-preview'"
       hx-trigger="es-mass-preview" hx-target="#es-id-mass-sign-preview-content" hx-swap="innerHTML" hx-sync="this:replace"></form>
-<section id="es-id-mass-sign-preview-dialog" hidden aria-labelledby="es-id-mass-sign-preview-title" class="border rounded p-3">
-    <div id="es-id-mass-sign-preview-content" aria-live="polite"></div>
+<section id="es-id-mass-sign-preview-dialog" hidden aria-labelledby="es-id-mass-sign-preview-title" class="border rounded p-3 position-relative">
+    <p id="es-id-mass-sign-preview-loading" hidden role="status"
+       class="position-absolute top-0 end-0 z-1 m-2 small bg-body rounded px-2 py-1 shadow-sm"></p>
+    <div id="es-id-mass-sign-preview-content" aria-live="polite" aria-busy="false"></div>
 </section>
 <template id="es-id-mass-sign-preview-loading-template">
-    <p id="es-id-mass-sign-preview-loading" role="status" th:text="#{massSign.preview.loading}"></p>
+    <span th:text="#{massSign.preview.loading}"></span>
 </template>
 <div id="es-id-wait" class="modal fade es-modal-specialized"  role="dialog" data-keyboard="false" data-backdrop="static" tabindex="-1" aria-hidden="true" aria-labelledby="es-id-sign-progress-title">
     <div class="modal-dialog modal-lg modal-dialog-centered" role="document">

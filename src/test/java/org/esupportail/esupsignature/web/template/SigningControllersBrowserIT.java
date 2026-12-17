@@ -417,9 +417,9 @@ class SigningControllersBrowserIT {
             com.microsoft.playwright.options.BoundingBox initial = page.locator("#es-id-nexu-process-modal .modal-content").boundingBox();
             com.microsoft.playwright.options.BoundingBox close = page.locator("#es-nexu-process-close").boundingBox();
             com.microsoft.playwright.options.BoundingBox title = page.locator("#es-id-nexu-process-modal-label").boundingBox();
-            assertEquals(true, close.x < title.x);
-            assertThat(page.locator("#es-nexu-process-modal-heading > #es-nexu-process-modal-subtitle")).hasCount(1);
-            assertThat(page.locator("#es-nexu-process-modal-subtitle")).hasAttribute("th:text", "#{requestModal.dss.subtitle}");
+            assertEquals(true, close.x >= title.x + title.width);
+            assertThat(page.locator("#es-nexu-process-modal-subtitle")).hasCount(0);
+            assertEquals(null, page.locator("#es-id-nexu-process-modal").getAttribute("aria-describedby"));
             assertThat(page.locator("#es-id-nexu-process-modal-stage #es-id-sign-context-scope")).isVisible();
             page.locator("#es-id-nexu-context-continue").click();
             assertThat(page.locator("#es-id-nexu-process-modal-stage .es-spinner")).isVisible();

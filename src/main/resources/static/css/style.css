@@ -255,7 +255,7 @@ body.es-admin-form-signs-page #es-id-admin-form-signs-pdf-host {
 @media (min-width: 768px) {
     #es-id-admin-form-signs-steps {
         flex: 0 0 300px;
-        max-height: none;
+        max-height: min(18rem, 35vh);
     }
 }
 
@@ -2264,7 +2264,8 @@ button.close {
     overflow-y: auto;
 }
 
-#es-nexu-page-panel #es-dss-client-comparison {
+#es-dss-client-comparison,
+#es-dss-client-main {
     flex: 1 1 auto;
     min-height: 0;
 }
@@ -2273,30 +2274,75 @@ button.close {
     flex-shrink: 0;
 }
 
-@media (min-width: 992px) {
-    #es-nexu-page-panel #es-dss-client-document-list {
-        min-height: 0;
-        max-height: none;
-    }
-
-    #es-nexu-page-panel .es-dss-client-panel {
-        overflow-y: auto;
-    }
-}
-
-/* Equal comparison panels and wider dialog apply only to the WSS workflow. */
-.es-dss-client-panel {
-    flex: 1 1 0;
-    min-width: 0;
+.es-dss-client-fingerprint {
+    background-color: #F3F2FD;
 }
 
 #es-dss-client-document-list {
-    max-height: min(26rem, 50vh);
+    min-height: 0;
+}
+
+/* DSS content follows its natural height, with progress directly below the header. */
+#es-id-nexu-process-modal .modal-content:has(.es-nexu-process[data-dss-client-mode="true"]) {
+    height: auto;
+    max-height: calc(100dvh - 2 * var(--bs-modal-margin));
+}
+
+#es-id-nexu-process-modal:has(.es-nexu-process[data-dss-client-mode="true"]) .modal-body {
+    padding: 0;
+}
+
+#es-id-nexu-process-modal:has(.es-nexu-process[data-dss-client-mode="true"]) #es-id-nexu-process-modal-stage {
+    padding: 0 !important;
+}
+
+#es-id-nexu-process-modal:has(.es-nexu-process[data-dss-client-mode="true"]) #es-dss-client-documents {
+    padding: 1rem;
+}
+
+#es-id-nexu-process-modal:has(.es-nexu-process[data-dss-client-mode="true"]) .es-nexu-process__actions {
+    padding: 1rem;
 }
 
 @media (min-width: 992px) {
+    #es-nexu-page-panel #es-dss-client-comparison {
+        width: 50%;
+        align-self: flex-start;
+    }
+
     .modal-dialog.es-dss-client-dialog {
-        max-width: min(96vw, 112rem);
+        max-width: min(52rem, calc(100vw - 2 * var(--bs-modal-margin)));
+        margin-left: max(var(--bs-modal-margin), calc((100% - 52rem) / 2));
+        margin-right: auto;
+
+    }
+
+    .modal-dialog.es-dss-client-dialog.es-dss-client-dialog-local {
+        margin-left: var(--bs-modal-margin);
+    }
+
+    #es-id-nexu-process-modal .es-dss-client-dialog .modal-content {
+        height: min(44rem, calc(100dvh - 2 * var(--bs-modal-margin)));
+    }
+}
+
+@media (min-width: 992px) {
+    #es-id-nexu-process-modal .modal-dialog.es-dss-client-dialog {
+        transition: margin-left 300ms ease;
+    }
+}
+
+#es-id-nexu-process-modal .modal-dialog {
+    transform: none;
+}
+
+#es-id-nexu-process-modal:not(.show) .modal-dialog {
+    transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #es-id-nexu-process-modal .modal-dialog.es-dss-client-dialog {
+        transition: none;
     }
 }
 
@@ -2351,7 +2397,6 @@ button.close {
 
 .es-nexu-process__surface {
     overflow: hidden;
-    border: 1px solid var(--bs-border-color);
     border-radius: 0.5rem;
     background: var(--bs-white);
 }
@@ -2543,7 +2588,7 @@ button.close {
     #es-id-user-infos {
         position: static !important;
         width: 100%;
-        max-height: none;
+        max-height: min(18rem, 35vh);
         margin-right: 0;
     }
 
@@ -3507,7 +3552,8 @@ body.es-signrequest-page #es-id-nav-tools #es-id-sign-action-buttons > #es-id-si
     cursor: pointer;
 }
 
-#es-id-signature-mode-choices .es-signature-mode-choice {
+#es-id-signature-mode-choices .es-signature-mode-choice,
+#es-dss-client-mode-options .es-signature-mode-choice {
     min-height: 3rem;
 }
 
@@ -3516,7 +3562,8 @@ body.es-signrequest-page #es-id-nav-tools #es-id-sign-action-buttons > #es-id-si
     background: var(--bs-light);
 }
 
-.es-signature-mode-choice.active {
+.es-signature-mode-choice.active,
+#es-dss-client-mode-options .es-signature-mode-choice:has(input:checked) {
     border-color: var(--bs-primary) !important;
     box-shadow: 0 1px 6px var(--color-rgba-13-110-253-03) !important;
 
@@ -4493,6 +4540,11 @@ body.es-signrequest-page #es-id-nav-tools #es-id-sign-action-buttons > #es-id-si
 #es-id-mass-sign-options,
 #es-id-mass-sign-preview-dialog {
     min-width: 0;
+}
+
+.es-mass-sign-preview-status {
+    min-height: 1rem;
+    line-height: 1rem;
 }
 
 @media (min-width: 992px) {

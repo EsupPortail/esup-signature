@@ -69,3 +69,30 @@ for (const scenario of [
         assert.equal(probes, Number(Boolean(scenario.legacy)));
     });
 }
+
+test('mass-sign keeps the complete dashboard URL before leaving for Nexu', async () => {
+    const listeners = new Map();
+    const wait = {addEventListener(name, callback) { listeners.set(name, callback); }};
+    const location = {pathname: '/user/signbooks', search: '?statusFilter=toSign&docTitleFilter=A%26B&page=3', hash: '#results'};
+    const context = vm.createContext({
+        URLSearchParams,
+        window: {location},
+        document: {location: {}, getElementById: id => {
+            if (id === 'es-id-wait') return wait;
+            return null;
+        }},
+        bootstrap: {Modal: {getOrCreateInstance: () => ({
+            show() { listeners.get('shown.bs.modal')(); },
+            hide() { listeners.get('hidden.bs.modal')(); }
+        })}},
+        fetch: async () => ({status: 500, text: async () => 'initNexu'})
+    });
+    vm.runInContext(classSource.replace('export class', 'class') + '\nthis.list = Object.create(ListSignBooksUi.prototype);', context);
+    Object.assign(context.list, {mode: 'user', csrf: {parameterName: '_csrf', token: 'test'},
+        certTypeInputs: [{checked: true, value: 'nexuCert'}], ensureSealCertificateSelection() {}, reset() {}});
+    await context.list.massSign([12, 15]);
+    const destination = new URL(context.document.location.href, 'https://signature.test');
+    assert.equal(destination.pathname, '/nexu-sign/start');
+    assert.equal(destination.searchParams.get('ids'), '12,15');
+    assert.equal(destination.searchParams.get('returnUrl'), location.pathname + location.search + location.hash);
+});

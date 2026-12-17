@@ -1,5 +1,6 @@
 package org.esupportail.esupsignature.web.template;
 
+import org.esupportail.esupsignature.service.I18nMessageService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.microsoft.playwright.*;
 import io.github.wimdeblauwe.htmx.spring.boot.thymeleaf.HtmxDialect;
@@ -102,7 +103,7 @@ class UserShareModalBrowserIT {
                         }
                     } else if (path.equals("/i18n.js")) {
                         route.fulfill(new Route.FulfillOptions().setContentType("text/javascript")
-                                .setBody(new I18nController(resourceBundleMessageSource, new ObjectMapper()).messages(Locale.FRENCH).getBody()));
+                                .setBody(new I18nController(new I18nMessageService(resourceBundleMessageSource), new ObjectMapper()).messages(Locale.FRENCH).getBody()));
                     } else {
                         String resource = switch (path) {
                             case "/bootstrap.js" -> "static/vendor/bootstrap/dist/js/bootstrap.bundle.min.js";

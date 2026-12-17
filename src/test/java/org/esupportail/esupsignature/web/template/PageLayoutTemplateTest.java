@@ -1,5 +1,7 @@
 package org.esupportail.esupsignature.web.template;
 
+import org.esupportail.esupsignature.service.I18nMessageService;
+import org.esupportail.esupsignature.web.I18nControllerAdvice;
 import nz.net.ultraq.thymeleaf.layoutdialect.LayoutDialect;
 import org.esupportail.esupsignature.config.GlobalProperties;
 import org.jsoup.Jsoup;
@@ -164,6 +166,7 @@ class PageLayoutTemplateTest {
                     .buildExchange(request, new MockHttpServletResponse()), Locale.FRENCH);
             context.setVariable(ThymeleafEvaluationContext.THYMELEAF_EVALUATION_CONTEXT_CONTEXT_VARIABLE_NAME,
                     new ThymeleafEvaluationContext(applicationContext, null));
+            context.setVariable("esupMessages", new I18nControllerAdvice(new I18nMessageService(messages)).messages(Locale.FRENCH));
             context.setVariable("layoutTemplate", "fragments/layout/" + layout);
             context.setVariable("versionApp", "layout-test");
             context.setVariable("resourceVersion", "layout-resource-test");
@@ -204,6 +207,12 @@ class PageLayoutTemplateTest {
             assertThat(rendered.select("head meta[name=viewport]")).hasSize(1);
             List<String> scripts = rendered.select("script[src]").eachAttr("src");
             assertThat(scripts).doesNotHaveDuplicates();
+            assertThat(scripts).noneMatch(script -> script.contains("/i18n/messages.js"));
+            assertThat(rendered.select("script#es-i18n-messages")).hasSize(1);
+            Element i18nScript = rendered.selectFirst("script#es-i18n-messages");
+            assertThat(i18nScript.data()).contains("globalThis.esupLocale = \"fr\"", "globalThis.esupMessage =", "nav.status.disconnected");
+            assertThat(i18nScript.nextElementSibling().attr("src"))
+                    .isEqualTo("/js/modules/ui/ModalUi.js?version=layout-resource-test");
             assertThat(rendered.select("script[src^=/vendor/], link[rel=stylesheet][href^=/vendor/]")).allSatisfy(element -> {
                 String url = element.attr("src") + element.attr("href");
                 assertThat(url).endsWith("?version=layout-resource-test");
@@ -216,7 +225,6 @@ class PageLayoutTemplateTest {
                     "/vendor/@tarekraafat/autocomplete.js/dist/autoComplete.min.js?version=layout-resource-test",
                     "/js/modules/utils/PlacementInteractions.js?version=layout-resource-test",
                     "/js/modules/utils/Autocomplete.js?version=layout-resource-test", "/vendor/bootstrap/dist/js/bootstrap.bundle.min.js?version=layout-resource-test",
-                    "/i18n/messages.js?lang=fr",
                     "/js/modules/ui/ModalUi.js?version=layout-resource-test",
                     "/js/modules/bootstrap/Fixture.js?version=layout-resource-test");
             assertThat(rendered.select("script[src*='/GlobalBootstrap.js']").size()).isEqualTo(globalScriptCount);

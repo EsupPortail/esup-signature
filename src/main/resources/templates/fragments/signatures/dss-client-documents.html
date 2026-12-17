@@ -1,95 +1,84 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
-<div th:fragment="documents" id="es-dss-client-documents" class="my-3"
+<div th:fragment="documents" id="es-dss-client-documents" class="my-3 d-flex flex-column"
      th:attr="data-preparation-id=${preparationId},data-error-message=#{dssclient.documents.unavailable}">
     <div id="es-dss-client-documents-pending" th:if="${preparedDocuments == null}"
          th:attr="hx-get=@{/nexu-sign/dss-client-documents(deviceId=${deviceId},ids=${ids},preparationId=${preparationId})}"
          hx-trigger="every 500ms" hx-target="#es-dss-client-documents" hx-swap="outerHTML"></div>
-    <div id="es-dss-client-preparing" th:if="${preparedDocuments == null}" class="d-flex align-items-center gap-3" role="status">
-        <span class="es-spinner" aria-hidden="true"></span>
-        <p class="mb-0" th:text="#{dssclient.workflow.preparing}"></p>
+    <div id="es-dss-client-preparing" hx-preserve th:if="${preparedDocuments == null}" class="es-nexu-process__view my-auto" role="status">
+        <div id="es-dss-client-preparing-spinner" class="es-spinner mx-auto mb-3" aria-hidden="true"></div>
+        <h3 class="es-nexu-process__title" th:text="#{dssclient.workflow.preparing}"></h3>
     </div>
-    <div id="es-dss-client-comparison" class="d-flex flex-column flex-lg-row gap-4 align-items-stretch">
-        <section id="es-dss-client-main" th:if="${preparedDocuments != null}"
-                 class="es-dss-client-panel d-flex flex-column border rounded-4 p-4 bg-body-tertiary"
+    <div id="es-dss-client-comparison" th:if="${preparedDocuments != null}" class="d-flex flex-column flex-grow-1 gap-2 align-items-stretch">
+        <section id="es-dss-client-workflow" hx-preserve th:if="${workflow != null && !workflow.isEmpty()}"
+                 class="es-signing-tip bg-light text-primary-emphasis border rounded-3 px-2 py-1 lh-sm mb-0"
                  aria-labelledby="es-dss-client-documents-title">
-            <div th:fragment="status" id="es-dss-client-status" class="mb-4" th:if="${workflow != null && !workflow.isEmpty()}"
+            <div th:fragment="status" id="es-dss-client-status" th:if="${workflow != null && !workflow.isEmpty()}"
                     th:attr="data-phase=${workflow.phase},hx-get=@{/nexu-sign/dss-client-documents(deviceId=${deviceId},ids=${ids},preparationId=${preparationId},statusOnly=true)}"
                     hx-trigger="every 1s" hx-target="this" hx-swap="outerHTML">
-                <div id="es-dss-client-status-summary" class="pb-3 mb-4 border-bottom">
-                <ol id="es-dss-client-steps" class="list-unstyled d-flex justify-content-between gap-2 mb-3">
-                    <li class="d-flex flex-column flex-sm-row align-items-center gap-2 small"
-                        th:each="phase, step : ${ {'documents_review', 'certificate_selection', 'signing'} }"
-                        th:with="current=${workflow.phase == phase || (phase == 'signing' && (workflow.phase == 'preparing' || workflow.phase == 'finalizing'))}"
-                        th:attr="aria-current=${current}">
-                        <span class="badge rounded-pill bg-primary p-2" th:if="${current}" th:text="${step.count}" aria-hidden="true"></span>
-                        <span class="badge rounded-pill bg-body-secondary text-body-secondary p-2" th:unless="${current}" th:text="${step.count}" aria-hidden="true"></span>
-                        <span class="text-primary fw-semibold" th:if="${current}" th:text="#{${'dssclient.workflow.step.' + step.count}}"></span>
-                        <span class="text-body-secondary" th:unless="${current}" th:text="#{${'dssclient.workflow.step.' + step.count}}"></span>
-                    </li>
-                </ol>
-                <p id="es-dss-client-countdown" class="font-monospace small text-body-secondary mb-2" th:if="${workflow.deadlineEpochMs > 0}"
-                   th:attr="data-deadline-epoch-ms=${workflow.deadlineEpochMs}"
-                   th:text="#{dssclient.workflow.remaining(${workflow.remainingSeconds})}"></p>
-                <p id="es-dss-client-signature-progress" class="small mb-0 mt-2"
-                   th:text="#{dssclient.workflow.progress(${completedSignatureCount},${preparedDocuments.signatureCount})}"></p>
-                </div>
-                <header class="d-flex align-items-center gap-3">
-                    <span th:if="${workflow.phase == 'preparing'}" class="es-spinner" aria-hidden="true"></span>
-                    <span th:unless="${workflow.phase == 'preparing'}" class="es-nexu-process__icon es-nexu-process__icon--primary mb-0 flex-shrink-0" aria-hidden="true"><i class="fi fi-rr-process"></i></span>
+                <header class="d-flex align-items-center gap-2">
+                    <i class="fi fi-rr-key text-info-emphasis flex-shrink-0" aria-hidden="true"></i>
+                    <span id="es-dss-client-workflow-spinner" hx-preserve th:if="${workflow.phase == 'preparing'}" class="es-spinner" aria-hidden="true"></span>
                     <div id="es-dss-client-step-heading">
-                        <h4 id="es-dss-client-documents-title" class="h6 mb-2" th:text="#{${'dssclient.workflow.instruction.' + workflow.phase}}"></h4>
-                        <p class="small text-body-secondary mb-0" th:text="#{dssclient.documents.counts(${preparedDocuments.signatureCount},${preparedDocuments.fileCount})}"></p>
+                        <p id="es-dss-client-documents-title" class="mb-0">
+                            <span th:if="${workflow.phase != 'preparing' && workflow.phase != 'finalizing'}" th:text="#{dssclient.presentation.continue}"></span>
+                            <span th:if="${workflow.phase == 'preparing' || workflow.phase == 'finalizing'}" th:text="#{${'dssclient.workflow.instruction.' + workflow.phase}}"></span>
+                        </p>
+                        <p class="small mb-1" th:if="${workflow.phase != 'preparing' && workflow.phase != 'finalizing' && workflow.phase != 'documents_review' && workflow.phase != 'certificate_selection'}" th:text="#{${'dssclient.workflow.instruction.' + workflow.phase}}"></p>
                     </div>
                 </header>
+                <p id="es-dss-client-countdown" class="badge rounded-pill d-inline-flex align-items-center justify-content-center fw-bold fs-6 lh-1 px-3 py-2 mb-0"
+                   th:classappend="${ {true: 'text-bg-warning', false: 'bg-primary-subtle text-primary-emphasis'}[workflow.remainingSeconds < 60]}" th:if="${workflow.deadlineEpochMs > 0}"
+                   th:with="remainingTime=${T(java.lang.String).format('%02d:%02d', workflow.remainingSeconds / 60, workflow.remainingSeconds % 60)}"
+                   th:attr="data-deadline-epoch-ms=${workflow.deadlineEpochMs}"
+                   th:aria-label="#{dssclient.presentation.remaining(${remainingTime})}"
+                   th:text="#{dssclient.presentation.remaining(${remainingTime})}"></p>
                 <th:block th:if="${statusOnly == true}">
                     <div th:replace="~{fragments/signatures/dss-client-documents :: finalizationProgress}"></div>
                 </th:block>
             </div>
+            <div th:replace="~{fragments/signatures/dss-client-documents :: finalizationProgress}"></div>
+        </section>
+        <section id="es-dss-client-main" th:if="${preparedDocuments != null}"
+                 class="d-flex flex-column flex-grow-1"
+                 aria-labelledby="es-dss-client-documents-title">
             <section id="es-dss-client-document-list" hx-preserve class="d-flex flex-column flex-grow-1 overflow-y-auto" tabindex="0" aria-labelledby="es-dss-client-documents-title">
-                <header class="d-flex align-items-center gap-3 mb-4" th:if="${workflow == null || workflow.isEmpty()}">
+                <header class="d-flex align-items-center gap-2 mb-2" th:if="${workflow == null || workflow.isEmpty()}">
                     <span class="es-nexu-process__icon es-nexu-process__icon--primary mb-0 flex-shrink-0" aria-hidden="true"><i class="fi fi-rr-document"></i></span>
                     <div id="es-dss-client-documents-heading">
                         <h4 id="es-dss-client-documents-title" class="h6 mb-2" th:text="#{dssclient.documents.compare}"></h4>
                         <p class="small text-body-secondary mb-0" th:text="#{dssclient.documents.counts(${preparedDocuments.signatureCount},${preparedDocuments.fileCount})}"></p>
                     </div>
                 </header>
-                <ol class="list-unstyled d-flex flex-column gap-3 mb-4">
-                    <li class="border rounded-3 bg-body p-3" th:each="group, signature : ${preparedDocuments.documents}">
-                        <p class="es-nexu-process__eyebrow mb-3" th:text="#{dssclient.documents.signature(${signature.count})}"></p>
+                <ol class="list-unstyled d-flex flex-column gap-2 mb-2">
+                    <li class="border rounded-3 bg-body p-2" th:each="group, signature : ${preparedDocuments.documents}">
                         <ul class="list-unstyled mb-0">
                             <li th:each="document, file : ${group}" class="my-2 text-break">
                                 <p class="fw-semibold user-select-text mb-1" th:text="${document.name}"></p>
-                                <label class="form-label fw-normal user-select-text" th:for="${'es-dss-document-' + signature.index + '-' + file.index}"
-                                       th:text="#{dssclient.documents.fingerprint}"></label>
-                                <input type="text" readonly class="form-control font-monospace small user-select-text" spellcheck="false"
-                                          th:id="${'es-dss-document-' + signature.index + '-' + file.index}"
-                                          th:value="${document.sha256}">
+                                <div th:id="${'es-dss-fingerprint-' + signature.index + '-' + file.index}" class="border rounded-3 es-dss-client-fingerprint p-2">
+                                    <label class="small fw-semibold text-body-secondary mb-1" th:for="${'es-dss-document-' + signature.index + '-' + file.index}"
+                                           th:text="#{dssclient.documents.fingerprint}"></label>
+                                    <input type="text" readonly class="form-control-plaintext font-monospace py-0 user-select-text" spellcheck="false"
+                                           th:id="${'es-dss-document-' + signature.index + '-' + file.index}"
+                                           th:title="${document.sha256}"
+                                           th:value="${document.sha256.replaceAll('(.{4})(?!$)', '$1 ')}">
+                                </div>
                             </li>
                         </ul>
                     </li>
                 </ol>
-                <details class="small text-body-secondary mt-auto pt-3 border-top">
+                <details class="small text-body-secondary mt-2">
                     <summary th:text="#{dssclient.documents.help}"></summary>
                     <p class="mt-2 mb-0" th:text="#{dssclient.documents.explanation}"></p>
                 </details>
             </section>
         </section>
-        <section id="es-dss-client-workflow" hx-preserve th:if="${workflow != null && !workflow.isEmpty()}"
-                 class="es-dss-client-panel d-flex flex-column align-items-center justify-content-center border rounded-4 p-4 bg-body text-center"
-                 aria-labelledby="es-dss-client-workflow-title">
-            <span class="es-nexu-process__icon es-nexu-process__icon--success" aria-hidden="true"><i class="fi fi-rr-file-signature"></i></span>
-            <h4 id="es-dss-client-workflow-title" class="es-nexu-process__title" th:text="#{dssclient.workflow.companion.title}"></h4>
-            <p class="es-nexu-process__description" th:text="#{dssclient.workflow.companion.explanation}"></p>
-            <p class="es-nexu-process__description" th:text="#{dssclient.workflow.companion.instructions}"></p>
-            <div th:replace="~{fragments/signatures/dss-client-documents :: finalizationProgress}"></div>
-        </section>
     </div>
 </div>
-<div th:fragment="finalizationProgress" id="es-dss-client-finalization" class="w-100 my-4"
-     th:attr="hx-swap-oob=${finalizationSwapOob}">
+<div th:fragment="finalizationProgress" id="es-dss-client-finalization" class="w-100 my-2"
+     th:attr="hx-swap-oob=${finalizationSwapOob},data-finalization-percent=${finalizationPercent}">
     <div id="es-dss-client-finalization-track" class="progress">
-        <div id="es-dss-client-finalization-bar" class="progress-bar bg-dark" role="progressbar"
+        <div id="es-dss-client-finalization-bar" hx-preserve class="progress-bar bg-dark" role="progressbar"
              aria-labelledby="es-dss-client-finalization-label" aria-valuemin="0" aria-valuemax="100"
              th:attr="aria-valuenow=${finalizationPercent}" th:style="'width: ' + ${T(java.lang.Math).min(finalizationPercent, 90)} + '%'"></div>
         <span id="es-dss-client-finalization-label" class="es-progress-label" role="status" aria-atomic="true"

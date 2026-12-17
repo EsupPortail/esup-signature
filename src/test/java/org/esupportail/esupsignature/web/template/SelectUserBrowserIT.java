@@ -1,5 +1,6 @@
 package org.esupportail.esupsignature.web.template;
 
+import org.esupportail.esupsignature.service.I18nMessageService;
 import org.esupportail.esupsignature.playwright.PlaywrightTestSupport;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -71,7 +72,7 @@ class SelectUserBrowserIT {
                     messages.setBasename("i18n/messages");
                     messages.setFallbackToSystemLocale(false);
                     messages.setDefaultEncoding("UTF-8");
-                    I18nController controller = new I18nController(messages, new ObjectMapper());
+                    I18nController controller = new I18nController(new I18nMessageService(messages), new ObjectMapper());
                     route.fulfill(new Route.FulfillOptions().setContentType("text/javascript")
                             .setBody(controller.messages(Locale.FRENCH).getBody()));
                 } else if (path.equals("/user/signbooks") || path.startsWith("/user/signrequests/add-repeatable-step/")) {
@@ -1029,8 +1030,12 @@ class SelectUserBrowserIT {
                 }
                 """);
         if ("nexu".equals(scenario)) {
+            String returnUrl = (String) page.evaluate("() => location.pathname + location.search + location.hash");
             page.evaluate("() => { void filtersUi.massSign(['42', '43']); }");
-            page.waitForURL("**/nexu-sign/start?ids=42,43");
+            page.waitForURL("**/nexu-sign/start?**");
+            String query = java.net.URLDecoder.decode(java.net.URI.create(page.url()).getRawQuery(), StandardCharsets.UTF_8);
+            org.junit.jupiter.api.Assertions.assertTrue(query.contains("ids=42,43"));
+            org.junit.jupiter.api.Assertions.assertTrue(query.contains("returnUrl=" + returnUrl));
             return;
         }
         Request request = page.waitForRequest("**/user/signbooks/mass-sign?*", () ->

@@ -35,6 +35,7 @@
 </div>
 <div class="modal-body">
     <div id="es-id-stepper2" class="es-wizard-steps-preview es-wizard-steps-preview--horizontal">
+        <div id="es-id-alert-wizard-no-configured-step" th:if="${signBook.liveWorkflow.liveWorkflowSteps.size() == 0}" class="alert alert-light mb-0" th:text="#{wizard.step.none}"></div>
         <th:block th:if="${signBook.liveWorkflow.liveWorkflowSteps.size() > 0}" th:each="liveWorkflowStep, iterator : ${signBook.liveWorkflow.liveWorkflowSteps}">
             <div th:id="'es-id-wiz-preview-step-' + ${iterator.index + 1}" class="es-step-vertical configured" th:name="'step_' + ${iterator.index}">
                 <div class="es-wizard-step-actions">

@@ -106,3 +106,15 @@ test('NexU waits for the signature panel to finish closing before opening', asyn
     assert.equal(await result, true);
     assert.equal(f.shown, 1);
 });
+
+test('each NexU launch clears the previous local window position before showing the modal', async () => {
+    const f = fixture();
+    const dialog = f.element('.modal-dialog');
+    for (let launch = 0; launch < 2; launch++) {
+        dialog.classList.add('es-dss-client-dialog-local');
+        globalThis.bootstrap.Modal.getOrCreateInstance = () => ({show() {
+            assert.equal(dialog.classList.contains('es-dss-client-dialog-local'), false);
+        }});
+        assert.equal(await f.ui.showNexuPreparation(false), true);
+    }
+});

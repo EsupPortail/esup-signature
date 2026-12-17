@@ -211,6 +211,7 @@ export class SignUi {
     }
 
     resetNexuProcessModal() {
+        this.nexuProcessModal?.querySelector('.modal-dialog')?.classList.remove('es-dss-client-dialog-local');
         this.setNexuPreparing(false);
         this.nexuProcessContent?.replaceChildren();
         this.nexuProcessError?.classList.add('d-none');

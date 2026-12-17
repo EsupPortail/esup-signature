@@ -10,6 +10,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Properties;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -31,8 +32,12 @@ class MessageBundleTest {
         Properties defaultMessages = loadMessages("i18n/messages.properties");
         Properties translatedMessages = loadMessages("i18n/" + resourceName);
 
+        Set<String> missingKeys = new TreeSet<>(defaultMessages.stringPropertyNames());
+        missingKeys.removeAll(translatedMessages.stringPropertyNames());
+        Set<String> unexpectedKeys = new TreeSet<>(translatedMessages.stringPropertyNames());
+        unexpectedKeys.removeAll(defaultMessages.stringPropertyNames());
         assertThat(translatedMessages.stringPropertyNames())
-                .as("Message keys in %s", resourceName)
+                .withFailMessage("%s%nMissing keys: %s%nUnexpected keys: %s", resourceName, missingKeys, unexpectedKeys)
                 .containsExactlyInAnyOrderElementsOf(defaultMessages.stringPropertyNames());
 
         for (String key : defaultMessages.stringPropertyNames()) {

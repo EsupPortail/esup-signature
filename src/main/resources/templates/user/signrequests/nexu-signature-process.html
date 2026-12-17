@@ -6,11 +6,11 @@
     <meta name="_csrf_header" th:content="${_csrf.headerName}">
     <meta name="_csrf_parameter" th:content="${_csrf.parameterName}">
 </head>
-<body>
+<body th:attr="data-esup-user-id=${user.id}">
 <main layout:fragment="page-main" role="main">
     <nav id="es-id-breadcrumb" th:aria-label="#{common.navigation.breadcrumb}" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase ps-2">
         <ol id="es-id-breadcrumb-ol" class="breadcrumb mb-0 flex-nowrap overflow-hidden">
-            <li aria-current="page" class="breadcrumb-item es-breadcrumb-title active gap-2"><i class="fi fi-rr-file-signature"></i>Signature eIDAS</li>
+            <li aria-current="page" class="breadcrumb-item es-breadcrumb-title active gap-2"><i class="fi fi-rr-file-signature"></i>Signature eIDAS<span id="es-dss-client-countdown-slot" class="d-flex align-items-center ms-auto"></span></li>
         </ol>
     </nav>
     <th:block layout:replace="~{fragments/layout/content :: workspace(contentClasses='es-layout-mobile-breadcrumb', panelClasses='d-flex', sidebar=false)}">

@@ -1,5 +1,6 @@
 package org.esupportail.esupsignature.web.template;
 
+import org.esupportail.esupsignature.service.I18nMessageService;
 import com.microsoft.playwright.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.esupportail.esupsignature.dto.page.user.signbook.MassSignPreviewDto;
@@ -180,7 +181,7 @@ class MassSignPreviewBrowserIT {
         page.navigate("http://signature.test/");
         page.waitForFunction("window.ui !== undefined");
         page.evaluate("() => ui.openMassSign(['1', '3'])");
-        assertThat(page.locator("#es-id-mass-sign-preview-content [role='status']")).containsText("La signature en masse a rencontré une erreur.");
+        assertThat(page.locator("#es-id-mass-sign-preview-loading")).containsText("La signature en masse a rencontré une erreur.");
         assertThat(page.locator("#es-id-check-validate-sign-button-end")).isDisabled();
         assertEquals(null, page.evaluate("window.launched"));
         page.locator("#es-id-mass-sign-cancel").click();
@@ -193,9 +194,17 @@ class MassSignPreviewBrowserIT {
         page.evaluate("() => {window.modalHides=0;document.getElementById('es-id-signature-panel-host').addEventListener('hide.bs.modal',()=>window.modalHides++);}");
         holdPreview = true;
         allExcluded = true;
-        page.locator("#es-id-test-other-mode").check();
+        page.evaluate("() => {"
+                + "const userMode=document.getElementById('es-id-test-mode');"
+                + "const otherMode=document.getElementById('es-id-test-other-mode');"
+                + "otherMode.checked=true;otherMode.dispatchEvent(new Event('change',{bubbles:true}));"
+                + "userMode.checked=true;userMode.dispatchEvent(new Event('change',{bubbles:true}));"
+                + "otherMode.checked=true;otherMode.dispatchEvent(new Event('change',{bubbles:true}));"
+                + "}");
         assertThat(page.locator("#es-id-check-validate-sign-button-end")).isDisabled();
-        assertThat(page.locator("#es-id-mass-sign-preview-content [role=status]")).isVisible();
+        assertThat(page.locator("#es-id-mass-sign-preview-loading")).isVisible();
+        assertThat(page.locator("#es-id-mass-sign-preview-content")).hasAttribute("aria-busy", "true");
+        assertThat(page.locator("#es-id-mass-sign-preview-content")).containsText("Prête à être signée");
         page.waitForCondition(() -> pendingPreview != null);
         assertEquals(List.of("userCert", "nexuCert"), previewModes);
         pendingPreview.fulfill(new Route.FulfillOptions().setContentType("text/html; charset=UTF-8").setBody(preview()));
@@ -224,7 +233,7 @@ class MassSignPreviewBrowserIT {
         }
         assertThat(page.locator("#es-id-check-validate-sign-button-end")).isDisabled();
         assertThat(page.locator("#es-id-mass-sign-preview-pending")).containsText("Document 1.pdf");
-        assertThat(page.locator("#es-id-mass-sign-preview-request-1 .text-secondary.fs-5")).hasText("?");
+        assertThat(page.locator("#es-id-mass-sign-preview-request-1 .fi-rr-interrogation")).isVisible();
         assertThat(page.locator("#es-id-mass-sign-preview-request-2 .text-danger")).hasCount(0);
         assertThat(page.locator("#es-id-mass-sign-preview-kept-title")).hasText("À signer (?)");
         int expectedRequests = 1;
@@ -235,6 +244,34 @@ class MassSignPreviewBrowserIT {
         page.locator("#es-id-test-other-mode").check();
         assertThat(page.locator("#es-id-mass-sign-preview-kept-title")).hasText("À signer (1)");
         assertThat(page.locator("#es-id-check-validate-sign-button-end")).isEnabled();
+    }
+
+    @Test
+    void requestDetailsKeepTheSameHeightAcrossReadyFailedAndUnknownStatuses() {
+        openPreview();
+        double readyHeight = page.locator("#es-id-mass-sign-preview-detail-3").boundingBox().height;
+        double failedHeight = page.locator("#es-id-mass-sign-preview-detail-2").boundingBox().height;
+        double excludedHeight = page.locator("#es-id-mass-sign-preview-detail-1").boundingBox().height;
+        com.microsoft.playwright.options.BoundingBox readyRequest =
+                page.locator("#es-id-mass-sign-preview-request-3").boundingBox();
+        com.microsoft.playwright.options.BoundingBox readyIcon =
+                page.locator("#es-id-mass-sign-preview-request-3 .fi-rr-check-circle").boundingBox();
+        org.assertj.core.api.Assertions.assertThat(Math.abs(readyHeight - failedHeight)).isLessThan(1.0);
+        org.assertj.core.api.Assertions.assertThat(Math.abs(readyHeight - excludedHeight)).isLessThan(1.0);
+
+        page.evaluate("() => {document.getElementById('es-id-test-mode').checked=false;ui.checkAfterChangeSignType();}");
+        assertThat(page.locator("#es-id-mass-sign-preview-request-3 .fi-rr-interrogation")).isVisible();
+        double unknownHeight = page.locator("#es-id-mass-sign-preview-detail-3").boundingBox().height;
+        com.microsoft.playwright.options.BoundingBox unknownRequest =
+                page.locator("#es-id-mass-sign-preview-request-3").boundingBox();
+        com.microsoft.playwright.options.BoundingBox unknownIcon =
+                page.locator("#es-id-mass-sign-preview-request-3 .fi-rr-interrogation").boundingBox();
+        org.assertj.core.api.Assertions.assertThat(Math.abs(readyHeight - unknownHeight)).isLessThan(1.0);
+        org.assertj.core.api.Assertions.assertThat(Math.abs(readyIcon.x - unknownIcon.x)).isLessThan(1.0);
+        org.assertj.core.api.Assertions.assertThat(Math.abs(
+                (readyIcon.y - readyRequest.y) - (unknownIcon.y - unknownRequest.y))).isLessThan(1.0);
+        org.assertj.core.api.Assertions.assertThat(Math.abs(readyIcon.width - unknownIcon.width)).isLessThan(1.0);
+        org.assertj.core.api.Assertions.assertThat(Math.abs(readyIcon.height - unknownIcon.height)).isLessThan(1.0);
     }
 
     @Test
@@ -313,7 +350,7 @@ class MassSignPreviewBrowserIT {
                 + "<input class='sign-requests-ids' type='checkbox' value='1' checked data-es-viewed='true'>"
                 + "<input class='sign-requests-ids' type='checkbox' value='3' checked data-es-viewed='true'>"
                 + "<script src='/vendor/bootstrap/dist/js/bootstrap.bundle.min.js'></script><script>"
-                + new I18nController(messages(), new ObjectMapper()).messages(java.util.Locale.FRENCH).getBody()
+                + new I18nController(new I18nMessageService(messages()), new ObjectMapper()).messages(java.util.Locale.FRENCH).getBody()
                 + "</script><script src='/js/modules/ui/ModalUi.js'></script><script type='module'>import {ListSignBooksUi} from '/js/modules/ui/signbooks/ListSignBooksUi.js';"
                 + "window.ui=Object.create(ListSignBooksUi.prototype);ui.certTypeInputs=Array.from(document.querySelectorAll('[name=certType]'));ui.certTypeInputs.forEach(input=>input.addEventListener('change',()=>ui.checkAfterChangeSignType()));document.getElementById('es-id-check-validate-sign-button-end').addEventListener('click',()=>ui.launchMassSign());"
                 + "ui.massSign=async ids=>{window.launched=ids;};</script></body></html>";

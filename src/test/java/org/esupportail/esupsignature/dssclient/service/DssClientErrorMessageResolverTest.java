@@ -14,6 +14,24 @@ import static org.assertj.core.api.Assertions.assertThat;
 class DssClientErrorMessageResolverTest {
 
     @Test
+    void busyMessagesDescribeTemporaryUnavailabilityInEveryLanguage() {
+        ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
+        messageSource.setBasename("i18n/messages");
+        messageSource.setDefaultEncoding("UTF-8");
+        messageSource.setFallbackToSystemLocale(false);
+        for (Locale locale : java.util.List.of(Locale.FRENCH, Locale.ENGLISH, Locale.forLanguageTag("es"))) {
+            String expected = "Le poste est temporairement indisponible. Réessayez ultérieurement.";
+            if (Locale.ENGLISH.equals(locale)) {
+                expected = "The workstation is temporarily unavailable. Please try again later.";
+            } else if ("es".equals(locale.getLanguage())) {
+                expected = "El equipo no está disponible temporalmente. Vuelva a intentarlo más tarde.";
+            }
+            assertThat(messageSource.getMessage("dssclient.error.client.busy", null, locale)).isEqualTo(expected);
+            assertThat(messageSource.getMessage("dssclient.manage.client.busy", null, locale)).isEqualTo(expected);
+        }
+    }
+
+    @Test
     void serverAlertsProvideTranslatedTitleAndOriginalDetail() {
         ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
         messageSource.setBasename("i18n/messages");
@@ -40,6 +58,27 @@ class DssClientErrorMessageResolverTest {
         } finally {
             LocaleContextHolder.setLocale(previousLocale);
         }
+    }
+
+    @Test
+    void localSigningErrorsAndSessionExpirationHaveTranslatedMessages() {
+        ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
+        messageSource.setBasename("i18n/messages");
+        messageSource.setDefaultEncoding("UTF-8");
+        DssClientErrorMessageResolver resolver = new DssClientErrorMessageResolver(messageSource);
+        com.fasterxml.jackson.databind.ObjectMapper objectMapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        for (String code : java.util.List.of("protocol.invalid", "protocol.unsupported", "session.invalid", "documents.mismatch",
+                "mode.unknown", "mode.unavailable", "client.busy", "command.replay_conflict")) {
+            DssClientSignatureException exception = resolver.toException(objectMapper.createObjectNode()
+                    .put("type", "error").put("errorCode", code), "certificate_response");
+            assertThat(exception.getErrorCode()).isEqualTo(code);
+            assertThat(exception.getMessage()).isNotBlank().doesNotContain("dssclient.error.");
+        }
+        assertThat(resolver.toException(objectMapper.createObjectNode().put("type", "session_expired"), "certificate_response")
+                .getErrorCode()).isEqualTo("timeout");
+        assertThat(((DssClientSignatureException) resolver.resolveServerError(
+                new org.esupportail.esupsignature.exception.EsupSignatureRuntimeException("protocol.invalid")))
+                .getErrorCode()).isEqualTo("protocol.invalid");
     }
 
     private void assertAlert(DssClientErrorMessageResolver resolver, String detail, String code, String title) {

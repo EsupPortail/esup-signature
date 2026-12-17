@@ -201,6 +201,84 @@ public class NexuProcessController implements Serializable {
 		return status;
 	}
 
+    @GetMapping("/dss-client-modes")
+    public String dssClientModes(@ModelAttribute("userEppn") String userEppn,
+                                 @RequestParam("deviceId") String deviceId, Model model) {
+        checkDssClientOwner(userEppn, deviceId);
+        populateLocalModes(deviceId, model);
+        return "fragments/signatures/dss-client-modes :: modes";
+    }
+
+    private void checkDssClientOwner(String userEppn, String deviceId) {
+        if (dssClientDeviceService.findActiveDevice(userEppn, deviceId).isEmpty()) {
+            throw new AccessDeniedException(userEppn);
+        }
+    }
+
+    private void populateLocalModes(String deviceId, Model model) {
+        model.addAttribute("deviceId", deviceId);
+        model.addAttribute("addCorrelationId", java.util.UUID.randomUUID().toString());
+        model.addAttribute("manageCorrelationId", java.util.UUID.randomUUID().toString());
+        String protocolState = dssClientConnectionRegistry.getProtocolState(deviceId);
+        model.addAttribute("protocolState", protocolState);
+        if ("COMPATIBLE".equals(protocolState)) {
+            try {
+                model.addAttribute("inventory", dssClientSignatureService.localModes(deviceId));
+            } catch (RuntimeException exception) {
+                model.addAttribute("modesError", "dssclient.modes.error");
+            }
+        }
+    }
+
+    @PostMapping("/dss-client-pkcs12-add")
+    public String addDssClientPkcs12(@ModelAttribute("userEppn") String userEppn,
+                                     @RequestParam("deviceId") String deviceId,
+                                     @RequestParam("addCorrelationId") String addCorrelationId, Model model) {
+        checkDssClientOwner(userEppn, deviceId);
+        try {
+            dssClientSignatureService.addPkcs12(deviceId, addCorrelationId);
+        } catch (RuntimeException exception) {
+            model.addAttribute("modesError", "dssclient.modes.add.error");
+        }
+        populateLocalModes(deviceId, model);
+        return "fragments/signatures/dss-client-modes :: modes";
+    }
+
+    @PostMapping("/dss-client-keystores-manage")
+    public String manageDssClientKeystores(@ModelAttribute("userEppn") String userEppn,
+                                          @RequestParam("deviceId") String deviceId,
+                                          @RequestParam("manageCorrelationId") String manageCorrelationId, Model model) {
+        checkDssClientOwner(userEppn, deviceId);
+        try {
+            dssClientSignatureService.manageKeystores(deviceId, manageCorrelationId);
+            model.addAttribute("manageMessage", "dssclient.manage.opened");
+        } catch (DssClientSignatureException exception) {
+            String key = "dssclient.error.generic";
+            switch (exception.getErrorCode()) {
+                case "client.busy", "mode.unavailable", "protocol.unsupported", "client.not_authenticated" -> key = "dssclient.manage." + exception.getErrorCode();
+                case "timeout" -> key = "dssclient.error.timeout";
+                default -> { }
+            }
+            model.addAttribute("manageError", key);
+        } catch (RuntimeException exception) {
+            model.addAttribute("manageError", "dssclient.error.generic");
+        }
+        model.addAttribute("deviceId", deviceId);
+        model.addAttribute("manageCorrelationId", java.util.UUID.randomUUID().toString());
+        model.addAttribute("protocolState", dssClientConnectionRegistry.getProtocolState(deviceId));
+        return "fragments/signatures/dss-client-modes :: manage";
+    }
+
+    @PostMapping("/dss-client-pkcs12-cancel")
+    @ResponseBody
+    public ResponseEntity<Void> cancelDssClientPkcs12(@ModelAttribute("userEppn") String userEppn,
+                                                      @RequestParam("deviceId") String deviceId,
+                                                      @RequestParam("addCorrelationId") String addCorrelationId) {
+        checkDssClientOwner(userEppn, deviceId);
+        dssClientSignatureService.cancelPkcs12(deviceId, addCorrelationId);
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/dss-client-cancel")
     @ResponseBody
     public ResponseEntity<Void> cancelDssClient(@ModelAttribute("userEppn") String userEppn,
@@ -220,13 +298,17 @@ public class NexuProcessController implements Serializable {
 										   @RequestParam("ids") List<Long> ids,
 										   @RequestParam("deviceId") String deviceId,
 										   @RequestParam(value = "massSignReportId", required = false) Long massSignReportId,
-                                           @RequestParam("preparationId") String preparationId) {
+                                           @RequestParam("preparationId") String preparationId,
+                                           @RequestParam("inventoryId") String inventoryId,
+                                           @RequestParam("modeId") String modeId) {
 		try {
-			dssClientSignatureService.sign(userEppn, authUserEppn, ids, deviceId, massSignReportId, preparationId);
+			dssClientSignatureService.sign(userEppn, authUserEppn, ids, deviceId, massSignReportId, preparationId, inventoryId, modeId);
 			return ResponseEntity.ok(Map.of("status", "signed"));
 		} catch (DssClientSignatureException e) {
 			Map<String, Object> body = new HashMap<>();
 			body.put("errorCode", e.getErrorCode());
+            body.put("signatureStatus", e.getSignatureStatus());
+            body.put("finalizedIndexes", e.getFinalizedIndexes());
 			body.put("userMessage", e.getMessage());
 			body.put("errorMessage", e.getMessage());
 			if (e.getTechnicalDetail() != null && !e.getTechnicalDetail().isBlank()) {

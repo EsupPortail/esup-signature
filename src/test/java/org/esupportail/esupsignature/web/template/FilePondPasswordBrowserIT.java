@@ -92,6 +92,34 @@ class FilePondPasswordBrowserIT {
     }
 
     @Test
+    void validationBlocksFileControlsUntilDocumentOrderIsSaved() {
+        page.evaluate("""
+                async () => {
+                    adapter.filesInput.maxSizeBytes = 0;
+                    adapter.pond.element.multiple = true;
+                    await adapter.pond.addFiles([
+                        new File(['a'], 'a.pdf', {type: 'application/pdf'}),
+                        new File(['b'], 'b.pdf', {type: 'application/pdf'})
+                    ]);
+                    adapter.cleanupAbortedUploads = async () => {};
+                    adapter.pond.processFiles = () => new Promise(resolve => window.finishUpload = resolve);
+                    adapter.synchronizeDocumentOrder = () => new Promise(resolve => window.finishOrder = resolve);
+                    window.batchUpload = adapter.upload();
+                }
+                """);
+        page.waitForFunction("() => typeof window.finishUpload === 'function'");
+        assertEquals(true, page.locator("file-pond").evaluate("element => element.inert"));
+        org.junit.jupiter.api.Assertions.assertThrows(com.microsoft.playwright.TimeoutError.class,
+                () -> page.locator("file-pond button[data-browse]").click(new Locator.ClickOptions().setTimeout(500)));
+        page.evaluate("() => window.finishUpload([])");
+        page.waitForFunction("() => typeof window.finishOrder === 'function'");
+        assertEquals(true, page.locator("file-pond").evaluate("element => element.inert"));
+        page.evaluate("async () => { window.finishOrder(); await window.batchUpload; }");
+        assertEquals(false, page.locator("file-pond").evaluate("element => element.inert"));
+        page.locator("file-pond button[data-browse]").click(new Locator.ClickOptions().setTrial(true));
+    }
+
+    @Test
     void singleNativeLabelPreservesTheCaptionAndBrowsingByMouseAndKeyboard() throws Exception {
         Locator browserInput = page.locator("file-pond input[type=file]");
         String browserId = browserInput.getAttribute("id");

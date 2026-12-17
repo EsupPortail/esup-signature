@@ -1,5 +1,6 @@
 package org.esupportail.esupsignature.playwright;
 
+import org.esupportail.esupsignature.service.I18nMessageService;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -675,7 +676,7 @@ class SlimSelectMigrationIT {
                         messages.getMessage(result.group(1), null, Locale.FRENCH))));
                 route.fulfill(new FulfillOptions().setContentType("text/html").setBody(html));
             } else if (path.equals("/messages.js")) {
-                I18nController controller = new I18nController(messages, new ObjectMapper());
+                I18nController controller = new I18nController(new I18nMessageService(messages), new ObjectMapper());
                 route.fulfill(new FulfillOptions().setContentType("application/javascript")
                         .setBody(controller.messages(Locale.FRENCH).getBody()));
             } else if (path.equals("/user/users/search-user")) {

@@ -41,7 +41,7 @@ class NexuReturnTemplateTest {
                     expectedLabel = messages.getMessage("nexuModal.returnDashboard", null, Locale.FRENCH);
                     expectedHref = "/user/signbooks";
                 }
-                assertThat(document.selectFirst("#es-nexu-process-actions").hasClass("justify-content-start")).isTrue();
+                assertThat(document.selectFirst("#es-nexu-process-actions").hasClass("justify-content-start")).isFalse();
                 assertThat(document.select(".es-nexu-process__actions .btn-secondary")).hasSize(1);
                 assertThat(document.selectFirst(".es-nexu-process__actions .btn-secondary").text()).isEqualTo(expectedLabel);
                 if (fullScreen) {

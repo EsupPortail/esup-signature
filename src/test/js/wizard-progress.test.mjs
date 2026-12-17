@@ -56,11 +56,15 @@ for (const [name, progressId, states, validationStep, editingStep] of [
             return [];
         };
         context.document.querySelectorAll = () => [];
+        const controls = [];
+        ui.fileInput = {adapter: {setControlsDisabled: disabled => controls.push(disabled)}};
         ui.disableButtons();
+        assert.deepEqual(controls, [true]);
         assert.equal(steps[validationStep - 1].attributes['aria-current'], 'step');
         assert.equal(steps.filter(step => step.classes.has('active')).length, 1);
         assert.ok(steps.slice(0, validationStep - 1).every(step => step.classes.has('complete')));
         ui.enableButtons();
+        assert.deepEqual(controls, [true, false]);
         assert.equal(steps[editingStep - 1].attributes['aria-current'], 'step');
         assert.equal(steps[validationStep - 1].classes.has('disabled'), true);
     });

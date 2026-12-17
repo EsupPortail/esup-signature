@@ -24,6 +24,8 @@ import java.util.Optional;
 
 public interface SignBookRepository extends CrudRepository<SignBook, Long> {
 
+    void flush();
+
     @Query("select distinct sb from SignBook sb left join fetch sb.tags t left join fetch t.parentTag where sb.id in :ids")
     List<SignBook> findWithTagsByIdIn(@Param("ids") List<Long> ids);
 

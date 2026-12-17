@@ -80,7 +80,98 @@ public class DssClientSignatureService {
         this.messageSource = messageSource;
     }
 
-    public void sign(String userEppn, String authUserEppn, List<Long> ids, String deviceId, Long massSignReportId, String preparationId) {
+    private void requireCompatible(String deviceId) {
+        if (!"COMPATIBLE".equals(connectionRegistry.getProtocolState(deviceId))) {
+            throw protocolError("protocol.unsupported");
+        }
+    }
+
+    private DssClientSignatureException protocolError(String code) {
+        return new DssClientSignatureException(code, messageSource.getMessage("dssclient.error." + code,
+                null, messageSource.getMessage("dssclient.error.generic", null, Locale.getDefault()), Locale.getDefault()), null);
+    }
+
+    public JsonNode localModes(String deviceId) {
+        requireCompatible(deviceId);
+        JsonNode response = localCommand(deviceId, UUID.randomUUID().toString(), "local_modes_request", "local_modes_response", Duration.ofSeconds(10));
+        if (!response.path("inventoryId").isTextual() || response.path("inventoryId").asText().isBlank()
+                || !response.path("canAddPkcs12").isBoolean() || !response.path("modes").isArray()
+                || response.path("modes").size() > 100) {
+            throw protocolError("protocol.invalid");
+        }
+        Set<String> modeIds = new HashSet<>();
+        for (JsonNode mode : response.path("modes")) {
+            if (!mode.path("modeId").isTextual() || mode.path("modeId").asText().isBlank()
+                    || !modeIds.add(mode.path("modeId").asText()) || !mode.path("displayName").isTextual()
+                    || !mode.path("kind").isTextual()
+                    || !Set.of("AVAILABLE", "REQUIRES_INTERACTION", "UNAVAILABLE").contains(mode.path("availability").asText())) {
+                throw protocolError("protocol.invalid");
+            }
+        }
+        return response;
+    }
+
+    public void addPkcs12(String deviceId, String correlationId) {
+        requireCompatible(deviceId);
+        if (!correlationId.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")) {
+            throw protocolError("protocol.invalid");
+        }
+        if (!signingDevices.add(deviceId)) {
+            throw protocolError("client.busy");
+        }
+        try {
+            JsonNode response = localCommand(deviceId, correlationId, "local_pkcs12_add_request", "local_pkcs12_add_response", CLIENT_TIMEOUT);
+            if (!response.path("modeId").isTextual() || response.path("modeId").asText().isBlank()) {
+                throw protocolError("protocol.invalid");
+            }
+        } finally {
+            signingDevices.remove(deviceId);
+        }
+    }
+
+    public void manageKeystores(String deviceId, String correlationId) {
+        requireCompatible(deviceId);
+        if (correlationId == null || !correlationId.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")) {
+            throw protocolError("protocol.invalid");
+        }
+        if (!signingDevices.add(deviceId)) {
+            throw protocolError("client.busy");
+        }
+        try {
+            localCommand(deviceId, correlationId, "local_keystores_manage_request", "local_keystores_manage_response", Duration.ofSeconds(10));
+        } catch (RuntimeException exception) {
+            Exception resolved = errorMessageResolver.resolveServerError(exception);
+            if (resolved instanceof DssClientSignatureException signatureException) {
+                throw signatureException;
+            }
+            throw exception;
+        } finally {
+            signingDevices.remove(deviceId);
+        }
+    }
+
+    public void cancelPkcs12(String deviceId, String targetCorrelationId) {
+        requireCompatible(deviceId);
+        if (!targetCorrelationId.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")) {
+            throw protocolError("protocol.invalid");
+        }
+        connectionRegistry.send(deviceId, Map.of("type", "local_pkcs12_add_cancel", "correlationId",
+                UUID.randomUUID().toString(), "targetCorrelationId", targetCorrelationId));
+    }
+
+    private JsonNode localCommand(String deviceId, String correlationId, String type, String responseType, Duration timeout) {
+        JsonNode response = connectionRegistry.sendAndAwait(deviceId, null, correlationId,
+                Map.of("type", type, "correlationId", correlationId), timeout);
+        assertMessageType(response, responseType);
+        return response;
+    }
+
+    public void sign(String userEppn, String authUserEppn, List<Long> ids, String deviceId, Long massSignReportId, String preparationId, String inventoryId, String modeId) {
+        requireCompatible(deviceId);
+        if (inventoryId == null || inventoryId.isBlank() || modeId == null || modeId.isBlank()
+                || inventoryId.length() > 1024 || modeId.length() > 1024) {
+            throw protocolError("protocol.invalid");
+        }
         if (ids == null || ids.isEmpty()) {
             throw new EsupSignatureRuntimeException("Aucun document à signer");
         }
@@ -104,7 +195,7 @@ public class DssClientSignatureService {
         }
         preparedDocumentsByDevice.remove(deviceId);
         try {
-            signBatch(userEppn, authUserEppn, ids, deviceId, massSignReportId, preparationId);
+            signBatch(userEppn, authUserEppn, ids, deviceId, massSignReportId, preparationId, inventoryId, modeId);
         } finally {
             synchronized (signingAttemptsByDevice) {
                 SigningAttempt signingAttempt = signingAttemptsByDevice.remove(deviceId);
@@ -116,10 +207,12 @@ public class DssClientSignatureService {
         }
     }
 
-    private void signBatch(String userEppn, String authUserEppn, List<Long> ids, String deviceId, Long massSignReportId, String preparationId) {
+    private void signBatch(String userEppn, String authUserEppn, List<Long> ids, String deviceId, Long massSignReportId, String preparationId, String inventoryId, String modeId) {
 		String sessionId = UUID.randomUUID().toString();
         String certificateCorrelationId = UUID.randomUUID().toString();
         List<Long> pendingIds = new ArrayList<>(ids);
+        List<Integer> finalizedIndexes = new ArrayList<>();
+        boolean cryptographicResponseReceived = false;
         try {
             synchronized (signingAttemptsByDevice) {
                 SigningAttempt signingAttempt = new SigningAttempt(userEppn, preparationId, sessionId);
@@ -151,6 +244,7 @@ public class DssClientSignatureService {
 			Map<String, Object> certificateMessage = clientMessage("certificate_request", sessionId,
 					certificateCorrelationId, documentNames);
             certificateMessage.put("documents", documents);
+            certificateMessage.put("selectedMode", Map.of("inventoryId", inventoryId, "modeId", modeId));
             assertNotCancelled(deviceId, false);
             JsonNode certificateResponse = connectionRegistry.sendAndAwait(deviceId, sessionId,
 					certificateCorrelationId, certificateMessage, CLIENT_TIMEOUT);
@@ -161,6 +255,7 @@ public class DssClientSignatureService {
             List<byte[]> certificateChain = readBytesList(certificateResponse, "certificateChain");
             eu.europa.esig.dss.enumerations.EncryptionAlgorithm encryptionAlgorithm =
                     eu.europa.esig.dss.enumerations.EncryptionAlgorithm.forName(certificateResponse.path("encryptionAlgorithm").asText());
+            long preparationDeadline = System.nanoTime() + CLIENT_TIMEOUT.toNanos();
             connectionRegistry.setWorkflowPhase(deviceId, "preparing");
 			long batchBytes = 0;
             for (PreparedSignature draft : preparedSignatures) {
@@ -207,10 +302,14 @@ public class DssClientSignatureService {
             signMessage.put("documents", documents);
             signMessage.put("digestAlgo", digestAlgorithm);
             assertNotCancelled(deviceId, false);
+            if (System.nanoTime() >= preparationDeadline) {
+                throw protocolError("timeout");
+            }
             connectionRegistry.startSignatureProgress(deviceId, signCorrelationId, encodedDataToSign.size());
 			JsonNode signResponseNode = connectionRegistry.sendAndAwait(deviceId, sessionId,
 					signCorrelationId, signMessage, CLIENT_TIMEOUT);
             assertMessageType(signResponseNode, "sign_response", documentNames);
+            cryptographicResponseReceived = true;
 			assertSession(signResponseNode, sessionId);
             assertNotCancelled(deviceId, true);
             connectionRegistry.startFinalization(deviceId, preparedSignatures.size());
@@ -228,18 +327,40 @@ public class DssClientSignatureService {
                 SignDocumentResponse ignored = nexuService.getSignDocumentResponse(preparedSignature.getId(), signResponse, abstractSignatureForm, userEppn);
                 connectionRegistry.advanceFinalization(deviceId, 1);
                 updateSignatureState(userEppn, authUserEppn, preparedSignature.getId(), massSignReportId);
+                finalizedIndexes.add(index);
                 pendingIds.remove(preparedSignature.getId());
                 logger.info("DSS client signature confirmed for user {} signRequest {} device {}", userEppn, preparedSignature.getId(), deviceId);
             }
+            connectionRegistry.retainResult(deviceId, sessionId, "SUCCEEDED", finalizedIndexes);
         } catch (Exception e) {
             preparedDocumentsByDevice.remove(deviceId);
-			cancelSessionQuietly(deviceId, sessionId);
-            Exception resolvedError = errorMessageResolver.resolveServerError(e);
-            handleSignatureError(pendingIds, massSignReportId, authUserEppn, resolvedError);
-            if (resolvedError instanceof EsupSignatureRuntimeException runtimeException) {
-                throw runtimeException;
+            if (!cryptographicResponseReceived) {
+                cancelSessionQuietly(deviceId, sessionId);
             }
-            throw new EsupSignatureRuntimeException("Erreur de signature Esup-DSS-Client", resolvedError);
+            Exception resolvedError = errorMessageResolver.resolveServerError(e);
+            String status = "FAILED";
+            if (!finalizedIndexes.isEmpty()) {
+                status = "PARTIALLY_SUCCEEDED";
+            } else if (resolvedError instanceof DssClientSignatureException signatureException
+                    && "user.cancel".equals(signatureException.getErrorCode())) {
+                status = "CANCELLED";
+            }
+            if (cryptographicResponseReceived) {
+                connectionRegistry.retainResult(deviceId, sessionId, status, finalizedIndexes);
+            }
+            handleSignatureError(pendingIds, massSignReportId, authUserEppn, resolvedError);
+            DssClientSignatureException resultException;
+            if (resolvedError instanceof DssClientSignatureException signatureException) {
+                resultException = signatureException;
+            } else if (!cryptographicResponseReceived && resolvedError instanceof EsupSignatureRuntimeException runtimeException) {
+                throw runtimeException;
+            } else {
+                resultException = new DssClientSignatureException("server.finalization", messageSource.getMessage(
+                        "dssclient.result.failed", null, Locale.getDefault()), null);
+                resultException.initCause(resolvedError);
+            }
+            resultException.setSignatureResult(status, finalizedIndexes);
+            throw resultException;
         }
     }
 
@@ -269,6 +390,9 @@ public class DssClientSignatureService {
     private void assertNotCancelled(String deviceId, boolean finalizing) {
         synchronized (signingAttemptsByDevice) {
             SigningAttempt signingAttempt = signingAttemptsByDevice.get(deviceId);
+            if (signingAttempt != null && !signingAttempt.cancelled && connectionRegistry.isSessionCancelled(signingAttempt.sessionId)) {
+                throw protocolError("timeout");
+            }
             if (signingAttempt != null && signingAttempt.cancelled) {
                 throw new DssClientSignatureException("user.cancel", messageSource.getMessage(
                         "dssclient.error.user.cancel", null, Locale.getDefault()), null);
