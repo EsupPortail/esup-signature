@@ -179,19 +179,17 @@ class DssClientDocumentsBrowserIT {
                     page.addStyleTag(new Page.AddStyleTagOptions().setContent(new String(input.readAllBytes(), StandardCharsets.UTF_8)));
                 }
             }
-            assertThat(page.locator("#es-dss-client-documents-title").innerText()).isEqualTo(
-                    RgaaLotOneTestSupport.translatedMessage("dssclient.workflow.instruction." + phase));
-            if ("certificate_selection".equals(phase)) {
-                assertThat(page.locator("#es-dss-client-documents-title").innerText())
-                        .isEqualTo("Contrôlez les empreintes des documents et saisissez votre code PIN dans la fenêtre Esup-DSS-Client.");
-                assertThat(page.locator("#es-dss-client-workflow").innerText())
-                        .doesNotContain("sélectionner votre certificat", "Choisissez l’un des moyens de signature")
-                        .contains("Contrôlez les empreintes des documents et saisissez votre code PIN");
+            String instructionKey = "dssclient.presentation.continue";
+            if ("preparing".equals(phase) || "finalizing".equals(phase)) {
+                instructionKey = "dssclient.workflow.instruction." + phase;
             }
+            assertThat(page.locator("#es-dss-client-documents-title").innerText()).isEqualTo(
+                    RgaaLotOneTestSupport.translatedMessage(instructionKey));
             assertThat(page.locator("#es-dss-client-status #es-dss-client-documents-title").count()).isEqualTo(1);
-            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-signature-progress")).isVisible();
-            assertThat(page.locator("#es-dss-client-signature-progress").innerText()).isEqualTo("Signatures effectuées : " + completed + " / 1");
-            assertThat(page.locator("#es-dss-client-countdown").innerText()).contains("247 s");
+            assertThat(page.locator("#es-dss-client-workflow i").count()).isZero();
+            assertThat(page.locator("#es-dss-client-documents-title").evaluate("element => element.tagName")).isEqualTo("P");
+            assertThat(page.locator("#es-dss-client-signature-progress").count()).isZero();
+            assertThat(page.locator("#es-dss-client-countdown").innerText()).contains("04:07");
             assertThat(page.locator("#es-dss-client-countdown").getAttribute("data-deadline-epoch-ms")).isEqualTo("123456789");
             assertThat(page.locator("#es-dss-client-documents-pending").count()).isZero();
             assertThat(page.locator("#es-dss-client-status").getAttribute("hx-trigger")).isEqualTo("every 1s");
@@ -207,7 +205,7 @@ class DssClientDocumentsBrowserIT {
                 assertThat(page.locator("#es-dss-client-status .es-spinner").count()).isZero();
             }
             assertThat(page.locator("#es-dss-client-steps").count()).isZero();
-            assertThat(page.locator("#es-dss-client-status .badge").count()).isZero();
+            assertThat(page.locator("#es-dss-client-status .badge").count()).isEqualTo(1);
             assertThat(page.locator("#es-dss-client-main #es-dss-client-status").count()).isZero();
             assertThat(page.locator("#es-dss-client-workflow #es-dss-client-countdown").count()).isEqualTo(1);
             assertThat(page.locator("#es-dss-client-workflow").getAttribute("hx-preserve")).isNotNull();
@@ -415,7 +413,7 @@ class DssClientDocumentsBrowserIT {
             page.evaluate("window.preservedDocumentList = document.getElementById('es-dss-client-document-list')");
             page.evaluate("async () => await testHtmx.ajax('GET', '/nexu-sign/dss-client-documents?statusOnly=true&phase=certificate_selection', {target: '#es-dss-client-status', swap: 'outerHTML'})");
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-documents-title"))
-                    .hasText("Contrôlez les empreintes des documents et saisissez votre code PIN dans la fenêtre Esup-DSS-Client.");
+                    .hasText("Poursuivez le contrôle des documents et la saisie du PIN dans Esup-DSS-Client.");
             assertThat(page.locator("#es-dss-client-status").innerText()).doesNotContain("Choisissez l’un des moyens de signature");
             assertThat(page.evaluate("() => window.preservedDocumentList === document.getElementById('es-dss-client-document-list')")).isEqualTo(true);
             page.evaluate("async () => await testHtmx.ajax('GET', '/nexu-sign/dss-client-documents?statusOnly=true&completed=0', {target: '#es-dss-client-status', swap: 'outerHTML'})");
@@ -526,7 +524,8 @@ class DssClientDocumentsBrowserIT {
             });
             page.navigate("http://localhost/");
             Locator input = page.locator("#es-dss-document-0-0");
-            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(input).hasValue(hash);
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(input).hasValue(hash.replaceAll("(.{4})(?!$)", "$1 "));
+            assertThat(input.getAttribute("title")).isEqualTo(hash);
             assertThat(page.locator("#es-dss-client-documents").innerText()).contains("2 signature(s), 3 fichier(s)");
             assertThat(page.locator("#es-dss-client-document-list .fw-semibold").first().innerText()).contains("<img");
             assertThat(page.locator("#es-dss-client-document-list label").allTextContents())
@@ -539,11 +538,11 @@ class DssClientDocumentsBrowserIT {
             input.focus();
             input.press("ControlOrMeta+A");
             input.press("ControlOrMeta+C");
-            assertThat(page.evaluate("() => navigator.clipboard.readText()")).isEqualTo(hash);
+            assertThat(page.evaluate("() => navigator.clipboard.readText()")).isEqualTo(hash.replaceAll("(.{4})(?!$)", "$1 "));
             page.evaluate("window.reviewedInput = document.getElementById('es-dss-document-0-0')");
             page.evaluate("async () => await testHtmx.ajax('GET', '/documents', {target: '#es-dss-client-documents', swap: 'outerHTML'})");
             assertThat(page.evaluate("() => reviewedInput === document.getElementById('es-dss-document-0-0')")).isEqualTo(true);
-            assertThat(page.evaluate("() => reviewedInput.selectionEnd - reviewedInput.selectionStart")).isEqualTo(64);
+            assertThat(page.evaluate("() => reviewedInput.selectionEnd - reviewedInput.selectionStart")).isEqualTo(79);
             assertThat(errors).isEmpty();
         }
     }

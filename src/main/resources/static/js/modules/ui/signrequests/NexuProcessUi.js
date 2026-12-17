@@ -73,7 +73,40 @@ export class NexuProcessUi {
         };
     }
 
+    updateStepper(state) {
+        const stepper = this.root.querySelector('#es-dss-client-stepper');
+        if (!stepper) return;
+        stepper.classList.toggle('d-none', !this.getConfig().dssClientMode);
+        let currentStep = 1;
+        if (state === 'active' || state === 'error') currentStep = 2;
+        if (state === 'success') currentStep = 3;
+        for (let index = 1; index <= 3; index++) {
+            const step = this.root.querySelector(`#es-dss-client-step-${index}`);
+            if (!step) continue;
+            const completed = state === 'success' || (state === 'active' && index < currentStep);
+            step.classList.toggle('complete', completed);
+            step.classList.toggle('active', index === currentStep && state !== 'error' && !completed);
+            step.classList.toggle('disabled', index > currentStep || state === 'error');
+            step.removeAttribute('aria-current');
+            if (index === currentStep) step.setAttribute('aria-current', 'step');
+        }
+    }
+
+    updateCountdownPresentation(clear = false) {
+        const slot = this.rootElement.closest?.('.modal')?.querySelector?.('#es-dss-client-countdown-slot')
+            ?? globalThis.document?.getElementById?.('es-dss-client-countdown-slot');
+        if (!slot) return;
+        if (clear) {
+            slot.replaceChildren();
+            return;
+        }
+        const countdown = this.root.querySelector('#es-dss-client-countdown');
+        if (countdown) slot.replaceChildren(countdown);
+    }
+
     setProcessState(state) {
+        this.updateStepper(state);
+        if (state !== 'active') this.updateCountdownPresentation(true);
         const dialog = this.rootElement.closest('.modal-dialog');
         if (dialog && this.getConfig().dssClientMode) {
             dialog.classList.toggle('es-dss-client-dialog-local', state === 'active');
@@ -174,15 +207,12 @@ export class NexuProcessUi {
         const list = this.root.querySelector('#es-id-dss-client-connected-list');
         const notConnected = this.root.querySelector('#es-id-dss-client-not-connected');
         const signButton = this.root.querySelector('#es-id-dss-client-sign-button');
-        const panelIcon = this.root.querySelector('#es-id-dss-client-panel-icon');
         list?.replaceChildren();
 
         if (connectedDevices.length === 0) {
             if (list) list.style.display = 'none';
             if (notConnected) notConnected.style.display = '';
             if (signButton) signButton.disabled = true;
-            panelIcon?.classList.remove('es-nexu-process__icon--primary');
-            panelIcon?.classList.add('es-nexu-process__icon--warning');
             this.root.querySelectorAll('#es-id-dss-client-panel-title').forEach(element => {
                 element.textContent = this.rootElement.dataset.clientUnavailableTitle;
             });
@@ -214,8 +244,6 @@ export class NexuProcessUi {
 
         if (list) list.style.display = 'none';
         if (list && connectedDevices.length > 1) list.style.display = '';
-        panelIcon?.classList.remove('es-nexu-process__icon--warning');
-        panelIcon?.classList.add('es-nexu-process__icon--primary');
         this.root.querySelector('#es-id-dss-client-panel-title').textContent = this.rootElement.dataset.localModeTitle;
         this.root.querySelector('#es-id-dss-client-panel-description').classList.add('d-none');
         this.setProcessState('choose-client');
@@ -503,6 +531,7 @@ export class NexuProcessUi {
             }
         });
         this.rootElement.addEventListener('htmx:after:swap', () => {
+            this.updateCountdownPresentation();
             this.restoreDssClientMode();
             this.updateDssClientContinue();
             if (this.getConfig().dssClientMode

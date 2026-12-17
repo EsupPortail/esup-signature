@@ -498,6 +498,7 @@
 
 @media (max-width: 767.98px) {
     #es-id-signature-mode-choices > .es-signature-mode-choice,
+    #es-dss-client-mode-options .es-signature-mode-choice,
     .es-signature-type-choices > .es-signature-mode-choice {
         flex-wrap: wrap;
         justify-content: center;
@@ -507,7 +508,7 @@
         padding-inline: .25rem;
     }
 
-    :is(#es-id-signature-mode-choices, .es-signature-type-choices) .es-signature-mode-copy {
+    :is(#es-id-signature-mode-choices, #es-dss-client-mode-options, .es-signature-type-choices) .es-signature-mode-copy {
         flex-basis: 100%;
         align-items: center;
         text-align: center;

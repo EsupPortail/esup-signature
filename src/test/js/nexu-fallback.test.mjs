@@ -111,6 +111,7 @@ for (const connected of [false, true]) {
             dataset: {dssClientMode: 'true', nexuRootUrl: 'http://localhost'}, closest: () => null,
             classList: {toggle() {}}, querySelector: selector => {
                 if (selector === '#es-dss-client-documents') return documents;
+                if (selector.startsWith('#es-dss-client-step')) return null;
                 return surface;
             },
             querySelectorAll(selector) {

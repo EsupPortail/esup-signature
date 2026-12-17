@@ -117,3 +117,96 @@ test('finalization progress stays at 100% for 500ms before completion', async ()
         }
     }
 });
+
+test('DSS stepper follows existing states and never completes an error', () => {
+    const nodes = new Map();
+    function node() {
+        const classes = new Set();
+        return {
+            classes, attributes: {},
+            classList: {toggle(name, enabled) { if (enabled) classes.add(name); else classes.delete(name); }},
+            setAttribute(name, value) { this.attributes[name] = value; },
+            removeAttribute(name) { delete this.attributes[name]; },
+            querySelector() { return this.icon; }
+        };
+    }
+    nodes.set('#es-dss-client-stepper', node());
+    for (let index = 1; index <= 3; index++) {
+        const step = node();
+        step.icon = node();
+        nodes.set(`#es-dss-client-step-${index}`, step);
+    }
+    const ui = new NexuProcessUi({querySelector: selector => nodes.get(selector)});
+    ui.getConfig = () => ({dssClientMode: true});
+    for (const [state, current] of [['choose-client', 1], ['active', 2], ['error', 2], ['success', 3]]) {
+        ui.updateStepper(state);
+        assert.equal(nodes.get(`#es-dss-client-step-${current}`).attributes['aria-current'], 'step');
+        for (let index = 1; index <= 3; index++) {
+            const completed = state === 'success' || (state === 'active' && index === 1);
+            const step = nodes.get(`#es-dss-client-step-${index}`);
+            assert.equal(step.classes.has('complete'), completed);
+            assert.equal(step.classes.has('active'), index === current && state !== 'error' && !completed);
+            assert.equal(step.classes.has('disabled'), index > current || state === 'error');
+        }
+    }
+    ui.getConfig = () => ({dssClientMode: false});
+    ui.updateStepper('active');
+    assert.ok(nodes.get('#es-dss-client-stepper').classes.has('d-none'));
+});
+
+test('countdown formats the existing server value without changing its refresh or deadline', () => {
+    assert.match(template, /format\('%02d:%02d', workflow.remainingSeconds \/ 60, workflow.remainingSeconds % 60\)/);
+    assert.match(template, /workflow.remainingSeconds < 60/);
+    assert.match(template, /data-deadline-epoch-ms=\$\{workflow.deadlineEpochMs\}/);
+    assert.match(template, /hx-trigger="every 1s"/);
+    assert.match(template, /th:title="\$\{document.sha256\}"/);
+});
+
+
+test('DSS stepper matches fast-sign progress structure and styles outside HTMX replacements', () => {
+    const shared = readFileSync(new URL('../../main/resources/templates/user/signrequests/includes/modals/nexu-process-content.html', import.meta.url), 'utf8');
+    const fastSign = readFileSync(new URL('../../main/resources/templates/user/wizard/wiz-fast-sign.html', import.meta.url), 'utf8');
+    const referenceClasses = fastSign.match(/id="es-id-wiz-fast-sign-progress" class="([^"]+)"/)[1];
+    assert.ok(shared.includes(`id="es-dss-client-progress" class="${referenceClasses}"`));
+    const start = shared.indexOf('<div id="es-dss-client-stepper"');
+    const end = shared.indexOf('<div id="es-dss-client-documents"');
+    const stepper = shared.slice(start, end);
+    assert.ok(start < end);
+    assert.match(stepper, /class="px-3 pt-3 pb-2 flex-shrink-0 d-none"/);
+    assert.equal((stepper.match(/class="es-step-horizontal-v2 d-flex/g) || []).length, 3);
+    assert.equal((stepper.match(/class="es-step-horizontal-v2-icon"/g) || []).length, 3);
+    assert.equal((stepper.match(/class="es-step-horizontal-v2-content"/g) || []).length, 3);
+    assert.doesNotMatch(stepper, /<li|<ol/);
+    assert.equal((stepper.match(/class="es-step-horizontal-v2[^"\n]*">\s*<div[^>]*class="es-step-horizontal-v2-icon"/g) || []).length, 3);
+});
+
+
+test('compact document review preserves full labelled fingerprints and HTMX islands', () => {
+    assert.match(template, /document.sha256.replaceAll/);
+    assert.doesNotMatch(template, /dssclient.presentation.fingerprint/);
+    assert.doesNotMatch(template, /id="es-dss-client-signature-progress"|dssclient.documents.signature\(/);
+    assert.match(template, /<label class="small fw-semibold text-body-secondary mb-1" th:for="\$\{'es-dss-document-' \+ signature.index \+ '-' \+ file.index\}"/);
+    assert.match(template, /th:title="\$\{document.sha256\}"/);
+    for (const id of ['es-dss-client-workflow', 'es-dss-client-document-list']) {
+        assert.ok(template.includes(`id="${id}" hx-preserve`));
+    }
+    assert.match(template, /phase != 'documents_review' && workflow.phase != 'certificate_selection'/);
+});
+
+test('countdown moves to the heading on each update without cloning its deadline', () => {
+    const slot = {children: [], replaceChildren(...children) { this.children = children; }};
+    let countdown = {dataset: {deadlineEpochMs: '123456'}, textContent: '04:32'};
+    const root = {
+        closest: () => ({querySelector: () => slot}),
+        querySelector: () => countdown
+    };
+    const ui = new NexuProcessUi(root);
+    ui.updateCountdownPresentation();
+    assert.equal(slot.children[0], countdown);
+    assert.equal(slot.children[0].dataset.deadlineEpochMs, '123456');
+    countdown = {dataset: {deadlineEpochMs: '123456'}, textContent: '04:31'};
+    ui.updateCountdownPresentation();
+    assert.deepEqual(slot.children, [countdown]);
+    ui.updateCountdownPresentation(true);
+    assert.deepEqual(slot.children, []);
+});

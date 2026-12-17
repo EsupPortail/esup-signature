@@ -23,6 +23,23 @@
                       data-legacy-nexu-enabled=${legacyNexuEnabled == null || legacyNexuEnabled}">
         <input th:each="nexuId : ${ids}" type="hidden" class="nexu-id" th:value="${nexuId}">
 
+        <div id="es-dss-client-stepper" class="px-3 pt-3 pb-2 flex-shrink-0 d-none">
+            <div id="es-dss-client-progress" class="es-steps-horizontal-v2 es-steps-horizontal-v2--progress es-wizard-progress w-100 d-flex justify-content-center" th:aria-label="#{dssclient.presentation.steps}">
+                <div id="es-dss-client-step-1" class="es-step-horizontal-v2 d-flex gap-1 align-items-center disabled">
+                    <div id="es-dss-client-step-1-icon" class="es-step-horizontal-v2-icon"><i class="fi fi-rr-usb-pendrive" aria-hidden="true"></i></div>
+                    <div id="es-dss-client-step-1-content" class="es-step-horizontal-v2-content"><span class="text-xs font-bold" th:text="#{dssclient.presentation.step.1}"></span></div>
+                </div>
+                <div id="es-dss-client-step-2" class="es-step-horizontal-v2 d-flex gap-1 align-items-center disabled">
+                    <div id="es-dss-client-step-2-icon" class="es-step-horizontal-v2-icon"><i class="fi fi-rr-key" aria-hidden="true"></i></div>
+                    <div id="es-dss-client-step-2-content" class="es-step-horizontal-v2-content"><span class="text-xs font-bold" th:text="#{dssclient.presentation.step.2}"></span></div>
+                </div>
+                <div id="es-dss-client-step-3" class="es-step-horizontal-v2 d-flex gap-1 align-items-center disabled">
+                    <div id="es-dss-client-step-3-icon" class="es-step-horizontal-v2-icon"><i class="fi fi-rr-check" aria-hidden="true"></i></div>
+                    <div id="es-dss-client-step-3-content" class="es-step-horizontal-v2-content"><span class="text-xs font-bold" th:text="#{dssclient.presentation.step.3}"></span></div>
+                </div>
+            </div>
+        </div>
+
         <div id="es-dss-client-documents" class="my-3 d-none" th:attr="data-error-message=#{dssclient.documents.unavailable}"></div>
         <div id="es-nexu-process-surface" class="es-nexu-process__surface" aria-live="polite">
             <div id="es-id-nexu-local-progress" class="es-nexu-process__view" data-nexu-view="active">
@@ -57,11 +74,10 @@
                 </details>
             </div>
 
-            <div id="es-id-dss-client-panel" class="es-nexu-process__view p-4" data-nexu-view="dss-unavailable choose-client" style="display: none;">
-                <div id="es-id-dss-client-panel-icon" class="es-nexu-process__icon es-nexu-process__icon--warning" aria-hidden="true">
-                    <i class="fi fi-rr-usb-pendrive"></i>
+            <div id="es-id-dss-client-panel" class="es-nexu-process__view p-3" data-nexu-view="dss-unavailable choose-client" style="display: none;">
+                <div id="es-dss-client-panel-heading" class="d-flex align-items-center justify-content-center gap-3 mb-3">
+                    <h3 id="es-id-dss-client-panel-title" class="es-nexu-process__title mb-0 text-start" th:text="#{nexuModal.notFound}"></h3>
                 </div>
-                <h3 id="es-id-dss-client-panel-title" class="es-nexu-process__title" th:text="#{nexuModal.notFound}"></h3>
                 <p id="es-id-dss-client-panel-description" class="es-nexu-process__description" th:text="#{nexuModal.openAndRetry}"></p>
 
                 <div id="es-id-dss-client-not-connected" class="es-nexu-process__hint" th:text="#{nexuModal.checkVersion}"></div>
@@ -104,7 +120,7 @@
                 </details>
             </div>
 
-            <div id="es-id-success" class="es-nexu-process__view" data-nexu-view="success" style="display: none;" role="status">
+            <div id="es-id-success" class="es-nexu-process__view p-3" data-nexu-view="success" style="display: none;" role="status">
                 <div class="es-nexu-process__icon es-nexu-process__icon--success" aria-hidden="true">
                     <i class="fi fi-rr-check-circle"></i>
                 </div>

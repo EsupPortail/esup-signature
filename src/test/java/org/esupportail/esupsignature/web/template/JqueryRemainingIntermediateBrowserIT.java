@@ -177,7 +177,7 @@ class JqueryRemainingIntermediateBrowserIT {
     void nexuDeviceChoicesAndRootDiscoveryWorkWithoutJquery() {
         open("""
                 <div id="es-test-nexu" class="js-nexu-process"><input class="nexu-id" value="12"><input class="nexu-id" value="15">
-                <div id="es-id-dss-client-panel"><span id="es-id-dss-client-panel-icon"></span><span id="es-id-dss-client-panel-title"></span>
+                <div id="es-id-dss-client-panel"><span id="es-id-dss-client-panel-title"></span>
                 <span id="es-id-dss-client-panel-description"></span><div id="es-id-dss-client-connected-list"></div>
                 <span id="es-id-dss-client-not-connected">Unavailable</span><button id="es-id-dss-client-sign-button">Sign</button></div>
                 <div id="es-id-alert-nexu"></div><div data-nexu-view="choose-client">Choose</div>
@@ -188,13 +188,13 @@ class JqueryRemainingIntermediateBrowserIT {
                     const {NexuProcessUi} = await import('/js/modules/ui/signrequests/NexuProcessUi.js');
                     window.process = new NexuProcessUi(document.getElementById('es-test-nexu'));
                     window.roots = NexuProcessUi.collectRootElements([process.rootElement]).length;
-                    process.applyDssClientStatus({hasRegisteredDssClient:true, devices:[]});
+                    process.applyDssClientStatus({hasConnectedDssClient:true,hasRegisteredDssClient:true, devices:[]});
                 }
                 """);
         assertEquals(1, page.evaluate("roots"));
         assertEquals(List.of(12,15), page.evaluate("process.getIds()"));
         assertThat(page.locator("#es-id-dss-client-sign-button")).isDisabled();
-        page.evaluate("process.applyDssClientStatus({hasRegisteredDssClient:true,devices:[{connected:true,deviceId:'a',displayName:'A'},{connected:true,deviceId:'b',displayName:'B'}]})");
+        page.evaluate("process.applyDssClientStatus({hasConnectedDssClient:true,hasRegisteredDssClient:true,devices:[{connected:true,deviceId:'a',displayName:'A'},{connected:true,deviceId:'b',displayName:'B'}]})");
         assertThat(page.locator(".dss-client-device")).hasCount(2);
         assertThat(page.locator(".dss-client-device").first()).isChecked();
         assertThat(page.locator("#es-id-dss-client-connected-list")).isVisible();

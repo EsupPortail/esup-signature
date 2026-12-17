@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
-<div th:fragment="modes" id="es-dss-client-modes" class="d-flex flex-column gap-3"
+<div th:fragment="modes" id="es-dss-client-modes" class="d-flex flex-column gap-2"
      th:attr="data-device-id=${deviceId}">
     <p th:if="${protocolState == 'NEGOTIATING'}" role="status" th:text="#{dssclient.protocol.negotiating}"
        th:attr="hx-get=@{/nexu-sign/dss-client-modes(deviceId=${deviceId})}"
@@ -9,29 +9,41 @@
     <p th:if="${modesError != null && modesError != 'dssclient.modes.add.error'}" class="alert alert-warning" role="alert" th:text="#{${modesError}}"></p>
     <th:block th:if="${inventory != null}">
         <input id="es-dss-client-inventory-id" type="hidden" th:value="${inventory.path('inventoryId').asText()}">
-        <div id="es-dss-client-mode-choice" class="d-flex flex-column gap-3">
-            <fieldset id="es-dss-client-mode-options" class="d-flex flex-column gap-3 text-start">
+        <div id="es-dss-client-mode-choice" class="d-flex flex-column gap-2">
+            <fieldset id="es-dss-client-mode-options" class="d-flex flex-column gap-2 text-start">
                 <legend class="visually-hidden" th:text="#{dssclient.modes.choose}"></legend>
                 <div id="es-dss-client-hardware-modes" class="d-flex flex-column gap-2">
                     <p class="fw-bold mb-0" th:text="#{dssclient.modes.hardware}"></p>
                     <label th:each="mode, iterator : ${inventory.path('modes')}"
                            th:if="${mode.path('kind').asText() != 'PKCS12'}"
-                           class="border rounded p-3 d-flex align-items-center gap-2">
-                        <input type="radio" name="localSigningMode" class="form-check-input flex-shrink-0 mt-0 dss-client-mode"
+                           class="es-signature-mode-choice">
+                        <input type="radio" name="localSigningMode" class="focus-ring rounded-circle dss-client-mode"
                                th:id="${'es-dss-client-mode-' + iterator.index}" th:value="${mode.path('modeId').asText()}"
                                th:disabled="${mode.path('availability').asText() == 'UNAVAILABLE'}">
-                        <span class="text-break" th:text="${mode.path('displayName').asText() + ' (' + mode.path('kind').asText() + ')'}"></span>
+                        <span class="es-signature-mode-choice-label">
+                            <i class="fi fi-rr-key es-signature-mode-icon" aria-hidden="true"></i>
+                            <span class="es-signature-mode-copy text-break">
+                                <span class="es-signature-mode-title" th:text="${mode.path('displayName').asText()}"></span>
+                                <small th:text="${mode.path('kind').asText()}"></small>
+                            </span>
+                        </span>
                     </label>
                 </div>
-                <div id="es-dss-client-software-modes" class="d-flex flex-column gap-2 border-top pt-3">
+                <div id="es-dss-client-software-modes" class="d-flex flex-column gap-2 pt-2">
                     <p class="fw-bold mb-0" th:text="#{dssclient.modes.software}"></p>
                     <label th:each="mode, iterator : ${inventory.path('modes')}"
                            th:if="${mode.path('kind').asText() == 'PKCS12'}"
-                           class="border rounded p-3 d-flex align-items-center gap-2">
-                        <input type="radio" name="localSigningMode" class="form-check-input flex-shrink-0 mt-0 dss-client-mode"
+                           class="es-signature-mode-choice">
+                        <input type="radio" name="localSigningMode" class="focus-ring rounded-circle dss-client-mode"
                                th:id="${'es-dss-client-mode-' + iterator.index}" th:value="${mode.path('modeId').asText()}"
                                th:disabled="${mode.path('availability').asText() == 'UNAVAILABLE'}">
-                        <span class="text-break" th:text="${mode.path('displayName').asText() + ' (' + mode.path('kind').asText() + ')'}"></span>
+                        <span class="es-signature-mode-choice-label">
+                            <i class="fi fi-rr-key es-signature-mode-icon" aria-hidden="true"></i>
+                            <span class="es-signature-mode-copy text-break">
+                                <span class="es-signature-mode-title" th:text="${mode.path('displayName').asText()}"></span>
+                                <small th:text="${mode.path('kind').asText()}"></small>
+                            </span>
+                        </span>
                     </label>
                 </div>
             </fieldset>
@@ -44,7 +56,7 @@
                     <input type="hidden" name="deviceId" th:value="${deviceId}">
                     <input type="hidden" name="addCorrelationId" th:value="${addCorrelationId}">
                     <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-                    <button id="es-dss-client-add-button" type="submit" class="btn btn-outline-primary" th:text="#{dssclient.modes.add}"></button>
+                    <button id="es-dss-client-add-button" type="submit" class="btn btn-link btn-sm text-body-secondary" th:text="#{dssclient.modes.add}"></button>
                     <button id="es-dss-client-add-cancel" type="button" class="btn btn-outline-secondary d-none" disabled
                             th:attr="hx-post=@{/nexu-sign/dss-client-pkcs12-cancel}" hx-include="#es-dss-client-add-form" hx-swap="none" hx-sync="this:drop"
                             th:text="#{dssclient.modes.add.cancel}"></button>
