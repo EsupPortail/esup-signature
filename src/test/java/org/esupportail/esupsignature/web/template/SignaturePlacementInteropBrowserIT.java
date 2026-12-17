@@ -219,11 +219,17 @@ class SignaturePlacementInteropBrowserIT {
                 }
                 """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()));
         assertEquals(1, ((Number) page.evaluate("pasteCount")).intValue());
-        assertThat(page.locator("#es-id-add-sign-button-count .es-add-sign-count")).hasText("1/1");
+        assertThat(page.locator("#es-id-add-sign-button-count")).isHidden();
+        assertThat(page.locator("#es-id-add-sign-button-count .es-add-sign-count")).hasText("");
         assertThat(page.locator("#es-id-forward-btn")).hasAttribute("aria-disabled", "true");
         assertEquals(true, page.evaluate("placement.deleteSignPlacement(inserted.id)"));
         assertThat(page.locator("#es-id-cross_0")).hasCount(0);
+        assertThat(page.locator("#es-id-add-sign-button-count .es-add-sign-count")).hasText("");
+        page.evaluate("() => { placement.currentSignRequestParamses = [{ready: false}]; placement.syncAddSignButtonState(); }");
+        assertThat(page.locator("#es-id-add-sign-button-count")).isVisible();
         assertThat(page.locator("#es-id-add-sign-button-count .es-add-sign-count")).hasText("0/1");
+        page.evaluate("() => { placement.currentSignRequestParamses[0].ready = true; placement.syncAddSignButtonState(); }");
+        assertThat(page.locator("#es-id-add-sign-button-count .es-add-sign-count")).hasText("1/1");
         page.evaluate("""
                 () => {
                     placement.destroy();

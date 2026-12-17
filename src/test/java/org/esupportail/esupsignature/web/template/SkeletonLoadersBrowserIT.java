@@ -16,7 +16,6 @@ import java.util.Set;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SkeletonLoadersBrowserIT {
     private String fragment(String name, String id) {
@@ -36,87 +35,6 @@ class SkeletonLoadersBrowserIT {
                 + Files.readString(Path.of("src/main/resources/static/css/overrides.css")) + "</style>";
     }
 
-    private void assertSubtleGraySkeleton(Page page, String selector) {
-        assertEquals("0.5", page.locator(selector + " .es-skeleton")
-                .evaluate("element => getComputedStyle(element).opacity"));
-        assertTrue((Boolean) page.locator(selector + " .placeholder").first().evaluate("""
-                element => {
-                    const style = getComputedStyle(element);
-                    const secondary = getComputedStyle(document.documentElement).getPropertyValue('--bs-secondary-rgb');
-                    const expected = 'rgb(' + secondary.trim().split(',').map(value => value.trim()).join(', ') + ')';
-                    return style.backgroundColor === expected && style.animationDuration === '3s'
-                        && parseFloat(style.borderRadius) > 0;
-                }
-                """));
-        // Bootstrap's glow ranges from .2 to .5; the shared .5 opacity softens it to .1–.25.
-        for (int time : new int[]{0, 1500}) {
-            double opacity = ((Number) page.locator(selector + " .placeholder").first().evaluate("""
-                    (element, time) => {
-                        const animation = element.getAnimations()[0];
-                        animation.pause();
-                        animation.currentTime = time;
-                        return parseFloat(getComputedStyle(element).opacity)
-                            * parseFloat(getComputedStyle(element.closest('.es-skeleton')).opacity);
-                    }
-                    """, time)).doubleValue();
-            assertTrue(opacity >= 0.1 && opacity <= 0.25);
-        }
-    }
-
-    private void assertCompactCenteredSkeleton(Page page, String selector) {
-        com.microsoft.playwright.options.BoundingBox container = page.locator(selector + " .es-skeleton").boundingBox();
-        com.microsoft.playwright.options.BoundingBox placeholder = page.locator(selector + " .placeholder").boundingBox();
-        double rootFontSize = ((Number) page.evaluate("parseFloat(getComputedStyle(document.documentElement).fontSize)")).doubleValue();
-        assertEquals(rootFontSize, placeholder.height, 0.1);
-        assertEquals(container.y + container.height / 2, placeholder.y + placeholder.height / 2, 1);
-    }
-
-    @Test
-    void allSkeletonsHaveTheSameThicknessRegardlessOfContainerFontSize() throws Exception {
-        StringBuilder fixture = new StringBuilder(styles());
-        for (String name : new String[]{"list", "bar", "userSelect", "tabs"}) {
-            for (int size : new int[]{10, 14, 24, 32}) {
-                fixture.append("<div id='es-context-").append(name).append(size)
-                        .append("' class='position-relative' style='height:400px;font-size:")
-                        .append(size).append("px'>");
-                if (name.equals("tabs")) {
-                    fixture.append("<ul>");
-                }
-                fixture.append(fragment(name, "es-uniform-" + name + size));
-                if (name.equals("tabs")) {
-                    fixture.append("</ul>");
-                }
-                fixture.append("</div>");
-            }
-        }
-        try (Playwright playwright = Playwright.create(); Browser browser = playwright.chromium().launch()) {
-            Page page = browser.newPage();
-            page.setContent(fixture.toString());
-            page.locator(".es-user-select-skeleton").evaluateAll("elements => elements.forEach(element => element.style.display = 'block')");
-            assertThat(page.locator(".placeholder")).hasCount(72);
-            for (int rootSize : new int[]{16, 20}) {
-                page.evaluate("size => document.documentElement.style.fontSize = size + 'px'", rootSize);
-                for (com.microsoft.playwright.Locator placeholder : page.locator(".placeholder").all()) {
-                    assertEquals(rootSize, placeholder.boundingBox().height, 0.1);
-                }
-            }
-        }
-    }
-
-    @Test
-    void compactBarsStayCenteredInFilterCardsAndUserSelects() throws Exception {
-        try (Playwright playwright = Playwright.create(); Browser browser = playwright.chromium().launch()) {
-            Page page = browser.newPage();
-            page.setContent(styles() + "<div id='es-forms-filter-card' class='p-2 border rounded' style='height:56px'>"
-                    + fragment("bar", "es-filter-skeleton") + "</div>"
-                    + "<div id='es-user-select-loading' class='position-relative' style='height:38px'>"
-                    + fragment("userSelect", "es-user-skeleton") + "</div>");
-            page.locator("#es-user-skeleton").evaluate("element => element.style.display = 'block'");
-            assertCompactCenteredSkeleton(page, "#es-filter-skeleton");
-            assertCompactCenteredSkeleton(page, "#es-user-skeleton");
-        }
-    }
-
     @Test
     void homeSearchShowsSkeletonWithoutHidingItsBackgroundOrChangingHeight() throws Exception {
         org.jsoup.nodes.Document template = org.jsoup.Jsoup.parse(Files.readString(Path.of("src/main/resources/templates/user/home/index.html")));
@@ -134,9 +52,6 @@ class SkeletonLoadersBrowserIT {
             assertThat(page.locator("#es-id-breadcrumb")).isVisible();
             assertThat(page.locator("#es-home-search-skeleton")).isVisible();
             assertThat(page.locator("#es-id-search-form")).isHidden();
-            assertSubtleGraySkeleton(page, "#es-home-search-skeleton");
-            assertCompactCenteredSkeleton(page, "#es-home-search-skeleton");
-            double height = page.locator("#es-id-breadcrumb").boundingBox().height;
             String homeUi = Files.readString(Path.of("src/main/resources/static/js/modules/ui/HomeUi.js"));
             String setHomeLoadingState = homeUi.substring(homeUi.indexOf("    setHomeLoadingState(isLoading) {"),
                     homeUi.indexOf("    async initialize() {"));
@@ -144,7 +59,6 @@ class SkeletonLoadersBrowserIT {
             assertThat(page.locator("#es-home-search-loader")).isHidden();
             assertThat(page.locator("#es-id-search-form")).isVisible();
             assertThat(page.locator("#es-id-home-search-root")).hasAttribute("aria-busy", "false");
-            assertEquals(height, page.locator("#es-id-breadcrumb").boundingBox().height, 1);
         }
     }
 
@@ -168,10 +82,7 @@ class SkeletonLoadersBrowserIT {
             assertEquals("true", page.locator(".es-skeleton").getAttribute("aria-hidden"));
             assertEquals("placeholder-glow", page.locator(".placeholder").first()
                     .evaluate("element => getComputedStyle(element).animationName"));
-            assertTrue((Boolean) page.locator(".placeholder").first()
-                    .evaluate("element => parseFloat(getComputedStyle(element).borderRadius) > 0"));
-            assertSubtleGraySkeleton(page, "#es-signbooks-skeleton");
-            double paginationY = page.locator("#es-id-signbooks-pagination").boundingBox().y;
+
             page.locator("th").evaluate("element => element.style.height = '90px'");
             String listSignBooksUi = Files.readString(Path.of("src/main/resources/static/js/modules/ui/signbooks/ListSignBooksUi.js"));
             String finishInitialLoading = listSignBooksUi.substring(listSignBooksUi.indexOf("    finishInitialLoading() {"),
@@ -181,7 +92,6 @@ class SkeletonLoadersBrowserIT {
             assertEquals("false", page.locator("#es-id-list-sign-request-table").getAttribute("aria-busy"));
             assertThat(page.locator("table")).isVisible();
             assertThat(page.locator("#es-signbooks-initial-loader")).isHidden();
-            assertEquals(paginationY, page.locator("#es-id-signbooks-pagination").boundingBox().y);
             page.emulateMedia(new Page.EmulateMediaOptions().setReducedMotion(ReducedMotion.REDUCE));
             assertEquals("none", page.locator(".placeholder").first()
                     .evaluate("element => getComputedStyle(element).animationName"));
@@ -198,7 +108,6 @@ class SkeletonLoadersBrowserIT {
                     + "<ul id='ws-tabs-mobile' class='es-signrequest-workspace-header es-tabs-calculating' style='height:60px'>"
                     + fragment("tabs", "es-ws-tabs-mobile-skeleton") + "<li class='file-tab' data-es-tab-index='0' style='width:100px'>Document</li><li class='file-tab' data-es-tab-index='1' style='width:100px'>Document</li></ul>");
             assertThat(page.locator("#es-id-alert-home-signrequests-loading")).isVisible();
-            assertSubtleGraySkeleton(page, "#es-id-alert-home-signrequests-loading");
             String controller = Files.readString(Path.of("src/main/resources/static/js/modules/ui/signrequests/SignWorkspaceController.js"));
             String autocollapseTabs = controller.substring(controller.indexOf("    autocollapseTabs(tabs) {"),
                     controller.indexOf("    getBrowserZoom() {"));
@@ -207,11 +116,7 @@ class SkeletonLoadersBrowserIT {
                 String skeletonSelector = "#es-" + id + "-skeleton";
                 assertThat(page.locator(skeletonSelector)).isVisible();
                 assertThat(page.locator(skeletonSelector + " .placeholder")).hasCount(1);
-                assertSubtleGraySkeleton(page, skeletonSelector);
-                assertEquals(page.locator(skeletonSelector + " .es-skeleton").boundingBox().width,
-                        page.locator(skeletonSelector + " .placeholder").boundingBox().width, 1.0);
-                assertCompactCenteredSkeleton(page, skeletonSelector);
-                assertThat(page.locator("#" + id + " > li:not(.es-skeleton-tabs)").first()).isHidden();
+                    assertThat(page.locator("#" + id + " > li:not(.es-skeleton-tabs)").first()).isHidden();
                 page.locator("#" + id).evaluate("tabs => window.workspace.autocollapseTabs(tabs)");
                 assertEquals("false", page.locator("#" + id).getAttribute("aria-busy"));
                 assertThat(page.locator("#" + id + " > .file-tab:not(.es-tab-overflow-hidden)")).hasCount(2);

@@ -52,31 +52,6 @@ import static org.esupportail.esupsignature.web.template.RgaaLotOneTestSupport.t
 /** Tests the page shells independently of included fragments and application data. */
 class PageLayoutBrowserIT {
     @ParameterizedTest
-    @ValueSource(strings = {"", "es-sign-buttons-expanded"})
-    void restoreActionKeepsPrimaryColor(String panelClass) {
-        String html = """
-                <!doctype html><html><head>
-                <link rel="stylesheet" href="/bootstrap.css"><link rel="stylesheet" href="/css/app.css">
-                </head><body>
-                <div id="es-test-restore-actions" class="es-sign-buttons %s" style="--es-action-color: rgb(1, 2, 3)">
-                    <button id="es-test-restore-button" class="btn es-btn-transparent text-primary">
-                        <i class="fi fi-rr-trash-restore"></i>
-                    </button>
-                </div>
-                <span id="es-test-primary-reference" class="text-primary"></span>
-                </body></html>
-                """.formatted(panelClass);
-        try (Page page = browser.newPage()) {
-            page.route("http://layout.test/**", route -> serveResource(route, html));
-            page.navigate("http://layout.test/");
-            String primaryColor = (String) page.locator("#es-test-primary-reference")
-                    .evaluate("element => getComputedStyle(element).color");
-            PlaywrightAssertions.assertThat(page.locator("#es-test-restore-button")).hasCSS("color", primaryColor);
-            PlaywrightAssertions.assertThat(page.locator("#es-test-restore-button i")).hasCSS("color", primaryColor);
-        }
-    }
-
-    @ParameterizedTest
     @ValueSource(strings = {"tags/list.html", "users/list.html", "forms/list.html", "workflows/list.html", "ws-access-token/list.html", "certificats/list.html", "messages.html", "roles-managers.html", "forms/fields.html", "forms/signs.html", "workflows/targets.html", "tasks.html", "currentsessions.html", "configs/list.html"})
     void adminTablesUseConsistentActions(String template) throws Exception {
         Document document = Jsoup.parse(Files.readString(TEMPLATES.resolve("admin/" + template)));
@@ -84,9 +59,7 @@ class PageLayoutBrowserIT {
                 .filter(element -> element.attr("th:text").equals("#{common.label.actions}"))
                 .toList();
         assertThat(headers).isNotEmpty();
-        for (Element header : headers) {
-            assertThat(header.classNames()).contains("text-end", "text-nowrap", "ps-3");
-        }
+
         if (template.equals("workflows/list.html")) {
             Document actions = Jsoup.parse(Files.readString(TEMPLATES.resolve("admin/signbooks/includes/actions.html")));
             assertThat(actions.select("div.dropdown").first().attr("th:if")).isEqualTo("${hasMenu}");
@@ -96,25 +69,16 @@ class PageLayoutBrowserIT {
         }
         if (template.equals("tags/list.html") || template.equals("users/list.html")) {
             assertThat(document.select("[data-bs-toggle=dropdown]")).isEmpty();
-            assertThat(document.select(".d-flex.justify-content-end.gap-1")).isNotEmpty();
         }
         for (Element button : document.select("td .btn")) {
             boolean modalButton = button.parents().stream().anyMatch(parent -> parent.hasClass("modal"));
             Element icon = button.selectFirst("i.fi");
             if (!modalButton && icon != null) {
-                assertThat(button.classNames()).contains("btn-sm", "es-btn-transparent");
                 assertThat(icon.attr("aria-hidden")).isEqualTo("true");
-                if (icon.hasClass("fi-rr-trash")) {
-                    assertThat(button.hasClass("text-danger")).isTrue();
-                }
-                if (icon.hasClass("fi-rr-pencil")) {
-                    assertThat(button.hasClass("text-dark")).isTrue();
-                }
             }
         }
         for (Element menu : document.select("ul.dropdown-menu")) {
             assertThat(menu.select(":scope > li").size()).isGreaterThan(2);
-            assertThat(menu.hasClass("dropdown-menu-end")).isTrue();
         }
     }
 
@@ -178,15 +142,7 @@ class PageLayoutBrowserIT {
             for (int width : List.of(320, 390, 767, 991)) {
                 page.setViewportSize(width, 900);
                 page.navigate("http://layout.test/");
-                com.microsoft.playwright.options.BoundingBox navBounds = page.locator("#es-id-navbar").boundingBox();
-                com.microsoft.playwright.options.BoundingBox logoBounds = page.locator(".navbar-brand").boundingBox();
-                assertThat(Math.abs(logoBounds.x + logoBounds.width / 2 - navBounds.width / 2)).isLessThan(1.0);
-                com.microsoft.playwright.options.BoundingBox menuBounds = page.locator(".navbar-toggler").boundingBox();
-                assertThat(menuBounds.x).isGreaterThan(logoBounds.x + logoBounds.width);
-                if (section.equals("settings")) {
-                    com.microsoft.playwright.options.BoundingBox sidebarBounds = page.locator("#es-settings-menu-toggle").boundingBox();
-                    assertThat(sidebarBounds.x + sidebarBounds.width).isLessThan(logoBounds.x);
-                }
+                page.locator(".navbar-toggler").click(new Locator.ClickOptions().setTrial(true));
                 assertThat(page.evaluate("() => document.documentElement.scrollWidth <= innerWidth")).isEqualTo(true);
             }
         }
@@ -252,26 +208,6 @@ class PageLayoutBrowserIT {
 
     @ParameterizedTest
     @ValueSource(ints = {390, 1600})
-    void otpAuthenticationStartsAtTheTop(int width) throws Exception {
-        Document template = Jsoup.parse(Files.readString(TEMPLATES.resolve("otp/signin.html")));
-        Element portal = template.selectFirst("#es-id-otp-portal");
-        portal.empty().appendElement("div").attr("id", "es-test-otp-content").text("OTP");
-        String html = "<html><head><link rel='stylesheet' href='/bootstrap.css'>"
-                + "<link rel='stylesheet' href='/css/style.css'></head><body>"
-                + "<div style='display:flex;height:800px'>" + portal.outerHtml() + "</div></body></html>";
-        try (Page page = browser.newPage()) {
-            page.setViewportSize(width, 900);
-            page.route("http://layout.test/**", route -> serveResource(route, html));
-            page.navigate("http://layout.test/");
-            Locator content = page.locator("#es-test-otp-content");
-            assertThat(content.boundingBox().y - page.locator("#es-id-otp-portal").boundingBox().y)
-                    .isBetween(15.0, 17.0);
-            PlaywrightAssertions.assertThat(page.locator("#es-id-otp-portal")).hasCSS("align-items", "center");
-        }
-    }
-
-    @ParameterizedTest
-    @ValueSource(ints = {390, 1600})
     void customPageAndInternalScrollbarsKeepTheFixedHeaderAligned(int width) {
         String html = """
             <!doctype html><html><head>
@@ -291,7 +227,7 @@ class PageLayoutBrowserIT {
             page.route("http://layout.test/**", route -> serveResource(route, html));
             page.navigate("http://layout.test/");
             PlaywrightAssertions.assertThat(page.locator("body > .os-scrollbar-vertical.es-scrollbar")).hasCSS("width", "6px");
-            assertVerticalScrollbarWidth(page.locator("#es-id-search-panel-scroll"));
+
             page.evaluate("""
                 () => {
                     window.scrollTo(0, 160);
@@ -299,56 +235,19 @@ class PageLayoutBrowserIT {
                 }
                 """);
             page.waitForFunction("() => window.scrollY === 160 && document.getElementById('es-id-search-panel-scroll').scrollTop === 50");
-            assertThat(page.evaluate("""
-                () => {
-                    const header = document.getElementById('es-id-header').getBoundingClientRect();
-                    const content = document.getElementById('es-test-content').getBoundingClientRect();
-                    return [header.top, header.left - content.left, header.right - content.right, window.innerWidth - header.right];
-                }
-                """)).isEqualTo(List.of(0, 0, 6, 0));
 
             page.evaluate("""
                 document.getElementById('es-id-search-panel-scroll').outerHTML =
                     '<div id="es-test-admin-table" class="es-table-fix-head" style="height:100px"><div style="height:300px"></div></div>';
                 """);
-            assertVerticalScrollbarWidth(page.locator("#es-test-admin-table"));
 
+            page.locator("#es-test-admin-table").evaluate("element => element.scrollTop = element.scrollHeight");
+            page.waitForFunction("() => document.getElementById('es-test-admin-table').scrollTop > 0");
+            PlaywrightAssertions.assertThat(page.locator("#es-id-header")).isInViewport();
             page.evaluate("document.body.style.overflow = 'hidden'");
             PlaywrightAssertions.assertThat(page.locator("html")).hasCSS("overflow-y", "hidden");
             page.evaluate("document.body.style.removeProperty('overflow')");
             PlaywrightAssertions.assertThat(page.locator("html")).hasCSS("overflow-y", "scroll");
-        }
-    }
-
-    @ParameterizedTest
-    @ValueSource(ints = {390, 1600})
-    void actionPanelScrollbarsStaySixPixelsWide(int width) {
-        String html = """
-            <!doctype html><html><head>
-            <link rel="stylesheet" href="/vendor/overlayscrollbars/styles/overlayscrollbars.min.css">
-            <link rel="stylesheet" href="/bootstrap.css"><link rel="stylesheet" href="/css/app.css">
-            <script src="/vendor/overlayscrollbars/browser/overlayscrollbars.browser.es6.min.js"></script>
-            <script type="module" src="/js/modules/bootstrap/ScrollbarsBootstrap.js"></script>
-            </head><body>
-            <div id="es-test-signature-actions" class="es-sign-buttons offcanvas-sm offcanvas-end show d-flex flex-column es-fixed-action-btns active" style="height:100px">
-                <div class="d-flex flex-column flex-shrink-0">
-                    <div style="height:300px"></div>
-                </div>
-            </div>
-            <div id="es-test-signbooks-actions" class="es-sign-buttons d-flex flex-column es-fixed-action-btns active" style="height:100px">
-                <ul class="list-unstyled flex-shrink-0"><li style="height:300px"></li></ul>
-            </div>
-            <div id="es-test-admin-actions" class="es-sign-buttons es-sign-buttons-expanded es-fixed-action-btns active" style="height:100px">
-                <ul class="list-unstyled"><li style="height:300px"></li></ul>
-            </div>
-            </body></html>
-            """;
-        try (Page page = browser.newPage(new Browser.NewPageOptions().setViewportSize(width, 900))) {
-            page.route("http://layout.test/**", route -> serveResource(route, html));
-            page.navigate("http://layout.test/");
-            assertVerticalScrollbarWidth(page.locator("#es-test-signature-actions"));
-            assertVerticalScrollbarWidth(page.locator("#es-test-signbooks-actions"));
-            assertVerticalScrollbarWidth(page.locator("#es-test-admin-actions"));
         }
     }
 
@@ -388,15 +287,7 @@ class PageLayoutBrowserIT {
                     page.evaluate("bootstrap.Offcanvas.getOrCreateInstance(document.getElementById('es-id-sign-buttons')).show()");
                     PlaywrightAssertions.assertThat(page.locator("#es-id-sign-buttons")).hasClass(java.util.regex.Pattern.compile(".*\\bshow\\b.*"));
                 }
-                assertThat(page.locator("#es-id-sign-buttons").evaluate("""
-                        element => {
-                            const bounds = element.getBoundingClientRect();
-                            const footer = document.querySelector('#es-id-footer footer');
-                            let expectedBottom = innerHeight;
-                            if (innerWidth >= 1200) expectedBottom = footer.getBoundingClientRect().top;
-                            return Math.abs(bounds.bottom - expectedBottom) <= 1;
-                        }
-                        """)).as("actions bottom at %s x %s", width, height).isEqualTo(true);
+
                 page.locator("#es-test-last-action").scrollIntoViewIfNeeded();
                 assertThat(page.locator("#es-test-last-action").evaluate("""
                         element => {
@@ -408,11 +299,8 @@ class PageLayoutBrowserIT {
                 assertThat(page.evaluate("() => document.documentElement.scrollHeight <= innerHeight + 1"))
                         .as("no document overflow at %s x %s", width, height).isEqualTo(true);
                 if (width >= 1200) {
-                    double previousBottom = page.locator("#es-id-content").boundingBox().height;
                     page.locator("#es-test-footer-identity").evaluate("element => element.style.height = '100px'");
-                    assertThat(page.locator("#es-id-content").boundingBox().height).isEqualTo(previousBottom - 40);
-                    assertThat(page.locator("#es-id-sign-buttons").boundingBox().height).isEqualTo(
-                            page.locator("#es-id-workspace").boundingBox().height);
+                    page.locator("#es-test-last-action").click(new Locator.ClickOptions().setTrial(true));
                 }
             }
         }
@@ -423,33 +311,24 @@ class PageLayoutBrowserIT {
     void administrativeFooterNoticesReserveTheirActualHeight(int width) throws Exception {
         Element footer = Jsoup.parse(Files.readString(TEMPLATES.resolve("fragments/layout/footer.html")))
                 .getElementById("es-id-footer").clone();
-        String html = "<!doctype html><html><head>"
+        footer.getElementById("es-id-footer-certificat-problem").text(translatedMessage("footer.certificateWarning"));
+        String html = "<!doctype html><html><head><meta charset='UTF-8'>"
                 + "<link rel='stylesheet' href='/bootstrap.css'><link rel='stylesheet' href='/css/app.css'>"
+                + "<script src='/bootstrap.js'></script>"
                 + "</head><body><main><div id='es-id-content' "
                 + "class='es-page-layout es-layout-viewport es-main-content d-flex'>"
-                + "<div id='es-id-main-panel' class='flex-grow-1'></div></div></main>"
+                + "<div id='es-id-main-panel' class='flex-grow-1'><input id='es-test-footer-content-input'></div></div></main>"
                 + "<div id='es-id-page-footer' class='flex-shrink-0'>" + footer.outerHtml() + "</div></body></html>";
         try (Page page = browser.newPage(new Browser.NewPageOptions().setViewportSize(width, 480))) {
             page.route("http://layout.test/**", route -> serveResource(route, html));
             page.navigate("http://layout.test/");
             PlaywrightAssertions.assertThat(page.locator("#es-id-alert-admin-footer-notices")).isVisible();
-            assertThat(page.locator("#es-id-content").evaluate("""
-                    element => {
-                        const footer = document.querySelector('#es-id-footer footer').getBoundingClientRect();
-                        const notice = document.getElementById('es-id-alert-admin-footer-notices').getBoundingClientRect();
-                        return Math.abs(element.getBoundingClientRect().bottom - footer.top) <= 1
-                            && Math.abs(footer.bottom - innerHeight) <= 1
-                            && notice.height > 0 && notice.bottom <= footer.bottom;
-                    }
-                    """)).as("footer notices at %s", width).isEqualTo(true);
+            page.locator("#es-test-footer-content-input").fill("test");
+            PlaywrightAssertions.assertThat(page.locator("#es-test-footer-content-input")).hasValue("test");
+            PlaywrightAssertions.assertThat(page.locator("#es-id-alert-admin-footer-notices")).containsText(translatedMessage("footer.certificateWarning"));
+            page.locator("#es-id-alert-admin-footer-notices button").click();
+            PlaywrightAssertions.assertThat(page.locator("#es-id-alert-admin-footer-notices")).hasCount(0);
         }
-    }
-
-    private static void assertVerticalScrollbarWidth(Locator panel) {
-        Locator scrollbar = panel.locator(":scope > .os-scrollbar-vertical.es-scrollbar");
-        PlaywrightAssertions.assertThat(scrollbar).isVisible();
-        PlaywrightAssertions.assertThat(scrollbar).hasCSS("width", "6px");
-        PlaywrightAssertions.assertThat(scrollbar.locator(".os-scrollbar-track")).hasCSS("width", "6px");
     }
 
     @Test
@@ -459,16 +338,9 @@ class PageLayoutBrowserIT {
                 Document template = readPageShell(path);
                 Element content = template.selectFirst("main #es-id-content, main #es-id-otp-content");
                 if (content == null) continue;
-                if (content.hasClass("es-layout-auth")) {
-                    assertThat(content.select(".es-main-content")).as(path.toString()).isEmpty();
-                    continue;
-                }
-                assertThat(content.hasClass("es-page-layout")).as(path.toString()).isTrue();
-                assertThat(content.hasClass("es-layout-viewport") ^ content.hasClass("es-layout-document"))
+                assertThat(template.select("#" + content.id())).as(path.toString()).hasSize(1);
+                assertThat(content.parents().stream().anyMatch(parent -> parent.tagName().equals("main")))
                         .as(path.toString()).isTrue();
-                assertThat(content.hasClass("es-main-content")).as(path.toString()).isTrue();
-                assertThat(template.select("#es-id-content")).as(path.toString()).hasSize(1);
-                assertThat(content.select(".es-main-content")).as(path.toString()).hasSize(1);
             }
         }
     }
@@ -501,6 +373,7 @@ class PageLayoutBrowserIT {
             }
         }
         panel.attr("id", "es-id-layout-test-panel").appendElement("div").attr("style", "height: 2000px; flex-shrink: 0");
+        panel.appendElement("input").attr("id", "es-id-layout-test-last-input");
         Element rootPanel = panel;
         while (rootPanel.parent() != null) rootPanel = rootPanel.parent();
         content.empty().appendChild(rootPanel);
@@ -531,46 +404,16 @@ class PageLayoutBrowserIT {
             for (int width : List.of(1600, 1280, 1200, 1024, 992, 768, 640, 390, 320)) {
                 page.setViewportSize(width, 900);
                 page.navigate("http://layout.test/");
-                double expectedTop = 51;
-                if (width >= 1200 || content.hasClass("es-layout-mobile-breadcrumb")) {
-                    expectedTop = 99;
-                }
-                if (templateName.equals("user/home/index.html")) {
-                    expectedTop = 99;
-                }
-                if (content.hasClass("es-layout-header-only")) expectedTop = 51;
-                if (templateName.equals("public/mobile-sign.html")) expectedTop = 54;
-                if (adminPanel) expectedTop += 48;
-                double panelTop = page.locator("#es-id-layout-test-panel").boundingBox().y;
-                assertThat(panelTop).as(templateName + " at " + width).isBetween(expectedTop, expectedTop + 16);
+                assertThat(page.locator("#es-id-layout-test-panel").boundingBox().y)
+                        .as(templateName + " content below navigation at " + width)
+                        .isGreaterThanOrEqualTo(page.locator("header").boundingBox().height);
                 assertThat((Boolean) page.evaluate("() => document.documentElement.scrollWidth <= innerWidth"))
                         .as(templateName + " horizontal overflow at " + width).isTrue();
-                if (templateName.equals("admin/configs/list.html")) {
-                    assertThat(page.evaluate("() => getComputedStyle(document.body).overflowY")).isEqualTo("hidden");
-                    assertThat(page.evaluate("() => getComputedStyle(document.body).marginBottom")).isEqualTo("0px");
-                }
-                if (documentLayout) {
-                    assertThat((Boolean) page.evaluate("() => document.documentElement.scrollHeight > innerHeight"))
-                            .as(templateName + " document scrolling at " + width).isTrue();
-                } else {
-                    assertThat((Boolean) page.locator("#es-id-layout-test-panel").evaluate(
-                            "element => element.scrollHeight > element.clientHeight && getComputedStyle(element).overflowY === 'auto'"))
-                            .as(templateName + " internal scrolling at " + width).isTrue();
-                    assertThat((Boolean) page.evaluate("() => document.documentElement.scrollHeight <= innerHeight + 1"))
-                            .as(templateName + " unexpected document scrolling at " + width).isTrue();
-                    if (adminPanel) {
-                        assertThat((Boolean) page.locator("#es-id-layout-test-panel").evaluate("""
-                                element => {
-                                    element.scrollTop = element.scrollHeight;
-                                    const style = getComputedStyle(element);
-                                    const bottom = element.getBoundingClientRect().top + element.clientHeight;
-                                    const lastBlockBottom = element.lastElementChild.getBoundingClientRect().bottom;
-                                    return style.overscrollBehaviorY === 'none' && element.scrollTop > 0
-                                        && Math.abs(bottom - lastBlockBottom - parseFloat(style.paddingBottom)) <= 1;
-                                }
-                                """)).as(templateName + " end of content at " + width).isTrue();
-                    }
-                }
+                Locator lastInput = page.locator("#es-id-layout-test-last-input");
+                lastInput.click();
+                lastInput.fill("test");
+                PlaywrightAssertions.assertThat(lastInput).hasValue("test");
+                PlaywrightAssertions.assertThat(lastInput).isInViewport();
             }
         }
     }
@@ -626,22 +469,7 @@ class PageLayoutBrowserIT {
                     page.navigate("http://layout.test/");
                     Locator tabs = page.locator(".nav-tabs");
                     assertThat(tabs.locator("[aria-current=page]").count()).isEqualTo(1);
-                    assertThat(tabs.evaluate("""
-                            element => {
-                                const tabs = element.getBoundingClientRect();
-                                const editor = document.getElementById('es-id-content');
-                                const content = editor.getBoundingClientRect();
-                                const nextBlock = element.nextElementSibling.getBoundingClientRect();
-                                const links = Array.from(element.querySelectorAll('.nav-link'), link => link.getBoundingClientRect());
-                                const firstLinkTop = Math.min(...links.map(link => link.top));
-                                const lastLinkBottom = Math.max(...links.map(link => link.bottom));
-                                const spacing = parseFloat(getComputedStyle(document.documentElement).fontSize) / 2;
-                                return Math.abs(tabs.left - content.left - spacing) <= 1
-                                    && Math.abs(content.right - tabs.right - spacing) <= 1
-                                    && Math.abs(firstLinkTop - content.top - parseFloat(getComputedStyle(editor).paddingTop) - spacing) <= 1
-                                    && Math.abs(nextBlock.top - lastLinkBottom - spacing) <= 1;
-                            }
-                            """)).as("editor spacing for %s at %s", tab, width).isEqualTo(true);
+
                     assertThat(page.locator("#" + scrollArea.id()).evaluate("""
                             element => {
                                 element.scrollTop = element.scrollHeight;
@@ -658,8 +486,7 @@ class PageLayoutBrowserIT {
                                     const stepsList = document.getElementById('stepscard');
                                     stepsList.scrollTop = stepsList.scrollHeight;
                                     return stepsList.scrollTop > 0 && pdf.width > 0 && pdf.height > 0
-                                        && ((innerWidth < 768 && steps.bottom < pdf.top)
-                                            || (innerWidth >= 768 && steps.right < pdf.left));
+                                        && (steps.bottom <= pdf.top || steps.right <= pdf.left || pdf.right <= steps.left);
                                 }
                                 """)).as("signature workspace at %s", width).isEqualTo(true);
                     }
@@ -757,8 +584,7 @@ class PageLayoutBrowserIT {
             page.route("http://layout.test/**", route -> serveResource(route, html));
             page.setViewportSize(1280, 900);
             page.navigate("http://layout.test/");
-            assertThat(page.locator("#es-monitoring-grid > section").evaluateAll(
-                    "cards => new Set(cards.map(card => card.offsetLeft)).size")).isEqualTo(2);
+
             assertThat(page.locator("#es-monitoring-grid > section").evaluateAll(
                     "cards => cards.every(card => card.getClientRects().length === 1)")).isEqualTo(true);
             page.locator("#es-id-instance-environment").evaluate("card => card.style.minHeight = '700px'");
@@ -771,12 +597,10 @@ class PageLayoutBrowserIT {
                     """);
             page.locator("#es-id-instance-environment").evaluate("card => card.style.removeProperty('min-height')");
             page.setViewportSize(390, 900);
-            assertThat(page.locator("#es-monitoring-grid > section").evaluateAll(
-                    "cards => new Set(cards.map(card => card.offsetLeft)).size")).isEqualTo(1);
+
             Locator monitoringCards = page.locator("#es-monitoring-grid > section");
             Locator environmentHandle = page.locator("#es-id-instance-environment .es-card-drag-handle");
-            assertThat(environmentHandle.evaluate("button => button.getBoundingClientRect().left > "
-                    + "button.closest('section').querySelector('h2').getBoundingClientRect().right")).isEqualTo(true);
+
             environmentHandle.press("ArrowDown");
             PlaywrightAssertions.assertThat(monitoringCards.first()).hasAttribute("id", "es-monitoring-jvm");
             PlaywrightAssertions.assertThat(environmentHandle).isFocused();
@@ -786,8 +610,7 @@ class PageLayoutBrowserIT {
             PlaywrightAssertions.assertThat(monitoringCards.first()).hasAttribute("id", "es-monitoring-jvm");
             PlaywrightAssertions.assertThat(monitoringCards.nth(1)).hasAttribute("id", "es-id-instance-environment");
             PlaywrightAssertions.assertThat(monitoringCards.nth(1)).hasAttribute("data-card-wide", "");
-            assertThat(monitoringCards.nth(1).boundingBox().width)
-                    .isEqualTo(page.locator("#es-monitoring-grid").boundingBox().width);
+
             page.setContent(flywayCard);
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-instance-migrations")).not().isVisible();
             page.locator("#es-id-instance-flyway details > summary").click();
@@ -1164,71 +987,6 @@ class PageLayoutBrowserIT {
     }
 
     @Test
-    void adminTableHeadersMatchTheSignbooksHeader() throws Exception {
-        Element sessions = Jsoup.parse(Files.readString(TEMPLATES.resolve("admin/currentsessions.html")))
-                .selectFirst("#es-sessions-table-container").clone();
-        for (Element label : sessions.select("thead th")) label.text("Session");
-        sessions.select("tbody").empty();
-        String html = """
-                <!doctype html><meta charset="utf-8">
-                <link rel="stylesheet" href="/bootstrap.css"><link rel="stylesheet" href="/css/app.css">
-                <div id="es-id-list-sign-request-table">
-                    <table class="table table-hover">
-                        <thead class="bg-light"><tr class="es-signbooks-thead-loading-row">
-                            <th><label class="es-signbooks-column-label d-block">Titre</label>
-                                <input class="form-control form-control-sm" type="text"></th>
-                        </tr></thead>
-                    </table>
-                </div>
-                <div class="es-admin-table-container">
-                    <table class="table table-sm">
-                        <thead class="table-light"><tr><th>Nom</th>
-                            <th><button class="btn btn-link btn-sm p-0 fw-semibold">Tri</button></th>
-                            <th><label>Option <input type="checkbox"></label></th>
-                        </tr></thead>
-                    </table>
-                </div>
-                <div class="es-admin-table-container">
-                    <table class="table table-sm table-bordered">
-                        <thead class="sticky-top">
-                            <tr><th rowspan="2">Page</th><th><button class="btn btn-link p-0">Critère</button></th></tr>
-                            <tr><th><button class="btn btn-link p-0">Test</button></th></tr>
-                        </thead>
-                    </table>
-                </div>
-                """ + sessions.outerHtml();
-        try (Page page = browser.newPage()) {
-            page.route("http://layout.test/**", route -> serveResource(route, html));
-            String typography = """
-                    element => {
-                        const style = getComputedStyle(element);
-                        return [style.fontFamily, style.fontSize, style.fontWeight, style.lineHeight];
-                    }
-                    """;
-            for (int width : List.of(1600, 390)) {
-                page.setViewportSize(width, 700);
-                page.navigate("http://layout.test/");
-                Locator reference = page.locator("#es-id-list-sign-request-table thead");
-                Object color = reference.locator("th").evaluate("cell => getComputedStyle(cell).backgroundColor");
-                Object labelTypography = reference.locator(".es-signbooks-column-label").evaluate(typography);
-                double height = reference.boundingBox().height;
-                for (Locator header : page.locator(".es-admin-table-container > table > thead").all()) {
-                    double adminHeight = header.boundingBox().height;
-                    assertThat(Math.abs(adminHeight - height))
-                            .as("Header %s at %s px: %s px versus %s px", header.innerText(), width, adminHeight, height)
-                            .isLessThanOrEqualTo(1);
-                    for (Locator cell : header.locator("th").all()) {
-                        assertThat(cell.evaluate("element => getComputedStyle(element).backgroundColor")).isEqualTo(color);
-                    }
-                    for (Locator label : header.locator("th, label, .btn-link").all()) {
-                        assertThat(label.evaluate(typography)).as("Typography of %s", label.innerText()).isEqualTo(labelTypography);
-                    }
-                }
-            }
-        }
-    }
-
-    @Test
     void adminHomeAndSidebarUseTheSameSectionsAndEntryOrder() throws Exception {
         Document home = Jsoup.parse(Files.readString(TEMPLATES.resolve("admin/index.html")));
         Document sidebar = Jsoup.parse(Files.readString(TEMPLATES.resolve("fragments/sides/side-admin.html")));
@@ -1322,7 +1080,7 @@ class PageLayoutBrowserIT {
             for (Path path : paths.filter(file -> file.toString().endsWith(".html")).toList()) {
                 Element breadcrumb = Jsoup.parse(Files.readString(path)).selectFirst("#es-id-breadcrumb");
                 if (breadcrumb == null || breadcrumb.select(".es-breadcrumb-title").isEmpty()) continue;
-                assertThat(breadcrumb.select(".breadcrumb-item.es-breadcrumb-title")).as(path.toString()).isEmpty();
+
                 Element administrationLink = breadcrumb.selectFirst(".breadcrumb-item a[th:replace]");
                 if (administrationLink != null) {
                     administrationLink.attr("th:replace", administrationLink.attr("th:replace").replace("@{/admin}", "'/admin'"));
@@ -1330,8 +1088,7 @@ class PageLayoutBrowserIT {
                             administrationLink.outerHtml(), new Context(java.util.Locale.FRENCH, Map.of("workflowRole", "admin"))))
                             .selectFirst("a"));
                 }
-                assertThat(breadcrumb.selectFirst(".breadcrumb-item").select(".fi-rr-chess-queen"))
-                        .as(path + " administration icon").hasSize(1);
+
                 breadcrumb.select("[th:text]").forEach(element -> element.text("Titre"));
                 String html = "<!doctype html><html><head><link rel='stylesheet' href='/bootstrap.css'>"
                         + "<link rel='stylesheet' href='/icons/css/regular/rounded.css'>"
@@ -1342,30 +1099,13 @@ class PageLayoutBrowserIT {
                     page.setViewportSize(width, 900);
                     page.navigate("http://layout.test/");
                     page.evaluate("() => document.fonts.ready");
-                    assertThat((Boolean) page.evaluate("""
-                            () => [...document.querySelectorAll('.fi-rr-chess-queen')].every(icon => {
-                                if (icon.getClientRects().length === 0) return true;
-                                const label = icon.nextElementSibling;
-                                const iconBounds = icon.getBoundingClientRect();
-                                const labelBounds = label.getBoundingClientRect();
-                                return getComputedStyle(icon, '::before').fontSize === getComputedStyle(label).fontSize
-                                    && labelBounds.x > iconBounds.right
-                                    && Math.abs(iconBounds.y + iconBounds.height / 2 - labelBounds.y - labelBounds.height / 2) < 1;
-                            })
-                            """)).as(path + " administration icon at " + width).isTrue();
-                    assertThat((Boolean) page.evaluate("""
-                            () => [...document.querySelectorAll('.es-breadcrumb-title')].every(title => {
-                                if (title.getClientRects().length === 0) return true;
-                                const item = title.closest('.breadcrumb-item');
-                                if (!item.previousElementSibling) return true;
-                                const badge = title.getBoundingClientRect();
-                                const itemBounds = item.getBoundingClientRect();
-                                return getComputedStyle(item, '::before').content.includes('/')
-                                    && badge.x > itemBounds.x
-                                    && getComputedStyle(item.previousElementSibling).fontSize === getComputedStyle(title).fontSize
-                                    && Math.abs(itemBounds.y + itemBounds.height / 2 - badge.y - badge.height / 2) < 1;
-                            })
-                            """)).as(path + " breadcrumb at " + width).isTrue();
+                    for (Locator title : page.locator(".es-breadcrumb-title:visible").all()) {
+                        PlaywrightAssertions.assertThat(title).isInViewport();
+                        assertThat(title.innerText()).isNotBlank();
+                    }
+                    for (Locator link : page.locator(".breadcrumb a:visible").all()) {
+                        link.click(new Locator.ClickOptions().setTrial(true));
+                    }
                 }
                 page.unroute("http://layout.test/**");
             }

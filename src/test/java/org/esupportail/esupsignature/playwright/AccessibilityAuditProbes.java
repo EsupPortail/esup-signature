@@ -21,8 +21,7 @@ import com.microsoft.playwright.options.ScreenshotAnimations;
 import com.microsoft.playwright.options.ScreenshotCaret;
 
 /** Bounded browser observations; these do not prove full RGAA conformance. */
-class AccessibilityAuditProbes {
-
+public class AccessibilityAuditProbes {
     /** Keep native keyboard evidence without claiming cross-browser conformance. */
     static JsonNode resolveScrollableRegions(Page page, JsonNode results) {
         ObjectNode resolved = results.deepCopy();
@@ -567,7 +566,7 @@ class AccessibilityAuditProbes {
                 """, interaction));
     }
 
-    static ObjectNode focusAppearance(Page page) {
+    public static ObjectNode focusAppearance(Page page) {
         ObjectNode result = new ObjectMapper().createObjectNode().put("complete", false);
         ElementHandle focused = page.evaluateHandle("() => document.activeElement").asElement();
         if (focused == null) return result;

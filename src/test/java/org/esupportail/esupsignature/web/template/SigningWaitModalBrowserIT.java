@@ -20,7 +20,6 @@ import static org.esupportail.esupsignature.web.template.RgaaLotOneTestSupport.r
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class SigningWaitModalBrowserIT {
-
     @ParameterizedTest
     @CsvSource({
             "user/signrequests/includes/modals/show-modals, false",
@@ -129,7 +128,7 @@ class SigningWaitModalBrowserIT {
                 page.evaluate("() => updateSigning('end', 'Traitement terminé')");
                 assertThat(dialog.locator("#es-id-signbooks-reload")).isVisible();
                 assertThat(dialog.locator("#es-id-signbooks-reports")).isVisible();
-                RgaaLotOneTestSupport.assertDialogLayout(dialog, true);
+                RgaaLotOneTestSupport.assertDialogLayout(dialog);
             }
             page.evaluate("async () => { failSigning(); await window.signing; }");
             if (bulk) {

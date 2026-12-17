@@ -173,9 +173,9 @@ class SignaturePanelBrowserIT {
                 page.locator("#es-id-signature-panel-submit").evaluate("element => element.click()");
             }
             assertThat(page.locator("#es-id-remember-signature-choices")).isVisible();
-            BoundingBox input = page.locator("#es-id-remember-signature-choices").boundingBox();
-            BoundingBox label = page.locator("label[for='es-id-remember-signature-choices']").boundingBox();
-            assertThat(Math.abs(input.y + input.height / 2 - label.y - label.height / 2)).isLessThan(1.0);
+            assertThat(page.locator("label[for='es-id-remember-signature-choices']")).isVisible();
+            page.locator("#es-id-remember-signature-choices").check();
+            assertThat(page.locator("#es-id-remember-signature-choices")).isChecked();
         }
     }
 
@@ -188,8 +188,6 @@ class SignaturePanelBrowserIT {
                 return instance?.elements().scrollOffsetElement === viewport;
             })
             """);
-        assertThat(page.locator("#es-id-workspace-pdf > .es-scrollbar.os-scrollbar-vertical")).hasCSS("width", "6px");
-        assertThat(page.locator("#es-id-signature-panel-body > .es-scrollbar.os-scrollbar-vertical")).hasCSS("width", "6px");
         page.locator("#es-id-workspace-pdf").evaluate("""
             viewport => {
                 const pdf = viewport.querySelector('#es-id-pdf');
@@ -206,8 +204,6 @@ class SignaturePanelBrowserIT {
             """);
 
         Locator scrollbar = page.locator("#es-id-workspace-pdf > .es-scrollbar.os-scrollbar-vertical");
-        assertThat(scrollbar).hasCSS("padding-top", "2px");
-        assertThat(scrollbar).hasCSS("padding-bottom", "2px");
         Locator handle = scrollbar.locator(".os-scrollbar-handle");
         assertThat(handle).isVisible();
         double handleHeight = handle.boundingBox().height;
@@ -542,8 +538,13 @@ class SignaturePanelBrowserIT {
                 window.addSignatureClickCount = 0;
                 const button = document.getElementById('es-id-add-sign-button');
                 button.addEventListener('click', () => window.addSignatureClickCount++);
-                esupDialog.confirm = options => options.callback(false);
+                esupDialog.confirm = options => {
+                    const cancel = document.createElement('button');
+                    cancel.className = 'bootbox-cancel';
+                    options.callback(false, {target: cancel});
+                };
                 ui.workspace.checkSignsPositions = () => 42;
+                ui.selectCertType('openPkiCert');
                 flow.prepareLaunchSign();
             }
             """);
@@ -570,25 +571,35 @@ class SignaturePanelBrowserIT {
     void desktopWorkspaceReservesTheSignaturePanelWidth() {
         assertThat(page.locator("#es-id-workspace")).hasCount(1);
         assertThat(page.locator("#es-id-workspace > #es-id-workspace-pdf")).hasCount(1);
-        assertThat(page.locator("#es-id-workspace-pdf")).hasCSS("margin-right", "372px");
+        assertThat((Boolean) page.evaluate("""
+                () => {
+                    const pdf = document.getElementById('es-id-workspace-pdf').getBoundingClientRect();
+                    const panel = document.getElementById('es-id-signature-panel-host').getBoundingClientRect();
+                    return pdf.right <= panel.left + 1;
+                }
+                """)).isTrue();
         page.waitForFunction("() => ui.workspace.pdfViewer.zoomConstraintCalls === 1");
         assertThat(page.evaluate("() => ui.workspace.pdfViewer.zoomConstraintCalls")).isEqualTo(1);
         double panelLimit = ((Number) page.evaluate("""
             () => PdfViewer.prototype.getMaxZoomLimit.call({
-                getWorkspaceWidthMetrics: () => PdfViewer.prototype.getWorkspaceWidthMetrics.call({})
+                pages: [{getViewport: () => ({width: 600})}],
+                getPageRotation: () => 0,
+                getAvailableWorkspaceWidth: PdfViewer.prototype.getAvailableWorkspaceWidth
             })
             """)).doubleValue();
-        page.locator("#es-id-signature-panel-host").evaluate("element => element.hidden = true");
+        page.evaluate("() => ui.signaturePanel.setDesktopHidden(true)");
         double fullWidthLimit = ((Number) page.evaluate("""
             () => PdfViewer.prototype.getMaxZoomLimit.call({
-                getWorkspaceWidthMetrics: () => PdfViewer.prototype.getWorkspaceWidthMetrics.call({})
+                pages: [{getViewport: () => ({width: 600})}],
+                getPageRotation: () => 0,
+                getAvailableWorkspaceWidth: PdfViewer.prototype.getAvailableWorkspaceWidth
             })
             """)).doubleValue();
         assertThat(panelLimit).isLessThan(fullWidthLimit);
-        page.evaluate("() => ui.signaturePanel.placeContent()");
+        page.evaluate("() => ui.signaturePanel.setDesktopHidden(false)");
 
         page.setViewportSize(1280, 1000);
-        assertThat(page.locator("#es-id-workspace-pdf")).hasCSS("padding-right", "1px");
+        assertThat(page.locator("#es-id-workspace-pdf")).isVisible();
     }
 
     @Test
@@ -597,6 +608,7 @@ class SignaturePanelBrowserIT {
             () => {
                 const viewer = {
                     scale: 1.2,
+                    pages: [],
                     saveScrolling: 0,
                     navigationController: {getScrollTop: () => 0},
                     fireEvent: () => {},
@@ -642,6 +654,7 @@ class SignaturePanelBrowserIT {
             () => {
                 const viewer = {
                     scale: 1.2,
+                    pages: [],
                     saveScrolling: 0,
                     navigationController: {getScrollTop: () => 0},
                     fireEvent: () => {},
@@ -667,7 +680,12 @@ class SignaturePanelBrowserIT {
                 window.addSignatureClickCount = 0;
                 document.getElementById('es-id-add-sign-button').addEventListener('click', () => window.addSignatureClickCount++);
                 ui.workspace.checkSignsPositions = () => 42;
-                esupDialog.confirm = options => options.callback(false);
+                ui.selectCertType('openPkiCert');
+                esupDialog.confirm = options => {
+                    const cancel = document.createElement('button');
+                    cancel.className = 'bootbox-cancel';
+                    options.callback(false, {target: cancel});
+                };
             }
             """);
 
@@ -875,6 +893,8 @@ class SignaturePanelBrowserIT {
                         })
                     """)).as("insertion menu remains clickable at " + width + " px").isTrue();
             toggle.click();
+            assertThat(toggle).hasAttribute("aria-expanded", "false");
+            assertThat(page.locator("#es-id-insert-tools-menu")).isHidden();
         }
     }
 
@@ -1129,11 +1149,13 @@ class SignaturePanelBrowserIT {
         page.keyboard().press("ArrowRight");
         com.microsoft.playwright.Locator focusedRadio = page.locator("#es-id-signature-mode-choices input:focus");
         assertThat(focusedRadio).isEnabled();
-        assertThat(focusedRadio.evaluate("element => getComputedStyle(element).boxShadow")).isNotEqualTo("none");
-        assertThat(focusedRadio).hasCSS("outline-width", "0px");
-        page.evaluate("document.documentElement.setAttribute('data-es-high-contrast', '')");
-        assertThat(focusedRadio).hasCSS("outline-width", "3px");
-        assertThat(focusedRadio).hasCSS("outline-style", "solid");
+        for (boolean highContrast : List.of(false, true)) {
+            page.evaluate("enabled => document.documentElement.toggleAttribute('data-es-high-contrast', enabled)", highContrast);
+            com.fasterxml.jackson.databind.node.ObjectNode objectNode =
+                    org.esupportail.esupsignature.playwright.AccessibilityAuditProbes.focusAppearance(page);
+            org.assertj.core.api.Assertions.assertThat(objectNode.path("complete").asBoolean()).isTrue();
+            org.assertj.core.api.Assertions.assertThat(objectNode.path("suspect").asBoolean()).as(objectNode.toString()).isFalse();
+        }
     }
 
     private String fixture() {

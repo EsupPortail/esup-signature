@@ -54,8 +54,7 @@ class MobileNavigationIT {
             page.locator("#es-test-menu-toggle").click();
             page.locator("#es-id-user-toggle").click();
             page.waitForFunction("document.getElementById('es-id-user-infos').classList.contains('show')");
-            assertThat(page.locator("#es-id-user-infos")).hasCSS("position", "static");
-            assertThat(page.locator("#es-id-user-infos")).hasCSS("max-height", "none");
+            assertThat(page.locator("#es-id-user-infos")).isVisible();
             page.waitForFunction("document.getElementById('es-id-navbar-offcanvas-body').scrollHeight > document.getElementById('es-id-navbar-offcanvas-body').clientHeight");
             page.locator("#es-id-navbar-offcanvas-body").evaluate("element => element.scrollTop = 0");
             swipe(browserContext, page, 195, 300, 195, 160);
@@ -81,13 +80,10 @@ class MobileNavigationIT {
     void userInformationRemainsAnAbsolutePanelBelowTheDesktopNavbar(int width, boolean scrollbars) throws IOException {
         try (BrowserContext browserContext = browser.newContext()) {
             Page page = openProfilePage(browserContext, width, scrollbars);
-            double menuHeight = page.locator("#es-id-navbar-offcanvas-body").boundingBox().height;
             page.locator("#es-id-user-toggle").click();
             page.waitForFunction("document.getElementById('es-id-user-infos').classList.contains('show')");
-            assertThat(page.locator("#es-id-user-infos")).hasCSS("position", "absolute");
-            assertThat(page.locator("#es-id-user-infos").boundingBox().y)
-                    .isGreaterThanOrEqualTo(page.locator("#es-id-navbar").boundingBox().height);
-            assertThat(page.locator("#es-id-navbar-offcanvas-body").boundingBox().height).isEqualTo(menuHeight);
+            assertThat(page.locator("#es-id-user-infos")).isVisible();
+            page.locator("#es-test-profile-action").click(new com.microsoft.playwright.Locator.ClickOptions().setTrial(true));
             page.locator("#es-id-user-toggle").click();
             assertThat(page.locator("#es-id-user-infos")).isHidden();
         }

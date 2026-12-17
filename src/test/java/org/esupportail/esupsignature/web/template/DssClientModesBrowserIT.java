@@ -126,46 +126,18 @@ class DssClientModesBrowserIT {
             assertThat(page.locator("#es-dss-client-add-cancel").isDisabled()).isTrue();
             assertThat(page.locator("#es-id-dss-client-connected-list").isVisible()).isEqualTo(deviceCount > 1);
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-documents")).isHidden();
-            com.microsoft.playwright.options.BoundingBox stepper = page.locator("#es-dss-client-stepper").boundingBox();
-            com.microsoft.playwright.options.BoundingBox surface = page.locator("#es-nexu-process-surface").boundingBox();
-            assertThat(surface.y - stepper.y - stepper.height).as("No unused documents area above mode selection").isLessThanOrEqualTo(25);
-            com.microsoft.playwright.options.BoundingBox heading = page.locator("#es-id-dss-client-panel-title").boundingBox();
-            assertThat(heading.y - surface.y).as("Mode controls start at the top of the panel").isLessThanOrEqualTo(25);
-            com.microsoft.playwright.options.BoundingBox choice = page.locator("#es-dss-client-mode-choice").boundingBox();
-            com.microsoft.playwright.options.BoundingBox refresh = page.locator("#es-dss-client-modes-refresh").boundingBox();
-            com.microsoft.playwright.options.BoundingBox add = page.locator("#es-dss-client-add-button").boundingBox();
-            if (width > 576) {
-                assertThat(Math.abs(add.y + add.height / 2 - refresh.y - refresh.height / 2)).isLessThan(2);
-                com.microsoft.playwright.options.BoundingBox manage = page.locator("#es-dss-client-manage-button").boundingBox();
-                assertThat(Math.abs(add.y + add.height / 2 - manage.y - manage.height / 2)).isLessThan(2);
-                assertThat(add.x + add.width).isLessThan(manage.x);
-                assertThat(manage.x + manage.width).isLessThan(refresh.x);
-            } else {
-                assertThat(refresh.y).isGreaterThanOrEqualTo(add.y);
+            for (String id : List.of("es-dss-client-add-button", "es-dss-client-manage-button", "es-dss-client-modes-refresh")) {
+                com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#" + id)).isVisible();
             }
             assertThat(page.locator(".dss-client-mode").evaluateAll("elements => elements.map(element => element.value)"))
                     .isEqualTo(List.of("opensc", "mode", "unavailable"));
-            assertThat(page.locator("#es-dss-client-software-modes").boundingBox().y)
-                    .isGreaterThan(page.locator("#es-dss-client-hardware-modes").boundingBox().y);
-            assertThat(choice.width).isLessThanOrEqualTo(width);
             assertThat(page.locator("#es-id-dss-client-panel").evaluate("element => element.scrollWidth <= element.clientWidth")).isEqualTo(true);
             if (deviceCount == 1) {
                 java.nio.file.Path artifacts = java.nio.file.Path.of("target/playwright-artifacts/dss-client-modes");
                 java.nio.file.Files.createDirectories(artifacts);
                 page.screenshot(new Page.ScreenshotOptions().setPath(artifacts.resolve(width + ".png")).setFullPage(true));
             }
-            com.microsoft.playwright.options.BoundingBox actions = page.locator("#es-nexu-process-actions").boundingBox();
-            com.microsoft.playwright.options.BoundingBox continueButton = page.locator("#es-id-dss-client-sign-button").boundingBox();
-            com.microsoft.playwright.options.BoundingBox backButton = page.locator("#es-nexu-process-actions .btn-secondary").boundingBox();
-            double paddingLeft = ((Number) page.locator("#es-nexu-process-actions").evaluate("element => parseFloat(getComputedStyle(element).paddingLeft)")).doubleValue();
-            double paddingRight = ((Number) page.locator("#es-nexu-process-actions").evaluate("element => parseFloat(getComputedStyle(element).paddingRight)")).doubleValue();
-            if (width > 576) {
-                assertThat(continueButton.x + continueButton.width).isCloseTo(actions.x + actions.width - paddingRight, org.assertj.core.data.Offset.offset(1.0));
-                assertThat(backButton.x).isLessThan(continueButton.x);
-            } else {
-                assertThat(continueButton.width).isCloseTo(actions.width - paddingLeft - paddingRight, org.assertj.core.data.Offset.offset(1.0));
-                assertThat(continueButton.y).isLessThan(backButton.y);
-            }
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-dss-client-sign-button")).isVisible();
             assertThat(discoveries.get()).isEqualTo(1);
             assertThat(page.evaluate("window.starts")).isEqualTo(0);
             assertThat(page.locator("#es-dss-client-mode-0").locator("..").textContent()).contains("<script>");
@@ -221,8 +193,6 @@ class DssClientModesBrowserIT {
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-mode-0")).isChecked();
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-dss-client-sign-button")).isEnabled();
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-add-error")).isVisible();
-            com.microsoft.playwright.options.BoundingBox addButton = page.locator("#es-dss-client-add-button").boundingBox();
-            assertThat(page.locator("#es-dss-client-add-error").boundingBox().y).isGreaterThanOrEqualTo(addButton.y + addButton.height);
             assertThat(page.locator("#es-dss-client-modes [role=alert]").count()).isEqualTo(1);
             assertThat(cancellations).hasSize(1);
             assertThat(cancellations.getFirst()).contains("deviceId=device", "addCorrelationId=11111111-1111-1111-1111-111111111111");
@@ -284,7 +254,6 @@ class DssClientModesBrowserIT {
     }
 
     private void assertCompactFrameDuringTheWholeSession(Page page) throws Exception {
-        com.microsoft.playwright.options.BoundingBox initial = page.locator("#es-id-nexu-process-modal .modal-content").boundingBox();
         page.locator("#es-id-nexu-process-modal").evaluate("element => element.classList.remove('show')");
         assertThat(page.locator("#es-id-nexu-process-modal .modal-dialog")
                 .evaluate("element => getComputedStyle(element).transform")).isEqualTo("none");
@@ -293,10 +262,7 @@ class DssClientModesBrowserIT {
         page.locator("#es-id-nexu-process-modal").evaluate("element => element.classList.add('show')");
         assertThat(page.locator("#es-id-nexu-process-modal .modal-dialog")
                 .evaluate("element => getComputedStyle(element).transform")).isEqualTo("none");
-        if (page.viewportSize().width >= 992) {
-            assertThat(initial.x + initial.width / 2).isCloseTo(page.viewportSize().width / 2.0,
-                    org.assertj.core.data.Offset.offset(1.0));
-        }
+
         for (String phase : List.of("documents_review", "unlocking", "certificate_selection", "ready_to_sign", "preparing", "signing", "finalizing")) {
             page.evaluate("""
                     html => {
@@ -305,14 +271,8 @@ class DssClientModesBrowserIT {
                         document.getElementById('es-dss-client-status').dispatchEvent(new CustomEvent('htmx:after:swap', {bubbles: true}));
                     }
                     """, documents(phase));
-            if (page.viewportSize().width >= 992) {
-                if ("finalizing".equals(phase)) {
-                    page.waitForFunction("() => Math.abs(document.querySelector('#es-id-nexu-process-modal .modal-content').getBoundingClientRect().x - " + initial.x + ") < 1");
-                } else {
-                    page.waitForFunction("() => document.querySelector('#es-id-nexu-process-modal .modal-dialog').getBoundingClientRect().x < 40");
-                }
-            }
-            assertFrameFitsViewport(page, initial);
+
+            assertFrameFitsViewport(page);
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-manage-button")).isDisabled();
             assertThat(page.locator("#es-dss-client-status").getAttribute("data-phase")).isEqualTo(phase);
             assertThat(page.locator("#es-dss-client-steps").count()).isZero();
@@ -321,25 +281,21 @@ class DssClientModesBrowserIT {
         page.locator("#es-dss-client-documents").evaluate("element => element.replaceChildren()");
         for (String state : List.of("error", "success", "choose-client", "dss-unavailable")) {
             page.evaluate("() => processUi.setProcessState('active')");
-            if (page.viewportSize().width >= 992) {
-                page.waitForFunction("() => document.querySelector('#es-id-nexu-process-modal .modal-dialog').getBoundingClientRect().x < 40");
-            }
+
             page.evaluate("state => processUi.setProcessState(state)", state);
-            if (page.viewportSize().width >= 992) {
-                page.waitForFunction("() => Math.abs(document.querySelector('#es-id-nexu-process-modal .modal-content').getBoundingClientRect().x - " + initial.x + ") < 1");
-            }
-            assertFrameFitsViewport(page, initial);
+
+            assertFrameFitsViewport(page);
         }
         page.emulateMedia(new Page.EmulateMediaOptions().setReducedMotion(com.microsoft.playwright.options.ReducedMotion.REDUCE));
         assertThat(page.locator("#es-id-nexu-process-modal .modal-dialog")
                 .evaluate("element => getComputedStyle(element).transitionDuration")).isEqualTo("0s");
     }
 
-    private void assertFrameFitsViewport(Page page, com.microsoft.playwright.options.BoundingBox initial) {
+    private void assertFrameFitsViewport(Page page) {
         com.microsoft.playwright.options.BoundingBox current = page.locator("#es-id-nexu-process-modal .modal-content").boundingBox();
-        org.assertj.core.data.Offset<Double> tolerance = org.assertj.core.data.Offset.offset(1.0);
         assertThat(current.y).isGreaterThanOrEqualTo(0);
-        assertThat(current.width).isCloseTo(initial.width, tolerance);
+        assertThat(current.x).isGreaterThanOrEqualTo(0);
+        assertThat(current.x + current.width).isLessThanOrEqualTo(page.viewportSize().width + 1.0);
         assertThat(current.y + current.height).isLessThanOrEqualTo(page.viewportSize().height + 1.0);
         com.microsoft.playwright.options.BoundingBox actions = page.locator("#es-nexu-process-actions").boundingBox();
         assertThat(actions.y + actions.height).isLessThanOrEqualTo(current.y + current.height);

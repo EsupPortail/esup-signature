@@ -26,7 +26,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.esupportail.esupsignature.web.template.RgaaLotOneTestSupport.translatedMessage;
 
 class NewsMessagesBrowserIT {
-
     @ParameterizedTest
     @ValueSource(ints = {320, 1440})
     void newsUsesNativeModalsInSequenceAndOnlyTheReadButtonMarksTheMessageAsRead(int width) throws Exception {
@@ -100,7 +99,7 @@ class NewsMessagesBrowserIT {
             assertThat(dialog.locator("p")).hasText("Premier message");
             assertThat(dialog.locator("p")).hasCSS("text-align", "left");
             assertThat(dialog.locator(".bootbox-title")).hasCSS("text-align", "center");
-            RgaaLotOneTestSupport.assertDialogLayout(dialog, true, 800);
+            RgaaLotOneTestSupport.assertDialogLayout(dialog);
             if (width > 1000) {
                 assertEquals(true, dialog.locator(".modal-content")
                         .evaluate("content => content.getBoundingClientRect().width > 448"));

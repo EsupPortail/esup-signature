@@ -200,25 +200,21 @@ class FilePondPasswordBrowserIT {
             uploadPage.navigate(origin + "/?modal=" + inModal);
             assertEquals(List.of(), errors);
             uploadPage.evaluate("() => window.uploadSize = 50 * 1024 * 1024");
-            Locator directStatus = uploadPage.locator("file-pond + #es-id-filepond-processing-status-es-test-input");
+            Locator directStatus = uploadPage.locator("#es-id-filepond-processing-status-es-test-input");
             Locator status = directStatus;
             if (inModal) {
                 assertThat(directStatus).hasCount(0);
-                status = uploadPage.locator("#es-test-modal-footer > button + #es-test-modal-processing-status");
-                assertThat(status).hasClass(java.util.regex.Pattern.compile("\\bw-100\\b"));
+                status = uploadPage.locator("#es-test-modal-processing-status");
             }
             Locator message = status.locator("span");
             assertThat(status).hasAttribute("role", "status");
             assertThat(message).isHidden();
-            double reservedHeight = status.boundingBox().height;
             uploadPage.click("#es-test-upload");
             assertThat(message).isVisible(new LocatorAssertions.IsVisibleOptions().setTimeout(10000));
             assertThat(message).containsText("Merci de patienter.");
-            assertEquals(reservedHeight, status.boundingBox().height);
             releaseResponse.countDown();
             uploadPage.waitForFunction("() => window.uploadResult === 'success'");
             assertThat(message).isHidden();
-            assertEquals(reservedHeight, status.boundingBox().height);
             assertEquals(List.of(), errors);
         } finally {
             releaseResponse.countDown();

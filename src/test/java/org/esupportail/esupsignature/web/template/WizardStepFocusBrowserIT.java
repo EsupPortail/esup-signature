@@ -50,7 +50,7 @@ class WizardStepFocusBrowserIT {
             page.addScriptTag(new Page.AddScriptTagOptions().setContent(wizard + """
                     window.ui = Object.create(WizUi.prototype);
                     ui.div = document.querySelector('#es-test-root'); ui.modal = document.querySelector('#es-test-modal');
-                    ui.fileInput = {adapter: {command: () => 1}};
+                    ui.fileInput = {adapter: {command: () => 1, setControlsDisabled: () => {}}};
                     ui.recipientsEmailsSelect = {slimSelect:{getSelected: () => ['signer@example.org']}};
                     ui.initFastSignSteps();
                     bootstrap.Modal.getOrCreateInstance(document.getElementById('es-test-modal')).show();
@@ -107,7 +107,6 @@ class WizardStepFocusBrowserIT {
             assertThat(page.locator("#es-test-next-heading")).isFocused();
             assertEquals(true, page.locator(".modal-body").evaluate("body => body.scrollTop === 0"));
             assertThat(page.locator("#es-test-next-input")).isInViewport();
-
         }
     }
 

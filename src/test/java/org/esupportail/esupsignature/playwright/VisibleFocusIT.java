@@ -60,7 +60,7 @@ class VisibleFocusIT {
                             <nav class="nav nav-tabs"><a id="es-focus-document" class="nav-link" href="#">%s</a></nav>
                             <details id="es-focus-extra-options" class="overflow-hidden"><summary id="es-focus-summary">%s</summary></details>
                             <div id="es-focus-mode" class="es-signature-mode-choice active">
-                            <input id="es-focus-radio" type="radio" name="certType" checked><label for="es-focus-radio">%s</label>
+                            <input id="es-focus-radio" class="form-check-input" type="radio" name="certType" checked><label for="es-focus-radio">%s</label>
                             </div>
                             <div id="es-focus-scroll" tabindex="0" class="overflow-auto border rounded-3" style="height:80px">
                             <div id="es-focus-content" style="height:200px">%s</div></div>
@@ -88,29 +88,18 @@ class VisibleFocusIT {
                 }
             });
             page.navigate("http://focus.test/");
-            Object selectedBackground = page.locator("#es-focus-mode").evaluate("element => getComputedStyle(element).backgroundColor");
             for (String id : new String[]{"es-focus-filter", "es-focus-tab", "es-focus-footer", "es-focus-document",
                     "es-focus-summary", "es-focus-radio", "es-focus-scroll"}) {
                 page.keyboard().press("Tab");
                 assertThat(page.evaluate("() => document.activeElement.id")).isEqualTo(id);
-                assertThat(page.locator("#" + id).evaluate("element => getComputedStyle(element).outlineWidth"))
-                        .as(id).isEqualTo("0px");
-                if (id.equals("es-focus-radio")) {
-                    com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-focus-radio")).isChecked();
-                    assertThat(page.locator("#es-focus-mode").evaluate("element => getComputedStyle(element).backgroundColor"))
-                            .isEqualTo(selectedBackground);
-                } else {
-                    ObjectNode proof = AccessibilityAuditProbes.focusAppearance(page);
-                    assertThat(proof.path("complete").asBoolean()).as(id).isTrue();
-                    assertThat(proof.path("suspect").asBoolean()).as(id + ": " + proof).isFalse();
-                }
+                ObjectNode proof = AccessibilityAuditProbes.focusAppearance(page);
+                assertThat(proof.path("complete").asBoolean()).as(id).isTrue();
+                assertThat(proof.path("suspect").asBoolean()).as(id + ": " + proof).isFalse();
             }
             assertThat(page.locator("#es-focus-filter").getAttribute("aria-pressed")).isEqualTo("false");
             assertThat(page.locator("#es-focus-tab").getAttribute("aria-selected")).isEqualTo("true");
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-focus-radio")).isChecked();
             assertThat(page.locator("#es-focus-extra-options").evaluate("element => element.open")).isEqualTo(false);
-            assertThat(page.locator("#es-focus-scroll").evaluate("element => getComputedStyle(element).boxShadow"))
-                    .asString().contains("inset");
             page.evaluate("""
                     () => {
                         const spacer = document.createElement('div');

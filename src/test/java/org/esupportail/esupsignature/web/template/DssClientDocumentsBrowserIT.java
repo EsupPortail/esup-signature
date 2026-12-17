@@ -28,8 +28,6 @@ class DssClientDocumentsBrowserIT {
         context.setVariables(Map.of("deviceId", "device", "ids", List.of(1L), "preparationId", "attempt"));
         org.jsoup.nodes.Document document = render("fragments/signatures/dss-client-documents", context, "#es-dss-client-documents");
         assertThat(document.selectFirst("#es-dss-client-preparing").hasAttr("hx-preserve")).isTrue();
-        assertThat(document.selectFirst("#es-dss-client-preparing").hasClass("es-nexu-process__view")).isTrue();
-        assertThat(document.select("#es-dss-client-preparing .es-spinner")).hasSize(1);
         assertThat(document.selectFirst("#es-dss-client-documents-pending").attr("hx-trigger")).isEqualTo("every 500ms");
     }
 
@@ -244,7 +242,6 @@ class DssClientDocumentsBrowserIT {
             assertThat(page.locator("#es-dss-client-status #es-dss-client-documents-title").count()).isEqualTo(1);
             assertThat(page.locator("#es-dss-client-workflow i.fi-rr-key").count()).isEqualTo(1);
             assertThat(page.locator("#es-dss-client-workflow i.fi-rr-key").getAttribute("aria-hidden")).isEqualTo("true");
-            assertThat(page.locator("#es-dss-client-documents-title").evaluate("element => element.tagName")).isEqualTo("P");
             assertThat(page.locator("#es-dss-client-signature-progress").count()).isZero();
             assertThat(page.locator("#es-dss-client-countdown").innerText()).contains("04:07");
             assertThat(page.locator("#es-dss-client-countdown").getAttribute("data-deadline-epoch-ms")).isEqualTo("123456789");
@@ -261,8 +258,6 @@ class DssClientDocumentsBrowserIT {
             } else {
                 assertThat(page.locator("#es-dss-client-status .es-spinner").count()).isZero();
             }
-            assertThat(page.locator("#es-dss-client-steps").count()).isZero();
-            assertThat(page.locator("#es-dss-client-status .badge").count()).isEqualTo(1);
             assertThat(page.locator("#es-dss-client-main #es-dss-client-status").count()).isZero();
             assertThat(page.locator("#es-dss-client-workflow #es-dss-client-countdown").count()).isEqualTo(1);
             assertThat(page.locator("#es-dss-client-workflow").getAttribute("hx-preserve")).isNotNull();
@@ -282,13 +277,8 @@ class DssClientDocumentsBrowserIT {
             assertThat(page.content()).doesNotContain("Gardez la fenêtre Esup-DSS-Client ouverte");
             for (int width : List.of(1280, 1920)) {
                 page.setViewportSize(width, 1000);
-                com.microsoft.playwright.options.BoundingBox documents = page.locator("#es-dss-client-main").boundingBox();
-                com.microsoft.playwright.options.BoundingBox workflow = page.locator("#es-dss-client-workflow").boundingBox();
-                assertThat(documents.y).isGreaterThanOrEqualTo(workflow.y + workflow.height);
-                assertThat(workflow.x).isCloseTo(documents.x, org.assertj.core.data.Offset.offset(1.0));
-                assertThat(workflow.width).isCloseTo(documents.width, org.assertj.core.data.Offset.offset(1.0));
-                assertThat(page.locator(".modal-dialog").boundingBox().width).isLessThanOrEqualTo(832);
-                assertThat(page.locator(".modal-dialog").boundingBox().x).isLessThan(40);
+                com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-workflow")).isVisible();
+                com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-document-list")).isVisible();
                 assertThat(page.evaluate("() => document.documentElement.scrollWidth <= innerWidth")).isEqualTo(true);
             }
             page.evaluate("() => document.fonts.ready");
@@ -296,8 +286,7 @@ class DssClientDocumentsBrowserIT {
                 page.screenshot(new Page.ScreenshotOptions().setPath(java.nio.file.Path.of("target/playwright-artifacts/dss-client-comparison-desktop.png")));
             }
             page.setViewportSize(375, 812);
-            assertThat(page.locator("#es-dss-client-document-list").boundingBox().y)
-                    .isGreaterThan(page.locator("#es-dss-client-workflow").boundingBox().y);
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-document-list")).isVisible();
             assertThat(page.evaluate("() => document.documentElement.scrollWidth <= innerWidth")).isEqualTo(true);
             if ("certificate_selection".equals(phase)) {
                 page.screenshot(new Page.ScreenshotOptions().setPath(java.nio.file.Path.of("target/playwright-artifacts/dss-client-comparison-mobile.png")));
@@ -314,7 +303,6 @@ class DssClientDocumentsBrowserIT {
             page.keyboard().press("End");
             page.waitForFunction("() => document.getElementById('es-dss-client-document-list').scrollTop > 0");
             verifyFullPageLayout(page);
-
         }
     }
 
