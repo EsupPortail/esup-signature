@@ -252,13 +252,21 @@ class FilePondFilesInputAdapter {
                 return this.cancel();
             case "unlock":
                 this.locked = false;
+                this.setControlsDisabled(false);
                 return this.input;
             case "lock":
                 this.locked = true;
+                this.setControlsDisabled(true);
                 return this.input;
             default:
                 console.debug("Unsupported FilePond fileinput command", command);
                 return this.input;
+        }
+    }
+
+    setControlsDisabled(disabled) {
+        if (this.pond?.element) {
+            this.pond.element.inert = disabled;
         }
     }
 
@@ -290,6 +298,7 @@ class FilePondFilesInputAdapter {
         }
         const uploadRunId = ++this.uploadRunId;
         this.locked = true;
+        this.setControlsDisabled(true);
         this.batchCancelled = false;
         this.uploadErrorNotified = false;
         this.uploadAbortNotified = false;
@@ -304,6 +313,7 @@ class FilePondFilesInputAdapter {
                 if (filesToProcess.length === 0) {
                     return this.synchronizeDocumentOrder().then(() => {
                         this.locked = false;
+                        this.setControlsDisabled(false);
                         this.triggerBatchUploadSuccess([]);
                         return [];
                     });
@@ -316,6 +326,7 @@ class FilePondFilesInputAdapter {
                     return [];
                 }
                 this.locked = false;
+                this.setControlsDisabled(false);
                 this.triggerBatchUploadSuccess(files);
                 return files;
             })
@@ -324,6 +335,7 @@ class FilePondFilesInputAdapter {
                     return [];
                 }
                 this.locked = false;
+                this.setControlsDisabled(false);
                 if (!this.batchCancelled && error?.aborted !== true && this.uploadErrorNotified !== true) {
                     this.notifyUploadError(this.getUploadErrorMessage(error));
                 }
@@ -406,6 +418,7 @@ class FilePondFilesInputAdapter {
             .filter(file => typeof file.abortProcessing === "function")
             .forEach(file => file.abortProcessing());
         this.locked = false;
+        this.setControlsDisabled(false);
         return this.input;
     }
 
@@ -655,6 +668,7 @@ class FilePondFilesInputAdapter {
         this.uploadRunId++;
         this.uploadAbortNotified = true;
         this.locked = false;
+        this.setControlsDisabled(false);
         this.uploadPromise = null;
         this.dispatchEvent("fileuploaderror", [{aborted: true, file}]);
         window.setTimeout(() => {
@@ -781,6 +795,7 @@ class FilePondFilesInputAdapter {
         this.uploadErrorNotified = true;
         const errorMessage = message || this.message("filepond.error.upload", "Erreur durant le transfert");
         this.locked = false;
+        this.setControlsDisabled(false);
         this.dispatchEvent("fileuploaderror", [errorMessage, file]);
         if (this.uploadErrorElement == null) {
             this.uploadErrorElement = document.createElement("div");

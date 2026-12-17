@@ -1,5 +1,6 @@
 package org.esupportail.esupsignature.web.controller;
 
+import org.esupportail.esupsignature.service.I18nMessageService;
 import java.util.Locale;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -17,7 +18,7 @@ class I18nControllerTest {
         messageSource.setBasename("i18n/messages");
         messageSource.setDefaultEncoding("UTF-8");
         messageSource.setFallbackToSystemLocale(false);
-        I18nController controller = new I18nController(messageSource, new ObjectMapper());
+        I18nController controller = new I18nController(new I18nMessageService(messageSource), new ObjectMapper());
 
         ResponseEntity<String> response = controller.messages(Locale.ENGLISH);
 
@@ -39,7 +40,7 @@ class I18nControllerTest {
         messageSource.setBasename("i18n/messages");
         messageSource.setDefaultEncoding("UTF-8");
         messageSource.setFallbackToSystemLocale(false);
-        I18nController controller = new I18nController(messageSource, new ObjectMapper());
+        I18nController controller = new I18nController(new I18nMessageService(messageSource), new ObjectMapper());
         assertThat(controller.messages(Locale.FRENCH).getBody()).contains(
                 "\"report.massSign.error\":\"La signature en masse a rencontré une erreur. Consultez les rapports de signature en masse pour en connaître le résultat.\"");
     }

@@ -130,7 +130,16 @@ class DssClientModesBrowserIT {
             assertThat(icon.y - surface.y).as("Mode controls start at the top of the panel").isLessThanOrEqualTo(25);
             com.microsoft.playwright.options.BoundingBox choice = page.locator("#es-dss-client-mode-choice").boundingBox();
             com.microsoft.playwright.options.BoundingBox refresh = page.locator("#es-dss-client-modes-refresh").boundingBox();
-            assertThat(Math.abs(choice.y - refresh.y)).isLessThan(2);
+            com.microsoft.playwright.options.BoundingBox add = page.locator("#es-dss-client-add-button").boundingBox();
+            if (width > 576) {
+                assertThat(Math.abs(add.y + add.height / 2 - refresh.y - refresh.height / 2)).isLessThan(2);
+            } else {
+                assertThat(refresh.y).isGreaterThanOrEqualTo(add.y);
+            }
+            assertThat(page.locator(".dss-client-mode").evaluateAll("elements => elements.map(element => element.value)"))
+                    .isEqualTo(List.of("opensc", "mode", "unavailable"));
+            assertThat(page.locator("#es-dss-client-software-modes").boundingBox().y)
+                    .isGreaterThan(page.locator("#es-dss-client-hardware-modes").boundingBox().y);
             assertThat(choice.width).isLessThanOrEqualTo(width);
             assertThat(page.locator("#es-id-dss-client-panel").evaluate("element => element.scrollWidth <= element.clientWidth")).isEqualTo(true);
             if (deviceCount == 1) {
@@ -184,6 +193,7 @@ class DssClientModesBrowserIT {
             assertThat(cancellations.getFirst()).contains("deviceId=device", "addCorrelationId=11111111-1111-1111-1111-111111111111");
             assertThat(page.evaluate("window.starts")).isEqualTo(1);
             assertStableFrameDuringTheWholeSession(page);
+            assertTerminalWebResults(page);
             page.reload();
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-mode-0")).isChecked();
             assertThat(page.evaluate("window.starts")).isEqualTo(0);
@@ -191,6 +201,7 @@ class DssClientModesBrowserIT {
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-mode-0")).isChecked();
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-dss-client-sign-button")).isEnabled();
             assertThat(page.evaluate("window.starts")).isEqualTo(0);
+            assertTerminalWebResults(page);
             if (deviceCount > 1) {
                 page.locator(".dss-client-device[value='device1']").check();
                 com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-modes")).hasAttribute("data-device-id", "device1");
@@ -206,6 +217,35 @@ class DssClientModesBrowserIT {
             }
             assertThat(errors).isEmpty();
         }
+    }
+
+    private void assertTerminalWebResults(Page page) {
+        for (String status : List.of("FAILED", "PARTIALLY_SUCCEEDED", "CANCELLED", "UNKNOWN")) {
+            page.evaluate("""
+                    status => {
+                        processUi.setProcessState('error');
+                        processUi.showDssClientResult({signatureStatus: status});
+                    }
+                    """, status);
+            String key = "failed";
+            if ("PARTIALLY_SUCCEEDED".equals(status)) {
+                key = "partial";
+            } else if ("CANCELLED".equals(status)) {
+                key = "cancelled";
+            } else if ("UNKNOWN".equals(status)) {
+                key = "unknown";
+            }
+            assertThat(page.locator("#es-id-error-text").innerText())
+                    .isEqualTo(RgaaLotOneTestSupport.translatedMessage("dssclient.result." + key));
+            assertThat(page.locator("#es-id-error-description").innerText())
+                    .contains("Vérifiez l’état des documents").doesNotContain("Aucune signature");
+            if ("PARTIALLY_SUCCEEDED".equals(status) || "UNKNOWN".equals(status)) {
+                com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-nexu-process-retry")).isHidden();
+            } else {
+                com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-nexu-process-retry")).isVisible();
+            }
+        }
+        page.evaluate("() => {processUi.setProcessState('choose-client'); processUi.updateDssClientContinue();}");
     }
 
     private void assertStableFrameDuringTheWholeSession(Page page) throws Exception {
@@ -229,10 +269,15 @@ class DssClientModesBrowserIT {
                     html => {
                         document.getElementById('es-dss-client-documents').outerHTML = html;
                         processUi.setProcessState('active');
+                        document.getElementById('es-dss-client-status').dispatchEvent(new CustomEvent('htmx:after:swap', {bubbles: true}));
                     }
                     """, documents(phase));
             if (page.viewportSize().width >= 992) {
-                page.waitForFunction("() => document.querySelector('#es-id-nexu-process-modal .modal-dialog').getBoundingClientRect().x < 40");
+                if ("finalizing".equals(phase)) {
+                    page.waitForFunction("() => Math.abs(document.querySelector('#es-id-nexu-process-modal .modal-content').getBoundingClientRect().x - " + initial.x + ") < 1");
+                } else {
+                    page.waitForFunction("() => document.querySelector('#es-id-nexu-process-modal .modal-dialog').getBoundingClientRect().x < 40");
+                }
             }
             assertFrameUnchanged(page, initial, actionsBottom);
             assertThat(page.locator("#es-dss-client-status").getAttribute("data-phase")).isEqualTo(phase);
@@ -305,6 +350,10 @@ class DssClientModesBrowserIT {
         org.thymeleaf.context.Context context = new org.thymeleaf.context.Context(Locale.FRENCH);
         context.setVariable("user", Map.of("id", "test-user"));
         org.jsoup.nodes.Document document = org.jsoup.Jsoup.parse(engine.process(body.outerHtml(), context));
+        document.head().appendElement("meta").attr("charset", "UTF-8");
+        for (String resource : List.of("/vendor/bootstrap/dist/css/bootstrap.min.css", "/css/colors.css", "/css/style.css", "/css/overrides.css")) {
+            document.head().appendElement("link").attr("rel", "stylesheet").attr("href", resource);
+        }
         org.jsoup.nodes.Document modal = org.jsoup.Jsoup.parse(signatureModal());
         document.body().appendChild(modal.selectFirst("#es-id-dss-client-device-template"));
         document.body().appendElement("div").attr("id", "es-nexu-page-panel")

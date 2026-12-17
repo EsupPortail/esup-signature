@@ -50,7 +50,7 @@ Le client retourne `local_pkcs12_add_cancel_ack` avec les deux corrélations, pu
 8. `sign_request` conserve les formats existants de `dataToSign`, `digestAlgo` et `documents`, avec une nouvelle corrélation et une nouvelle échéance.
 9. Le client compare strictement les groupes, fichiers, noms, ordres et SHA-256 des deux demandes et conserve le certificat sélectionné.
 10. Il calcule toutes les signatures, ferme les connexions au support et libère les secrets, puis envoie `sign_response`.
-11. Le serveur finalise les documents et transmet `session_result`.
+11. Après l’envoi réussi de `sign_response`, la fenêtre native se ferme ; cette fermeture ne confirme aucun enregistrement. Le serveur finalise les documents pendant que le web affiche la progression, puis transmet `session_result`.
 
 En cas d’échec cryptographique au milieu du lot, aucune valeur partielle n’est transmise. `error` indique `failedIndex` lorsqu’il est connu. `sign_progress` ne permet aucune finalisation anticipée.
 
@@ -78,7 +78,7 @@ Le client répond `session_result_ack` avec les mêmes identifiants. Pour N sign
 - `PARTIALLY_SUCCEEDED` : sous-ensemble non vide et incomplet ;
 - `FAILED` ou `CANCELLED` : liste vide.
 
-Les index désignent les finalisations complètes, y compris les mises à jour métier. Un échec après écriture d’un fichier peut laisser une signature enregistrée malgré une finalisation incomplète ; le web doit vérifier l’état réel avant toute nouvelle tentative. Seul `SUCCEEDED` ferme automatiquement la fenêtre. Un résultat invalide laisse un état non confirmé.
+Les index désignent les finalisations complètes, y compris les mises à jour métier. Un échec après écriture d’un fichier peut laisser une signature enregistrée malgré une finalisation incomplète ; le web doit vérifier l’état réel avant toute nouvelle tentative. La fenêtre native est déjà fermée après l’envoi réussi de `sign_response`. Les résultats, même répétés, sont validés et acquittés en arrière-plan sans la rouvrir ; seul le web présente le résultat métier. Un résultat invalide laisse un état non confirmé.
 
 Le serveur conserve les résultats non acquittés **quinze minutes en mémoire après leur production**, indépendamment de la connexion. Il les renvoie au même appareil après authentification et négociation réussies, avec la même corrélation et le même contenu. Seul un accusé correspondant au poste, à la session et à la corrélation supprime le résultat. Une impossibilité d’envoi ne transforme pas la finalisation en échec.
 

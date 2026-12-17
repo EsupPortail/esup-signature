@@ -1,5 +1,6 @@
 package org.esupportail.esupsignature.web.template;
 
+import org.esupportail.esupsignature.service.I18nMessageService;
 import org.esupportail.esupsignature.playwright.PlaywrightTestSupport;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -71,7 +72,7 @@ class SelectUserBrowserIT {
                     messages.setBasename("i18n/messages");
                     messages.setFallbackToSystemLocale(false);
                     messages.setDefaultEncoding("UTF-8");
-                    I18nController controller = new I18nController(messages, new ObjectMapper());
+                    I18nController controller = new I18nController(new I18nMessageService(messages), new ObjectMapper());
                     route.fulfill(new Route.FulfillOptions().setContentType("text/javascript")
                             .setBody(controller.messages(Locale.FRENCH).getBody()));
                 } else if (path.equals("/user/signbooks") || path.startsWith("/user/signrequests/add-repeatable-step/")) {

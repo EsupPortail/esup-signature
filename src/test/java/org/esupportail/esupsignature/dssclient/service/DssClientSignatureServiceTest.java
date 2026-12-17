@@ -93,13 +93,49 @@ class DssClientSignatureServiceTest {
     }
 
     @Test
+    void threeSignaturesWaitForFinalizationBeforePublishingSuccess() throws Exception {
+        Fixture fixture = new Fixture();
+        fixture.forms.put(1L, scalar("first.pdf", "first"));
+        fixture.forms.put(2L, scalar("second.pdf", "second"));
+        fixture.forms.put(3L, scalar("third.pdf", "third"));
+        java.util.concurrent.CountDownLatch finalizing = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch finish = new java.util.concurrent.CountDownLatch(1);
+        when(fixture.nexuService.getSignDocumentResponse(eq(1L), any(), any(), eq("owner"))).thenAnswer(invocation -> {
+            finalizing.countDown();
+            if (!finish.await(10, java.util.concurrent.TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Finalization test timeout");
+            }
+            return null;
+        });
+        java.util.concurrent.ExecutorService executor = java.util.concurrent.Executors.newSingleThreadExecutor();
+        try {
+            java.util.concurrent.Future<?> signing = executor.submit(() -> fixture.sign(List.of(1L, 2L, 3L)));
+            org.junit.jupiter.api.Assertions.assertTrue(finalizing.await(10, java.util.concurrent.TimeUnit.SECONDS));
+            assertThat(fixture.signMessage.path("dataToSign")).hasSize(3);
+            verify(fixture.registry, never()).retainResult(anyString(), anyString(), anyString(), anyList());
+            finish.countDown();
+            signing.get(10, java.util.concurrent.TimeUnit.SECONDS);
+            verify(fixture.registry).retainResult(eq("device"), anyString(), eq("SUCCEEDED"), eq(List.of(0, 1, 2)));
+        } finally {
+            finish.countDown();
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
     void failedFileIsNotCountedAsFinalized() throws Exception {
         Fixture fixture = new Fixture();
         fixture.forms.put(1L, scalar("first.pdf", "first"));
         fixture.forms.put(2L, scalar("second.pdf", "second"));
         when(fixture.nexuService.getSignDocumentResponse(eq(2L), any(), any(), eq("owner")))
                 .thenThrow(new IllegalStateException("Storage failed"));
-        assertThatThrownBy(() -> fixture.sign(List.of(1L, 2L))).hasRootCauseMessage("Storage failed");
+        try {
+            fixture.sign(List.of(1L, 2L));
+            org.junit.jupiter.api.Assertions.fail("Expected finalization failure");
+        } catch (org.esupportail.esupsignature.dssclient.exception.DssClientSignatureException exception) {
+            assertThat(exception.getSignatureStatus()).isEqualTo("PARTIALLY_SUCCEEDED");
+            assertThat(exception.getFinalizedIndexes()).containsExactly(0);
+        }
         verify(fixture.registry).retainResult(eq("device"), anyString(), eq("PARTIALLY_SUCCEEDED"), eq(List.of(0)));
         verify(fixture.registry).startFinalization("device", 2);
         verify(fixture.registry, times(1)).advanceFinalization("device", 1);
@@ -122,7 +158,7 @@ class DssClientSignatureServiceTest {
         Fixture fixture = new Fixture();
         fixture.forms.put(1L, scalar("document.pdf", "initial"));
         fixture.changeDuringConfirmation = true;
-        assertThatThrownBy(() -> fixture.sign(List.of(1L))).hasMessage(fixture.documentErrorMessage("changed"));
+        assertThatThrownBy(() -> fixture.sign(List.of(1L))).hasRootCauseMessage(fixture.documentErrorMessage("changed"));
         assertThat(fixture.service.getPreparedDocuments("device", List.of(1L), "attempt")).isNull();
         verify(fixture.nexuService, never()).getSignDocumentResponse(anyLong(), any(), any(), anyString());
         fixture.changeDuringConfirmation = false;
@@ -354,7 +390,10 @@ class DssClientSignatureServiceTest {
                     if (forms.size() == 1) {
                         response.put("signatureValue", "AQ==");
                     } else {
-                        response.putArray("signatureValues").add("AQ==").add("Ag==");
+                        com.fasterxml.jackson.databind.node.ArrayNode values = response.putArray("signatureValues");
+                        for (int index = 0; index < forms.size(); index++) {
+                            values.add("AQ==");
+                        }
                     }
                     if (changeDuringConfirmation) {
                         source = "changed";

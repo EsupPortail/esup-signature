@@ -431,7 +431,7 @@ export class NexuProcessUi {
                 htmx.process(documentsElement);
             }
             this.setProcessState('error');
-            Nexu.error({responseJSON: error.responseJSON || error});
+            this.showDssClientResult(error.responseJSON);
         } finally {
             stopFinalizationProgress();
             attempt.completed = true;
@@ -445,6 +445,26 @@ export class NexuProcessUi {
         bar.style.width = '100%';
         bar.setAttribute('aria-valuenow', '100');
         await new Promise(resolve => window.setTimeout(resolve, 500));
+    }
+
+    showDssClientResult(result) {
+        let title = this.rootElement.dataset.resultUnknown;
+        if (result?.signatureStatus === 'PARTIALLY_SUCCEEDED') {
+            title = this.rootElement.dataset.resultPartial;
+        } else if (result?.signatureStatus === 'CANCELLED') {
+            title = this.rootElement.dataset.resultCancelled;
+        } else if (result?.signatureStatus === 'FAILED') {
+            title = result.userMessage || this.rootElement.dataset.resultFailed;
+        }
+        const heading = this.root.querySelector('#es-id-error-text');
+        const description = this.root.querySelector('#es-id-error-description');
+        if (heading) heading.textContent = title;
+        if (description) description.textContent = this.rootElement.dataset.resultVerify;
+        const details = this.root.querySelector('#es-id-errorcontent');
+        if (details) details.value = result?.technicalDetail || '';
+        this.root.querySelector('#es-id-collapse-error')?.classList.toggle('d-none', !result?.technicalDetail);
+        this.root.querySelector('#es-nexu-process-retry')?.classList.toggle('d-none',
+            result?.signatureStatus !== 'FAILED' && result?.signatureStatus !== 'CANCELLED');
     }
 
     completeSignature() {
@@ -485,6 +505,10 @@ export class NexuProcessUi {
         this.rootElement.addEventListener('htmx:after:swap', () => {
             this.restoreDssClientMode();
             this.updateDssClientContinue();
+            if (this.getConfig().dssClientMode
+                && this.root.querySelector('#es-dss-client-status')?.dataset.phase === 'finalizing') {
+                this.rootElement.closest('.modal-dialog')?.classList.remove('es-dss-client-dialog-local');
+            }
         });
         this.rootElement.addEventListener('htmx:before:request', event => {
             const source = event.detail.ctx.sourceElement;

@@ -2264,7 +2264,8 @@ button.close {
     overflow-y: auto;
 }
 
-#es-nexu-page-panel #es-dss-client-comparison {
+#es-dss-client-comparison,
+#es-dss-client-main {
     flex: 1 1 auto;
     min-height: 0;
 }
@@ -2275,10 +2276,14 @@ button.close {
 
 #es-dss-client-document-list {
     min-height: 0;
-    max-height: min(18rem, 35vh);
 }
 
 @media (min-width: 992px) {
+    #es-nexu-page-panel #es-dss-client-comparison {
+        width: 50%;
+        align-self: flex-start;
+    }
+
     .modal-dialog.es-dss-client-dialog {
         max-width: min(52rem, calc(100vw - 2 * var(--bs-modal-margin)));
         margin-left: max(var(--bs-modal-margin), calc((100% - 52rem) / 2));

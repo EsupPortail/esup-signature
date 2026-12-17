@@ -1,23 +1,23 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
-<div th:fragment="documents" id="es-dss-client-documents" class="my-3"
+<div th:fragment="documents" id="es-dss-client-documents" class="my-3 d-flex flex-column"
      th:attr="data-preparation-id=${preparationId},data-error-message=#{dssclient.documents.unavailable}">
     <div id="es-dss-client-documents-pending" th:if="${preparedDocuments == null}"
          th:attr="hx-get=@{/nexu-sign/dss-client-documents(deviceId=${deviceId},ids=${ids},preparationId=${preparationId})}"
          hx-trigger="every 500ms" hx-target="#es-dss-client-documents" hx-swap="outerHTML"></div>
-    <div id="es-dss-client-preparing" th:if="${preparedDocuments == null}" class="d-flex align-items-center gap-3" role="status">
-        <span class="es-spinner" aria-hidden="true"></span>
-        <p class="mb-0" th:text="#{dssclient.workflow.preparing}"></p>
+    <div id="es-dss-client-preparing" hx-preserve th:if="${preparedDocuments == null}" class="es-nexu-process__view my-auto" role="status">
+        <div id="es-dss-client-preparing-spinner" class="es-spinner mx-auto mb-3" aria-hidden="true"></div>
+        <h3 class="es-nexu-process__title" th:text="#{dssclient.workflow.preparing}"></h3>
     </div>
-    <div id="es-dss-client-comparison" class="d-flex flex-column gap-3 align-items-stretch">
+    <div id="es-dss-client-comparison" th:if="${preparedDocuments != null}" class="d-flex flex-column flex-grow-1 gap-3 align-items-stretch">
         <section id="es-dss-client-workflow" hx-preserve th:if="${workflow != null && !workflow.isEmpty()}"
-                 class="d-flex flex-column border rounded-4 p-3 bg-body"
+                 class="d-flex flex-column flex-shrink-0 border rounded-4 p-3 bg-body"
                  aria-labelledby="es-dss-client-documents-title">
             <div th:fragment="status" id="es-dss-client-status" th:if="${workflow != null && !workflow.isEmpty()}"
                     th:attr="data-phase=${workflow.phase},hx-get=@{/nexu-sign/dss-client-documents(deviceId=${deviceId},ids=${ids},preparationId=${preparationId},statusOnly=true)}"
                     hx-trigger="every 1s" hx-target="this" hx-swap="outerHTML">
                 <header class="d-flex align-items-center gap-3">
-                    <span th:if="${workflow.phase == 'preparing'}" class="es-spinner" aria-hidden="true"></span>
+                    <span id="es-dss-client-workflow-spinner" hx-preserve th:if="${workflow.phase == 'preparing'}" class="es-spinner" aria-hidden="true"></span>
                     <span th:unless="${workflow.phase == 'preparing'}" class="es-nexu-process__icon es-nexu-process__icon--primary mb-0 flex-shrink-0" aria-hidden="true"><i class="fi fi-rr-process"></i></span>
                     <div id="es-dss-client-step-heading">
                         <h4 id="es-dss-client-documents-title" class="h6 mb-1" th:text="#{${'dssclient.workflow.instruction.' + workflow.phase}}"></h4>
@@ -38,7 +38,7 @@
             <div th:replace="~{fragments/signatures/dss-client-documents :: finalizationProgress}"></div>
         </section>
         <section id="es-dss-client-main" th:if="${preparedDocuments != null}"
-                 class="d-flex flex-column border rounded-4 p-3 bg-body-tertiary"
+                 class="d-flex flex-column flex-grow-1 border rounded-4 p-3 bg-body-tertiary"
                  aria-labelledby="es-dss-client-documents-title">
             <section id="es-dss-client-document-list" hx-preserve class="d-flex flex-column flex-grow-1 overflow-y-auto" tabindex="0" aria-labelledby="es-dss-client-documents-title">
                 <header class="d-flex align-items-center gap-3 mb-4" th:if="${workflow == null || workflow.isEmpty()}">

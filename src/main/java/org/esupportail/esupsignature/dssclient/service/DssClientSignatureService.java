@@ -310,21 +310,29 @@ public class DssClientSignatureService {
                 cancelSessionQuietly(deviceId, sessionId);
             }
             Exception resolvedError = errorMessageResolver.resolveServerError(e);
+            String status = "FAILED";
+            if (!finalizedIndexes.isEmpty()) {
+                status = "PARTIALLY_SUCCEEDED";
+            } else if (resolvedError instanceof DssClientSignatureException signatureException
+                    && "user.cancel".equals(signatureException.getErrorCode())) {
+                status = "CANCELLED";
+            }
             if (cryptographicResponseReceived) {
-                String status = "FAILED";
-                if (!finalizedIndexes.isEmpty()) {
-                    status = "PARTIALLY_SUCCEEDED";
-                } else if (resolvedError instanceof DssClientSignatureException signatureException
-                        && "user.cancel".equals(signatureException.getErrorCode())) {
-                    status = "CANCELLED";
-                }
                 connectionRegistry.retainResult(deviceId, sessionId, status, finalizedIndexes);
             }
             handleSignatureError(pendingIds, massSignReportId, authUserEppn, resolvedError);
-            if (resolvedError instanceof EsupSignatureRuntimeException runtimeException) {
+            DssClientSignatureException resultException;
+            if (resolvedError instanceof DssClientSignatureException signatureException) {
+                resultException = signatureException;
+            } else if (!cryptographicResponseReceived && resolvedError instanceof EsupSignatureRuntimeException runtimeException) {
                 throw runtimeException;
+            } else {
+                resultException = new DssClientSignatureException("server.finalization", messageSource.getMessage(
+                        "dssclient.result.failed", null, Locale.getDefault()), null);
+                resultException.initCause(resolvedError);
             }
-            throw new EsupSignatureRuntimeException("Erreur de signature Esup-DSS-Client", resolvedError);
+            resultException.setSignatureResult(status, finalizedIndexes);
+            throw resultException;
         }
     }
 

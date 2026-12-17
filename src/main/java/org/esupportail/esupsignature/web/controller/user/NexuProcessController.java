@@ -281,6 +281,8 @@ public class NexuProcessController implements Serializable {
 		} catch (DssClientSignatureException e) {
 			Map<String, Object> body = new HashMap<>();
 			body.put("errorCode", e.getErrorCode());
+            body.put("signatureStatus", e.getSignatureStatus());
+            body.put("finalizedIndexes", e.getFinalizedIndexes());
 			body.put("userMessage", e.getMessage());
 			body.put("errorMessage", e.getMessage());
 			if (e.getTechnicalDetail() != null && !e.getTechnicalDetail().isBlank()) {

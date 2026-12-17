@@ -29,6 +29,24 @@ class NexuProcessCancellationTest {
             mock(SignBookService.class), mock(SignRequestService.class), mock(ReportService.class),
             mock(GlobalProperties.class), dssClientDeviceService, dssClientConnectionRegistry, dssClientSignatureService);
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"FAILED", "PARTIALLY_SUCCEEDED", "CANCELLED"})
+    void finalizationResultIsReportedToBothWebInterfaces(String status) {
+        org.esupportail.esupsignature.dssclient.exception.DssClientSignatureException exception =
+                new org.esupportail.esupsignature.dssclient.exception.DssClientSignatureException("server.finalization", "partial", null);
+        java.util.List<Integer> finalizedIndexes = java.util.List.of();
+        if ("PARTIALLY_SUCCEEDED".equals(status)) {
+            finalizedIndexes = java.util.List.of(0, 1);
+        }
+        exception.setSignatureResult(status, finalizedIndexes);
+        doThrow(exception).when(dssClientSignatureService).sign("owner", "owner", java.util.List.of(1L, 2L, 3L),
+                "device", null, "attempt", "inventory", "mode");
+        org.springframework.http.ResponseEntity<?> response = controller.dssClientSign("owner", "owner", java.util.List.of(1L, 2L, 3L),
+                "device", null, "attempt", "inventory", "mode");
+        assertThat(((java.util.Map<?, ?>) response.getBody()).get("signatureStatus")).isEqualTo(status);
+        assertThat(((java.util.Map<?, ?>) response.getBody()).get("finalizedIndexes")).isEqualTo(finalizedIndexes);
+    }
+
     @Test
     void onlyTheDeviceOwnerCanCancelAnAttempt() {
         when(dssClientDeviceService.findActiveDevice("owner", "device")).thenReturn(Optional.of(new DssClientDevice()));

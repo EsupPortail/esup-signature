@@ -32,3 +32,30 @@ for (const config of [
         assert.equal(window.location.href, '/elsewhere');
     });
 }
+
+for (const [status, expected, retryHidden, userMessage] of [
+    ['FAILED', 'failed', false], ['PARTIALLY_SUCCEEDED', 'partial', true],
+    ['CANCELLED', 'cancelled', false], [undefined, 'unknown', true],
+    ['FAILED', 'Support absent', false, 'Support absent']
+]) {
+    for (const fullScreen of [true, false]) {
+        test(`local result ${status} is explicit in fullScreen=${fullScreen}`, () => {
+            const heading = {};
+            const description = {};
+            let hidden;
+            const retry = {classList: {toggle(name, value) { hidden = value; }}};
+            const root = {dataset: {resultFailed: 'failed', resultPartial: 'partial', resultCancelled: 'cancelled',
+                resultUnknown: 'unknown', resultVerify: 'verify documents before retry'},
+                querySelector(selector) {
+                    if (selector === '#es-id-error-text') return heading;
+                    if (selector === '#es-id-error-description') return description;
+                    return retry;
+                }};
+            const ui = new NexuProcessUi(root);
+            ui.showDssClientResult({signatureStatus: status, userMessage});
+            assert.equal(heading.textContent, expected);
+            assert.equal(description.textContent, 'verify documents before retry');
+            assert.equal(hidden, retryHidden);
+        });
+    }
+}

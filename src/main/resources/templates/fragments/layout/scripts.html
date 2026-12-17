@@ -15,7 +15,11 @@
         <link rel="stylesheet" th:href="@{/css/accessibility.css(version=${resourceVersion})}" />
         <script th:src="@{/js/modules/ui/AccessibilityDisplay.js(version=${resourceVersion})}"></script>
         <script th:src="@{/vendor/intl-tel-input/dist/js/intlTelInputWithUtils.js(version=${resourceVersion})}"></script>
-        <script th:src="@{/i18n/messages.js(lang=${#locale.language})}"></script>
+        <script id="es-i18n-messages" th:attr="nonce=${i18nScriptNonce}" th:inline="javascript">
+            globalThis.esupLocale = /*[[${#locale.language}]]*/ "";
+            globalThis.esupMessages = Object.freeze(/*[[${esupMessages}]]*/ {});
+            globalThis.esupMessage = (key, fallback = key) => globalThis.esupMessages[key] ?? fallback;
+        </script>
         <script th:src="@{/js/modules/ui/ModalUi.js(version=${resourceVersion})}"></script>
         <script type="module" th:src="@{/js/modules/i18n/LanguageSelector.js(version=${resourceVersion})}"></script>
         <script type="module" th:src="@{/js/modules/utils/Htmx.js(version=${resourceVersion})}"></script>

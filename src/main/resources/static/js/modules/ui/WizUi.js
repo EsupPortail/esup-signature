@@ -369,6 +369,7 @@ export class WizUi {
     }
 
     disableButtons(submitButton = null) {
+        this.fileInput?.adapter.setControlsDisabled(true);
         if (submitButton != null) {
             this.activeSubmitButton = submitButton;
         }
@@ -396,6 +397,7 @@ export class WizUi {
     }
 
     enableButtons() {
+        this.fileInput?.adapter.setControlsDisabled(false);
         this.activeSubmitButton = null;
         if (this.div.querySelector('#es-id-wiz-self-sign-progress')) this.syncWizardProgress(1);
         if (this.div.querySelector('#es-id-wiz-fast-sign-progress')) this.syncWizardProgress(this.fastSignStep ?? 1);
@@ -669,7 +671,7 @@ export class WizUi {
                     self.fileInput.signBookId = self.newSignBookId;
                     self.fileInput.adapter.command("upload");
                 } catch (error) {
-                    document.querySelectorAll("#es-id-wiz-start-button").forEach(button => button.disabled = false);
+                    self.enableButtons();
                 }
             } else {
                 document.querySelector("#es-id-start-workflow-submit")?.click();

@@ -1,5 +1,6 @@
 package org.esupportail.esupsignature.web.template;
 
+import org.esupportail.esupsignature.service.I18nMessageService;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.esupportail.esupsignature.playwright.PlaywrightTestSupport;
@@ -278,7 +279,7 @@ class SelectTagsBrowserIT {
         messages.setDefaultEncoding("UTF-8");
         messages.setFallbackToSystemLocale(false);
         String fixture = fixture(template, messages);
-        String translations = new I18nController(messages, new ObjectMapper()).messages(Locale.FRENCH).getBody();
+        String translations = new I18nController(new I18nMessageService(messages), new ObjectMapper()).messages(Locale.FRENCH).getBody();
         page = browser.newPage();
         page.onPageError(errors::add);
         page.onRequest(request -> {

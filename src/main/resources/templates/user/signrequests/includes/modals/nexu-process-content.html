@@ -5,6 +5,11 @@
     <section class="js-nexu-process es-nexu-process"
              th:attr="data-csrf-parameter=${_csrf?.parameterName},
                       data-cancel-message=#{dssclient.error.user.cancel},
+                      data-result-failed=#{dssclient.result.failed},
+                      data-result-partial=#{dssclient.result.partial},
+                      data-result-cancelled=#{dssclient.result.cancelled},
+                      data-result-unknown=#{dssclient.result.unknown},
+                      data-result-verify=#{dssclient.result.verify},
                       data-nexu-url-profil=${urlProfil},
                       data-nexu-root-url=${rootUrl},
                       data-nexu-mass-sign-report-id=${massSignReportId},
@@ -128,7 +133,7 @@
                     data-nexu-action-state="dss-unavailable legacy-unavailable" th:text="#{common.action.retry}"></button>
             <button id="es-id-dss-client-sign-button" type="button" disabled class="btn btn-primary d-none"
                     data-nexu-action-state="choose-client" th:text="#{common.action.continue}"></button>
-            <button type="button" class="btn btn-primary js-nexu-process-reload d-none"
+            <button id="es-nexu-process-retry" type="button" class="btn btn-primary js-nexu-process-reload d-none"
                     data-nexu-action-state="error" th:text="#{nexuModal.retry}"></button>
             <a id="es-id-return2" th:href="'/' + ${urlProfil} + '/signrequests/' + ${ids.get(0)}" class="btn btn-success d-none"
                data-nexu-action-state="success">

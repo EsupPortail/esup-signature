@@ -2209,6 +2209,8 @@ public class SignBookService {
                 .filter(signRequest -> !orderedSignRequests.contains(signRequest))
                 .forEach(orderedSignRequests::add);
         signBook.getSignRequests().clear();
+        // Remove existing links before reinserting them to avoid transient unique-key collisions.
+        signBookRepository.flush();
         signBook.getSignRequests().addAll(orderedSignRequests);
         signBookRepository.save(signBook);
     }

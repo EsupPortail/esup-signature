@@ -1,5 +1,6 @@
 package org.esupportail.esupsignature.web.template;
 
+import org.esupportail.esupsignature.service.I18nMessageService;
 import com.microsoft.playwright.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.esupportail.esupsignature.dto.page.user.signbook.MassSignPreviewDto;
@@ -349,7 +350,7 @@ class MassSignPreviewBrowserIT {
                 + "<input class='sign-requests-ids' type='checkbox' value='1' checked data-es-viewed='true'>"
                 + "<input class='sign-requests-ids' type='checkbox' value='3' checked data-es-viewed='true'>"
                 + "<script src='/vendor/bootstrap/dist/js/bootstrap.bundle.min.js'></script><script>"
-                + new I18nController(messages(), new ObjectMapper()).messages(java.util.Locale.FRENCH).getBody()
+                + new I18nController(new I18nMessageService(messages()), new ObjectMapper()).messages(java.util.Locale.FRENCH).getBody()
                 + "</script><script src='/js/modules/ui/ModalUi.js'></script><script type='module'>import {ListSignBooksUi} from '/js/modules/ui/signbooks/ListSignBooksUi.js';"
                 + "window.ui=Object.create(ListSignBooksUi.prototype);ui.certTypeInputs=Array.from(document.querySelectorAll('[name=certType]'));ui.certTypeInputs.forEach(input=>input.addEventListener('change',()=>ui.checkAfterChangeSignType()));document.getElementById('es-id-check-validate-sign-button-end').addEventListener('click',()=>ui.launchMassSign());"
                 + "ui.massSign=async ids=>{window.launched=ids;};</script></body></html>";
