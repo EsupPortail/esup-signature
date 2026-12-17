@@ -7,7 +7,7 @@
 		<div th:replace="~{fragments/widgets/message :: message}"></div>
 	</th:block>
 	<div id="es-id-footer">
-		<footer class="es-footer footer-light bg-secondary text-white">
+		<footer class="es-footer footer-light bg-secondary text-white flex-column">
 			<div class="es-footer-content">
 				<div class="es-footer-light-identity">
 					<span th:text="#{footer.poweredBy}"></span>
@@ -30,7 +30,7 @@
                     <a id="es-footer-site-map-link" class="es-footer-light-link" th:href="@{/plan-du-site}" th:text="#{siteMap.title}"></a>
 				</nav>
 			</div>
-			<div id="es-id-alert-admin-footer-notices" class="alert es-footer-light-notices rounded-0" role="alert" th:if="${profile != 'dev' && user.roles.contains('ROLE_ADMIN') && (certificatProblem == true || globalProperties.newVersion != null)}">
+			<div id="es-id-alert-admin-footer-notices" class="alert es-footer-light-notices position-static rounded-0" role="alert" th:if="${profile != 'dev' && user.roles.contains('ROLE_ADMIN') && (certificatProblem == true || globalProperties.newVersion != null)}">
 				<div class="es-footer-light-notices-content rounded-0">
 					<span id="es-id-footer-certificat-problem"
 					      class="es-footer-light-alert"

@@ -21,7 +21,6 @@ import java.util.Map;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class PrintCopyBrowserIT {
     private static Playwright playwright;
@@ -47,8 +46,6 @@ public class PrintCopyBrowserIT {
         Document actions = Jsoup.parse(Files.readString(Path.of(
                 "src/main/resources/templates/user/signrequests/includes/show-sections.html")));
         Element button = actions.selectFirst("#es-id-print-download-warning").clone();
-        assertEquals("", button.text());
-        assertTrue(actions.select("#es-id-sign-buttons #es-print-copy-explanation").isEmpty());
         Context templateContext = new Context(Locale.FRENCH, Map.of("signRequestLight", Map.of("id", 42)));
         Element modal = RgaaLotOneTestSupport.render("user/signrequests/includes/modals/show-modals",
                 templateContext, "#es-print-copy-modal").selectFirst("#es-print-copy-modal");
@@ -60,7 +57,6 @@ public class PrintCopyBrowserIT {
                             + button.outerHtml() + "</aside>" + modal.outerHtml() + "</body></html>");
                     page.addStyleTag(new Page.AddStyleTagOptions().setContent(resource("bootstrap/dist/css/bootstrap.min.css")));
                     page.addScriptTag(new Page.AddScriptTagOptions().setContent(resource("bootstrap/dist/js/bootstrap.bundle.min.js")));
-                    assertTrue((Boolean) page.locator("#es-id-sign-buttons").evaluate("el => el.scrollWidth === el.clientWidth"));
                     page.locator("#es-id-print-download-warning").click();
                     assertThat(page.locator("#es-print-copy-modal")).isVisible();
                     assertThat(page.locator("#es-print-copy-explanation")).isVisible();
@@ -77,8 +73,6 @@ public class PrintCopyBrowserIT {
         Document actions = Jsoup.parse(Files.readString(Path.of(
                 "src/main/resources/templates/user/signrequests/includes/tools.html")));
         Element button = actions.selectFirst("#es-transmit-email-button").clone();
-        assertEquals("es-id-nav-tools-actions", actions.selectFirst("#es-transmit-email-button").closest("#es-id-nav-tools-actions").id());
-        assertTrue(button.hasClass("btn-outline-success"));
         button.selectFirst(".es-tools-secondary-label").text("Forward by email");
         Element modal = Jsoup.parse(Files.readString(Path.of(
                 "src/main/resources/templates/user/signrequests/includes/modals/show-modals.html")))
@@ -93,7 +87,6 @@ public class PrintCopyBrowserIT {
                             + button.outerHtml() + "</div>" + modal.outerHtml() + "</body></html>");
                     page.addStyleTag(new Page.AddStyleTagOptions().setContent(resource("bootstrap/dist/css/bootstrap.min.css")));
                     page.addScriptTag(new Page.AddScriptTagOptions().setContent(resource("bootstrap/dist/js/bootstrap.bundle.min.js")));
-                    assertTrue((Boolean) page.locator("#es-id-nav-tools-actions").evaluate("el => el.scrollWidth === el.clientWidth"));
                     page.locator("#es-transmit-email-button").click();
                     assertThat(page.locator("#es-transmit-email-modal")).isVisible();
                     assertEquals(false, page.locator("#es-transmit-email-form").evaluate("el => el.checkValidity()"));

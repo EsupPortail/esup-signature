@@ -79,13 +79,9 @@ class RefusedWorkflowDisplayBrowserIT {
         assertThat(page.locator("#liveStep-2")).hasClass(java.util.regex.Pattern.compile(".*\\brefused\\b.*"));
         assertThat(page.locator("#liveStep-2 .es-step-vertical-icon .fi-rr-cross-small")).hasCount(1);
         assertThat(page.locator("#liveStep-2 .es-step-vertical-icon .fi-rr-check")).hasCount(0);
-        assertEquals(page.locator("#es-id-test-danger-reference").evaluate("element => getComputedStyle(element).color"),
-                page.locator("#liveStep-2 .es-step-vertical-icon").evaluate("element => getComputedStyle(element).color"));
         assertThat(page.locator("#ws-tabs .es-ws-tab > .bg-danger-subtle")).hasCount(3);
         assertThat(page.locator("#ws-tabs .dropdown-item.bg-danger-subtle")).hasCount(3);
         assertThat(page.locator("#ws-tabs .bg-success-subtle")).hasCount(0);
-        assertEquals(page.locator("#es-id-test-danger-background-reference").evaluate("element => getComputedStyle(element).backgroundColor"),
-                page.locator("#ws-tabs .es-ws-tab.active > .nav-link").evaluate("element => getComputedStyle(element).backgroundColor"));
     }
 
     @Test

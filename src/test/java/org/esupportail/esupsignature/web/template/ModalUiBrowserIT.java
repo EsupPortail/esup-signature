@@ -17,7 +17,6 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class ModalUiBrowserIT {
-
     @Test
     void dialogsPreserveValidationKeyboardAndFocusWithoutJquery() throws Exception {
         try (Playwright playwright = Playwright.create(); Browser browser = playwright.chromium().launch()) {
@@ -99,11 +98,7 @@ class ModalUiBrowserIT {
                         }
                         """, kind);
                 assertThat(page.locator(".bootbox")).isVisible();
-                boolean message = true;
-                if (kind.equals("prompt") || kind.equals("dialog")) {
-                    message = false;
-                }
-                RgaaLotOneTestSupport.assertDialogLayout(page.locator(".bootbox"), message);
+                RgaaLotOneTestSupport.assertDialogLayout(page.locator(".bootbox"));
                 page.locator(".bootbox-close-button").click();
                 assertThat(page.locator(".bootbox")).hasCount(0);
             }
@@ -127,7 +122,7 @@ class ModalUiBrowserIT {
                 page.evaluate("""
                         kind => { esupDialog[kind]({title: 'Titre', message: '<p>Contenu très long</p>'.repeat(100)}); }
                         """, kind);
-                RgaaLotOneTestSupport.assertDialogLayout(page.locator(".bootbox"), kind.equals("alert"));
+                RgaaLotOneTestSupport.assertDialogLayout(page.locator(".bootbox"));
                 assertEquals(true, page.locator(".modal-body").evaluate("body => body.scrollHeight > body.clientHeight"));
                 assertThat(page.locator(".bootbox-accept")).isInViewport();
                 page.locator(".bootbox-accept").click();

@@ -156,7 +156,7 @@ class RgaaLotOneBrowserIT {
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(delete).hasClass(java.util.regex.Pattern.compile("\\bbtn-danger\\b"));
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(dialog.locator(".bootbox-body .bootbox-title-icon .fi-rr-trash")).hasCount(1);
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(dialog.locator(".modal-header")).hasCount(0);
-            RgaaLotOneTestSupport.assertDialogLayout(dialog, true);
+            RgaaLotOneTestSupport.assertDialogLayout(dialog);
             cancel.click();
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(dialog).hasCount(0);
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-test-selected")).isChecked();
@@ -258,7 +258,7 @@ class RgaaLotOneBrowserIT {
                     .hasValue("fixture");
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(dialog.locator(".modal-header")).hasCount(0);
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(dialog.locator(".es-dialog-heading .fi-rr-trash")).hasCount(1);
-            RgaaLotOneTestSupport.assertDialogLayout(dialog, true);
+            RgaaLotOneTestSupport.assertDialogLayout(dialog);
             dialog.locator("#es-id-signbook-delete-cancel-42").click();
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(dialog).isHidden();
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(trigger).isFocused();
@@ -371,7 +371,7 @@ class RgaaLotOneBrowserIT {
                     com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(definitive).hasValue("true");
                 }
             }
-            RgaaLotOneTestSupport.assertDialogLayout(dialog, true);
+            RgaaLotOneTestSupport.assertDialogLayout(dialog);
             dialog.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Annuler")).click();
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(dialog).isHidden();
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(trigger).isFocused();
@@ -539,7 +539,7 @@ class RgaaLotOneBrowserIT {
                     com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(dialog).hasAccessibleName(modals.get(template).selectFirst(".bootbox-title").text());
                     com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(dialog.locator(".modal-header")).hasCount(0);
                     com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(dialog.locator(".es-dialog-heading .fi")).hasCount(1);
-                    RgaaLotOneTestSupport.assertDialogLayout(dialog, !template.equals("print-copy"));
+                    RgaaLotOneTestSupport.assertDialogLayout(dialog);
                     Locator dismiss = dialog.locator(".modal-footer [data-bs-dismiss='modal']");
                     if (template.equals("print-copy")) {
                         dismiss = dialog.locator(".btn-close");

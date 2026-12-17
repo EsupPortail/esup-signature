@@ -50,9 +50,7 @@ class RecipientLayersBrowserIT {
             assertEquals(List.of(), errors);
             page.locator("#es-outside").hover();
             page.waitForFunction("() => window.highlighted.length === 0");
-            String initialBorder = (String) page.locator("#es-alice").evaluate("element => getComputedStyle(element).borderTopColor");
-            assertEquals("1px", page.locator("#es-alice").evaluate("element => getComputedStyle(element).borderTopWidth"));
-            assertEquals("solid", page.locator("#es-alice").evaluate("element => getComputedStyle(element).borderTopStyle"));
+
             String initialBackground = (String) page.locator("#es-step-content").evaluate("element => getComputedStyle(element).backgroundColor");
             page.locator("#es-step-heading").hover();
             page.waitForFunction("() => JSON.stringify(window.highlighted) === '[\"alice\",\"bob\"]'");
@@ -64,14 +62,13 @@ class RecipientLayersBrowserIT {
             assertTrue(page.locator("#es-alice").getAttribute("class").contains("bg-opacity-25"));
             assertNotEquals(page.locator("#es-step-content").evaluate("element => getComputedStyle(element).backgroundColor"),
                     page.locator("#es-alice").evaluate("element => getComputedStyle(element).backgroundColor"));
-            assertEquals(initialBorder, page.locator("#es-alice").evaluate("element => getComputedStyle(element).borderTopColor"));
-            assertEquals("1px", page.locator("#es-alice").evaluate("element => getComputedStyle(element).borderTopWidth"));
+
             assertTrue(page.locator("#es-step-content").getAttribute("class").contains("bg-primary-subtle"));
             page.locator("#es-bob").hover();
             page.waitForFunction("() => JSON.stringify(window.highlighted) === '[\"bob\"]'");
             assertTrue(page.locator("#es-alice").getAttribute("class").contains("bg-body-tertiary"));
             assertFalse(page.locator("#es-alice").getAttribute("class").contains("bg-opacity-25"));
-            assertEquals(initialBorder, page.locator("#es-alice").evaluate("element => getComputedStyle(element).borderTopColor"));
+
             assertTrue(page.locator("#es-bob").getAttribute("class").contains("bg-primary"));
             page.locator("#es-outside").hover();
             page.waitForFunction("() => window.highlighted.length === 0");

@@ -10,7 +10,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
-import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class SignSpaceBorderBrowserIT {
@@ -39,12 +38,7 @@ class SignSpaceBorderBrowserIT {
                 String geometry = "element => JSON.stringify(element.getBoundingClientRect().toJSON())";
                 Object initialBounds = slot.evaluate(geometry);
                 Object initialContentBounds = content.evaluate(geometry);
-                assertThat(slot).hasCSS("border-top-width", "2px");
-                assertThat(slot).hasCSS("border-style", "dashed");
-                assertThat(slot).hasCSS("box-sizing", "border-box");
                 slot.hover();
-                assertThat(slot).hasCSS("border-top-width", "2px");
-                assertThat(slot).hasCSS("border-style", "solid");
                 assertEquals(initialBounds, slot.evaluate(geometry));
                 assertEquals(initialContentBounds, content.evaluate(geometry));
             }

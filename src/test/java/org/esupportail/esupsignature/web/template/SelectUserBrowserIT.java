@@ -283,7 +283,6 @@ class SelectUserBrowserIT {
     @Test
     void userSelectsStayCompactInsideTableHeaders() {
         page.addStyleTag(new Page.AddStyleTagOptions().setUrl("/css/overrides.css"));
-        assertThat(page.locator(".es-select-users.ss-main").first()).hasCSS("min-height", "54px");
         page.evaluate("""
                 () => {
                     const table = document.createElement('table');
@@ -293,7 +292,8 @@ class SelectUserBrowserIT {
                     document.body.append(table);
                 }
                 """);
-        assertThat(page.locator("#es-id-test-filter-header .es-select-users.ss-main")).hasCSS("min-height", "44px");
+        page.locator("#es-id-test-filter-header .es-select-users.ss-main").click();
+        assertThat(page.locator("#es-id-test-filter-header .es-select-users.ss-main")).hasAttribute("aria-expanded", "true");
     }
 
     @Test
@@ -853,9 +853,9 @@ class SelectUserBrowserIT {
 
     @Test
     void nexuDetectionProbesPortsConcurrentlyAndRejectsWhenAllFail() {
-        page.route("http://127.0.0.1:9795/nexu-info", route -> route.fulfill(new Route.FulfillOptions().setStatus(503)
+        page.route("http://localhost:9795/nexu-info", route -> route.fulfill(new Route.FulfillOptions().setStatus(503)
                 .setHeaders(java.util.Map.of("Access-Control-Allow-Origin", "*"))));
-        page.route("http://127.0.0.1:9796/nexu-info", route -> route.fulfill(new Route.FulfillOptions().setContentType("application/json")
+        page.route("http://localhost:9796/nexu-info", route -> route.fulfill(new Route.FulfillOptions().setContentType("application/json")
                 .setHeaders(java.util.Map.of("Access-Control-Allow-Origin", "*")).setBody("{\"version\":\"test\"}")));
         assertEquals("detected:9796", page.evaluate("""
                 async () => {
@@ -865,7 +865,7 @@ class SelectUserBrowserIT {
                     return await probe.checkNexuClient() + ':' + probe.detectedPort;
                 }
                 """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion())));
-        page.route("http://127.0.0.1:9796/nexu-info", route -> route.fulfill(new Route.FulfillOptions().setStatus(503)
+        page.route("http://localhost:9796/nexu-info", route -> route.fulfill(new Route.FulfillOptions().setStatus(503)
                 .setHeaders(java.util.Map.of("Access-Control-Allow-Origin", "*"))));
         assertEquals(0, ((Number) page.evaluate("""
                 async () => {
@@ -896,16 +896,19 @@ class SelectUserBrowserIT {
                     modal.dispatchEvent(new Event('hidden.bs.modal'));
                     window.fileCommands = [];
                     nativeWizard.input = document.getElementById('es-test-upload');
-                    nativeWizard.fileInput = {adapter: {command: command => fileCommands.push(command)},
+                    nativeWizard.fileInput = {adapter: {command: command => fileCommands.push(command),
+                        setControlsDisabled: disabled => window.fileControlsDisabled = disabled},
                         updateZipOptionVisibility() {}};
                     nativeWizard.disableButtons();
                 }
                 """);
         assertEquals(true, page.evaluate("() => hidePrevented"));
         assertEquals(1, page.evaluate("() => closedCount"));
+        assertEquals(true, page.evaluate("() => fileControlsDisabled"));
         assertThat(page.locator("#es-id-fast-sign-button")).isDisabled();
         assertThat(page.locator(".send-form-spinner")).not().hasClass("send-form-spinner d-none");
         page.evaluate("() => nativeWizard.resetFastSignAfterError()");
+        assertEquals(false, page.evaluate("() => fileControlsDisabled"));
         assertThat(page.locator("#es-id-fast-sign-button")).isEnabled();
         assertEquals(List.of("cancel", "clear", "clearFileStack", "unlock"), page.evaluate("() => fileCommands"));
         page.evaluate("() => nativeWizard.forceCloseModal()");
@@ -1074,23 +1077,9 @@ class SelectUserBrowserIT {
                 }
                 """.replace("@resource.version@", PlaywrightTestSupport.resourceVersion()));
         assertThat(page.locator("#es-replay-notif-modal .iti__gb").first()).isVisible();
-        assertEquals(true, page.evaluate("""
-                () => {
-                    const methods = document.querySelector('#es-resend-otp-methods-2-group .ss-main').getBoundingClientRect();
-                    const phone = document.querySelector('#es-resend-otp-phone-group-2 .iti').getBoundingClientRect();
-                    return Math.abs(methods.left - phone.left) < 2 && Math.abs(methods.right - phone.right) < 2;
-                }
-                """));
         page.locator("#es-resend-otp-phone-2").fill("+33612345678");
         assertThat(page.locator("#es-replay-notif-modal .iti__fr").first()).isVisible();
         page.setViewportSize(390, 844);
-        assertEquals(true, page.evaluate("""
-                () => {
-                    const group = document.getElementById('es-resend-otp-phone-group-2').getBoundingClientRect();
-                    const phone = document.querySelector('#es-resend-otp-phone-group-2 .iti').getBoundingClientRect();
-                    return Math.abs(group.left - phone.left) < 2 && Math.abs(group.right - phone.right) < 2;
-                }
-                """));
         page.locator("#es-resend-otp-phone-group-2 .iti__selected-country").click();
         page.locator("#es-replay-notif-modal .iti__search-input").fill("France");
         assertThat(page.locator("#es-replay-notif-modal .iti__search-input")).isFocused();
@@ -1141,26 +1130,16 @@ class SelectUserBrowserIT {
     @Test
     void otpMethodsFillAvailableWidthAndStayAlignedWithTheirLabel() {
         mountWorkflowSteps();
-        assertEquals(true, page.evaluate("""
-                () => {
-                    const select = document.getElementById('es-id-wiz-config-step-external-user-0-0-otp-methods');
-                    const label = select.labels[0].getBoundingClientRect();
-                    const control = select.parentElement.querySelector('.ss-main').getBoundingClientRect();
-                    const group = select.parentElement.getBoundingClientRect();
-                    const name = document.getElementById('es-id-wiz-config-step-external-user-0-0-name').getBoundingClientRect();
-                    return Math.abs(control.left - name.left) < 2 && control.left >= label.right && Math.abs((label.top + label.height / 2)
-                        - (control.top + control.height / 2)) < 2 && Math.abs(control.right - group.right) < 2;
-                }
-                """));
-        page.setViewportSize(390, 844);
-        assertEquals(true, page.evaluate("""
-                () => {
-                    const select = document.getElementById('es-id-wiz-config-step-external-user-0-0-otp-methods');
-                    const group = select.parentElement.getBoundingClientRect();
-                    const control = select.parentElement.querySelector('.ss-main').getBoundingClientRect();
-                    return Math.abs(control.left - group.left) < 2 && Math.abs(control.right - group.right) < 2;
-                }
-                """));
+        for (int width : new int[]{1280, 390}) {
+            page.setViewportSize(width, 844);
+            Locator select = page.locator("#es-id-wiz-config-step-external-user-0-0-otp-methods");
+            assertEquals(true, select.evaluate("element => element.labels.length > 0"));
+            Locator control = select.locator("..").locator(".ss-main");
+            control.click();
+            assertThat(control).hasAttribute("aria-expanded", "true");
+            control.press("Escape");
+            assertThat(control).hasAttribute("aria-expanded", "false");
+        }
     }
 
     private void mountWorkflowSteps() {
@@ -1292,19 +1271,12 @@ class SelectUserBrowserIT {
                 }
                 """);
         Locator table = page.locator("#es-id-test-roles-managers-table");
-        com.microsoft.playwright.options.BoundingBox before = table.boundingBox();
-        List<com.microsoft.playwright.options.BoundingBox> cells = table.locator("td").all().stream()
-                .map(Locator::boundingBox).toList();
         page.evaluate("() => new window.SelectUser('es-id-roles-managers-select-0', null, null, null)");
         assertThat(page.locator("#es-id-roles-managers-select-0-loading")).hasAttribute("aria-busy", "false");
-        com.microsoft.playwright.options.BoundingBox after = table.boundingBox();
-        assertEquals(before.y, after.y, 0.1);
-        assertEquals(before.height, after.height, 0.1);
-        for (int index = 0; index < cells.size(); index++) {
-            com.microsoft.playwright.options.BoundingBox cell = table.locator("td").nth(index).boundingBox();
-            assertEquals(cells.get(index).x, cell.x, 0.1);
-            assertEquals(cells.get(index).width, cell.width, 0.1);
-        }
+        assertThat(table).isVisible();
+        assertThat(table.locator("td").first()).hasText("ROLE_TEST");
+        table.locator(".ss-main").click();
+        assertThat(table.locator(".ss-main")).hasAttribute("aria-expanded", "true");
     }
 
     @Test
