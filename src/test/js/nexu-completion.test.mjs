@@ -8,17 +8,23 @@ const {NexuProcessUi} = await import('data:text/javascript,' + encodeURIComponen
 for (const config of [
     {ids: [1], massSignReportId: null, expected: '/user/signrequests/1'},
     {ids: [1], massSignReportId: 42, expected: '/user/signbooks'},
-    {ids: [1, 2], massSignReportId: null, expected: '/user/signbooks'}
+    {ids: [1, 2], massSignReportId: null, expected: '/user/signbooks'},
+    {ids: [1, 2], massSignReportId: 42, returnUrl: '/user/signbooks?statusFilter=toSign&page=2#results',
+        expected: '/user/signbooks?statusFilter=toSign&page=2#results'},
+    {ids: [1, 2], massSignReportId: 42, returnUrl: 'https://elsewhere.test/user/signbooks', expected: '/user/signbooks'}
 ]) {
     test(`closing redirects only after completion: ${JSON.stringify(config)}`, () => {
         const modal = new EventTarget();
-        const link = {href: '/user/signrequests/1'};
-        const root = {closest: () => modal, querySelector: () => link};
+        const link = Object.assign(new EventTarget(), {href: '/user/signrequests/1'});
+        const root = {closest: () => modal, querySelector: selector => {
+            if (selector === '#es-id-return2') return link;
+            return null;
+        }};
         const ui = new NexuProcessUi(root);
         ui.getConfig = () => ({...config, urlProfil: 'user'});
         const states = [];
         ui.setProcessState = state => states.push(state);
-        globalThis.window = {location: {href: '/current'}};
+        globalThis.window = {location: {href: '/current', origin: 'https://signature.test', search: '?' + new URLSearchParams({returnUrl: config.returnUrl || ''})}, setTimeout: () => 1, clearTimeout() {}};
         modal.dispatchEvent(new Event('hidden.bs.modal'));
         assert.equal(window.location.href, '/current');
         ui.completeSignature();
@@ -84,3 +90,78 @@ for (const [returnUrl, expected] of [
         }
     });
 }
+
+for (const interruption of ['none', 'click', 'close', 'detach']) {
+    test(`successful signature returns after three seconds, interruption=${interruption}`, t => {
+        t.mock.timers.enable({apis: ['setTimeout']});
+        const previousWindow = globalThis.window;
+        t.after(() => {globalThis.window = previousWindow;});
+        globalThis.window = {setTimeout, clearTimeout, location: {href: '/current'}};
+        const modal = new EventTarget();
+        let clicks = 0;
+        const link = Object.assign(new EventTarget(), {
+            href: '/user/signrequests/1', isConnected: true,
+            click() {clicks++; this.dispatchEvent(new Event('click'));}
+        });
+        let animation;
+        const progress = {animate: (frames, options) => {animation = {frames, options};}};
+        const root = {closest: () => modal, querySelector: selector => {
+            if (selector === '#es-id-return2') return link;
+            return progress;
+        }};
+        const ui = new NexuProcessUi(root);
+        ui.getConfig = () => ({ids: [1], urlProfil: 'user'});
+        ui.setProcessState = () => {};
+        ui.completeSignature();
+        assert.equal(animation.options.duration, 3000);
+        assert.equal(animation.frames[1].transform, 'scaleX(0)');
+        t.mock.timers.tick(2999);
+        assert.equal(clicks, 0);
+        if (interruption === 'click') link.dispatchEvent(new Event('click'));
+        if (interruption === 'close') modal.dispatchEvent(new Event('hidden.bs.modal'));
+        if (interruption === 'detach') link.isConnected = false;
+        t.mock.timers.tick(1);
+        if (interruption === 'none') assert.equal(clicks, 1);
+        else assert.equal(clicks, 0);
+    });
+}
+
+test('finalization blocks dashboard navigation and modal closing, warns on departure and restores controls', t => {
+    const previousWindow = globalThis.window;
+    t.after(() => {globalThis.window = previousWindow;});
+    globalThis.window = new EventTarget();
+    const close = {disabled: false};
+    const modal = Object.assign(new EventTarget(), {querySelectorAll: () => [close]});
+    const attributes = new Map();
+    const classes = new Set();
+    const link = {classList: {toggle(name, active) {
+        if (active) classes.add(name);
+        else classes.delete(name);
+    }}, setAttribute: (name, value) => attributes.set(name, value), removeAttribute: name => attributes.delete(name)};
+    const root = Object.assign(new EventTarget(), {
+        closest: () => modal,
+        querySelector: () => link
+    });
+    const ui = new NexuProcessUi(root);
+    const attempt = ui.bindDssClientCancellation('device', 'preparation', '/');
+    ui.setFinalizationGuard(true);
+    assert.equal(close.disabled, true);
+    assert.equal(classes.has('disabled'), true);
+    assert.equal(attributes.get('aria-disabled'), 'true');
+    assert.equal(attributes.get('tabindex'), '-1');
+    for (const [target, type] of [[modal, 'hide.bs.modal'], [window, 'beforeunload'], [root, 'click']]) {
+        const event = new Event(type, {cancelable: true});
+        if (type === 'beforeunload') Object.defineProperty(event, 'returnValue', {value: undefined, writable: true});
+        target.dispatchEvent(event);
+        assert.equal(event.defaultPrevented, true);
+    }
+    window.dispatchEvent(new Event('pagehide'));
+    assert.equal(attempt.cancelled, false);
+    attempt.cleanup();
+    assert.equal(close.disabled, false);
+    assert.equal(classes.has('disabled'), false);
+    assert.equal(attributes.has('aria-disabled'), false);
+    const departure = new Event('beforeunload', {cancelable: true});
+    window.dispatchEvent(departure);
+    assert.equal(departure.defaultPrevented, false);
+});

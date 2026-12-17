@@ -33,6 +33,62 @@ class DssClientDocumentsBrowserIT {
         assertThat(document.selectFirst("#es-dss-client-documents-pending").attr("hx-trigger")).isEqualTo("every 500ms");
     }
 
+    @Test
+    void finalizationProtectsNavigationAndSuccessPreservesDashboardFilters() throws Exception {
+        String source;
+        try (InputStream input = getClass().getClassLoader().getResourceAsStream("static/js/modules/ui/signrequests/NexuProcessUi.js")) {
+            source = new String(input.readAllBytes(), StandardCharsets.UTF_8)
+                    .replaceAll("(?m)^import .*;\n", "")
+                    .replace("export class NexuProcessUi", "window.NexuProcessUi = class NexuProcessUi");
+        }
+        try (Playwright playwright = Playwright.create(); Browser browser = playwright.chromium().launch()) {
+            Page page = browser.newPage();
+            page.route("http://signature.test/**", route -> route.fulfill(new Route.FulfillOptions()
+                    .setContentType("text/html").setBody("""
+                    <div class="modal"><button id="es-test-close" data-bs-dismiss="modal">Close</button>
+                    <section id="es-test-root" data-nexu-fullscreen="true" data-nexu-url-profil="user">
+                    <input class="nexu-id" value="1"><input class="nexu-id" value="2">
+                    <a id="es-nexu-process-cancel" href="/user/signbooks">Return</a>
+                    <a id="es-id-return2" href="/user/signbooks">Return after success</a>
+                    </section></div>
+                    """)));
+            page.navigate("http://signature.test/?returnUrl=%2Fuser%2Fsignbooks%3FstatusFilter%3DtoSign%26page%3D2%23results");
+            page.addScriptTag(new Page.AddScriptTagOptions().setContent(source));
+            page.evaluate("""
+                    () => {
+                        window.ui = new NexuProcessUi(document.getElementById('es-test-root'));
+                        window.attempt = ui.bindDssClientCancellation('device', 'preparation', '/');
+                        ui.configureCancelReturn();
+                        ui.setFinalizationGuard(true);
+                    }
+                    """);
+            assertThat(page.locator("#es-test-close").isDisabled()).isTrue();
+            assertThat(page.locator("#es-nexu-process-cancel").getAttribute("aria-disabled")).isEqualTo("true");
+            for (String type : List.of("hide.bs.modal", "beforeunload")) {
+                assertThat(page.evaluate("""
+                        type => {
+                            const event = new Event(type, {cancelable: true});
+                            let target = window;
+                            if (type === 'hide.bs.modal') target = document.querySelector('.modal');
+                            target.dispatchEvent(event);
+                            return event.defaultPrevented;
+                        }
+                        """, type)).isEqualTo(true);
+            }
+            page.evaluate("""
+                    () => {
+                        attempt.cleanup();
+                        ui.setProcessState = () => {};
+                        ui.completeSignature();
+                        clearTimeout(ui.returnTimer);
+                    }
+                    """);
+            assertThat(page.locator("#es-test-close").isDisabled()).isFalse();
+            assertThat(page.locator("#es-id-return2").getAttribute("href"))
+                    .isEqualTo("/user/signbooks?statusFilter=toSign&page=2#results");
+        }
+    }
+
     @ParameterizedTest
     @CsvSource({"localhost,false,false", "signature.test,false,false", "signature.test,false,true", "signature.test,true,true"})
     void signingRemovesDocumentsAtResultWithoutAnotherConfirmation(String host, boolean metadataFails, boolean fullScreen) {

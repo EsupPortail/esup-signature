@@ -9,6 +9,8 @@ export class NexuProcessUi {
         this.root = rootElement;
         this.nexu = null;
         this.dssClientSignatureStarted = false;
+        this.returnTimer = null;
+        this.finalizing = false;
     }
 
     static collectRootElements(container = document) {
@@ -321,7 +323,14 @@ export class NexuProcessUi {
 
     bindDssClientCancellation(deviceId, preparationId, rootUrl) {
         const attempt = {cancelled: false, completed: false};
-        const cancel = () => {
+        const cancel = event => {
+            if (this.finalizing) {
+                if (event?.type === 'hide.bs.modal' || event?.type === 'beforeunload') {
+                    event.preventDefault();
+                    if (event.type === 'beforeunload') event.returnValue = '';
+                }
+                return;
+            }
             if (attempt.cancelled || attempt.completed) return;
             attempt.cancelled = true;
             const payload = new URLSearchParams({deviceId, preparationId});
@@ -338,18 +347,41 @@ export class NexuProcessUi {
         };
         const modal = this.rootElement.closest('.modal');
         const cancelOnLink = event => {
-            if (event.target.closest('a[href]')) cancel();
+            if (event.target.closest('a[href]')) {
+                if (this.finalizing) event.preventDefault();
+                else cancel();
+            }
         };
         modal?.addEventListener('hide.bs.modal', cancel);
         this.rootElement.addEventListener('click', cancelOnLink);
         const departureEvents = ['pagehide', 'popstate', 'beforeunload'];
         departureEvents.forEach(name => window.addEventListener(name, cancel));
         attempt.cleanup = () => {
+            this.setFinalizationGuard(false);
             modal?.removeEventListener('hide.bs.modal', cancel);
             this.rootElement.removeEventListener('click', cancelOnLink);
             departureEvents.forEach(name => window.removeEventListener(name, cancel));
         };
         return attempt;
+    }
+
+    setFinalizationGuard(finalizing) {
+        if (this.finalizing === finalizing) return;
+        this.finalizing = finalizing;
+        const returnLink = this.root.querySelector('#es-nexu-process-cancel');
+        if (returnLink) {
+            returnLink.classList.toggle('disabled', finalizing);
+            if (finalizing) {
+                returnLink.setAttribute('aria-disabled', 'true');
+                returnLink.setAttribute('tabindex', '-1');
+            } else {
+                returnLink.removeAttribute('aria-disabled');
+                returnLink.removeAttribute('tabindex');
+            }
+        }
+        this.rootElement.closest('.modal')?.querySelectorAll('[data-bs-dismiss="modal"]').forEach(button => {
+            button.disabled = finalizing;
+        });
     }
 
     startFinalizationProgress() {
@@ -361,6 +393,7 @@ export class NexuProcessUi {
             const bar = this.root.querySelector('#es-dss-client-finalization-bar');
             const finalization = this.root.querySelector('#es-dss-client-finalization');
             const status = this.root.querySelector('#es-dss-client-status');
+            this.setFinalizationGuard(status?.dataset.phase === 'finalizing');
             if (bar && finalization && status?.dataset.phase === 'finalizing') {
                 if (lastFrameAt === null) lastFrameAt = now;
                 const elapsed = now - lastFrameAt;
@@ -498,15 +531,27 @@ export class NexuProcessUi {
     }
 
     completeSignature() {
-        const {ids, massSignReportId, urlProfil} = this.getConfig();
+        const {ids, massSignReportId} = this.getConfig();
         const returnLink = this.root.querySelector('#es-id-return2');
         if (returnLink && (massSignReportId != null || ids.length > 1)) {
-            returnLink.href = '/' + urlProfil + '/signbooks';
+            returnLink.href = this.getDashboardReturnUrl();
         }
+        this.setFinalizationGuard(false);
         this.setProcessState('success');
         if (returnLink) {
             const returnUrl = returnLink.href;
+            window.clearTimeout(this.returnTimer);
+            const progress = this.root.querySelector('#es-dss-client-return-progress');
+            progress?.animate([{transform: 'scaleX(1)'}, {transform: 'scaleX(0)'}], {
+                duration: 3000, easing: 'linear', fill: 'forwards'
+            });
+            const cancelReturn = () => window.clearTimeout(this.returnTimer);
+            returnLink.addEventListener('click', cancelReturn, {once: true});
+            this.returnTimer = window.setTimeout(() => {
+                if (returnLink.isConnected) returnLink.click();
+            }, 3000);
             this.rootElement.closest('.modal')?.addEventListener('hidden.bs.modal', () => {
+                cancelReturn();
                 window.location.href = returnUrl;
             }, {once: true});
         }
@@ -532,18 +577,23 @@ export class NexuProcessUi {
         form.elements.manageCorrelationId.value = [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
     }
 
-    configureCancelReturn() {
-        if (!this.getConfig().fullScreen) return;
+    getDashboardReturnUrl() {
+        const fallback = '/' + this.getConfig().urlProfil + '/signbooks';
         const returnUrl = new URLSearchParams(window.location.search).get('returnUrl');
-        if (!returnUrl) return;
+        if (!returnUrl) return fallback;
         try {
             const destination = new URL(returnUrl, window.location.origin);
-            if (destination.origin === window.location.origin
-                && destination.pathname === '/' + this.getConfig().urlProfil + '/signbooks') {
-                const cancel = this.root.querySelector('#es-nexu-process-cancel');
-                if (cancel) cancel.href = destination.pathname + destination.search + destination.hash;
+            if (destination.origin === window.location.origin && destination.pathname === fallback) {
+                return destination.pathname + destination.search + destination.hash;
             }
-        } catch { /* Keep the server-rendered return link if the URL is invalid. */ }
+        } catch { /* Keep the dashboard destination when the supplied URL is invalid. */ }
+        return fallback;
+    }
+
+    configureCancelReturn() {
+        if (!this.getConfig().fullScreen || !new URLSearchParams(window.location.search).has('returnUrl')) return;
+        const cancel = this.root.querySelector('#es-nexu-process-cancel');
+        if (cancel) cancel.href = this.getDashboardReturnUrl();
     }
 
     init() {
@@ -559,6 +609,7 @@ export class NexuProcessUi {
             }
         });
         this.rootElement.addEventListener('htmx:after:swap', () => {
+            this.setFinalizationGuard(this.root.querySelector('#es-dss-client-status')?.dataset.phase === 'finalizing');
             this.updateCountdownPresentation();
             this.restoreDssClientMode();
             this.updateDssClientContinue();

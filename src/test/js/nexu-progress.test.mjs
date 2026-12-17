@@ -40,7 +40,7 @@ test('finalization progress stays monotonic across server updates and exposes di
                 return null;
             }
         };
-        const ui = new NexuProcessUi({isConnected: true});
+        const ui = new NexuProcessUi({isConnected: true, closest: () => null});
         ui.root = root;
         const stop = ui.startFinalizationProgress();
 

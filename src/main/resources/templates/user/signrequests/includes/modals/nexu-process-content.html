@@ -152,10 +152,12 @@
                     data-nexu-action-state="choose-client" th:text="#{common.action.continue}"></button>
             <button id="es-nexu-process-retry" type="button" class="btn btn-primary js-nexu-process-reload d-none"
                     data-nexu-action-state="error" th:text="#{nexuModal.retry}"></button>
-            <a id="es-id-return2" th:href="'/' + ${urlProfil} + '/signrequests/' + ${ids.get(0)}" class="btn btn-success d-none"
+            <a id="es-id-return2" th:href="'/' + ${urlProfil} + '/signrequests/' + ${ids.get(0)}" class="btn btn-success d-none position-relative overflow-hidden"
                data-nexu-action-state="success">
                 <span th:if="${massSignReportId != null || ids.size() > 1}" th:text="#{nexuModal.returnDashboard}"></span>
                 <span th:unless="${massSignReportId != null || ids.size() > 1}" th:text="#{nexuModal.viewDocument}"></span>
+                <span id="es-dss-client-return-progress" class="position-absolute bottom-0 start-0 w-100 bg-white"
+                      style="height: 2px; transform-origin: left;" aria-hidden="true"></span>
             </a>
         </div>
     </section>
