@@ -1141,6 +1141,7 @@ export class ListSignBooksUi {
     }
 
     async massSign(ids) {
+        const returnUrl = window.location.pathname + window.location.search + window.location.hash;
         const waitModal = document.getElementById('es-id-wait');
         const modal = bootstrap.Modal.getOrCreateInstance(waitModal, {backdrop: 'static', keyboard: false});
         const shown = new Promise(resolve => {
@@ -1167,7 +1168,8 @@ export class ListSignBooksUi {
             });
             const responseText = (await response.text()).trim();
             if (response.status === 500 && responseText === 'initNexu') {
-                document.location.href = '/nexu-sign/start?ids=' + ids;
+                const navigation = new URLSearchParams({ids: ids.join(','), returnUrl});
+                document.location.href = '/nexu-sign/start?' + navigation.toString();
                 return;
             }
             if (!response.ok) {

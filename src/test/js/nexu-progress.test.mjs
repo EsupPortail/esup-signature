@@ -210,3 +210,14 @@ test('countdown moves to the heading on each update without cloning its deadline
     ui.updateCountdownPresentation(true);
     assert.deepEqual(slot.children, []);
 });
+
+test('each management submission gets a fresh UUID while the form retains it for technical retries', () => {
+    const ui = new NexuProcessUi({});
+    const form = {elements: {manageCorrelationId: {value: ''}}};
+    ui.renewManageCorrelation(form);
+    const first = form.elements.manageCorrelationId.value;
+    assert.match(first, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    assert.equal(form.elements.manageCorrelationId.value, first);
+    ui.renewManageCorrelation(form);
+    assert.notEqual(form.elements.manageCorrelationId.value, first);
+});

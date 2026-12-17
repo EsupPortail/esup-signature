@@ -59,3 +59,28 @@ for (const [status, expected, retryHidden, userMessage] of [
         });
     }
 }
+
+for (const [returnUrl, expected] of [
+    ['/user/signbooks?statusFilter=toSign&workflowFilter=4&page=2#results', '/user/signbooks?statusFilter=toSign&workflowFilter=4&page=2#results'],
+    ['https://elsewhere.test/user/signbooks', '/user/signbooks'],
+    ['/user/signrequests/1', '/user/signbooks'],
+    ['', '/user/signbooks']
+]) {
+    test(`mass-sign cancellation restores only the originating dashboard: ${returnUrl}`, () => {
+        const previousWindow = globalThis.window;
+        try {
+            globalThis.window = {location: {origin: 'https://signature.test', search: '?' + new URLSearchParams({returnUrl})}};
+            const link = {href: '/user/signbooks'};
+            const ui = new NexuProcessUi({querySelector: () => link});
+            ui.getConfig = () => ({fullScreen: true, urlProfil: 'user'});
+            ui.configureCancelReturn();
+            assert.equal(link.href, expected);
+            ui.getConfig = () => ({fullScreen: false, urlProfil: 'user'});
+            link.href = '/unchanged';
+            ui.configureCancelReturn();
+            assert.equal(link.href, '/unchanged');
+        } finally {
+            globalThis.window = previousWindow;
+        }
+    });
+}

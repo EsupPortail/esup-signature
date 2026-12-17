@@ -19,6 +19,65 @@ class DssClientConnectionRegistryTest {
 
 	private final ObjectMapper objectMapper = new ObjectMapper();
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void disconnectAndReconnectPreserveServerFinalization(boolean finalizationAlreadyStarted) {
+        DssClientConnectionRegistry registry = new DssClientConnectionRegistry(objectMapper);
+        WebSocketSession socket = mock(WebSocketSession.class);
+        when(socket.isOpen()).thenReturn(true);
+        when(socket.getId()).thenReturn("initial");
+        registry.register("user", "device", socket);
+        registry.beginWorkflow("device", "session");
+        if (finalizationAlreadyStarted) {
+            registry.startFinalization("device", 3);
+            registry.advanceFinalization("device", 1);
+        }
+
+        registry.unregister(socket);
+        assertThat(registry.isConnected("device")).isFalse();
+        assertThat(registry.getWorkflow("device")).containsEntry("sessionId", "session");
+        if (!finalizationAlreadyStarted) {
+            registry.startFinalization("device", 3);
+            registry.advanceFinalization("device", 1);
+        }
+        registry.advanceFinalization("device", 1);
+
+        WebSocketSession replacement = mock(WebSocketSession.class);
+        when(replacement.isOpen()).thenReturn(true);
+        when(replacement.getId()).thenReturn("replacement");
+        registry.register("user", "device", replacement);
+        registry.unregister(socket);
+        assertThat(registry.isConnected("device")).isTrue();
+        assertThat(registry.getWorkflow("device")).containsEntry("phase", "finalizing")
+                .containsEntry("finalizedDocuments", 2).containsEntry("totalDocuments", 3);
+        registry.advanceFinalization("device", 1);
+        assertThat(registry.getWorkflow("device")).containsEntry("finalizedDocuments", 3);
+        registry.clearWorkflow("device", "session");
+        assertThat(registry.getWorkflow("device")).isEmpty();
+    }
+
+    @Test
+    void requestDeadlineIncludesBlockedSendAndMakesConnectionUnavailable() throws Exception {
+        DssClientConnectionRegistry registry = new DssClientConnectionRegistry(objectMapper);
+        WebSocketSession socket = mock(WebSocketSession.class);
+        when(socket.isOpen()).thenReturn(true);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        doAnswer(invocation -> { release.await(); return null; }).when(socket).sendMessage(any());
+        registry.register("user", "device", socket);
+        try {
+            org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(Duration.ofSeconds(2), () ->
+                    org.assertj.core.api.Assertions.assertThatThrownBy(() -> registry.sendAndAwait("device", "session", "request",
+                            Map.of("type", "certificate_request"), Duration.ofMillis(30)))
+                            .hasRootCauseInstanceOf(java.util.concurrent.TimeoutException.class));
+            assertThat(registry.isConnected("device")).isFalse();
+            assertThat(registry.findConnectedDevices("user")).isEmpty();
+        } finally {
+            release.countDown();
+            registry.clearWorkflow("device", "session");
+            registry.destroy();
+        }
+    }
+
     @Test
     void finalizationCountsCompletedFilesAndClearsWithWorkflow() {
         DssClientConnectionRegistry registry = new DssClientConnectionRegistry(objectMapper);
@@ -159,6 +218,14 @@ class DssClientConnectionRegistryTest {
                 case "foreign-device" -> deviceId = "other";
                 case "foreign-session" -> notification = progress("other", "certificate", "unlocking");
                 case "foreign-correlation" -> notification = progress("session", "other", "unlocking");
+                case "expired" -> {
+                    @SuppressWarnings("unchecked")
+                    Map<String, Map<String, Object>> workflows = (Map<String, Map<String, Object>>)
+                            org.springframework.test.util.ReflectionTestUtils.getField(registry, "workflowByDevice");
+                    Map<String, Object> expired = new java.util.LinkedHashMap<>(workflows.get("device"));
+                    expired.put("deadlineEpochMs", 0L);
+                    workflows.put("device", expired);
+                }
                 case "cancelled" -> registry.cancelSession("device", "session");
                 case "answered" -> registry.completeResponse("device", objectMapper.valueToTree(Map.of(
                         "sessionId", "session", "correlationId", "certificate", "type", "certificate_response")));
@@ -178,11 +245,7 @@ class DssClientConnectionRegistryTest {
                     "sessionId", "session", "correlationId", "certificate", "type", "certificate_response")));
             return null;
         }).when(socket).sendMessage(any(TextMessage.class));
-        Duration timeout = Duration.ofSeconds(10);
-        if ("expired".equals(scenario)) {
-            timeout = Duration.ZERO;
-        }
-        registry.sendAndAwait("device", "session", "certificate", Map.of("type", "certificate_request"), timeout);
+        registry.sendAndAwait("device", "session", "certificate", Map.of("type", "certificate_request"), Duration.ofSeconds(10));
     }
 
     private JsonNode progress(String sessionId, String correlationId, String phase) {

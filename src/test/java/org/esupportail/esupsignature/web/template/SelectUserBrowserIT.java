@@ -1030,8 +1030,12 @@ class SelectUserBrowserIT {
                 }
                 """);
         if ("nexu".equals(scenario)) {
+            String returnUrl = (String) page.evaluate("() => location.pathname + location.search + location.hash");
             page.evaluate("() => { void filtersUi.massSign(['42', '43']); }");
-            page.waitForURL("**/nexu-sign/start?ids=42,43");
+            page.waitForURL("**/nexu-sign/start?**");
+            String query = java.net.URLDecoder.decode(java.net.URI.create(page.url()).getRawQuery(), StandardCharsets.UTF_8);
+            org.junit.jupiter.api.Assertions.assertTrue(query.contains("ids=42,43"));
+            org.junit.jupiter.api.Assertions.assertTrue(query.contains("returnUrl=" + returnUrl));
             return;
         }
         Request request = page.waitForRequest("**/user/signbooks/mass-sign?*", () ->

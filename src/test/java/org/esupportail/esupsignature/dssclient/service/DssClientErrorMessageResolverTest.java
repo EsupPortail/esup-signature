@@ -14,6 +14,24 @@ import static org.assertj.core.api.Assertions.assertThat;
 class DssClientErrorMessageResolverTest {
 
     @Test
+    void busyMessagesDescribeTemporaryUnavailabilityInEveryLanguage() {
+        ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
+        messageSource.setBasename("i18n/messages");
+        messageSource.setDefaultEncoding("UTF-8");
+        messageSource.setFallbackToSystemLocale(false);
+        for (Locale locale : java.util.List.of(Locale.FRENCH, Locale.ENGLISH, Locale.forLanguageTag("es"))) {
+            String expected = "Le poste est temporairement indisponible. Réessayez ultérieurement.";
+            if (Locale.ENGLISH.equals(locale)) {
+                expected = "The workstation is temporarily unavailable. Please try again later.";
+            } else if ("es".equals(locale.getLanguage())) {
+                expected = "El equipo no está disponible temporalmente. Vuelva a intentarlo más tarde.";
+            }
+            assertThat(messageSource.getMessage("dssclient.error.client.busy", null, locale)).isEqualTo(expected);
+            assertThat(messageSource.getMessage("dssclient.manage.client.busy", null, locale)).isEqualTo(expected);
+        }
+    }
+
+    @Test
     void serverAlertsProvideTranslatedTitleAndOriginalDetail() {
         ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
         messageSource.setBasename("i18n/messages");

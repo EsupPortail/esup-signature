@@ -31,6 +31,66 @@ class DssClientWebSocketHandlerTest {
     }
 
     @Test
+    void blockedHelloResponseCannotRegisterDevice() throws Exception {
+        WebSocketSession session = session();
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        org.springframework.test.util.ReflectionTestUtils.setField(handler, "helloResponseTimeout", java.time.Duration.ofMillis(100));
+        when(devices.authenticateHello(any())).thenReturn(Optional.of(
+                new DssClientDeviceService.AuthenticatedDevice("device", "owner")));
+        doAnswer(invocation -> { release.await(); return null; }).when(session).sendMessage(any());
+        try {
+            org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(2), () ->
+                    org.assertj.core.api.Assertions.assertThatThrownBy(() -> handler.handleTextMessage(session, hello()))
+                            .isInstanceOf(java.io.IOException.class));
+            verifyNoInteractions(connections);
+            verify(devices, never()).touchDevice(anyString());
+            verify(session, timeout(1000)).close(any());
+        } finally {
+            release.countDown();
+        }
+    }
+
+    @Test
+    void slowAuthenticationFailsPromptlyAndCannotRegisterAfterTimeout() throws Exception {
+        WebSocketSession session = session();
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch completed = new java.util.concurrent.CountDownLatch(1);
+        org.springframework.test.util.ReflectionTestUtils.setField(handler, "authenticationTimeout", java.time.Duration.ofMillis(30));
+        when(devices.authenticateHello(any())).thenAnswer(invocation -> {
+            boolean done = false;
+            while (!done) {
+                try {
+                    done = release.await(5, java.util.concurrent.TimeUnit.SECONDS);
+                } catch (InterruptedException ignored) {
+                }
+            }
+            completed.countDown();
+            return Optional.of(new DssClientDeviceService.AuthenticatedDevice("device", "owner"));
+        });
+        try {
+            org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(2),
+                    () -> handler.handleTextMessage(session, hello()));
+            verify(session).sendMessage(argThat(message -> message.getPayload().toString().contains("authentication_failed")));
+            verify(session, timeout(1000)).close(CloseStatus.POLICY_VIOLATION);
+            release.countDown();
+            assertThat(completed.await(2, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            verifyNoInteractions(connections);
+            verify(devices, never()).touchDevice(anyString());
+            assertThat(session.getAttributes()).doesNotContainKey("deviceId");
+        } finally {
+            release.countDown();
+        }
+    }
+
+    @Test
+    void authenticatedManagementResponseIsForwardedToCorrelationRegistry() throws Exception {
+        WebSocketSession session = session();
+        session.getAttributes().put("deviceId", "device");
+        handler.handleTextMessage(session, new TextMessage("{\"type\":\"local_keystores_manage_response\",\"correlationId\":\"manage\"}"));
+        verify(connections).completeResponse(eq("device"), argThat(message -> "manage".equals(message.path("correlationId").asText())));
+    }
+
+    @Test
     void workflowProgressIsForwardedWithoutCompletingPendingRequest() throws Exception {
         WebSocketSession session = session();
         session.getAttributes().put("deviceId", "device");
@@ -52,7 +112,7 @@ class DssClientWebSocketHandlerTest {
         ArgumentCaptor<TextMessage> response = ArgumentCaptor.forClass(TextMessage.class);
         verify(session).sendMessage(response.capture());
         assertThat(response.getValue().getPayload()).contains("association_pending");
-        verify(session).close(CloseStatus.POLICY_VIOLATION);
+        verify(session, timeout(1000)).close(CloseStatus.POLICY_VIOLATION);
         verifyNoInteractions(connections);
     }
 
@@ -83,7 +143,7 @@ class DssClientWebSocketHandlerTest {
         ArgumentCaptor<TextMessage> response = ArgumentCaptor.forClass(TextMessage.class);
         verify(session).sendMessage(response.capture());
         assertThat(response.getValue().getPayload()).contains("device_revoked");
-        verify(session).close(CloseStatus.POLICY_VIOLATION);
+        verify(session, timeout(1000)).close(CloseStatus.POLICY_VIOLATION);
         verifyNoInteractions(connections);
     }
 
@@ -106,7 +166,7 @@ class DssClientWebSocketHandlerTest {
         handler.afterConnectionEstablished(session);
         verify(session).setTextMessageSizeLimit(4096);
         handler.handleTextMessage(session, new TextMessage("x".repeat(4097)));
-        verify(session).close(CloseStatus.TOO_BIG_TO_PROCESS);
+        verify(session, timeout(1000)).close(CloseStatus.TOO_BIG_TO_PROCESS);
         verifyNoInteractions(devices);
     }
 
@@ -115,7 +175,7 @@ class DssClientWebSocketHandlerTest {
         WebSocketSession session = session();
         session.getAttributes().put("deviceId", "device");
         handler.handleTextMessage(session, new TextMessage("{\"type\":\"error\",\"data\":\"" + "é".repeat(1024 * 1024) + "\"}"));
-        verify(session).close(CloseStatus.TOO_BIG_TO_PROCESS);
+        verify(session, timeout(1000)).close(CloseStatus.TOO_BIG_TO_PROCESS);
         verifyNoInteractions(connections);
     }
 
@@ -158,7 +218,7 @@ class DssClientWebSocketHandlerTest {
         WebSocketSession session = session();
         session.getAttributes().put("deviceId", "device");
         handler.handleTextMessage(session, new TextMessage(payload));
-        verify(session).close(CloseStatus.BAD_DATA);
+        verify(session, timeout(1000)).close(CloseStatus.BAD_DATA);
         verifyNoInteractions(connections);
     }
 

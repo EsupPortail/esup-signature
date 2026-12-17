@@ -106,6 +106,8 @@ export class NexuProcessUi {
 
     setProcessState(state) {
         this.updateStepper(state);
+        const manageButton = this.root.querySelector('#es-dss-client-manage-button');
+        if (manageButton) manageButton.disabled = state !== 'choose-client' || manageButton.dataset.available !== 'true';
         if (state !== 'active') this.updateCountdownPresentation(true);
         const dialog = this.rootElement.closest('.modal-dialog');
         if (dialog && this.getConfig().dssClientMode) {
@@ -522,8 +524,34 @@ export class NexuProcessUi {
         }));
     }
 
+    renewManageCorrelation(form) {
+        const bytes = crypto.getRandomValues(new Uint8Array(16));
+        bytes[6] = (bytes[6] & 15) | 64;
+        bytes[8] = (bytes[8] & 63) | 128;
+        const hex = Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
+        form.elements.manageCorrelationId.value = [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+    }
+
+    configureCancelReturn() {
+        if (!this.getConfig().fullScreen) return;
+        const returnUrl = new URLSearchParams(window.location.search).get('returnUrl');
+        if (!returnUrl) return;
+        try {
+            const destination = new URL(returnUrl, window.location.origin);
+            if (destination.origin === window.location.origin
+                && destination.pathname === '/' + this.getConfig().urlProfil + '/signbooks') {
+                const cancel = this.root.querySelector('#es-nexu-process-cancel');
+                if (cancel) cancel.href = destination.pathname + destination.search + destination.hash;
+            }
+        } catch { /* Keep the server-rendered return link if the URL is invalid. */ }
+    }
+
     init() {
+        this.configureCancelReturn();
         this.rootElement.dataset.nexuInitialized = 'true';
+        this.rootElement.addEventListener('submit', event => {
+            if (event.target.id === 'es-dss-client-manage-form') this.renewManageCorrelation(event.target);
+        }, true);
         this.rootElement.addEventListener('change', event => {
             if (event.target.matches('.dss-client-mode')) {
                 this.rememberDssClientMode(event.target);

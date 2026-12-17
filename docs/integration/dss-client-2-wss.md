@@ -38,6 +38,20 @@ La réponse `local_pkcs12_add_response` contient la corrélation et `modeId`. Le
 
 Le client retourne `local_pkcs12_add_cancel_ack` avec les deux corrélations, puis séparément `user_cancel` pour l’opération initiale. À expiration, il envoie `session_expired` sans `sessionId`. Le web notifie aussi l’annulation au mieux lors du départ de page ou de la fermeture de la modale. Les échéances locales restent nécessaires. Une configuration déjà enregistrée n’est pas supprimée par une annulation tardive.
 
+## Gestion des certificats logiciels
+
+Le bouton « Gérer mes certificats logiciels » utilise le poste associé authentifié ayant négocié `local-signing-v1`. La commande contient uniquement :
+
+```json
+{"type":"local_keystores_manage_request","correlationId":"uuid"}
+```
+
+La réponse `local_keystores_manage_response` reprend le `correlationId` et confirme uniquement l’ouverture de la fenêtre. Le serveur attend cet accusé au maximum dix secondes, sans transmettre de `sessionId`, de chemin, de secret ni de champs temporels. Une réponse d’un autre poste, d’une autre corrélation ou d’un autre type ne termine pas cette attente.
+
+Les réponses `error` utilisent les codes `client.busy`, `mode.unavailable`, `protocol.unsupported` et `client.not_authenticated`. Le bouton est désactivé pendant une signature, un ajout ou une ouverture en attente. Un clic crée une nouvelle corrélation ; une retransmission technique conserve celle de la demande initiale, pour permettre au client de retourner son accusé mémorisé sans rouvrir la fenêtre.
+
+La fermeture de la fenêtre n’est pas signalée. L’action explicite « Actualiser les certificats » relance `local_modes_request` pour récupérer les modifications locales.
+
 ## Signature du lot
 
 1. Le web exige le choix du poste et du mode ; aucun démarrage automatique.
@@ -55,6 +69,12 @@ Le client retourne `local_pkcs12_add_cancel_ack` avec les deux corrélations, pu
 En cas d’échec cryptographique au milieu du lot, aucune valeur partielle n’est transmise. `error` indique `failedIndex` lorsqu’il est connu. `sign_progress` ne permet aucune finalisation anticipée.
 
 Les empreintes portent sur les fichiers préparés, qui peuvent différer des originaux (tampons, conversion, métadonnées). Leur comparaison assure la cohérence des métadonnées entre demandes ; elle ne prouve pas la correspondance avec `dataToSign`. La préparation DSS reste sous la responsabilité du serveur.
+
+## Délais de transport côté serveur
+
+Après réception de `hello`, le traitement d’authentification dispose de 10 secondes, attente dans sa file comprise. Le budget total de réponse est de 15 secondes : en cas de lenteur, saturation ou erreur, le serveur tente `authentication_failed` dans le temps restant. Si le transport empêche cet envoi, la connexion est abandonnée ; aucune livraison ne peut être garantie sur un transport bloqué. Une authentification terminée après expiration ne peut ni enregistrer le poste connecté, ni lancer la négociation. L’attente initiale du `hello` reste limitée à 15 secondes après ouverture WSS.
+
+Les envois sont sérialisés par connexion et bornés à 30 secondes, attente dans la file et attente de sérialisation comprises. Une commande disposant d’un délai plus court utilise son budget restant. L’attente globale de réponse utilise une horloge monotone. Après expiration ou erreur d’envoi, la connexion concernée est rendue inutilisable pour les nouveaux envois et sa fermeture est demandée sans bloquer l’appelant. Aucun rejeu automatique n’est effectué. Les pools d’authentification, d’envoi et de fermeture ont des tailles et des files bornées : un transport ou un appel de stockage non interruptible peut encore immobiliser un worker, mais ne crée pas de threads sans limite. Les résultats serveur restent conservés pour une reconnexion.
 
 ## Phases et délais
 

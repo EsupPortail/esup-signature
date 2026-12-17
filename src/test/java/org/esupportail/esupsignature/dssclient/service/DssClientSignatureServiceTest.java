@@ -27,6 +27,44 @@ import static org.mockito.Mockito.*;
 
 class DssClientSignatureServiceTest {
     @Test
+    void managementPreservesCorrelatedClientErrorsAndUnlocksForRetry() throws Exception {
+        Fixture fixture = new Fixture();
+        DssClientErrorMessageResolver resolver = new DssClientErrorMessageResolver(fixture.resourceBundleMessageSource);
+        when(fixture.errors.toException(any(), anyString(), anyList())).thenAnswer(invocation ->
+                resolver.toException(invocation.getArgument(0), invocation.getArgument(1), invocation.getArgument(2)));
+        for (String code : List.of("client.busy", "mode.unavailable", "protocol.unsupported", "client.not_authenticated")) {
+            when(fixture.registry.sendAndAwait(eq("device"), isNull(), anyString(), anyMap(), any()))
+                    .thenReturn(fixture.mapper.createObjectNode().put("type", "error").put("errorCode", code));
+            assertThatThrownBy(() -> fixture.service.manageKeystores("device", UUID.randomUUID().toString()))
+                    .extracting("errorCode").isEqualTo(code);
+        }
+    }
+
+    @Test
+    void managementSharesTheOperationLockAndReleasesItAfterAcknowledgement() throws Exception {
+        Fixture fixture = new Fixture();
+        String correlationId = UUID.randomUUID().toString();
+        when(fixture.registry.sendAndAwait(eq("device"), isNull(), eq(correlationId), anyMap(), any()))
+                .thenAnswer(invocation -> {
+                    assertThat(invocation.<Map<String, Object>>getArgument(3)).containsExactlyInAnyOrderEntriesOf(
+                            Map.of("type", "local_keystores_manage_request", "correlationId", correlationId));
+                    assertThatThrownBy(() -> fixture.service.manageKeystores("device", UUID.randomUUID().toString()))
+                            .extracting("errorCode").isEqualTo("client.busy");
+                    assertThatThrownBy(() -> fixture.service.addPkcs12("device", UUID.randomUUID().toString()))
+                            .extracting("errorCode").isEqualTo("client.busy");
+                    assertThatThrownBy(() -> fixture.service.sign("owner", "owner", List.of(1L), "device", null, "attempt", "inventory", "mode"))
+                            .isInstanceOf(org.esupportail.esupsignature.exception.EsupSignatureRuntimeException.class)
+                            .hasMessage(fixture.documentErrorMessage("busy"));
+                    return fixture.mapper.createObjectNode().put("type", "local_keystores_manage_response");
+                });
+        fixture.service.manageKeystores("device", correlationId);
+        fixture.service.manageKeystores("device", correlationId);
+        verify(fixture.registry, times(2)).sendAndAwait(eq("device"), isNull(), eq(correlationId), anyMap(), eq(java.time.Duration.ofSeconds(10)));
+        when(fixture.registry.getProtocolState("device")).thenReturn("INCOMPATIBLE");
+        assertThatThrownBy(() -> fixture.service.manageKeystores("device", correlationId)).extracting("errorCode").isEqualTo("protocol.unsupported");
+    }
+
+    @Test
     void knownHashUsesOneStableReadAndIsolatesOriginalBytes() throws Exception {
         Fixture fixture = new Fixture();
         byte[] source;

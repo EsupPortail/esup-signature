@@ -29,6 +29,7 @@ class DssClientModesBrowserIT {
         String cancelledModes = modes("COMPATIBLE", "dssclient.modes.add.error");
         AtomicInteger discoveries = new AtomicInteger();
         AtomicReference<Route> addition = new AtomicReference<>();
+        AtomicReference<Route> management = new AtomicReference<>();
         List<String> cancellations = new ArrayList<>();
         List<String> errors = new ArrayList<>();
         try (Playwright playwright = Playwright.create(); Browser browser = playwright.chromium().launch()) {
@@ -82,6 +83,8 @@ class DssClientModesBrowserIT {
                     } catch (Exception exception) {
                         throw new IllegalStateException(exception);
                     }
+                } else if (path.equals("/nexu-sign/dss-client-keystores-manage")) {
+                    management.set(route);
                 } else if (path.equals("/nexu-sign/dss-client-pkcs12-add")) {
                     assertThat(route.request().postData()).contains("deviceId=device", "addCorrelationId=11111111-1111-1111-1111-111111111111");
                     addition.set(route);
@@ -133,6 +136,10 @@ class DssClientModesBrowserIT {
             com.microsoft.playwright.options.BoundingBox add = page.locator("#es-dss-client-add-button").boundingBox();
             if (width > 576) {
                 assertThat(Math.abs(add.y + add.height / 2 - refresh.y - refresh.height / 2)).isLessThan(2);
+                com.microsoft.playwright.options.BoundingBox manage = page.locator("#es-dss-client-manage-button").boundingBox();
+                assertThat(Math.abs(add.y + add.height / 2 - manage.y - manage.height / 2)).isLessThan(2);
+                assertThat(add.x + add.width).isLessThan(manage.x);
+                assertThat(manage.x + manage.width).isLessThan(refresh.x);
             } else {
                 assertThat(refresh.y).isGreaterThanOrEqualTo(add.y);
             }
@@ -168,6 +175,31 @@ class DssClientModesBrowserIT {
             assertThat(page.locator("#es-id-dss-client-panel-title").textContent()).isEqualTo("Choisir le dispositif de signature");
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-mode-2")).isDisabled();
             page.locator("#es-dss-client-mode-0").check();
+            String previousCorrelation = "";
+            for (int click = 0; click < 2; click++) {
+                management.set(null);
+                page.locator("#es-dss-client-manage-button").click();
+                com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-manage-button")).isDisabled();
+                com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-add-button")).isDisabled();
+                com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-dss-client-sign-button")).isDisabled();
+                assertThat(management.get()).isNotNull();
+                String body = management.get().request().postData();
+                String correlation = body.replaceFirst(".*manageCorrelationId=([^&]+).*", "$1");
+                assertThat(correlation).matches("[0-9a-f-]{36}").isNotEqualTo(previousCorrelation);
+                previousCorrelation = correlation;
+                WebContext manageContext = webContext();
+                manageContext.setVariables(Map.of("deviceId", "device", "protocolState", "COMPATIBLE", "manageCorrelationId", java.util.UUID.randomUUID().toString(), "manageMessage", "dssclient.manage.opened"));
+                String response = render("fragments/signatures/dss-client-modes", manageContext, "#es-dss-client-manage")
+                        .selectFirst("#es-dss-client-manage").outerHtml();
+                management.get().fulfill(new Route.FulfillOptions().setContentType("text/html").setBody(response));
+                com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-manage [role=status]"))
+                        .hasText("La fenêtre de gestion des certificats a été ouverte sur votre poste.");
+                com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-manage-button")).isEnabled();
+                assertThat(discoveries.get()).isEqualTo(1);
+            }
+            page.locator("#es-dss-client-modes-refresh").click();
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-manage-button")).isEnabled();
+            assertThat(discoveries.get()).isEqualTo(2);
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-dss-client-sign-button")).isEnabled();
             page.locator("#es-dss-client-modes-refresh").click();
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-mode-0")).isChecked();
@@ -181,6 +213,7 @@ class DssClientModesBrowserIT {
             page.locator("#es-dss-client-add-button").click();
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-add-button")).isDisabled();
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-add-cancel")).isVisible();
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-manage-button")).isDisabled();
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-dss-client-sign-button")).isDisabled();
             page.locator("#es-dss-client-add-cancel").click();
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-add-button")).isEnabled();
@@ -280,6 +313,7 @@ class DssClientModesBrowserIT {
                 }
             }
             assertFrameFitsViewport(page, initial);
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-dss-client-manage-button")).isDisabled();
             assertThat(page.locator("#es-dss-client-status").getAttribute("data-phase")).isEqualTo(phase);
             assertThat(page.locator("#es-dss-client-steps").count()).isZero();
             assertThat(page.locator("#es-dss-client-document-list").isVisible()).isTrue();
@@ -331,6 +365,7 @@ class DssClientModesBrowserIT {
     void incompatibleClientDisplaysAnExplicitErrorWithoutModeOrAdditionControls() throws Exception {
         org.jsoup.nodes.Document document = org.jsoup.Jsoup.parse(modes("INCOMPATIBLE"));
         assertThat(document.select(".dss-client-mode, #es-dss-client-add-form")).isEmpty();
+        assertThat(document.selectFirst("#es-dss-client-manage-button").hasAttr("disabled")).isTrue();
         assertThat(document.selectFirst("[role=alert]").text()).contains("local-signing-v1");
     }
 

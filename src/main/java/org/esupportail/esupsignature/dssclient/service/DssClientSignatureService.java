@@ -116,9 +116,37 @@ public class DssClientSignatureService {
         if (!correlationId.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")) {
             throw protocolError("protocol.invalid");
         }
-        JsonNode response = localCommand(deviceId, correlationId, "local_pkcs12_add_request", "local_pkcs12_add_response", CLIENT_TIMEOUT);
-        if (!response.path("modeId").isTextual() || response.path("modeId").asText().isBlank()) {
+        if (!signingDevices.add(deviceId)) {
+            throw protocolError("client.busy");
+        }
+        try {
+            JsonNode response = localCommand(deviceId, correlationId, "local_pkcs12_add_request", "local_pkcs12_add_response", CLIENT_TIMEOUT);
+            if (!response.path("modeId").isTextual() || response.path("modeId").asText().isBlank()) {
+                throw protocolError("protocol.invalid");
+            }
+        } finally {
+            signingDevices.remove(deviceId);
+        }
+    }
+
+    public void manageKeystores(String deviceId, String correlationId) {
+        requireCompatible(deviceId);
+        if (correlationId == null || !correlationId.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")) {
             throw protocolError("protocol.invalid");
+        }
+        if (!signingDevices.add(deviceId)) {
+            throw protocolError("client.busy");
+        }
+        try {
+            localCommand(deviceId, correlationId, "local_keystores_manage_request", "local_keystores_manage_response", Duration.ofSeconds(10));
+        } catch (RuntimeException exception) {
+            Exception resolved = errorMessageResolver.resolveServerError(exception);
+            if (resolved instanceof DssClientSignatureException signatureException) {
+                throw signatureException;
+            }
+            throw exception;
+        } finally {
+            signingDevices.remove(deviceId);
         }
     }
 

@@ -11,12 +11,13 @@
     </div>
     <div id="es-dss-client-comparison" th:if="${preparedDocuments != null}" class="d-flex flex-column flex-grow-1 gap-2 align-items-stretch">
         <section id="es-dss-client-workflow" hx-preserve th:if="${workflow != null && !workflow.isEmpty()}"
-                 class="alert alert-primary mb-0"
+                 class="es-signing-tip bg-light text-primary-emphasis border rounded-3 px-2 py-1 lh-sm mb-0"
                  aria-labelledby="es-dss-client-documents-title">
             <div th:fragment="status" id="es-dss-client-status" th:if="${workflow != null && !workflow.isEmpty()}"
                     th:attr="data-phase=${workflow.phase},hx-get=@{/nexu-sign/dss-client-documents(deviceId=${deviceId},ids=${ids},preparationId=${preparationId},statusOnly=true)}"
                     hx-trigger="every 1s" hx-target="this" hx-swap="outerHTML">
                 <header class="d-flex align-items-center gap-2">
+                    <i class="fi fi-rr-key text-info-emphasis flex-shrink-0" aria-hidden="true"></i>
                     <span id="es-dss-client-workflow-spinner" hx-preserve th:if="${workflow.phase == 'preparing'}" class="es-spinner" aria-hidden="true"></span>
                     <div id="es-dss-client-step-heading">
                         <p id="es-dss-client-documents-title" class="mb-0">

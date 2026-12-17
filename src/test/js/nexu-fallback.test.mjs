@@ -111,7 +111,7 @@ for (const connected of [false, true]) {
             dataset: {dssClientMode: 'true', nexuRootUrl: 'http://localhost'}, closest: () => null,
             classList: {toggle() {}}, querySelector: selector => {
                 if (selector === '#es-dss-client-documents') return documents;
-                if (selector.startsWith('#es-dss-client-step')) return null;
+                if (selector.startsWith('#es-dss-client-step') || selector === '#es-dss-client-manage-button') return null;
                 return surface;
             },
             querySelectorAll(selector) {
@@ -135,7 +135,7 @@ for (const connected of [false, true]) {
 
 test('a connected WSS client does not start signing before explicit mode selection', async () => {
     const NexuProcessUi = load('NexuProcessUi', {Nexu: {}});
-    const root = {dataset: {}, addEventListener() {}, querySelectorAll: () => []};
+    const root = {dataset: {nexuRootUrl: 'http://localhost'}, addEventListener() {}, querySelectorAll: () => []};
     const ui = new NexuProcessUi(root);
     let signatures = 0;
     ui.setProcessState = () => {};

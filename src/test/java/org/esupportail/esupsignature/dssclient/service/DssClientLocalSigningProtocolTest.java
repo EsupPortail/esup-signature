@@ -23,6 +23,44 @@ class DssClientLocalSigningProtocolTest {
     private final DssClientConnectionRegistry registry = new DssClientConnectionRegistry(objectMapper);
 
     @Test
+    void managementUsesOnlyTypeAndCorrelationAndRejectsForeignReplies() throws Exception {
+        List<JsonNode> sent = new ArrayList<>();
+        WebSocketSession socket = connect(sent);
+        doAnswer(invocation -> {
+            JsonNode request = objectMapper.readTree(((TextMessage) invocation.getArgument(0)).getPayload());
+            sent.add(request);
+            registry.completeResponse("other-device", objectMapper.createObjectNode().put("type", "local_keystores_manage_response").put("correlationId", "manage"));
+            registry.completeResponse("device", objectMapper.createObjectNode().put("type", "local_keystores_manage_response").put("correlationId", "other"));
+            registry.completeResponse("device", objectMapper.createObjectNode().put("type", "local_modes_response").put("correlationId", "manage"));
+            registry.completeResponse("device", objectMapper.createObjectNode().put("type", "local_keystores_manage_response").put("correlationId", "manage").put("accepted", true));
+            return null;
+        }).when(socket).sendMessage(any());
+        Map<String, Object> command = Map.of("type", "local_keystores_manage_request", "correlationId", "manage");
+        for (int attempt = 0; attempt < 2; attempt++) {
+            JsonNode response = registry.sendAndAwait("device", null, "manage", command, Duration.ofSeconds(1));
+            assertThat(response.path("accepted").asBoolean()).isTrue();
+        }
+        assertThat(sent).hasSize(2).allSatisfy(message -> assertThat(message).isEqualTo(objectMapper.valueToTree(command)));
+        assertThat(registry.getWorkflow("device")).isEmpty();
+    }
+
+    @Test
+    void managementUsesExistingTimeoutAndDisconnectCleanup() throws Exception {
+        WebSocketSession socket = connect(new ArrayList<>());
+        assertThatThrownBy(() -> registry.sendAndAwait("device", null, "timeout",
+                Map.of("type", "local_keystores_manage_request", "correlationId", "timeout"), Duration.ofMillis(100)))
+                .hasCauseInstanceOf(java.util.concurrent.TimeoutException.class);
+        doAnswer(invocation -> {
+            registry.unregisterDevice("device");
+            return null;
+        }).when(socket).sendMessage(any());
+        assertThatThrownBy(() -> registry.sendAndAwait("device", null, "disconnect",
+                Map.of("type", "local_keystores_manage_request", "correlationId", "disconnect"), Duration.ofSeconds(1)))
+                .hasCauseInstanceOf(java.util.concurrent.ExecutionException.class);
+        assertThat(registry.isConnected("device")).isFalse();
+    }
+
+    @Test
     void negotiationIsMandatoryAndLateOrForeignRepliesAreIgnored() throws Exception {
         List<JsonNode> sent = new ArrayList<>();
         connect(sent);

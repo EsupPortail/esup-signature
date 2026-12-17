@@ -1,10 +1,11 @@
 package org.esupportail.esupsignature.dssclient.service;
 
+import jakarta.annotation.PreDestroy;
+import org.esupportail.esupsignature.dssclient.ws.DssClientWebSocketSender;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.esupportail.esupsignature.exception.EsupSignatureRuntimeException;
 import org.springframework.stereotype.Service;
-import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
@@ -25,6 +26,8 @@ import java.util.concurrent.*;
 public class DssClientConnectionRegistry {
 
     private final ObjectMapper objectMapper;
+    private final DssClientWebSocketSender sender = new DssClientWebSocketSender();
+    private static final Duration SEND_TIMEOUT = Duration.ofSeconds(30);
     private final Map<String, Map<String, WebSocketSession>> sessionsByUser = new ConcurrentHashMap<>();
     private final Map<String, DeviceSession> sessionsByDevice = new ConcurrentHashMap<>();
     private final Map<String, PendingResponse> pendingResponses = new ConcurrentHashMap<>();
@@ -149,7 +152,8 @@ public class DssClientConnectionRegistry {
         DeviceSession deviceSession = sessionsByDevice.remove(deviceId);
         negotiations.remove(deviceId);
         signatureProgressByDevice.remove(deviceId);
-        clearWorkflow(deviceId);
+        // The signing service owns workflow cleanup: finalization can continue without WSS,
+        // including when the connection closes just after sign_response is received.
 		pendingResponses.forEach((correlationId, pending) -> {
 			if (pending.deviceId().equals(deviceId) && pendingResponses.remove(correlationId, pending)) {
 				pending.future().completeExceptionally(new IOException("Client Esup-DSS-Client déconnecté"));
@@ -171,19 +175,28 @@ public class DssClientConnectionRegistry {
     public List<String> findConnectedDevices(String userEppn) {
         Map<String, WebSocketSession> sessions = sessionsByUser.getOrDefault(userEppn, Map.of());
         return sessions.entrySet().stream()
-                .filter(entry -> entry.getValue().isOpen())
+                .filter(entry -> sender.isUsable(entry.getValue()))
                 .map(Map.Entry::getKey)
                 .toList();
     }
 
     public boolean isConnected(String deviceId) {
         DeviceSession deviceSession = sessionsByDevice.get(deviceId);
-        return deviceSession != null && deviceSession.session().isOpen();
+        return deviceSession != null && sender.isUsable(deviceSession.session());
+    }
+
+    @PreDestroy
+    public void destroy() {
+        sender.destroy();
     }
 
     public void send(String deviceId, Object message) {
+        send(deviceId, message, SEND_TIMEOUT);
+    }
+
+    private void send(String deviceId, Object message, Duration timeout) {
         DeviceSession deviceSession = sessionsByDevice.get(deviceId);
-        if (deviceSession == null || !deviceSession.session().isOpen()) {
+        if (deviceSession == null || !sender.isUsable(deviceSession.session())) {
             throw new EsupSignatureRuntimeException("Client Esup-DSS-Client non connecté");
         }
         try {
@@ -191,9 +204,7 @@ public class DssClientConnectionRegistry {
             if (payload.getBytes(StandardCharsets.UTF_8).length > 2 * 1024 * 1024) {
                 throw new EsupSignatureRuntimeException("protocol.invalid");
             }
-            synchronized (deviceSession.session()) {
-                deviceSession.session().sendMessage(new TextMessage(payload));
-            }
+            sender.send(deviceSession.session(), new TextMessage(payload), timeout);
         } catch (IOException e) {
             throw new EsupSignatureRuntimeException("Impossible d'envoyer un message au client Esup-DSS-Client", e);
         }
@@ -206,6 +217,7 @@ public class DssClientConnectionRegistry {
 			throw new EsupSignatureRuntimeException("Identifiant de corrélation Esup-DSS-Client déjà utilisé");
 		}
         try {
+            long monotonicDeadline = System.nanoTime() + timeout.toNanos();
             long serverTime = Instant.now().toEpochMilli();
             long deadline = serverTime + timeout.toMillis();
             String phase = "documents_review";
@@ -213,20 +225,21 @@ public class DssClientConnectionRegistry {
                 phase = "signing";
             }
             Map<String, Object> timedMessage = new LinkedHashMap<>(message);
-            timedMessage.put("serverTimeEpochMs", serverTime);
-            timedMessage.put("deadlineEpochMs", deadline);
+            if (!"local_keystores_manage_request".equals(message.get("type"))) {
+                timedMessage.put("serverTimeEpochMs", serverTime);
+                timedMessage.put("deadlineEpochMs", deadline);
+            }
             if (sessionId != null) {
                 workflowByDevice.put(deviceId, Map.of("sessionId", sessionId, "correlationId", correlationId,
                         "phase", phase, "deadlineEpochMs", deadline));
             }
-            synchronized (cancelledSessions) {
-                if (sessionId != null && cancelledSessions.contains(sessionId)) {
-                    return cancelledResponse(sessionId, correlationId);
-                }
-                send(deviceId, timedMessage);
+            if (sessionId != null && cancelledSessions.contains(sessionId)) {
+                return cancelledResponse(sessionId, correlationId);
             }
-            long remaining = Math.max(0, deadline - Instant.now().toEpochMilli());
-            return future.get(remaining, TimeUnit.MILLISECONDS);
+            send(deviceId, timedMessage, Duration.ofNanos(Math.max(0,
+                    Math.min(SEND_TIMEOUT.toNanos(), monotonicDeadline - System.nanoTime()))));
+            long remaining = Math.max(0, monotonicDeadline - System.nanoTime());
+            return future.get(remaining, TimeUnit.NANOSECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new EsupSignatureRuntimeException("Attente interrompue du client Esup-DSS-Client", e);
@@ -242,16 +255,13 @@ public class DssClientConnectionRegistry {
     public void cancelSession(String deviceId, String sessionId) {
         synchronized (cancelledSessions) {
             cancelledSessions.add(sessionId);
-            try {
-                send(deviceId, Map.of("type", "cancel_session", "sessionId", sessionId));
-            } finally {
-                pendingResponses.forEach((correlationId, pendingResponse) -> {
-                    if (pendingResponse.deviceId().equals(deviceId) && Objects.equals(pendingResponse.sessionId(), sessionId)) {
-                        pendingResponse.future().complete(cancelledResponse(sessionId, correlationId));
-                    }
-                });
-            }
+            pendingResponses.forEach((correlationId, pendingResponse) -> {
+                if (pendingResponse.deviceId().equals(deviceId) && Objects.equals(pendingResponse.sessionId(), sessionId)) {
+                    pendingResponse.future().complete(cancelledResponse(sessionId, correlationId));
+                }
+            });
         }
+        send(deviceId, Map.of("type", "cancel_session", "sessionId", sessionId));
     }
 
     private JsonNode cancelledResponse(String sessionId, String correlationId) {
@@ -416,11 +426,8 @@ public class DssClientConnectionRegistry {
     }
 
     private void closeQuietly(WebSocketSession session) {
-        try {
-            if (session.isOpen()) {
-                session.close(CloseStatus.NORMAL);
-            }
-        } catch (IOException ignored) {
+        if (session.isOpen()) {
+            sender.close(session);
         }
     }
 

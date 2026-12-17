@@ -186,7 +186,8 @@ class DssClientDocumentsBrowserIT {
             assertThat(page.locator("#es-dss-client-documents-title").innerText()).isEqualTo(
                     RgaaLotOneTestSupport.translatedMessage(instructionKey));
             assertThat(page.locator("#es-dss-client-status #es-dss-client-documents-title").count()).isEqualTo(1);
-            assertThat(page.locator("#es-dss-client-workflow i").count()).isZero();
+            assertThat(page.locator("#es-dss-client-workflow i.fi-rr-key").count()).isEqualTo(1);
+            assertThat(page.locator("#es-dss-client-workflow i.fi-rr-key").getAttribute("aria-hidden")).isEqualTo("true");
             assertThat(page.locator("#es-dss-client-documents-title").evaluate("element => element.tagName")).isEqualTo("P");
             assertThat(page.locator("#es-dss-client-signature-progress").count()).isZero();
             assertThat(page.locator("#es-dss-client-countdown").innerText()).contains("04:07");

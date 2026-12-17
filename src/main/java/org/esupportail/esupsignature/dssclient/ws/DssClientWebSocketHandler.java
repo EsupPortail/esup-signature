@@ -29,6 +29,15 @@ public class DssClientWebSocketHandler extends TextWebSocketHandler {
     private static final Logger logger = LoggerFactory.getLogger(DssClientWebSocketHandler.class);
     private static final int MAX_TEXT_MESSAGE_SIZE = 2 * 1024 * 1024;
     private static final Duration HELLO_TIMEOUT = Duration.ofSeconds(15);
+    private Duration authenticationTimeout = Duration.ofSeconds(10);
+    private Duration helloResponseTimeout = HELLO_TIMEOUT;
+    private final DssClientWebSocketSender sender = new DssClientWebSocketSender();
+    private final ThreadPoolExecutor authenticationExecutor = new ThreadPoolExecutor(4, 4, 0,
+            TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(32), runnable -> {
+                Thread thread = new Thread(runnable, "dss-client-ws-authentication");
+                thread.setDaemon(true);
+                return thread;
+            }, new ThreadPoolExecutor.AbortPolicy());
     private static final int MAX_HELLO_MESSAGE_SIZE = 4096;
 
     private final ObjectMapper objectMapper;
@@ -53,11 +62,9 @@ public class DssClientWebSocketHandler extends TextWebSocketHandler {
     public void afterConnectionEstablished(WebSocketSession session) {
 		session.setTextMessageSizeLimit(MAX_HELLO_MESSAGE_SIZE);
         ScheduledFuture<?> timeout = scheduler.schedule(() -> {
-            if (session.isOpen() && session.getAttributes().get("deviceId") == null) {
-                try {
-                    session.close(CloseStatus.POLICY_VIOLATION);
-                } catch (IOException ignored) {
-                }
+            if (session.isOpen() && session.getAttributes().get("deviceId") == null
+                    && !Boolean.TRUE.equals(session.getAttributes().get("helloAttempted"))) {
+                sender.close(session);
             }
         }, HELLO_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
         session.getAttributes().put("helloTimeout", timeout);
@@ -69,26 +76,26 @@ public class DssClientWebSocketHandler extends TextWebSocketHandler {
         int payloadBytes = message.getPayload().getBytes(StandardCharsets.UTF_8).length;
         if (payloadBytes > MAX_TEXT_MESSAGE_SIZE
                 || (unauthenticated && payloadBytes > MAX_HELLO_MESSAGE_SIZE)) {
-            session.close(CloseStatus.TOO_BIG_TO_PROCESS);
+            sender.close(session, CloseStatus.TOO_BIG_TO_PROCESS);
             return;
         }
         JsonNode json;
         try {
             json = protocolObjectMapper.readTree(message.getPayload());
         } catch (JsonProcessingException e) {
-            session.close(CloseStatus.BAD_DATA);
+            sender.close(session, CloseStatus.BAD_DATA);
             return;
         }
         if (json == null || !json.isObject() || !json.path("type").isTextual()
                 || (json.has("correlationId") && !json.path("correlationId").isTextual())
                 || (json.has("sessionId") && !json.path("sessionId").isTextual())) {
-            session.close(CloseStatus.BAD_DATA);
+            sender.close(session, CloseStatus.BAD_DATA);
             return;
         }
         String type = json.path("type").asText();
         if (session.getAttributes().get("deviceId") == null) {
             if (!"hello".equals(type)) {
-                session.close(CloseStatus.POLICY_VIOLATION);
+                sender.close(session, CloseStatus.POLICY_VIOLATION);
                 return;
             }
             handleHello(session, message.getPayload());
@@ -123,7 +130,7 @@ public class DssClientWebSocketHandler extends TextWebSocketHandler {
         if ("error".equals(type) && "command.replay_conflict".equals(json.path("errorCode").asText())) {
             return;
         }
-        if ("local_modes_response".equals(type) || "local_pkcs12_add_response".equals(type)
+        if ("local_keystores_manage_response".equals(type) || "local_modes_response".equals(type) || "local_pkcs12_add_response".equals(type)
                 || "local_pkcs12_add_cancel_ack".equals(type) || "certificate_response".equals(type) || "sign_response".equals(type) || "user_cancel".equals(type) || "error".equals(type)) {
             connectionRegistry.completeResponse(deviceId, json);
             if ("sign_response".equals(type) || "user_cancel".equals(type) || "error".equals(type)) {
@@ -134,50 +141,76 @@ public class DssClientWebSocketHandler extends TextWebSocketHandler {
 
     private void handleHello(WebSocketSession session, String payload) throws IOException {
         if (session.getAttributes().putIfAbsent("helloAttempted", Boolean.TRUE) != null) {
-            session.close(CloseStatus.POLICY_VIOLATION);
+            sender.close(session, CloseStatus.POLICY_VIOLATION);
             return;
         }
-        DssClientHelloMessage hello = objectMapper.readValue(payload, DssClientHelloMessage.class);
-        DssClientDeviceService.AuthenticatedDevice device = deviceService.authenticateHello(hello).orElse(null);
-        if (device == null) {
-            if (deviceService.authenticateRevokedHello(hello)) {
-                logger.debug("DSS client association already revoked for device {}", abbreviate(hello.getDeviceId()));
-                sendAndClose(session, "device_revoked");
-                return;
-            }
-            if (deviceService.authenticatePendingHello(hello)) {
-                logger.debug("DSS client association pending approval for device {}", abbreviate(hello.getDeviceId()));
-                sendAndClose(session, "association_pending");
-                return;
-            }
-            logger.debug("DSS client hello rejected for device {}", abbreviate(hello.getDeviceId()));
-            sendAndClose(session, "authentication_failed");
-            return;
-        }
-        session.setTextMessageSizeLimit(MAX_TEXT_MESSAGE_SIZE);
+        long deadline = System.nanoTime() + helloResponseTimeout.toNanos();
         cancelHelloTimeout(session);
+        DssClientHelloMessage hello = objectMapper.readValue(payload, DssClientHelloMessage.class);
+        Future<HelloAuthentication> authentication = null;
+        HelloAuthentication result;
+        try {
+            authentication = authenticationExecutor.submit(() -> authenticateHello(hello));
+            result = authentication.get(Math.min(authenticationTimeout.toNanos(),
+                    Math.max(0, deadline - System.nanoTime())), TimeUnit.NANOSECONDS);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            sender.close(session);
+            return;
+        } catch (TimeoutException | ExecutionException | RejectedExecutionException exception) {
+            sendHelloResponse(session, "authentication_failed", deadline);
+            sender.close(session, CloseStatus.POLICY_VIOLATION);
+            return;
+        } finally {
+            if (authentication != null) {
+                authentication.cancel(true);
+                authenticationExecutor.remove((Runnable) authentication);
+            }
+        }
+        if (result.device == null) {
+            sendHelloResponse(session, result.type, deadline);
+            sender.close(session, CloseStatus.POLICY_VIOLATION);
+            return;
+        }
+        DssClientDeviceService.AuthenticatedDevice device = result.device;
+        sendHelloResponse(session, "authenticated", deadline);
+        session.setTextMessageSizeLimit(MAX_TEXT_MESSAGE_SIZE);
         String userEppn = device.userEppn();
         session.getAttributes().put("deviceId", device.deviceId());
         session.getAttributes().put("userEppn", userEppn);
         connectionRegistry.register(userEppn, device.deviceId(), session);
-        deviceService.touchDevice(device.deviceId());
-        session.sendMessage(new TextMessage(objectMapper.writeValueAsString(Map.of("type", "authenticated"))));
         connectionRegistry.negotiate(device.deviceId());
+        deviceService.touchDevice(device.deviceId());
         logger.debug("DSS client connected for user {} device {}", userEppn, device.deviceId());
     }
 
-    private String abbreviate(String deviceId) {
-        if (deviceId == null || deviceId.length() <= 8) {
-            return deviceId;
+    private HelloAuthentication authenticateHello(DssClientHelloMessage hello) {
+        DssClientDeviceService.AuthenticatedDevice device = deviceService.authenticateHello(hello).orElse(null);
+        if (device != null) {
+            return new HelloAuthentication(device, "authenticated");
         }
-        return deviceId.substring(0, 8) + "...";
+        if (deviceService.authenticateRevokedHello(hello)) {
+            return new HelloAuthentication(null, "device_revoked");
+        }
+        if (deviceService.authenticatePendingHello(hello)) {
+            return new HelloAuthentication(null, "association_pending");
+        }
+        return new HelloAuthentication(null, "authentication_failed");
     }
 
-    private void sendAndClose(WebSocketSession session, String type) throws IOException {
-        // An invalid hello can be caused by a pending association, clock drift or a
-        // forged request. It must never make the local client erase its credential.
-        session.sendMessage(new TextMessage(objectMapper.writeValueAsString(Map.of("type", type))));
-        session.close(CloseStatus.POLICY_VIOLATION);
+    private void sendHelloResponse(WebSocketSession session, String type, long deadline) throws IOException {
+        sender.send(session, new TextMessage(objectMapper.writeValueAsString(Map.of("type", type))),
+                Duration.ofNanos(Math.max(0, deadline - System.nanoTime())));
+    }
+
+    private static class HelloAuthentication {
+        private final DssClientDeviceService.AuthenticatedDevice device;
+        private final String type;
+
+        private HelloAuthentication(DssClientDeviceService.AuthenticatedDevice device, String type) {
+            this.device = device;
+            this.type = type;
+        }
     }
 
     @Override
@@ -196,6 +229,8 @@ public class DssClientWebSocketHandler extends TextWebSocketHandler {
     @PreDestroy
     public void destroy() {
         scheduler.shutdownNow();
+        authenticationExecutor.shutdownNow();
+        sender.destroy();
     }
 
     private void cancelHelloTimeout(WebSocketSession session) {
