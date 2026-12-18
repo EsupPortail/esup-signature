@@ -188,7 +188,7 @@
 		<dependency>
 			<groupId>org.mariadb.jdbc</groupId>
 			<artifactId>mariadb-java-client</artifactId>
-			<version>3.0.6</version>
+			<version>4.0.0</version>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -805,6 +805,7 @@
 					</includes>
 					<systemPropertyVariables>
 						<spring.config.location>src/test/resources/application-test.yml</spring.config.location>
+						<!--suppress UnresolvedMavenProperty -->
 						<playwright.artifacts.dir>${project.build.directory}/playwright-artifacts/fork-${surefire.forkNumber}</playwright.artifacts.dir>
 						<playwright.forkCount>${playwright.forkCount}</playwright.forkCount>
 						<junit.jupiter.execution.parallel.enabled>false</junit.jupiter.execution.parallel.enabled>

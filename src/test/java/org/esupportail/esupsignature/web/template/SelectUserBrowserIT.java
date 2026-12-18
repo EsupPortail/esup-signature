@@ -164,6 +164,59 @@ class SelectUserBrowserIT {
         assertEquals(List.of(), warnings);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "user/wizard/includes/workflow-steps",
+            "user/manage/list",
+            "user/signrequests/includes/modals/show-modals"
+    })
+    void targetEmailsSelectionSkipsListAndExternalUserChecks(String template) {
+        ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
+        resolver.setPrefix("templates/");
+        resolver.setSuffix(".html");
+        SpringTemplateEngine engine = new SpringTemplateEngine();
+        engine.setTemplateResolver(resolver);
+        Context context = new Context(Locale.FRENCH, Map.of(
+                "workflow", Map.of("id", 55L),
+                "target", Map.of("targetUri", "mailto:initial@example.org")));
+        String html = engine.process(template, Set.of("select[name='targetEmails']"), context);
+        assertEquals(0, page.evaluate("""
+                html => {
+                    const form = document.createElement('form');
+                    form.id = 'es-id-test-target-emails-form';
+                    form.innerHTML = html;
+                    document.body.append(form);
+                    const select = form.querySelector('select');
+                    const originalFetch = window.fetch;
+                    window.targetLookupCalls = 0;
+                    window.fetch = (...args) => {
+                        if (String(args[0]).includes('/user/users/search-user-list?')
+                                || String(args[0]).includes('/ws-secure/ui/temp-users/check?')) {
+                            window.targetLookupCalls++;
+                        }
+                        return originalFetch(...args);
+                    };
+                    window.targetSelect = new SelectUser(select.id, null, null, {parameterName: '_csrf', token: 'test'});
+                    targetSelect.slimSelect.setData([
+                        {text: 'first@example.org', value: 'first@example.org'},
+                        {text: 'second@example.org', value: 'second@example.org'}
+                    ]);
+                    targetSelect.flag = true;
+                    targetSelect.slimSelect.setSelected(['first@example.org', 'second@example.org']);
+                    return window.targetLookupCalls;
+                }
+                """, html));
+        Locator form = page.locator("#es-id-test-target-emails-form");
+        assertThat(form.locator("select[name='targetEmails']")).hasAttribute("data-es-check-list", "false");
+        assertThat(form.locator(".ss-value")).hasCount(2);
+        form.locator(".ss-value-delete").first().click();
+        assertThat(form.locator(".ss-value")).hasCount(1);
+        assertEquals(List.of("second@example.org"), page.evaluate("""
+                () => new FormData(document.getElementById('es-id-test-target-emails-form')).getAll('targetEmails')
+                """));
+        assertEquals(0, page.evaluate("() => window.targetLookupCalls"));
+    }
+
     @Test
     void listMembersReplaceTheListBeforeExternalUsersAreChecked() {
         List<String> calls = new ArrayList<>();

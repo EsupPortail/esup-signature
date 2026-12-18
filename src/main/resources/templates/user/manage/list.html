@@ -128,7 +128,7 @@
                                                         <th:block th:each="target : ${workflow.targets}">
                                                             <div th:if="${target.targetUri.contains('mailto:')}" class="form-group mb-3">
                                                                 <label>Etape finale : Envoi par mail à </label>
-                                                                <select class="select-users" th:id="'es-id-target-emails-select-' + ${workflow.id}" multiple="multiple" name="targetEmails">
+                                                                <select class="select-users" th:id="'es-id-target-emails-select-' + ${workflow.id}" multiple="multiple" name="targetEmails" data-es-check-list="false">
                                                                     <option data-placeholder="true"></option>
                                                                     <option th:if="${target.targetUri != null && target.targetUri != ''}" th:value="${target.targetUri}" th:text="${target.targetUri}" selected></option>
                                                                 </select>

@@ -229,7 +229,7 @@
                                         class="list-group-item border-secondary">
                                         <b th:text="#{requestModal.finalStep}"></b> <span th:text="#{requestModal.sendByEmail}"></span>
                                         <div id="es-id-target-emails-select-loading" class="es-user-select-loading position-relative w-100" aria-busy="true">
-                                            <select id="es-id-target-emails-select" class="auto-select-users" multiple="multiple" name="targetEmails" required>
+                                            <select id="es-id-target-emails-select" class="auto-select-users" multiple="multiple" name="targetEmails" data-es-check-list="false" required>
                                                 <th:block th:each="targetEmail : ${target.targetUri.replace('mailto:', '').split(',')}">
                                                     <option selected="selected" th:if="${targetEmail != ''}" th:text="${targetEmail}" th:value="${targetEmail}"></option>
                                                 </th:block>
