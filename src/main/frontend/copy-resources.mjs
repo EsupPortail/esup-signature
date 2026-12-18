@@ -1,5 +1,7 @@
-import {cpSync, mkdirSync, readFileSync, readdirSync, rmSync} from 'node:fs';
-import {resolve, join} from 'node:path';
+import {cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync} from 'node:fs';
+import {resolve, join, relative} from 'node:path';
+import {tmpdir} from 'node:os';
+import {execFileSync} from 'node:child_process';
 import {parseArgs} from 'node:util';
 import {build} from 'esbuild';
 
@@ -59,37 +61,37 @@ for (const [dependencies, output] of [
     }
 }
 
-await build({
-    entryPoints: ['src/main/frontend/filepond.mjs'],
-    bundle: true,
-    format: 'esm',
-    platform: 'browser',
-    target: 'es2022',
-    minify: true,
-    legalComments: 'inline',
-    plugins: [{
-        name: 'filepond-hidden-measurement',
-        setup(build) {
-            build.onLoad({filter: /filepond\/esm\/elements\/attachments\/measurable\.js$/}, ({path}) => {
-                const source = readFileSync(path, 'utf8');
-                // FilePond 5.0.4 reports undefined bounds for initially hidden elements.
-                // Keep observing them, but notify the views only when a measurement exists.
-                const original = 'l.get(s).onmeasuresync?.(I), m.push(s), a.push(s), b && h();';
-                if (!source.includes(original)) {
-                    throw new Error('Review the FilePond hidden measurement patch after upgrading FilePond');
-                }
-                const replacement = `if (I != null) {
-                    l.get(s).onmeasuresync?.(I);
-                    m.push(s);
-                }
-                a.push(s);
-                if (b) h();`;
-                return {contents: source.replace(original, replacement), loader: 'js'};
-            });
-        }
-    }],
-    outfile: resolve(values.output, 'static/vendor/filepond/filepond.js')
-});
+// Apply the temporary upstream workaround to disposable copies, preserving node_modules.
+const filepondPatchDirectory = mkdtempSync(join(tmpdir(), 'esup-filepond-'));
+try {
+    for (const file of ['esm/elements/attachments/measurable.js', 'esm/elements/FilePondEntryList/index-svelte.js']) {
+        const destination = join(filepondPatchDirectory, file);
+        mkdirSync(resolve(destination, '..'), {recursive: true});
+        cpSync(join('node_modules/filepond', file), destination);
+    }
+    execFileSync('git', ['apply', resolve('src/main/frontend/filepond-5.0.7.patch')], {cwd: filepondPatchDirectory});
+    await build({
+        entryPoints: ['src/main/frontend/filepond.mjs'],
+        bundle: true,
+        format: 'esm',
+        platform: 'browser',
+        target: 'es2022',
+        minify: true,
+        legalComments: 'inline',
+        plugins: [{
+            name: 'filepond-temporary-patch',
+            setup(build) {
+                build.onLoad({filter: /filepond\/esm\/elements\/(attachments\/measurable|FilePondEntryList\/index-svelte)\.js$/}, ({path}) => ({
+                    contents: readFileSync(join(filepondPatchDirectory, relative(resolve('node_modules/filepond'), path)), 'utf8'),
+                    loader: 'js'
+                }));
+            }
+        }],
+        outfile: resolve(values.output, 'static/vendor/filepond/filepond.js')
+    });
+} finally {
+    rmSync(filepondPatchDirectory, {recursive: true, force: true});
+}
 cpSync('node_modules/filepond/LICENSE.md', resolve(values.output, 'static/vendor/filepond/LICENSE.md'));
 
 // Bundle the npm entry points together so ProseMirror and Tiptap share one module instance.
