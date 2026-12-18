@@ -40,9 +40,12 @@
             </div>
             <div class="form-group mb-2">
                 <label for="es-id-recipients-cc-emails"><strong th:text="#{signbook.viewers}"></strong></label>
-                <select id="es-id-recipients-cc-emails" data-es-check-external="false" class="select-users" multiple="multiple">
-                    <option data-placeholder="true"></option>
-                </select>
+                <div id="es-id-recipients-cc-emails-loading" class="es-user-select-loading position-relative w-100" aria-busy="true">
+                    <select id="es-id-recipients-cc-emails" data-es-check-external="false" class="select-users" multiple="multiple">
+                        <option data-placeholder="true"></option>
+                    </select>
+                    <div th:replace="~{fragments/widgets/skeleton :: userSelect('es-id-recipients-cc-emails-skeleton')}"></div>
+                </div>
             </div>
         </div>
     </div>

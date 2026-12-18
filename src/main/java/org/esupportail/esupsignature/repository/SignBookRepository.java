@@ -876,6 +876,29 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
             """)
     List<UserProjectionDto> findUserByRecipientAndCreateBy(User user, String workflowFilter, String docTitleFilter, User creatorFilter);
 
+    @Query("""
+            select u.name as name, u.firstname as firstname, u.eppn as eppn, u.email as email
+            from User u
+            where (:admin = true or exists (
+                select sb.id from SignBook sb
+                where sb.createBy = u and (
+                    (:workflowId is not null and sb.liveWorkflow.workflow.id = :workflowId)
+                    or (:workflowId is null and :user member of sb.team
+                        and :user not member of sb.hidedBy and size(sb.signRequests) > 0
+                        and sb.status <> 'deleted' and (sb.deleted is null or sb.deleted = false))
+                )
+            ))
+            and ((:selected is not null and (u.eppn = :selected or u.email = :selected))
+                or (:search is not null and (
+                    lower(concat(coalesce(u.firstname, ''), ' ', coalesce(u.name, ''))) like :search escape '\\'
+                    or lower(u.email) like :search escape '\\'
+                    or lower(u.eppn) like :search escape '\\')))
+            order by case when u.eppn = :selected or u.email = :selected then 0 else 1 end,
+                u.name, u.firstname, u.eppn
+            """)
+    List<UserProjectionDto> searchCreators(boolean admin, Long workflowId, User user, String search,
+                                           String selected, Pageable pageable);
+
     Page<SignBook> findAll(Pageable pageable);
 
     @Query("""

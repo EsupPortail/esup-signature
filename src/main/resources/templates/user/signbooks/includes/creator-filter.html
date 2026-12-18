@@ -1,0 +1,22 @@
+<th:block th:fragment="control" xmlns:th="http://www.thymeleaf.org" xmlns:hx="http://htmx.org">
+    <input id="es-creator-search" name="searchString" type="search" class="form-control form-control-sm mb-1"
+           th:placeholder="#{selectUser.minimumSearch}" th:aria-label="#{signbooks.creators.search}"
+           hx:get="${manageSignBooks == true ? signbooksPath + '/creator-search' : (adminSignBooks == true ? '/admin/signbooks/creator-search' : '/user/signbooks/creator-search')}"
+           hx-trigger="input changed delay:300ms" hx-target="#es-id-creator-filter" hx-swap="innerHTML"
+           hx-include="#es-id-creator-filter" hx-sync="this:replace">
+    <select id="es-id-creator-filter" name="creatorFilter" class="form-select form-select-sm es-sign-request-filter"
+            th:aria-label="#{signbooks.columns.creator}">
+        <th:block th:replace="~{user/signbooks/includes/creator-filter :: options}"></th:block>
+    </select>
+</th:block>
+<th:block th:fragment="options" xmlns:th="http://www.thymeleaf.org">
+    <option value="all" th:selected="${creatorFilter == null or creatorFilter == '' or creatorFilter == 'all' or creatorFilter == '%'}" th:text="#{common.value.all}"></option>
+    <th:block th:each="creator : ${creators}">
+        <option th:if="${creatorEmail == true}" th:value="${creator.email}"
+                th:selected="${creatorFilter == creator.email or creatorFilter == creator.eppn}"
+                th:text="${creator.firstname} + ' ' + ${creator.name}"></option>
+        <option th:unless="${creatorEmail == true}" th:value="${creator.eppn}"
+                th:selected="${creatorFilter == creator.eppn}"
+                th:text="${creator.firstname} + ' ' + ${creator.name}"></option>
+    </th:block>
+</th:block>

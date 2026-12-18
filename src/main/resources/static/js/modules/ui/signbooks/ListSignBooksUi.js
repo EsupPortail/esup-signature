@@ -439,6 +439,11 @@ export class ListSignBooksUi {
             return;
         }
 
+        if (select.classList.contains('form-select')) {
+            this.bindFilterChange(select);
+            return;
+        }
+
         if (select.slim == null) {
             if (remainingAttempts > 0) {
                 window.setTimeout(() => this.initFilterSelect(selector, updatePlaceholder, remainingAttempts - 1), 100);

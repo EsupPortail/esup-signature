@@ -645,7 +645,8 @@ body.signbooks-list-page.signbooks-list-loading #es-signbooks-initial-loader {
     display: block;
 }
 
-.es-user-select-loading > select.auto-select-users {
+.es-user-select-loading > select.auto-select-users,
+.es-user-select-loading > select.select-users {
     display: block;
     width: 100%;
     height: 38px;

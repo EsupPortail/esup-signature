@@ -699,6 +699,7 @@ label[for="es-id-signbooks-display-mode-switch"] {
 }
 
 .es-breadcrumb-sign {
+    width: 100vw;
     z-index: 1030;
 }
 

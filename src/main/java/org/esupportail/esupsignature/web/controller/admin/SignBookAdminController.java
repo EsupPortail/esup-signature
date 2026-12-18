@@ -130,9 +130,20 @@ public class SignBookAdminController {
 		model.addAttribute("dateOperator", dateOperator);
 		model.addAttribute("dateFilterParams", requestParams);
 		model.addAttribute("workflowNames", signBookRepository.findAllWorkflowNames());
-		model.addAttribute("creators", userService.getAllUsersDto());
+		model.addAttribute("creators", signBookService.searchCreators(userEppn, true, null, null, creatorFilter));
+		model.addAttribute("creatorEmail", true);
 		return "user/signbooks/list";
 	}
+
+    @GetMapping("/creator-search")
+    public String searchCreators(@ModelAttribute("userEppn") String userEppn,
+                                 @RequestParam(defaultValue = "") String searchString,
+                                 @RequestParam(required = false) String creatorFilter, Model model) {
+        model.addAttribute("creators", signBookService.searchCreators(userEppn, true, null, searchString, creatorFilter));
+        model.addAttribute("creatorFilter", creatorFilter);
+        model.addAttribute("creatorEmail", true);
+        return "user/signbooks/includes/creator-filter :: options";
+    }
 
 	@GetMapping("/workflowNames")
 	@ResponseBody
