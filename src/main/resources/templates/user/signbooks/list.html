@@ -218,21 +218,7 @@
                                     <label for="es-id-creator-filter" th:text="#{signbooks.columns.creator}"></label>
                                     <a th:replace="~{user/signbooks/includes/list-sort :: link('createBy', #{signbooks.dateFilter.sort(#{signbooks.columns.creator})})}"></a>
                                 </div>
-                                <div id="es-id-creator-filter-loading" class="es-user-select-loading position-relative w-100" aria-busy="true" th:if="${manageSignBooks == true}">
-                                    <select id="es-id-creator-filter" name="creatorFilter" class="auto-select-users es-sign-request-filter"
-                                            data-es-check-cert="false" th:data-placeholder="#{common.value.all}" data-allow-deselect="true">
-                                        <option value="" data-placeholder="true"></option>
-                                        <option value="all" th:text="#{common.value.all}"></option>
-                                    </select>
-                                    <div th:replace="~{fragments/widgets/skeleton :: userSelect('es-id-creator-filter' + '-skeleton')}"></div>
-                                </div>
-                                <select th:unless="${manageSignBooks == true}" id="es-id-creator-filter" name="creatorFilter" class="es-slim-select-filter es-sign-request-filter" data-es-check-cert="false" th:data-placeholder="#{common.value.all}" data-allow-deselect="true" multiple>
-                                    <option data-placeholder="true"></option>
-                                    <option value="all" th:text="#{common.value.all}"></option>
-                                    <th:block th:each="creator : ${creators}">
-                                        <option th:value="${creator.eppn}" th:selected="${creatorFilter == creator.eppn}" th:text="${creator.firstname} + ' ' + ${creator.name}"></option>
-                                    </th:block>
-                                </select>
+                                <th:block th:replace="~{user/signbooks/includes/creator-filter :: control}"></th:block>
                             </th>
                             <th id="es-column-header-created" data-es-column="created" class="d-none d-sm-table-cell" style="width: 12.5rem;">
                                 <th:block th:replace="~{user/signbooks/includes/date-filter :: controls('es-signbooks-date', 'dateFilter', 'dateOperator', ${dateFilter}, ${dateOperator}, 'createDate', #{signbooks.columns.created})}"></th:block>

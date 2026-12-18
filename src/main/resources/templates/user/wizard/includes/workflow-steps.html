@@ -49,26 +49,29 @@
                                     <span th:if="${step.maxRecipients < 99}" th:text="#{wizard.step.maximumRecipients(${step.maxRecipients})}"></span>
                                 </b>
                             </label>
-                            <select class="select-users"
-                                    th:id="'es-id-recipients-emails-' + ${iterator.index + 1}"
-                                    th:data-es-all-sign-to-complete-id="'es-id-all-sign-to-complete-div-' + ${iterator.index + 1}"
-                                    th:data-es-max-recipient="${step.maxRecipients}"
-                                    th:maxlength="${step.maxRecipients}"
-                                    multiple="multiple"
-                                    name="recipientEmails"
-                                    required="required">
-                                <option data-placeholder="true"></option>
-                                <th:block th:each="user : ${step.users}">
-                                    <option th:if="${user.email != null && user.email != 'generic'}"
-                                            selected="selected"
-                                            th:text="${user.firstname} + ' ' + ${user.name} + ' (' + ${user.email} + ')'"
-                                            th:placeholder="${user.email}"
-                                            th:value="${user.email}"></option>
-                                </th:block>
-                            </select>
-                            <template th:if="${otpModes != null}" data-es-external-auth-template>
-                                <th:block th:replace="~{fragments/users/otp-methods :: select(null, null, ${otpModes}, null)}"></th:block>
-                            </template>
+                            <div th:id="'es-id-recipients-emails-' + ${iterator.index + 1} + '-loading'" class="es-user-select-loading position-relative w-100" aria-busy="true">
+                                <select class="select-users"
+                                        th:id="'es-id-recipients-emails-' + ${iterator.index + 1}"
+                                        th:data-es-all-sign-to-complete-id="'es-id-all-sign-to-complete-div-' + ${iterator.index + 1}"
+                                        th:data-es-max-recipient="${step.maxRecipients}"
+                                        th:maxlength="${step.maxRecipients}"
+                                        multiple="multiple"
+                                        name="recipientEmails"
+                                        required="required">
+                                    <option data-placeholder="true"></option>
+                                    <th:block th:each="user : ${step.users}">
+                                        <option th:if="${user.email != null && user.email != 'generic'}"
+                                                selected="selected"
+                                                th:text="${user.firstname} + ' ' + ${user.name} + ' (' + ${user.email} + ')'"
+                                                th:placeholder="${user.email}"
+                                                th:value="${user.email}"></option>
+                                    </th:block>
+                                </select>
+                                <div th:replace="~{fragments/widgets/skeleton :: userSelect(('es-id-recipients-emails-' + ${iterator.index + 1}) + '-skeleton')}"></div>
+                                <template th:if="${otpModes != null}" data-es-external-auth-template>
+                                    <th:block th:replace="~{fragments/users/otp-methods :: select(null, null, ${otpModes}, null)}"></th:block>
+                                </template>
+                            </div>
                             <div th:id="'es-id-recipients-emails-' + ${iterator.index + 1} + '-external-users'"></div>
                             <div class="form-group mb-3" th:id="'es-id-all-sign-to-complete-div-' + ${iterator.index + 1}" th:style="${step.users.size() == 1} ? 'display: none'">
                                 <div class="form-check form-switch form-switch-md">
@@ -115,12 +118,15 @@
             <th:block th:each="target, iterator : ${workflow.targets}">
                 <li th:if="${target.targetUri.contains('mailto:')}" class="list-group-item border-secondary">
                     <b th:text="#{wizard.finalStep}"></b> <span th:text="#{wizard.sendByEmailTo}"></span>
-                    <select id="es-id-target-emails-select" class="select-users" multiple="multiple" name="targetEmails">
-                        <option data-placeholder="true"></option>
-                        <th:block th:each="targetEmail : ${target.targetUri.replace('mailto:', '').split(',')}">
-                            <option selected="selected" th:if="${targetEmail != ''}" th:text="${targetEmail}" th:value="${targetEmail}"></option>
-                        </th:block>
-                    </select>
+                    <div id="es-id-target-emails-select-loading" class="es-user-select-loading position-relative w-100" aria-busy="true">
+                        <select id="es-id-target-emails-select" class="select-users" multiple="multiple" name="targetEmails" data-es-check-list="false">
+                            <option data-placeholder="true"></option>
+                            <th:block th:each="targetEmail : ${target.targetUri.replace('mailto:', '').split(',')}">
+                                <option selected="selected" th:if="${targetEmail != ''}" th:text="${targetEmail}" th:value="${targetEmail}"></option>
+                            </th:block>
+                        </select>
+                        <div th:replace="~{fragments/widgets/skeleton :: userSelect('es-id-target-emails-select-skeleton')}"></div>
+                    </div>
                 </li>
             </th:block>
         </ul>

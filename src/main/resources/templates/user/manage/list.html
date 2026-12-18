@@ -101,15 +101,18 @@
                                                                     </div>
                                                                     <div th:if="${step.changeable == true}" class="form-group mb-3">
                                                                         <label><span th:text="'Merci de saisir le' + ${step.maxRecipients != null && step.maxRecipients > 1 ? '(s)' : ''} + 'participant' + ${step.maxRecipients != null && step.maxRecipients > 1 ? '(s)' : ''} + ' pour l\'étape ' + ${iterator.index + 1}"></span></label>
-                                                                        <select class="select-users" th:id="'es-id-recipient-emails-select-' + ${workflow.id} + '-' + ${iterator.index + 1}"
-                                                                                th:multiple="${step.maxRecipients != null && step.maxRecipients > 1}" name="recipientEmails" required="required" th:maxlength="${step.maxRecipients}">
-                                                                            <option data-placeholder="true"></option>
-                                                                            <th:block th:each="user : ${step.users}">
-                                                                                <option th:if="${user.email != null && user.email != 'generic'}" selected="selected"
-                                                                                        th:text="${user.email}"
-                                                                                        th:value="${user.email}"></option>
-                                                                            </th:block>
-                                                                        </select>
+                                                                        <div th:id="'es-id-recipient-emails-select-' + ${workflow.id} + '-' + ${iterator.index + 1} + '-loading'" class="es-user-select-loading position-relative w-100" aria-busy="true">
+                                                                            <select class="select-users" th:id="'es-id-recipient-emails-select-' + ${workflow.id} + '-' + ${iterator.index + 1}"
+                                                                                    th:multiple="${step.maxRecipients != null && step.maxRecipients > 1}" name="recipientEmails" required="required" th:maxlength="${step.maxRecipients}">
+                                                                                <option data-placeholder="true"></option>
+                                                                                <th:block th:each="user : ${step.users}">
+                                                                                    <option th:if="${user.email != null && user.email != 'generic'}" selected="selected"
+                                                                                            th:text="${user.email}"
+                                                                                            th:value="${user.email}"></option>
+                                                                                </th:block>
+                                                                            </select>
+                                                                            <div th:replace="~{fragments/widgets/skeleton :: userSelect(('es-id-recipient-emails-select-' + ${workflow.id} + '-' + ${iterator.index + 1}) + '-skeleton')}"></div>
+                                                                        </div>
                                                                         <p class="small">
                                                                             Les signataires sont pré-sélectionnés en fonction de vos précédentes saisies.
                                                                         </p>
@@ -128,10 +131,13 @@
                                                         <th:block th:each="target : ${workflow.targets}">
                                                             <div th:if="${target.targetUri.contains('mailto:')}" class="form-group mb-3">
                                                                 <label>Etape finale : Envoi par mail à </label>
-                                                                <select class="select-users" th:id="'es-id-target-emails-select-' + ${workflow.id}" multiple="multiple" name="targetEmails">
-                                                                    <option data-placeholder="true"></option>
-                                                                    <option th:if="${target.targetUri != null && target.targetUri != ''}" th:value="${target.targetUri}" th:text="${target.targetUri}" selected></option>
-                                                                </select>
+                                                                <div th:id="'es-id-target-emails-select-' + ${workflow.id} + '-loading'" class="es-user-select-loading position-relative w-100" aria-busy="true">
+                                                                    <select class="select-users" th:id="'es-id-target-emails-select-' + ${workflow.id}" multiple="multiple" name="targetEmails" data-es-check-list="false">
+                                                                        <option data-placeholder="true"></option>
+                                                                        <option th:if="${target.targetUri != null && target.targetUri != ''}" th:value="${target.targetUri}" th:text="${target.targetUri}" selected></option>
+                                                                    </select>
+                                                                    <div th:replace="~{fragments/widgets/skeleton :: userSelect(('es-id-target-emails-select-' + ${workflow.id}) + '-skeleton')}"></div>
+                                                                </div>
                                                             </div>
                                                         </th:block>
                                                     </div>

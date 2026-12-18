@@ -439,6 +439,47 @@ export class ListSignBooksUi {
             return;
         }
 
+        if (select.id === 'es-id-creator-filter' && select.dataset.esSearchUrl) {
+            if (select.slim != null) return;
+            let generation = 0;
+            let creatorValue = select.value;
+            const results = document.getElementById('es-creator-results');
+            select.slim = createSlimSelect({
+                select,
+                settings: {
+                    placeholderText: select.dataset.placeholder,
+                    searchPlaceholder: select.dataset.esSearchPlaceholder,
+                    closeOnSelect: true
+                },
+                events: {
+                    afterChange: () => {
+                        if (select.value !== creatorValue) {
+                            creatorValue = select.value;
+                            this.buildUrlFilter();
+                        }
+                    },
+                    searchFilter: () => true,
+                    search: async (search, selected, catalog) => {
+                        const currentGeneration = ++generation;
+                        if (search === '') return catalog;
+                        if (search.trim().length < 3) throw globalThis.esupMessage('selectUser.minimumSearch');
+                        await new Promise(resolve => window.setTimeout(resolve, 300));
+                        if (generation !== currentGeneration) return [];
+                        try {
+                            await htmx.ajax('GET', select.dataset.esSearchUrl, {
+                                source: results, target: results, swap: 'innerHTML',
+                                values: {searchString: search, creatorFilter: select.value}
+                            });
+                        } catch (error) {
+                            throw globalThis.esupMessage('selectUser.searching');
+                        }
+                        return Array.from(results.options, option => ({text: option.text, value: option.value, html: option.dataset.html}));
+                    }
+                }
+            });
+            return;
+        }
+
         if (select.slim == null) {
             if (remainingAttempts > 0) {
                 window.setTimeout(() => this.initFilterSelect(selector, updatePlaceholder, remainingAttempts - 1), 100);

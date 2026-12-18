@@ -100,6 +100,18 @@ public class ManageController {
     }
 
     @PreAuthorize("@preAuthorizeService.workflowManage(#id, #authUserEppn)")
+    @GetMapping("/workflow/{id}/signbooks/creator-search")
+    public String searchCreators(@PathVariable Long id, @ModelAttribute("userEppn") String userEppn,
+                                 @ModelAttribute("authUserEppn") String authUserEppn,
+                                 @RequestParam(defaultValue = "") String searchString,
+                                 @RequestParam(required = false) String creatorFilter, Model model) {
+        model.addAttribute("creators", signBookService.searchCreators(userEppn, false, id, searchString, creatorFilter));
+        model.addAttribute("creatorFilter", creatorFilter);
+        model.addAttribute("creatorEmail", true);
+        return "user/signbooks/includes/creator-filter :: options";
+    }
+
+    @PreAuthorize("@preAuthorizeService.workflowManage(#id, #authUserEppn)")
     @GetMapping(value = {"/workflow/{id}/signbooks", "/workflow/{id}/signbooks/list-ws"}, produces = "text/html")
     public String list(@ModelAttribute("userEppn") String userEppn, @ModelAttribute("authUserEppn") String authUserEppn,
                        @RequestParam(value = "statusFilter", required = false) String statusFilter,
@@ -158,6 +170,9 @@ public class ManageController {
         model.addAttribute("dateFilterParams", requestParams);
         model.addAttribute("recipientsFilter", recipientsFilter);
         model.addAttribute("creatorFilter", creatorFilter);
+        model.addAttribute("creators", signBookService.searchCreators(userEppn, false, id, null, creatorFilter));
+        model.addAttribute("creatorSearchPath", "/user/manage/workflow/" + id + "/signbooks/creator-search");
+        model.addAttribute("creatorEmail", true);
         model.addAttribute("chartWorkflowSignBooksStatus", chartsService.getWorkflowSignBooksStatus(id));
         model.addAttribute("form", formService.getActiveFormByWorkflowId(id));
         return "user/signbooks/list";

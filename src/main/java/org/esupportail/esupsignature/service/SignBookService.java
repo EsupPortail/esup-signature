@@ -4072,6 +4072,27 @@ public class SignBookService {
         return template;
     }
 
+    @Transactional(readOnly = true)
+    public List<UserProjectionDto> searchCreators(String userEppn, boolean admin, Long workflowId,
+                                                  String searchString, String creatorFilter) {
+        String search = null;
+        if (searchString != null && searchString.trim().length() >= 3) {
+            search = toContainsLikePattern(searchString.trim());
+        }
+        String selected = creatorFilter;
+        if (selected == null || selected.isBlank() || selected.equals("all") || selected.equals("%")) {
+            selected = null;
+        }
+        if (search == null && selected == null) {
+            return List.of();
+        }
+        User user = null;
+        if (!admin && workflowId == null) {
+            user = userService.getByEppn(userEppn);
+        }
+        return signBookRepository.searchCreators(admin, workflowId, user, search, selected, PageRequest.of(0, 20));
+    }
+
     /**
      * Récupère une liste de créateurs (users) selon les filtres fournis.
      *
