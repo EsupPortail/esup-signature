@@ -879,15 +879,15 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
     @Query("""
             select u.name as name, u.firstname as firstname, u.eppn as eppn, u.email as email
             from User u
-            where (:admin = true or exists (
+            where exists (
                 select sb.id from SignBook sb
-                where sb.createBy = u and (
-                    (:workflowId is not null and sb.liveWorkflow.workflow.id = :workflowId)
+                where sb.createBy = u and (:admin = true or
+                    (:workflowId is not null and sb.liveWorkflow in (select lw from LiveWorkflow lw where lw.workflow.id = :workflowId))
                     or (:workflowId is null and :user member of sb.team
                         and :user not member of sb.hidedBy and size(sb.signRequests) > 0
                         and sb.status <> 'deleted' and (sb.deleted is null or sb.deleted = false))
                 )
-            ))
+            )
             and ((:selected is not null and (u.eppn = :selected or u.email = :selected))
                 or (:search is not null and (
                     lower(concat(coalesce(u.firstname, ''), ' ', coalesce(u.name, ''))) like :search escape '\\'

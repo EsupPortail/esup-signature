@@ -131,6 +131,7 @@ public class SignBookAdminController {
 		model.addAttribute("dateFilterParams", requestParams);
 		model.addAttribute("workflowNames", signBookRepository.findAllWorkflowNames());
 		model.addAttribute("creators", signBookService.searchCreators(userEppn, true, null, null, creatorFilter));
+		model.addAttribute("creatorSearchPath", "/admin/signbooks/creator-search");
 		model.addAttribute("creatorEmail", true);
 		return "user/signbooks/list";
 	}

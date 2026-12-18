@@ -4072,15 +4072,6 @@ public class SignBookService {
         return template;
     }
 
-    /**
-     * Récupère une liste de créateurs (users) selon les filtres fournis.
-     *
-     * @param userEppn L'identifiant EPPN de l'utilisateur pour lequel récupérer les créateurs.
-     * @param workflowFilter Filtre associé au workflow pour restreindre les résultats.
-     * @param docTitleFilter Filtre sur le titre des documents pour affiner la recherche.
-     * @param creatorFilter Identifiant EPPN du créateur à filtrer spécifiquement, si fourni.
-     * @return Une liste d'objets UserDto contenant les informations des créateurs correspondants aux critères.
-     */
     @Transactional(readOnly = true)
     public List<UserProjectionDto> searchCreators(String userEppn, boolean admin, Long workflowId,
                                                   String searchString, String creatorFilter) {
@@ -4099,9 +4090,18 @@ public class SignBookService {
         if (!admin && workflowId == null) {
             user = userService.getByEppn(userEppn);
         }
-        return signBookRepository.searchCreators(admin, workflowId, user, search, selected, PageRequest.of(0, 21));
+        return signBookRepository.searchCreators(admin, workflowId, user, search, selected, PageRequest.of(0, 20));
     }
 
+    /**
+     * Récupère une liste de créateurs (users) selon les filtres fournis.
+     *
+     * @param userEppn L'identifiant EPPN de l'utilisateur pour lequel récupérer les créateurs.
+     * @param workflowFilter Filtre associé au workflow pour restreindre les résultats.
+     * @param docTitleFilter Filtre sur le titre des documents pour affiner la recherche.
+     * @param creatorFilter Identifiant EPPN du créateur à filtrer spécifiquement, si fourni.
+     * @return Une liste d'objets UserDto contenant les informations des créateurs correspondants aux critères.
+     */
     public List<UserProjectionDto> getCreators(String userEppn, String workflowFilter, String docTitleFilter, String creatorFilter) {
         String docTitleLikeFilter = toContainsLikePattern(docTitleFilter);
         User creatorFilterUser = null;

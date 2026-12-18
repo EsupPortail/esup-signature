@@ -190,6 +190,7 @@ public class SignBookController {
             workflowNames.add(workflowFilter);
         }
         model.addAttribute("creators", signBookService.searchCreators(userEppn, false, null, null, creatorFilter));
+        model.addAttribute("creatorSearchPath", "/user/signbooks/creator-search");
         model.addAttribute("workflowNames", workflowNames);
         model.addAttribute("nbFollowByMe", signRequestService.nbFollowedByMe(userEppn));
         model.addAttribute("nbDraft", signRequestService.getNbDraftSignRequests(userEppn));

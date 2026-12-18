@@ -171,6 +171,7 @@ public class ManageController {
         model.addAttribute("recipientsFilter", recipientsFilter);
         model.addAttribute("creatorFilter", creatorFilter);
         model.addAttribute("creators", signBookService.searchCreators(userEppn, false, id, null, creatorFilter));
+        model.addAttribute("creatorSearchPath", "/user/manage/workflow/" + id + "/signbooks/creator-search");
         model.addAttribute("creatorEmail", true);
         model.addAttribute("chartWorkflowSignBooksStatus", chartsService.getWorkflowSignBooksStatus(id));
         model.addAttribute("form", formService.getActiveFormByWorkflowId(id));
