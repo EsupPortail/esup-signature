@@ -1632,9 +1632,8 @@ public class SignRequestService {
 	@Transactional
 	public boolean addAttachement(MultipartFile[] multipartFiles, String link, Long signRequestId, String authUserEppn) throws EsupSignatureIOException {
 		boolean hasLink = link != null && !link.isEmpty();
-		if (hasLink) {
-			signRequestRepository.findByIdForUpdate(signRequestId).orElseThrow();
-		}
+		// Serialize changes to the ordered attachment collection, including file-only uploads.
+		signRequestRepository.findByIdForUpdate(signRequestId).orElseThrow();
 		SignRequest signRequest = getById(signRequestId);
 		if(canAddAttachment(signRequest, authUserEppn)) {
 			int nbAttachmentAdded = 0;
@@ -1738,6 +1737,7 @@ public class SignRequestService {
 
 	@Transactional
 	public void removeAttachement(Long id, Long attachementId, String authUserEppn) {
+		signRequestRepository.findByIdForUpdate(id).orElseThrow();
 		SignRequest signRequest = getById(id);
 		checkNotExpired(signRequest);
 		checkExternalAttachmentEditingPermission(signRequest, authUserEppn);

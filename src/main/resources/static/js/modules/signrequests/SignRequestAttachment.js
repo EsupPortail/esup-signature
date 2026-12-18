@@ -576,8 +576,17 @@ GlobalWorkerOptions.workerSrc = `/vendor/pdfjs-dist/legacy/build/pdf.worker.min.
             };
 
             if (addAttachmentForm) {
+                let submitting = false;
+                const submitButton = document.getElementById('es-id-add-attachment-submit');
+                const reportAttachment = (phase, status = 0) => document.dispatchEvent(new CustomEvent('es:attachment-operation', {
+                    detail: {phase, status}
+                }));
                 addAttachmentForm.addEventListener('submit', async (event) => {
                     event.preventDefault();
+                    if (submitting) return;
+                    submitting = true;
+                    if (submitButton) submitButton.disabled = true;
+                    reportAttachment('start');
                     try {
                         const response = await fetch(addAttachmentForm.action, {
                             method: 'POST',
@@ -587,6 +596,7 @@ GlobalWorkerOptions.workerSrc = `/vendor/pdfjs-dist/legacy/build/pdf.worker.min.
                             },
                             body: new FormData(addAttachmentForm)
                         });
+                        reportAttachment('response', response.status);
                         if (!response.ok) {
                             const errorPayload = response.headers.get('content-type')?.includes('application/json')
                                 ? await response.json() : {message: await response.text()};
@@ -602,8 +612,13 @@ GlobalWorkerOptions.workerSrc = `/vendor/pdfjs-dist/legacy/build/pdf.worker.min.
                         updateEmptyState();
                         updateAttachmentValidationState(payload);
                         showMessage('success', payload.message || 'La pièce jointe a bien été ajoutée');
+                        reportAttachment('success');
                     } catch (error) {
+                        reportAttachment('failure');
                         showMessage('error', error.message || 'Erreur lors de l’ajout');
+                    } finally {
+                        submitting = false;
+                        if (submitButton) submitButton.disabled = false;
                     }
                 });
             }

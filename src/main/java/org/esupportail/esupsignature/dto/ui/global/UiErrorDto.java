@@ -1,6 +1,6 @@
 package org.esupportail.esupsignature.dto.ui.global;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 public class UiErrorDto {
 
@@ -8,7 +8,7 @@ public class UiErrorDto {
     String url;
     String lineNumber;
     String columnNumber;
-    @JsonIgnore
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     Object error;
 
     public String getMsg() {
@@ -52,9 +52,14 @@ public class UiErrorDto {
     }
 
     public String toString() {
+        String errorDetails = "";
+        if (error instanceof String) {
+            String stack = (String) error;
+            errorDetails = "\nerror : " + stack.substring(0, Math.min(stack.length(), 8192));
+        }
         return "\n" +
                 "{msg : " + msg + "\n" +
-                "url : " + url + ", line : " + lineNumber + ", col : " + columnNumber + "}";
+                "url : " + url + ", line : " + lineNumber + ", col : " + columnNumber + errorDetails + "}";
     }
 
 }
