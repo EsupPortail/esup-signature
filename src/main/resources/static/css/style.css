@@ -1955,7 +1955,8 @@ textarea:placeholder-shown.es-required-field {
 }
 
 .es-sign-textarea-lock {
-    border: 1px solid var(--color-adb5bd) !important;
+    outline: 1px solid var(--color-adb5bd) !important;
+    outline-offset: -1px;
     background: var(--color-transparent) !important;
 }
 

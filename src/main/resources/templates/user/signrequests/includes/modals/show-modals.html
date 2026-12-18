@@ -470,7 +470,8 @@
                                 <b th:text="#{requestModal.clone.newDocument}"></b>
                             </label>
                             <br>
-                            <input id="es-id-multipart-files1" name="multipartFiles" type="file" multiple="multiple" required />
+                            <div th:replace="~{fragments/widgets/skeleton :: filePond('es-filepond-loading-es-id-multipart-files1')}"></div>
+                            <input class="d-none" id="es-id-multipart-files1" name="multipartFiles" type="file" multiple="multiple" required />
                         </div>
 
                         <div id="es-id-existing-block" style="display:none;">

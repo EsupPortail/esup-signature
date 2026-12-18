@@ -12,6 +12,16 @@ public class TrustedDomainsProperties {
 
     private String cacheFile;
 
+    private String domainsWhiteListUrl;
+
+    public String getDomainsWhiteListUrl() {
+        return domainsWhiteListUrl;
+    }
+
+    public void setDomainsWhiteListUrl(String domainsWhiteListUrl) {
+        this.domainsWhiteListUrl = domainsWhiteListUrl;
+    }
+
     public List<String> getAdditional() {
         return additional;
     }

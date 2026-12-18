@@ -19,7 +19,8 @@
                         <div class="form-group mb-3">
                             <div id="es-id-add-doc-file-container" class="file-loading">
                                 <label id="es-id-add-doc-file-label" for="es-id-send-sign-file-input" th:text="#{document.add}"></label>
-                                <input id="es-id-send-sign-file-input" required class="form-control" th:data-buttontext="#{publicControl.upload.choose}" name="multipartFiles" type="file">
+                                <div th:replace="~{fragments/widgets/skeleton :: filePond('es-filepond-loading-es-id-send-sign-file-input')}"></div>
+                                <input id="es-id-send-sign-file-input" required class="d-none form-control" th:data-buttontext="#{publicControl.upload.choose}" name="multipartFiles" type="file">
                             </div>
                         </div>
                         <div id="es-id-unzip-option-container" data-es-unzip-option-container class="form-check d-none">

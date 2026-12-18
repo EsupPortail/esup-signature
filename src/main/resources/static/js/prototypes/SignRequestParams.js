@@ -102,6 +102,7 @@ export class SignRequestParams extends EventFactory {
         this.signSpace = null;
         this.submitAddSpotBtn = null;
         this.tools = null;
+        this.keepExtraToolsVisible = false;
         this.divExtra = null;
         this.textareaExtra = null;
         this.textareaPart = null;
@@ -282,7 +283,7 @@ export class SignRequestParams extends EventFactory {
                     self.#textDragged = false;
                 }
                 self.#wantUnlock();
-                if (e.type === "click" && e.target?.closest(".es-extra-tools") == null) {
+                if (!self.keepExtraToolsVisible && e.type === "click" && e.target?.closest(".es-extra-tools") == null) {
                     document.getElementById("es-id-extra-tools_" + self.id)?.classList.add("d-none");
                     document.getElementById("es-id-display-more-tools_" + self.id)?.setAttribute("aria-expanded", "false");
                 }
@@ -3139,13 +3140,17 @@ setStyles(this.textareaPart, {pointerEvents: "none"});
         if(this.textareaPart == null) {
             this.#enableCrossResizable();
         }
-        document.querySelector("#es-id-extra-tools_" + this.id)?.classList.add("d-none");
-        document.getElementById("es-id-display-more-tools_" + this.id)?.setAttribute("aria-expanded", "false");
+        if (!this.keepExtraToolsVisible) {
+            document.querySelector("#es-id-extra-tools_" + this.id)?.classList.add("d-none");
+            document.getElementById("es-id-display-more-tools_" + this.id)?.setAttribute("aria-expanded", "false");
+        }
         if (this.cross?.classList.contains("es-placement-draggable")) {
             placementInteractions.drag(this.cross, "enable");
         }
         this.cross?.classList.add("es-resize-locked");
-        this.tools?.classList.add("d-none");
+        if (!this.keepExtraToolsVisible) {
+            this.tools?.classList.add("d-none");
+        }
         if(this.userSignaturePad != null) {
             this.userSignaturePad.signaturePad.off();
             setStyles(this.canvas, {
