@@ -114,7 +114,8 @@
                         <div class="card-body">
                             <h5 class="text-center" th:text="#{signRequestSidebar.documentsToSign}"></h5>
                             <div class="file-loading">
-                                <input id="es-id-multipart-files" name="multipartFiles" type="file" multiple="multiple"/>
+                                <div th:replace="~{fragments/widgets/skeleton :: filePond('es-filepond-loading-es-id-multipart-files')}"></div>
+                                <input class="d-none" id="es-id-multipart-files" name="multipartFiles" type="file" multiple="multiple"/>
                             </div>
                         </div>
                     </div>
@@ -123,7 +124,8 @@
                         <div class="card-body">
                             <h5 class="text-center" th:text="#{signRequestSidebar.signedDocuments}"></h5>
                             <div class="file-loading">
-                                <input id="es-id-signed-files" name="signedFiles" type="file" multiple="multiple"/>
+                                <div th:replace="~{fragments/widgets/skeleton :: filePond('es-filepond-loading-es-id-signed-files')}"></div>
+                                <input class="d-none" id="es-id-signed-files" name="signedFiles" type="file" multiple="multiple"/>
                             </div>
                         </div>
                     </div>

@@ -69,6 +69,11 @@ class FilePondWidget {
         this.element.addEventListener('invalid', () => {
             queueMicrotask(() => this.element.shadowRoot.querySelector('button[data-browse]')?.focus());
         });
+        this.loading = document.getElementById('es-filepond-loading-' + input.id);
+        if (this.loading) {
+            this.element.classList.add('d-none');
+            input.classList.remove('d-none');
+        }
         input.before(this.element);
         this.element.append(input);
         // Shadow DOM needs its own icon rules; reuse the application's existing icon font.
@@ -102,7 +107,18 @@ class FilePondWidget {
             state: {'': source.source}
         }));
         queueMicrotask(() => options.oninit?.());
+        if (this.loading) {
+            requestAnimationFrame(() => {
+                if (this.element.isConnected) this.reveal();
+            });
+        }
         this.destroy = this.destroy.bind(this);
+    }
+
+    reveal() {
+        this.loading?.remove();
+        this.loading = null;
+        this.element.classList.remove('d-none');
     }
 
     initBrowseArea() {

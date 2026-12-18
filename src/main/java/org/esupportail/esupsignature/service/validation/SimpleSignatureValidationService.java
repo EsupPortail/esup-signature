@@ -160,8 +160,8 @@ public class SimpleSignatureValidationService {
 
     VerificationResult verifyIssuer(SimpleSignatureProof embeddedProof) {
         URI issuer = parseIssuer(embeddedProof.getIssuer());
-        if (issuer == null || !trustedDomainService.isTrustedIssuer(issuer)
-                || (!trustedDomainService.isSecureIssuer(issuer) && !isCurrentInstance(issuer))) {
+        if (issuer == null || (!isCurrentInstance(issuer)
+                && (!trustedDomainService.isTrustedIssuer(issuer) || !trustedDomainService.isSecureIssuer(issuer)))) {
             return VerificationResult.UNTRUSTED;
         }
         if (!isUuid(embeddedProof.getProofId())) {
@@ -294,7 +294,7 @@ public class SimpleSignatureValidationService {
 
     private boolean isCurrentInstance(URI issuer) {
         return globalProperties != null && StringUtils.hasText(globalProperties.getRootUrl())
-                && sameIssuer(issuer.toString(), globalProperties.getRootUrl());
+                && issuer.equals(parseIssuer(globalProperties.getRootUrl()));
     }
 
     private boolean equalsIgnoreCase(String first, String second) {

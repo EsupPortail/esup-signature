@@ -55,11 +55,18 @@ public class TrustedDomainService {
     }
 
     public boolean isRefreshConfigured() {
-        return StringUtils.hasText(shibProperties.getDomainsWhiteListUrl());
+        return StringUtils.hasText(getDomainsWhiteListUrl());
+    }
+
+    private String getDomainsWhiteListUrl() {
+        if (StringUtils.hasText(trustedDomainsProperties.getDomainsWhiteListUrl())) {
+            return trustedDomainsProperties.getDomainsWhiteListUrl();
+        }
+        return shibProperties.getDomainsWhiteListUrl();
     }
 
     public synchronized boolean refresh() {
-        String sourceUrl = shibProperties.getDomainsWhiteListUrl();
+        String sourceUrl = getDomainsWhiteListUrl();
         if (!StringUtils.hasText(sourceUrl)) {
             replaceDomains(Set.of());
             return false;

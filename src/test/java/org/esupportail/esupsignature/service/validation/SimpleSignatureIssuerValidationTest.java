@@ -137,7 +137,7 @@ class SimpleSignatureIssuerValidationTest {
     }
 
     @Test
-    void allowsHttpForTheConfiguredCurrentInstance() throws Exception {
+    void verifiesTheConfiguredCurrentInstanceWithoutTrustedDomains() throws Exception {
         String proofId = "6c3eab68-fbea-4ac2-9d03-1bc8fe5e6298";
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         String issuer = "http://127.0.0.1:" + server.getAddress().getPort();
@@ -151,13 +151,31 @@ class SimpleSignatureIssuerValidationTest {
         });
         server.start();
         GlobalProperties globalProperties = new GlobalProperties();
-        globalProperties.setRootUrl(issuer);
+        globalProperties.setRootUrl(issuer + "/");
         SimpleSignatureValidationService service = new SimpleSignatureValidationService(
-                null, null, trustedDomainService(true, false), objectMapper, globalProperties, RestClient.create());
+                null, null, trustedDomainService(false, false), objectMapper, globalProperties, RestClient.create());
 
         SimpleSignatureValidationService.VerificationResult result = service.verifyIssuer(proof);
 
         assertThat(result).isEqualTo(SimpleSignatureValidationService.VerificationResult.VERIFIED);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "https://signature.example.org/other",
+            "https://signature.example.org/APP",
+            "https://signature.example.org:8443/app",
+            "https://other.signature.example.org/app",
+            "http://signature.example.org/app"
+    })
+    void doesNotExtendCurrentInstanceTrustToOtherUrls(String issuer) {
+        GlobalProperties globalProperties = new GlobalProperties();
+        globalProperties.setRootUrl("https://signature.example.org/app");
+        SimpleSignatureValidationService service = new SimpleSignatureValidationService(
+                null, null, trustedDomainService(false, true), new ObjectMapper(), globalProperties, RestClient.create());
+
+        assertThat(service.verifyIssuer(createProof("4df0a303-0c10-4f78-a785-b2d32d6ae635", issuer)))
+                .isEqualTo(SimpleSignatureValidationService.VerificationResult.UNTRUSTED);
     }
 
     @Test

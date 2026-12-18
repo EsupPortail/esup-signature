@@ -375,11 +375,12 @@ export class UserUi {
             return;
         }
 
+        signRequestParams.keepExtraToolsVisible = true;
         const previewId = signRequestParams.id;
         setStyles(document.getElementById("es-id-default-tools_" + previewId), {display: "none"});
         const extraTools = document.getElementById("es-id-extra-tools_" + previewId);
         extraTools?.classList.remove("d-none");
-        setStyles(extraTools, {right: "30px", top: "40px"});
+        setStyles(extraTools, {left: "auto", right: "30px", top: "40px", width: "max-content"});
     }
 
     recenterSignRequestParamsPreview() {

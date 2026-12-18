@@ -56,7 +56,8 @@
             <div class="card-body">
                 <p th:if="${#lists.isEmpty(originalDocuments)}" class="text-muted mb-0">Aucun document original à afficher.</p>
                 <div th:unless="${#lists.isEmpty(originalDocuments)}" class="file-loading">
-                    <input id="es-id-multipart-files" name="multipartFiles" type="file" multiple="multiple"/>
+                    <div th:replace="~{fragments/widgets/skeleton :: filePond('es-filepond-loading-es-id-multipart-files')}"></div>
+                    <input class="d-none" id="es-id-multipart-files" name="multipartFiles" type="file" multiple="multiple"/>
                 </div>
             </div>
         </div>
@@ -67,7 +68,8 @@
             <div class="card-body">
                 <p th:if="${#lists.isEmpty(documentsHistory)}" class="text-muted mb-0">Aucun historique de documents à afficher.</p>
                 <div th:unless="${#lists.isEmpty(documentsHistory)}" class="file-loading">
-                    <input id="es-id-documents-history" name="historyFiles" type="file" multiple="multiple"/>
+                    <div th:replace="~{fragments/widgets/skeleton :: filePond('es-filepond-loading-es-id-documents-history')}"></div>
+                    <input class="d-none" id="es-id-documents-history" name="historyFiles" type="file" multiple="multiple"/>
                 </div>
             </div>
         </div>
@@ -78,7 +80,8 @@
             <div class="card-body">
                 <p th:if="${#lists.isEmpty(signedDocuments)}" class="text-muted mb-0">Aucun document signé à afficher.</p>
                 <div th:unless="${#lists.isEmpty(signedDocuments)}" class="file-loading">
-                    <input id="es-id-signed-files" type="file" multiple="multiple"/>
+                    <div th:replace="~{fragments/widgets/skeleton :: filePond('es-filepond-loading-es-id-signed-files')}"></div>
+                    <input class="d-none" id="es-id-signed-files" type="file" multiple="multiple"/>
                 </div>
             </div>
         </div>
