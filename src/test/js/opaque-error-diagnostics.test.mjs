@@ -97,3 +97,29 @@ test('resize bursts are coalesced and a full lifecycle report stays below the se
     assert.equal(diagnostic.events[0][0], 'pagehide');
     assert.equal(diagnostic.errorEvent.source, 'none');
 });
+
+
+test('attachment actions and HTTP outcomes expose only allowlisted technical data', () => {
+    const {context, listeners, reports} = setup();
+    context.visualViewport = {width: 177.4, height: 289.2, scale: 2};
+    context.document.querySelector = () => ({id: 'es-id-attachment', textContent: 'private'});
+    listeners.click({type: 'click', target: {tagName: 'SPAN', closest: () => ({id: 'es-id-add-attachment-submit'})}});
+    listeners['es:attachment-operation']({detail: {phase: 'response', status: 503, secret: 'private'}});
+    listeners['es:attachment-operation']({detail: {phase: 'private', status: 200}});
+    listeners['es:attachment-operation']({detail: {phase: 'failure', status: 0}});
+    context.onerror('Script error.', '', 0, 0, null);
+    const diagnostic = JSON.parse(reports[0].msg.split(' | OpaqueErrorDiagnostics: ')[1]);
+    assert.deepEqual(diagnostic.events[0], ['click', 'other', 0, 'attachment-submit']);
+    assert.deepEqual(diagnostic.attachmentOperation, ['failure', 503, 0]);
+    assert.deepEqual(diagnostic.visualViewport, [177, 289, 2]);
+    assert.equal(diagnostic.activeModal, 'attachments');
+    assert.doesNotMatch(JSON.stringify(reports[0]), /private|secret/);
+});
+
+test('unhandled promise rejections preserve available exception stacks', () => {
+    const {listeners, reports} = setup();
+    listeners.unhandledrejection({reason: {stack: 'TypeError: failure at module.js:12'}});
+    assert.equal(reports[0].msg, 'Unhandled promise rejection');
+    assert.equal(reports[0].url, 'signrequest');
+    assert.equal(reports[0].error, 'TypeError: failure at module.js:12');
+});

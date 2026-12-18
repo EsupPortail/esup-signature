@@ -339,10 +339,11 @@ export class GlobalUi {
     }
 
     initOpaqueErrorDiagnostics() {
-        // Only fixed technical categories enter this in-memory buffer. Never read
-        // element IDs, text, values, raw URLs, key names or document contents.
+        // Only fixed technical categories enter this in-memory buffer. Known IDs
+        // map to categories; never retain raw IDs, text, values, URLs or document contents.
         const events = [];
         let errorEvent = null;
+        let attachmentOperation = null;
         const startedAt = performance.now();
         const sourceCategory = source => {
             if (!source) return 'none';
@@ -361,6 +362,20 @@ export class GlobalUi {
                 tag = event.target.tagName;
             }
             const entry = [event.type, tag, Math.round(performance.now() - startedAt)];
+            if (event.type === 'click') {
+                const actions = {
+                    'es-id-add-attachment-submit': 'attachment-submit',
+                    'es-id-input-group-file03': 'attachment-file',
+                    'es-id-attachment-link-input': 'attachment-link',
+                    'es-id-send-sign-file-input': 'document-file'
+                };
+                const control = event.target?.closest?.('button, input, a');
+                if (control && Object.hasOwn(actions, control.id)) {
+                    entry.push(actions[control.id]);
+                } else if (event.target?.closest?.('.js-open-attachment-preview')) {
+                    entry.push('attachment-preview');
+                }
+            }
             if (event.type === 'pagehide' || event.type === 'pageshow') entry.push(event.persisted === true);
             if (event.type === 'visibilitychange') entry.push(document.visibilityState);
             if (events.at(-1)?.[0] === event.type && event.type !== 'click') events.pop();
@@ -374,6 +389,25 @@ export class GlobalUi {
         window.addEventListener('blur', remember);
         window.addEventListener('focus', remember);
         window.addEventListener('resize', remember, {passive: true});
+        document.addEventListener('es:attachment-operation', event => {
+            if (['start', 'response', 'success', 'failure'].includes(event.detail?.phase)) {
+                let status = 0;
+                if (event.detail.phase !== 'start' && attachmentOperation) status = attachmentOperation[1];
+                if (Number.isInteger(event.detail.status) && event.detail.status >= 100 && event.detail.status <= 599) {
+                    status = event.detail.status;
+                }
+                attachmentOperation = [event.detail.phase, status, Math.round(performance.now() - startedAt)];
+            }
+        });
+        window.addEventListener('unhandledrejection', event => {
+            this.reportClientSideError({
+                msg: 'Unhandled promise rejection',
+                url: this.opaqueErrorDiagnostics().page,
+                error: this.stringifyClientError(event.reason),
+                lineNumber: null,
+                columnNumber: null
+            });
+        });
         window.addEventListener('error', event => {
             errorEvent = null;
             if (event.message === 'Script error.') {
@@ -403,6 +437,17 @@ export class GlobalUi {
                 if (category === 'external') scripts.external++;
                 if (category === 'blob') scripts.blob++;
             }
+            let activeModal = 'none';
+            const modal = document.querySelector?.('.modal.show');
+            if (modal) {
+                activeModal = 'other';
+                const modals = {
+                    'es-id-attachment': 'attachments',
+                    'es-id-esup-attachment-preview-modal': 'attachment-preview',
+                    'es-id-add-doc': 'document-add'
+                };
+                if (Object.hasOwn(modals, modal.id)) activeModal = modals[modal.id];
+            }
             const currentErrorEvent = errorEvent;
             errorEvent = null;
             return {
@@ -411,6 +456,11 @@ export class GlobalUi {
                 touch: navigator.maxTouchPoints > 0,
                 visibility: document.visibilityState,
                 viewport: [window.innerWidth, window.innerHeight],
+                visualViewport: window.visualViewport && [
+                    Math.round(window.visualViewport.width), Math.round(window.visualViewport.height), window.visualViewport.scale
+                ],
+                attachmentOperation,
+                activeModal,
                 focused: document.hasFocus(),
                 online: navigator.onLine,
                 elapsedMs: Math.round(performance.now() - startedAt),

@@ -13,6 +13,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.mock.web.MockMultipartFile;
+import org.mockito.InOrder;
 
 import java.util.Optional;
 
@@ -23,6 +25,7 @@ import static org.mockito.Mockito.*;
 class ExternalAttachmentPermissionTest {
     private final SignRequestService service = mock(SignRequestService.class, CALLS_REAL_METHODS);
     private final UserService userService = mock(UserService.class);
+    private final SignRequestRepository signRequestRepository = mock(SignRequestRepository.class);
     private final DocumentService documentService = mock(DocumentService.class);
     private final Workflow workflow = new Workflow();
     private final SignRequest signRequest = new SignRequest();
@@ -43,7 +46,6 @@ class ExternalAttachmentPermissionTest {
         signRequest.setStatus(SignRequestStatus.pending);
         doReturn(signRequest).when(service).getById(42L);
         doReturn(true).when(service).isEditable(42L, "recipient");
-        SignRequestRepository signRequestRepository = mock(SignRequestRepository.class);
         when(signRequestRepository.findByIdForUpdate(42L)).thenReturn(Optional.of(signRequest));
         ReflectionTestUtils.setField(service, "signRequestRepository", signRequestRepository);
         ReflectionTestUtils.setField(service, "userService", userService);
@@ -52,6 +54,16 @@ class ExternalAttachmentPermissionTest {
         messageSource.setBasename("i18n/messages");
         messageSource.setDefaultEncoding("UTF-8");
         ReflectionTestUtils.setField(service, "messageSource", messageSource);
+    }
+
+    @Test
+    void fileOnlyAdditionLocksRequestBeforeReadingOrderedAttachments() throws Exception {
+        MockMultipartFile file = new MockMultipartFile("multipartFiles", "test.pdf", "application/pdf", new byte[]{1});
+        assertThat(service.addAttachement(new MockMultipartFile[]{file}, null, 42L, "recipient")).isFalse();
+        InOrder inOrder = inOrder(signRequestRepository, service);
+        inOrder.verify(signRequestRepository).findByIdForUpdate(42L);
+        inOrder.verify(service).getById(42L);
+        verifyNoInteractions(documentService);
     }
 
     @Test
@@ -70,6 +82,7 @@ class ExternalAttachmentPermissionTest {
         assertThatThrownBy(() -> service.removeLink(42L, 0, "recipient", "recipient"))
                 .isInstanceOf(AccessDeniedException.class);
         assertThat(signRequest.getLinks()).containsExactly("https://example.org");
+        verify(signRequestRepository, times(2)).findByIdForUpdate(42L);
         verifyNoInteractions(documentService);
     }
 

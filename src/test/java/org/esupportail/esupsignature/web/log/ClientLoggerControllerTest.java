@@ -16,6 +16,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ClientLoggerControllerTest {
 
     @Test
+    void deserializesAndLogsClientStackWithoutSerializingItBack() throws Exception {
+        com.fasterxml.jackson.databind.ObjectMapper objectMapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        UiErrorDto error = objectMapper.readValue(
+                "{\"msg\":\"TypeError\",\"error\":\"rectPad at filepond.js:167:632\"}", UiErrorDto.class);
+        assertThat(error.toString()).contains("rectPad at filepond.js:167:632");
+        assertThat(objectMapper.writeValueAsString(error)).doesNotContain("rectPad");
+        error.setError("x".repeat(9000));
+        assertThat(error.toString()).doesNotContain("x".repeat(8193));
+    }
+
+    @Test
     void logsClientErrorsAtErrorLevelWithinPayloadLimit() {
         Logger logger = (Logger) LoggerFactory.getLogger(ClientLoggerController.class);
         ListAppender<ILoggingEvent> appender = new ListAppender<>();
