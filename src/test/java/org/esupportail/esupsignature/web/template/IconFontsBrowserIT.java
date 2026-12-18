@@ -54,13 +54,13 @@ class IconFontsBrowserIT {
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    void fontsArePreloadedOnceAndUseBlockDisplayWithSameOriginCsp(boolean solid) throws Exception {
+    void onlyCommonIconsArePreloadedAndAllFamiliesLoadWithSameOriginCsp(boolean solid) throws Exception {
         String links = resources(solid);
         int expected = 2;
         if (solid) {
             expected = 3;
         }
-        assertEquals(expected, Jsoup.parse(links).select("link[rel=preload][as=font][type=font/woff2][crossorigin=anonymous]").size());
+        assertEquals(2, Jsoup.parse(links).select("link[rel=preload][as=font][type=font/woff2][crossorigin=anonymous]").size());
         String body = "<i class='fi fi-tr-paper-plane-launch'></i><i class='fi fi-rr-home'></i>";
         if (solid) {
             body += "<i class='fi fi-sr-home'></i>";
@@ -69,9 +69,9 @@ class IconFontsBrowserIT {
     }
 
     @Test
-    void lexendWeightsArePreloadedOnceWithSameOriginCsp() throws Exception {
+    void lexendWeightsLoadOnDemandWithSameOriginCsp() throws Exception {
         String links = resources("fonts", false);
-        assertEquals(4, Jsoup.parse(links).select("link[rel=preload][as=font][type=font/ttf][crossorigin=anonymous]").size());
+        assertEquals(0, Jsoup.parse(links).select("link[rel=preload]").size());
         StringBuilder body = new StringBuilder();
         for (int weight : new int[]{400, 500, 600, 700}) {
             body.append("<span class='sample' style='font-family:Lexend; font-weight:")
@@ -81,7 +81,15 @@ class IconFontsBrowserIT {
     }
 
     @Test
-    void iconsRemainPreloadedBeforeLexendInEveryPageHead() throws Exception {
+    void lexendRegularLoadsWithoutRequestingUnusedWeights() throws Exception {
+        String links = resources("fonts", false)
+                + "<link rel='stylesheet' href='/css/app.css'>";
+        assertFontLoading(links, 1, "<span class='sample'>Lexend</span>",
+                "Lexend", ".sample", false);
+    }
+
+    @Test
+    void onlyCommonIconsRemainPreloadedInEveryPageHead() throws Exception {
         for (String name : List.of("head", "head-full", "head-lite")) {
             String template = Files.readString(Path.of("src/main/resources/templates/fragments/layout/" + name + ".html"));
             int icons = template.indexOf("fragments/layout/icons :: resources");
@@ -89,7 +97,7 @@ class IconFontsBrowserIT {
             assertTrue(icons >= 0 && fonts > icons, name);
         }
         String links = resources(false) + resources("fonts", false);
-        assertEquals(6, Jsoup.parse(links).select("link[rel=preload][as=font][crossorigin=anonymous]").size());
+        assertEquals(2, Jsoup.parse(links).select("link[rel=preload][as=font][crossorigin=anonymous]").size());
         StringBuilder body = new StringBuilder("<i class='fi fi-tr-paper-plane-launch'></i><i class='fi fi-rr-home'></i>");
         for (int weight : new int[]{400, 500, 600, 700}) {
             body.append("<span style='font-family:Lexend; font-weight:")
@@ -136,6 +144,7 @@ class IconFontsBrowserIT {
             page.navigate("http://signature.test/", new Page.NavigateOptions().setWaitUntil(WaitUntilState.DOMCONTENTLOADED));
             page.waitForFunction("() => document.fonts.status === 'loading'");
             assertEquals(expected, page.evaluate("() => Array.from(document.fonts).filter(font => font.status === 'loading' && font.display === 'block').length"));
+            page.waitForCondition(() -> fonts.size() == expected);
             for (Route route : fonts) {
                 String path = URI.create(route.request().url()).getPath();
                 String contentType = "font/woff2";
@@ -153,7 +162,8 @@ class IconFontsBrowserIT {
             if (pseudo) {
                 expression = "element => getComputedStyle(element, '::before').fontFamily";
             }
-            assertEquals(family, page.locator(selector).first().evaluate(expression));
+            assertEquals(family, page.locator(selector).first().evaluate(expression).toString()
+                    .split(",")[0].replace("\"", "").trim());
             assertEquals(List.of(), errors);
         }
     }
