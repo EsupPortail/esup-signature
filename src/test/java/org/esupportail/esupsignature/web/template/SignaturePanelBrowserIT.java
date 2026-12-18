@@ -170,6 +170,7 @@ class SignaturePanelBrowserIT {
         for (int width : List.of(1600, 390)) {
             page.setViewportSize(width, 1000);
             if (width == 390) {
+                assertThat(page.locator("#es-id-signature-panel-host")).isHidden();
                 page.locator("#es-id-signature-panel-submit").evaluate("element => element.click()");
             }
             assertThat(page.locator("#es-id-remember-signature-choices")).isVisible();
