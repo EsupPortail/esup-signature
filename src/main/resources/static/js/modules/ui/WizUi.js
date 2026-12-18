@@ -210,6 +210,16 @@ export class WizUi {
 
     initializeFragment(ctx) {
         if (!ctx.response?.raw.ok || ctx.error) return;
+        if (!this.modal.classList.contains('show')) {
+            this.modal.addEventListener('shown.bs.modal', () => {
+                try { this.initializeFragment(ctx); }
+                catch (error) {
+                    ctx.error = error;
+                    this.handleFragmentFailure(ctx);
+                }
+            }, {once: true, signal: this.modalController.signal});
+            return;
+        }
         this.div.querySelectorAll('select.es-slim-select-tags').forEach(select => initSelectTags(select));
         switch (ctx.wizardStart) {
             case 'self': this.selfSignDisplayForm(); break;
