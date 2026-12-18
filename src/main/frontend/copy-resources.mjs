@@ -67,27 +67,6 @@ await build({
     target: 'es2022',
     minify: true,
     legalComments: 'inline',
-    plugins: [{
-        name: 'filepond-hidden-measurement',
-        setup(build) {
-            build.onLoad({filter: /filepond\/esm\/elements\/attachments\/measurable\.js$/}, ({path}) => {
-                const source = readFileSync(path, 'utf8');
-                // FilePond 5.0.4 reports undefined bounds for initially hidden elements.
-                // Keep observing them, but notify the views only when a measurement exists.
-                const original = 'l.get(s).onmeasuresync?.(I), m.push(s), a.push(s), b && h();';
-                if (!source.includes(original)) {
-                    throw new Error('Review the FilePond hidden measurement patch after upgrading FilePond');
-                }
-                const replacement = `if (I != null) {
-                    l.get(s).onmeasuresync?.(I);
-                    m.push(s);
-                }
-                a.push(s);
-                if (b) h();`;
-                return {contents: source.replace(original, replacement), loader: 'js'};
-            });
-        }
-    }],
     outfile: resolve(values.output, 'static/vendor/filepond/filepond.js')
 });
 cpSync('node_modules/filepond/LICENSE.md', resolve(values.output, 'static/vendor/filepond/LICENSE.md'));
