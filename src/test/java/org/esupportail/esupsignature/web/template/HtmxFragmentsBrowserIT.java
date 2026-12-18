@@ -335,7 +335,7 @@ class HtmxFragmentsBrowserIT {
                 <button data-test-start="wizardEnd" data-es-wizard-action="save-workflow" hx-get="/user/wizard/wiz-save-workflow/55" hx-target="#es-id-test-wizard">Save</button>
                 <button id="es-id-test-add-step" data-es-wizard-action="add-step" hx-post="/user/wizard/wiz-add-step-signbook/44" hx-target="#es-id-test-wizard">Add</button>
                 <div id="es-id-ui-fragments-cache" hidden hx-get="/ws-secure/ui/ui-data-fragments" hx-trigger="es-ui-refresh" hx-target="this"></div>
-                <div id="es-id-test-wizard" hx-get="/user/wizard/wiz-start-sign/fast" hx-trigger="es-wizard-load" hx-target="this" data-es-wizard-start="fast"><div id="es-id-test-old-fragment">Old</div></div>
+                <div id="es-test-wizard-modal" class="modal show"><div id="es-id-test-wizard" hx-get="/user/wizard/wiz-start-sign/fast" hx-trigger="es-wizard-load" hx-target="this" data-es-wizard-start="fast"><div id="es-id-test-old-fragment">Old</div></div></div>
                 <div id="es-id-test-nexu-modal" class="modal"><div class="modal-dialog"><div class="modal-content">
                 <div id="es-id-test-nexu-loading"></div><div id="es-id-test-nexu-error" class="d-none"></div>
                 <div id="es-id-test-nexu-content" hx-get="/nexu-sign/start-fragment" hx-trigger="es-nexu-open" hx-target="this"></div></div></div></div>
@@ -360,6 +360,8 @@ class HtmxFragmentsBrowserIT {
                     csrf: {parameterName: '_csrf', token: 'test-token'}, end: false, start: false, close: false,
                     manageMinMaxLevels() {}, selfSignDisplayForm() {}, workflowSignNextStepDisplay() {},
                     buildSteps() { return [{title: 'A & B', recipients: []}]; }});
+                wizard.modal = wizard.div.closest('.modal');
+                wizard.initListeners();
                 wizard.div.esWizard = wizard;
                 window.nexuInitializations = 0;
                 NexuProcessUi.initWithin = () => nexuInitializations++;

@@ -364,9 +364,11 @@ class JqueryRemainingIntermediateBrowserIT {
     @Test
     void refusalSourceSwitchKeepsRequiredUploadAndNativeInputBoundary() {
         open("""
+                <div id="es-id-clone-modal" class="modal show">
                 <input id="es-id-doc-source-existing" type="radio" name="documentSource" checked>
                 <input id="es-test-source-upload" type="radio" name="documentSource">
                 <div id="es-id-existing-block">Existing</div><div id="es-id-upload-block"><input id="es-id-multipart-files1" type="file"></div>
+                </div>
                 """);
         page.route("**/js/modules/utils/FilesInput.js*", route -> route.fulfill(new Route.FulfillOptions().setContentType("text/javascript").setBody("""
                 export default class FilesInput {
@@ -374,10 +376,11 @@ class JqueryRemainingIntermediateBrowserIT {
                 }
                 """)));
         page.evaluate("import('/js/modules/signrequests/SignRequestRefusalModal.js')");
-        assertEquals(true, page.evaluate("uploadInputIsNative"));
+        assertEquals(true, page.evaluate("() => window.uploadInputIsNative === undefined"));
         assertThat(page.locator("#es-id-upload-block")).isHidden();
         assertEquals(false, page.locator("#es-id-multipart-files1").evaluate("element => element.required"));
         page.locator("#es-test-source-upload").check();
+        assertEquals(true, page.evaluate("() => window.uploadInputIsNative"));
         assertThat(page.locator("#es-id-existing-block")).isHidden();
         assertThat(page.locator("#es-id-upload-block")).isVisible();
         assertEquals(true, page.locator("#es-id-multipart-files1").evaluate("element => element.required"));
