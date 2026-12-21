@@ -36,6 +36,10 @@ import org.esupportail.esupsignature.web.ws.WsControllerAdvice;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.security.web.util.matcher.RequestMatcher;
+import java.lang.reflect.Field;
 import org.springframework.core.env.Environment;
 import org.springframework.http.ResponseEntity;
 import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
@@ -923,6 +927,34 @@ class GlobalSecurityAttackSurfaceTest {
 
             assertFalse(webSecurityProperties.isContentSecurityPolicyEnabled());
             assertTrue(webSecurityProperties.isContentSecurityPolicyReportOnly());
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"/user/signrequests/42", "/otp/signrequests/42",
+                "/user/signbooks", "/user/signbooks/list-ws", "/admin/signbooks", "/admin/signbooks/list-ws",
+                "/user/manage/workflow/42/signbooks", "/user/manage/workflow/42/signbooks/list-ws"})
+        void nexuPermissionsAreLimitedToSigningPages(String path) throws Exception {
+            RequestMatcher matcher = nexuPages();
+            assertTrue(matcher.matches(new MockHttpServletRequest("GET", path)));
+            assertFalse(matcher.matches(new MockHttpServletRequest("POST", path)));
+            MockHttpServletRequest contextRequest = new MockHttpServletRequest("GET", "/signature" + path);
+            contextRequest.setContextPath("/signature");
+            assertTrue(matcher.matches(contextRequest));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"/", "/signin", "/otp/signin", "/user", "/user/signrequests",
+                "/user/signrequests/42/messages", "/user/signrequests/42/front", "/user/signrequests/search",
+                "/user/signbooks/42", "/user/signbooks/participant-search", "/admin/signrequests/42",
+                "/user/manage", "/nexu-sign/get-data-to-sign"})
+        void otherPagesDoNotReceiveNexuPermissions(String path) throws Exception {
+            assertFalse(nexuPages().matches(new MockHttpServletRequest("GET", path)));
+        }
+
+        private RequestMatcher nexuPages() throws Exception {
+            Field field = WebSecurityConfig.class.getDeclaredField("NEXU_PAGES");
+            field.setAccessible(true);
+            return (RequestMatcher) field.get(null);
         }
 
         @Test
