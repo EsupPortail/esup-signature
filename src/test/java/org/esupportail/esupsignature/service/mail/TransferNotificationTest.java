@@ -8,6 +8,7 @@ import org.esupportail.esupsignature.config.mail.MailConfig;
 import org.esupportail.esupsignature.entity.Document;
 import org.esupportail.esupsignature.entity.LiveWorkflow;
 import org.esupportail.esupsignature.entity.LiveWorkflowStep;
+import org.esupportail.esupsignature.entity.Otp;
 import org.esupportail.esupsignature.entity.Recipient;
 import org.esupportail.esupsignature.entity.SignBook;
 import org.esupportail.esupsignature.entity.SignRequest;
@@ -80,6 +81,7 @@ class TransferNotificationTest {
         when(books.findByIdForUpdate(42L)).thenReturn(Optional.of(book));
         when(books.findById(42L)).thenReturn(Optional.of(book));
         UserService users = mock(UserService.class);
+        when(users.getById(10L)).thenReturn(source);
         when(users.getById(20L)).thenReturn(destination);
         when(users.getByEppn(source.getEppn())).thenReturn(source);
         when(users.getUserByEmail(source.getEmail())).thenReturn(source);
@@ -110,7 +112,8 @@ class TransferNotificationTest {
         MailConfig config = mock(MailConfig.class);
         when(config.getMailFrom()).thenReturn("signature@example.org");
         MailService mail = new MailService(properties, config, smtp, engine, users, messages, null, null, books);
-        OtpService otp = new OtpService(books, mock(OtpRepository.class), mail, users, properties,
+        OtpRepository otpRepository = mock(OtpRepository.class);
+        OtpService otp = new OtpService(books, otpRepository, mail, users, properties,
                 null, null, messages, List.of(), null, null);
         SignBookService service = mock(SignBookService.class, CALLS_REAL_METHODS);
         ReflectionTestUtils.setField(service, "signBookRepository", books);
@@ -133,19 +136,31 @@ class TransferNotificationTest {
         assertThat(signingMessage.getSubject()).doesNotContain("en copie");
         String html = findHtml(signingMessage.getContent());
         if (destinationType == UserType.external) {
+            ArgumentCaptor<Otp> savedOtps = ArgumentCaptor.forClass(Otp.class);
+            verify(otpRepository, atLeastOnce()).save(savedOtps.capture());
+            Otp signingOtp = savedOtps.getAllValues().getFirst();
+            assertThat(signingOtp.getUser()).isEqualTo(destination);
+            assertThat(signingOtp.isSignature()).isTrue();
+            assertThat(signingOtp.getUrlId()).isNotBlank();
             assertThat(signingMessage.getSubject()).startsWith("Vous avez un document à signer");
-            assertThat(book.getLastOtp()).isNotBlank();
-            assertThat(html).contains("https://signature.example.org/otp-access/first/" + book.getLastOtp());
+            assertThat(html).contains("https://signature.example.org/otp-access/first/" + signingOtp.getUrlId());
             assertThat(html).doesNotContain("/user/signbooks/");
         } else {
             assertThat(signingMessage.getSubject()).isEqualTo(messages.getMessage("email.alert.subject", null, Locale.FRENCH));
             assertThat(html).contains("https://signature.example.org/user/signbooks/42");
-            assertThat(book.getLastOtp()).isNull();
+            if (sourceType != UserType.external || !keepFollow) {
+                assertThat(book.getLastOtp()).isNull();
+            }
         }
         if (keepFollow) {
             MimeMessage copyMessage = sent.getAllValues().get(1);
             assertThat(copyMessage.getAllRecipients()).extracting(Object::toString).containsExactly(copyAddress);
-            assertThat(copyMessage.getSubject()).startsWith("Vous êtes en copie");
+            if (sourceType == UserType.external) {
+                assertThat(copyMessage.getSubject()).isEqualTo(messages.getMessage("email.otpViewer.subject",
+                        new Object[]{messages.getMessage("application.footer", null, Locale.FRENCH)}, Locale.FRENCH));
+            } else {
+                assertThat(copyMessage.getSubject()).startsWith("Vous êtes en copie");
+            }
         }
     }
 

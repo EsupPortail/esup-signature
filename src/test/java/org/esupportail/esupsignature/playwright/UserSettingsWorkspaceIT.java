@@ -537,6 +537,9 @@ class UserSettingsWorkspaceIT {
     @Test
     void signatureDialogUsesTheSharedEditorAndSelectsPredefinedImagesWithoutReload() {
         pages.put("/signature-editor", render("signature-editor", "settings"));
+        page.route("**/ws-secure/ui/signatures/default-paraphe", route -> route.fulfill(new Route.FulfillOptions()
+                .setContentType("image/png").setBodyBytes(java.util.Base64.getDecoder().decode(
+                        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9uoAAAAASUVORK5CYII="))));
         page.route("**/user/users/mobile-sign/generate-token", route -> route.fulfill(new Route.FulfillOptions()
                 .setContentType("application/json").setBody("{\"token\":\"mobile-test\",\"qrcodeUrl\":\"/qr-test.png\"}")));
         page.route("**/public/mobile-sign/mobile-test/status", route -> route.fulfill(new Route.FulfillOptions()
