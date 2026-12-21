@@ -1,0 +1,28 @@
+<th:block th:fragment="control(filterId, filterName, label, searchPath, searchLabel, options)" xmlns:th="http://www.thymeleaf.org">
+    <div th:id="${filterId + '-control'}" class="dropdown w-100" data-es-person-filter>
+        <button th:id="${filterId + '-toggle'}" class="ss-main text-start" type="button"
+                data-bs-toggle="dropdown" data-bs-auto-close="outside" data-bs-offset="0,0" aria-expanded="false"
+                th:aria-labelledby="${filterId + '-heading ' + filterId + '-label'}">
+            <span class="ss-values">
+                <span th:id="${filterId + '-label'}" class="ss-placeholder" th:text="#{common.value.all}"></span>
+            </span>
+            <svg class="ss-arrow" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+                <path d="M10,30 L50,70 L90,30"></path>
+            </svg>
+        </button>
+        <div th:id="${filterId + '-menu'}" class="dropdown-menu ss-content ss-open ss-dir-below w-100 p-0 mt-0 rounded-top-0 fw-normal lh-base" th:aria-labelledby="${filterId + '-toggle'}">
+            <div th:id="${filterId + '-search-control'}" class="ss-search">
+                <input th:id="${filterId + '-search'}" type="search" name="searchString" class="w-100"
+                       autocomplete="off" th:placeholder="#{common.search.placeholder}" th:aria-label="${searchLabel}"
+                       th:hx-get="${searchPath}" hx-trigger="es-person-search"
+                       th:hx-target="${'#' + filterId}" hx-swap="innerHTML" hx-sync="this:replace"
+                       th:hx-include="${'#' + filterId}"/>
+            </div>
+            <div th:id="${filterId + '-options'}" class="ss-list"></div>
+        </div>
+        <select th:id="${filterId}" th:name="${filterName}" class="es-sign-request-filter" th:aria-label="${label}"
+                hidden aria-hidden="true" tabindex="-1">
+            <th:block th:replace="${options}"></th:block>
+        </select>
+    </div>
+</th:block>

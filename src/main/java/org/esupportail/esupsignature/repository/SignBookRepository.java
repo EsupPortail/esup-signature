@@ -334,12 +334,19 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
             where (:workflowFilter is null or sb.workflowName = :workflowFilter)
             and (:docTitleFilter is null or lower(sb.subject) like :docTitleFilter escape '\\')
             and size(sb.signRequests) > 0
+            and (:recipientUser is null or exists (
+                select 1 from LiveWorkflowStep lws join lws.recipients r
+                where lws member of sb.liveWorkflow.liveWorkflowSteps and r.user = :recipientUser
+            ) or exists (
+                select 1 from SignRequest sr join sr.recipientHasSigned rhs
+                where sr.parentSignBook = sb and key(rhs).user = :recipientUser
+            ))
             and (:creatorFilter is null or sb.createBy = :creatorFilter)
             and (:statusFilter is null or :statusFilter = 'deleted' or sb.status = :statusFilter)
             and (:statusFilter is null or (sb.deleted is null and :statusFilter != 'deleted') or sb.deleted = :deleted or (:deleted is true and sb.status = 'deleted'))
             and (sb.createDate between :startDateFilter and :endDateFilter)
             """ + LIST_DATE_FILTERS + TAG_FILTER)
-    Page<SignBook> findSignBooksAllPaged(SignRequestStatus statusFilter, Boolean deleted, String workflowFilter, String docTitleFilter, User creatorFilter, Date startDateFilter, Date endDateFilter, SignBookDateFilters dateFilters, Pageable pageable, boolean filterTags, List<Long> tagWorkflowIds, List<Long> requestTagIds, int tagBranchCount);
+    Page<SignBook> findSignBooksAllPaged(User recipientUser, SignRequestStatus statusFilter, Boolean deleted, String workflowFilter, String docTitleFilter, User creatorFilter, Date startDateFilter, Date endDateFilter, SignBookDateFilters dateFilters, Pageable pageable, boolean filterTags, List<Long> tagWorkflowIds, List<Long> requestTagIds, int tagBranchCount);
 
     @Query("""
             select sb from SignBook sb
@@ -898,6 +905,34 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
             """)
     List<UserProjectionDto> searchCreators(boolean admin, Long workflowId, User user, String search,
                                            String selected, Pageable pageable);
+
+    @Query("""
+            select u.name as name, u.firstname as firstname, u.eppn as eppn, u.email as email
+            from User u
+            where u.email is not null and exists (
+                select sb.id from SignBook sb
+                where (:admin = true or
+                    (:workflowId is not null and sb.liveWorkflow in (select lw from LiveWorkflow lw where lw.workflow.id = :workflowId))
+                    or (:workflowId is null and :user member of sb.team
+                        and :user not member of sb.hidedBy and size(sb.signRequests) > 0
+                        and sb.status <> 'deleted' and (sb.deleted is null or sb.deleted = false)))
+                and (exists (
+                    select 1 from LiveWorkflowStep lws join lws.recipients r
+                    where lws member of sb.liveWorkflow.liveWorkflowSteps and r.user = u
+                ) or exists (
+                    select 1 from SignRequest sr join sr.recipientHasSigned rhs
+                    where sr.parentSignBook = sb and key(rhs).user = u
+                ))
+            )
+            and ((:selected is not null and u.email = :selected)
+                or (:search is not null and (
+                    lower(concat(coalesce(u.firstname, ''), ' ', coalesce(u.name, ''))) like :search escape '\\'
+                    or lower(u.email) like :search escape '\\'
+                    or lower(u.eppn) like :search escape '\\')))
+            order by case when u.email = :selected then 0 else 1 end, u.name, u.firstname, u.eppn
+            """)
+    List<UserProjectionDto> searchParticipants(boolean admin, Long workflowId, User user, String search,
+                                              String selected, Pageable pageable);
 
     Page<SignBook> findAll(Pageable pageable);
 

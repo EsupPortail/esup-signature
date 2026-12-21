@@ -106,6 +106,8 @@ public class Workflow {
 
     private Boolean disableDeleteByCreator = false;
 
+    private Boolean allowDeleteByInitiator = false;
+
     private Boolean disableUpdateByCreator = false;
 
     private Boolean authorizeReplayByCreator = false;
@@ -393,6 +395,10 @@ public class Workflow {
     public void setOwnerSystem(Boolean ownerSystem) {
         this.ownerSystem = ownerSystem;
     }
+
+    public Boolean getAllowDeleteByInitiator() { return allowDeleteByInitiator; }
+
+    public void setAllowDeleteByInitiator(Boolean allowDeleteByInitiator) { this.allowDeleteByInitiator = allowDeleteByInitiator; }
 
     public Boolean getDisableDeleteByCreator() {
         return disableDeleteByCreator;

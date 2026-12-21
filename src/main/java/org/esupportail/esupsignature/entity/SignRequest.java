@@ -48,6 +48,9 @@ public class SignRequest {
     @ManyToOne
     private User createBy;
 
+    @ManyToOne
+    private User initiateBy;
+
     private Boolean deleted;
 
     @Enumerated(EnumType.STRING)
@@ -176,6 +179,17 @@ public class SignRequest {
 
     public void setCreateBy(User createBy) {
         this.createBy = createBy;
+    }
+
+    public User getInitiateBy() {
+        if(initiateBy == null) {
+            return createBy;
+        }
+        return initiateBy;
+    }
+
+    public void setInitiateBy(User initiateBy) {
+        this.initiateBy = initiateBy;
     }
 
     public Boolean getDeleted() {

@@ -16,7 +16,7 @@
                     <section class="es-auth-portal" aria-labelledby="es-id-signin-title">
                         <div class="es-auth-card">
                             <div class="es-auth-card-header">
-                                <div class="mx-auto mb-2" style="width: min(100%, 300px);">
+                                <div class="mx-auto mb-4" style="width: min(100%, 300px);">
                                     <svg id="logo2" role="img" th:aria-label="#{application.title}" viewBox="0 0 995 245" version="1.1" sodipodi:docname="logo.svg" inkscape:version="1.4 (e7c3feb100, 2024-10-09)" inkscape:export-filename="logo.png" inkscape:export-xdpi="96" inkscape:export-ydpi="96" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" xmlns="http://www.w3.org/2000/svg" xmlns:svg="http://www.w3.org/2000/svg">
                                         <defs id="defs51">
                                             <inkscape:path-effect id="path-effect55" effect="powerclip" message="" is_visible="true" lpeversion="1" inverse="true" flatten="false" hide_clip="false"></inkscape:path-effect>
@@ -71,7 +71,7 @@
                                     </svg>
                                 </div>
                                 <h2 id="es-id-signin-title" th:text="#{signin.title}"></h2>
-                                <p th:text="#{signin.chooseMethod}"></p>
+                                <p th:if="${securityServices.size() > 1}" th:text="#{signin.chooseMethod}"></p>
                             </div>
 
                             <form id="es-id-captcha-form" class="es-signin-captcha-form" action=""

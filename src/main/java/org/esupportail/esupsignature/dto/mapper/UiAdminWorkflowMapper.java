@@ -108,6 +108,7 @@ public class UiAdminWorkflowMapper {
         dto.setSendAlertToAllRecipients(workflow.getSendAlertToAllRecipients());
         dto.setOwnerSystem(workflow.getOwnerSystem());
         dto.setDisableDeleteByCreator(workflow.getDisableDeleteByCreator());
+        dto.setAllowDeleteByInitiator(workflow.getAllowDeleteByInitiator());
         dto.setDisableUpdateByCreator(workflow.getDisableUpdateByCreator());
         dto.setAuthorizeReplayByCreator(workflow.getAuthorizeReplayByCreator());
         dto.setDisableEmailAlerts(workflow.getDisableEmailAlerts());

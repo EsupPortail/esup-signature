@@ -220,7 +220,7 @@ class WorkflowStepUsersPersistenceTest {
                     "updateDateFilter", "2026-11-02", "updateDateOperator", "after"));
             Date oldest = new Date(0);
             Date newest = Timestamp.valueOf("2027-01-01 00:00:00");
-            assertThat(repository.findSignBooksAllPaged(null, false, null, null, null, oldest, newest,
+            assertThat(repository.findSignBooksAllPaged(null, null, false, null, null, null, oldest, newest,
                     endedThenUpdated, all, false, noTags, noTags, 0)).containsExactly(nextDay);
             assertThat(repository.findByWorkflowIdOrderByEffectiveEndDate(null, null, false, model.getId(), null, null,
                     oldest, newest, endedThenUpdated, PageRequest.of(0, 10), owner, true)).containsExactly(nextDay);
@@ -298,11 +298,11 @@ class WorkflowStepUsersPersistenceTest {
             Date start = new Date(0);
             Date end = new Date(System.currentTimeMillis() + 60_000L);
             org.springframework.data.domain.Page<SignBook> adminPage = signBookRepository.findSignBooksAllPaged(
-                    SignRequestStatus.completed, false, null, null, null, start, end, SignBookDateFilters.NONE, pageable,
+                    null, SignRequestStatus.completed, false, null, null, null, start, end, SignBookDateFilters.NONE, pageable,
                     true, List.of(tagged.getId()), selectedTags, 1);
             assertThat(adminPage.getTotalElements()).isEqualTo(3);
             assertThat(adminPage.getContent()).hasSize(1);
-            assertThat(signBookRepository.findSignBooksAllPaged(SignRequestStatus.completed, false, null, null, null,
+            assertThat(signBookRepository.findSignBooksAllPaged(null, SignRequestStatus.completed, false, null, null, null,
                     start, end, SignBookDateFilters.NONE, pageable, true, List.of(-1L), selectedTags, 1).getTotalElements()).isEqualTo(1);
             assertThat(signBookRepository.findCompleted(users.getByEppn("creator"), null, null, SignBookDateFilters.NONE, pageable, true, List.of(tagged.getId()), selectedTags, 1).getTotalElements()).isZero();
             assertThat(repositories.getRepository(TagRepository.class).isUsedBySignBook(child.getId())).isTrue();
@@ -902,6 +902,99 @@ class WorkflowStepUsersPersistenceTest {
         assertThatThrownBy(() -> workflows.computeWorkflow(model, List.of(first, invalid), "owner", false))
                 .isInstanceOf(org.esupportail.esupsignature.exception.EsupSignatureRuntimeException.class);
         transaction.executeWithoutResult(status -> assertThat(users.getByEppn("external").getName()).isEqualTo("External"));
+    }
+
+    @Test
+    void participantAndCreatorSuggestionsRespectTeamsAndWorkflowScopes() {
+        transaction.executeWithoutResult(status -> {
+            User owner = users.getByEppn("owner");
+            User member = users.getByEppn("member");
+            User external = users.getByEppn("external");
+            SignBook accessible = participantBook(owner, member, model);
+            Workflow otherWorkflow = new Workflow();
+            em.persist(otherWorkflow);
+            SignBook outside = participantBook(external, external, otherWorkflow);
+            User historical = users.getByEppn("active");
+            Recipient historicalRecipient = new Recipient();
+            historicalRecipient.setUser(historical);
+            em.persist(historicalRecipient);
+            Action action = new Action();
+            em.persist(action);
+            accessible.getSignRequests().getFirst().getRecipientHasSigned().put(historicalRecipient, action);
+            SignBookRepository repository = repositories.getRepository(SignBookRepository.class);
+            PageRequest limit = PageRequest.of(0, 20);
+            em.flush();
+
+            assertThat(repository.searchParticipants(false, null, owner, "%example%", null, limit))
+                    .extracting(participant -> participant.getEmail()).containsExactlyInAnyOrder(member.getEmail(), historical.getEmail());
+            assertThat(repository.searchParticipants(false, null, owner, null, external.getEmail(), limit)).isEmpty();
+            assertThat(repository.searchParticipants(false, model.getId(), null, "%example%", null, limit))
+                    .extracting(participant -> participant.getEmail()).containsExactlyInAnyOrder(member.getEmail(), historical.getEmail());
+            assertThat(repository.searchParticipants(false, model.getId(), null, null, external.getEmail(), limit)).isEmpty();
+            assertThat(repository.searchParticipants(true, null, null, "%example%", null, limit))
+                    .extracting(participant -> participant.getEmail()).containsExactlyInAnyOrder(member.getEmail(), historical.getEmail(), external.getEmail());
+            assertThat(repository.searchCreators(false, null, owner, null, external.getEppn(), limit)).isEmpty();
+            assertThat(repository.searchCreators(false, model.getId(), null, null, external.getEppn(), limit)).isEmpty();
+            assertThat(repository.findSignBooksAllPaged(member, null, false, null, null, null,
+                    new Date(0), new Date(Long.MAX_VALUE / 1000), SignBookDateFilters.NONE, limit,
+                    false, List.of(-1L), List.of(-1L), 0)).containsExactly(accessible);
+            assertThat(repository.findSignBooksAllPaged(external, null, false, null, null, null,
+                    new Date(0), new Date(Long.MAX_VALUE / 1000), SignBookDateFilters.NONE, limit,
+                    false, List.of(-1L), List.of(-1L), 0)).containsExactly(outside);
+        });
+    }
+
+    @Test
+    void participantLoginSearchIncludesDeletedRequestsForAdminsAndKeepsUserScope() {
+        transaction.executeWithoutResult(status -> {
+            User owner = users.getByEppn("owner");
+            User outsider = users.getByEppn("external");
+            User participant = user("esupdem", UserType.shib);
+            participant.setFirstname("Démo");
+            participant.setName("Esup");
+            participant.setEmail("demo-signature@example.org");
+            SignBook signBook = participantBook(owner, participant, model);
+            signBook.setStatus(SignRequestStatus.deleted);
+            signBook.setDeleted(true);
+            em.flush();
+            SignBookRepository signBookRepository = repositories.getRepository(SignBookRepository.class);
+            PageRequest limit = PageRequest.of(0, 20);
+
+            assertThat(signBookRepository.searchParticipants(true, null, null, "%esupdem%", null, limit))
+                    .extracting(result -> result.getEppn()).containsExactly("esupdem");
+            assertThat(signBookRepository.searchParticipants(false, model.getId(), null, "%esupdem%", null, limit))
+                    .extracting(result -> result.getEppn()).containsExactly("esupdem");
+            assertThat(signBookRepository.searchParticipants(false, null, owner, "%esupdem%", null, limit)).isEmpty();
+
+            signBook.setStatus(SignRequestStatus.pending);
+            signBook.setDeleted(null);
+            em.flush();
+            assertThat(signBookRepository.searchParticipants(false, null, owner, "%esupdem%", null, limit))
+                    .extracting(result -> result.getEmail()).containsExactly("demo-signature@example.org");
+            assertThat(signBookRepository.searchParticipants(false, null, outsider, "%esupdem%", null, limit)).isEmpty();
+        });
+    }
+
+    private SignBook participantBook(User owner, User participant, Workflow workflow) {
+        SignBook signBook = book();
+        signBook.setCreateBy(owner);
+        signBook.getTeam().add(owner);
+        signBook.setStatus(SignRequestStatus.pending);
+        signBook.setCreateDate(new Date());
+        signBook.getLiveWorkflow().setWorkflow(workflow);
+        LiveWorkflowStep liveWorkflowStep = new LiveWorkflowStep();
+        liveWorkflowStep.setSignType(SignType.signature);
+        em.persist(liveWorkflowStep);
+        signBook.getLiveWorkflow().getLiveWorkflowSteps().add(liveWorkflowStep);
+        Recipient recipient = new Recipient();
+        recipient.setUser(participant);
+        em.persist(recipient);
+        liveWorkflowStep.getRecipients().add(recipient);
+        SignRequest signRequest = new SignRequest();
+        signRequest.setParentSignBook(signBook);
+        em.persist(signRequest);
+        signBook.getSignRequests().add(signRequest);
+        return signBook;
     }
 
     private void fixture() throws Exception {

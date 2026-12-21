@@ -178,14 +178,14 @@
                         </button></form>
                     </li>
                     <li th:if="${signBook.deleteableByCurrentUser}">
-                        <a th:if="${signBook.createByEppn == userEppn}" class="btn es-btn-transparent text-danger text-left col-12" th:href="'#modal-warning-' + ${signBook.id}" role="button" data-bs-toggle="modal" th:data-bs-target="'#modal-warning-' + ${signBook.id}">
+                        <a class="btn es-btn-transparent text-danger text-left col-12" th:href="'#modal-warning-' + ${signBook.id}" role="button" data-bs-toggle="modal" th:data-bs-target="'#modal-warning-' + ${signBook.id}">
                             <i class="fi fi-rr-trash pr-2"></i> <span th:text="${!signRequest.deleted ? 'Mettre à la corbeille' : 'Supprimer de la corbeille'}"></span>
                         </a>
                     </li>
                 </ul>
             </div>
             <th:block th:replace="~{user/signbooks/includes/replay-notif :: selector(${signBook})}"></th:block>
-            <th:block th:if="${signBook.createByEppn == userEppn}">
+            <th:block th:if="${signBook.deleteableByCurrentUser}">
                 <template th:replace="~{user/signbooks/includes/delete-modal :: deleteModal(action='/user/signbooks/' + ${signBook.id}, alertId='es-id-alert-user-delete-signbook-confirm-' + ${signBook.id})}"></template>
             </th:block>
         </td>
@@ -246,13 +246,13 @@
                 </button>
                 <ul class="dropdown-menu position-absolute ps-2 pe-2" th:id="'menu-' + ${signBook.id}">
                     <li>
-                        <a th:if="${signBook.createByEppn == userEppn}" class="btn es-btn-transparent text-dark text-left col-12" th:href="'#modal-warning-' + ${signBook.id}" role="button" th:title="#{common.action.delete}" data-bs-toggle="modal" th:data-bs-target="'#modal-warning-' + ${signBook.id}">
+                        <a th:if="${signBook.deleteableByCurrentUser}" class="btn es-btn-transparent text-dark text-left col-12" th:href="'#modal-warning-' + ${signBook.id}" role="button" th:title="#{common.action.delete}" data-bs-toggle="modal" th:data-bs-target="'#modal-warning-' + ${signBook.id}">
                             <i class="fi fi-rr-trash pr-2"></i> <span th:text="${!signBook.deleted ? 'Mettre à la corbeille' : 'Supprimer de la corbeille'}"></span>
                         </a>
                     </li>
                 </ul>
             </div>
-            <th:block th:if="${signBook.createByEppn == userEppn}">
+            <th:block th:if="${signBook.deleteableByCurrentUser}">
                 <template th:replace="~{user/signbooks/includes/delete-modal :: deleteModal(action='/user/signbooks/force-delete/' + ${signBook.id}, alertId='es-id-alert-user-force-delete-signbook-confirm-' + ${signBook.id})}"></template>
             </th:block>
         </td>

@@ -299,7 +299,7 @@ public class SignBookService {
         if (tagBranches.isEmpty()) {
             preloadWorkflowTags(signBooks.getContent());
         }
-        return toSignBookListItems(signBooks, userEppn, false, true);
+        return toSignBookListItems(signBooks, userEppn, userEppn, false, true);
     }
 
     private boolean matchesManagedWorkflowTags(Long workflowId, List<List<Long>> tagBranches) {
@@ -314,8 +314,8 @@ public class SignBookService {
         return tagBranches.stream().allMatch(branch -> branch.stream().anyMatch(tagIds::contains));
     }
 
-    private Page<SignBookFullDto> toSignBookListItems(Page<SignBook> signBooks, String userEppn, boolean includeDeleteable, boolean includeDisplayNotif) {
-        SignBookListItemContext listItemContext = buildSignBookListItemContext(signBooks.getContent(), userEppn, includeDeleteable);
+    private Page<SignBookFullDto> toSignBookListItems(Page<SignBook> signBooks, String userEppn, String authUserEppn, boolean includeDeleteable, boolean includeDisplayNotif) {
+        SignBookListItemContext listItemContext = buildSignBookListItemContext(signBooks.getContent(), userEppn, authUserEppn, includeDeleteable);
         List<Long> signBookIds = signBooks.getContent().stream().map(SignBook::getId).toList();
         preloadRequestTags(signBooks.getContent());
         Map<Long, List<HomeSignRequestItemProjection>> signRequestsBySignBookId = getHomeSignRequestItems(signBookIds, userEppn).stream()
@@ -360,20 +360,18 @@ public class SignBookService {
         }
     }
 
-    private SignBookListItemContext buildSignBookListItemContext(List<SignBook> signBooks, String userEppn, boolean includeDeleteable) {
+    private SignBookListItemContext buildSignBookListItemContext(List<SignBook> signBooks, String userEppn, String authUserEppn, boolean includeDeleteable) {
         List<Long> signBookIds = signBooks.stream().map(SignBook::getId).toList();
         Map<Long, SignBookListMetadataProjection> metadataBySignBookId = signBookIds.isEmpty()
                 ? Map.of()
                 : signBookRepository.findListMetadataBySignBookIds(signBookIds, userEppn).stream()
                 .collect(Collectors.toMap(SignBookListMetadataProjection::getSignBookId, metadata -> metadata));
-        User user = signBooks.isEmpty() || !includeDeleteable ? null : userService.getByEppn(userEppn);
+        User user = signBooks.isEmpty() || !includeDeleteable ? null : userService.getByEppn(authUserEppn);
         for (SignBook signBook : signBooks) {
-            SignBookListMetadataProjection metadata = metadataBySignBookId.get(signBook.getId());
-            if (metadata != null && metadata.getPrimarySignRequestId() != null) {
-                if (includeDeleteable) {
-                    boolean createdByCurrentUser = signBook.getCreateBy() != null && userEppn.equals(signBook.getCreateBy().getEppn());
-                    signBook.setDeleteableByCurrentUser(createdByCurrentUser && isDeleteableForList(signBook, user));
-                }
+            if (includeDeleteable) {
+                boolean createdByCurrentUser = signBook.getCreateBy() != null && authUserEppn.equals(signBook.getCreateBy().getEppn());
+                signBook.setDeleteableByCurrentUser((createdByCurrentUser && isDeleteableForList(signBook, user))
+                        || canInitiatorDelete(signBook, authUserEppn));
             }
         }
         return new SignBookListItemContext(metadataBySignBookId);
@@ -386,9 +384,19 @@ public class SignBookService {
         dto.setDisplayNotif(!dto.getReplayableSignRequests().isEmpty());
     }
 
+    public boolean canInitiatorDelete(SignBook signBook, String userEppn) {
+        return userEppn != null && signBook != null
+                && signBook.getLiveWorkflow() != null && signBook.getLiveWorkflow().getWorkflow() != null
+                && Boolean.TRUE.equals(signBook.getLiveWorkflow().getWorkflow().getAllowDeleteByInitiator())
+                && signBook.getInitiateBy() != null && userEppn.equals(signBook.getInitiateBy().getEppn());
+    }
+
     private boolean isDeleteableForList(SignBook signBook, User user) {
-        Workflow workflow = signBook.getLiveWorkflow() != null ? signBook.getLiveWorkflow().getWorkflow() : null;
-        return workflow == null
+        Workflow workflow = null;
+        if (signBook.getLiveWorkflow() != null) {
+            workflow = signBook.getLiveWorkflow().getWorkflow();
+        }
+        return (user != null && canInitiatorDelete(signBook, user.getEppn())) || workflow == null
                 || !BooleanUtils.isTrue(workflow.getDisableDeleteByCreator())
                 || user != null && (workflow.getManagers().contains(user.getEmail()) || user.getRoles().contains("ROLE_ADMIN"));
     }
@@ -538,7 +546,7 @@ public class SignBookService {
     @Transactional(readOnly = true)
     public Page<SignBookFullDto> getSignBookListItems(String userEppn, String authUserEppn, String statusFilter, String recipientsFilter, String workflowFilter, String docTitleFilter, String creatorFilter, String dateFilter, Pageable pageable) {
         Page<SignBook> signBooks = getSignBooks(userEppn, authUserEppn, statusFilter, recipientsFilter, workflowFilter, docTitleFilter, creatorFilter, dateFilter, pageable);
-        return toSignBookListItems(signBooks, userEppn, true, true);
+        return toSignBookListItems(signBooks, userEppn, authUserEppn, true, true);
     }
 
     @Transactional(readOnly = true)
@@ -548,7 +556,7 @@ public class SignBookService {
         }
         Page<SignBook> signBooks = getSignBooks(userEppn, authUserEppn, statusFilter, recipientsFilter, workflowFilter, docTitleFilter, creatorFilter, dateFilter, dateOperator, dateFilters, pageable,
                 !tagBranches.isEmpty(), findWorkflowIdsMatchingTagBranches(tagBranches), getRequestTagIds(tagBranches), tagBranches.size());
-        return toSignBookListItems(signBooks, userEppn, true, true);
+        return toSignBookListItems(signBooks, userEppn, authUserEppn, true, true);
     }
 
     private List<Long> findWorkflowIdsMatchingTagBranches(List<List<Long>> tagBranches) {
@@ -594,6 +602,7 @@ public class SignBookService {
     @Transactional(readOnly = true)
     public Page<SignBookFullDto> getAllSignBookListItems(String userEppn,
                                                          String statusFilter,
+                                                         String recipientsFilter,
                                                          String workflowFilter,
                                                          String docTitleFilter,
                                                          String creatorFilter,
@@ -602,9 +611,9 @@ public class SignBookService {
                                                          SignBookDateFilters dateFilters,
                                                          Pageable pageable,
                                                          List<List<Long>> tagBranches) {
-        Page<SignBook> signBooks = getAllSignBooks(statusFilter, workflowFilter, docTitleFilter, creatorFilter, dateFilter, dateOperator, dateFilters, pageable, tagBranches);
+        Page<SignBook> signBooks = getAllSignBooks(statusFilter, recipientsFilter, workflowFilter, docTitleFilter, creatorFilter, dateFilter, dateOperator, dateFilters, pageable, tagBranches);
         preloadWorkflowTags(signBooks.getContent());
-        return toSignBookListItems(signBooks, userEppn, false, false);
+        return toSignBookListItems(signBooks, userEppn, userEppn, false, false);
     }
 
     @Transactional(readOnly = true)
@@ -653,7 +662,7 @@ public class SignBookService {
      * @return                  Une page contenant les SignBooks répondant aux critères spécifiés.
      */
     @Transactional
-    public Page<SignBook> getAllSignBooks(String statusFilter, String workflowFilter, String docTitleFilter, String creatorFilter, String dateFilter, String dateOperator, SignBookDateFilters dateFilters, Pageable pageable, List<List<Long>> tagBranches) {
+    public Page<SignBook> getAllSignBooks(String statusFilter, String recipientsFilter, String workflowFilter, String docTitleFilter, String creatorFilter, String dateFilter, String dateOperator, SignBookDateFilters dateFilters, Pageable pageable, List<List<Long>> tagBranches) {
         if (tagBranches.stream().anyMatch(List::isEmpty)) {
             return Page.empty(pageable);
         }
@@ -669,7 +678,14 @@ public class SignBookService {
         if(statusFilter != null && !statusFilter.isEmpty()) {
             status = SignRequestStatus.valueOf(statusFilter);
         }
-        return signBookRepository.findSignBooksAllPaged(status, SignRequestStatus.deleted.equals(status), workflowFilter, docTitleLikeFilter, creatorFilterUser, startDateFilter, endDateFilter, dateFilters, pageable,
+        User recipientUser = null;
+        if (recipientsFilter != null && !recipientsFilter.isBlank() && !recipientsFilter.equals("all")) {
+            recipientUser = userService.isUserByEmailExist(recipientsFilter);
+            if (recipientUser == null) {
+                return Page.empty(pageable);
+            }
+        }
+        return signBookRepository.findSignBooksAllPaged(recipientUser, status, SignRequestStatus.deleted.equals(status), workflowFilter, docTitleLikeFilter, creatorFilterUser, startDateFilter, endDateFilter, dateFilters, pageable,
                 !tagBranches.isEmpty(), findWorkflowIdsMatchingTagBranches(tagBranches), getRequestTagIds(tagBranches), tagBranches.size());
     }
 
@@ -765,7 +781,12 @@ public class SignBookService {
 
     @Transactional
     public SignBook createSignBook(String subject, Workflow workflow, String workflowName, String userEppn, boolean generateName, String comment, List<Long> tagIds) {
-        SignBook signBook = createSignBook(subject, workflow, workflowName, userEppn, generateName, comment);
+        return createSignBook(subject, workflow, workflowName, userEppn, userEppn, generateName, comment, tagIds);
+    }
+
+    @Transactional
+    public SignBook createSignBook(String subject, Workflow workflow, String workflowName, String userEppn, String authUserEppn, boolean generateName, String comment, List<Long> tagIds) {
+        SignBook signBook = createSignBook(subject, workflow, workflowName, userEppn, authUserEppn, generateName, comment);
         if (tagIds != null && !tagIds.isEmpty()) {
             signBook.getTags().addAll(tagService.resolveRequestTags(signBook, tagIds));
         }
@@ -785,6 +806,11 @@ public class SignBookService {
      */
     @Transactional
     public SignBook createSignBook(String subject, Workflow workflow, String workflowName, String userEppn, boolean geneateName, String comment) {
+        return createSignBook(subject, workflow, workflowName, userEppn, userEppn, geneateName, comment);
+    }
+
+    @Transactional
+    public SignBook createSignBook(String subject, Workflow workflow, String workflowName, String userEppn, String authUserEppn, boolean geneateName, String comment) {
         User user = userService.getByEppn(userEppn);
         if(workflow != null && workflow.getFromCode()) {
             workflow = workflowService.getWorkflowByName(workflow.getName());
@@ -804,6 +830,7 @@ public class SignBookService {
         signBook.setStatus(SignRequestStatus.uploading);
         signBook.setWorkflowName(workflowName);
         signBook.setCreateBy(user);
+        signBook.setInitiateBy(userService.getByEppn(authUserEppn));
         addToTeam(signBook, user.getEppn());
         Date createdAt = new Date();
         signBook.setCreateDate(createdAt);
@@ -1343,7 +1370,7 @@ public class SignBookService {
     public boolean deleteDefinitive(Long signBookId, String userEppn) {
         User user = userService.getByEppn(userEppn);
         SignBook signBook = getById(signBookId);
-        if(signBook != null && (signBook.getCreateBy().equals(user) || userService.getSystemUser().equals(user) || userService.getSchedulerUser().equals(user) || user.getRoles().contains("ROLE_ADMIN"))) {
+        if(signBook != null && (signBook.getCreateBy().equals(user) || canInitiatorDelete(signBook, userEppn) || userService.getSystemUser().equals(user) || userService.getSchedulerUser().equals(user) || user.getRoles().contains("ROLE_ADMIN"))) {
             if (!userService.getSystemUser().equals(user) && !userService.getSchedulerUser().equals(user)
                     && !isDeleteableForList(signBook, user)) {
                 throw new AccessDeniedException(messageSource.getMessage("signbook.error.deleteForbidden", null, LocaleContextHolder.getLocale()));
@@ -2020,7 +2047,7 @@ public class SignBookService {
         if(title == null || title.isEmpty()) {
             title = form.getTitle();
         }
-        SignBook signBook = createSignBook(title, modelWorkflow, null, user.getEppn(), true, comment);
+        SignBook signBook = createSignBook(title, modelWorkflow, null, user.getEppn(), authUser.getEppn(), true, comment);
         SignRequest signRequest = signRequestService.createSignRequest(signBook.getSubject(), signBook, user.getEppn(), authUser.getEppn());
         signRequest.setData(data);
         if(form.getWorkflow().getOwnerSystem() != null && form.getWorkflow().getOwnerSystem()) {
@@ -3323,7 +3350,7 @@ public class SignBookService {
                         } else if (multipartFilesToImport.size() == 1) {
                             documentName = multipartFilesToImport.get(0).getOriginalFilename();
                         }
-                        SignBook signBook = createSignBook(fileService.getNameOnly(documentName), workflow, "", user.getEppn(), true, null);
+                        SignBook signBook = createSignBook(fileService.getNameOnly(documentName), workflow, "", user.getEppn(), authUser.getEppn(), true, null);
                         signBook.getLiveWorkflow().setWorkflow(workflow);
                         if (fsFile.getCreateBy() != null && userService.getByEppn(fsFile.getCreateBy()) != null) {
                             user = userService.getByEppn(fsFile.getCreateBy());
@@ -4073,6 +4100,27 @@ public class SignBookService {
             return template.substring(0, Math.min(template.length(), 256));
         }
         return template;
+    }
+
+    @Transactional(readOnly = true)
+    public List<UserProjectionDto> searchParticipants(String userEppn, boolean admin, Long workflowId,
+                                                       String searchString, String recipientsFilter) {
+        String search = null;
+        if (searchString != null && searchString.trim().length() >= 3) {
+            search = toContainsLikePattern(searchString.trim());
+        }
+        String selected = recipientsFilter;
+        if (selected == null || selected.isBlank() || selected.equals("all") || selected.equals("%")) {
+            selected = null;
+        }
+        if (search == null && selected == null) {
+            return List.of();
+        }
+        User user = null;
+        if (!admin && workflowId == null) {
+            user = userService.getByEppn(userEppn);
+        }
+        return signBookRepository.searchParticipants(admin, workflowId, user, search, selected, PageRequest.of(0, 20));
     }
 
     @Transactional(readOnly = true)

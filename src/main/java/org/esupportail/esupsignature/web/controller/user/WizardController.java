@@ -150,7 +150,7 @@ public class WizardController {
         if(type.equals("self")) {
             workflowName = "Auto signature";
         }
-        SignBook signBook = signBookService.createSignBook(null, null, workflowName, userEppn, false, null, tagIds);
+        SignBook signBook = signBookService.createSignBook(null, null, workflowName, userEppn, authUserEppn, false, null, tagIds);
         return ResponseEntity.ok().body(signBook.getId());
     }
 
@@ -221,7 +221,7 @@ public class WizardController {
             workflow = workflowService.getById(workflowId);
             name = workflow.getDescription();
         }
-        SignBook signBook = signBookService.createSignBook(title, workflow, name, userEppn, false, comment);
+        SignBook signBook = signBookService.createSignBook(title, workflow, name, userEppn, authUserEppn, false, comment);
         return ResponseEntity.ok().body(signBook.getId());
     }
 

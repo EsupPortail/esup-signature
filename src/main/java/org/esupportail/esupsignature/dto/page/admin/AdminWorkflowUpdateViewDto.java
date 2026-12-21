@@ -84,6 +84,7 @@ public class AdminWorkflowUpdateViewDto {
         private Boolean sendAlertToAllRecipients;
         private Boolean ownerSystem;
         private Boolean disableDeleteByCreator;
+        private Boolean allowDeleteByInitiator;
         private Boolean disableUpdateByCreator;
         private Boolean authorizeReplayByCreator;
         private Boolean disableEmailAlerts;
@@ -131,6 +132,7 @@ public class AdminWorkflowUpdateViewDto {
                            Boolean sendAlertToAllRecipients,
                            Boolean ownerSystem,
                            Boolean disableDeleteByCreator,
+                           Boolean allowDeleteByInitiator,
                            Boolean disableUpdateByCreator,
                            Boolean authorizeReplayByCreator,
                            Boolean disableEmailAlerts,
@@ -170,6 +172,7 @@ public class AdminWorkflowUpdateViewDto {
             this.sendAlertToAllRecipients = sendAlertToAllRecipients;
             this.ownerSystem = ownerSystem;
             this.disableDeleteByCreator = disableDeleteByCreator;
+            this.allowDeleteByInitiator = allowDeleteByInitiator;
             this.disableUpdateByCreator = disableUpdateByCreator;
             this.authorizeReplayByCreator = authorizeReplayByCreator;
             this.disableEmailAlerts = disableEmailAlerts;
@@ -226,6 +229,10 @@ public class AdminWorkflowUpdateViewDto {
         public void setSendAlertToAllRecipients(Boolean sendAlertToAllRecipients) { this.sendAlertToAllRecipients = sendAlertToAllRecipients; }
         public Boolean getOwnerSystem() { return ownerSystem; }
         public void setOwnerSystem(Boolean ownerSystem) { this.ownerSystem = ownerSystem; }
+        public Boolean getAllowDeleteByInitiator() { return allowDeleteByInitiator; }
+
+        public void setAllowDeleteByInitiator(Boolean allowDeleteByInitiator) { this.allowDeleteByInitiator = allowDeleteByInitiator; }
+
         public Boolean getDisableDeleteByCreator() { return disableDeleteByCreator; }
         public void setDisableDeleteByCreator(Boolean disableDeleteByCreator) { this.disableDeleteByCreator = disableDeleteByCreator; }
         public Boolean getDisableUpdateByCreator() { return disableUpdateByCreator; }

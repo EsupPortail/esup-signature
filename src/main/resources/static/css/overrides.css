@@ -594,10 +594,31 @@ body.signbooks-list-page .es-signbook-subject-label {
 }
 
 #es-id-list-sign-request-table thead .ss-main {
-    --ss-main-height: 31px;
+    --ss-main-height: calc(1.5em + .5rem + 2 * var(--bs-border-width));
     min-height: var(--ss-main-height);
     font-size: .875rem;
     border-radius: var(--bs-border-radius-sm);
+}
+
+[data-es-person-filter] > .ss-main {
+    font-weight: inherit;
+}
+
+[data-es-person-filter] > .dropdown-menu:not(.show) {
+    display: none;
+}
+
+[data-es-person-filter] > .dropdown-menu.show {
+    display: flex;
+}
+
+[data-es-person-filter] .ss-option:focus-visible {
+    color: var(--ss-bg-color);
+    background-color: var(--ss-primary-color);
+}
+
+[data-es-person-filter] > .ss-main[aria-expanded="true"] .ss-arrow {
+    transform: rotate(180deg);
 }
 
 body.signbooks-list-page.signbooks-list-loading .signbooks-table-loading-shell > table {

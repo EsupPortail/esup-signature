@@ -41,12 +41,12 @@ class WizardControllerTest {
         SignBookService service = mock(SignBookService.class);
         SignBook signBook = new SignBook();
         signBook.setId(42L);
-        when(service.createSignBook(null, null, "Auto signature", "owner", false, null, List.of(2L, 3L))).thenReturn(signBook);
+        when(service.createSignBook(null, null, "Auto signature", "owner", "owner", false, null, List.of(2L, 3L))).thenReturn(signBook);
         WizardController controller = new WizardController(null, null, null, service, null, null, null, new StaticMessageSource());
         MockMvcBuilders.standaloneSetup(controller).build().perform(post("/user/wizard/wiz-create-sign/self")
                         .flashAttr("userEppn", "owner").flashAttr("authUserEppn", "owner").param("tagIds", "2", "3"))
                 .andExpect(status().isOk());
-        verify(service).createSignBook(null, null, "Auto signature", "owner", false, null, List.of(2L, 3L));
+        verify(service).createSignBook(null, null, "Auto signature", "owner", "owner", false, null, List.of(2L, 3L));
         StaticMessageSource messages = new StaticMessageSource();
         messages.addMessage("wizard.request.creation.custom", Locale.FRENCH, "Création");
         controller = new WizardController(null, null, null, service, null, null, null, messages);

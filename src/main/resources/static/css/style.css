@@ -4014,7 +4014,6 @@ body.es-signrequest-page #es-id-nav-tools #es-id-sign-action-buttons > #es-id-si
 }
 
 .es-auth-card-header {
-    margin-bottom: 1.5rem;
     padding-bottom: 1.5rem;
     text-align: center;
 }
@@ -4029,8 +4028,8 @@ body.es-signrequest-page #es-id-nav-tools #es-id-sign-action-buttons > #es-id-si
 .es-auth-card-header h2 {
     margin-bottom: 0.35rem;
     color: var(--es-heading);
-    font-size: 1.4rem;
-    font-weight: 700;
+    font-size: 2.4rem;
+    font-weight: 500;
 }
 
 .es-auth-card-header p {

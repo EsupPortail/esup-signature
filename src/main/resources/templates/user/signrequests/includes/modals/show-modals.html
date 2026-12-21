@@ -253,7 +253,7 @@
         </div>
     </div>
 
-    <div th:if="${@preAuthorizeService.signRequestManager(signRequestLight.id, authUserEppn)}" class="modal modal-warning fade es-modal-confirmation" th:id="'modal-warning-' + ${signRequestLight.id}" tabindex="-1" aria-hidden="true"
+    <div th:if="${@preAuthorizeService.signRequestDelete(signRequestLight.id, authUserEppn)}" class="modal modal-warning fade es-modal-confirmation" th:id="'modal-warning-' + ${signRequestLight.id}" tabindex="-1" aria-hidden="true"
          aria-labelledby="es-id-signrequest-delete-title" aria-describedby="es-id-signrequest-delete-description">
         <div class="modal-dialog modal-lg">
             <div class="modal-content">
@@ -272,7 +272,7 @@
                 </div>
                 <div class="modal-footer flex-nowrap align-items-stretch gap-2 border-0">
                     <button type="button" class="btn btn-outline-secondary text-break px-2 m-0" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
-                    <form th:if="${@preAuthorizeService.signBookManage(showSignRequest.signBookLight.id, authUserEppn)}" th:action="'/user/signbooks/'+ ${showSignRequest.signBookLight.id}" th:method="delete" class="d-flex m-0">
+                    <form th:if="${@preAuthorizeService.signBookDelete(showSignRequest.signBookLight.id, authUserEppn)}" th:action="'/user/signbooks/'+ ${showSignRequest.signBookLight.id}" th:method="delete" class="d-flex m-0">
                         <button type="submit" class="btn btn-outline-danger text-break px-2">
                             <th:block th:if="${signRequestFull.nbSignRequests > 1}">
                                 <span th:if="${signRequestLight.deleted}" th:text="#{requestModal.delete.requestPermanent}"></span>

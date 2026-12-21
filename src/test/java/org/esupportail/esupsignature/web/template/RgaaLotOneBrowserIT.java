@@ -269,8 +269,9 @@ class RgaaLotOneBrowserIT {
     }
 
     @ParameterizedTest
-    @CsvSource({"false, 2", "true, 2", "false, 1", "true, 1"})
-    void documentAndRequestDeleteActionsFitMobile(boolean deleted, int documentCount) throws Exception {
+    @CsvSource({"false, 2, true", "true, 2, true", "false, 1, true", "true, 1, true",
+            "false, 2, false", "true, 2, false", "false, 1, false", "true, 1, false"})
+    void documentAndRequestDeleteActionsFitMobile(boolean deleted, int documentCount, boolean manager) throws Exception {
         String bootstrapJs = resource("static/vendor/bootstrap/dist/js/bootstrap.bundle.min.js");
         String bootstrapCss = resource("static/vendor/bootstrap/dist/css/bootstrap.min.css");
         String overrides = resource("static/css/overrides.css");
@@ -284,8 +285,8 @@ class RgaaLotOneBrowserIT {
              Playwright playwright = Playwright.create(); Browser browser = playwright.chromium().launch()) {
             PreAuthorizeService authorization = org.mockito.Mockito.mock(PreAuthorizeService.class);
             org.mockito.Mockito.when(authorization.signRequestDelete(42L, "fixture")).thenReturn(true);
-            org.mockito.Mockito.when(authorization.signRequestManager(42L, "fixture")).thenReturn(true);
-            org.mockito.Mockito.when(authorization.signBookManage(21L, "fixture")).thenReturn(true);
+            org.mockito.Mockito.when(authorization.signRequestManager(42L, "fixture")).thenReturn(manager);
+            org.mockito.Mockito.when(authorization.signBookDelete(21L, "fixture")).thenReturn(true);
             applicationContext.getBeanFactory().registerSingleton("preAuthorizeService", authorization);
             applicationContext.refresh();
             context.setVariable(ThymeleafEvaluationContext.THYMELEAF_EVALUATION_CONTEXT_CONTEXT_VARIABLE_NAME,
@@ -382,6 +383,11 @@ class RgaaLotOneBrowserIT {
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(toggle).isHidden();
             com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(trigger).isVisible();
             assertThat(page.evaluate("window.cspViolations")).isEqualTo(List.of());
+            org.mockito.Mockito.when(authorization.signRequestDelete(42L, "fixture")).thenReturn(false);
+            assertThat(render("user/signrequests/includes/modals/show-modals", context, ".modal-warning")
+                    .select("#modal-warning-42")).isEmpty();
+            assertThat(render(sections, context, "#es-id-signrequest-delete-action")
+                    .select("#es-id-trash-launch-button")).isEmpty();
         }
     }
 
@@ -419,6 +425,7 @@ class RgaaLotOneBrowserIT {
              Playwright playwright = Playwright.create(); Browser browser = playwright.chromium().launch()) {
             PreAuthorizeService authorization = org.mockito.Mockito.mock(PreAuthorizeService.class);
             org.mockito.Mockito.when(authorization.signRequestManager(42L, "fixture")).thenReturn(true);
+            org.mockito.Mockito.when(authorization.signRequestDelete(42L, "fixture")).thenReturn(true);
             applicationContext.getBeanFactory().registerSingleton("preAuthorizeService", authorization);
             applicationContext.refresh();
             context.setVariable(ThymeleafEvaluationContext.THYMELEAF_EVALUATION_CONTEXT_CONTEXT_VARIABLE_NAME,

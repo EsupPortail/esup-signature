@@ -380,7 +380,7 @@ class SignBookTagColumnsBrowserIT {
                     () => {
                         const ui = window.esTagColumnsUi;
                         ui.certTypeInputs = [];
-                        ui.initDisplayModeToggle = ui.initTagColumns = ui.initFilterSelect =
+                        ui.initDisplayModeToggle = ui.initTagColumns = ui.initPersonFilters =
                             ui.bindInfiniteScrollListener = ui.refreshListeners = () => {};
                         ui.initListeners();
                     }
@@ -794,15 +794,15 @@ class SignBookTagColumnsBrowserIT {
         ExtendedModelMap rowsModel = new ExtendedModelMap();
         String fragment = "user/signbooks/includes/list-elem";
         if (admin) {
-            when(signBookService.getAllSignBookListItems("admin", null, null, "", null, "2026-11-02", "after",
+            when(signBookService.getAllSignBookListItems("admin", null, null, null, "", null, "2026-11-02", "after",
                     SignBookDateFilters.NONE, pageable, tagBranches)).thenReturn(signBooks);
             SignBookAdminController adminController = new SignBookAdminController(mock(FormService.class),
                     mock(UserService.class), mock(WorkflowService.class), signBookService, mock(SignBookRepository.class),
                     mock(GlobalProperties.class), tagService);
-            assertEquals("user/signbooks/list", adminController.list("admin", "admin", "all", "", "all", "", "2026-11-02", "after", false,
+            assertEquals("user/signbooks/list", adminController.list("admin", "admin", "all", "", "all", "", null, "2026-11-02", "after", false,
                     pageable, requestParams, request, pageModel));
             request.setServletPath("/admin/signbooks/list-ws");
-            assertEquals(fragment, adminController.list("admin", "admin", "all", "", "all", "", "2026-11-02", "after", true,
+            assertEquals(fragment, adminController.list("admin", "admin", "all", "", "all", "", null, "2026-11-02", "after", true,
                     pageable, requestParams, request, rowsModel));
         } else if (manage) {
             workflow.setId(42L);

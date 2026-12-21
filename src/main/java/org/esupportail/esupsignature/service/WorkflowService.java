@@ -696,6 +696,7 @@ public class WorkflowService {
         workflowToUpdate.setSealAtEnd(workflow.getSealAtEnd());
         workflowToUpdate.setOwnerSystem(workflow.getOwnerSystem());
         workflowToUpdate.setDisableDeleteByCreator(workflow.getDisableDeleteByCreator());
+        workflowToUpdate.setAllowDeleteByInitiator(workflow.getAllowDeleteByInitiator());
         workflowToUpdate.setDisableUpdateByCreator(workflow.getDisableUpdateByCreator());
         workflowToUpdate.setAuthorizeReplayByCreator(workflow.getAuthorizeReplayByCreator());
         workflowToUpdate.setForbidDownloadsBeforeEnd(workflow.getForbidDownloadsBeforeEnd());

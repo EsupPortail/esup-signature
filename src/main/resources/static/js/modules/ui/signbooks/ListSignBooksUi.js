@@ -181,8 +181,7 @@ export class ListSignBooksUi {
         document.getElementById('es-id-mass-sign-modal-button')?.addEventListener('click', () => this.beginMassSign(), options);
         document.querySelector('#es-id-check-validate-sign-button-end')?.addEventListener('click', e => this.launchMassSign(), options);
         document.querySelector('#workflowFilter')?.addEventListener('change', e => this.buildUrlFilter(), options);
-        this.initFilterSelect('#es-id-creator-filter');
-        this.initFilterSelect('#es-id-recipients-filter', true);
+        this.initPersonFilters();
         document.querySelector('#docTitleFilter')?.addEventListener('change', e => this.buildUrlFilter(), options);
         document.querySelector('#es-signbooks-status-filter')?.addEventListener('change', e => this.buildUrlFilter(), options);
         document.querySelector('#es-id-list-sign-request-table')?.addEventListener('change', event => {
@@ -433,85 +432,69 @@ export class ListSignBooksUi {
         select.addEventListener('change', () => this.buildUrlFilter(), {signal: controller.signal});
     }
 
-    initFilterSelect(selector, updatePlaceholder = false, remainingAttempts = 20) {
-        let select = document.querySelector(selector);
-        if (select == null) {
-            return;
-        }
-
-        if (select.id === 'es-id-creator-filter' && select.dataset.esSearchUrl) {
-            if (select.slim != null) return;
-            let generation = 0;
-            let creatorValue = select.value;
-            const results = document.getElementById('es-creator-results');
-            select.slim = createSlimSelect({
-                select,
-                settings: {
-                    placeholderText: select.dataset.placeholder,
-                    searchPlaceholder: select.dataset.esSearchPlaceholder,
-                    closeOnSelect: true
-                },
-                events: {
-                    afterChange: () => {
-                        if (select.value !== creatorValue) {
-                            creatorValue = select.value;
-                            this.buildUrlFilter();
-                        }
-                    },
-                    searchFilter: () => true,
-                    search: async (search, selected, catalog) => {
-                        const currentGeneration = ++generation;
-                        if (search === '') return catalog;
-                        if (search.trim().length < 3) throw globalThis.esupMessage('selectUser.minimumSearch');
-                        await new Promise(resolve => window.setTimeout(resolve, 300));
-                        if (generation !== currentGeneration) return [];
-                        try {
-                            await htmx.ajax('GET', select.dataset.esSearchUrl, {
-                                source: results, target: results, swap: 'innerHTML',
-                                values: {searchString: search, creatorFilter: select.value}
-                            });
-                        } catch (error) {
-                            throw globalThis.esupMessage('selectUser.searching');
-                        }
-                        return Array.from(results.options, option => ({text: option.text, value: option.value, html: option.dataset.html}));
+    initPersonFilters() {
+        document.querySelectorAll('[data-es-person-filter]').forEach(control => {
+            const select = control.querySelector('select');
+            this.bindFilterChange(select);
+            const options = {signal: this.filterControllers.get(select).signal};
+            const toggle = document.getElementById(select.id + '-toggle');
+            const label = document.getElementById(select.id + '-label');
+            const search = document.getElementById(select.id + '-search');
+            const results = document.getElementById(select.id + '-options');
+            const render = () => {
+                label.textContent = select.selectedOptions[0]?.textContent ?? '';
+                label.classList.toggle('ss-placeholder', select.value === 'all');
+                label.classList.toggle('ss-single', select.value !== 'all');
+                results.replaceChildren();
+                Array.from(select.options).forEach(option => {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'dropdown-item ss-option';
+                    button.textContent = option.textContent;
+                    button.dataset.value = option.value;
+                    button.classList.toggle('ss-selected', option.selected && option.value !== 'all');
+                    button.setAttribute('aria-pressed', String(option.selected));
+                    results.append(button);
+                });
+            };
+            render();
+            let searchTimeout;
+            search.addEventListener('input', () => {
+                window.clearTimeout(searchTimeout);
+                const searchLength = search.value.trim().length;
+                if (searchLength > 0 && searchLength < 3) return;
+                searchTimeout = window.setTimeout(() => htmx.trigger(search, 'es-person-search'), 300);
+            }, options);
+            options.signal.addEventListener('abort', () => window.clearTimeout(searchTimeout), {once: true});
+            control.addEventListener('htmx:after:swap', render, options);
+            control.addEventListener('shown.bs.dropdown', () => {
+                search.focus();
+            }, options);
+            results.addEventListener('click', event => {
+                const button = event.target.closest('button[data-value]');
+                if (button == null) return;
+                const previousValue = select.value;
+                select.value = button.dataset.value;
+                render();
+                bootstrap.Dropdown.getOrCreateInstance(toggle).hide();
+                toggle.focus();
+                if (select.value !== previousValue) {
+                    select.dispatchEvent(new Event('change', {bubbles: true}));
+                }
+            }, options);
+            search.addEventListener('keydown', event => {
+                if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    const buttons = results.querySelectorAll('button');
+                    if (event.key === 'ArrowDown') {
+                        buttons[0]?.focus();
+                    } else {
+                        buttons[buttons.length - 1]?.focus();
                     }
                 }
-            });
-            return;
-        }
-
-        if (select.slim == null) {
-            if (remainingAttempts > 0) {
-                window.setTimeout(() => this.initFilterSelect(selector, updatePlaceholder, remainingAttempts - 1), 100);
-            } else {
-                this.bindFilterChange(select);
-            }
-            return;
-        }
-
-        this.bindFilterChange(select);
-
-        const placeholder = select.getAttribute("data-placeholder");
-        if (placeholder != null && select.slim.settings != null) {
-            select.slim.settings.placeholderText = placeholder;
-        }
-        if (updatePlaceholder) {
-            let placeholderElement = document.querySelector(selector + ' + div .ss-placeholder');
-            if (placeholderElement != null && placeholder != null) {
-                placeholderElement.textContent = placeholder;
-            }
-        }
-
-        const previousAfterChange = select.slim.events?.afterChange;
-        if (select.slim.events == null) {
-            select.slim.events = {};
-        }
-        select.slim.events.afterChange = (...args) => {
-            if (typeof previousAfterChange === 'function') {
-                previousAfterChange(...args);
-            }
-            this.buildUrlFilter();
-        };
+            }, options);
+        });
     }
 
     checkSignOptions() {
