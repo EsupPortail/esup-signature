@@ -49,6 +49,124 @@ import static org.mockito.Mockito.when;
 
 class OtpServiceTest {
 
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void observerInvitationsOnlyRevokePreviousLinksForTheSameUsage(boolean signature) {
+        PinFixture fixture = new PinFixture(false);
+        SignBook book = new SignBook();
+        book.setId(42L);
+        book.setStatus(SignRequestStatus.pending);
+        book.getViewers().add(fixture.otp.getUser());
+        Otp consultation = new Otp();
+        consultation.setSignature(false);
+        consultation.setPassword("consultation-code");
+        consultation.setSmsSended(true);
+        fixture.otp.setPassword("signature-code");
+        fixture.otp.setSmsSended(true);
+        when(fixture.signBookRepository.findByIdForUpdate(42L)).thenReturn(Optional.of(book));
+        when(fixture.userService.getById(10L)).thenReturn(fixture.otp.getUser());
+        when(fixture.repository.findByUserAndSignBook(fixture.otp.getUser(), book))
+                .thenReturn(List.of(fixture.otp, consultation));
+
+        Otp generated = fixture.service.generateOtpForSignRequest(42L, 10L, null, signature);
+
+        assertThat(generated.isSignature()).isEqualTo(signature);
+        assertThat(fixture.otp.isRevoked()).isEqualTo(signature);
+        assertThat(consultation.isRevoked()).isEqualTo(!signature);
+        Otp preserved = fixture.otp;
+        String password = "signature-code";
+        if (signature) {
+            preserved = consultation;
+            password = "consultation-code";
+        }
+        assertThat(preserved.getPassword()).isEqualTo(password);
+        assertThat(preserved.getSmsSended()).isTrue();
+        verify(fixture.mailService).sendOtp(generated, book, signature);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void observerRenewalOnlyChecksNewerLinksForTheSameUsage(boolean newerSignature) {
+        PinFixture fixture = new PinFixture(false);
+        fixture.otp.setId(1L);
+        fixture.otp.setUrlId("pin-link");
+        SignBook book = new SignBook();
+        book.setId(42L);
+        book.setStatus(SignRequestStatus.pending);
+        book.getViewers().add(fixture.otp.getUser());
+        fixture.otp.setSignBook(book);
+        Otp newer = new Otp();
+        newer.setId(2L);
+        newer.setSignature(newerSignature);
+        when(fixture.signBookRepository.findByIdForUpdate(42L)).thenReturn(Optional.of(book));
+        when(fixture.userService.getById(10L)).thenReturn(fixture.otp.getUser());
+        when(fixture.repository.findByUserAndSignBook(fixture.otp.getUser(), book)).thenReturn(List.of(fixture.otp, newer));
+
+        Otp renewed = fixture.service.renewOtp(fixture.otp);
+
+        if (newerSignature) {
+            assertThat(renewed).isNull();
+            verify(fixture.repository, never()).save(any());
+        } else {
+            assertThat(renewed).isNotNull();
+            assertThat(renewed.isSignature()).isTrue();
+        }
+        assertThat(newer.isRevoked()).isFalse();
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"pending, discussion, true, false", "pending, discussion, false, false",
+            "refused, refused, true, false", "refused, refused, false, false", "expired, expired, true, false", "expired, expired, false, false",
+            "pending, discussion, false, true", "archived, discussion, true, false", "cleaned, discussion, true, false"})
+    void actionNotificationOnlyReplacesConsultationAfterDelivery(SignRequestStatus status, String event, boolean sent, boolean failure) {
+        PinFixture fixture = new PinFixture(false);
+        SignBook book = new SignBook();
+        book.setId(42L);
+        book.setStatus(status);
+        book.setLastOtp("previous-consultation");
+        book.getViewers().add(fixture.otp.getUser());
+        Otp previous = new Otp();
+        previous.setSignature(false);
+        previous.setPassword("previous-code");
+        when(fixture.signBookRepository.findByIdForUpdate(42L)).thenReturn(Optional.of(book));
+        when(fixture.userService.getById(10L)).thenReturn(fixture.otp.getUser());
+        when(fixture.repository.findByUserAndSignBook(fixture.otp.getUser(), book)).thenReturn(List.of(fixture.otp, previous));
+        if (failure) {
+            when(fixture.mailService.sendOtp(any(Otp.class), same(book), eq(false), eq(event)))
+                    .thenThrow(new org.esupportail.esupsignature.exception.EsupSignatureMailException("SMTP unavailable"));
+            assertThatThrownBy(() -> fixture.service.sendViewerNotification(book, fixture.otp.getUser(), event))
+                    .isInstanceOf(org.esupportail.esupsignature.exception.EsupSignatureMailException.class);
+        } else {
+            when(fixture.mailService.sendOtp(any(Otp.class), same(book), eq(false), eq(event))).thenReturn(sent);
+            assertThat(fixture.service.sendViewerNotification(book, fixture.otp.getUser(), event)).isEqualTo(sent);
+        }
+
+        assertThat(fixture.otp.isRevoked()).isFalse();
+        assertThat(previous.isRevoked()).isEqualTo(sent);
+        if (sent) {
+            ArgumentCaptor<Otp> generated = ArgumentCaptor.forClass(Otp.class);
+            verify(fixture.repository).save(generated.capture());
+            assertThat(generated.getValue().isSignature()).isFalse();
+            assertThat(book.getLastOtp()).isEqualTo(generated.getValue().getUrlId());
+        } else {
+            verify(fixture.repository, never()).save(any());
+            assertThat(book.getLastOtp()).isEqualTo("previous-consultation");
+            assertThat(previous.getPassword()).isEqualTo("previous-code");
+        }
+    }
+
+    @Test
+    void refusalDoesNotInviteObserversWhenTheClassicalMailWasNotSent() {
+        PinFixture fixture = new PinFixture(false);
+        SignBook book = new SignBook();
+        book.getViewers().add(fixture.otp.getUser());
+
+        fixture.service.sendRefusedNotifications(book, "reason", "creator");
+
+        verify(fixture.mailService).sendRefusedMail(book, "reason", "creator");
+        verifyNoInteractions(fixture.repository, fixture.signBookRepository);
+    }
+
     @Test
     void generatesAndSendsOtpForTheRequestedExternalUser() {
         User firstExternalUser = externalUser(10L, "first@example.org");
@@ -506,6 +624,7 @@ class OtpServiceTest {
         private final EmailSmsService emailService = mock(EmailSmsService.class);
         private final SmsService smsService = mock(SmsService.class);
         private final Otp otp = new Otp();
+        private final MailService mailService = mock(MailService.class);
         private final OtpService service;
 
         private PinFixture(boolean smsRequired) {
@@ -529,7 +648,7 @@ class OtpServiceTest {
             when(repository.findByUrlIdForUpdate("pin-link")).thenReturn(otp);
             when(repository.findByUrlId("pin-link")).thenReturn(otp);
             when(smsService.getName()).thenReturn("SMSU");
-            service = new OtpService(signBookRepository, repository, mock(MailService.class), userService,
+            service = new OtpService(signBookRepository, repository, mailService, userService,
                     properties, smsService, emailService, messages, List.of(), mock(org.springframework.beans.factory.ObjectProvider.class), null);
         }
     }

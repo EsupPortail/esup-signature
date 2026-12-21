@@ -14,6 +14,7 @@ import org.esupportail.esupsignature.config.GlobalProperties;
 import org.esupportail.esupsignature.config.mail.MailConfig;
 import org.esupportail.esupsignature.entity.*;
 import org.esupportail.esupsignature.entity.enums.EmailAlertFrequency;
+import org.esupportail.esupsignature.entity.enums.SignRequestStatus;
 import org.esupportail.esupsignature.entity.enums.ShareType;
 import org.esupportail.esupsignature.entity.enums.UserType;
 import org.esupportail.esupsignature.exception.EsupSignatureMailException;
@@ -240,7 +241,7 @@ public class MailService {
         if (BooleanUtils.isTrue(sendToAll)) {
             String systemAddress = "system@" + globalProperties.getDomain();
             toEmails.addAll(signBook.getTeam().stream()
-                    .filter(teamUser -> !UserType.external.equals(teamUser.getUserType()))
+                    .filter(teamUser -> !UserType.external.equals(teamUser.getUserType()) || signBook.getViewers().contains(teamUser))
                     .map(User::getEmail)
                     .filter(email -> !email.equals(systemAddress) && !email.equals("system"))
                     .toList());
@@ -276,9 +277,10 @@ public class MailService {
         }
     }
 
-    public void sendRefusedMail(SignBook signBook, String comment, String userEppn) throws EsupSignatureMailException {
-        if (!checkMailSender()) {
-            return;
+    public boolean sendRefusedMail(SignBook signBook, String comment, String userEppn) throws EsupSignatureMailException {
+        if (!checkMailSender() || (signBook.getLiveWorkflow().getWorkflow() != null
+                && Boolean.TRUE.equals(signBook.getLiveWorkflow().getWorkflow().getDisableEmailAlerts()))) {
+            return false;
         }
         final Context ctx = new Context(globalProperties.getDefaultLanguage());
         ctx.setVariable("comment", comment);
@@ -295,20 +297,34 @@ public class MailService {
             }
             if(liveWorkflowStep.equals(signBook.getLiveWorkflow().getCurrentStep())) break;
         }
-        if(toEmails.isEmpty()) return;
+        if(toEmails.isEmpty()) return false;
+        Set<String> internalViewers = new LinkedHashSet<>();
+        Set<String> externalViewers = new LinkedHashSet<>();
+        for (User viewer : signBook.getViewers()) {
+            if (UserType.external.equals(viewer.getUserType())) {
+                externalViewers.add(viewer.getEmail());
+            } else {
+                internalViewers.add(viewer.getEmail());
+            }
+        }
+        toEmails.removeIf(email -> externalViewers.stream().anyMatch(email::equalsIgnoreCase));
+        if (toEmails.isEmpty()) {
+            toEmails.addAll(internalViewers);
+            internalViewers.clear();
+        }
+        if (toEmails.isEmpty()) {
+            // External observers receive individual OTP messages from OtpService.
+            return !externalViewers.isEmpty();
+        }
         try {
             MimeMessageHelper mimeMessage = new MimeMessageHelper(getMailSender().createMimeMessage(), true, "UTF-8");
             String htmlContent = templateEngine.process("mail/email-refused.html", ctx);
             mimeMessage.setText(htmlContent, true);
             mimeMessage.setSubject(mailMessages(ctx).subject("email.request." + signBook.getStatus() + ".subject"));
             mimeMessage.setTo(toEmails.toArray(String[]::new));
-            String[] viewersArray = new String[signBook.getViewers().size()];
-            for (int i = 0 ;  i < signBook.getViewers().size() ; i++) {
-                viewersArray[i] = new ArrayList<>(signBook.getViewers()).get(i).getEmail();
-            }
-            mimeMessage.setCc(viewersArray);
+            mimeMessage.setCc(internalViewers.toArray(String[]::new));
             logger.info("send email refused to : " + StringUtils.join(toEmails.toArray(String[]::new), ";"));
-            sendMail(mimeMessage, signBook.getLiveWorkflow().getWorkflow());
+            return sendMail(mimeMessage, signBook.getLiveWorkflow().getWorkflow());
         } catch (MessagingException e) {
             logger.error("unable to send REFUSE email", e);
             throw new EsupSignatureMailException("Problème lors de l'envoi du mail", e);
@@ -414,10 +430,12 @@ public class MailService {
     }
 
     public void sendCCAlert(SignBook signBook, List<String> recipientsCCEmails) throws EsupSignatureMailException {
-        if(recipientsCCEmails == null) {
-            recipientsCCEmails = signBook.getViewers().stream().map(User::getEmail).toList();
-        }
-        if (!checkMailSender() || recipientsCCEmails.isEmpty()) {
+        List<String> internalEmails = signBook.getViewers().stream()
+                .filter(user -> !UserType.external.equals(user.getUserType()))
+                .map(User::getEmail)
+                .filter(email -> recipientsCCEmails == null || recipientsCCEmails.stream().anyMatch(email::equalsIgnoreCase))
+                .toList();
+        if (!checkMailSender() || internalEmails.isEmpty()) {
             return;
         }
         final Context ctx = new Context(globalProperties.getDefaultLanguage());
@@ -428,8 +446,8 @@ public class MailService {
             mimeMessage.setText(htmlContent, true);
             User creator = signBook.getCreateBy();
             mimeMessage.setSubject(mailMessages(ctx).subject("email.cc.subject", creator.getFirstname(), creator.getName()));
-            mimeMessage.setTo(recipientsCCEmails.toArray(String[]::new));
-            logger.info("send email cc for " + String.join(";", recipientsCCEmails));
+            mimeMessage.setTo(internalEmails.toArray(String[]::new));
+            logger.info("send email cc for " + String.join(";", internalEmails));
             sendMail(mimeMessage, signBook.getLiveWorkflow().getWorkflow());
         } catch (MessagingException e) {
             logger.error("unable to send CC ALERT email", e);
@@ -478,12 +496,30 @@ public class MailService {
     }
 
     public void sendOtp(Otp otp, SignBook signBook, boolean signature) throws EsupSignatureMailException {
+        sendOtp(otp, signBook, signature, null);
+    }
+
+    public boolean sendOtp(Otp otp, SignBook signBook, boolean signature, String notification) throws EsupSignatureMailException {
+        if (!checkMailSender()) {
+            return false;
+        }
         final Context ctx = new Context(globalProperties.getDefaultLanguage());
         setTemplate(ctx, signBook);
         ctx.setVariable("url", globalProperties.getRootUrl() + "/otp-access/first/" + otp.getUrlId());
         ctx.setVariable("urlControl", globalProperties.getRootUrl() + "/public/control/" + signBook.getSignRequests().get(0).getToken());
         ctx.setVariable("otpValidity", otp.expirationDate(globalProperties.getOtpValidity()));
         ctx.setVariable("otp", otp);
+        String viewerKey = "email.otpViewer";
+        String viewerMessageKey = "email.otpViewer.invitation";
+        if (notification != null) {
+            viewerKey += "." + notification;
+            viewerMessageKey = viewerKey + ".body";
+        } else if (signBook.getStatus() == SignRequestStatus.completed
+                || signBook.getStatus() == SignRequestStatus.exported) {
+            viewerKey += ".completed";
+            viewerMessageKey = viewerKey + ".body";
+        }
+        ctx.setVariable("viewerMessageKey", viewerMessageKey);
         try {
             MimeMessageHelper mimeMessage = new MimeMessageHelper(getMailSender().createMimeMessage(), true, "UTF-8");
             String htmlContent;
@@ -491,6 +527,10 @@ public class MailService {
                 htmlContent = templateEngine.process("mail/email-otp.html", ctx);
                 mimeMessage.setSubject(mailMessages(ctx).subject("email.otp.subject", mailMessages(ctx).get("application.footer")));
                 logger.info("send signature email otp for " + otp.getUser().getEmail());
+            } else if (UserType.external.equals(otp.getUser().getUserType()) && signBook.getViewers().contains(otp.getUser())) {
+                htmlContent = templateEngine.process("mail/email-otp-viewer.html", ctx);
+                mimeMessage.setSubject(mailMessages(ctx).subject(viewerKey + ".subject", mailMessages(ctx).get("application.footer")));
+                logger.info("send observer email otp for " + otp.getUser().getEmail());
             } else {
                 htmlContent = templateEngine.process("mail/email-otp-download.html", ctx);
                 mimeMessage.setSubject(mailMessages(ctx).subject("email.otpDownload.subject", mailMessages(ctx).get("application.footer")));
@@ -498,8 +538,8 @@ public class MailService {
             }
             mimeMessage.setText(htmlContent, true);
             mimeMessage.setTo(otp.getUser().getEmail());
-            sendMail(mimeMessage, signBook.getLiveWorkflow().getWorkflow());
-        } catch (MessagingException | IOException e) {
+            return sendMail(mimeMessage, signBook.getLiveWorkflow().getWorkflow());
+        } catch (MailSendException | MessagingException | IOException e) {
             logger.error("unable to send OTP email", e);
             throw new EsupSignatureMailException("Problème lors de l'envoi du mail", e);
         }

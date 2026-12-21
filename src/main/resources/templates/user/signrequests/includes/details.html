@@ -89,7 +89,8 @@
         </th:block>
         <div id="es-id-details-signatures-actions" class="d-flex flex-wrap gap-2 mt-3" th:if="${!showSignRequest.signedDocuments.isEmpty() || !showSignRequest.originalDocuments.isEmpty()}">
             <a id="es-id-details-validation-link" class="btn btn-sm btn-light border-secondary-subtle"
-               th:href="@{/user/validation/document/{id}(id=${signRequestLight.id})}" th:text="#{signButtons.validate}"></a>
+               th:with="validationUrls=${ {true: '/public/control/' + signRequestLight.token, false: '/user/validation/document/' + signRequestLight.id} }"
+               th:href="${validationUrls[#authorization.expression('hasAnyRole(''ROLE_OTP'', ''ROLE_OTP_VIEWER'')')]}" th:text="#{signButtons.validate}"></a>
         </div>
     </section>
     <section id="es-id-details-history" class="bg-white rounded-3 shadow-1 es-validation-surface es-status-card--neutral p-3 p-xl-4" th:if="${showSignRequest.viewRight && !showSignRequest.logs.isEmpty()}">

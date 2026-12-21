@@ -533,6 +533,30 @@ public class WebSecurityConfig {
 				.requestMatchers("/nexu-sign/**").hasAnyRole("USER", "OTP")
 				.requestMatchers("/dss-client/api/**").permitAll()
 				.requestMatchers("/dss-client/ws").permitAll()
+                .requestMatchers(HttpMethod.GET, "/otp/signrequests/**").hasAnyRole("OTP", "OTP_VIEWER")
+                .requestMatchers(HttpMethod.GET,
+                        "/ws-secure/global/get-last-file/**", "/ws-secure/global/get-file/**",
+                        "/ws-secure/global/get-file-inline/**", "/ws-secure/global/get-last-file-inline/**",
+                        "/ws-secure/global/get-last-file-pdf/**", "/ws-secure/global/get-last-file-report/**",
+                        "/ws-secure/global/get-last-files/**", "/ws-secure/global/get-documents-history/**",
+                        "/ws-secure/global/get-layered-file/**", "/ws-secure/global/get-seda/**",
+                        "/ws-secure/global/print-with-code/**",
+                        "/ws-secure/validation/**", "/ws-secure/ui/ui-data", "/ws-secure/ui/ui-data-fragments")
+                .hasAnyRole("USER", "OTP", "OTP_VIEWER")
+                .requestMatchers(HttpMethod.POST, "/otp/signrequests/{id}/messages",
+                        "/otp/signrequests/{id}/messages/{commentId}/update",
+                        "/otp/signrequests/{id}/messages/{commentId}/delete",
+                        "/otp/signrequests/{id}/messages/acknowledge",
+                        "/otp/signrequests/postit/{id}", "/otp/signrequests/comment/{id}",
+                        "/otp/signrequests/comment-ajax/{id}/update/{commentId}",
+                        "/otp/signrequests/comment-ajax/{id}/delete/{commentId}")
+                .hasAnyRole("OTP", "OTP_VIEWER")
+                .requestMatchers(HttpMethod.PUT, "/otp/signrequests/comment/{id}/update/{commentId}")
+                .hasAnyRole("OTP", "OTP_VIEWER")
+                .requestMatchers(HttpMethod.DELETE, "/otp/signrequests/comment/{id}/delete/{commentId}")
+                .hasAnyRole("OTP", "OTP_VIEWER")
+                .requestMatchers(HttpMethod.POST, "/ws-secure/global/viewed/{id}", "/ws-secure/timeout-logout")
+                .hasAnyRole("USER", "OTP", "OTP_VIEWER")
 				.requestMatchers("/otp/**").hasAnyRole("OTP")
 				.requestMatchers("/ws-secure/**").hasAnyRole("USER", "OTP")
                 .requestMatchers("/log").authenticated()

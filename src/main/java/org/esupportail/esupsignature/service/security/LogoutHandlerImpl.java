@@ -52,7 +52,7 @@ public class LogoutHandlerImpl implements LogoutHandler {
         boolean isOtpUser = authentication != null
                 && authentication.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority)
-                .anyMatch("ROLE_OTP"::equals);
+                .anyMatch(role -> "ROLE_OTP".equals(role) || "ROLE_OTP_VIEWER".equals(role));
         logger.info("Logout started for user: {}, isOtpUser: {}", authentication != null ? authentication.getName() : "anonymous", isOtpUser);
         List<Object> principals = sessionRegistry.getAllPrincipals();
         for (Object principal : principals) {

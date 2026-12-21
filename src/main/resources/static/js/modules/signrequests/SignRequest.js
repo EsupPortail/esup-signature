@@ -62,7 +62,7 @@ window.currentStepNumber = document.body.dataset.esupCurrentStepNumber || "";
 window.supervisors = [];
 window.isLastStep = document.body.dataset.esupIsLastStep === "true";
 
-if (document.body.dataset.esupSignrequestHelpEnabled === "true") {
+if (document.body.dataset.esupSignrequestHelpEnabled === "true" && document.body.dataset.esupOtpViewer !== "true") {
     waitForFreshUiMe(uiMe => {
         const isOtpHelp = document.body.dataset.esupSignrequestHelpOtp === "true";
         new SignRequestHelp(uiMe?.uiParams?.signRequestHelp ?? null, isOtpHelp).autoStart();

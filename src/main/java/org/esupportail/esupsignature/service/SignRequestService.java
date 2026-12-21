@@ -985,7 +985,7 @@ public class SignRequestService {
             return;
         }
         mailService.sendEmailAlerts(book, authUserEppn, dataService.getBySignBook(book), true);
-        mailService.sendCCAlert(book, null);
+        otpService.sendViewerNotifications(book, null);
         for (Recipient recipient : book.getLiveWorkflow().getCurrentStep().getRecipients()) {
             if (recipient.getUser().getUserType() == UserType.external) {
                 otpService.generateOtpForRecipient(signBookId, recipient, null);

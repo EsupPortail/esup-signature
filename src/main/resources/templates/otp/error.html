@@ -16,7 +16,7 @@
                         <div class="es-auth-message" th:utext="${errorMsg}">
                         </div>
 
-                        <form th:if="${#authorization.expression('hasRole(''ROLE_OTP'')')}"
+                        <form th:if="${#authorization.expression('hasAnyRole(''ROLE_OTP'', ''ROLE_OTP_VIEWER'')')}"
                             th:action="@{/logout}"
                             method="post"
                             class="es-auth-form">

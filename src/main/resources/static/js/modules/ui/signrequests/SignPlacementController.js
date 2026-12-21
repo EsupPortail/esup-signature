@@ -16,6 +16,7 @@ export class SignPlacementController extends EventFactory {
         this.currentStepMultiSign = currentStepMultiSign;
         this.currentStepSingleSignWithAnnotation = currentStepSingleSignWithAnnotation;
         this.isOtp = isOtp;
+        this.isOtpViewer = document.body?.dataset?.esupOtpViewer === "true";
         this.phone = phone;
         this.csrf = csrf;
         this.signatureUiConfig = signatureUiConfig;
@@ -107,7 +108,7 @@ export class SignPlacementController extends EventFactory {
             this.scrollTop = this.getCurrentScrollTop();
         }, {signal: this.abortController.signal});
         const ready = () => {
-            if (!this.abortController.signal.aborted && this.signImages?.length === 1) this.popUserUi();
+            if (!this.abortController.signal.aborted && !this.isOtpViewer && this.signImages?.length === 1) this.popUserUi();
         };
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready, {once: true, signal: this.abortController.signal});
         else queueMicrotask(ready);
@@ -574,6 +575,9 @@ export class SignPlacementController extends EventFactory {
     }
 
     popUserUi() {
+        if (this.isOtpViewer) {
+            return;
+        }
         if (this.userUI == null && window.userUi != null) {
             this.userUI = window.userUi;
         }

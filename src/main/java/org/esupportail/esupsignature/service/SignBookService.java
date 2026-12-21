@@ -1890,7 +1890,7 @@ public class SignBookService {
                         signBook.getViewers().add(user);
                         addToTeam(signBook, user.getEppn());
                         if (!oldViewers.contains(user) && globalProperties.getSendCreationMailToViewers() && !signBook.getStatus().equals(SignRequestStatus.draft) && !signBook.getStatus().equals(SignRequestStatus.uploading)) {
-                            mailService.sendCCAlert(signBook, Collections.singletonList(recipientCCEmail));
+                            otpService.sendViewerNotifications(signBook, Collections.singletonList(recipientCCEmail));
                         }
                     }
                 }
@@ -2599,6 +2599,9 @@ public class SignBookService {
         }
         updateStatus(signBook, SignRequestStatus.pending, BusinessActionType.REQUEST_SENT, "Circuit démarré pour signature de l'étape " + signBook.getLiveWorkflow().getCurrentStepNumber(), "SUCCESS", signBook.getComment(), userEppn, authUserEppn);
         logger.info("Circuit " + signBook.getId() + " démarré pour signature de l'étape " + signBook.getLiveWorkflow().getCurrentStepNumber());
+        if (emailSended) {
+            otpService.sendExternalViewerOtps(signBook, null);
+        }
         if(sendEmailAlert && signBook.getLiveWorkflow() != null && signBook.getLiveWorkflow().getCurrentStep() != null) {
             for (Recipient recipient : signBook.getLiveWorkflow().getCurrentStep().getRecipients()) {
                 if (recipient.getUser().getUserType().equals(UserType.external)) {
@@ -3065,7 +3068,7 @@ public class SignBookService {
         signBook.setEndDate(now);
         signBook.setUpdateDate(now);
         String mailComment = messageSource.getMessage("signbook.expiration.comment", null, globalProperties.getDefaultLanguage());
-        mailService.sendRefusedMail(signBook, mailComment, userEppn);
+        otpService.sendRefusedNotifications(signBook, mailComment, userEppn);
     }
 
     private void refuseSignBook(SignBook signBook, String comment, String userEppn, String authUserEppn) throws EsupSignatureMailException {
@@ -3100,7 +3103,7 @@ public class SignBookService {
         Date endedAt = new Date();
         signBook.setEndDate(endedAt);
         signBook.setUpdateDate(endedAt);
-        mailService.sendRefusedMail(signBook, comment, userEppn);
+        otpService.sendRefusedNotifications(signBook, comment, userEppn);
     }
 
     /**
@@ -4299,8 +4302,14 @@ public class SignBookService {
 
     public boolean allowsOtpSession(Long signBookId, boolean signature) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || authentication.getAuthorities().stream().noneMatch(authority -> "ROLE_OTP".equals(authority.getAuthority()))) {
+        if (authentication == null || authentication.getAuthorities().stream()
+                .noneMatch(authority -> "ROLE_OTP".equals(authority.getAuthority())
+                        || "ROLE_OTP_VIEWER".equals(authority.getAuthority()))) {
             return true;
+        }
+        if (signature && authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_OTP_VIEWER".equals(authority.getAuthority()))) {
+            return false;
         }
         return RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes
                 && attributes.getAttribute(OtpService.AUTHENTICATED_OTP_URL, RequestAttributes.SCOPE_SESSION)

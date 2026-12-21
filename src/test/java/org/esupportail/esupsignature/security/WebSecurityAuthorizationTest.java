@@ -44,6 +44,7 @@ import org.springframework.security.web.savedrequest.SavedRequest;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -369,6 +370,59 @@ class WebSecurityAuthorizationTest {
         }
     }
 
+    @ParameterizedTest
+    @CsvSource({
+            "GET, /otp/signrequests/42",
+            "GET, /ws-secure/global/get-last-file/42",
+            "POST, /otp/signrequests/42/messages",
+            "POST, /otp/signrequests/postit/42",
+            "PUT, /otp/signrequests/comment/42/update/7",
+            "DELETE, /otp/signrequests/comment/42/delete/7"
+    })
+    void viewerCanReadAndWriteMessages(String method, String path) throws Exception {
+        mockMvc.perform(request(HttpMethod.valueOf(method), path)
+                        .with(user("viewer").roles("OTP_VIEWER")).with(csrf()))
+                .andExpect(status().isOk());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "GET, /user/security-test",
+            "GET, /otp/users",
+            "POST, /ws-secure/global/sign/42",
+            "POST, /nexu-sign/sign-document",
+            "POST, /otp/signrequests/refuse/42",
+            "POST, /otp/signrequests/transfert/42",
+            "POST, /otp/signrequests/add-attachment/42",
+            "POST, /otp/signrequests/42/generate-mobile-token"
+    })
+    void viewerCannotUseSigningOrManagementRoutes(String method, String path) throws Exception {
+        mockMvc.perform(request(HttpMethod.valueOf(method), path)
+                        .with(user("viewer").roles("OTP_VIEWER")).with(csrf()))
+                .andExpect(status().isForbidden());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/otp/signrequests/signbook-redirect/7", "/otp/signrequests/42", "/otp/signrequests/43",
+            "/ws-secure/global/get-last-file/42", "/ws-secure/global/get-last-files/7",
+            "/ws-secure/global/get-last-file-report/42", "/ws-secure/global/get-last-file-inline/42",
+            "/ws-secure/global/get-last-file-pdf/42", "/ws-secure/global/print-with-code/42",
+            "/ws-secure/validation/short/42", "/ws-secure/validation/download-simple-report",
+            "/ws-secure/validation/download-detailed-report", "/ws-secure/validation/download-diagnostic-data"})
+    void downloadInvitationRoutesKeepTheSameAccessForBothOtpRoles(String path) throws Exception {
+        for (String role : List.of("OTP", "OTP_VIEWER")) {
+            mockMvc.perform(get(path).with(user("external").roles(role)))
+                    .andExpect(status().isOk());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"OTP", "OTP_VIEWER"})
+    void standaloneUserValidationPageRemainsUnavailableToOtpSessions(String role) throws Exception {
+        mockMvc.perform(get("/user/validation/document/42").with(user("external").roles(role)))
+                .andExpect(status().isForbidden());
+    }
+
     @Configuration
     @EnableWebMvc
     @EnableWebSecurity
@@ -464,6 +518,23 @@ class WebSecurityAuthorizationTest {
 
     @RestController
     static class SecurityProbeController {
+        @GetMapping({"/otp/signrequests/signbook-redirect/7", "/otp/signrequests/43",
+                "/ws-secure/global/get-last-files/7", "/ws-secure/global/get-last-file-report/42",
+                "/ws-secure/global/get-last-file-inline/42", "/ws-secure/global/get-last-file-pdf/42",
+                "/ws-secure/global/print-with-code/42", "/ws-secure/validation/short/42",
+                "/ws-secure/validation/download-simple-report", "/ws-secure/validation/download-detailed-report",
+                "/ws-secure/validation/download-diagnostic-data"})
+        String downloadProbe() {
+            return "ok";
+        }
+
+        @RequestMapping({"/otp/signrequests/42", "/ws-secure/global/get-last-file/42",
+                "/otp/signrequests/42/messages", "/otp/signrequests/postit/42",
+                "/otp/signrequests/comment/42/update/7", "/otp/signrequests/comment/42/delete/7"})
+        String viewerProbe() {
+            return "ok";
+        }
+
 
         @GetMapping({"/ws-jwt/signrequests", "/ws-jwt/signrequests/get-last-file/42"})
         @PostMapping

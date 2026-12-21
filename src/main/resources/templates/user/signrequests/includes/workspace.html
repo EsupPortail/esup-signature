@@ -123,14 +123,14 @@
         </div>
         <div id="es-id-extra-tools_x" class="alert p-2 opacity-100 bg-light border-secondary-subtle es-extra-tools d-flex flex-column d-none text-start gap-1 js-stop-propagation">
             <input id="es-id-sign-color-picker_x" value='#000000' class="d-none"/>
-            <button id="es-id-watermark_x" th:if="${#authorization.expression('!hasRole(''ROLE_OTP'')')}" type="button"
+            <button id="es-id-watermark_x" th:if="${#authorization.expression('!hasAnyRole(''ROLE_OTP'', ''ROLE_OTP_VIEWER'')')}" type="button"
                     th:title="#{userSettings.watermark}"
                     class="btn btn-sm btn-light text-start"
                     style="z-index: 3;">
                 <i class="fi fi-rr-background"></i> <span th:text="#{userSettings.watermark}"></span>
             </button>
-            <hr th:if="${#authorization.expression('!hasRole(''ROLE_OTP'')')}" style="margin: 1px;">
-            <button id="es-id-sign-extra_x" th:if="${#authorization.expression('!hasRole(''ROLE_OTP'')')}" type="button"
+            <hr th:if="${#authorization.expression('!hasAnyRole(''ROLE_OTP'', ''ROLE_OTP_VIEWER'')')}" style="margin: 1px;">
+            <button id="es-id-sign-extra_x" th:if="${#authorization.expression('!hasAnyRole(''ROLE_OTP'', ''ROLE_OTP_VIEWER'')')}" type="button"
                     th:title="#{userSettings.addDetails}"
                     class="btn btn-sm btn-light text-start d-none"
                     style="z-index: 3;">
@@ -175,13 +175,13 @@
                     style="z-index: 3;">
                 <i class="fi fi-rr-arrow-to-right"></i> <span th:text="#{userSettings.textRight}"></span>
             </button>
-            <button id="es-id-all-pages_x" th:if="${#authorization.expression('!hasRole(''ROLE_OTP'')') && signRequestFull.notSigned && signRequestFull.currentStepMultiSign}" type="button"
+            <button id="es-id-all-pages_x" th:if="${#authorization.expression('!hasAnyRole(''ROLE_OTP'', ''ROLE_OTP_VIEWER'')') && signRequestFull.notSigned && signRequestFull.currentStepMultiSign}" type="button"
                     th:title="#{signRequestTools.repeatAllPages}"
                     class="btn btn-sm btn-light text-start"
                     style="z-index: 3;">
                 <i class="fi fi-rr-arrows-retweet"></i> <span th:text="#{signRequestTools.repeatAllPages}"></span>
             </button>
-            <button id="es-id-sign-image_x" th:if="${#authorization.expression('!hasRole(''ROLE_OTP'')')}" type="button"
+            <button id="es-id-sign-image_x" th:if="${#authorization.expression('!hasAnyRole(''ROLE_OTP'', ''ROLE_OTP_VIEWER'')')}" type="button"
                     th:title="#{userSettings.hideSignatureImage}"
                     class="btn btn-sm btn-light text-start"
                     style="z-index: 3;">

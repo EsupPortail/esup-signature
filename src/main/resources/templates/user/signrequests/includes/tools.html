@@ -9,7 +9,7 @@
      th:attrappend="class=${!hasDocuments} ? ' d-sm-none'"
      th:classappend="${signRequestFull.signable && showSignRequest.toSignDocumentContentType == 'application/pdf'} ? 'es-tools-disabled'"
      role="toolbar" th:aria-label="#{signRequestTools.toolbarLabel}">
-    <th:block th:unless="${#authorization.expression('hasRole(''ROLE_OTP'')') || showSignRequest.toSignDocumentContentType != 'application/pdf'}">
+    <th:block th:unless="${#authorization.expression('hasAnyRole(''ROLE_OTP'', ''ROLE_OTP_VIEWER'')') || showSignRequest.toSignDocumentContentType != 'application/pdf'}">
         <div id="es-id-nav-tools-breadcrumb" class="es-nav-tools-breadcrumb d-none justify-content-start" th:insert="~{user/signrequests/includes/show-sections :: breadcrumb-content('ws-tabs-mobile')}"></div>
     </th:block>
     <div id="es-id-nav-tools-actions" class="es-tools-actions d-flex flex-row flex-wrap flex-sm-nowrap gap-2 gap-lg-0 text-nowrap justify-content-start align-items-center w-100"

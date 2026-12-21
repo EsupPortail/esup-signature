@@ -8,8 +8,9 @@
 <body class="es-signrequest-page"
       th:classappend="${showSignRequest.toSignDocumentContentType == 'application/pdf' && showSignRequest.signBookLight.archiveStatus != T(org.esupportail.esupsignature.entity.enums.ArchiveStatus).cleaned} ? ' es-pdf-render-mode' : ''"
       th:attr="data-esup-signature-issuer=${globalProperties.rootUrl},
+               data-esup-otp-viewer=${#authorization.expression('hasRole(''ROLE_OTP_VIEWER'')')},
                data-esup-signrequest-help-enabled=${globalProperties.enableHelp},
-               data-esup-signrequest-help-otp=${#authorization.expression('hasRole(''ROLE_OTP'')')},
+               data-esup-signrequest-help-otp=${#authorization.expression('hasAnyRole(''ROLE_OTP'', ''ROLE_OTP_VIEWER'')')},
                data-esup-user-id=${user.id},
                data-esup-user-eppn=${user.eppn},
                data-esup-user-name=${user.name},
@@ -27,8 +28,8 @@
                data-esup-is-last-step=${showSignRequest.lastStep}">
 <main layout:fragment="page-main" id="es-id-signrequest-main" role="main"
       th:with="contentSignbookId=${showSignRequest.signBookLight.id},
-               contentClassAppend=${#authorization.expression('hasRole(''ROLE_OTP'')')} ? ' es-layout-header-only' : ''">
-        <th:block th:unless="${#authorization.expression('hasRole(''ROLE_OTP'')')}">
+               contentClassAppend=${#authorization.expression('hasAnyRole(''ROLE_OTP'', ''ROLE_OTP_VIEWER'')')} ? ' es-layout-header-only' : ''">
+        <th:block th:unless="${#authorization.expression('hasAnyRole(''ROLE_OTP'', ''ROLE_OTP_VIEWER'')')}">
             <nav th:replace="~{user/signrequests/includes/show-sections :: breadcrumb}"></nav>
         </th:block>
         <th:block layout:replace="~{fragments/layout/content :: workspace(contentClasses='es-layout-signrequest es-signrequest-main-content', panelClasses='', sidebar=true)}">
@@ -40,7 +41,7 @@
                 <th:block th:replace="~{fragments/sides/side-sign :: side-sign}"></th:block>
             </th:block>
             </th:block>
-            <div layout:fragment="content-panel" id="es-id-workspace" inert class="es-workspace d-flex flex-column position-relative" th:classappend="|${showSignRequest.toSignDocumentContentType == 'application/pdf' && showSignRequest.signBookLight.archiveStatus != T(org.esupportail.esupsignature.entity.enums.ArchiveStatus).cleaned ? ' es-pdf-render-scope' : ''}${#authorization.expression('hasRole(''ROLE_OTP'')') ? ' mt-0' : ''}|">
+            <div layout:fragment="content-panel" id="es-id-workspace" inert class="es-workspace d-flex flex-column position-relative" th:classappend="|${showSignRequest.toSignDocumentContentType == 'application/pdf' && showSignRequest.signBookLight.archiveStatus != T(org.esupportail.esupsignature.entity.enums.ArchiveStatus).cleaned ? ' es-pdf-render-scope' : ''}${#authorization.expression('hasAnyRole(''ROLE_OTP'', ''ROLE_OTP_VIEWER'')') ? ' mt-0' : ''}|">
                 <div th:replace="~{user/signrequests/includes/tools :: tools}"></div>
                 <th:block th:if="${showSignRequest.toSignDocumentContentType != 'application/pdf' && documentMessages != null}">
                     <th:block th:replace="~{user/signrequests/cards/messages :: panel}" />

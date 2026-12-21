@@ -271,7 +271,7 @@
          th:data-user-type="${user.userType.name()}"
          th:data-default-sign-image-number="${user.defaultSignImageNumber}"
          th:data-enable-help="${globalProperties.enableHelp}"
-         th:data-is-otp-user-help="${#authorization.expression('hasRole(''ROLE_OTP'')')}"
+         th:data-is-otp-user-help="${#authorization.expression('hasAnyRole(''ROLE_OTP'', ''ROLE_OTP_VIEWER'')')}"
          aria-hidden="true"></div>
     <textarea id="es-id-user-settings-favorite-signrequest-params-json" class="d-none" th:text="${favoriteSignRequestParamsJson}" aria-hidden="true"></textarea>
     <textarea id="es-id-user-settings-sign-images-json" class="d-none" th:text="${signImagesJson}" aria-hidden="true"></textarea>

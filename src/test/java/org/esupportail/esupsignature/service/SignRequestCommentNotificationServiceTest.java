@@ -21,6 +21,7 @@ class SignRequestCommentNotificationServiceTest {
     @Mock private SignRequestRepository signRequestRepository;
     @Mock private CommentRepository commentRepository;
     @Mock private MailService mailService;
+    @Mock private org.esupportail.esupsignature.service.security.otp.OtpService otpService;
     @Mock private UserService userService;
     private SignRequestCommentNotificationService service;
     private SignRequest signRequest;
@@ -31,7 +32,7 @@ class SignRequestCommentNotificationServiceTest {
 
     @BeforeEach
     void setup() {
-        service = new SignRequestCommentNotificationService(signRequestCommentReadStateRepository, signRequestRepository, commentRepository, mailService, userService);
+        service = new SignRequestCommentNotificationService(signRequestCommentReadStateRepository, signRequestRepository, commentRepository, mailService, userService, otpService);
         recipientUser = user(1L);
         senderUser = user(2L);
         signBook = new SignBook();
@@ -46,6 +47,75 @@ class SignRequestCommentNotificationServiceTest {
         signRequestCommentReadState.setUser(recipientUser);
         signRequestCommentReadState.setLastAcknowledgedCommentId(10L);
         signRequestCommentReadState.setNotificationDueAt(new Date(0));
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void externalObserverDigestOnlyAdvancesAfterOtpMailDelivery(boolean sent) {
+        prepareProcess();
+        recipientUser.setUserType(UserType.external);
+        signBook.setCreateBy(senderUser);
+        signBook.getViewers().add(recipientUser);
+        signBook.getTeam().add(recipientUser);
+        when(commentRepository.findConversationAfter(42L, 10L)).thenReturn(List.of(
+                comment(11L, senderUser), comment(12L, recipientUser), comment(13L, senderUser)));
+        when(otpService.sendViewerNotification(signBook, recipientUser, "discussion")).thenReturn(sent);
+
+        service.processNotification(7L, new Date());
+
+        verify(otpService).sendViewerNotification(signBook, recipientUser, "discussion");
+        verify(mailService, never()).sendDocumentMessages(any(), any(), any());
+        if (sent) {
+            assertThat(signRequestCommentReadState.getLastAcknowledgedCommentId()).isEqualTo(13L);
+            assertThat(signRequestCommentReadState.getNotificationDueAt()).isNull();
+        } else {
+            assertThat(signRequestCommentReadState.getLastAcknowledgedCommentId()).isEqualTo(10L);
+            assertThat(signRequestCommentReadState.getNotificationDueAt()).isEqualTo(new Date(0));
+        }
+    }
+
+    @Test
+    void removedExternalObserverDoesNotReceiveQueuedMessagesEvenIfStillInTheTeam() {
+        prepareProcess();
+        recipientUser.setUserType(UserType.external);
+        signBook.setCreateBy(senderUser);
+        signBook.getTeam().add(recipientUser);
+
+        service.processNotification(7L, new Date());
+
+        verify(signRequestCommentReadStateRepository).delete(signRequestCommentReadState);
+        verifyNoInteractions(otpService, mailService, commentRepository);
+    }
+
+    @Test
+    void externalObserverForceSendsImmediatelyUsingTheOtpMail() {
+        recipientUser.setUserType(UserType.external);
+        signBook.getViewers().add(recipientUser);
+        signBook.getTeam().add(recipientUser);
+        when(userService.getByEppn("senderUser")).thenReturn(senderUser);
+        when(mailService.getPostitRecipients(signBook, senderUser, true)).thenReturn(Set.of(recipientUser));
+        when(signRequestCommentReadStateRepository.findBySignRequestIdAndUserId(42L, 1L))
+                .thenReturn(Optional.of(signRequestCommentReadState));
+        when(commentRepository.findConversationAfter(42L, 10L)).thenReturn(List.of(comment(11L, senderUser)));
+        when(otpService.sendViewerNotification(signBook, recipientUser, "discussion")).thenReturn(true);
+
+        service.queueNotification(signRequest, comment(11L, senderUser), "senderUser", true);
+
+        verify(otpService).sendViewerNotification(signBook, recipientUser, "discussion");
+        assertThat(signRequestCommentReadState.getLastAcknowledgedCommentId()).isEqualTo(11L);
+        assertThat(signRequestCommentReadState.getNotificationDueAt()).isNull();
+    }
+
+    @Test
+    void queuedExternalMessagesDoNotGenerateOtpBeforeTheDeadline() {
+        prepareProcess();
+        recipientUser.setUserType(UserType.external);
+        signBook.getViewers().add(recipientUser);
+        signRequestCommentReadState.setNotificationDueAt(new Date(Long.MAX_VALUE));
+
+        service.processNotification(7L, new Date());
+
+        verifyNoInteractions(otpService, mailService, commentRepository);
     }
 
     @Test

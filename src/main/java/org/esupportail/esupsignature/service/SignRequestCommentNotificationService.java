@@ -12,6 +12,7 @@ import org.esupportail.esupsignature.repository.CommentRepository;
 import org.esupportail.esupsignature.repository.SignRequestCommentReadStateRepository;
 import org.esupportail.esupsignature.repository.SignRequestRepository;
 import org.esupportail.esupsignature.service.mail.MailService;
+import org.esupportail.esupsignature.service.security.otp.OtpService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -39,14 +40,17 @@ public class SignRequestCommentNotificationService {
     private final CommentRepository commentRepository;
     private final MailService mailService;
     private final UserService userService;
+    private final OtpService otpService;
 
     public SignRequestCommentNotificationService(SignRequestCommentReadStateRepository signRequestCommentReadStateRepository, SignRequestRepository signRequestRepository,
-                                             CommentRepository commentRepository, MailService mailService, UserService userService) {
+                                             CommentRepository commentRepository, MailService mailService, UserService userService,
+                                             OtpService otpService) {
         this.signRequestCommentReadStateRepository = signRequestCommentReadStateRepository;
         this.signRequestRepository = signRequestRepository;
         this.commentRepository = commentRepository;
         this.mailService = mailService;
         this.userService = userService;
+        this.otpService = otpService;
     }
 
     // L’ajout du commentaire détient déjà le verrou de la demande, dans la même transaction.
@@ -129,9 +133,19 @@ public class SignRequestCommentNotificationService {
         List<Comment> unacknowledgedComments = getUnacknowledgedComments(signRequestCommentReadState);
         if (unacknowledgedComments.isEmpty()) {
             signRequestCommentReadState.setNotificationDueAt(null);
-        } else if (mailService.sendDocumentMessages(signRequestCommentReadState.getSignRequest(), signRequestCommentReadState.getUser(), unacknowledgedComments)) {
-            signRequestCommentReadState.setLastAcknowledgedCommentId(unacknowledgedComments.getLast().getId());
-            signRequestCommentReadState.setNotificationDueAt(null);
+        } else {
+            boolean sent;
+            if (UserType.external.equals(signRequestCommentReadState.getUser().getUserType())) {
+                sent = otpService.sendViewerNotification(signRequestCommentReadState.getSignRequest().getParentSignBook(),
+                        signRequestCommentReadState.getUser(), "discussion");
+            } else {
+                sent = mailService.sendDocumentMessages(signRequestCommentReadState.getSignRequest(),
+                        signRequestCommentReadState.getUser(), unacknowledgedComments);
+            }
+            if (sent) {
+                signRequestCommentReadState.setLastAcknowledgedCommentId(unacknowledgedComments.getLast().getId());
+                signRequestCommentReadState.setNotificationDueAt(null);
+            }
         }
     }
 
@@ -148,7 +162,8 @@ public class SignRequestCommentNotificationService {
     }
 
     private boolean canReceiveNotification(SignBook signBook, User user) {
-        return !UserType.external.equals(user.getUserType()) && !UserType.system.equals(user.getUserType())
+        return (!UserType.external.equals(user.getUserType()) || signBook.getViewers().contains(user))
+                && !UserType.system.equals(user.getUserType())
                 && (Objects.equals(signBook.getCreateBy().getId(), user.getId())
                     || signBook.getTeam().stream().anyMatch(member -> Objects.equals(member.getId(), user.getId())));
     }

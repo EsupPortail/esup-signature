@@ -25,11 +25,11 @@
                 <button th:unless="${panel}" type="button" class="btn-close" th:title="#{common.action.close}" data-bs-dismiss="modal" th:aria-label="#{common.action.close}"></button>
             </div>
             <div id="es-id-signature-panel-body" class="modal-body p-2" style="overflow-y: scroll;">
-                <div id="es-id-signature-preferences" class="form-check form-switch d-flex align-items-center gap-4 bg-body-light border-bottom pt-1 pb-2" th:if="${signType != T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa && !#authorization.expression('hasRole(''ROLE_OTP'')')}">
+                <div id="es-id-signature-preferences" class="form-check form-switch d-flex align-items-center gap-4 bg-body-light border-bottom pt-1 pb-2" th:if="${signType != T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa && !#authorization.expression('hasAnyRole(''ROLE_OTP'', ''ROLE_OTP_VIEWER'')')}">
                     <input id="es-id-remember-signature-choices" type="checkbox" class="form-check-input mt-0 flex-shrink-0" role="switch" checked>
                     <label for="es-id-remember-signature-choices" class="form-check-label" th:text="#{signModal.rememberChoices}"></label>
                 </div>
-                <details id="es-id-otp-steps" open th:if="${panel && steps != null && #authorization.expression('hasRole(''ROLE_OTP'')')}">
+                <details id="es-id-otp-steps" open th:if="${panel && steps != null && #authorization.expression('hasAnyRole(''ROLE_OTP'', ''ROLE_OTP_VIEWER'')')}">
                     <summary th:text="#{workflow.steps}"></summary>
                     <ol id="es-id-otp-workflow-steps" class="list-group  mb-3">
                         <li th:each="step, stepStat : ${steps}" class="list-group-item d-flex align-items-start gap-2 py-2"
