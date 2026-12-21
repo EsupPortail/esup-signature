@@ -226,7 +226,7 @@
                                                     <div id="es-id-alert-workflow-default-viewers-help" class="alert alert-info mb-3" th:text="#{adminWorkflow.defaultViewersHelp}"></div>
                                                 </div>
                                                 <div id="es-id-viewers-select-loading" class="es-user-select-loading position-relative w-100" aria-busy="true">
-                                                    <select id="es-id-viewers-select" class="auto-select-users" multiple="multiple" name="viewersEmails">
+                                                    <select id="es-id-viewers-select" class="auto-select-users" multiple="multiple" name="viewersEmails" data-es-check-external="false">
                                                         <option data-placeholder="true"></option>
                                                         <th:block th:each="viewer : ${workflow.viewers}">
                                                             <option selected="selected" th:value="${viewer.email}" th:text="${viewer.firstname} + ' ' + ${viewer.name} + ' (' + ${viewer.email} + ')'"></option>
