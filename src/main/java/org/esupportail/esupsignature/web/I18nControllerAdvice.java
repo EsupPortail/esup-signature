@@ -10,7 +10,7 @@ import org.esupportail.esupsignature.service.I18nMessageService;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
 
-@ControllerAdvice(basePackages = "org.esupportail.esupsignature.web.controller")
+@ControllerAdvice(basePackages = "org.esupportail.esupsignature.web.controller", assignableTypes = IndexController.class)
 public class I18nControllerAdvice {
 
     private final I18nMessageService i18nMessageService;

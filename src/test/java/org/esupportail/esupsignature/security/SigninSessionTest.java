@@ -2,10 +2,15 @@ package org.esupportail.esupsignature.security;
 
 import nz.net.ultraq.thymeleaf.layoutdialect.LayoutDialect;
 import org.esupportail.esupsignature.config.GlobalProperties;
+import org.esupportail.esupsignature.config.security.CspNonce;
 import org.esupportail.esupsignature.service.security.SecurityService;
 import org.esupportail.esupsignature.service.security.cas.CasSecurityServiceImpl;
 import org.esupportail.esupsignature.service.security.oauth.OidcUserSecurityServiceResolver;
 import org.esupportail.esupsignature.web.IndexController;
+import org.esupportail.esupsignature.web.I18nControllerAdvice;
+import org.esupportail.esupsignature.service.I18nMessageService;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Element;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Bean;
@@ -31,6 +36,7 @@ import org.thymeleaf.spring6.view.ThymeleafViewResolver;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -58,7 +64,11 @@ class SigninSessionTest {
         when(resolver.getConfiguredServices()).thenReturn(List.of());
         IndexController controller = new IndexController(new GlobalProperties(), null, securityServices,
                 null, null, null, resolver, null, null, null);
+        I18nMessageService i18nMessageService = mock(I18nMessageService.class);
+        when(i18nMessageService.messages(org.mockito.ArgumentMatchers.any()))
+                .thenReturn(Map.of("nav.status.disconnected", "disconnected-test"));
         mockMvc = MockMvcBuilders.standaloneSetup(controller, new CsrfProbeController())
+                .setControllerAdvice(new I18nControllerAdvice(i18nMessageService))
                 .addFilters((request, response, chain) -> {
                     request.getServletContext().setAttribute(WebApplicationContext.ROOT_WEB_APPLICATION_CONTEXT_ATTRIBUTE,
                             webApplicationContext);
@@ -83,6 +93,12 @@ class SigninSessionTest {
             assertThat(result.getRequest().getSession(false)).isNull();
             assertThat(result.getResponse().getContentAsString())
                     .contains("es-id-signin-title", "/login/test-provider").doesNotContain("name=\"_csrf\"");
+            Element script = Jsoup.parse(result.getResponse().getContentAsString())
+                    .selectFirst("script#es-i18n-messages");
+            assertThat(script).isNotNull();
+            assertThat(script.attr("nonce")).isNotBlank();
+            assertThat(CspNonce.get(result.getRequest())).isEqualTo(script.attr("nonce"));
+            assertThat(script.data()).contains("disconnected-test").doesNotContain("Object.freeze(null)");
         }
     }
 

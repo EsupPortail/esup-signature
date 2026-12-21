@@ -56,6 +56,8 @@ import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
 import org.springframework.security.web.util.matcher.AndRequestMatcher;
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
 import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.security.web.util.matcher.RequestHeaderRequestMatcher;
 import org.springframework.security.web.access.AccessDeniedHandlerImpl;
 import org.springframework.security.web.access.expression.WebExpressionAuthorizationManager;
@@ -85,6 +87,16 @@ import java.util.Set;
 		securedEnabled = true,
 		jsr250Enabled = true)
 public class WebSecurityConfig {
+	private static final RequestMatcher NEXU_PAGES = new OrRequestMatcher(
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/user/signrequests/{id:[0-9]+}"),
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/otp/signrequests/{id:[0-9]+}"),
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/user/signbooks"),
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/user/signbooks/list-ws"),
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/admin/signbooks"),
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/admin/signbooks/list-ws"),
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/user/manage/workflow/{id:[0-9]+}/signbooks"),
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/user/manage/workflow/{id:[0-9]+}/signbooks/list-ws"));
+
 	private static final String OPEN_API_JSON_PATH = "/api-docs";
 	private static final String OPEN_API_YAML_PATH = "/api-docs.yaml";
 
@@ -280,20 +292,19 @@ public class WebSecurityConfig {
 				Set<String> connectSrc = new LinkedHashSet<>();
 				connectSrc.add("'self'");
 				connectSrc.add("blob:");
-				if (globalProperties.isNexuEnabled()) {
-					addHttpSrcOrigin(connectSrc, globalProperties.getNexuUrl(), "globalProperties.nexuUrl", "connect-src");
-				}
 				Set<String> scriptSrc = new LinkedHashSet<>();
 				scriptSrc.add("'self'");
 				scriptSrc.add("blob:");
 				scriptSrc.add("'wasm-unsafe-eval'");
 				scriptSrc.add("'report-sample'");
-				if (globalProperties.isNexuEnabled()) {
-					addHttpSrcOrigin(scriptSrc, globalProperties.getNexuUrl(), "globalProperties.nexuUrl", "script-src");
-				}
 				headers.addHeaderWriter((request, response) -> {
 					Set<String> requestFormAction = new LinkedHashSet<>(formAction);
 					Set<String> requestScriptSrc = new LinkedHashSet<>(scriptSrc);
+					Set<String> requestConnectSrc = new LinkedHashSet<>(connectSrc);
+					if (globalProperties.isNexuEnabled() && NEXU_PAGES.matches(request)) {
+						addHttpSrcOrigin(requestScriptSrc, globalProperties.getNexuUrl(), "globalProperties.nexuUrl", "script-src");
+						addHttpSrcOrigin(requestConnectSrc, globalProperties.getNexuUrl(), "globalProperties.nexuUrl", "connect-src");
+					}
 					addRequestOrigin(requestFormAction, request);
 					String scriptNonce = CspNonce.get(request);
 					if(StringUtils.hasText(scriptNonce)) {
@@ -305,7 +316,7 @@ public class WebSecurityConfig {
 					if(reportingEndpoint != null) {
 						response.setHeader("Reporting-Endpoints", "csp-endpoint=\"" + reportingEndpoint + "\"");
 					}
-					response.setHeader(headerName, buildCspPolicy(requestScriptSrc, connectSrc, requestFormAction, reportingEndpoint != null));
+					response.setHeader(headerName, buildCspPolicy(requestScriptSrc, requestConnectSrc, requestFormAction, reportingEndpoint != null));
 				});
 			} else {
 				logger.warn("Content-Security-Policy headers are disabled by configuration");
