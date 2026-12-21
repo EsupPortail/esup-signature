@@ -594,6 +594,7 @@ public class SignBookService {
     @Transactional(readOnly = true)
     public Page<SignBookFullDto> getAllSignBookListItems(String userEppn,
                                                          String statusFilter,
+                                                         String recipientsFilter,
                                                          String workflowFilter,
                                                          String docTitleFilter,
                                                          String creatorFilter,
@@ -602,7 +603,7 @@ public class SignBookService {
                                                          SignBookDateFilters dateFilters,
                                                          Pageable pageable,
                                                          List<List<Long>> tagBranches) {
-        Page<SignBook> signBooks = getAllSignBooks(statusFilter, workflowFilter, docTitleFilter, creatorFilter, dateFilter, dateOperator, dateFilters, pageable, tagBranches);
+        Page<SignBook> signBooks = getAllSignBooks(statusFilter, recipientsFilter, workflowFilter, docTitleFilter, creatorFilter, dateFilter, dateOperator, dateFilters, pageable, tagBranches);
         preloadWorkflowTags(signBooks.getContent());
         return toSignBookListItems(signBooks, userEppn, false, false);
     }
@@ -653,7 +654,7 @@ public class SignBookService {
      * @return                  Une page contenant les SignBooks répondant aux critères spécifiés.
      */
     @Transactional
-    public Page<SignBook> getAllSignBooks(String statusFilter, String workflowFilter, String docTitleFilter, String creatorFilter, String dateFilter, String dateOperator, SignBookDateFilters dateFilters, Pageable pageable, List<List<Long>> tagBranches) {
+    public Page<SignBook> getAllSignBooks(String statusFilter, String recipientsFilter, String workflowFilter, String docTitleFilter, String creatorFilter, String dateFilter, String dateOperator, SignBookDateFilters dateFilters, Pageable pageable, List<List<Long>> tagBranches) {
         if (tagBranches.stream().anyMatch(List::isEmpty)) {
             return Page.empty(pageable);
         }
@@ -669,7 +670,14 @@ public class SignBookService {
         if(statusFilter != null && !statusFilter.isEmpty()) {
             status = SignRequestStatus.valueOf(statusFilter);
         }
-        return signBookRepository.findSignBooksAllPaged(status, SignRequestStatus.deleted.equals(status), workflowFilter, docTitleLikeFilter, creatorFilterUser, startDateFilter, endDateFilter, dateFilters, pageable,
+        User recipientUser = null;
+        if (recipientsFilter != null && !recipientsFilter.isBlank() && !recipientsFilter.equals("all")) {
+            recipientUser = userService.isUserByEmailExist(recipientsFilter);
+            if (recipientUser == null) {
+                return Page.empty(pageable);
+            }
+        }
+        return signBookRepository.findSignBooksAllPaged(recipientUser, status, SignRequestStatus.deleted.equals(status), workflowFilter, docTitleLikeFilter, creatorFilterUser, startDateFilter, endDateFilter, dateFilters, pageable,
                 !tagBranches.isEmpty(), findWorkflowIdsMatchingTagBranches(tagBranches), getRequestTagIds(tagBranches), tagBranches.size());
     }
 
@@ -4073,6 +4081,27 @@ public class SignBookService {
             return template.substring(0, Math.min(template.length(), 256));
         }
         return template;
+    }
+
+    @Transactional(readOnly = true)
+    public List<UserProjectionDto> searchParticipants(String userEppn, boolean admin, Long workflowId,
+                                                       String searchString, String recipientsFilter) {
+        String search = null;
+        if (searchString != null && searchString.trim().length() >= 3) {
+            search = toContainsLikePattern(searchString.trim());
+        }
+        String selected = recipientsFilter;
+        if (selected == null || selected.isBlank() || selected.equals("all") || selected.equals("%")) {
+            selected = null;
+        }
+        if (search == null && selected == null) {
+            return List.of();
+        }
+        User user = null;
+        if (!admin && workflowId == null) {
+            user = userService.getByEppn(userEppn);
+        }
+        return signBookRepository.searchParticipants(admin, workflowId, user, search, selected, PageRequest.of(0, 20));
     }
 
     @Transactional(readOnly = true)

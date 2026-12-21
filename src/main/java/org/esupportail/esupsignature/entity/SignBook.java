@@ -70,6 +70,9 @@ public class SignBook {
     @ManyToOne
     private User createBy;
 
+    @ManyToOne
+    private User initiateBy;
+
     @DateTimeFormat(pattern = "dd/MM/yyyy HH:mm")
     private Date expireDate;
 
@@ -191,6 +194,17 @@ public class SignBook {
 
     public void setCreateBy(User createBy) {
         this.createBy = createBy;
+    }
+
+    public User getInitiateBy() {
+        if(initiateBy == null) {
+            return createBy;
+        }
+        return initiateBy;
+    }
+
+    public void setInitiateBy(User initiateBy) {
+        this.initiateBy = initiateBy;
     }
 
     public Date getExpireDate() {

@@ -63,6 +63,15 @@ public class SignBookController {
     private static final Logger logger = LoggerFactory.getLogger(SignBookController.class);
     private final GlobalProperties globalProperties;
 
+    @GetMapping("/participant-search")
+    public String searchParticipants(@ModelAttribute("userEppn") String userEppn,
+                                     @RequestParam(defaultValue = "") String searchString,
+                                     @RequestParam(required = false) String recipientsFilter, Model model) {
+        model.addAttribute("participants", signBookService.searchParticipants(userEppn, false, null, searchString, recipientsFilter));
+        model.addAttribute("recipientsFilter", recipientsFilter);
+        return "user/signbooks/includes/participant-filter :: options";
+    }
+
     @GetMapping("/creator-search")
     public String searchCreators(@ModelAttribute("userEppn") String userEppn,
                                  @RequestParam(defaultValue = "") String searchString,
@@ -190,6 +199,8 @@ public class SignBookController {
             workflowNames.add(workflowFilter);
         }
         model.addAttribute("creators", signBookService.searchCreators(userEppn, false, null, null, creatorFilter));
+        model.addAttribute("participants", signBookService.searchParticipants(userEppn, false, null, null, recipientsFilter));
+        model.addAttribute("participantSearchPath", "/user/signbooks/participant-search");
         model.addAttribute("creatorSearchPath", "/user/signbooks/creator-search");
         model.addAttribute("workflowNames", workflowNames);
         model.addAttribute("nbFollowByMe", signRequestService.nbFollowedByMe(userEppn));

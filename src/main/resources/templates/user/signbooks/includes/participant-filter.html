@@ -1,0 +1,9 @@
+<th:block th:fragment="control" xmlns:th="http://www.thymeleaf.org">
+    <th:block th:replace="~{user/signbooks/includes/person-filter :: control('es-id-recipients-filter', 'recipientsFilter', #{signbooks.columns.participants}, ${participantSearchPath}, #{signbooks.participants.search}, ~{user/signbooks/includes/participant-filter :: options})}"></th:block>
+</th:block>
+<th:block th:fragment="options" xmlns:th="http://www.thymeleaf.org">
+    <option value="all" th:selected="${recipientsFilter == null or recipientsFilter == '' or recipientsFilter == 'all' or recipientsFilter == '%'}" th:text="#{common.value.all}"></option>
+    <option th:each="participant : ${participants}" th:value="${participant.email}"
+            th:selected="${recipientsFilter == participant.email}"
+            th:text="${participant.firstname} + ' ' + ${participant.name}"></option>
+</th:block>

@@ -82,6 +82,7 @@ public class SignBookAdminController {
 					   @RequestParam(value = "workflowFilter", required = false) String workflowFilter,
 					   @RequestParam(value = "docTitleFilter", required = false) String docTitleFilter,
 					   @RequestParam(value = "creatorFilter", required = false) String creatorFilter,
+                           @RequestParam(value = "recipientsFilter", required = false) String recipientsFilter,
 					   @RequestParam(value = "dateFilter", required = false) String dateFilter,
 					   @RequestParam(value = "dateOperator", defaultValue = "equal") String dateOperator,
 					   @RequestParam(value = "infiniteScrolling", required = false) Boolean infiniteScrolling,
@@ -112,7 +113,7 @@ public class SignBookAdminController {
 		if(effectiveInfiniteScrolling && !rowsOnly) {
 			model.addAttribute("signBooks", new PageImpl<SignBookFullDto>(new ArrayList<>(), pageable, 1));
 		} else {
-			Page<SignBookFullDto> signBooks = signBookService.getAllSignBookListItems(userEppn, statusFilter, workflowFilter, docTitleFilter, creatorFilter, dateFilter, dateOperator, SignBookDateFilters.fromRequest(requestParams), pageable, tagService.getTagFilterBranches(tagFilters));
+			Page<SignBookFullDto> signBooks = signBookService.getAllSignBookListItems(userEppn, statusFilter, recipientsFilter, workflowFilter, docTitleFilter, creatorFilter, dateFilter, dateOperator, SignBookDateFilters.fromRequest(requestParams), pageable, tagService.getTagFilterBranches(tagFilters));
 			model.addAttribute("signBooks", signBooks);
 		}
 		model.addAttribute("statusFilter", statusFilter);
@@ -125,16 +126,28 @@ public class SignBookAdminController {
 		model.addAttribute("workflows", workflowService.getAllWorkflows(null));
 		model.addAttribute("workflowFilter", workflowFilter);
 		model.addAttribute("creatorFilter", creatorFilter);
+        model.addAttribute("recipientsFilter", recipientsFilter);
 		if(!"%".equals(docTitleFilter)) model.addAttribute("docTitleFilter", docTitleFilter);
 		model.addAttribute("dateFilter", dateFilter);
 		model.addAttribute("dateOperator", dateOperator);
 		model.addAttribute("dateFilterParams", requestParams);
 		model.addAttribute("workflowNames", signBookRepository.findAllWorkflowNames());
 		model.addAttribute("creators", signBookService.searchCreators(userEppn, true, null, null, creatorFilter));
-		model.addAttribute("creatorSearchPath", "/admin/signbooks/creator-search");
+		model.addAttribute("participants", signBookService.searchParticipants(userEppn, true, null, null, recipientsFilter));
+        model.addAttribute("participantSearchPath", "/admin/signbooks/participant-search");
+        model.addAttribute("creatorSearchPath", "/admin/signbooks/creator-search");
 		model.addAttribute("creatorEmail", true);
 		return "user/signbooks/list";
 	}
+
+    @GetMapping("/participant-search")
+    public String searchParticipants(@ModelAttribute("userEppn") String userEppn,
+                                     @RequestParam(defaultValue = "") String searchString,
+                                     @RequestParam(required = false) String recipientsFilter, Model model) {
+        model.addAttribute("participants", signBookService.searchParticipants(userEppn, true, null, searchString, recipientsFilter));
+        model.addAttribute("recipientsFilter", recipientsFilter);
+        return "user/signbooks/includes/participant-filter :: options";
+    }
 
     @GetMapping("/creator-search")
     public String searchCreators(@ModelAttribute("userEppn") String userEppn,

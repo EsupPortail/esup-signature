@@ -1,0 +1,21 @@
+<th:block th:fragment="control(filterId, filterName, label, searchPath, searchLabel, options)" xmlns:th="http://www.thymeleaf.org">
+    <div th:id="${filterId + '-control'}" class="dropdown w-100" data-es-person-filter>
+        <button th:id="${filterId + '-toggle'}" class="form-select form-select-sm text-start fw-normal" type="button"
+                data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"
+                th:aria-labelledby="${filterId + '-heading ' + filterId + '-label'}">
+            <span th:id="${filterId + '-label'}" class="d-block text-truncate" th:text="#{common.value.all}"></span>
+        </button>
+        <div th:id="${filterId + '-menu'}" class="dropdown-menu w-100 p-2 shadow-sm" th:aria-labelledby="${filterId + '-toggle'}">
+            <input th:id="${filterId + '-search'}" type="search" name="searchString" class="form-control mb-2"
+                   autocomplete="off" th:placeholder="${searchLabel}" th:aria-label="${searchLabel}"
+                   th:hx-get="${searchPath}" hx-trigger="input[this.value.trim().length >= 3 || this.value.trim().length == 0] changed delay:300ms"
+                   th:hx-target="${'#' + filterId}" hx-swap="innerHTML" hx-sync="this:replace"
+                   th:hx-include="${'#' + filterId}"/>
+            <div th:id="${filterId + '-options'}" class="overflow-y-auto" style="max-height: 16rem;"></div>
+        </div>
+        <select th:id="${filterId}" th:name="${filterName}" class="es-sign-request-filter" th:aria-label="${label}"
+                hidden aria-hidden="true" tabindex="-1">
+            <th:block th:replace="${options}"></th:block>
+        </select>
+    </div>
+</th:block>

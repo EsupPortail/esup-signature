@@ -11,6 +11,13 @@ import org.esupportail.esupsignature.service.export.DataExportService;
 import org.esupportail.esupsignature.service.export.WorkflowExportService;
 import org.esupportail.esupsignature.service.security.PreAuthorizeService;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
@@ -26,9 +33,45 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
 class ManageControllerTest {
+
+    @Test
+    void participantAndCreatorSearchRequireRightsOnTheRequestedWorkflow() {
+        SignBookService signBookService = mock(SignBookService.class);
+        PreAuthorizeService preAuthorizeService = mock(PreAuthorizeService.class);
+        when(preAuthorizeService.workflowManage(42L, "manager")).thenReturn(true);
+        try (AnnotationConfigApplicationContext context =
+                     new AnnotationConfigApplicationContext()) {
+            context.register(MethodSecurityConfiguration.class);
+            context.registerBean("preAuthorizeService", PreAuthorizeService.class, () -> preAuthorizeService);
+            context.registerBean(ManageController.class, () -> new ManageController(null, null, signBookService,
+                    null, null, null, null, null, null, preAuthorizeService, null));
+            context.refresh();
+            SecurityContextHolder.getContext().setAuthentication(
+                    UsernamePasswordAuthenticationToken.authenticated(
+                            "manager", "", List.of(new SimpleGrantedAuthority("ROLE_USER"))));
+            ManageController controller = context.getBean(ManageController.class);
+            assertThatThrownBy(() -> controller.searchParticipants(43L, "manager", "manager", "Alice", null, new ExtendedModelMap()))
+                    .isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> controller.searchCreators(43L, "manager", "manager", "Alice", null, new ExtendedModelMap()))
+                    .isInstanceOf(AccessDeniedException.class);
+            verifyNoInteractions(signBookService);
+            assertThat(controller.searchParticipants(42L, "manager", "manager", "Alice", null, new ExtendedModelMap()))
+                    .isEqualTo("user/signbooks/includes/participant-filter :: options");
+            verify(signBookService).searchParticipants("manager", false, 42L, "Alice", null);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @EnableMethodSecurity
+    static class MethodSecurityConfiguration {
+    }
 
     @Test
     void indexIdentifiesFormWorkflowsAcrossSeparateEntityInstances() {

@@ -214,8 +214,8 @@
                                 </select>
                             </th>
                             <th id="es-column-header-creator" data-es-column="creator" class="d-none es-d-xxxxl-table-cell" style="width: 210px; min-width: 210px;">
-                                <div class="es-signbooks-column-label d-flex align-items-center gap-1">
-                                    <label for="es-id-creator-filter" th:text="#{signbooks.columns.creator}"></label>
+                                <div id="es-creator-filter-heading-container" class="es-signbooks-column-label d-flex align-items-center gap-1">
+                                    <label id="es-id-creator-filter-heading" for="es-id-creator-filter-toggle" th:text="#{signbooks.columns.creator}"></label>
                                     <a th:replace="~{user/signbooks/includes/list-sort :: link('createBy', #{signbooks.dateFilter.sort(#{signbooks.columns.creator})})}"></a>
                                 </div>
                                 <th:block th:replace="~{user/signbooks/includes/creator-filter :: control}"></th:block>
@@ -230,15 +230,8 @@
                                 </div>
                             </th>
                             <th id="es-column-header-participants" data-es-column="participants" class="d-none d-md-table-cell" style="width: 18rem">
-                                <span th:if="${adminSignBooks == true}" class="es-signbooks-column-label d-block" th:text="#{signbooks.columns.participants}"></span>
-                                <label th:unless="${adminSignBooks == true}" class="es-signbooks-column-label d-block" for="es-id-recipients-filter" th:text="#{signbooks.columns.participants}"></label>
-                                <div id="es-id-recipients-filter-loading" class="es-user-select-loading position-relative w-100" aria-busy="true" th:unless="${adminSignBooks == true}">
-                                    <select id="es-id-recipients-filter" name="recipientsFilter" class="auto-select-users es-sign-request-filter" data-es-check-cert="false" th:data-placeholder="#{common.value.all}" data-allow-deselect="true">
-                                        <option data-placeholder="true"></option>
-                                        <option value="all" th:text="#{common.value.all}"></option>
-                                    </select>
-                                    <div th:replace="~{fragments/widgets/skeleton :: userSelect('es-id-recipients-filter' + '-skeleton')}"></div>
-                                </div>
+                                <label id="es-id-recipients-filter-heading" class="es-signbooks-column-label d-block" for="es-id-recipients-filter-toggle" th:text="#{signbooks.columns.participants}"></label>
+                                <th:block th:replace="~{user/signbooks/includes/participant-filter :: control}"></th:block>
                             </th>
                             <th id="es-column-header-ended" data-es-column="ended" class="d-none d-xxxl-table-cell" style="width: 12.5rem;">
                                 <th:block th:replace="~{user/signbooks/includes/date-filter :: controls('es-signbooks-ended-date', 'endDateFilter', 'endDateOperator', ${dateFilterParams?.get('endDateFilter')}, ${dateFilterParams?.get('endDateOperator')}, 'endDate', #{signbooks.columns.ended})}"></th:block>

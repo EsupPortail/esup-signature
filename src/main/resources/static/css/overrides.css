@@ -594,7 +594,7 @@ body.signbooks-list-page .es-signbook-subject-label {
 }
 
 #es-id-list-sign-request-table thead .ss-main {
-    --ss-main-height: 31px;
+    --ss-main-height: calc(1.5em + .5rem + 2 * var(--bs-border-width));
     min-height: var(--ss-main-height);
     font-size: .875rem;
     border-radius: var(--bs-border-radius-sm);

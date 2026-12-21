@@ -100,6 +100,16 @@ public class ManageController {
     }
 
     @PreAuthorize("@preAuthorizeService.workflowManage(#id, #authUserEppn)")
+    @GetMapping("/workflow/{id}/signbooks/participant-search")
+    public String searchParticipants(@PathVariable Long id, @ModelAttribute("authUserEppn") String authUserEppn, @ModelAttribute("userEppn") String userEppn,
+                                     @RequestParam(defaultValue = "") String searchString,
+                                     @RequestParam(required = false) String recipientsFilter, Model model) {
+        model.addAttribute("participants", signBookService.searchParticipants(userEppn, false, id, searchString, recipientsFilter));
+        model.addAttribute("recipientsFilter", recipientsFilter);
+        return "user/signbooks/includes/participant-filter :: options";
+    }
+
+    @PreAuthorize("@preAuthorizeService.workflowManage(#id, #authUserEppn)")
     @GetMapping("/workflow/{id}/signbooks/creator-search")
     public String searchCreators(@PathVariable Long id, @ModelAttribute("userEppn") String userEppn,
                                  @ModelAttribute("authUserEppn") String authUserEppn,
@@ -171,6 +181,8 @@ public class ManageController {
         model.addAttribute("recipientsFilter", recipientsFilter);
         model.addAttribute("creatorFilter", creatorFilter);
         model.addAttribute("creators", signBookService.searchCreators(userEppn, false, id, null, creatorFilter));
+        model.addAttribute("participants", signBookService.searchParticipants(userEppn, false, id, null, recipientsFilter));
+        model.addAttribute("participantSearchPath", "/user/manage/workflow/" + id + "/signbooks/participant-search");
         model.addAttribute("creatorSearchPath", "/user/manage/workflow/" + id + "/signbooks/creator-search");
         model.addAttribute("creatorEmail", true);
         model.addAttribute("chartWorkflowSignBooksStatus", chartsService.getWorkflowSignBooksStatus(id));
