@@ -758,6 +758,7 @@ public class SignRequestService {
 		}
 		signRequest.setToken(token);
 		signRequest.setCreateBy(user);
+		signRequest.setInitiateBy(userService.getByEppn(authUserEppn));
 		signRequest.setCreateDate(new Date());
 		signRequest.setParentSignBook(signBook);
 		signRequest.setStatus(SignRequestStatus.draft);
@@ -1417,6 +1418,15 @@ public class SignRequestService {
 		return null;
 	}
 
+    public boolean canInitiatorDelete(SignRequest signRequest, String userEppn) {
+        return userEppn != null && signRequest != null && signRequest.getParentSignBook() != null
+                && signRequest.getParentSignBook().getLiveWorkflow() != null
+                && signRequest.getParentSignBook().getLiveWorkflow().getWorkflow() != null
+                && Boolean.TRUE.equals(signRequest.getParentSignBook().getLiveWorkflow().getWorkflow().getAllowDeleteByInitiator())
+                && signRequest.getInitiateBy() != null && userEppn.equals(signRequest.getInitiateBy().getEppn());
+    }
+
+
 	/**
 	 * Vérifie si une demande de signature peut être supprimée.
 	 *
@@ -1424,9 +1434,10 @@ public class SignRequestService {
 	 * @param userEppn l'identifiant unique (eppn) de l'utilisateur effectuant l'action.
 	 * @return true si la demande de signature est supprimable, false sinon.
 	 */
+
 	public boolean isDeletetable(SignRequest signRequest, String userEppn) {
 		User user = userService.getByEppn(userEppn);
-		return signRequest.getParentSignBook().getLiveWorkflow().getWorkflow() == null
+		return canInitiatorDelete(signRequest, userEppn) || signRequest.getParentSignBook().getLiveWorkflow().getWorkflow() == null
 				||
 				signRequest.getParentSignBook().getLiveWorkflow().getWorkflow().getDisableDeleteByCreator() == null
 				||

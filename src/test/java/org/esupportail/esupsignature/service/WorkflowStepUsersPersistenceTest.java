@@ -944,6 +944,37 @@ class WorkflowStepUsersPersistenceTest {
         });
     }
 
+    @Test
+    void participantLoginSearchIncludesDeletedRequestsForAdminsAndKeepsUserScope() {
+        transaction.executeWithoutResult(status -> {
+            User owner = users.getByEppn("owner");
+            User outsider = users.getByEppn("external");
+            User participant = user("esupdem", UserType.shib);
+            participant.setFirstname("Démo");
+            participant.setName("Esup");
+            participant.setEmail("demo-signature@example.org");
+            SignBook signBook = participantBook(owner, participant, model);
+            signBook.setStatus(SignRequestStatus.deleted);
+            signBook.setDeleted(true);
+            em.flush();
+            SignBookRepository signBookRepository = repositories.getRepository(SignBookRepository.class);
+            PageRequest limit = PageRequest.of(0, 20);
+
+            assertThat(signBookRepository.searchParticipants(true, null, null, "%esupdem%", null, limit))
+                    .extracting(result -> result.getEppn()).containsExactly("esupdem");
+            assertThat(signBookRepository.searchParticipants(false, model.getId(), null, "%esupdem%", null, limit))
+                    .extracting(result -> result.getEppn()).containsExactly("esupdem");
+            assertThat(signBookRepository.searchParticipants(false, null, owner, "%esupdem%", null, limit)).isEmpty();
+
+            signBook.setStatus(SignRequestStatus.pending);
+            signBook.setDeleted(null);
+            em.flush();
+            assertThat(signBookRepository.searchParticipants(false, null, owner, "%esupdem%", null, limit))
+                    .extracting(result -> result.getEmail()).containsExactly("demo-signature@example.org");
+            assertThat(signBookRepository.searchParticipants(false, null, outsider, "%esupdem%", null, limit)).isEmpty();
+        });
+    }
+
     private SignBook participantBook(User owner, User participant, Workflow workflow) {
         SignBook signBook = book();
         signBook.setCreateBy(owner);

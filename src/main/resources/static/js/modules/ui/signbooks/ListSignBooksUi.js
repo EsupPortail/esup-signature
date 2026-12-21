@@ -443,19 +443,29 @@ export class ListSignBooksUi {
             const results = document.getElementById(select.id + '-options');
             const render = () => {
                 label.textContent = select.selectedOptions[0]?.textContent ?? '';
+                label.classList.toggle('ss-placeholder', select.value === 'all');
+                label.classList.toggle('ss-single', select.value !== 'all');
                 results.replaceChildren();
                 Array.from(select.options).forEach(option => {
                     const button = document.createElement('button');
                     button.type = 'button';
-                    button.className = 'dropdown-item rounded text-wrap';
+                    button.className = 'dropdown-item ss-option';
                     button.textContent = option.textContent;
                     button.dataset.value = option.value;
-                    button.classList.toggle('active', option.selected);
+                    button.classList.toggle('ss-selected', option.selected && option.value !== 'all');
                     button.setAttribute('aria-pressed', String(option.selected));
                     results.append(button);
                 });
             };
             render();
+            let searchTimeout;
+            search.addEventListener('input', () => {
+                window.clearTimeout(searchTimeout);
+                const searchLength = search.value.trim().length;
+                if (searchLength > 0 && searchLength < 3) return;
+                searchTimeout = window.setTimeout(() => htmx.trigger(search, 'es-person-search'), 300);
+            }, options);
+            options.signal.addEventListener('abort', () => window.clearTimeout(searchTimeout), {once: true});
             control.addEventListener('htmx:after:swap', render, options);
             control.addEventListener('shown.bs.dropdown', () => {
                 search.focus();

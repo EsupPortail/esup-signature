@@ -49,7 +49,7 @@ class SignBookBulkActionsTest {
             verify(signBookService).restore(42L, "alice");
             verify(signBookService).restore(43L, "alice");
         } else {
-            when(preAuthorizeService.signBookManage(anyLong(), eq("alice"))).thenReturn(true);
+            when(preAuthorizeService.signBookDelete(anyLong(), eq("alice"))).thenReturn(true);
             if (failed) {
                 doThrow(new EsupSignatureRuntimeException("delete failed")).when(signBookService).delete(42L, "alice");
             }

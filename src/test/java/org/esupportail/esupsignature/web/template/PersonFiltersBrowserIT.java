@@ -28,17 +28,17 @@ import static org.mockito.Mockito.when;
 
 class PersonFiltersBrowserIT {
     @Test
-    void compactFiltersKeepSelectionAndSupportKeyboardSearchInEveryScope() throws Exception {
+    void compactFiltersKeepSelectionAndSupportKeyboardSearchUnderCspInEveryScope() throws Exception {
         SpringTemplateEngine engine = templateEngine();
         UserProjectionDto alice = person("Alice", "alice");
         UserProjectionDto bob = person("Bob", "bob");
         String htmx = Files.readString(Path.of("node_modules/htmx.org/dist/htmx.min.js"));
         String bootstrap = Files.readString(Path.of("node_modules/bootstrap/dist/js/bootstrap.bundle.min.js"));
-        String source = Files.readString(Path.of("src/main/resources/static/js/modules/ui/signbooks/ListSignBooksUi.js"));
-        String listClass = source.substring(source.indexOf("export class ListSignBooksUi"), source.indexOf("\ndocument.addEventListener('htmx:config"))
-                .replace("export class", "class");
+        String listClass = listClass();
         try (Playwright playwright = Playwright.create(); Browser browser = playwright.chromium().launch();
              BrowserContext browserContext = browser.newContext(); Page page = browserContext.newPage()) {
+            List<String> pageErrors = new java.util.ArrayList<>();
+            page.onPageError(pageErrors::add);
             for (String path : List.of("/user/signbooks", "/user/manage/workflow/42/signbooks", "/admin/signbooks")) {
                 for (String kind : List.of("creator", "participant")) {
                     AtomicInteger searches = new AtomicInteger();
@@ -82,7 +82,9 @@ class PersonFiltersBrowserIT {
                             org.assertj.core.api.Assertions.assertThat(route.request().url()).contains(aliceQuery);
                             body = options;
                         }
-                        route.fulfill(new Route.FulfillOptions().setContentType("text/html").setBody(body));
+                        route.fulfill(new Route.FulfillOptions().setContentType("text/html").setBody(body)
+                                .setHeaders(java.util.Map.of("Content-Security-Policy",
+                                        "default-src 'self'; script-src 'self' 'nonce-es-person-filter-test'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:")));
                     });
                     page.navigate("http://signature.test" + path + "?" + aliceQuery);
                     initialize(page, htmx, bootstrap, listClass);
@@ -103,6 +105,8 @@ class PersonFiltersBrowserIT {
                     assertThat(page.locator("#" + id + "-options button")).hasCount(3);
                     assertThat(page.locator("#" + id)).hasValue(aliceValue);
                     assertThat(page.locator("#" + id + "-label")).hasText("Alice Example");
+                    org.assertj.core.api.Assertions.assertThat(pageErrors).isEmpty();
+                    org.assertj.core.api.Assertions.assertThat((java.util.List<?>) page.evaluate("globalThis.esPolicyViolations")).isEmpty();
                     page.locator("#" + id + "-search").press("ArrowDown");
                     page.keyboard().press("ArrowDown");
                     page.keyboard().press("ArrowDown");
@@ -120,7 +124,7 @@ class PersonFiltersBrowserIT {
     }
 
     @Test
-    void allHeaderFiltersMatchTheTitleAndDateHeight() throws Exception {
+    void headerFiltersKeepStatusDesignAndMatchTheTitleAndDateHeight() throws Exception {
         SpringTemplateEngine engine = templateEngine();
         Context context = new Context(Locale.FRENCH);
         context.setVariable("adminSignBooks", true);
@@ -146,18 +150,15 @@ class PersonFiltersBrowserIT {
         try (Playwright playwright = Playwright.create(); Browser browser = playwright.chromium().launch();
              BrowserContext browserContext = browser.newContext(); Page page = browserContext.newPage()) {
             page.setContent("<div id='es-id-list-sign-request-table'><table class='table'><thead><tr><th>" + header + "</th></tr></thead></table></div>");
-            page.addStyleTag(new Page.AddStyleTagOptions().setPath(Path.of("node_modules/bootstrap/dist/css/bootstrap.min.css")));
-            page.addStyleTag(new Page.AddStyleTagOptions().setPath(Path.of("node_modules/slim-select/dist/slimselect.css")));
-            String app = Files.readString(Path.of("src/main/resources/static/css/app.css"));
-            java.util.regex.Matcher imports = java.util.regex.Pattern.compile("@import \"([^?]+)\\?[^\"]+\";").matcher(app);
-            while (imports.find()) {
-                page.addStyleTag(new Page.AddStyleTagOptions().setPath(Path.of("src/main/resources/static/css", imports.group(1))));
-            }
+            initialize(page, Files.readString(Path.of("node_modules/htmx.org/dist/htmx.min.js")),
+                    Files.readString(Path.of("node_modules/bootstrap/dist/js/bootstrap.bundle.min.js")), listClass());
             page.addScriptTag(new Page.AddScriptTagOptions().setPath(Path.of("node_modules/slim-select/dist/slimselect.js")));
             page.addScriptTag(new Page.AddScriptTagOptions().setContent("globalThis.esupMessage = key => key;\n"
                     + Files.readString(Path.of("src/main/resources/static/js/modules/utils/SlimSelect.js")).replace("export function", "function")));
             page.evaluate("""
-                    () => ['workflowFilter', 'es-signbooks-status-filter'].forEach(id => createSlimSelect({select: '#' + id}))
+                    () => ['workflowFilter', 'es-signbooks-status-filter'].forEach(id => {
+                        document.getElementById(id).testSlim = createSlimSelect({select: '#' + id});
+                    })
                     """);
             for (int width : List.of(1400, 2500)) {
                 page.setViewportSize(width, 1000);
@@ -178,6 +179,48 @@ class PersonFiltersBrowserIT {
                             .isCloseTo(reference, org.assertj.core.data.Offset.offset(0.5));
                 }
             }
+            Object differences = page.evaluate("""
+                    () => {
+                        const differences = [];
+                        const compare = (name, actual, reference, properties, pseudo = null) => {
+                            actual.getAnimations().forEach(animation => animation.finish());
+                            reference.getAnimations().forEach(animation => animation.finish());
+                            const actualStyle = getComputedStyle(actual, pseudo);
+                            const referenceStyle = getComputedStyle(reference, pseudo);
+                            properties.forEach(property => {
+                                if (actualStyle[property] !== referenceStyle[property]) {
+                                    differences.push(name + '.' + property + ': ' + actualStyle[property] + ' / ' + referenceStyle[property]);
+                                }
+                            });
+                        };
+                        const status = document.getElementById('es-signbooks-status-filter').testSlim;
+                        const referenceControl = status.render.main.main;
+                        const referencePlaceholder = referenceControl.querySelector('.ss-placeholder');
+                        ['es-id-creator-filter', 'es-id-recipients-filter'].forEach(id => {
+                            const control = document.getElementById(id + '-toggle');
+                            referenceControl.blur();
+                            control.blur();
+                            compare(id, control, referenceControl, ['height', 'padding', 'borderRadius', 'borderWidth', 'borderColor', 'backgroundColor', 'fontSize', 'fontWeight']);
+                            compare(id + '.placeholder', document.getElementById(id + '-label'), referencePlaceholder,
+                                ['color', 'fontSize', 'fontWeight', 'lineHeight', 'padding']);
+                            status.open();
+                            control.click();
+                            const menu = document.getElementById(id + '-menu');
+                            const referenceMenu = status.render.content.main;
+                            compare(id + '.menu', menu, referenceMenu, ['padding', 'borderWidth', 'borderColor', 'backgroundColor', 'fontSize', 'fontWeight']);
+                            compare(id + '.search', menu.querySelector('.ss-search input'), referenceMenu.querySelector('.ss-search input'),
+                                ['padding', 'borderWidth', 'backgroundColor', 'fontSize', 'fontWeight', 'lineHeight']);
+                            compare(id + '.searchPlaceholder', menu.querySelector('.ss-search input'), referenceMenu.querySelector('.ss-search input'), ['color'], '::placeholder');
+                            compare(id + '.option', menu.querySelector('.ss-option'), referenceMenu.querySelector('.ss-option'),
+                                ['minHeight', 'padding', 'color', 'backgroundColor', 'fontSize', 'fontWeight']);
+                            bootstrap.Dropdown.getOrCreateInstance(control).hide();
+                            status.close();
+                            control.blur();
+                        });
+                        return differences;
+                    }
+                    """);
+            org.assertj.core.api.Assertions.assertThat((java.util.List<?>) differences).isEmpty();
         }
     }
 
@@ -194,16 +237,47 @@ class PersonFiltersBrowserIT {
         return engine;
     }
 
-    private void initialize(Page page, String htmx, String bootstrap, String listClass) {
-        page.addStyleTag(new Page.AddStyleTagOptions().setPath(Path.of("node_modules/bootstrap/dist/css/bootstrap.min.css")));
-        page.addScriptTag(new Page.AddScriptTagOptions().setContent(bootstrap));
-        page.addScriptTag(new Page.AddScriptTagOptions().setContent(htmx));
+    private String listClass() throws Exception {
+        String source = Files.readString(Path.of("src/main/resources/static/js/modules/ui/signbooks/ListSignBooksUi.js"));
+        return source.substring(source.indexOf("export class ListSignBooksUi"), source.indexOf("\ndocument.addEventListener('htmx:config"))
+                .replace("export class", "class");
+    }
+
+    private void initialize(Page page, String htmx, String bootstrap, String listClass) throws Exception {
+        addStyles(page);
+        addScript(page, """
+                globalThis.esPolicyViolations = [];
+                document.addEventListener('securitypolicyviolation', event => esPolicyViolations.push(event.violatedDirective));
+                """);
+        addScript(page, bootstrap);
+        addScript(page, htmx);
         page.evaluate("htmx.process(document.body)");
-        page.addScriptTag(new Page.AddScriptTagOptions().setContent(listClass + """
+        addScript(page, listClass + """
                 const list = Object.create(ListSignBooksUi.prototype);
                 list.signbooksPath = window.location.pathname;
                 list.initPersonFilters();
-                """));
+                """);
+    }
+
+    private void addScript(Page page, String content) {
+        page.evaluate("""
+                content => {
+                    const script = document.createElement('script');
+                    script.nonce = 'es-person-filter-test';
+                    script.textContent = content;
+                    document.head.append(script);
+                }
+                """, content);
+    }
+
+    private void addStyles(Page page) throws Exception {
+        page.addStyleTag(new Page.AddStyleTagOptions().setPath(Path.of("node_modules/bootstrap/dist/css/bootstrap.min.css")));
+        page.addStyleTag(new Page.AddStyleTagOptions().setPath(Path.of("node_modules/slim-select/dist/slimselect.css")));
+        String app = Files.readString(Path.of("src/main/resources/static/css/app.css"));
+        java.util.regex.Matcher imports = java.util.regex.Pattern.compile("@import \"([^?]+)\\?[^\"]+\";").matcher(app);
+        while (imports.find()) {
+            page.addStyleTag(new Page.AddStyleTagOptions().setPath(Path.of("src/main/resources/static/css", imports.group(1))));
+        }
     }
 
     private UserProjectionDto person(String firstname, String eppn) {

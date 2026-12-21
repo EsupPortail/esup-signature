@@ -109,6 +109,11 @@ public class PreAuthorizeService {
                 || user.getRoles().contains("ROLE_ADMIN"));
     }
 
+    public boolean signBookDelete(Long id, String userEppn) {
+        return userEppn != null && (signBookService.canInitiatorDelete(signBookService.getById(id), userEppn)
+                || signBookManage(id, userEppn));
+    }
+
     public boolean signBookManage(Long id, String userEppn) {
         if(userEppn != null) {
             return signBookService.checkUserManageRights(id, userEppn);
@@ -168,7 +173,8 @@ public class PreAuthorizeService {
             SignRequest signRequest = signRequestService.getById(id);
             if(signRequest != null) {
                 boolean isManager = isManager(userEppn, signRequest.getParentSignBook());
-                return signRequestService.isDeletetable(signRequest, userEppn) && (signRequest.getCreateBy().getEppn().equals(userEppn) || isManager);
+                return signRequestService.canInitiatorDelete(signRequest, userEppn)
+                        || signRequestService.isDeletetable(signRequest, userEppn) && (signRequest.getCreateBy().getEppn().equals(userEppn) || isManager);
             }
         }
         return false;

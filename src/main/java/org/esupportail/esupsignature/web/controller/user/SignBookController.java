@@ -250,7 +250,7 @@ public class SignBookController {
         return "redirect:/user/signbooks/" + id;
     }
 
-    @PreAuthorize("@preAuthorizeService.signBookManage(#id, #authUserEppn)")
+    @PreAuthorize("@preAuthorizeService.signBookDelete(#id, #authUserEppn)")
     @DeleteMapping(value = "/{id}", produces = "text/html")
     public String delete(@ModelAttribute("authUserEppn") String authUserEppn, @PathVariable("id") Long id, HttpServletRequest httpServletRequest, RedirectAttributes redirectAttributes) {
         Boolean isDefinitive = signBookService.delete(id, authUserEppn);
@@ -272,7 +272,7 @@ public class SignBookController {
         }
     }
 
-    @PreAuthorize("@preAuthorizeService.signBookManage(#id, #authUserEppn)")
+    @PreAuthorize("@preAuthorizeService.signBookDelete(#id, #authUserEppn)")
     @DeleteMapping(value = "/force-delete/{id}", produces = "text/html")
     public String forceDelete(@ModelAttribute("authUserEppn") String authUserEppn, @PathVariable("id") Long id, HttpServletRequest httpServletRequest, RedirectAttributes redirectAttributes) {
         if(signBookService.deleteDefinitive(id, authUserEppn)) {
@@ -586,7 +586,7 @@ public class SignBookController {
     public ResponseEntity<Boolean> deleteMultiple(@ModelAttribute("authUserEppn") String authUserEppn, @RequestBody List<Long> ids, RedirectAttributes redirectAttributes) {
         boolean failed = false;
         for(Long id : ids) {
-            if(preAuthorizeService.signBookManage(id, authUserEppn)) {
+            if(preAuthorizeService.signBookDelete(id, authUserEppn)) {
                 try {
                     signBookService.delete(id, authUserEppn);
                 } catch (EsupSignatureRuntimeException e) {

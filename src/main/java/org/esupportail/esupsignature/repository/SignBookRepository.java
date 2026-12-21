@@ -927,7 +927,8 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
             and ((:selected is not null and u.email = :selected)
                 or (:search is not null and (
                     lower(concat(coalesce(u.firstname, ''), ' ', coalesce(u.name, ''))) like :search escape '\\'
-                    or lower(u.email) like :search escape '\\')))
+                    or lower(u.email) like :search escape '\\'
+                    or lower(u.eppn) like :search escape '\\')))
             order by case when u.email = :selected then 0 else 1 end, u.name, u.firstname, u.eppn
             """)
     List<UserProjectionDto> searchParticipants(boolean admin, Long workflowId, User user, String search,
