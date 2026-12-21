@@ -34,7 +34,7 @@
                     <div class="form-group">
                         <label for="es-id-viewers-select" th:text="#{signbook.viewers}"></label>
                         <div id="es-id-viewers-select-loading" class="es-user-select-loading position-relative w-100" aria-busy="true">
-                            <select id="es-id-viewers-select" class="auto-select-users" multiple="multiple" name="viewers">
+                            <select id="es-id-viewers-select" class="auto-select-users" multiple="multiple" name="viewers" data-es-check-external="false">
                                 <th:block th:each="viewer : ${showSignRequest.signBookLight.viewers}">
                                     <option selected="selected" th:value="${viewer.email}" th:text="${viewer.firstname + ' ' + viewer.name + ' (' + viewer.email + ')'}"></option>
                                 </th:block>

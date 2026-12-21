@@ -17,7 +17,7 @@
                     <i class="fi fi-rr-interrogation" style="font-size: 18px;"></i>
                 </a>
             </li>
-            <li class="nav-item d-none d-lg-flex align-items-center" th:if="${#authorization.expression('hasRole(''ROLE_OTP'')')}">
+            <li class="nav-item d-none d-lg-flex align-items-center" th:if="${#authorization.expression('hasAnyRole(''ROLE_OTP'', ''ROLE_OTP_VIEWER'')')}">
                 <form
                         th:action="@{/logout}"
                         method="post"

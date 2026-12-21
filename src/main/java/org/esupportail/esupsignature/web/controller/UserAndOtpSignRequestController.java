@@ -345,7 +345,7 @@ public class UserAndOtpSignRequestController {
         return "redirect:" + basePath + id;
     }
 
-    @PreAuthorize("@preAuthorizeService.commentCreator(#postitId, #userEppn)")
+    @PreAuthorize("@preAuthorizeService.commentCreator(#postitId, #userEppn, #signRequestId) && @preAuthorizeService.signRequestView(#signRequestId, #userEppn, #authUserEppn)")
     @PutMapping(value = "/comment/{signRequestId}/update/{postitId}")
     public String commentUpdate(@ModelAttribute("userEppn") String userEppn, @ModelAttribute("authUserEppn") String authUserEppn,
                                 @PathVariable("signRequestId") Long signRequestId,
@@ -364,7 +364,7 @@ public class UserAndOtpSignRequestController {
     }
 
     // AJAX-friendly endpoint to update a postit via fetch (avoid relying on _method override)
-    @PreAuthorize("@preAuthorizeService.commentCreator(#postitId, #userEppn)")
+    @PreAuthorize("@preAuthorizeService.commentCreator(#postitId, #userEppn, #signRequestId) && @preAuthorizeService.signRequestView(#signRequestId, #userEppn, #authUserEppn)")
     @PostMapping(value = "/comment-ajax/{signRequestId}/update/{postitId}", produces = org.springframework.http.MediaType.APPLICATION_JSON_VALUE)
     @ResponseBody
     public ResponseEntity<Map<String, Object>> commentUpdateAjax(@ModelAttribute("userEppn") String userEppn, @ModelAttribute("authUserEppn") String authUserEppn,
@@ -384,7 +384,7 @@ public class UserAndOtpSignRequestController {
         }
     }
 
-    @PreAuthorize("@preAuthorizeService.commentCreator(#postitId, #userEppn)")
+    @PreAuthorize("@preAuthorizeService.commentCreator(#postitId, #userEppn, #signRequestId) && @preAuthorizeService.signRequestView(#signRequestId, #userEppn, #authUserEppn)")
     @DeleteMapping(value = "/comment/{signRequestId}/delete/{postitId}")
     public String commentDelete(@ModelAttribute("userEppn") String userEppn, @ModelAttribute("authUserEppn") String authUserEppn,
                                 @PathVariable("signRequestId") Long signRequestId,
@@ -402,7 +402,7 @@ public class UserAndOtpSignRequestController {
     }
 
     // AJAX-friendly endpoint to delete a postit via fetch (avoid relying on _method override)
-    @PreAuthorize("@preAuthorizeService.commentCreator(#postitId, #userEppn)")
+    @PreAuthorize("@preAuthorizeService.commentCreator(#postitId, #userEppn, #signRequestId) && @preAuthorizeService.signRequestView(#signRequestId, #userEppn, #authUserEppn)")
     @PostMapping(value = "/comment-ajax/{signRequestId}/delete/{postitId}", produces = org.springframework.http.MediaType.APPLICATION_JSON_VALUE)
     @ResponseBody
     public ResponseEntity<Map<String, Object>> commentDeleteAjax(@ModelAttribute("userEppn") String userEppn, @ModelAttribute("authUserEppn") String authUserEppn,

@@ -362,6 +362,12 @@ public class PreAuthorizeService {
         return false;
     }
 
+    public boolean commentCreator(Long postitId, String userEppn, Long signRequestId) {
+        SignRequest signRequest = signRequestService.getById(signRequestId);
+        return signRequest != null && signRequest.getComments().stream()
+                .anyMatch(comment -> postitId.equals(comment.getId())) && commentCreator(postitId, userEppn);
+    }
+
     public boolean commentCreator(Long postitId, String userEppn) {
         Comment comment = commentService.getById(postitId);
         return comment.getCreateBy().getEppn().equals(userEppn);

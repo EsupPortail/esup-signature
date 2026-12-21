@@ -37,6 +37,8 @@ class SignBookExpirationTest {
     private final SignBookRepository repository = mock(SignBookRepository.class);
     private final SignRequestService requestService = mock(SignRequestService.class);
     private final DataService dataService = mock(DataService.class);
+    private final org.esupportail.esupsignature.service.security.otp.OtpService otpService =
+            mock(org.esupportail.esupsignature.service.security.otp.OtpService.class);
     private final MailService mailService = mock(MailService.class);
     private final SignBookService service = mock(SignBookService.class, CALLS_REAL_METHODS);
     private final SignBook signBook = new SignBook();
@@ -63,6 +65,7 @@ class SignBookExpirationTest {
         ReflectionTestUtils.setField(service, "messageSource", messages);
         ReflectionTestUtils.setField(service, "dataService", dataService);
         ReflectionTestUtils.setField(service, "mailService", mailService);
+        ReflectionTestUtils.setField(service, "otpService", otpService);
         ReflectionTestUtils.setField(service, "commentService", mock(CommentService.class));
         ReflectionTestUtils.setField(service, "logService", mock(LogService.class));
     }
@@ -97,7 +100,7 @@ class SignBookExpirationTest {
         verify(requestService).updateStatus(eq(42L), eq(SignRequestStatus.expired),
                 eq(BusinessActionType.REQUEST_REFUSED), anyString(), isNull(), eq("SUCCESS"),
                 isNull(), isNull(), isNull(), eq(1), eq("scheduler"), eq("scheduler"));
-        verify(mailService).sendRefusedMail(signBook, "Deadline passed", "scheduler");
+        verify(otpService).sendRefusedNotifications(signBook, "Deadline passed", "scheduler");
         verifyNoMoreInteractions(requestService, mailService);
         verify(repository, times(2)).findByIdForUpdate(7L);
     }

@@ -104,7 +104,7 @@ public class OtpAccessController {
                     redirectAttributes.addFlashAttribute("message", new UiMessageDto("error", message("otp.pin.identityMismatch")));
                     return "redirect:/otp-access/first/" + urlId;
                 }
-                authOtp(model, httpServletRequest, otp);
+                authOtp(model, httpServletRequest, otp, otpRole(otp));
                 return "redirect:/otp/signrequests/signbook-redirect/" + otp.getSignBook().getId();
             }
             model.addAttribute("otp", otp);
@@ -266,7 +266,7 @@ public class OtpAccessController {
         Boolean testOtp = otpService.checkOtp(urlId, password);
         if (BooleanUtils.isTrue(testOtp)) {
             logger.info("otp success for : " + urlId);
-            authOtp(model, httpServletRequest, otp);
+            authOtp(model, httpServletRequest, otp, otpRole(otp));
             return "redirect:/otp/signrequests/signbook-redirect/" + otp.getSignBook().getId();
         }
         redirectAttributes.addFlashAttribute("message", new UiMessageDto("error", message(
@@ -332,10 +332,17 @@ public class OtpAccessController {
         session.removeAttribute(OAuthAuthenticationSuccessHandler.PENDING_OTP_URL);
     }
 
-    private void authOtp(Model model, HttpServletRequest httpServletRequest, Otp otp) {
+    private String otpRole(Otp otp) {
+        if (otp.isSignature()) {
+            return "ROLE_OTP";
+        }
+        return "ROLE_OTP_VIEWER";
+    }
+
+    private void authOtp(Model model, HttpServletRequest httpServletRequest, Otp otp, String role) {
         User user = otp.getUser();
         HttpSession previousSession = httpServletRequest.getSession(false);
-        List<SimpleGrantedAuthority> authorities = List.of(new SimpleGrantedAuthority("ROLE_OTP"));
+        List<SimpleGrantedAuthority> authorities = List.of(new SimpleGrantedAuthority(role));
         Authentication authentication;
         String securityServiceName;
         if (previousSession != null
@@ -346,14 +353,13 @@ public class OtpAccessController {
                 name = oidcUser.getAttribute("usual_name");
             }
             userService.createUser(oidcUser.getName(), name, oidcUser.getAttribute("given_name"),
-                    oidcUser.getAttribute("email"), UserType.external, true);
+                    oidcUser.getAttribute("email"), UserType.external, false);
             authentication = new OAuth2AuthenticationToken(oidcUser, authorities, provider);
             securityServiceName = provider;
         } else {
             authentication = new UsernamePasswordAuthenticationToken(user.getEppn(), null, authorities);
             securityServiceName = "sms";
         }
-        userService.updateRoles(authentication.getName(), List.of("ROLE_OTP"));
         if (previousSession != null) {
             previousSession.invalidate();
         }

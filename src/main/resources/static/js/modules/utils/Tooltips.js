@@ -35,6 +35,7 @@ export function initTooltips() {
     function open(event) {
         const element = event.target.closest?.(tooltipSelector);
         if (!element || tooltips.has(element) || element.disabled
+                || element.dataset.bsToggle === 'dropdown'
                 || element.dataset.uiTooltip === 'false' || !element.getAttribute('title')
                 || document.documentElement.hasAttribute('data-es-high-contrast')) {
             return;

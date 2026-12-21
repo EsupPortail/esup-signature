@@ -48,6 +48,155 @@ import static org.mockito.Mockito.*;
 
 class SignBookServiceTest {
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"pending, true, true", "completed, true, true",
+            "exported, true, true", "draft, true, false", "uploading, true, false", "pending, false, false"})
+    void addingObserversUsesTheSameNotificationGateForInternalAndExternalUsers(
+            SignRequestStatus status, boolean enabled, boolean expected) {
+        SignBookService service = mock(SignBookService.class, CALLS_REAL_METHODS);
+        UserService userService = mock(UserService.class);
+        OtpService otpService = mock(OtpService.class);
+        GlobalProperties properties = new GlobalProperties();
+        properties.setSendCreationMailToViewers(enabled);
+        ReflectionTestUtils.setField(service, "userService", userService);
+        ReflectionTestUtils.setField(service, "otpService", otpService);
+        ReflectionTestUtils.setField(service, "globalProperties", properties);
+        SignBook book = new SignBook();
+        book.setId(42L);
+        book.setStatus(status);
+        book.setLiveWorkflow(new LiveWorkflow());
+        book.setCreateBy(new User());
+        doReturn(book).when(service).getById(42L);
+        User internal = new User();
+        internal.setId(1L);
+        internal.setEppn("internal");
+        internal.setEmail("internal@example.org");
+        internal.setUserType(UserType.ldap);
+        User external = new User();
+        external.setId(2L);
+        external.setEppn("external");
+        external.setEmail("external@example.org");
+        external.setUserType(UserType.external);
+        for (User user : List.of(internal, external)) {
+            when(userService.getUserByEmail(user.getEmail())).thenReturn(user);
+            when(userService.getByEppn(user.getEppn())).thenReturn(user);
+        }
+
+        service.addViewers(42L, List.of(internal.getEmail(), external.getEmail()));
+        service.addViewers(42L, List.of(internal.getEmail(), external.getEmail()));
+
+        for (User user : List.of(internal, external)) {
+            if (expected) {
+                verify(otpService).sendViewerNotifications(book, List.of(user.getEmail()));
+            } else {
+                verify(otpService, never()).sendViewerNotifications(any(), any());
+            }
+        }
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void startingCircuitInvitesExternalObserversAfterItBecomesPending(boolean notify) throws Exception {
+        SignBookService service = mock(SignBookService.class, CALLS_REAL_METHODS);
+        SignRequestService signRequestService = mock(SignRequestService.class);
+        UserService userService = mock(UserService.class);
+        OtpService otpService = mock(OtpService.class);
+        org.esupportail.esupsignature.service.mail.MailService mailService =
+                mock(org.esupportail.esupsignature.service.mail.MailService.class);
+        ReflectionTestUtils.setField(service, "signRequestService", signRequestService);
+        ReflectionTestUtils.setField(service, "userService", userService);
+        ReflectionTestUtils.setField(service, "otpService", otpService);
+        ReflectionTestUtils.setField(service, "mailService", mailService);
+        ReflectionTestUtils.setField(service, "logService", mock(LogService.class));
+        User creator = new User();
+        creator.setId(1L);
+        when(userService.getByEppn("creator")).thenReturn(creator);
+        SignBook book = new SignBook();
+        book.setId(42L);
+        book.setStatus(SignRequestStatus.draft);
+        LiveWorkflow workflow = new LiveWorkflow();
+        workflow.setCurrentStep(new LiveWorkflowStep());
+        book.setLiveWorkflow(workflow);
+        SignRequest request = new SignRequest();
+        request.setStatus(SignRequestStatus.draft);
+        book.getSignRequests().add(request);
+        when(signRequestService.pendingSignRequest(request, "creator")).thenReturn(true);
+        doAnswer(invocation -> {
+            assertThat(book.getStatus()).isEqualTo(SignRequestStatus.pending);
+            return null;
+        }).when(otpService).sendExternalViewerOtps(book, null);
+
+        service.pendingSignBook(book, null, "creator", "creator", false, notify);
+
+        if (notify) {
+            verify(mailService).sendCCAlert(book, null);
+            verify(otpService).sendExternalViewerOtps(book, null);
+        } else {
+            verify(mailService, never()).sendCCAlert(any(), any());
+            verify(otpService, never()).sendExternalViewerOtps(any(), any());
+        }
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void resumeInvitesObserversOnlyForTheCurrentPendingStep(boolean currentStep) {
+        SignRequestService service = mock(SignRequestService.class, CALLS_REAL_METHODS);
+        SignBookRepository signBookRepository = mock(SignBookRepository.class);
+        OtpService otpService = mock(OtpService.class);
+        org.esupportail.esupsignature.service.mail.MailService mailService =
+                mock(org.esupportail.esupsignature.service.mail.MailService.class);
+        ReflectionTestUtils.setField(service, "signBookRepository", signBookRepository);
+        ReflectionTestUtils.setField(service, "otpService", otpService);
+        ReflectionTestUtils.setField(service, "mailService", mailService);
+        ReflectionTestUtils.setField(service, "dataService", mock(DataService.class));
+        SignBook book = new SignBook();
+        book.setId(42L);
+        book.setStatus(SignRequestStatus.pending);
+        LiveWorkflow workflow = new LiveWorkflow();
+        LiveWorkflowStep step = new LiveWorkflowStep();
+        step.setId(10L);
+        workflow.setCurrentStep(step);
+        book.setLiveWorkflow(workflow);
+        when(signBookRepository.findByIdForUpdate(42L)).thenReturn(Optional.of(book));
+        Long stepId = 11L;
+        if (currentStep) {
+            stepId = 10L;
+        }
+
+        service.sendResumeNotifications(42L, stepId, "creator");
+
+        if (currentStep) {
+            verify(otpService).sendViewerNotifications(book, null);
+        } else {
+            verifyNoInteractions(otpService, mailService);
+        }
+    }
+
+    @Test
+    void viewerSessionIsRestrictedToItsInvitationAndCannotSign() {
+        SignBookService service = mock(SignBookService.class, CALLS_REAL_METHODS);
+        OtpService otpService = mock(OtpService.class);
+        ReflectionTestUtils.setField(service, "otpService", otpService);
+        org.springframework.mock.web.MockHttpServletRequest request = new org.springframework.mock.web.MockHttpServletRequest();
+        request.getSession().setAttribute(OtpService.AUTHENTICATED_OTP_URL, "viewer-link");
+        org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(
+                new org.springframework.web.context.request.ServletRequestAttributes(request));
+        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
+                new org.springframework.security.authentication.TestingAuthenticationToken("viewer", null, "ROLE_OTP_VIEWER"));
+        when(otpService.isAuthenticatedLinkAllowed("viewer-link", 42L, false)).thenReturn(true);
+        try {
+            assertThat(service.allowsOtpSession(42L, false)).isTrue();
+            assertThat(service.allowsOtpSession(43L, false)).isFalse();
+            assertThat(service.allowsOtpSession(42L, true)).isFalse();
+            when(otpService.isAuthenticatedLinkAllowed("viewer-link", 42L, false)).thenReturn(false);
+            assertThat(service.allowsOtpSession(42L, false)).isFalse();
+            verify(otpService, never()).isAuthenticatedLinkAllowed(any(), any(), eq(true));
+        } finally {
+            org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
+            org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        }
+    }
+
     @Test
     void wizardTagParametersCannotModifyFinishedRequests() {
         SignBook signBook = new SignBook();

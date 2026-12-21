@@ -313,14 +313,20 @@ export default class SelectUser {
 
     displayExternalsError(e) {
         const container = SelectUser.getExternalUsersContainer(this.selectField.getAttribute("id"));
+        if (container == null) {
+            return;
+        }
         const errorId = "es-id-external-users-error-" + this.selectField.getAttribute("id").slice("es-id-".length);
-        const tempUsersDiv = container;
         if (document.getElementById(errorId) == null) {
-            const fragment = cloneTemplate(e.status === 500 ? 'es-id-external-user-error-template' : 'es-id-external-user-retry-template');
+            let templateId = 'es-id-external-user-retry-template';
+            if (e.status === 500) {
+                templateId = 'es-id-external-user-error-template';
+            }
+            const fragment = cloneTemplate(templateId);
             fragment.firstElementChild.id = errorId;
             const detail = fragment.querySelector('[data-error-detail]');
             if (detail) detail.textContent = e.responseJSON?.message || '';
-            tempUsersDiv.append(fragment);
+            container.append(fragment);
         }
     }
 

@@ -356,7 +356,7 @@
                         <form id="es-id-add-viewers-form" th:method="post" th:action="'/user/signbooks/add-viewers/' + ${showSignRequest.signBookLight.id}">
                             <label for="es-id-viewers" class="form-label" th:text="#{requestModal.viewers.choose}"></label>
                             <div id="es-id-viewers-loading" class="es-user-select-loading position-relative w-100 mb-4" aria-busy="true">
-                                <select id="es-id-viewers" class="auto-select-users" name="viewers" size="1" multiple="multiple">
+                                <select id="es-id-viewers" class="auto-select-users" name="viewers" data-es-check-external="false" size="1" multiple="multiple">
                                     <option data-placeholder="true"></option>
                                     <th:block th:each="viewer : ${showSignRequest.signBookLight.viewers}">
                                         <option selected="selected" th:value="${viewer.email}" th:text="${viewer.firstname + ' ' + viewer.name + ' (' + viewer.email + ')'}"></option>

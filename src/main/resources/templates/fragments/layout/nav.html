@@ -146,7 +146,7 @@
                     <div th:replace="~{fragments/layout/language-selector :: language-selector}"></div>
                 </li>
                 <li class="nav-item d-flex align-items-center gap-1"
-                    th:with="otpLogout=${#authorization.expression('hasRole(''ROLE_OTP'')')}">
+                    th:with="otpLogout=${#authorization.expression('hasAnyRole(''ROLE_OTP'', ''ROLE_OTP_VIEWER'')')}">
                     <button id="es-id-user-toggle" class="btn text-nowrap es-btn-transparent user-toggle d-inline-flex flex-row-reverse flex-lg-row align-items-center me-1 p-1 px-3"
                        th:classappend="${ {true: 'es-navbar-active', false: null}[activeMenu == 'user']}"
                        th:aria-current="${currentSection[activeMenu == 'user']}"
@@ -201,7 +201,7 @@
                     </a>
                 </li>
             </ul>
-    <div id="es-id-user-infos" th:if="${user.name != null && !#authorization.expression('hasRole(''ROLE_OTP'')')}" th:classappend="${ {true: 'd-none'}[isUserOnSu]}" class="alert alert-light position-absolute user-infos es-drop-shadows collapse text-start p-2 p-sm-3 mb-0">
+    <div id="es-id-user-infos" th:if="${user.name != null && !#authorization.expression('hasAnyRole(''ROLE_OTP'', ''ROLE_OTP_VIEWER'')')}" th:classappend="${ {true: 'd-none'}[isUserOnSu]}" class="alert alert-light position-absolute user-infos es-drop-shadows collapse text-start p-2 p-sm-3 mb-0">
         <div id="es-id-user-infos-identity" class="d-flex align-items-center gap-3 mb-3">
             <div id="es-id-navbar-user-avatar2" class="rounded-circle text-dark d-flex align-items-center justify-content-center fw-semibold"
                  style="width: 3rem; height: 3rem; flex-shrink: 0;"

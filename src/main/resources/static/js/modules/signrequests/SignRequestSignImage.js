@@ -470,7 +470,6 @@ const userParamsForm = document.getElementById('es-id-user-params-form');
                         carousel.querySelectorAll('[data-bs-slide]').forEach(button => {
                             button.dataset.bsTarget = '#carouselSign2';
                             button.classList.add('w-auto', 'px-2');
-                            button.classList.toggle('d-none', signImageIds.length + 2 <= 4);
                         });
                         const images = [
                             {number: 999998, src: '/ws-secure/ui/signatures/default-image', label: modalSignaturesContainer.dataset.nameLabel},
@@ -484,7 +483,15 @@ const userParamsForm = document.getElementById('es-id-user-params-form');
                         if (stateImages.length > signImageIds.length + 1) {
                             images[1].src = 'data:image/png;base64,' + stateImages[signImageIds.length + 1];
                         }
-                        images.forEach((image, index) => {
+                        const availableImages = images.filter(image => image.number !== 999997
+                            || (currentUserSignatureState?.firstname?.trim() && currentUserSignatureState?.name?.trim()));
+                        if (selectedExistingSignImageNumber === 999997 && availableImages.length !== images.length) {
+                            selectExistingSignature(null);
+                        }
+                        carousel.querySelectorAll('[data-bs-slide]').forEach(button => {
+                            button.classList.toggle('d-none', availableImages.length <= 4);
+                        });
+                        availableImages.forEach((image, index) => {
                             if (index % 4 === 0) {
                                 const item = document.createElement('div');
                                 item.className = 'carousel-item';
@@ -495,7 +502,19 @@ const userParamsForm = document.getElementById('es-id-user-params-form');
                                 items.append(item);
                             }
                             const thumbnail = cloneTemplate('es-id-signature-thumbnail-template');
-                            thumbnail.querySelector('img').src = image.src;
+                            const thumbnailImage = thumbnail.querySelector('img');
+                            if (image.number === 999997) {
+                                const choice = thumbnail.querySelector('.sign-with-image-btn').parentElement;
+                                choice.classList.add('d-none');
+                                thumbnailImage.addEventListener('load', () => choice.classList.remove('d-none'), {once: true});
+                                thumbnailImage.addEventListener('error', () => {
+                                    choice.remove();
+                                    if (selectedExistingSignImageNumber === image.number) {
+                                        selectExistingSignature(null);
+                                    }
+                                }, {once: true});
+                            }
+                            thumbnailImage.src = image.src;
                             thumbnail.querySelector('img').alt = image.label || modalSignaturesContainer.dataset.imageLabel;
                             thumbnail.querySelector('.sign-with-image-btn').dataset.signImageNumber = image.number;
                             const input = thumbnail.querySelector('input');

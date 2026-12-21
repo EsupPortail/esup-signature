@@ -37,7 +37,5 @@ public interface OtpRepository extends CrudRepository<Otp, Long>  {
 
     List<Otp> findByUser(User user);
 
-    boolean existsByUserAndSignBookAndIdGreaterThan(User user, SignBook signBook, Long id);
-
     List<Otp> findByUserAndSignBook(User user, SignBook signBook);
 }

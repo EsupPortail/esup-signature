@@ -4,10 +4,10 @@
 <head></head>
 <body>
 <th:block layout:fragment="navigation">
-    <th:block th:if="${#authorization.expression('hasRole(''ROLE_OTP'')')}">
+    <th:block th:if="${#authorization.expression('hasAnyRole(''ROLE_OTP'', ''ROLE_OTP_VIEWER'')')}">
         <header th:replace="~{fragments/layout/nav-otp :: nav-otp}"></header>
     </th:block>
-    <th:block th:unless="${#authorization.expression('hasRole(''ROLE_OTP'')')}">
+    <th:block th:unless="${#authorization.expression('hasAnyRole(''ROLE_OTP'', ''ROLE_OTP_VIEWER'')')}">
         <header th:replace="~{fragments/layout/nav :: nav}"></header>
     </th:block>
 </th:block>

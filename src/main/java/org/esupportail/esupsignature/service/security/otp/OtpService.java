@@ -84,6 +84,46 @@ public class OtpService {
     }
 
     @Transactional
+    public void sendViewerNotifications(SignBook signBook, List<String> emails) {
+        mailService.sendCCAlert(signBook, emails);
+        sendExternalViewerOtps(signBook, emails);
+    }
+
+    @Transactional
+    public void sendExternalViewerOtps(SignBook signBook, List<String> emails) {
+        for (User viewer : signBook.getViewers()) {
+            if (UserType.external.equals(viewer.getUserType())
+                    && (emails == null || emails.stream().anyMatch(viewer.getEmail()::equalsIgnoreCase))) {
+                generateOtpForSignRequest(signBook.getId(), viewer.getId(), null, false);
+            }
+        }
+    }
+
+    @Transactional(noRollbackFor = EsupSignatureMailException.class)
+    public boolean sendViewerNotification(SignBook signBook, User viewer, String notification) {
+        SignBook current = signBookRepository.findByIdForUpdate(signBook.getId()).orElseThrow();
+        if (!current.getViewers().contains(viewer) || !UserType.external.equals(viewer.getUserType())) {
+            return false;
+        }
+        return generateOtpForSignRequest(current, viewer.getId(), null, false, true, null, notification) != null;
+    }
+
+    @Transactional
+    public void sendRefusedNotifications(SignBook signBook, String comment, String userEppn) {
+        if (mailService.sendRefusedMail(signBook, comment, userEppn)) {
+            String notification = "refused";
+            if (signBook.getStatus() == SignRequestStatus.expired) {
+                notification = "expired";
+            }
+            for (User viewer : signBook.getViewers()) {
+                if (UserType.external.equals(viewer.getUserType())) {
+                    sendViewerNotification(signBook, viewer, notification);
+                }
+            }
+        }
+    }
+
+    @Transactional
     public Otp generateOtpForReplay(Long id, Long extUserId, String phone) throws EsupSignatureMailException {
         SignBook signBook = signBookRepository.findByIdForUpdate(id).orElseThrow();
         if (signBook.hasSignedRecipient(extUserId)) {
@@ -147,11 +187,18 @@ public class OtpService {
         }
         current = otpRepository.findByUrlIdForUpdate(previousOtp.getUrlId());
         if (isCurrentOtpRenewalBlocked(current)
-                || otpRepository.existsByUserAndSignBookAndIdGreaterThan(current.getUser(), signBook, current.getId())) {
+                || hasNewerOtp(current, signBook)) {
             return null;
         }
         return generateOtpForSignRequest(signBook, current.getUser().getId(), current.getPhoneNumber(),
                 current.isSignature(), true, current.getAllowedExternalAuths());
+    }
+
+    private boolean hasNewerOtp(Otp current, SignBook signBook) {
+        boolean observer = signBook.getViewers().contains(current.getUser());
+        return otpRepository.findByUserAndSignBook(current.getUser(), signBook).stream()
+                .anyMatch(otp -> otp.getId() > current.getId()
+                        && (!observer || otp.isSignature().equals(current.isSignature())));
     }
 
     @Transactional
@@ -161,9 +208,18 @@ public class OtpService {
     }
 
     private Otp generateOtpForSignRequest(SignBook signBook, Long extUserId, String phone, boolean signature, boolean sendMail, String allowedExternalAuths) throws EsupSignatureMailException {
+        return generateOtpForSignRequest(signBook, extUserId, phone, signature, sendMail, allowedExternalAuths, null);
+    }
+
+    private Otp generateOtpForSignRequest(SignBook signBook, Long extUserId, String phone, boolean signature,
+                                          boolean sendMail, String allowedExternalAuths, String notification) {
         User extUser = userService.getById(extUserId);
         if(extUser.getUserType().equals(UserType.external)) {
-            if(!signBook.getStatus().equals(SignRequestStatus.pending) && !signBook.getStatus().equals(SignRequestStatus.completed) && !signBook.getStatus().equals(SignRequestStatus.exported)) {
+            boolean observerConsultation = !signature && signBook.getViewers().contains(extUser)
+                    && (signBook.getStatus() == SignRequestStatus.refused || signBook.getStatus() == SignRequestStatus.expired
+                    || signBook.getStatus() == SignRequestStatus.archived || signBook.getStatus() == SignRequestStatus.cleaned);
+            if (!signBook.getStatus().equals(SignRequestStatus.pending) && !signBook.getStatus().equals(SignRequestStatus.completed)
+                    && !signBook.getStatus().equals(SignRequestStatus.exported) && !observerConsultation) {
                 return null;
             }
             List<Otp> previousOtps = otpRepository.findByUserAndSignBook(extUser, signBook);
@@ -194,18 +250,23 @@ public class OtpService {
             otp.setForceSms(extUser.getForceSms() != null && extUser.getForceSms());
             String urlId = UUID.randomUUID().toString();
             otp.setUrlId(urlId);
+            if (notification != null && !mailService.sendOtp(otp, signBook, false, notification)) {
+                return null;
+            }
             signBook.setLastOtp(urlId);
             for (Otp previousOtp : previousOtps) {
-                previousOtp.setRevoked(true);
-                previousOtp.setPassword(null);
-                previousOtp.setSmsSended(false);
-                previousOtp.setTries(getMaxTries(previousOtp));
+                if (!signBook.getViewers().contains(extUser) || previousOtp.isSignature().equals(signature)) {
+                    previousOtp.setRevoked(true);
+                    previousOtp.setPassword(null);
+                    previousOtp.setSmsSended(false);
+                    previousOtp.setTries(getMaxTries(previousOtp));
+                }
             }
             if(StringUtils.hasText(phone)) {
                 userService.updatePhone(extUser.getEppn(), phone);
             }
             otpRepository.save(otp);
-            if (sendMail) {
+            if (sendMail && notification == null) {
                 mailService.sendOtp(otp, signBook, signature);
             }
             logger.info("new url for otp : " + urlId);

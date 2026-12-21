@@ -20,7 +20,7 @@
     </ul>
     <hr>
     <div th:if="${currentUri != null && (currentUri == '/user' || currentUri == '/user/users' || (signRequestLight != null && currentUri == '/user/signrequests/' + signRequestLight.id))}" class="col-12 text-center">
-        <button id="es-id-help-start-button" class="btn btn-primary mx-auto" th:text="#{help.tutorial.restart}"></button>
+        <button id="es-id-help-start-button" th:unless="${#authorization.expression('hasRole(''ROLE_OTP_VIEWER'')')}" class="btn btn-primary mx-auto" th:text="#{help.tutorial.restart}"></button>
     </div>
     <hr>
     <p>

@@ -54,6 +54,8 @@ class SignRequestToolsTemplateTest {
         applicationContext.setServletContext(servletContext);
         applicationContext.register(SecurityConfiguration.class);
         applicationContext.refresh();
+        applicationContext.getBeanFactory().registerSingleton("preAuthorizeService",
+                org.mockito.Mockito.mock(org.esupportail.esupsignature.service.security.PreAuthorizeService.class));
         servletContext.setAttribute(WebApplicationContext.ROOT_WEB_APPLICATION_CONTEXT_ATTRIBUTE, applicationContext);
     }
 
@@ -63,6 +65,35 @@ class SignRequestToolsTemplateTest {
         if (applicationContext != null) {
             applicationContext.close();
         }
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"ROLE_OTP", "ROLE_OTP_VIEWER"})
+    void otpDownloadKeepsNavigationDownloadsAndProofReport(String role) {
+        org.jsoup.nodes.Document html = org.jsoup.Jsoup.parse(renderOtpDownload(role, 42L));
+        assertThat(html.select("a[href='otp/signrequests/43']")).isNotEmpty();
+        assertThat(html.select("a[href='/ws-secure/global/get-last-file/42']")).isNotEmpty();
+        assertThat(html.select("a[href='/ws-secure/global/get-last-files/7']")).isNotEmpty();
+        assertThat(html.select("a[href='/ws-secure/global/get-last-file-report/42']")).isNotEmpty();
+        assertThat(html.select("#es-id-infos-btn, #es-id-forward-btn, #es-id-add-spot-button")).isEmpty();
+        assertThat(html.select("a[href='/public/control/document-token-42']")).isNotEmpty();
+        assertThat(html.select("a[href^='/user/validation/document/']")).isEmpty();
+        if ("ROLE_OTP_VIEWER".equals(role)) {
+            assertThat(html.select("#es-id-help-start-button")).isEmpty();
+        } else {
+            assertThat(html.select("#es-id-help-start-button")).hasSize(1);
+        }
+        assertThat(html.selectFirst("#es-id-details-validation-link").attr("href"))
+                .isEqualTo("/public/control/document-token-42");
+    }
+
+    @Test
+    void internalSessionsKeepTheFullValidationPage() {
+        org.jsoup.nodes.Document html = org.jsoup.Jsoup.parse(renderOtpDownload("ROLE_USER", 42L));
+        assertThat(html.select("a[href='/user/validation/document/42']")).isNotEmpty();
+        assertThat(html.select("a[href^='/public/control/']")).isEmpty();
+        assertThat(html.selectFirst("#es-id-details-validation-link").attr("href"))
+                .isEqualTo("/user/validation/document/42");
     }
 
     @Test
@@ -133,9 +164,25 @@ class SignRequestToolsTemplateTest {
     }
 
     private String render(boolean currentUserAsSigned, SignRequestStatus status, SignRequestStatus parentStatus, boolean resumeAllowed, boolean enableSendByEmail) {
+        return render(currentUserAsSigned, status, parentStatus, resumeAllowed, enableSendByEmail, "ROLE_USER", null);
+    }
+
+    String renderOtpDownload(String role, Long documentId) {
+        return render(false, SignRequestStatus.completed, SignRequestStatus.completed, false, false, role, documentId);
+    }
+
+    private String render(boolean currentUserAsSigned, SignRequestStatus status, SignRequestStatus parentStatus,
+                          boolean resumeAllowed, boolean enableSendByEmail, String role, Long documentId) {
         ShowSignRequestDto.SignRequestLightDto signRequest = new ShowSignRequestDto.SignRequestLightDto();
         signRequest.setId(42L);
         signRequest.setStatus(status);
+        signRequest.setDeleted(false);
+        signRequest.setLinks(List.of());
+        signRequest.setCreateBy(new ShowSignRequestDto.SignRequestUserDto());
+        if (documentId != null) {
+            signRequest.setId(documentId);
+        }
+        signRequest.setToken("document-token-" + signRequest.getId());
 
         SignBookLightDto signBook = new SignBookLightDto();
         signBook.setId(7L);
@@ -145,6 +192,7 @@ class SignRequestToolsTemplateTest {
         SignRequestFullDto signRequestFull = new SignRequestFullDto();
         signRequestFull.setSignable(false);
         signRequestFull.setEditable(false);
+        signRequestFull.setUpdateAllowed(false);
         signRequestFull.setManager(status == SignRequestStatus.expired);
         signRequestFull.setSpotAddAllowed(false);
         signRequestFull.setNbSignRequests(1);
@@ -162,6 +210,26 @@ class SignRequestToolsTemplateTest {
         showSignRequest.setWorkflow(new ShowSignRequestDto.WorkflowMetaDto());
         showSignRequest.setSignRequestTabs(List.of());
 
+        if (documentId != null) {
+            showSignRequest.setUrlProfil("otp");
+            showSignRequest.setViewRight(true);
+            showSignRequest.getWorkflow().setAuthorizeClone(false);
+            showSignRequest.setAttachments(List.of());
+            showSignRequest.setLastSignedDocumentContentType("application/pdf");
+            showSignRequest.getWorkflow().setDownloadAllowed(true);
+            showSignRequest.getWorkflow().setExternalCanReaderAttachments(true);
+            signRequestFull.setNbSignRequests(2);
+            ShowSignRequestDto.SignRequestTabDto first = new ShowSignRequestDto.SignRequestTabDto();
+            first.setId(42L);
+            first.setTitle("Document A");
+            first.setStatus(SignRequestStatus.completed);
+            ShowSignRequestDto.SignRequestTabDto second = new ShowSignRequestDto.SignRequestTabDto();
+            second.setId(43L);
+            second.setTitle("Document B");
+            second.setStatus(SignRequestStatus.completed);
+            showSignRequest.setSignRequestTabs(List.of(first, second));
+        }
+
         ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
         resolver.setPrefix("templates/");
         resolver.setSuffix(".html");
@@ -175,7 +243,7 @@ class SignRequestToolsTemplateTest {
         engine.setTemplateEngineMessageSource(messages);
 
         UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
-                "template-test", null, List.of(new SimpleGrantedAuthority("ROLE_USER")));
+                "template-test", null, List.of(new SimpleGrantedAuthority(role)));
         SecurityContextHolder.getContext().setAuthentication(authentication);
         MockHttpServletRequest servletRequest = new MockHttpServletRequest(servletContext);
         servletRequest.setUserPrincipal(authentication);
@@ -185,13 +253,25 @@ class SignRequestToolsTemplateTest {
                 new ThymeleafEvaluationContext(applicationContext, null));
         User user = new User();
         user.setUserType(UserType.ldap);
+        if (documentId != null && !"ROLE_USER".equals(role)) {
+            user.setUserType(UserType.external);
+        }
         context.setVariable("user", user);
         context.setVariable("showSignRequest", showSignRequest);
         context.setVariable("signRequestLight", signRequest);
         context.setVariable("signRequestFull", signRequestFull);
         org.esupportail.esupsignature.config.GlobalProperties globalProperties = new org.esupportail.esupsignature.config.GlobalProperties();
         globalProperties.setEnableSendByEmail(enableSendByEmail);
+        globalProperties.setHideSendSignRequest(false);
         context.setVariable("globalProperties", org.esupportail.esupsignature.dto.ui.global.UiGlobalPropertiesDto.fromGlobalProperties(globalProperties));
-        return engine.process("user/signrequests/includes/tools", Set.of("tools"), context);
+        String rendered = engine.process("user/signrequests/includes/tools", Set.of("tools"), context);
+        if (documentId != null) {
+            context.setVariable("tabsId", "es-test-document-tabs");
+            rendered += engine.process("user/signrequests/includes/ws-tabs", Set.of("ws-tabs"), context);
+            rendered += engine.process("user/signrequests/includes/show-sections", Set.of("sign-buttons"), context);
+            rendered += engine.process("user/signrequests/includes/details", Set.of("#es-id-details-validation-link"), context);
+            rendered += engine.process("fragments/widgets/help-dialog", Set.of("#es-id-help-start-button"), context);
+        }
+        return rendered;
     }
 }

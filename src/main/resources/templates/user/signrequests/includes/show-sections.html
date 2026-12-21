@@ -10,7 +10,7 @@
             th:id="'es-id-document-circuit-toggle-' + ${tabsId}"
             th:if="${user.userType.name() != 'external' || !showSignRequest.workflow.disableSidebarForExternal}"
             class="es-display-side-btn btn btn-sm btn-light flex-shrink-0"
-            th:classappend="${!#authorization.expression('hasRole(''ROLE_OTP'')')} ? 'd-xxl-none' : ''"
+            th:classappend="${!#authorization.expression('hasAnyRole(''ROLE_OTP'', ''ROLE_OTP_VIEWER'')')} ? 'd-xxl-none' : ''"
             data-bs-toggle="offcanvas"
             data-bs-target="#es-id-sidebar"
             aria-controls="es-id-sidebar"
@@ -57,7 +57,7 @@
                     th:aria-label="#{common.action.close}"></button>
         </div>
         <button id="es-id-infos-btn" tabindex="0" class="d-flex justify-content-center btn es-btn-transparent" th:title="#{signButtons.information}" data-bs-toggle="modal" data-bs-target="#es-id-details-modal"
-                th:if="${!#authorization.expression('hasRole(''ROLE_OTP'')')}">
+                th:if="${!#authorization.expression('hasAnyRole(''ROLE_OTP'', ''ROLE_OTP_VIEWER'')')}">
             <i class="fi fi-rr-info"></i>
         </button>
         <button th:if="${signRequestFull.updateAllowed && (signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).pending || signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).draft)}" type="button" class="d-flex justify-content-center btn es-btn-transparent" th:title="#{common.label.generalSettings}" data-bs-toggle="modal" data-bs-target="#es-id-update-signbook-modal">
@@ -84,7 +84,8 @@
         <button th:if="${user.userType.name() != 'external' && showSignRequest.externalsRecipients != null && showSignRequest.externalsRecipients.size() > 0}" class="d-flex justify-content-center btn es-btn-transparent" th:title="#{signButtons.shareLink}" data-bs-toggle="modal" data-bs-target="#es-id-send-link-modal">
             <i class="fi fi-rr-share"></i>
         </button>
-        <a th:if="${signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).completed || signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).exported}" class="d-flex justify-content-center btn es-btn-transparent" th:href="'/user/validation/document/' + ${signRequestLight.id}" th:title="#{signButtons.validate}">
+        <a th:if="${signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).completed || signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).exported}" class="d-flex justify-content-center btn es-btn-transparent" th:with="validationUrls=${ {true: '/public/control/' + signRequestLight.token, false: '/user/validation/document/' + signRequestLight.id} }"
+               th:href="${validationUrls[#authorization.expression('hasAnyRole(''ROLE_OTP'', ''ROLE_OTP_VIEWER'')')]}" th:title="#{signButtons.validate}">
             <i class="fi fi-rr-audit"></i>
         </a>
         <div id="es-id-forward-button-wrapper" th:if="${signRequestFull.signable && globalProperties.enableTransfertForUsers}" class="d-flex d-none" data-ui-tooltip="true" th:data-disabled-title="#{requestModal.forward.disabled.signatureElements}">
@@ -120,7 +121,8 @@
                   th:if="${showSignRequest.viewRight && (signRequestLight.deleted || signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).completed || signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).exported || signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).archived || signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).cleaned)}">
             <li>
                 <a tabindex="0" th:if="${signRequestLight.status != T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).exported}"
-                   class="btn btn es-btn-floating bg-dark d-none" th:href="'/user/validation/document/' + ${signRequestLight.id}" th:title="#{signButtons.validate}">
+                   class="btn btn es-btn-floating bg-dark d-none" th:with="validationUrls=${ {true: '/public/control/' + signRequestLight.token, false: '/user/validation/document/' + signRequestLight.id} }"
+               th:href="${validationUrls[#authorization.expression('hasAnyRole(''ROLE_OTP'', ''ROLE_OTP_VIEWER'')')]}" th:title="#{signButtons.validate}">
                     <i class="fi fi-rr-registration-paper"></i>
                 </a>
             </li>

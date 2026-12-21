@@ -18,6 +18,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.context.support.StaticMessageSource;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -44,6 +45,13 @@ import static org.mockito.Mockito.when;
 
 class OtpAccessControllerTest {
 
+    private String expectedRole(boolean signature) {
+        if (signature) {
+            return "ROLE_OTP";
+        }
+        return "ROLE_OTP_VIEWER";
+    }
+
     @AfterEach
     void clearAuthentication() {
         SecurityContextHolder.clearContext();
@@ -69,8 +77,9 @@ class OtpAccessControllerTest {
         verifyNoInteractions(users);
     }
 
-    @Test
-    void authenticatesOnlyAfterPinVerificationAndRotatesSession() {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void authenticatesOnlyAfterPinVerificationAndRotatesSession(boolean signature) {
         GlobalProperties properties = new GlobalProperties();
         properties.setSmsRequired(false);
         OtpService service = mock(OtpService.class);
@@ -80,6 +89,8 @@ class OtpAccessControllerTest {
         SignBook signBook = new SignBook();
         signBook.setId(42L);
         Otp otp = new Otp();
+        otp.setSignature(signature);
+        otp.setUrlId("link");
         otp.setUser(user);
         otp.setSignBook(signBook);
         when(service.getAndCheckOtpFromDatabase("link")).thenReturn(otp);
@@ -90,8 +101,10 @@ class OtpAccessControllerTest {
         assertThat(controller(properties, service, users).auth("link", "123456", new ExtendedModelMap(),
                 new RedirectAttributesModelMap(), request)).isEqualTo("redirect:/otp/signrequests/signbook-redirect/42");
         assertThat(request.getSession().getId()).isNotEqualTo(sessionId);
+        assertThat(request.getSession().getAttribute(OtpService.AUTHENTICATED_OTP_URL)).isEqualTo("link");
         assertThat(SecurityContextHolder.getContext().getAuthentication().getAuthorities())
-                .extracting(authority -> authority.getAuthority()).containsExactly("ROLE_OTP");
+                .extracting(authority -> authority.getAuthority()).containsExactly(expectedRole(signature));
+        verify(users, never()).updateRoles(any(), any());
     }
 
     @Test
@@ -160,10 +173,11 @@ class OtpAccessControllerTest {
         verify(service, never()).sendOtpCode(any(), any());
     }
 
-    @Test
-    void preservesOidcIdentityAndProviderAfterSuccessfulPinVerification() {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void preservesOidcIdentityAndProviderAfterSuccessfulPinVerification(boolean signature) {
         OtpService service = mock(OtpService.class);
-        oidcOtp(service);
+        oidcOtp(service).setSignature(signature);
         when(service.checkOtp("link", "123456")).thenReturn(true);
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.getSession().setAttribute("securityServiceName", "franceconnect");
@@ -175,7 +189,7 @@ class OtpAccessControllerTest {
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isInstanceOf(OAuth2AuthenticationToken.class);
         assertThat(SecurityContextHolder.getContext().getAuthentication().getName()).isEqualTo("oidc-subject");
         assertThat(SecurityContextHolder.getContext().getAuthentication().getAuthorities())
-                .extracting(authority -> authority.getAuthority()).containsExactly("ROLE_OTP");
+                .extracting(authority -> authority.getAuthority()).containsExactly(expectedRole(signature));
         assertThat(request.getSession().getAttribute("securityServiceName")).isEqualTo("franceconnect");
     }
 
@@ -227,12 +241,12 @@ class OtpAccessControllerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(booleans = {false, true})
-    void federatedOnlyInvitationAuthenticatesWithoutPinOnlyForItsRecipient(boolean matches) {
+    @CsvSource({"true, true", "true, false", "false, true", "false, false"})
+    void federatedOnlyInvitationAuthenticatesWithoutPinOnlyForItsRecipient(boolean matches, boolean signature) {
         OtpService service = mock(OtpService.class);
         Otp otp = oidcOtp(service);
         otp.setUrlId("link");
-        otp.setSignature(true);
+        otp.setSignature(signature);
         otp.getSignBook().setStatus(SignRequestStatus.pending);
         otp.setAllowedExternalAuths("franceconnect");
         SignBookService signBooks = mock(SignBookService.class);
@@ -246,8 +260,9 @@ class OtpAccessControllerTest {
         ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
         messages.setBasename("i18n/messages");
         messages.setDefaultEncoding("UTF-8");
+        UserService users = mock(UserService.class);
         OtpAccessController controller = new OtpAccessController(new GlobalProperties(), service, signBooks,
-                mock(UserService.class), List.of(franceConnect), clients, messages);
+                users, List.of(franceConnect), clients, messages);
 
         MockHttpServletRequest request = new MockHttpServletRequest();
         String email = "external@example.org";
@@ -260,6 +275,11 @@ class OtpAccessControllerTest {
         verify(service, never()).checkOtp(any(), any());
         if (matches) {
             assertThat(view).isEqualTo("redirect:/otp/signrequests/signbook-redirect/42");
+            assertThat(SecurityContextHolder.getContext().getAuthentication().getAuthorities())
+                    .extracting(authority -> authority.getAuthority()).containsExactly(expectedRole(signature));
+            verify(users).createUser("oidc-subject", "Name", "Firstname", "external@example.org",
+                    org.esupportail.esupsignature.entity.enums.UserType.external, false);
+            verify(users, never()).updateRoles(any(), any());
             assertThat(request.getSession().getAttribute(OtpService.AUTHENTICATED_OTP_URL)).isEqualTo("link");
         } else {
             assertThat(view).isEqualTo("redirect:/otp-access/first/link");
