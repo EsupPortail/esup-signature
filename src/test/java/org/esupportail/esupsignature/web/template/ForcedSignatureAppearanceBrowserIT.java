@@ -82,7 +82,7 @@ class ForcedSignatureAppearanceBrowserIT {
                         route.fulfill(new Route.FulfillOptions().setContentType("text/javascript")
                                 .setBody(Files.readString(Path.of("src/main/resources/static" + path))
                                         .replace("@resource.version@", PlaywrightTestSupport.resourceVersion())));
-                    } else if (path.equals("/qr.png")) {
+                    } else if (path.equals("/qr.png") || path.equals("/ws-secure/ui/signatures/default-paraphe")) {
                         route.fulfill(new Route.FulfillOptions().setContentType("image/png").setBodyBytes(
                                 java.util.Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9uoAAAAASUVORK5CYII=")));
                     } else if (path.startsWith("/vendor/")) {
@@ -164,6 +164,7 @@ class ForcedSignatureAppearanceBrowserIT {
                         });
                         await import('/js/modules/signrequests/SignRequestSignImage.js?version=@resource.version@');
                         document.dispatchEvent(new CustomEvent('userSignatureUpdated', {detail: {
+                            firstname: 'Camille', name: 'Martin',
                             signImageIds: [1,2,3,4,5,6,7,8,9], signImages: []
                         }}));
                         const modal = document.getElementById('es-id-add-sign-image');

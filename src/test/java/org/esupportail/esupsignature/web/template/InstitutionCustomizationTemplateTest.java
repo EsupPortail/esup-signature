@@ -55,7 +55,8 @@ class InstitutionCustomizationTemplateTest {
         context.setVariable("userDocumentationUrl", "https://" + domain + "/guide");
         context.setVariable("versionApp", "test");
         context.setVariable("resourceVersion", PlaywrightTestSupport.resourceVersion());
-        context.setVariable("currentUri", "/user");
+        // Use a page without the tutorial button, which requires a web security context.
+        context.setVariable("currentUri", "/user/workflows");
 
         Document title = render(engine, context, "fragments/layout/head-lite", "title");
         assertThat(title.title()).isEqualTo(institution + " Signature");
