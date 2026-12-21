@@ -9,6 +9,7 @@ import org.springframework.mock.web.MockServletContext;
 import org.thymeleaf.context.WebContext;
 import org.thymeleaf.web.servlet.JakartaServletWebApplication;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
@@ -22,6 +23,7 @@ class RgaaLotOneTemplateTest {
         MockServletContext mockServletContext = new MockServletContext();
         WebContext webContext = new WebContext(JakartaServletWebApplication.buildApplication(mockServletContext)
                 .buildExchange(new MockHttpServletRequest(mockServletContext), new MockHttpServletResponse()), Locale.FRENCH);
+        webContext.setVariable("securityServices", List.of());
         Document header = render("signin", webContext, ".es-auth-card-header");
         assertThat(header.select("img, svg[role=img]")).isNotEmpty().allSatisfy(logo -> {
             String accessibleName = logo.attr("aria-label");
