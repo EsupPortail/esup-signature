@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 import org.springframework.stereotype.Component;
 
@@ -15,6 +16,7 @@ public class OAuth2FailureHandler implements AuthenticationFailureHandler {
 
     private static final Logger logger = LoggerFactory.getLogger(OAuth2FailureHandler.class);
     public static final String AFTER_OAUTH_FAILURE_REDIRECT = "after_oauth_failure_redirect";
+    public static final String AUTHORIZATION_REQUEST_NOT_FOUND = "authorization_request_not_found";
     private static final String ACCESS_DENIED = "access_denied";
 
     @Override
@@ -37,7 +39,13 @@ public class OAuth2FailureHandler implements AuthenticationFailureHandler {
             }
         }
 
-        logger.error("OAuth2 authentication failure", exception);
+        if (exception instanceof OAuth2AuthenticationException oauth2AuthenticationException
+                && AUTHORIZATION_REQUEST_NOT_FOUND.equals(oauth2AuthenticationException.getError().getErrorCode())) {
+            logger.warn("OAuth2 authentication failure: {} - possible cause: login session expired or unavailable",
+                    exception.getMessage());
+        } else {
+            logger.error("OAuth2 authentication failure", exception);
+        }
         logger.warn("OAuth2/OIDC error received - error: {}, description: {}, state: {}",
                 error, errorDescription, state);
 

@@ -1,5 +1,12 @@
 package org.esupportail.esupsignature.security;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import org.slf4j.LoggerFactory;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2Error;
 import org.esupportail.esupsignature.ExpectedErrorLogsExtension;
 import org.esupportail.esupsignature.service.utils.sign.MobileSignTokenService;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -569,6 +576,7 @@ class GlobalSecurityAttackSurfaceTest {
             String view = controller.oauth2Error("access_denied", "provider denied", null, "state-123", model);
 
             assertEquals("otp/oauth2-error", view);
+            assertEquals(false, model.getAttribute("oauth2SessionUnavailable"));
             assertEquals("access_denied", model.getAttribute("oauth2Error"));
             assertEquals("provider denied", model.getAttribute("oauth2ErrorDescription"));
             assertEquals("state-123", model.getAttribute("oauth2State"));
@@ -576,6 +584,21 @@ class GlobalSecurityAttackSurfaceTest {
             assertNotNull(errorMessage);
             assertFalse(errorMessage.toString().isBlank());
             assertNotEquals("provider denied", errorMessage.toString());
+        }
+
+        @Test
+        void missingAuthorizationRequestShouldExplainHowToResumeWithExistingLink() {
+            OtpAccessController controller = new OtpAccessController(new GlobalProperties(),
+                    mock(OtpService.class), mock(SignBookService.class), mock(UserService.class),
+                    List.of(), null, otpMessages());
+            ConcurrentModel model = new ConcurrentModel();
+
+            assertEquals("otp/oauth2-error", controller.oauth2Error(null, null,
+                    "[authorization_request_not_found] ", "state-123", model));
+
+            assertEquals(true, model.getAttribute("oauth2SessionUnavailable"));
+            assertEquals(otpMessages().getMessage("otp.oauth2.sessionUnavailable", null,
+                    org.springframework.context.i18n.LocaleContextHolder.getLocale()), model.getAttribute("errorMessage"));
         }
 
         @Test
@@ -1293,6 +1316,34 @@ class GlobalSecurityAttackSurfaceTest {
             assertEquals("/otp-access/first/url-token?oauth2_cancelled=true", response.getRedirectedUrl());
             assertNull(request.getSession().getAttribute(OAuth2FailureHandler.AFTER_OAUTH_FAILURE_REDIRECT));
             assertNull(request.getSession().getAttribute("after_oauth_redirect"));
+        }
+
+        @Test
+        void missingAuthorizationRequestShouldLogWarningWithoutStackTrace() throws Exception {
+            Logger logger = (Logger)
+                    LoggerFactory.getLogger(OAuth2FailureHandler.class);
+            ListAppender<ILoggingEvent> appender =
+                    new ListAppender<>();
+            appender.start();
+            logger.addAppender(appender);
+            try {
+                MockHttpServletResponse response = new MockHttpServletResponse();
+                new OAuth2FailureHandler().onAuthenticationFailure(new MockHttpServletRequest(), response,
+                        new OAuth2AuthenticationException(
+                                new OAuth2Error("authorization_request_not_found"), "[authorization_request_not_found] "));
+
+                assertTrue(response.getRedirectedUrl().contains("internal_error="));
+                assertFalse(appender.list.isEmpty());
+                for (ILoggingEvent event : appender.list) {
+                    assertEquals(Level.WARN, event.getLevel());
+                    assertNull(event.getThrowableProxy());
+                }
+                assertTrue(appender.list.get(0).getFormattedMessage().contains("[authorization_request_not_found]"));
+                assertTrue(appender.list.get(0).getFormattedMessage().contains("login session expired or unavailable"));
+            } finally {
+                logger.detachAppender(appender);
+                appender.stop();
+            }
         }
 
         @Test

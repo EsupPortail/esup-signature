@@ -313,6 +313,16 @@
     transform: none;
 }
 
+:root[data-es-high-contrast] #es-id-message-header-toggle {
+    border: 0 !important;
+    margin-top: 3px;
+    height: 36px;
+}
+
+:root[data-es-high-contrast] #es-id-pdf {
+    margin-top: 8px !important;
+}
+
 :root[data-es-high-contrast] #es-id-document-zoom {
     width: auto;
     min-width: 3em;

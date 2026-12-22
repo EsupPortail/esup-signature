@@ -184,7 +184,7 @@
                     </div>
                 </details>
 
-                <details id="es-id-signature-extra-options" class="border-bottom mb-2 overflow-hidden" th:if="${signRequest != null}">
+                <details id="es-id-signature-extra-options" class="mb-2 overflow-hidden" th:if="${signRequest != null}">
                     <summary class="bg-body-light p-2 text-body" th:text="#{signModal.options}"></summary>
                     <div id="es-id-signature-extra-options-content" class="p-2">
                         <div id="es-id-signature-attachment-ack" class="alert alert-warning form-check py-1 mb-1" hidden>
@@ -317,15 +317,14 @@
                             </button>
                         </div>
                     </div>
-                </details>
-                <div id="es-id-sign-goto-next-container" class="mt-1" th:if="${signRequest != null && nextSignRequestId != null}">
-                    <div class="form-check form-switch d-flex align-items-center gap-4 bg-body-light">
-                        <input id="es-id-sign-goto-next" type="checkbox" class="form-check-input"
-                               th:data-es-next-url="'/' + ${urlProfil} + '/signrequests/' + ${nextSignRequestId}"/>
-                        <label for="es-id-sign-goto-next" class="form-check-label" th:text="#{signModal.openNext}"></label>
-
+                    <div id="es-id-sign-goto-next-container" class="mt-1" th:if="${signRequest != null && nextSignRequestId != null}">
+                        <div class="form-check form-switch d-flex align-items-center gap-4 bg-body-light">
+                            <input id="es-id-sign-goto-next" type="checkbox" class="form-check-input"
+                                   th:data-es-next-url="'/' + ${urlProfil} + '/signrequests/' + ${nextSignRequestId}"/>
+                            <label for="es-id-sign-goto-next" class="form-check-label" th:text="#{signModal.openNext}"></label>
+                        </div>
                     </div>
-                </div>
+                </details>
             </div>
             <div id="es-id-bulk-signature-footer" class="modal-footer" th:if="${signRequest == null && (signType == T(org.esupportail.esupsignature.entity.enums.SignType).visa || signType == T(org.esupportail.esupsignature.entity.enums.SignType).hiddenVisa || signWiths.size() > 0)}">
                 <div id="es-id-mass-sign-preview-legend" class="d-flex flex-wrap align-items-center gap-3 me-auto small"></div>

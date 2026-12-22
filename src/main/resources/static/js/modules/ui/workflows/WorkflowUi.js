@@ -27,6 +27,7 @@ export class WorkflowUi {
         this.initStepDirtyIndicator();
         this.initStepInsertion();
         this.initForcedSignatureParams();
+        this.initAllowDeleteByInitiator();
         [document.getElementById('es-id-delete-button')].filter(Boolean).forEach(element => {
             element.addEventListener('click', () => this.confirmDelete());
         });
@@ -84,6 +85,21 @@ export class WorkflowUi {
         });
 
         this.manageMinMaxLevels();
+    }
+
+    initAllowDeleteByInitiator() {
+        const ownerSystem = document.getElementById('es-id-owner-system');
+        const allowDeleteByInitiator = document.getElementById('es-allow-delete-by-initiator-input');
+        if (ownerSystem && allowDeleteByInitiator) {
+            const sync = () => {
+                allowDeleteByInitiator.disabled = !ownerSystem.checked;
+                if (!ownerSystem.checked) {
+                    allowDeleteByInitiator.checked = false;
+                }
+            };
+            sync();
+            ownerSystem.addEventListener('change', sync);
+        }
     }
 
     initForcedSignatureParams() {

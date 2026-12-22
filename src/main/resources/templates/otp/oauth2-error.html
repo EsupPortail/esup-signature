@@ -33,7 +33,8 @@
 
                         <div id="es-id-oauth2-error-info" class="es-auth-panel d-block text-start text-break">
                             <h5 th:text="#{otp.oauth2.whatToDo}"></h5>
-                            <p th:text="#{otp.oauth2.failure}"></p>
+                            <p th:if="${oauth2SessionUnavailable}" th:text="#{otp.oauth2.sessionUnavailable.advice}"></p>
+                            <p th:unless="${oauth2SessionUnavailable}" th:text="#{otp.oauth2.failure}"></p>
                             <div th:if="${oauth2Error == 'access_denied'}" class="mt-3">
                                 <p><strong th:text="#{otp.oauth2.advice}"></strong> <span th:text="#{otp.oauth2.advice.credentials}"></span></p>
                             </div>

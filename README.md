@@ -38,40 +38,6 @@ https://github.com/EsupPortail/esup-signature/blob/master/src/main/resources/app
 
 Voir : https://www.esup-portail.org/wiki/spaces/SIGN/pages/801570835/Configuration+-+Section+global
 
-
-Pour choisir la langue des courriels, renseignez `global.default-language` dans `application.yml`.
-Les langues disponibles sont `fr` (par défaut), `en` et `es`. La langue du navigateur ne pilote pas les envois.
-
-Les objets et les textes des courriels dans `src/main/resources/i18n/messages*.properties`
-acceptent les variables de nommage. Par exemple, pour personnaliser l’objet en français :
-
-```properties
-email.alert.subject=Nouvelle demande de signature : [title]
-```
-
-Variables disponibles : `[originalFileName]`, `[signedFileName]`, `[fileNameOnly]`,
-`[fileExtension]`, `[title]`, `[id]`, `[workflowName]` (ou `[worflowName]`),
-`[user.name]`, `[user.eppn]`, `[user.initials]`, `[UUID]`, `[order]`, `[timestamp]`,
-`[date-fr]` et `[date-en]`.
-
-Pour les courriels liés à un dossier, les variables utilisateur désignent son créateur.
-Les variables de document utilisent la demande concernée ou la première du dossier.
-Une valeur absente, par exemple le nom du fichier signé avant signature, est remplacée par une chaîne vide.
-
-La carte de monitoring de la partition PostgreSQL est facultative. Pour l’activer,
-renseignez `monitoring.postgresql-data-path` avec le chemin absolu du répertoire de données,
-accessible depuis la JVM. La mesure utilise uniquement les API Java du système de fichiers.
-Elle concerne la partition de ce chemin, pas les éventuels tablespaces ou journaux WAL déplacés.
-La base doit être déclarée dans `spring.datasource.url` avec `localhost`, une adresse de
-boucle locale ou une adresse IP d’une interface locale. Les hôtes distants, les noms DNS
-non reconnus et les URL à plusieurs hôtes sont ignorés sans connexion ni résolution DNS.
-Sans chemin configuré ou en cas d’échec de mesure, la carte est masquée et la page reste accessible.
-
-Le contrôle de disponibilité SOAP de Sympa utilise `authenticateRemoteAppAndRun` avec
-`checkCookie`, sans consulter de liste. L’application de confiance doit autoriser ce
-service et fournir `USER_EMAIL` (comme pour `review`). Les résultats du contrôle Sympa,
-succès comme échecs, sont conservés pendant 30 secondes à compter du début de la sonde.
-
 # Compilation
 
 Depuis le répertoire contenant `pom.xml`, indiquez explicitement le fichier
