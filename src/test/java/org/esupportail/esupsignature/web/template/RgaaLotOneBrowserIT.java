@@ -418,7 +418,7 @@ class RgaaLotOneBrowserIT {
                 Map.entry("user", Map.of("id", 42L, "firstname", "Camille", "name", "Martin")),
                 Map.entry("isCurrent", true), Map.entry("isAutoSign", true),
                 Map.entry("liveWorkflowStep", Map.of("id", 42L, "autoSignStatus", false)),
-                Map.entry("signRequestFull", Map.of("manager", true)),
+                Map.entry("signRequestFull", Map.of("manager", true, "updateAllowed", false)),
                 Map.entry("showSignRequest", Map.of("signBookLight", row)),
                 Map.entry("_csrf", Map.of("parameterName", "_csrf", "token", "fixture"))));
         try (StaticApplicationContext applicationContext = new StaticApplicationContext();
