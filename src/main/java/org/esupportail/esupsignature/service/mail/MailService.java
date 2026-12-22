@@ -13,6 +13,7 @@ import org.eclipse.angus.mail.smtp.SMTPAddressFailedException;
 import org.esupportail.esupsignature.config.GlobalProperties;
 import org.esupportail.esupsignature.config.mail.MailConfig;
 import org.esupportail.esupsignature.entity.*;
+import org.esupportail.esupsignature.entity.enums.ActionType;
 import org.esupportail.esupsignature.entity.enums.EmailAlertFrequency;
 import org.esupportail.esupsignature.entity.enums.SignRequestStatus;
 import org.esupportail.esupsignature.entity.enums.ShareType;
@@ -160,7 +161,7 @@ public class MailService {
         setTemplate(ctx, signBook);
         try {
             MimeMessageHelper mimeMessage = new MimeMessageHelper(getMailSender().createMimeMessage(), true, "UTF-8");
-            String htmlContent = templateEngine.process("mail/email-alert-share.html", ctx);
+            String htmlContent = renderMail("mail/email-alert-share.html", ctx, recipientsEmails);
             mimeMessage.setText(htmlContent, true);
             mimeMessage.setSubject(mailMessages(ctx).subject("email.share.subject", recipientUser.getFirstname(), recipientUser.getName()));
             mimeMessage.setTo(recipientsEmails.toArray(String[]::new));
@@ -181,13 +182,14 @@ public class MailService {
         }
         final Context ctx = new Context(globalProperties.getDefaultLanguage());
         setTemplate(ctx, signBook);
+        ctx.setVariable("mailProgressStep", 3);
         Set<String> toEmails = new HashSet<>();
         if(!signBook.getCreateBy().getEppn().equals("system")) toEmails.add(signBook.getCreateBy().getEmail());
         toEmails.remove(user.getEmail());
         if(!toEmails.isEmpty()) {
             try {
                 MimeMessageHelper mimeMessage = new MimeMessageHelper(getMailSender().createMimeMessage(), true, "UTF-8");
-                String htmlContent = templateEngine.process("mail/email-completed.html", ctx);
+                String htmlContent = renderMail("mail/email-completed.html", ctx, signBook.getCreateBy());
                 mimeMessage.setText(htmlContent, true);
                 mimeMessage.setSubject(mailMessages(ctx).subject("email.completed.subject"));
                 mimeMessage.setTo(toEmails.toArray(String[]::new));
@@ -225,7 +227,7 @@ public class MailService {
             MimeMessageHelper mimeMessage = new MimeMessageHelper(getMailSender().createMimeMessage(), true, "UTF-8");
             mimeMessage.setTo(recipientUser.getEmail());
             mimeMessage.setSubject(mailMessages(ctx).subject("documentMessages.email.subject"));
-            mimeMessage.setText(templateEngine.process("mail/email-postit.html", ctx), true);
+            mimeMessage.setText(renderMail("mail/email-postit.html", ctx, recipientUser), true);
             return sendMail(mimeMessage, signRequest.getParentSignBook().getLiveWorkflow().getWorkflow());
         } catch (MailSendException | MessagingException | IOException e) {
             throw new EsupSignatureMailException("Unable to send discussion notification", e);
@@ -257,13 +259,18 @@ public class MailService {
         User user = signBook.getCreateBy();
         final Context ctx = new Context(globalProperties.getDefaultLanguage());
         setTemplate(ctx, signBook);
+        ctx.setVariable("mailProgressStep", 3);
         try {
             MimeMessageHelper mimeMessage = new MimeMessageHelper(getMailSender().createMimeMessage(), true, "UTF-8");
-            String htmlContent = templateEngine.process("mail/email-completed-cc.html", ctx);
-            mimeMessage.setText(htmlContent, true);
             mimeMessage.setSubject(mailMessages(ctx).subject("email.completedCc.subject"));
             if (!signBook.getTeam().isEmpty()) {
-                mimeMessage.setTo(signBook.getTeam().stream().filter(userTo -> !userTo.getUserType().equals(UserType.external) && (toMails == null || !toMails.contains(userTo.getEmail())) && !userTo.getUserType().equals(UserType.system) && !userTo.getEppn().equals(userEppn)).map(User::getEmail).toArray(String[]::new));
+                List<String> recipients = signBook.getTeam().stream()
+                        .filter(userTo -> !userTo.getUserType().equals(UserType.external)
+                                && (toMails == null || !toMails.contains(userTo.getEmail()))
+                                && !userTo.getUserType().equals(UserType.system) && !userTo.getEppn().equals(userEppn))
+                        .map(User::getEmail).toList();
+                mimeMessage.setTo(recipients.toArray(String[]::new));
+                mimeMessage.setText(renderMail("mail/email-completed-cc.html", ctx, recipients), true);
                 logger.debug("send email completes cc for " + user.getEppn());
                 sendMail(mimeMessage, signBook.getLiveWorkflow().getWorkflow());
             } else {
@@ -318,7 +325,9 @@ public class MailService {
         }
         try {
             MimeMessageHelper mimeMessage = new MimeMessageHelper(getMailSender().createMimeMessage(), true, "UTF-8");
-            String htmlContent = templateEngine.process("mail/email-refused.html", ctx);
+            Set<String> recipients = new LinkedHashSet<>(toEmails);
+            recipients.addAll(internalViewers);
+            String htmlContent = renderMail("mail/email-refused.html", ctx, recipients);
             mimeMessage.setText(htmlContent, true);
             mimeMessage.setSubject(mailMessages(ctx).subject("email.request." + signBook.getStatus() + ".subject"));
             mimeMessage.setTo(toEmails.toArray(String[]::new));
@@ -360,8 +369,8 @@ public class MailService {
         ctx.setVariable("sender", sender);
         ctx.setVariable("senderEppn", userEppn);
         try {
-            String htmlContent = templateEngine.process("mail/email-cancelled.html", ctx);
             for (String email : toEmails) {
+                String htmlContent = renderMail("mail/email-cancelled.html", ctx, List.of(email));
                 MimeMessageHelper mimeMessage = new MimeMessageHelper(getMailSender().createMimeMessage(), true, "UTF-8");
                 mimeMessage.setText(htmlContent, true);
                 mimeMessage.setSubject(mailMessages(ctx).subject("email.request.cancelled.subject"));
@@ -382,7 +391,7 @@ public class MailService {
         setTemplate(ctx, signBook);
         try {
             MimeMessageHelper mimeMessage = new MimeMessageHelper(getMailSender().createMimeMessage(), true, "UTF-8");
-            String htmlContent = templateEngine.process("mail/email-alert.html", ctx);
+            String htmlContent = renderMail("mail/email-alert.html", ctx, recipientsEmails);
             mimeMessage.setText(htmlContent, true);
             mimeMessage.setSubject(mailMessages(ctx).subject("email.alert.subject"));
             mimeMessage.setTo(recipientsEmails.toArray(String[]::new));
@@ -394,6 +403,38 @@ public class MailService {
             logger.error("unable to send ALERT email", e);
             throw new EsupSignatureMailException("Problème lors de l'envoi du mail", e);
         }
+    }
+
+    private int getMailProgressStep(SignBook signBook) {
+        SignRequestStatus status = signBook.getStatus();
+        if (status == null) {
+            return 0;
+        }
+        if (Boolean.TRUE.equals(signBook.getDeleted()) || status == SignRequestStatus.completed
+                || status == SignRequestStatus.exported || status == SignRequestStatus.refused
+                || status == SignRequestStatus.expired) {
+            return 3;
+        }
+        if (status != SignRequestStatus.pending && status != SignRequestStatus.checked
+                && status != SignRequestStatus.signed) {
+            // The first invitation is sent before the sign book itself becomes pending.
+            boolean hasStartedDocument = signBook.getSignRequests().stream()
+                    .anyMatch(signRequest -> !Boolean.TRUE.equals(signRequest.getDeleted())
+                            && (signRequest.getStatus() == SignRequestStatus.pending
+                            || signRequest.getStatus() == SignRequestStatus.checked
+                            || signRequest.getStatus() == SignRequestStatus.signed));
+            if (!hasStartedDocument) {
+                return 0;
+            }
+        }
+        boolean hasSignature = signBook.getSignRequests().stream()
+                .filter(signRequest -> !Boolean.TRUE.equals(signRequest.getDeleted()))
+                .flatMap(signRequest -> signRequest.getRecipientHasSigned().values().stream())
+                .anyMatch(action -> action.getActionType() == ActionType.signed);
+        if (hasSignature) {
+            return 2;
+        }
+        return 1;
     }
 
     public void sendSignRequestAlert(User recipientUser, SignBook signBook) throws EsupSignatureMailException {
@@ -413,7 +454,7 @@ public class MailService {
         ctx.setVariable("url", globalProperties.getRootUrl() + "/user/signrequests/" + signRequest.getId());
         try {
             MimeMessageHelper mimeMessage = new MimeMessageHelper(getMailSender().createMimeMessage(), true, "UTF-8");
-            String htmlContent = templateEngine.process("mail/email-replay-alert.html", ctx);
+            String htmlContent = renderMail("mail/email-replay-alert.html", ctx, recipientsEmails);
             mimeMessage.setText(htmlContent, true);
             mimeMessage.setSubject(mailMessages(ctx).subject("email.reminder.subject"));
             mimeMessage.setTo(recipientsEmails.toArray(String[]::new));
@@ -442,7 +483,7 @@ public class MailService {
         setTemplate(ctx, signBook);
         try {
             MimeMessageHelper mimeMessage = new MimeMessageHelper(getMailSender().createMimeMessage(), true, "UTF-8");
-            String htmlContent = templateEngine.process("mail/email-cc.html", ctx);
+            String htmlContent = renderMail("mail/email-cc.html", ctx, internalEmails);
             mimeMessage.setText(htmlContent, true);
             User creator = signBook.getCreateBy();
             mimeMessage.setSubject(mailMessages(ctx).subject("email.cc.subject", creator.getFirstname(), creator.getName()));
@@ -468,7 +509,7 @@ public class MailService {
         ctx.setVariable("rootUrl", globalProperties.getRootUrl());
         try {
             MimeMessageHelper mimeMessage = new MimeMessageHelper(getMailSender().createMimeMessage(), true, "UTF-8");
-            String htmlContent = templateEngine.process("mail/email-alert-summary.html", ctx);
+            String htmlContent = renderMail("mail/email-alert-summary.html", ctx, recipientsEmails);
             mimeMessage.setText(htmlContent, true);
             mimeMessage.setSubject(mailMessages(ctx).subject("email.summary.subject"));
             mimeMessage.setTo(recipientsEmails.toArray(String[]::new));
@@ -524,15 +565,16 @@ public class MailService {
             MimeMessageHelper mimeMessage = new MimeMessageHelper(getMailSender().createMimeMessage(), true, "UTF-8");
             String htmlContent;
             if(signature) {
-                htmlContent = templateEngine.process("mail/email-otp.html", ctx);
+                htmlContent = renderMail("mail/email-otp.html", ctx, otp.getUser());
                 mimeMessage.setSubject(mailMessages(ctx).subject("email.otp.subject", mailMessages(ctx).get("application.footer")));
                 logger.info("send signature email otp for " + otp.getUser().getEmail());
             } else if (UserType.external.equals(otp.getUser().getUserType()) && signBook.getViewers().contains(otp.getUser())) {
-                htmlContent = templateEngine.process("mail/email-otp-viewer.html", ctx);
+                htmlContent = renderMail("mail/email-otp-viewer.html", ctx, otp.getUser());
                 mimeMessage.setSubject(mailMessages(ctx).subject(viewerKey + ".subject", mailMessages(ctx).get("application.footer")));
                 logger.info("send observer email otp for " + otp.getUser().getEmail());
             } else {
-                htmlContent = templateEngine.process("mail/email-otp-download.html", ctx);
+                ctx.setVariable("mailProgressStep", 3);
+                htmlContent = renderMail("mail/email-otp-download.html", ctx, otp.getUser());
                 mimeMessage.setSubject(mailMessages(ctx).subject("email.otpDownload.subject", mailMessages(ctx).get("application.footer")));
                 logger.info("send download email otp for " + otp.getUser().getEmail());
             }
@@ -555,7 +597,7 @@ public class MailService {
         ctx.setVariable("otp", otp);
         try {
             MimeMessageHelper mimeMessage = new MimeMessageHelper(getMailSender().createMimeMessage(), true, "UTF-8");
-            String htmlContent = templateEngine.process("mail/email-replay-otp.html", ctx);
+            String htmlContent = renderMail("mail/email-replay-otp.html", ctx, otp.getUser());
             mimeMessage.setSubject(mailMessages(ctx).subject("email.otpReminder.subject", mailMessages(ctx).get("application.footer")));
             logger.info("send signature email otp for " + otp.getUser().getEmail());
             mimeMessage.setText(htmlContent, true);
@@ -575,10 +617,11 @@ public class MailService {
         final Context ctx = new Context(globalProperties.getDefaultLanguage());
         setTemplate(ctx, signBook);
         MimeMessageHelper mimeMessage = new MimeMessageHelper(getMailSender().createMimeMessage(), true, "UTF-8");
-        String htmlContent = templateEngine.process("mail/email-file.html", ctx);
+        List<String> recipients = Arrays.asList(targetUri.replace("mailto:", "").split(","));
+        String htmlContent = renderMail("mail/email-file.html", ctx, recipients);
         mimeMessage.setText(htmlContent, true);
         mimeMessage.setSubject(mailMessages(ctx).subject("email.file.subject", title));
-        mimeMessage.setTo(targetUri.replace("mailto:", "").split(","));
+        mimeMessage.setTo(recipients.toArray(String[]::new));
         for(SignRequest signRequest : signBook.getSignRequests()) {
             if(sendDocument) {
                 Document toSendDocument = signRequest.getLastSignedDocument();
@@ -615,7 +658,7 @@ public class MailService {
         MimeMessageHelper message = new MimeMessageHelper(getMailSender().createMimeMessage(), true, "UTF-8");
         message.setSubject(mailMessages(context).subject("email.file.subject", signRequest.getTitle()));
         message.setTo(address);
-        message.setText(templateEngine.process("mail/email-file.html", context), true);
+        message.setText(renderMail("mail/email-file.html", context, List.of(recipient)), true);
         try (InputStream input = file.getInputStream()) {
             message.addAttachment(file.getName(), new ByteArrayResource(input.readAllBytes()), file.getContentType());
         }
@@ -717,6 +760,27 @@ public class MailService {
         return false;
     }
 
+    private String renderMail(String template, Context context, Collection<String> recipients) {
+        User recipientUser = null;
+        if (recipients.size() == 1) {
+            recipientUser = userService.isUserByEmailExist(recipients.iterator().next());
+        }
+        return renderMail(template, context, recipientUser);
+    }
+
+    private String renderMail(String template, Context context, User recipientUser) {
+        String greeting = mailMessages(context).get("email.greeting");
+        if (recipientUser != null) {
+            String fullName = (StringUtils.trimToEmpty(recipientUser.getFirstname()) + " "
+                    + StringUtils.trimToEmpty(recipientUser.getName())).trim();
+            if (!fullName.isEmpty()) {
+                greeting = mailMessages(context).get("email.greeting.named", fullName);
+            }
+        }
+        context.setVariable("mailGreeting", greeting);
+        return templateEngine.process(template, context);
+    }
+
     private void setTemplate(Context ctx, SignBook signBook) {
         setTemplate(ctx, signBook, signBook.getSignRequests().getFirst());
     }
@@ -727,6 +791,7 @@ public class MailService {
         ctx.setVariable("url", globalProperties.getRootUrl() + "/user/signbooks/"+ signBook.getId());
         ctx.setVariable("urlControl", globalProperties.getRootUrl() + "/public/control/" + signBook.getSignRequests().get(0).getToken());
         ctx.setVariable("signBook", signBook);
+        ctx.setVariable("mailProgressStep", getMailProgressStep(signBook));
         ctx.setVariable("requestComment", StringUtils.trimToNull(signBook.getDescription()));
         ctx.setVariable("signRequests", signBook.getSignRequests());
         PersonLdap personLdap = userService.findPersonLdapByUser(signBook.getCreateBy());
@@ -797,7 +862,7 @@ public class MailService {
         ctx.setVariable("code", code);
         ctx.setVariable("rootUrl", globalProperties.getRootUrl());
         MimeMessageHelper mimeMessage = new MimeMessageHelper(getMailSender().createMimeMessage(), true, "UTF-8");
-        String htmlContent = templateEngine.process("mail/email-code.html", ctx);
+        String htmlContent = renderMail("mail/email-code.html", ctx, user);
         mimeMessage.setText(htmlContent, true);
         mimeMessage.setSubject(mailMessages(ctx).subject("otp.pin.emailSubject"));
         mimeMessage.setTo(userEmail);

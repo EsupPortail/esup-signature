@@ -7,8 +7,8 @@
 </head>
 <body th:replace="~{mail/layout.html :: message(~{:: content}, true, ~{})}">
 <th:block th:fragment="content">
-    <p style="margin:0 0 12px; font-weight:bold;" th:text="${mailMessages.get('email.greeting')}"></p>
-    <p style="margin:0 0 16px;"><b th:text="${mailMessages.get('email.request.cancelled.subject')}"></b></p>
+    <th:block th:replace="~{mail/layout.html :: greeting}"></th:block>
+    <p style="margin:0 0 16px;"><span th:text="${mailMessages.get('email.request.cancelled.subject')}"></span></p>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%; table-layout:fixed;">
         <tr>
             <td style="padding:8px 0 16px; background-color:transparent; color:#0f172a; font-size:14px; line-height:1.6;">
@@ -20,13 +20,13 @@
                     </th:block>
                 </th:block>
                 <p style="margin:0;">
-                    <span th:text="${mailMessages.get('common.label.title')}"></span> : <b th:text="${signBook.subject}"></b>
+                    <span th:text="${mailMessages.get('common.label.title')}"></span> : <span th:text="${signBook.subject}"></span>
                     <br>
-                    <span th:text="${mailMessages.get('common.label.workflow')}"></span> : <b th:text="${signBook.workflowName}"></b>
+                    <span th:text="${mailMessages.get('common.label.workflow')}"></span> : <span th:text="${signBook.workflowName}"></span>
                     <br>
-                    <span th:text="${mailMessages.get('attachment.creator')}"></span> : <b th:text="${signBook.createBy.firstname} + ' ' + ${signBook.createBy.name}"></b>
+                    <span th:text="${mailMessages.get('attachment.creator')}"></span> : <span th:text="${signBook.createBy.firstname} + ' ' + ${signBook.createBy.name}"></span>
                     <br>
-                    <span th:text="${mailMessages.get('common.label.createdAt')}"></span> : <b th:text="${#dates.format(signBook.createDate, 'dd/MM/yyyy HH:mm')}"></b>
+                    <span th:text="${mailMessages.get('common.label.createdAt')}"></span> : <span th:text="${#dates.format(signBook.createDate, 'dd/MM/yyyy HH:mm')}"></span>
                 </p>
             </td>
         </tr>

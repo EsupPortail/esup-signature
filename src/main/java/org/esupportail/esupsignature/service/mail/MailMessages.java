@@ -9,6 +9,7 @@ import java.util.Map;
 
 public final class MailMessages {
     private static final Map<String, List<String>> ARGUMENT_NAMES = Map.ofEntries(
+            Map.entry("email.greeting.named", List.of("recipient.displayName")),
             Map.entry("otp.pin.emailGreeting", List.of("recipient.firstname", "recipient.name")),
             Map.entry("otp.pin.emailBody", List.of("organization")),
             Map.entry("email.request.cancelled.body", List.of("request.title", "actor")),

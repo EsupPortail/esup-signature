@@ -11,6 +11,7 @@ import org.esupportail.esupsignature.entity.LiveWorkflow;
 import org.esupportail.esupsignature.entity.SignBook;
 import org.esupportail.esupsignature.entity.SignRequest;
 import org.esupportail.esupsignature.entity.User;
+import org.esupportail.esupsignature.entity.enums.SignRequestStatus;
 import org.esupportail.esupsignature.service.UserService;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -59,9 +60,11 @@ class MailServiceRequestCommentTest {
         Document original = new Document();
         original.setFileName("contract.pdf");
         SignRequest request = new SignRequest();
+        request.setStatus(SignRequestStatus.pending);
         request.setId(42L);
         request.setOriginalDocuments(List.of(original));
         SignBook book = new SignBook();
+        book.setStatus(SignRequestStatus.pending);
         book.setId(7L);
         book.setSubject("Contract");
         book.setCreateBy(creator);
@@ -88,6 +91,8 @@ class MailServiceRequestCommentTest {
         Multipart mixed = (Multipart) sent.getValue().getContent();
         Multipart related = (Multipart) mixed.getBodyPart(0).getContent();
         String html = (String) related.getBodyPart(0).getContent();
+        assertThat(html).contains("es-email-progress", "data-current-step=\"1\"");
+        assertThat(html.indexOf("es-email-progress")).isLessThan(html.indexOf("es-email-greeting"));
         if (commentMode == 2) {
             assertThat(html).contains("es-email-request-comment", "Bonjour &lt;script&gt;\nMerci de signer.", "white-space:pre-wrap");
             assertThat(html).doesNotContain("<script>");

@@ -74,6 +74,8 @@ class MailServiceCancelledTest {
         properties.setNavbarDark(navbarDark);
         UserService users = mock(UserService.class);
         when(users.getByEppn("creator")).thenReturn(sender);
+        when(users.isUserByEmailExist(argThat(email -> email != null && email.equalsIgnoreCase(internal.getEmail())))).thenReturn(internal);
+        when(users.isUserByEmailExist(argThat(email -> email != null && email.equalsIgnoreCase(external.getEmail())))).thenReturn(external);
         JavaMailSenderImpl smtp = mock(JavaMailSenderImpl.class);
         when(smtp.createMimeMessage()).thenAnswer(invocation -> new MimeMessage(Session.getInstance(new Properties())));
         MailConfig config = mock(MailConfig.class);
@@ -115,6 +117,9 @@ class MailServiceCancelledTest {
                             + "\\d{12}\\|\\d{12}\\|\\d{13}\\|[0-9a-f-]{36}\\|\\[inconnue]")
                     .doesNotContain("<externe>", "href=", "border-top:4px");
             org.jsoup.nodes.Document document = org.jsoup.Jsoup.parse(html);
+            assertThat(document.getElementById("es-email-progress")).isNull();
+            assertThat(document.getElementById("es-email-greeting").text()).isEqualTo("Bonjour Alice Dupont,");
+            assertThat(document.select("b, strong")).isEmpty();
             for (String contentId : java.util.List.of("logo", "logo-univ")) {
                 org.jsoup.nodes.Element image = document.selectFirst("img[src='cid:" + contentId + "']");
                 assertThat(image).isNotNull();

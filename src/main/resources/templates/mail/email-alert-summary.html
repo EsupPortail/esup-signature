@@ -6,7 +6,7 @@
 </head>
 <body th:replace="~{mail/layout.html :: message(~{:: content}, true, ~{:: additional})}">
 <th:block th:fragment="content">
-    <p style="margin:0 0 12px; font-weight:bold;" th:text="${mailMessages.get('email.greeting')}"></p>
+    <th:block th:replace="~{mail/layout.html :: greeting}"></th:block>
     <p style="margin:0 0 16px;" th:text="${mailMessages.get('email.summary.body')}"></p>
     <th:block th:each="signRequest : ${signRequests}">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%; table-layout:fixed;">
@@ -14,19 +14,19 @@
                 <td style="padding:8px 0 16px; background-color:transparent; color:#0f172a; font-size:14px; line-height:1.6;">
                     <p style="margin:0 0 8px;">
                         <span th:text="${mailMessages.get('common.label.name')}"></span> :
-                        <strong th:text="${signRequest.title}"></strong>
+                        <span th:text="${signRequest.title}"></span>
                     </p>
                     <p style="margin:0 0 8px;">
                         <span th:text="${mailMessages.get('common.label.createdAt')}"></span> :
-                        <strong th:text="${#dates.format(signRequest.createDate, 'dd/MM/yyyy HH:mm')}"></strong>
+                        <span th:text="${#dates.format(signRequest.createDate, 'dd/MM/yyyy HH:mm')}"></span>
                     </p>
                     <p style="margin:0 0 8px;">
                         <span th:text="${mailMessages.get('common.label.createdBy')}"></span> :
-                        <strong th:text="${signRequest.createBy.firstname} + ' ' + ${signRequest.createBy.name}"></strong>
+                        <span th:text="${signRequest.createBy.firstname} + ' ' + ${signRequest.createBy.name}"></span>
                     </p>
                     <p style="margin:0;">
                         <span th:text="${mailMessages.get('signbooks.actions.consult')}"></span> :
-                        <a th:href="@{|${rootUrl}/user/signrequests/${signRequest.id}|}" style="color:#1e40af; font-weight:bold; text-decoration:underline;"
+                        <a th:href="@{|${rootUrl}/user/signrequests/${signRequest.id}|}" style="color:#1e40af; text-decoration:underline;"
                            th:text="${mailMessages.get('email.accessDocument')}"></a>
                     </p>
                 </td>

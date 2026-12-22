@@ -118,6 +118,7 @@ class MailServiceOtpViewerTest {
         liveWorkflow.setWorkflow(workflow);
         book.setLiveWorkflow(liveWorkflow);
         SignRequest request = new SignRequest();
+        request.setStatus(org.esupportail.esupsignature.entity.enums.SignRequestStatus.pending);
         request.setId(42L);
         request.setToken("document-token");
         Document original = new Document();
@@ -210,6 +211,18 @@ class MailServiceOtpViewerTest {
         Multipart mixed = (Multipart) message.getContent();
         Multipart related = (Multipart) mixed.getBodyPart(0).getContent();
         org.jsoup.nodes.Document html = Jsoup.parse((String) related.getBodyPart(0).getContent());
+        assertThat(html.getElementById("es-email-progress")).isNotNull();
+        int expectedStep = 1;
+        if ((!signature && !observer) || book.getStatus().isRefusedOrExpired()
+                || book.getStatus() == org.esupportail.esupsignature.entity.enums.SignRequestStatus.completed) {
+            expectedStep = 3;
+        }
+        assertThat(html.getElementById("es-email-progress").attr("data-current-step"))
+                .isEqualTo(Integer.toString(expectedStep));
+        assertThat(html.getElementById("es-email-greeting").text())
+                .isEqualTo(messages.getMessage("email.greeting.named", null, locale)
+                        .replace("[recipient.displayName]", "Bob Dupont"));
+        assertThat(html.select("b, strong:not([aria-current=step])")).isEmpty();
         assertThat(html.select("a[href='https://signature.example.org/otp-access/first/" + link + "']")).isNotEmpty();
         assertThat(html.select("a[href^='https://signature.example.org/user/']")).isEmpty();
         String subjectKey = "email.otpDownload.subject";
