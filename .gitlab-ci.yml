@@ -85,7 +85,7 @@ deploy_prod:
   resource_group: esup-signature-production
   script:
     - set -e
-    - mvn clean package -DskipTests
+    - mvn clean package -DskipTests -Dspring.config.location=/opt/esup-signature/application.yml
     - test -s target/esup-signature.war
     - sudo -n /usr/local/sbin/deploy-esup-signature < target/esup-signature.war
   only:
