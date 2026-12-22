@@ -290,7 +290,17 @@ public class OtpAccessController {
         model.addAttribute("oauth2ErrorDescription", error_description);
         model.addAttribute("oauth2InternalError", internal_error);
         model.addAttribute("oauth2State", state);
-        String errorMessage = StringUtils.hasText(internal_error) ? internal_error : mapOAuth2ErrorToMessage(error);
+        boolean oauth2SessionUnavailable = internal_error != null
+                && ("[" + OAuth2FailureHandler.AUTHORIZATION_REQUEST_NOT_FOUND + "]").equals(internal_error.trim());
+        model.addAttribute("oauth2SessionUnavailable", oauth2SessionUnavailable);
+        String errorMessage;
+        if (oauth2SessionUnavailable) {
+            errorMessage = message("otp.oauth2.sessionUnavailable");
+        } else if (StringUtils.hasText(internal_error)) {
+            errorMessage = internal_error;
+        } else {
+            errorMessage = mapOAuth2ErrorToMessage(error);
+        }
         model.addAttribute("errorMessage", errorMessage);
         return "otp/oauth2-error";
     }

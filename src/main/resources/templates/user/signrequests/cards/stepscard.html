@@ -377,21 +377,39 @@
                                                  </button>
                                              </li>
                                              <li th:if="${canDeleteStep}">
-                                                 <form th:id="'del_' + ${iterator.index}"
-                                                       th:action="'/user/signbooks/remove-live-step/' + ${showSignRequest.signBookLight.id} + '/' + ${iterator.index}"
-                                                       th:method="delete">
-                                                     <button type="submit"
-                                                             th:data-confirm-message="#{stepsCard.deleteStepConfirm}"
-                                                             class="d-flex align-items-center btn es-btn-transparent text-danger w-100 text-left js-confirm-submit"
-                                                             >
-                                                         <i class="fi fi-rr-trash"></i> <span th:text="#{stepsCard.deleteStep}"></span>
-                                                     </button>
-                                                 </form>
+                                                 <button type="button"
+                                                         data-bs-toggle="modal"
+                                                         th:data-bs-target="'#es-modal-warning-delete-step-' + ${iterator.index}"
+                                                         class="d-flex align-items-center btn es-btn-transparent text-danger w-100 text-left">
+                                                     <i class="fi fi-rr-trash"></i> <span th:text="#{stepsCard.deleteStep}"></span>
+                                                 </button>
                                              </li>
                                         </ul>
                                     </div>
                                 </div>
                                 </th:block>
+                            </div>
+                            <div th:if="${signRequestFull.updateAllowed && signRequestFull.manager && isEditableStatus && showSignRequest.steps.size() > 1 && showSignRequest.steps.size() > signRequestFull.currentStepNumber && stepNumber >= signRequestFull.currentStepNumber}"
+                                 class="modal modal-warning fade es-modal-confirmation"
+                                 th:id="'es-modal-warning-delete-step-' + ${iterator.index}"
+                                 tabindex="-1" aria-hidden="true"
+                                 th:attr="aria-labelledby='es-delete-step-title-' + ${iterator.index}, aria-describedby='es-delete-step-description-' + ${iterator.index}">
+                                <div class="modal-dialog modal-lg" th:id="'es-delete-step-dialog-' + ${iterator.index}">
+                                    <div class="modal-content" th:id="'es-delete-step-content-' + ${iterator.index}">
+                                        <form th:id="'del_' + ${iterator.index}"
+                                              th:action="'/user/signbooks/remove-live-step/' + ${showSignRequest.signBookLight.id} + '/' + ${iterator.index}"
+                                              th:method="delete">
+                                            <div class="modal-body" th:id="'es-delete-step-body-' + ${iterator.index}">
+                                                <th:block th:replace="~{fragments/widgets/delete-dialog :: heading(${'es-delete-step-title-' + iterator.index})}"></th:block>
+                                                <p class="mb-0 text-body-secondary text-break" th:id="'es-delete-step-description-' + ${iterator.index}" th:text="#{stepsCard.deleteStepConfirm}"></p>
+                                            </div>
+                                            <div class="modal-footer flex-nowrap gap-2 border-0" th:id="'es-delete-step-footer-' + ${iterator.index}">
+                                                <button type="button" class="btn btn-outline-secondary m-0 text-break" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
+                                                <button type="submit" class="btn btn-danger m-0 text-break" th:text="#{common.action.delete}"></button>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
                             </div>
                             <div th:if="${isCurrent && isAutoSign && liveWorkflowStep.autoSignStatus == false && signRequestFull.manager}"
                                  class="modal modal-warning fade es-modal-confirmation"

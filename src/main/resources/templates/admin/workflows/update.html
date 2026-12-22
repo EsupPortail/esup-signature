@@ -272,13 +272,13 @@
                                                     <input id="es-id-owner-system" type="checkbox" class="form-check-input" th:field="*{ownerSystem}"/>
                                                     <label for="es-id-owner-system" class="form-check-label" th:text="#{adminWorkflow.systemOwner}"></label>
                                                 </div>
+                                                <div id="es-allow-delete-by-initiator" class="form-check mb-2">
+                                                    <input id="es-allow-delete-by-initiator-input" type="checkbox" class="form-check-input" th:field="*{allowDeleteByInitiator}" th:disabled="${!workflow.ownerSystem}"/>
+                                                    <label for="es-allow-delete-by-initiator-input" class="form-check-label" th:text="#{adminWorkflow.allowDeleteByInitiator}"></label>
+                                                </div>
                                                 <div class="form-check mb-2">
                                                     <input id="es-id-disable-delete-by-creator" type="checkbox" class="form-check-input" th:field="*{disableDeleteByCreator}"/>
                                                     <label for="es-id-disable-delete-by-creator" class="form-check-label" th:text="#{adminWorkflow.ownerCannotDelete}"></label>
-                                                </div>
-                                                <div id="es-allow-delete-by-initiator" class="form-check mb-2">
-                                                    <input id="es-allow-delete-by-initiator-input" type="checkbox" class="form-check-input" th:field="*{allowDeleteByInitiator}"/>
-                                                    <label for="es-allow-delete-by-initiator-input" class="form-check-label" th:text="#{adminWorkflow.allowDeleteByInitiator}"></label>
                                                 </div>
                                                 <div class="form-check mb-2">
                                                     <input id="es-id-disable-update-by-creator" type="checkbox" class="form-check-input" th:field="*{disableUpdateByCreator}"/>

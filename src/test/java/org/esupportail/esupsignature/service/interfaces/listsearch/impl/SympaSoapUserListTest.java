@@ -15,6 +15,8 @@ import static org.mockito.Mockito.mock;
 import org.springframework.context.support.StaticMessageSource;
 
 import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
@@ -88,46 +90,37 @@ class SympaSoapUserListTest {
         assertTrue(userList.getUsersEmailFromList("person@example.org").isEmpty());
     }
 
-    @Test
-    void healthProbeChecksAuthenticatedIdentityWithoutLookingUpAList() {
-        response = envelope("<s:authenticateRemoteAppAndRunResponse xmlns:s='urn:sympasoap'>"
-                + "<result href='#identity'/></s:authenticateRemoteAppAndRunResponse>"
-                + "<multiRef id='identity'>service@example.org</multiRef>");
-        assertTrue(userList.testConnection());
-        assertTrue(request.get().contains(">checkCookie</service>"));
-        assertTrue(request.get().contains("xsd:string[0]"));
-        assertTrue(request.get().contains(">java-annuaire</appname>"));
-        assertFalse(request.get().contains(">review</service>"));
-        assertFalse(request.get().contains("esup-monitoring-"));
-    }
-
     @ParameterizedTest
-    @ValueSource(strings = {"Unknown list", "User not authenticated", "Authentication failed", "denied"})
-    void healthProbeRejectsSoapFaults(String fault) {
-        responseStatus = 500;
-        response = envelope("<soap:Fault><faultcode>soap:Server</faultcode><faultstring>"
-                + fault + "</faultstring></soap:Fault>");
-        assertThrows(EsupSignatureRuntimeException.class, userList::testConnection);
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"<unexpected/>", "<result/>", "<result> </result>",
-            "<result>a@example.org</result><result>b@example.org</result>"})
-    void healthProbeRejectsMissingOrAmbiguousIdentity(String body) {
-        response = envelope(body);
-        assertThrows(EsupSignatureRuntimeException.class, userList::testConnection);
+    @ValueSource(strings = {"http", "https"})
+    void healthProbeOnlyChecksTcpAvailabilityWithoutSendingData(String scheme) throws Exception {
+        try (ServerSocket serverSocket = new ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress())) {
+            serverSocket.setSoTimeout(1000);
+            soapProperties.setSympaUrl(scheme + "://localhost:" + serverSocket.getLocalPort() + "/sympasoap");
+            assertTrue(userList.testConnection());
+            try (Socket socket = serverSocket.accept()) {
+                socket.setSoTimeout(1000);
+                assertEquals(-1, socket.getInputStream().read());
+            }
+        }
+        assertNull(request.get());
     }
 
     @Test
-    void healthProbeDoesNotForwardCredentialsToARedirect() {
-        server.createContext("/redirect", exchange -> {
-            exchange.getResponseHeaders().set("Location", "/soap");
-            exchange.sendResponseHeaders(307, -1);
-            exchange.close();
-        });
-        soapProperties.setSympaUrl("http://localhost:" + server.getAddress().getPort() + "/redirect");
-        response = envelope("<return/>");
+    void healthProbeRejectsClosedPort() throws Exception {
+        int port;
+        try (ServerSocket serverSocket = new ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress())) {
+            port = serverSocket.getLocalPort();
+        }
+        soapProperties.setSympaUrl("http://localhost:" + port + "/sympasoap");
         assertThrows(EsupSignatureRuntimeException.class, userList::testConnection);
+        assertNull(request.get());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"file:///tmp/sympasoap", "ftp://localhost/sympasoap", "/sympasoap"})
+    void healthProbeRejectsUnsupportedUrls(String url) {
+        soapProperties.setSympaUrl(url);
+        assertFalse(userList.testConnection());
         assertNull(request.get());
     }
 

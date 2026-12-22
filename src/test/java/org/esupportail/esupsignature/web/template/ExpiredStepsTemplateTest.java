@@ -53,6 +53,18 @@ class ExpiredStepsTemplateTest {
     }
 
     @Test
+    void stepDeletionUsesTheStandardConfirmationModal() {
+        String html = render("stepscard", SignRequestStatus.pending, 1, SignRequestStatus.pending, true);
+        assertThat(html).contains("data-bs-target=\"#es-modal-warning-delete-step-0\"",
+                "id=\"es-modal-warning-delete-step-0\"", "es-modal-confirmation",
+                "stepsCard.deleteStepConfirm", "/user/signbooks/remove-live-step/7/0",
+                "data-bs-dismiss=\"modal\"");
+        assertThat(html).doesNotContain("js-confirm-submit", "data-confirm-message");
+        assertThat(render("stepscard", SignRequestStatus.pending, 1, SignRequestStatus.pending, false))
+                .doesNotContain("es-modal-warning-delete-step-");
+    }
+
+    @Test
     void signedStepKeepsItsCheckSeparateFromTheLevelBadges() {
         String html = render("stepscard", SignRequestStatus.signed, 2, SignRequestStatus.expired, false);
         Matcher icon = Pattern.compile("(?s)<div class=\"es-step-vertical-icon\">(.*?)</div>").matcher(html);

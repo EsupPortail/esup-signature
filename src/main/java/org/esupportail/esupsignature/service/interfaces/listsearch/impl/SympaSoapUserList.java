@@ -1,7 +1,6 @@
 package org.esupportail.esupsignature.service.interfaces.listsearch.impl;
 
 import jakarta.xml.soap.MessageFactory;
-import jakarta.xml.soap.MimeHeaders;
 import jakarta.xml.soap.SOAPConnection;
 import jakarta.xml.soap.SOAPConnectionFactory;
 import jakarta.xml.soap.SOAPElement;
@@ -21,10 +20,9 @@ import org.w3c.dom.NodeList;
 
 import javax.xml.namespace.QName;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
 import java.net.URI;
+import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -77,16 +75,29 @@ public class SympaSoapUserList implements UserList {
     }
 
     public boolean testConnection() {
-        // Check the authenticated identity without looking up a list or its subscribers.
-        run(true, "checkCookie");
-        return true;
+        URI uri = URI.create(globalProperties.getSympaUrl());
+        if (uri.getHost() == null || (!"http".equalsIgnoreCase(uri.getScheme())
+                && !"https".equalsIgnoreCase(uri.getScheme()))) {
+            return false;
+        }
+        int port = uri.getPort();
+        if (port == -1) {
+            port = 80;
+            if ("https".equalsIgnoreCase(uri.getScheme())) {
+                port = 443;
+            }
+        }
+        // Only check TCP availability: do not dispatch a SOAP operation or send credentials.
+        try (Socket socket = new Socket()) {
+            socket.connect(new InetSocketAddress(uri.getHost(), port), 1000);
+            return true;
+        } catch (IOException exception) {
+            throw new EsupSignatureRuntimeException(messageSource.getMessage("error.sympa.soap", null,
+                    LocaleContextHolder.getLocale()), exception);
+        }
     }
 
     private List<String> run(String service, String... parameters) {
-        return run(false, service, parameters);
-    }
-
-    private List<String> run(boolean healthCheck, String service, String... parameters) {
         try {
             SOAPMessage request = MessageFactory.newInstance().createMessage();
             request.getSOAPPart().getEnvelope().addNamespaceDeclaration("xsi", "http://www.w3.org/2001/XMLSchema-instance");
@@ -107,29 +118,16 @@ public class SympaSoapUserList implements UserList {
             request.getMimeHeaders().setHeader("SOAPAction", "\"" + NAMESPACE + "#authenticateRemoteAppAndRun\"");
             request.saveChanges();
             SOAPMessage response;
-            if (healthCheck) {
-                response = callForHealth(request);
-            } else {
-                try (SOAPConnection connection = SOAPConnectionFactory.newInstance().createConnection()) {
-                    response = connection.call(request, globalProperties.getSympaUrl());
-                }
+            try (SOAPConnection connection = SOAPConnectionFactory.newInstance().createConnection()) {
+                response = connection.call(request, globalProperties.getSympaUrl());
             }
             if (response.getSOAPBody().hasFault()) {
-                if (!healthCheck && service.equals("review")
+                if (service.equals("review")
                         && "Unknown list".equals(response.getSOAPBody().getFault().getFaultString())) {
                     return new ArrayList<>();
                 }
                 throw new SOAPException(response.getSOAPBody().getFault().getFaultCode() + ": "
                         + response.getSOAPBody().getFault().getFaultString());
-            }
-            if (healthCheck) {
-                NodeList results = response.getSOAPBody().getElementsByTagNameNS("*", "result");
-                if (results.getLength() != 1
-                        || !StringUtils.hasText(resolve((Element) results.item(0), response).getTextContent())) {
-                    throw new SOAPException(messageSource.getMessage("error.sympa.soap.response", null,
-                            LocaleContextHolder.getLocale()));
-                }
-                return new ArrayList<>();
             }
             NodeList returns = response.getSOAPBody().getElementsByTagNameNS("*", "return");
             if (returns.getLength() == 0) {
@@ -147,47 +145,9 @@ public class SympaSoapUserList implements UserList {
                 }
             }
             return values;
-        } catch (IOException | SOAPException exception) {
+        } catch (SOAPException exception) {
             throw new EsupSignatureRuntimeException(messageSource.getMessage("error.sympa.soap", null,
                     LocaleContextHolder.getLocale()), exception);
-        }
-    }
-
-    private SOAPMessage callForHealth(SOAPMessage request) throws IOException, SOAPException {
-        HttpURLConnection connection = (HttpURLConnection) URI.create(globalProperties.getSympaUrl()).toURL().openConnection();
-        try {
-            connection.setInstanceFollowRedirects(false);
-            connection.setConnectTimeout(1000);
-            connection.setReadTimeout(1000);
-            connection.setRequestMethod("POST");
-            connection.setDoOutput(true);
-            connection.setRequestProperty("Content-Type", request.getMimeHeaders().getHeader("Content-Type")[0]);
-            connection.setRequestProperty("SOAPAction", request.getMimeHeaders().getHeader("SOAPAction")[0]);
-            try (OutputStream output = connection.getOutputStream()) {
-                request.writeTo(output);
-            }
-            int status = connection.getResponseCode();
-            if (status != HttpURLConnection.HTTP_OK && status != HttpURLConnection.HTTP_INTERNAL_ERROR
-                    && status != HttpURLConnection.HTTP_BAD_REQUEST) {
-                throw new IOException();
-            }
-            MimeHeaders headers = new MimeHeaders();
-            String contentType = connection.getContentType();
-            if (contentType != null) {
-                headers.setHeader("Content-Type", contentType);
-            }
-            InputStream response = connection.getErrorStream();
-            if (status == HttpURLConnection.HTTP_OK) {
-                response = connection.getInputStream();
-            }
-            if (response == null) {
-                throw new IOException();
-            }
-            try (InputStream input = response) {
-                return MessageFactory.newInstance().createMessage(headers, input);
-            }
-        } finally {
-            connection.disconnect();
         }
     }
 

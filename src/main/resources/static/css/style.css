@@ -2450,8 +2450,8 @@ button.close {
 .es-nexu-process__title {
     margin: 0;
     color: var(--bs-dark);
-    font-size: clamp(1.35rem, 3vw, 1.75rem);
-    font-weight: 600;
+    font-size: clamp(1.75rem, 3vw, 2rem);
+    font-weight: 500;
 }
 
 .es-nexu-process__description,
@@ -3514,7 +3514,7 @@ body.es-signrequest-page #es-id-nav-tools #es-id-sign-action-buttons > #es-id-si
 }
 
 .es-signature-panel-content details {
-    border-bottom: 1px solid var(--bs-border-color);
+    /*border-bottom: 1px solid var(--bs-border-color);*/
 }
 
 .es-signature-panel-content .modal-header {
@@ -3527,6 +3527,10 @@ body.es-signrequest-page #es-id-nav-tools #es-id-sign-action-buttons > #es-id-si
     font-weight: 500;
     cursor: pointer;
     list-style-position: inside;
+}
+
+.es-signature-panel-content details > summary:hover {
+    text-decoration: underline;
 }
 
 .es-signature-panel-content #es-id-select-type-div {
@@ -3947,7 +3951,7 @@ body.es-signrequest-page #es-id-nav-tools #es-id-sign-action-buttons > #es-id-si
     margin-bottom: 1rem;
     color: var(--es-heading);
     font-size: clamp(2rem, 4vw, 3rem);
-    font-weight: 700;
+    font-weight: 600;
     line-height: 1.12;
     letter-spacing: -0.035em;
 }
@@ -4028,7 +4032,7 @@ body.es-signrequest-page #es-id-nav-tools #es-id-sign-action-buttons > #es-id-si
 .es-auth-card-header h2 {
     margin-bottom: 0.35rem;
     color: var(--es-heading);
-    font-size: 2.4rem;
+    font-size: clamp(1.75rem, 3vw, 2rem);
     font-weight: 500;
 }
 
