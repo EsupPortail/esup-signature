@@ -82,13 +82,12 @@ deploy_test:
 # Job pour le déploiement en production (sans exécution des tests)
 deploy_prod:
   stage: deploy
+  resource_group: esup-signature-production
   script:
     - set -e
-    - mvn clean package -DskipTests -Dspring.config.location=/opt/esup-signature/application.yml
-    - sudo systemctl stop esup-signature.service
-    - rm -f /opt/esup-signature/esup-signature.war
-    - cp target/esup-signature.war /opt/esup-signature/
-    - sudo systemctl restart esup-signature.service
+    - mvn clean package -DskipTests
+    - test -s target/esup-signature.war
+    - sudo -n /usr/local/sbin/deploy-esup-signature < target/esup-signature.war
   only:
     - tags
   except:
