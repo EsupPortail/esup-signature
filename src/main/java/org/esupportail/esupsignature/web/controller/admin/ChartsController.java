@@ -42,17 +42,22 @@ public class ChartsController {
                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
                         @RequestParam(defaultValue = "all") String workflowType,
+                        @RequestParam(defaultValue = "false") boolean allDates,
                         @RequestHeader(value = "HX-Request", defaultValue = "false") boolean partial) {
         LocalDate today = LocalDate.now();
         LocalDate academicStart = LocalDate.of(today.getYear(), Month.SEPTEMBER, 1);
         if (today.isBefore(academicStart)) {
             academicStart = academicStart.minusYears(1);
         }
-        if (startDate == null) {
+        if (!allDates && startDate == null) {
             startDate = academicStart;
         }
-        if (endDate == null) {
+        if (!allDates && endDate == null) {
             endDate = academicStart.plusYears(1).minusDays(1);
+        }
+        if (allDates) {
+            startDate = null;
+            endDate = null;
         }
         model.addAttribute("startDate", startDate);
         model.addAttribute("endDate", endDate);
@@ -60,7 +65,7 @@ public class ChartsController {
         List<WorkflowDurationChartProjectionDto> durations = List.of();
         model.addAttribute("signsByYears", "");
         model.addAttribute("distributionCharts", java.util.Map.of("status", "", "archive", "", "signatureLevel", ""));
-        if (endDate.isBefore(startDate)) {
+        if (startDate != null && endDate != null && endDate.isBefore(startDate)) {
             model.addAttribute("durationError", "charts.workflowDuration.invalidDates");
         } else if (!List.of("all", "system", "users", "code").contains(workflowType)) {
             model.addAttribute("durationError", "charts.workflowDuration.invalidType");

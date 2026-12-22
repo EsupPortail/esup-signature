@@ -22,13 +22,18 @@
                           hx-disabled-elt="find button" class="d-flex flex-nowrap align-items-center gap-2 overflow-auto border rounded bg-body w-100 flex-shrink-0 p-2 mb-2">
                         <div id="es-admin-charts-start-field" class="d-flex flex-shrink-0 align-items-center gap-2">
                             <label for="es-admin-workflow-duration-start" class="form-label mb-0 text-nowrap" th:text="#{charts.workflowDuration.startDate}"></label>
-                            <input id="es-admin-workflow-duration-start" class="form-control form-control-sm w-auto" type="date" name="startDate" th:value="${startDate}" required>
+                            <input id="es-admin-workflow-duration-start" class="form-control form-control-sm w-auto" type="date" name="startDate" th:value="${startDate}" th:required="${startDate != null}">
                         </div>
                         <div id="es-admin-charts-end-field" class="d-flex flex-shrink-0 align-items-center gap-2">
                             <label for="es-admin-workflow-duration-end" class="form-label mb-0 text-nowrap" th:text="#{charts.workflowDuration.endDate}"></label>
-                            <input id="es-admin-workflow-duration-end" class="form-control form-control-sm w-auto" type="date" name="endDate" th:value="${endDate}" required>
+                            <input id="es-admin-workflow-duration-end" class="form-control form-control-sm w-auto" type="date" name="endDate" th:value="${endDate}" th:required="${endDate != null}">
                         </div>
                         <button id="es-admin-charts-period-apply" class="btn btn-primary btn-sm flex-shrink-0 text-nowrap" type="submit" th:text="#{charts.workflowDuration.apply}"></button>
+                        <button id="es-admin-charts-period-clear" class="btn btn-outline-secondary btn-sm flex-shrink-0 text-nowrap" type="button"
+                                th:attr="hx-get=@{/admin/charts}" hx-target="#es-admin-charts-content" hx-swap="outerHTML"
+                                hx-sync="#es-admin-charts-content:replace" hx-disabled-elt="this"
+                                hx-include="#es-admin-workflow-duration-type" hx-params="workflowType,allDates" hx-vals='{"allDates":true}'
+                                th:text="#{charts.workflowDuration.clearDates}"></button>
                     </form>
                     <div id="es-admin-charts-grid" th:data-reorder-label="#{admin.cards.reorder}"
                          th:data-widen-label="#{admin.cards.widen}" th:data-narrow-label="#{admin.cards.narrow}" class="d-grid column-gap-2 align-items-start w-100">
@@ -83,6 +88,7 @@
                               hx-include="#es-admin-charts-period"
                               hx-swap="outerHTML" hx-sync="#es-admin-charts-content:replace" hx-disabled-elt="find button"
                               class="d-flex flex-wrap align-items-end gap-2 mb-3">
+                            <input th:if="${startDate == null and endDate == null}" type="hidden" name="allDates" value="true">
                             <div id="es-admin-workflow-duration-type-field" class="flex-grow-1">
                                 <label for="es-admin-workflow-duration-type" class="form-label" th:text="#{charts.workflowDuration.type}"></label>
                                 <select id="es-admin-workflow-duration-type" name="workflowType" class="form-select">

@@ -22,16 +22,21 @@
         <div id="es-id-comments-tools" class="d-none d-md-flex align-items-center" th:if="${!isInterrupted && (signRequestFull.editable || signRequestFull.manager) && showSignRequest.toSignDocumentContentType == 'application/pdf'}">
              <div id="es-id-comment-tools-buttons" class="btn-group p-1 bg-body-tertiary rounded-3 border" role="group" th:aria-label="#{signRequestTools.toolbarLabel}">
                 <button id="es-id-add-spot-button" type="button" th:if="${signRequestFull.spotAddAllowed && signRequestFull.formId == null}"
-                        class="d-flex align-items-center btn btn-light border-0">
+                        class="d-flex align-items-center btn btn-light">
                     <i class="fi fi-rr-location-crosshairs"></i> <span class="d-none d-xxl-flex" th:text="#{signRequestTools.location}"></span>
                 </button>
                 <button id="es-id-add-comment-button" type="button" disabled th:if="${signRequestFull.editable}"
-                        class="d-flex align-items-center btn btn-light border-0">
+                        class="d-flex align-items-center btn btn-light">
                     <i class="fi fi-rr-comment"></i> <span class="d-none d-xxl-flex" th:text="#{signRequestTools.annotation}"></span>
                 </button>
              </div>
             <div th:if="${signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).draft || signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).pending}" class="border border-secondary-subtle ms-2 me-2" style="height: 20px;"></div>
         </div>
+        <form id="es-id-unsubscribe-form" th:if="${unsubscribeAllowed == true}" method="post"
+              th:data-confirm-title="#{unsubscribe.button}" th:data-confirm-message="#{unsubscribe.confirmMessage}"
+              th:action="@{/{profile}/signrequests/{id}/unsubscribe(profile=${showSignRequest.urlProfil},id=${signRequestLight.id})}">
+            <button id="es-id-unsubscribe" type="submit" class="btn btn-outline-dark" th:text="#{unsubscribe.button}"></button>
+        </form>
         <a id="es-id-start-button" tabindex="0" role="button" class="btn btn-success pulse-success es-tools-halo" th:title="#{requestModal.startWorkflow}" data-bs-toggle="modal" data-bs-target="#es-id-send-modal" th:if="${!isInterrupted && !signRequestFull.signable && signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).draft}">
             <i class="fi fi-rr-paper-plane" style="margin-top: 0"></i> <span th:text="#{signRequestTools.sendRequest}"></span>
         </a>

@@ -174,6 +174,47 @@ class JqueryRemainingIntermediateBrowserIT {
     }
 
     @Test
+    void unsubscribeRequiresConfirmationBeforeSubmitting() {
+        open("<form id='es-id-unsubscribe-form' data-confirm-title='Stop following' data-confirm-message='Access will be lost'><button id='es-id-unsubscribe'>Unsubscribe</button></form>");
+        page.evaluate("""
+                async () => {
+                    window.esupDialog = {confirm: options => window.unsubscribeDialog = options};
+                    window.submissions = 0;
+                    await import('/js/modules/signrequests/SignRequestModals.js');
+                    document.getElementById('es-id-unsubscribe-form').addEventListener('submit', event => {
+                        if (!event.defaultPrevented) window.submissions++;
+                        event.preventDefault();
+                    });
+                }
+                """);
+        page.locator("#es-id-unsubscribe").click();
+        assertEquals(0, page.evaluate("submissions"));
+        assertEquals("Access will be lost", page.evaluate("unsubscribeDialog.message"));
+        page.evaluate("unsubscribeDialog.callback(false)");
+        assertEquals(0, page.evaluate("submissions"));
+        page.locator("#es-id-unsubscribe").click();
+        page.evaluate("unsubscribeDialog.callback(true)");
+        assertEquals(1, page.evaluate("submissions"));
+        page.evaluate("document.getElementById('es-id-unsubscribe-form').requestSubmit()");
+        assertEquals(1, page.evaluate("submissions"));
+        page.evaluate("unsubscribeDialog.callback(true)");
+        assertEquals(2, page.evaluate("submissions"));
+    }
+
+    @Test
+    void unsubscribeRemainsAvailableWhenAnnotationsAreDisabled() {
+        open("<div id='es-id-comments-tools'></div><form><button id='es-id-unsubscribe'>Unsubscribe</button></form>");
+        page.evaluate("""
+                async () => {
+                    const {SignToolbar} = await import('/js/modules/ui/signrequests/SignToolbar.js');
+                    new SignToolbar().setAnnotationActionButtonsDisabled(true, true);
+                }
+                """);
+        assertThat(page.locator("#es-id-comments-tools")).hasAttribute("aria-disabled", "true");
+        assertThat(page.locator("#es-id-unsubscribe")).isEnabled();
+    }
+
+    @Test
     void nexuDeviceChoicesAndRootDiscoveryWorkWithoutJquery() {
         open("""
                 <div id="es-test-nexu" class="js-nexu-process"><input class="nexu-id" value="12"><input class="nexu-id" value="15">

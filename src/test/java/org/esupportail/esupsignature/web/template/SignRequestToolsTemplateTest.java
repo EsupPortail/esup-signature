@@ -147,6 +147,31 @@ class SignRequestToolsTemplateTest {
                 .doesNotContain("id=\"es-transmit-email-button\"");
     }
 
+    @Test
+    void pureObserverCanUnsubscribe() {
+        assertThat(render(false, SignRequestStatus.completed, SignRequestStatus.completed, false, false, "ROLE_USER", null, true))
+                .contains("id=\"es-id-unsubscribe\"", "Ne plus suivre cette demande", "method=\"post\"", "/user/signrequests/42/unsubscribe");
+        assertThat(render(false)).doesNotContain("id=\"es-id-unsubscribe\"");
+    }
+
+    @Test
+    void unsubscribeIsPlacedAfterTheUnchangedCommentTools() {
+        org.jsoup.nodes.Document document = org.jsoup.Jsoup.parse(render(false, SignRequestStatus.pending,
+                SignRequestStatus.pending, false, false, "ROLE_USER", null, true));
+        org.jsoup.nodes.Element tools = document.getElementById("es-id-comments-tools");
+        assertThat(tools).isNotNull();
+        assertThat(tools.getElementById("es-id-comment-tools-buttons")).isNotNull();
+        assertThat(tools.nextElementSibling().id()).isEqualTo("es-id-unsubscribe-form");
+        assertThat(tools.getElementById("es-id-unsubscribe")).isNull();
+    }
+
+    @Test
+    void otpObserverWithEditRightsSeesAnnotationTools() {
+        String html = render(false, SignRequestStatus.pending, SignRequestStatus.pending,
+                false, false, "ROLE_OTP_VIEWER", 42L);
+        assertThat(html).contains("id=\"es-id-comments-tools\"", "id=\"es-id-add-comment-button\"");
+    }
+
     private String render(boolean currentUserAsSigned) {
         return render(currentUserAsSigned, SignRequestStatus.completed);
     }
@@ -173,6 +198,11 @@ class SignRequestToolsTemplateTest {
 
     private String render(boolean currentUserAsSigned, SignRequestStatus status, SignRequestStatus parentStatus,
                           boolean resumeAllowed, boolean enableSendByEmail, String role, Long documentId) {
+        return render(currentUserAsSigned, status, parentStatus, resumeAllowed, enableSendByEmail, role, documentId, false);
+    }
+
+    private String render(boolean currentUserAsSigned, SignRequestStatus status, SignRequestStatus parentStatus,
+                          boolean resumeAllowed, boolean enableSendByEmail, String role, Long documentId, boolean unsubscribeAllowed) {
         ShowSignRequestDto.SignRequestLightDto signRequest = new ShowSignRequestDto.SignRequestLightDto();
         signRequest.setId(42L);
         signRequest.setStatus(status);
@@ -191,9 +221,9 @@ class SignRequestToolsTemplateTest {
 
         SignRequestFullDto signRequestFull = new SignRequestFullDto();
         signRequestFull.setSignable(false);
-        signRequestFull.setEditable(false);
+        signRequestFull.setEditable("ROLE_OTP_VIEWER".equals(role) && status == SignRequestStatus.pending);
         signRequestFull.setUpdateAllowed(false);
-        signRequestFull.setManager(status == SignRequestStatus.expired);
+        signRequestFull.setManager(status == SignRequestStatus.expired || (unsubscribeAllowed && status == SignRequestStatus.pending));
         signRequestFull.setSpotAddAllowed(false);
         signRequestFull.setNbSignRequests(1);
         if (resumeAllowed) {
@@ -256,6 +286,7 @@ class SignRequestToolsTemplateTest {
         if (documentId != null && !"ROLE_USER".equals(role)) {
             user.setUserType(UserType.external);
         }
+        context.setVariable("unsubscribeAllowed", unsubscribeAllowed);
         context.setVariable("user", user);
         context.setVariable("showSignRequest", showSignRequest);
         context.setVariable("signRequestLight", signRequest);

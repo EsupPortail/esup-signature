@@ -554,7 +554,7 @@ public class WebSecurityConfig {
                         "/ws-secure/global/print-with-code/**",
                         "/ws-secure/validation/**", "/ws-secure/ui/ui-data", "/ws-secure/ui/ui-data-fragments")
                 .hasAnyRole("USER", "OTP", "OTP_VIEWER")
-                .requestMatchers(HttpMethod.POST, "/otp/signrequests/{id}/messages",
+                .requestMatchers(HttpMethod.POST, "/otp/signrequests/{id}/unsubscribe", "/otp/signrequests/{id}/messages",
                         "/otp/signrequests/{id}/messages/{commentId}/update",
                         "/otp/signrequests/{id}/messages/{commentId}/delete",
                         "/otp/signrequests/{id}/messages/acknowledge",

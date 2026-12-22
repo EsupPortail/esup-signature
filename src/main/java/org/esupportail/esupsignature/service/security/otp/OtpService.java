@@ -164,8 +164,19 @@ public class OtpService {
         return isCurrentOtpRenewalBlocked(current);
     }
 
+    @Transactional(readOnly = true)
+    public boolean hasLostAccess(String urlId) {
+        return hasLostAccess(otpRepository.findByUrlId(urlId));
+    }
+
+    private boolean hasLostAccess(Otp otp) {
+        return otp != null && otp.getSignBook() != null && otp.getUser() != null
+                && !otp.getSignBook().getTeam().contains(otp.getUser())
+                && !otp.getSignBook().getViewers().contains(otp.getUser());
+    }
+
     private boolean isCurrentOtpRenewalBlocked(Otp otp) {
-        if (otp == null || otp.isRevoked() || otp.getSignBook() == null
+        if (otp == null || otp.isRevoked() || hasLostAccess(otp) || otp.getSignBook() == null
                 || Boolean.TRUE.equals(otp.getSignBook().getDeleted()) || otp.getUser() == null) {
             return true;
         }
@@ -346,7 +357,7 @@ public class OtpService {
     @Transactional(readOnly = true)
     public boolean isAuthenticatedLinkAllowed(String urlId, Long signBookId, boolean signature) {
         Otp otp = otpRepository.findByUrlId(urlId);
-        return otp != null && !otp.isRevoked() && signBookId.equals(otp.getSignBook().getId())
+        return otp != null && !otp.isRevoked() && !hasLostAccess(otp) && signBookId.equals(otp.getSignBook().getId())
                 && (!signature || otp.isSignature());
     }
 
@@ -459,7 +470,7 @@ public class OtpService {
     }
 
     private boolean isOtpValid(Otp otp) {
-        if (otp == null || otp.isRevoked() || otp.getCreateDate() == null || otp.getTries() >= getMaxTries(otp)) {
+        if (otp == null || otp.isRevoked() || hasLostAccess(otp) || otp.getCreateDate() == null || otp.getTries() >= getMaxTries(otp)) {
             return false;
         }
         return otp.expirationDate(globalProperties.getOtpValidity()).after(new Date());

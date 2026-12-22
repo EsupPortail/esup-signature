@@ -337,6 +337,7 @@ class OtpServiceTest {
         signBook.setId(42L);
         signBook.setStatus(SignRequestStatus.pending);
         fixture.otp.setUrlId("pin-link");
+        signBook.getTeam().add(fixture.otp.getUser());
         fixture.otp.setSignBook(signBook);
         when(fixture.userService.getById(10L)).thenReturn(fixture.otp.getUser());
         when(fixture.signBookRepository.findByIdForUpdate(42L)).thenReturn(Optional.of(signBook));
@@ -378,9 +379,8 @@ class OtpServiceTest {
             LiveWorkflow workflow = new LiveWorkflow();
             workflow.getLiveWorkflowSteps().add(step);
             signBook.setLiveWorkflow(workflow);
-        } else {
-            signBook.setTeam(Set.of(fixture.otp.getUser()));
         }
+        signBook.getTeam().add(fixture.otp.getUser());
         fixture.otp.setSignBook(signBook);
         fixture.otp.setUrlId("pin-link");
         fixture.otp.setAllowedExternalAuths("sms");
@@ -455,6 +455,7 @@ class OtpServiceTest {
         document.getRecipientHasSigned().put(recipient, action);
         signBook.getSignRequests().add(document);
         fixture.otp.setUrlId("pin-link");
+        signBook.getTeam().add(fixture.otp.getUser());
         fixture.otp.setSignBook(signBook);
         when(fixture.signBookRepository.findByIdForUpdate(42L)).thenReturn(Optional.of(signBook));
 
@@ -482,6 +483,7 @@ class OtpServiceTest {
         current.setSignature(false);
         SignBook currentSignBook = new SignBook();
         currentSignBook.setStatus(SignRequestStatus.pending);
+        currentSignBook.getTeam().add(current.getUser());
         current.setSignBook(currentSignBook);
         when(fixture.repository.findByUrlId("expired-link")).thenReturn(current);
 
@@ -524,6 +526,7 @@ class OtpServiceTest {
         SignBook signBook = new SignBook();
         signBook.setId(42L);
         signBook.setDeleted(true);
+        signBook.getTeam().add(fixture.otp.getUser());
         fixture.otp.setSignBook(signBook);
         when(fixture.repository.findByUrlId("pin-link")).thenReturn(fixture.otp);
         when(fixture.signBookRepository.findByIdForUpdate(42L)).thenReturn(Optional.of(signBook));
@@ -615,6 +618,33 @@ class OtpServiceTest {
         assertThat(fixture.otp.getPassword()).isNull();
         assertThat(fixture.service.getPinPrefix(fixture.otp)).isNull();
         assertThat(fixture.otp.getSmsSended()).isFalse();
+    }
+
+    @Test
+    void removedObserverCannotUseOrRenewOldLink() {
+        PinFixture fixture = new PinFixture(false);
+        SignBook signBook = new SignBook();
+        signBook.setId(42L);
+        signBook.setStatus(SignRequestStatus.pending);
+        signBook.setLiveWorkflow(new LiveWorkflow());
+        fixture.otp.setUrlId("pin-link");
+        fixture.otp.setSignature(false);
+        fixture.otp.setSignBook(signBook);
+        when(fixture.signBookRepository.findByIdForUpdate(42L)).thenReturn(Optional.of(signBook));
+        assertThat(fixture.service.hasLostAccess("pin-link")).isTrue();
+        assertThat(fixture.service.getAndCheckOtpFromDatabase("pin-link")).isNull();
+        assertThat(fixture.service.isRenewalBlocked(fixture.otp)).isTrue();
+        assertThat(fixture.service.renewOtp(fixture.otp)).isNull();
+        assertThat(fixture.service.isAuthenticatedLinkAllowed("pin-link", 42L, false)).isFalse();
+        assertThat(fixture.service.isOidcAllowed("pin-link", ExternalAuth.franceconnect)).isFalse();
+        assertThat(fixture.service.checkOtp("pin-link", "123456")).isNull();
+        assertThatThrownBy(() -> fixture.service.sendOtpCode("pin-link", null))
+                .isInstanceOf(EsupSignatureUserException.class);
+        verifyNoInteractions(fixture.emailService, fixture.smsService, fixture.mailService);
+        verify(fixture.repository, never()).save(any());
+        signBook.getViewers().add(fixture.otp.getUser());
+        assertThat(fixture.service.hasLostAccess("pin-link")).isFalse();
+        assertThat(fixture.service.isAuthenticatedLinkAllowed("pin-link", 42L, false)).isTrue();
     }
 
     private class PinFixture {

@@ -56,6 +56,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
@@ -335,6 +336,35 @@ public class SignRequestService {
 				&& signRequest.getCreateBy().getEppn().equals(user.getEppn());
 		return editablePending || editableDraft;
 	}
+
+    @Transactional(readOnly = true)
+    public boolean canUnsubscribe(Long id, String userEppn) {
+        SignRequest signRequest = getById(id);
+        if (signRequest == null || userEppn == null) {
+            return false;
+        }
+        SignBook signBook = signRequest.getParentSignBook();
+        return signBook.getViewers().stream().anyMatch(user -> userEppn.equals(user.getEppn()))
+                && !userEppn.equals(signBook.getCreateBy().getEppn())
+                && !userEppn.equals(signBook.getInitiateBy().getEppn())
+                && signBook.getSignRequests().stream().noneMatch(request ->
+                    userEppn.equals(request.getCreateBy().getEppn())
+                    || userEppn.equals(request.getInitiateBy().getEppn())
+                    || isUserInRecipients(request, userEppn))
+                && (signBook.getLiveWorkflow() == null || signBook.getLiveWorkflow().getLiveWorkflowSteps().stream()
+                    .flatMap(step -> step.getRecipients().stream())
+                    .noneMatch(recipient -> userEppn.equals(recipient.getUser().getEppn())));
+    }
+
+    @Transactional
+    public void unsubscribe(Long id, String userEppn) {
+        if (!canUnsubscribe(id, userEppn)) {
+            throw new AccessDeniedException("Access denied");
+        }
+        SignBook signBook = getById(id).getParentSignBook();
+        signBook.getViewers().removeIf(user -> userEppn.equals(user.getEppn()));
+        signBook.getTeam().removeIf(user -> userEppn.equals(user.getEppn()));
+    }
 
 	/**
 	 * Vérifie si un utilisateur est présent dans la liste des destinataires d'une demande de signature.

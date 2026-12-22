@@ -255,8 +255,12 @@ public class IndexController {
 		String returnedState = httpServletRequest.getParameter("state");
 		String expectedState = null;
 		boolean hasOtpLogoutCookie = false;
+		boolean unsubscribed = "true".equals(httpServletRequest.getParameter("unsubscribed"));
 		if (httpServletRequest.getCookies() != null) {
 			for (Cookie cookie : httpServletRequest.getCookies()) {
+				if ("logout_unsubscribed".equals(cookie.getName()) && "true".equals(cookie.getValue())) {
+					unsubscribed = true;
+				}
 				if ("logout_state".equals(cookie.getName())) {
 					expectedState = cookie.getValue();
 				}
@@ -274,13 +278,19 @@ public class IndexController {
 
 		expireCookie(httpServletResponse, "logout_state");
 		expireCookie(httpServletResponse, "logout_user_type");
+		expireCookie(httpServletResponse, "logout_unsubscribed");
 		HttpSession httpSession = httpServletRequest.getSession(false);
 		if (httpSession != null) {
 			httpSession.invalidate();
 		}
 		if (requiresRedirect) {
-			return otpLoggedOut ? "redirect:/logged-out?otp=true" : "redirect:/logged-out";
+			String redirect = "redirect:/logged-out?otp=" + otpLoggedOut;
+			if (unsubscribed) {
+				redirect += "&unsubscribed=true";
+			}
+			return redirect;
 		}
+		model.addAttribute("unsubscribed", unsubscribed);
 		model.addAttribute("otpLoggedOut", otpLoggedOut);
 		return "logged-out";
 	}

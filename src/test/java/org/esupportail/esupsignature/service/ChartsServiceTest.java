@@ -32,6 +32,21 @@ class ChartsServiceTest {
     private final ChartsService service = new ChartsService(logs, audits, workflows, messages, signBooks);
 
     @Test
+    void queriesAllDatesWithoutBounds() {
+        service.getSignsByYears(null, null);
+        service.getWorkflowDurations(null, null, "system");
+        service.getDistributions(null, null);
+        verify(logs).countAllByYears(null, null);
+        verify(logs).countAllRefusedByYears(null, null);
+        verify(audits).countAllByYears(null, null);
+        verify(audits).countAllCertByYears(null, null);
+        verify(audits).countSignatureLevelsByPeriod(null, null);
+        verify(signBooks).findWorkflowDurations(null, null, "system");
+        verify(signBooks).countStatusesByPeriod(null, null);
+        verify(signBooks).countArchiveStatusesByPeriod(null, null);
+    }
+
+    @Test
     void alignsMissingYearsAndKeepsCertificateCountsSeparate() throws Exception {
         for (String key : List.of("documents", "certificates", "signatures", "refused", "documentsLine", "signaturesLine", "refusedLine")) {
             messages.addMessage("charts." + key, Locale.getDefault(), key);

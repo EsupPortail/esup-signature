@@ -137,6 +137,18 @@ class HomeSearchBrowserIT {
         context.setVariable("nbSignRequests", 20L);
         String filters = engine.process("user/home/index", Set.of("#es-id-home-document-filters"), context);
         page.locator("#es-id-content").evaluate("(element, html) => element.insertAdjacentHTML('afterbegin', html)", filters);
+        String toolsTemplate = Files.readString(Path.of("src/main/resources/templates/user/signrequests/includes/tools.html"));
+        org.jsoup.nodes.Element tools = org.jsoup.Jsoup.parse(toolsTemplate).selectFirst("#es-id-comment-tools-buttons");
+        page.locator("#es-id-content").evaluate("(element, html) => element.insertAdjacentHTML('afterbegin', html)", tools.outerHtml());
+        page.evaluate("document.body.classList.add('es-signrequest-page')");
+        page.locator("#es-id-comment-tools-buttons").evaluate("element => { const wrapper = document.createElement('div'); wrapper.id = 'es-id-comments-tools'; element.replaceWith(wrapper); wrapper.append(element); }");
+        page.locator("#es-id-add-spot-button").evaluate("element => element.classList.add('es-annotation-action-active')");
+        assertThat(page.locator("#es-id-add-spot-button")).hasCSS("border-top-width", "1px");
+        assertThat(page.locator("#es-id-add-comment-button")).hasCSS("border-top-width", "1px");
+        String activeBorderColor = (String) page.locator("#es-id-home-document-filters .active")
+                .evaluate("element => getComputedStyle(element).borderTopColor");
+        assertThat(page.locator("#es-id-add-spot-button")).hasCSS("border-top-color", activeBorderColor);
+        page.evaluate("document.body.classList.remove('es-signrequest-page')");
         page.evaluate("() => window.homeController.initDocumentFilters()");
         for (int width : List.of(320, 390, 768, 1440)) {
             page.setViewportSize(width, 900);
@@ -158,6 +170,8 @@ class HomeSearchBrowserIT {
                 page.locator("#es-id-home-document-filters [data-document-filter='" + filter + "']").click();
                 assertThat(page.locator("#es-id-home-document-filters [data-document-filter='" + filter + "']"))
                         .hasAttribute("aria-selected", "true");
+                assertThat(page.locator("#es-id-home-document-filters [data-document-filter='" + filter + "']"))
+                        .hasCSS("border-top-width", "1px");
             }
             Path artifacts = Path.of("target/playwright-artifacts/rgaa-responsive");
             Files.createDirectories(artifacts);

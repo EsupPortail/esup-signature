@@ -94,8 +94,8 @@ public interface LogRepository extends CrudRepository<Log, Long>  {
             order by l.logDate desc
             """)
     List<AdminLogProjectionDto> findAdminLogsBySignRequestId(@Param("signRequestId") Long signRequestId);
-    @Query(nativeQuery = true, value = "select cast(date_part('Year', log_date) as integer) as year, count(*) as count from log where initial_status = 'completed' and final_status = 'completed' and log_date >= :startDate and log_date < :endDateExclusive group by date_part('Year', log_date) order by date_part('Year', log_date) desc")
+    @Query(nativeQuery = true, value = "select cast(date_part('Year', log_date) as integer) as year, count(*) as count from log where initial_status = 'completed' and final_status = 'completed' and (cast(:startDate as timestamp) is null or log_date >= :startDate) AND (cast(:endDateExclusive as timestamp) is null or log_date < :endDateExclusive) group by date_part('Year', log_date) order by date_part('Year', log_date) desc")
     List<CountByYearsChartProjectionDto> countAllByYears(@Param("startDate") Date startDate, @Param("endDateExclusive") Date endDateExclusive);
-    @Query(nativeQuery = true, value = "select cast(date_part('Year', log_date) as integer) as year, count(*) as count from log where final_status = 'refused' and sign_request_id in (select id from sign_request) and log_date >= :startDate and log_date < :endDateExclusive group by date_part('Year', log_date) order by date_part('Year', log_date) desc")
+    @Query(nativeQuery = true, value = "select cast(date_part('Year', log_date) as integer) as year, count(*) as count from log where final_status = 'refused' and sign_request_id in (select id from sign_request) and (cast(:startDate as timestamp) is null or log_date >= :startDate) AND (cast(:endDateExclusive as timestamp) is null or log_date < :endDateExclusive) group by date_part('Year', log_date) order by date_part('Year', log_date) desc")
     List<CountByYearsChartProjectionDto> countAllRefusedByYears(@Param("startDate") Date startDate, @Param("endDateExclusive") Date endDateExclusive);
 }

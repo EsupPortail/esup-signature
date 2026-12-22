@@ -55,10 +55,24 @@ public class ChartsService {
         this.workflowRepository = workflowRepository;
     }
 
+    private Date periodStart(LocalDate date, ZoneId zone) {
+        if (date == null) {
+            return null;
+        }
+        return Date.from(date.atStartOfDay(zone).toInstant());
+    }
+
+    private Date periodEnd(LocalDate date, ZoneId zone) {
+        if (date == null) {
+            return null;
+        }
+        return Date.from(date.plusDays(1).atStartOfDay(zone).toInstant());
+    }
+
     public String getSignsByYears(LocalDate startDate, LocalDate endDate) {
         ZoneId zone = ZoneId.systemDefault();
-        Date start = Date.from(startDate.atStartOfDay(zone).toInstant());
-        Date endExclusive = Date.from(endDate.plusDays(1).atStartOfDay(zone).toInstant());
+        Date start = periodStart(startDate, zone);
+        Date endExclusive = periodEnd(endDate, zone);
         List<CountByYearsChartProjectionDto> signsByYears = logRepository.countAllByYears(start, endExclusive);
         List<CountByYearsChartProjectionDto> signaturesByYears = auditStepRepository.countAllByYears(start, endExclusive);
         List<CountByYearsChartProjectionDto> signaturesCertByYears = auditStepRepository.countAllCertByYears(start, endExclusive);
@@ -112,8 +126,8 @@ public class ChartsService {
 
     public List<WorkflowDurationChartProjectionDto> getWorkflowDurations(LocalDate startDate, LocalDate endDate, String workflowType) {
         ZoneId zone = ZoneId.systemDefault();
-        return signBookRepository.findWorkflowDurations(Date.from(startDate.atStartOfDay(zone).toInstant()),
-                Date.from(endDate.plusDays(1).atStartOfDay(zone).toInstant()), workflowType);
+        return signBookRepository.findWorkflowDurations(periodStart(startDate, zone),
+                periodEnd(endDate, zone), workflowType);
     }
 
     public String getWorkflowDurationChart(List<WorkflowDurationChartProjectionDto> durations) {
@@ -171,8 +185,8 @@ public class ChartsService {
 
     public Map<String, String> getDistributions(LocalDate startDate, LocalDate endDate) {
         ZoneId zone = ZoneId.systemDefault();
-        Date start = Date.from(startDate.atStartOfDay(zone).toInstant());
-        Date end = Date.from(endDate.plusDays(1).atStartOfDay(zone).toInstant());
+        Date start = periodStart(startDate, zone);
+        Date end = periodEnd(endDate, zone);
         Map<String, String> charts = new LinkedHashMap<>();
         charts.put("status", distribution(signBookRepository.countStatusesByPeriod(start, end), "signbook.status."));
         charts.put("archive", distribution(signBookRepository.countArchiveStatusesByPeriod(start, end), "charts.archive."));
