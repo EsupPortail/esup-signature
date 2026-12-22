@@ -35,7 +35,7 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
     @Query(nativeQuery = true, value = """
             SELECT COALESCE(status, 'unknown') AS status, COUNT(*) AS count
             FROM sign_book
-            WHERE create_date >= :startDate AND create_date < :endDateExclusive
+            WHERE (cast(:startDate as timestamp) is null or create_date >= :startDate) AND (cast(:endDateExclusive as timestamp) is null or create_date < :endDateExclusive)
             GROUP BY COALESCE(status, 'unknown') ORDER BY count DESC, status
             """)
     List<WorkflowStatusChartProjectionDto> countStatusesByPeriod(
@@ -44,7 +44,7 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
     @Query(nativeQuery = true, value = """
             SELECT COALESCE(archive_status, 'none') AS status, COUNT(*) AS count
             FROM sign_book
-            WHERE create_date >= :startDate AND create_date < :endDateExclusive
+            WHERE (cast(:startDate as timestamp) is null or create_date >= :startDate) AND (cast(:endDateExclusive as timestamp) is null or create_date < :endDateExclusive)
             GROUP BY COALESCE(archive_status, 'none') ORDER BY count DESC, status
             """)
     List<WorkflowStatusChartProjectionDto> countArchiveStatusesByPeriod(
@@ -65,7 +65,7 @@ public interface SignBookRepository extends CrudRepository<SignBook, Long> {
                 LEFT JOIN live_workflow_step_recipients lwsr ON lwsr.live_workflow_step_id = lws.id
                 LEFT JOIN recipient r ON r.id = lwsr.recipients_id
                 WHERE sb.status IN ('completed', 'exported')
-                  AND sb.create_date >= :startDate AND sb.create_date < :endDateExclusive
+                  AND (cast(:startDate as timestamp) is null or sb.create_date >= :startDate) AND (cast(:endDateExclusive as timestamp) is null or sb.create_date < :endDateExclusive)
                   AND sb.end_date IS NOT NULL AND sb.end_date >= sb.create_date
                   AND (:workflowType = 'all'
                     OR (:workflowType = 'system' AND u.eppn = 'system' AND w.from_code IS NOT TRUE)

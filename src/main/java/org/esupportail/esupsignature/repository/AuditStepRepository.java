@@ -18,7 +18,7 @@ public interface AuditStepRepository extends CrudRepository<AuditStep, Long>  {
                      OR sign_id LIKE 'S-%') AS withCertificate,
                    COUNT(*) AS count
             FROM audit_step
-            WHERE time_stamp_date >= :startDate AND time_stamp_date < :endDateExclusive
+            WHERE (cast(:startDate as timestamp) is null or time_stamp_date >= :startDate) AND (cast(:endDateExclusive as timestamp) is null or time_stamp_date < :endDateExclusive)
               AND (event_type = 'SIGNATURE_APPLIED'
                    OR (event_type IS NULL AND sign_certificat IS NOT NULL AND sign_certificat <> ''))
             GROUP BY 1, 2 ORDER BY count DESC
@@ -30,7 +30,7 @@ public interface AuditStepRepository extends CrudRepository<AuditStep, Long>  {
             select cast(date_part('Year', aus.time_stamp_date) as int) as year, count(*) as count from audit_trail at
             join public.audit_trail_audit_steps atas on at.id = atas.audit_trail_id
             join audit_step aus on atas.audit_steps_id = aus.id
-            WHERE aus.time_stamp_date >= :startDate AND aus.time_stamp_date < :endDateExclusive
+            WHERE (cast(:startDate as timestamp) is null or aus.time_stamp_date >= :startDate) AND (cast(:endDateExclusive as timestamp) is null or aus.time_stamp_date < :endDateExclusive)
             group by date_part('Year', aus.time_stamp_date) order by date_part('Year', aus.time_stamp_date) desc
             """)
     List<CountByYearsChartProjectionDto> countAllByYears(@Param("startDate") Date startDate, @Param("endDateExclusive") Date endDateExclusive);
@@ -39,7 +39,7 @@ public interface AuditStepRepository extends CrudRepository<AuditStep, Long>  {
             join public.audit_trail_audit_steps atas on at.id = atas.audit_trail_id
             join audit_step aus on atas.audit_steps_id = aus.id
             where aus.sign_certificat != '' and aus.sign_certificat not like 'Signature simple'
-              AND aus.time_stamp_date >= :startDate AND aus.time_stamp_date < :endDateExclusive
+              AND (cast(:startDate as timestamp) is null or aus.time_stamp_date >= :startDate) AND (cast(:endDateExclusive as timestamp) is null or aus.time_stamp_date < :endDateExclusive)
             group by date_part('Year', aus.time_stamp_date) order by date_part('Year', aus.time_stamp_date) desc
             """)
     List<CountByYearsChartProjectionDto> countAllCertByYears(@Param("startDate") Date startDate, @Param("endDateExclusive") Date endDateExclusive);

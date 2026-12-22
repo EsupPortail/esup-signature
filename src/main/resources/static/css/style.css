@@ -494,7 +494,7 @@ body.es-signrequest-page #es-id-comments-tools .es-annotation-action-active {
     pointer-events: auto !important;
     opacity: 1;
     color: var(--bs-dark) !important;
-    border-color: var(--bs-dark) !important;
+    border-color: var(--bs-btn-active-border-color) !important;
     background-color: var(--es-surface);
     box-shadow: var(--es-shadow);
 }

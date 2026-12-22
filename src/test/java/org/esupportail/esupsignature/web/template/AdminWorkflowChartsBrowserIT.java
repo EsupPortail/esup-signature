@@ -64,7 +64,7 @@ class AdminWorkflowChartsBrowserIT {
                     queries.add(url);
                     assertEquals("true", route.request().headers().get("hx-request"));
                     boolean empty = url.contains("workflowType=code");
-                    route.fulfill(new Route.FulfillOptions().setContentType("text/html; charset=UTF-8").setBody(fragment(empty)));
+                    route.fulfill(new Route.FulfillOptions().setContentType("text/html; charset=UTF-8").setBody(fragment(empty, url.contains("allDates=true"))));
                 } else {
                     route.fulfill(new Route.FulfillOptions().setContentType("text/html; charset=UTF-8")
                             .setBody("<!doctype html><html><body>" + fragment(false) + "</body></html>"));
@@ -82,7 +82,7 @@ class AdminWorkflowChartsBrowserIT {
             page.addScriptTag(new Page.AddScriptTagOptions().setContent(Files.readString(Path.of("src/main/resources/static/js/modules/bootstrap/AdminChartsBootstrap.js"))));
             page.addScriptTag(new Page.AddScriptTagOptions().setContent(resource("htmx.org/dist/htmx.js")));
             assertThat(page.locator("#es-admin-workflow-duration-chart canvas")).isVisible();
-            for (String id : List.of("es-admin-workflow-duration-start", "es-admin-workflow-duration-end", "es-admin-charts-period-apply")) {
+            for (String id : List.of("es-admin-workflow-duration-start", "es-admin-workflow-duration-end", "es-admin-charts-period-apply", "es-admin-charts-period-clear")) {
                 assertThat(page.locator("#" + id)).isVisible();
             }
             Locator grid = page.locator("#es-admin-charts-grid");
@@ -167,6 +167,15 @@ class AdminWorkflowChartsBrowserIT {
             assertTrue(queries.getFirst().contains("startDate=2025-09-01"));
             assertTrue(queries.getFirst().contains("endDate=2026-08-31"));
             assertTrue(queries.getFirst().contains("workflowType=system"));
+            page.locator("#es-admin-workflow-duration-type").selectOption("system");
+            page.locator("#es-admin-charts-period-clear").click();
+            page.waitForCondition(() -> queries.size() == 2);
+            assertTrue(queries.get(1).contains("allDates=true"));
+            assertTrue(queries.get(1).contains("workflowType=system"));
+            assertFalse(queries.get(1).contains("startDate="));
+            assertFalse(queries.get(1).contains("endDate="));
+            assertThat(page.locator("#es-admin-workflow-duration-start")).hasValue("");
+            assertThat(page.locator("#es-admin-workflow-duration-end")).hasValue("");
             page.locator("#es-admin-workflow-duration-type").selectOption("code");
             page.locator("#es-admin-workflow-duration-apply").click();
             assertThat(page.locator("#es-admin-workflow-duration-empty")).isVisible();
@@ -179,6 +188,10 @@ class AdminWorkflowChartsBrowserIT {
     }
 
     private String fragment(boolean empty) {
+        return fragment(empty, false);
+    }
+
+    private String fragment(boolean empty, boolean allDates) {
         ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
         resolver.setPrefix("templates/");
         resolver.setSuffix(".html");
@@ -194,6 +207,10 @@ class AdminWorkflowChartsBrowserIT {
                 .buildExchange(new MockHttpServletRequest(servlet), new MockHttpServletResponse()), Locale.FRENCH);
         ctx.setVariable("startDate", LocalDate.of(2026, 9, 1));
         ctx.setVariable("endDate", LocalDate.of(2027, 8, 31));
+        if (allDates) {
+            ctx.setVariable("startDate", null);
+            ctx.setVariable("endDate", null);
+        }
         ctx.setVariable("workflowType", "all");
         ctx.setVariable("workflowDurationTotal", 27);
         String pie = "{\"legend\":{},\"series\":[{\"type\":\"pie\",\"data\":[{\"name\":\"Expiré\",\"value\":7}]}]}";
