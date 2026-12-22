@@ -79,6 +79,9 @@ public class OtpAccessController {
     @GetMapping(value = "/first/{urlId}")
     public String signin(@PathVariable String urlId, Model model, HttpServletRequest httpServletRequest, RedirectAttributes redirectAttributes) {
         clearSessionAuthentication(httpServletRequest);
+        if (otpService.hasLostAccess(urlId)) {
+            return "redirect:/logged-out?otp=true&unsubscribed=true";
+        }
         HttpSession session = httpServletRequest.getSession(false);
         if (session != null && !urlId.equals(session.getAttribute(OAuthAuthenticationSuccessHandler.PENDING_OTP_URL))) {
             clearPendingOidc(session);
@@ -163,6 +166,9 @@ public class OtpAccessController {
 
     @PostMapping(value = "/resend")
     public String resend(@RequestParam String urlId, Model model) {
+        if (otpService.hasLostAccess(urlId)) {
+            return "redirect:/logged-out?otp=true&unsubscribed=true";
+        }
         Otp otp = signBookService.renewOtp(urlId);
         if (otp == null || otp.isRevoked()) {
             return "redirect:/otp-access/first/" + urlId;
@@ -244,6 +250,9 @@ public class OtpAccessController {
     @PostMapping
     public String auth(@RequestParam String urlId, @RequestParam String password, Model model, RedirectAttributes redirectAttributes, HttpServletRequest httpServletRequest) throws EsupSignatureUserException {
         clearSessionAuthentication(httpServletRequest);
+        if (otpService.hasLostAccess(urlId)) {
+            return "redirect:/logged-out?otp=true&unsubscribed=true";
+        }
         Otp otp = otpService.getAndCheckOtpFromDatabase(urlId);
         if (otp == null || !otp.allowsExternalAuth(ExternalAuth.sms)) {
             return "redirect:/otp-access/first/" + urlId;

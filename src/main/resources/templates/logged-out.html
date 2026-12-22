@@ -12,10 +12,11 @@
                     <div class="es-auth-card es-auth-feedback">
                         <div class="es-auth-card-header">
                             <th:block th:replace="~{fragments/widgets/message-icon :: icon('es-id-logged-out-message-icon', 'primary', 'plug-connection')}"></th:block>
-                            <h2 id="es-id-logged-out-title" class="es-auth-card__title" th:text="#{footer.sessionExpired}"></h2>
+                            <h2 id="es-id-logged-out-title" class="es-auth-card__title"><span th:unless="${unsubscribed}" th:text="#{footer.sessionExpired}"></span><span th:if="${unsubscribed}" th:text="#{unsubscribe.title}"></span></h2>
 
-                            <p class="es-auth-description" th:if="${otpLoggedOut}" th:text="#{loggedOut.otpDescription}"></p>
-                            <p class="es-auth-description" th:unless="${otpLoggedOut}" th:text="#{loggedOut.description}"></p>
+                            <p id="es-id-unsubscribed-description" class="es-auth-description" th:if="${unsubscribed}" th:text="#{unsubscribe.description}"></p>
+                            <p class="es-auth-description" th:if="${!unsubscribed && otpLoggedOut}" th:text="#{loggedOut.otpDescription}"></p>
+                            <p class="es-auth-description" th:if="${!unsubscribed && !otpLoggedOut}" th:text="#{loggedOut.description}"></p>
 
                         </div>
 

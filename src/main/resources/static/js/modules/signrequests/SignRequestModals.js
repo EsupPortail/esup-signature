@@ -56,3 +56,33 @@ if (document.readyState === "loading") {
     initSidebarModals();
     openAttachmentModalIfRequested();
 }
+
+const unsubscribeForm = document.getElementById("es-id-unsubscribe-form");
+let unsubscribeConfirmed = false;
+unsubscribeForm?.addEventListener("submit", event => {
+    if (unsubscribeConfirmed) {
+        return;
+    }
+    event.preventDefault();
+    const submitter = event.submitter;
+    esupDialog.confirm({
+        title: unsubscribeForm.dataset.confirmTitle,
+        message: unsubscribeForm.dataset.confirmMessage,
+        relatedTarget: submitter || document.activeElement,
+        buttons: {confirm: {label: unsubscribeForm.dataset.confirmTitle}},
+        callback: confirmed => {
+            if (confirmed && unsubscribeForm.isConnected) {
+                unsubscribeConfirmed = true;
+                try {
+                    if (submitter) {
+                        unsubscribeForm.requestSubmit(submitter);
+                    } else {
+                        unsubscribeForm.requestSubmit();
+                    }
+                } finally {
+                    unsubscribeConfirmed = false;
+                }
+            }
+        }
+    });
+});

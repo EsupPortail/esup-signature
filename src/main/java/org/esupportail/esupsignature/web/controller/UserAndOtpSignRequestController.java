@@ -7,6 +7,9 @@ import jakarta.servlet.http.HttpSession;
 import org.esupportail.esupsignature.service.utils.sign.MobileSignTokenService;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseCookie;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.servlet.view.RedirectView;
 import org.esupportail.esupsignature.dto.page.user.signrequest.SignRequestMessagesDto;
 import org.esupportail.esupsignature.dto.page.user.signrequest.DocumentMessageViewDto;
 import org.esupportail.esupsignature.config.GlobalProperties;
@@ -126,12 +129,31 @@ public class UserAndOtpSignRequestController {
         model.addAttribute("originalDocumentsJson", objectMapper.writeValueAsString(showSignRequest.getOriginalDocuments()));
         model.addAttribute("signedDocumentsJson", objectMapper.writeValueAsString(showSignRequest.getSignedDocuments()));
         model.addAttribute("signImagesJson", objectMapper.writeValueAsString(showSignRequest.signRequestFull().getSignImages()));
+        model.addAttribute("unsubscribeAllowed", Objects.equals(userEppn, authUserEppn) && signRequestService.canUnsubscribe(id, authUserEppn));
         model.addAttribute("showSignRequest", showSignRequest);
         model.addAttribute("signRequestFull", showSignRequest.signRequestFull());
         model.addAttribute("signRequestLight", showSignRequest.signRequestLight());
         model.addAttribute("documentMessages", uiFetchSignRequestService.getMessages(id, userEppn, authUserEppn));
         model.addAttribute("messageProfile", showSignRequest.getUrlProfil());
         return "user/signrequests/show";
+    }
+
+    @PreAuthorize("@preAuthorizeService.signRequestView(#id, #userEppn, #authUserEppn)")
+    @PostMapping("/{id}/unsubscribe")
+    public RedirectView unsubscribe(
+            @ModelAttribute("userEppn") String userEppn,
+            @ModelAttribute("authUserEppn") String authUserEppn,
+            @PathVariable("id") Long id, HttpServletResponse response) {
+        if (!Objects.equals(userEppn, authUserEppn)) {
+            throw new AccessDeniedException("Access denied");
+        }
+        signRequestService.unsubscribe(id, authUserEppn);
+        response.addHeader(HttpHeaders.SET_COOKIE, ResponseCookie.from("logout_unsubscribed", "true")
+                .httpOnly(true).path("/").sameSite("Lax").maxAge(300).build().toString());
+        // Preserve the POST and its CSRF token for Spring Security's logout endpoint.
+        RedirectView redirectView = new RedirectView("/logout", true);
+        redirectView.setStatusCode(HttpStatus.TEMPORARY_REDIRECT);
+        return redirectView;
     }
 
     @PreAuthorize("@preAuthorizeService.signRequestView(#id, #userEppn, #authUserEppn)")

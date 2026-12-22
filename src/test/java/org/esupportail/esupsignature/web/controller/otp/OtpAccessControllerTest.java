@@ -45,6 +45,21 @@ import static org.mockito.Mockito.when;
 
 class OtpAccessControllerTest {
 
+    @Test
+    void oldLinkOfRemovedUserRedirectsBeforeAnyOtpOperation() throws Exception {
+        OtpService service = mock(OtpService.class);
+        when(service.hasLostAccess("removed-link")).thenReturn(true);
+        OtpAccessController controller = controller(new GlobalProperties(), service, mock(UserService.class));
+        String redirect = "redirect:/logged-out?otp=true&unsubscribed=true";
+        assertThat(controller.signin("removed-link", new ExtendedModelMap(), new MockHttpServletRequest(),
+                new RedirectAttributesModelMap())).isEqualTo(redirect);
+        assertThat(controller.resend("removed-link", new ExtendedModelMap())).isEqualTo(redirect);
+        assertThat(controller.auth("removed-link", "123456", new ExtendedModelMap(),
+                new RedirectAttributesModelMap(), new MockHttpServletRequest())).isEqualTo(redirect);
+        verify(service, never()).getAndCheckOtpFromDatabase(any());
+        verify(service, never()).checkOtp(any(), any());
+    }
+
     private String expectedRole(boolean signature) {
         if (signature) {
             return "ROLE_OTP";
@@ -376,6 +391,7 @@ class OtpAccessControllerTest {
 
         assertThat(view).isEqualTo("redirect:/otp-access/first/" + urlId);
         assertThat(request.getSession(false)).isNull();
+        verify(otpService).hasLostAccess(urlId);
         verify(otpService).getAndCheckOtpFromDatabase(urlId);
         verifyNoMoreInteractions(otpService);
     }

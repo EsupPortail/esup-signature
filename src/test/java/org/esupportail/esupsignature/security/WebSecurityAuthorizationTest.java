@@ -386,6 +386,17 @@ class WebSecurityAuthorizationTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"OTP", "OTP_VIEWER"})
+    void observerCanUnsubscribeWithCsrf(String role) throws Exception {
+        mockMvc.perform(post("/otp/signrequests/42/unsubscribe")
+                        .with(user("observer").roles(role)).with(csrf()))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/otp/signrequests/42/unsubscribe")
+                        .with(user("observer").roles(role)))
+                .andExpect(status().isForbidden());
+    }
+
+    @ParameterizedTest
     @CsvSource({
             "GET, /user/security-test",
             "GET, /otp/users",
@@ -528,7 +539,7 @@ class WebSecurityAuthorizationTest {
             return "ok";
         }
 
-        @RequestMapping({"/otp/signrequests/42", "/ws-secure/global/get-last-file/42",
+        @RequestMapping({"/otp/signrequests/42/unsubscribe", "/otp/signrequests/42", "/ws-secure/global/get-last-file/42",
                 "/otp/signrequests/42/messages", "/otp/signrequests/postit/42",
                 "/otp/signrequests/comment/42/update/7", "/otp/signrequests/comment/42/delete/7"})
         String viewerProbe() {

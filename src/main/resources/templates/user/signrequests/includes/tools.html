@@ -32,6 +32,11 @@
              </div>
             <div th:if="${signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).draft || signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).pending}" class="border border-secondary-subtle ms-2 me-2" style="height: 20px;"></div>
         </div>
+        <form id="es-id-unsubscribe-form" th:if="${unsubscribeAllowed == true}" method="post"
+              th:data-confirm-title="#{unsubscribe.button}" th:data-confirm-message="#{unsubscribe.confirmMessage}"
+              th:action="@{/{profile}/signrequests/{id}/unsubscribe(profile=${showSignRequest.urlProfil},id=${signRequestLight.id})}">
+            <button id="es-id-unsubscribe" type="submit" class="btn btn-outline-dark" th:text="#{unsubscribe.button}"></button>
+        </form>
         <a id="es-id-start-button" tabindex="0" role="button" class="btn btn-success pulse-success es-tools-halo" th:title="#{requestModal.startWorkflow}" data-bs-toggle="modal" data-bs-target="#es-id-send-modal" th:if="${!isInterrupted && !signRequestFull.signable && signRequestLight.status == T(org.esupportail.esupsignature.entity.enums.SignRequestStatus).draft}">
             <i class="fi fi-rr-paper-plane" style="margin-top: 0"></i> <span th:text="#{signRequestTools.sendRequest}"></span>
         </a>
