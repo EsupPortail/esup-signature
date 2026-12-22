@@ -142,7 +142,7 @@ class IconFontsBrowserIT {
                 }
             });
             page.navigate("http://signature.test/", new Page.NavigateOptions().setWaitUntil(WaitUntilState.DOMCONTENTLOADED));
-            page.waitForFunction("() => document.fonts.status === 'loading'");
+            page.waitForFunction("expected => Array.from(document.fonts).filter(font => font.status === 'loading' && font.display === 'block').length === expected", expected);
             assertEquals(expected, page.evaluate("() => Array.from(document.fonts).filter(font => font.status === 'loading' && font.display === 'block').length"));
             page.waitForCondition(() -> fonts.size() == expected);
             for (Route route : fonts) {
