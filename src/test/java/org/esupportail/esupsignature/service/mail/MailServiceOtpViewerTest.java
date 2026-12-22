@@ -199,8 +199,8 @@ class MailServiceOtpViewerTest {
             } else {
                 assertThat(internalMessage.getAllRecipients()).extracting(Object::toString)
                         .containsExactly("internal@example.org");
-                assertThat(internalMessage.getSubject()).isEqualTo(messages.getMessage("email.cc.subject",
-                        new Object[]{"Alice", "Martin"}, locale));
+                assertThat(internalMessage.getSubject()).isEqualTo(messages.getMessage("email.cc.subject", null, locale)
+                        .replace("[creator.firstname]", "Alice").replace("[creator.name]", "Martin"));
             }
         }
         assertThat(message.getRecipients(Message.RecipientType.TO)).hasSize(1);
@@ -232,6 +232,6 @@ class MailServiceOtpViewerTest {
             assertThat(html.text()).contains(messages.getMessage("email.otpDownload.completed", null, locale));
         }
         String application = messages.getMessage("application.footer", null, locale);
-        assertThat(message.getSubject()).isEqualTo(messages.getMessage(subjectKey, new Object[]{application}, locale));
+        assertThat(message.getSubject()).isEqualTo(messages.getMessage(subjectKey, null, locale).replace("[organization]", application));
     }
 }

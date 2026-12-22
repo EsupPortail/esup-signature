@@ -70,6 +70,7 @@ class TransferNotificationTest {
         request.setOriginalDocuments(List.of(document));
         SignBook book = new SignBook();
         book.setId(42L);
+        book.setSubject("Contrat");
         book.setCreateBy(creator);
         book.setCreateDate(new Date());
         book.setStatus(SignRequestStatus.pending);
@@ -146,7 +147,7 @@ class TransferNotificationTest {
             assertThat(html).contains("https://signature.example.org/otp-access/first/" + signingOtp.getUrlId());
             assertThat(html).doesNotContain("/user/signbooks/");
         } else {
-            assertThat(signingMessage.getSubject()).isEqualTo(messages.getMessage("email.alert.subject", null, Locale.FRENCH));
+            assertThat(signingMessage.getSubject()).isEqualTo(messages.getMessage("email.alert.subject", null, Locale.FRENCH).replace("[title]", book.getSubject()));
             assertThat(html).contains("https://signature.example.org/user/signbooks/42");
             if (sourceType != UserType.external || !keepFollow) {
                 assertThat(book.getLastOtp()).isNull();
@@ -156,8 +157,8 @@ class TransferNotificationTest {
             MimeMessage copyMessage = sent.getAllValues().get(1);
             assertThat(copyMessage.getAllRecipients()).extracting(Object::toString).containsExactly(copyAddress);
             if (sourceType == UserType.external) {
-                assertThat(copyMessage.getSubject()).isEqualTo(messages.getMessage("email.otpViewer.subject",
-                        new Object[]{messages.getMessage("application.footer", null, Locale.FRENCH)}, Locale.FRENCH));
+                assertThat(copyMessage.getSubject()).isEqualTo(messages.getMessage("email.otpViewer.subject", null, Locale.FRENCH)
+                        .replace("[organization]", messages.getMessage("application.footer", null, Locale.FRENCH)));
             } else {
                 assertThat(copyMessage.getSubject()).startsWith("Vous êtes en copie");
             }
