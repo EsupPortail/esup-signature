@@ -2,6 +2,13 @@ stages:
   - test
   - deploy
 
+workflow:
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "test"'
+      auto_cancel:
+        on_job_failure: all
+    - when: always
+
 seda_exporter_test:
   stage: test
   script:

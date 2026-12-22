@@ -1272,11 +1272,15 @@ body.es-signrequest-page .es-postit-global textarea.es-postitarea:focus-visible 
 }
 
 .es-circle-background i {
-    color: var(--bs-warning);
+    color: #0b6155;
+}
+
+.es-message.bg-success-subtle {
+    --bs-success-bg-subtle: color-mix(in srgb, #0b6155 15%, var(--bs-body-bg));
 }
 
 .es-circle-border {
-    border: 2px solid var(--bs-warning) !important;
+    border: 2px solid #0b6155 !important;
 }
 
 .es-notification {

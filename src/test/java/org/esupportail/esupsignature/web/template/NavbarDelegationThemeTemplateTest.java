@@ -90,6 +90,7 @@ class NavbarDelegationThemeTemplateTest {
         if (!authenticated) {
             context.setVariable("currentUri", "/logged-out");
             context.setVariable("otpLoggedOut", false);
+            context.setVariable("unsubscribed", false);
             String loggedOut = engine.process("logged-out", context);
             assertThat(Jsoup.parse(loggedOut).select("link[href*='/css/navbar-']").eachAttr("href"))
                     .as("complete logged-out page").containsExactly("/css/navbar-" + configuredTheme + ".css?version=test");

@@ -354,8 +354,17 @@ export class CommentManager {
                     point.type = 'button';
                     point.className = 'es-circle btn p-1 border-0';
                     const icon = document.createElement('i');
-                    icon.className = 'fi fi-sr-comment text-warning fs-3';
+                    icon.className = 'fi fi-sr-comment fs-3';
+                    icon.style.color = '#0b6155';
                     point.append(icon);
+                    const highlightComment = () => {
+                        document.getElementById('es-message-comment-' + id)?.classList.toggle(
+                            'bg-success-subtle', point.matches(':hover, :focus')
+                        );
+                    };
+                    for (const eventName of ['mouseenter', 'mouseleave', 'focus', 'blur']) {
+                        point.addEventListener(eventName, highlightComment);
+                    }
                     point.addEventListener('click', event => {
                         event.stopPropagation();
                         document.dispatchEvent(new CustomEvent('es-message-open', {detail: {id}}));
