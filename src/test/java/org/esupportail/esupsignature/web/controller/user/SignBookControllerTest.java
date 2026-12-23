@@ -22,6 +22,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class SignBookControllerTest {
 
+    @Test
+    void manualObserverAdditionRequestsAccessMailForNewExternalUsers() throws Exception {
+        SignBookService signBookService = mock(SignBookService.class);
+        SignBookController signBookController = new SignBookController(null, null, null, null, null,
+                signBookService, null, null, null, null, null, null, null, null);
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(signBookController).build();
+        mockMvc.perform(post("/user/signbooks/add-viewers/42")
+                        .flashAttr("authUserEppn", "creator")
+                        .param("viewers", "external@example.org"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/user/signbooks/42"));
+        verify(signBookService).addViewers(42L, List.of("external@example.org"), true);
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
     void stepUpdatePassesTheCompletionRuleToTheService(boolean allSignToComplete) throws Exception {

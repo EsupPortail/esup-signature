@@ -49,10 +49,17 @@ import static org.mockito.Mockito.*;
 class SignBookServiceTest {
 
     @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.CsvSource({"pending, true, true", "completed, true, true",
-            "exported, true, true", "draft, true, false", "uploading, true, false", "pending, false, false"})
-    void addingObserversUsesTheSameNotificationGateForInternalAndExternalUsers(
-            SignRequestStatus status, boolean enabled, boolean expected) {
+    @org.junit.jupiter.params.provider.CsvSource({
+            "pending, true, false, true, true", "completed, true, false, true, true",
+            "exported, true, false, true, true", "draft, true, false, false, false",
+            "uploading, true, false, false, false", "pending, false, false, false, false",
+            "pending, false, true, false, true", "completed, false, true, false, true",
+            "exported, false, true, false, true", "draft, false, true, false, false",
+            "uploading, false, true, false, false", "pending, true, true, true, true"
+    })
+    void addingExternalObserverAfterCreationCanSendAccessMailWhenCreationNotificationsAreDisabled(
+            SignRequestStatus status, boolean enabled, boolean afterCreation,
+            boolean expectedInternal, boolean expectedExternal) {
         SignBookService service = mock(SignBookService.class, CALLS_REAL_METHODS);
         UserService userService = mock(UserService.class);
         OtpService otpService = mock(OtpService.class);
@@ -82,15 +89,23 @@ class SignBookServiceTest {
             when(userService.getByEppn(user.getEppn())).thenReturn(user);
         }
 
-        service.addViewers(42L, List.of(internal.getEmail(), external.getEmail()));
-        service.addViewers(42L, List.of(internal.getEmail(), external.getEmail()));
-
-        for (User user : List.of(internal, external)) {
-            if (expected) {
-                verify(otpService).sendViewerNotifications(book, List.of(user.getEmail()));
+        for (int attempt = 0; attempt < 2; attempt++) {
+            if (afterCreation) {
+                service.addViewers(42L, List.of(internal.getEmail(), external.getEmail()), true);
             } else {
-                verify(otpService, never()).sendViewerNotifications(any(), any());
+                service.addViewers(42L, List.of(internal.getEmail(), external.getEmail()));
             }
+        }
+
+        if (expectedInternal) {
+            verify(otpService).sendViewerNotifications(book, List.of(internal.getEmail()));
+        } else {
+            verify(otpService, never()).sendViewerNotifications(book, List.of(internal.getEmail()));
+        }
+        if (expectedExternal) {
+            verify(otpService).sendViewerNotifications(book, List.of(external.getEmail()));
+        } else {
+            verify(otpService, never()).sendViewerNotifications(book, List.of(external.getEmail()));
         }
     }
 

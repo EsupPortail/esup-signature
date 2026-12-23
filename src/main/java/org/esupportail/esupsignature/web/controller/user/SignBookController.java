@@ -683,7 +683,7 @@ public class SignBookController {
     public String addViewers(@ModelAttribute("authUserEppn") String authUserEppn, @PathVariable("id") Long id,
                              @RequestParam(required = false) List<String> viewers,
                              RedirectAttributes redirectAttributes) {
-        signBookService.addViewers(id, viewers);
+        signBookService.addViewers(id, viewers, true);
         redirectAttributes.addFlashAttribute("message", new UiMessageDto("success", "Observateurs ajoutés"));
         return "redirect:/user/signbooks/" + id;
     }
