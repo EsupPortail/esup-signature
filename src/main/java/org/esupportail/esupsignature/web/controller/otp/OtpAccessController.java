@@ -94,7 +94,7 @@ public class OtpAccessController {
                 return "redirect:/otp-access/completed";
             }
             List<ExternalAuth> externalAuths = signBookService.getExternalAuths(otp, oidcOtpSecurityServices);
-            if (otp.getAllowedExternalAuths() != null && session != null
+            if ((!otp.isSignature() || otp.getAllowedExternalAuths() != null) && session != null
                     && urlId.equals(session.getAttribute(OAuthAuthenticationSuccessHandler.PENDING_OTP_URL))
                     && session.getAttribute(OAuthAuthenticationSuccessHandler.PENDING_OTP_USER) instanceof OAuth2User oidcUser) {
                 Object provider = session.getAttribute(OAuthAuthenticationSuccessHandler.PENDING_OTP_PROVIDER);
