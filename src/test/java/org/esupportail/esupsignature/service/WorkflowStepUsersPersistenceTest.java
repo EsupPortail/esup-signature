@@ -419,13 +419,19 @@ class WorkflowStepUsersPersistenceTest {
 
     @Test
     void managementWorkflowsCanRenderFormDetailsAfterTheTransactionCloses() {
-        transaction.executeWithoutResult(status ->
-                em.find(Workflow.class, model.getId()).getManagers().add("owner@example.org"));
+        transaction.executeWithoutResult(status -> {
+            Workflow workflow = em.find(Workflow.class, model.getId());
+            workflow.getManagers().add("owner@example.org");
+            Tag tag = new Tag("Management", "blue");
+            em.persist(tag);
+            workflow.getTags().add(tag);
+        });
 
         List<Workflow> managed = workflows.getWorkflowsForManagement("owner", Set.of(model.getId()));
 
         assertThat(managed).hasSize(1);
         Workflow detached = managed.get(0);
+        assertThat(detached.getTags()).extracting(Tag::getName).containsExactly("Management");
         assertThat(Hibernate.isInitialized(detached.getWorkflowSteps())).isTrue();
         assertThat(detached.getWorkflowSteps()).hasSize(3);
         for (WorkflowStep step : detached.getWorkflowSteps()) {

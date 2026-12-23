@@ -88,8 +88,11 @@ class ManageControllerTest {
         form.setWorkflow(formWorkflow);
         Workflow listedWorkflow = new Workflow();
         listedWorkflow.setId(42L);
+        org.esupportail.esupsignature.entity.Tag tag = new org.esupportail.esupsignature.entity.Tag("RH", "blue");
+        listedWorkflow.getTags().add(tag);
         Workflow standaloneWorkflow = new Workflow();
         standaloneWorkflow.setId(43L);
+        standaloneWorkflow.getTags().add(tag);
         when(formService.getFormByManagersContains("manager@example.org")).thenReturn(List.of(form));
         when(workflowService.getWorkflowsForManagement("manager@example.org", Set.of(42L)))
                 .thenReturn(List.of(listedWorkflow, standaloneWorkflow));
@@ -99,6 +102,7 @@ class ManageControllerTest {
 
         assertThat(controller.index("manager@example.org", model)).isEqualTo("user/manage/list");
         assertThat(model.get("managedFormWorkflowIds")).isEqualTo(Set.of(listedWorkflow.getId()));
+        assertThat(model.get("managedTags")).isEqualTo(List.of(tag));
     }
 
     @Test

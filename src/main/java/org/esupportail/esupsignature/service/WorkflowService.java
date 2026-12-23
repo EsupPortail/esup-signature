@@ -27,7 +27,6 @@ import org.esupportail.esupsignature.service.interfaces.listsearch.UserListServi
 import org.esupportail.esupsignature.service.interfaces.workflow.ClassWorkflow;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.hibernate.Hibernate;
 import org.springframework.context.event.ContextRefreshedEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
@@ -856,15 +855,17 @@ public class WorkflowService {
 
     @Transactional(readOnly = true)
     public List<Workflow> getWorkflowsForManagement(String eppn, Set<Long> formWorkflowIds) {
-        List<Workflow> managedWorkflows = getWorkflowByManagersContains(eppn);
-        for (Workflow workflow : managedWorkflows) {
-            if (formWorkflowIds.contains(workflow.getId())) {
-                Hibernate.initialize(workflow.getWorkflowSteps());
-                for (WorkflowStep step : workflow.getWorkflowSteps()) {
-                    Hibernate.initialize(step.getUsers());
-                }
-                Hibernate.initialize(workflow.getTargets());
-            }
+        User user = userService.getByEppn(eppn);
+        Set<Long> managedIds = new HashSet<>(workflowRepository.findIdsByManagersIn(user.getEmail(), user.getRoles()));
+        if (managedIds.isEmpty()) {
+            return List.of();
+        }
+        List<Workflow> managedWorkflows = workflowRepository.findByIdInWithTags(managedIds);
+        Set<Long> managedFormIds = new HashSet<>(formWorkflowIds);
+        managedFormIds.retainAll(managedIds);
+        if (!managedFormIds.isEmpty()) {
+            workflowRepository.findByIdInWithStepsAndUsers(managedFormIds);
+            workflowRepository.findByIdInWithTargets(managedFormIds);
         }
         return managedWorkflows;
     }

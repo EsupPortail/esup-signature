@@ -82,6 +82,12 @@ public interface WorkflowRepository extends CrudRepository<Workflow, Long> {
         where w.id in :ids
     """)
     List<Workflow> findByIdInWithTags(Set<Long> ids);
+    @Query("select distinct w from Workflow w left join fetch w.workflowSteps s left join fetch s.users where w.id in :ids")
+    List<Workflow> findByIdInWithStepsAndUsers(Set<Long> ids);
+
+    @Query("select distinct w from Workflow w left join fetch w.targets where w.id in :ids")
+    List<Workflow> findByIdInWithTargets(Set<Long> ids);
+
     @Query(value = """
         select distinct
             sb.id as signBookId,
