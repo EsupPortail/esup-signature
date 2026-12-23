@@ -1,5 +1,8 @@
 package org.esupportail.esupsignature.security;
 
+import org.esupportail.esupsignature.dto.page.user.wiz.PersonalWorkflowUpdateDto;
+import org.springframework.validation.BeanPropertyBindingResult;
+import org.springframework.ui.ExtendedModelMap;
 import org.esupportail.esupsignature.entity.User;
 import org.esupportail.esupsignature.entity.Workflow;
 import org.esupportail.esupsignature.entity.enums.UserType;
@@ -53,7 +56,7 @@ class WorkflowDelegationAuthorizationTest {
                 }
             }
         }
-        assertThat(checked).isEqualTo(15);
+        assertThat(checked).isEqualTo(16);
     }
 
     @Test
@@ -83,6 +86,11 @@ class WorkflowDelegationAuthorizationTest {
             assertThatThrownBy(() -> workflowController.exportWorkflowSetup("delegate", 7L, new MockHttpServletResponse()))
                     .isInstanceOf(AccessDeniedException.class);
             verify(workflowService, never()).getJsonWorkflowSetup(anyLong());
+            PersonalWorkflowUpdateDto personalWorkflowUpdateDto = new PersonalWorkflowUpdateDto();
+            assertThatThrownBy(() -> workflowController.save("delegate", 7L, personalWorkflowUpdateDto,
+                    new BeanPropertyBindingResult(personalWorkflowUpdateDto, "personalWorkflowUpdateDto"),
+                    new ExtendedModelMap(), new MockHttpServletResponse())).isInstanceOf(AccessDeniedException.class);
+            verify(workflowService, never()).savePersonalWorkflow(anyLong(), any());
             verify(workflowService, never()).rename(7L, "updated");
             verify(workflowService, never()).delete(7L);
             SecurityContextHolder.getContext().setAuthentication(

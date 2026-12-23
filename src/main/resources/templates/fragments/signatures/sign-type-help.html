@@ -40,7 +40,7 @@
             <i th:if="${signType.name() == 'signature'}" class="es-signature-mode-icon fi fi-rr-signature" aria-hidden="true"></i>
             <span class="es-signature-mode-copy">
                 <span class="es-signature-mode-title" th:text="#{'signbook.signtype.' + ${signType}}"></span>
-                <small th:if="${workflowRole != 'user'}" class="d-none d-md-block" th:text="${#messages.msg('signHelp.' + (signType.name() == 'hiddenVisa' ? 'validation' : signType.name()) + '.description')}"></small>
+                <small class="d-none d-md-block" th:text="${#messages.msg('signHelp.' + (signType.name() == 'hiddenVisa' ? 'validation' : signType.name()) + '.description')}"></small>
             </span>
         </label>
     </div>

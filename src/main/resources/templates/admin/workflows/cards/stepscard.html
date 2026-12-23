@@ -3,8 +3,9 @@
 <!--/*@thymesVar id="workflow" type="org.esupportail.esupsignature.entity.Workflow"*/-->
 <!--/*@thymesVar id="workflowStep" type="org.esupportail.esupsignature.entity.WorkflowStep"*/-->
 <div id="es-id-workflow-stepscard" th:fragment="stepscard(stepConfiguratorMode)" th:if="${workflow.workflowSteps != null}"
-     th:classappend="${stepConfiguratorMode} ? 'row g-0'">
-    <nav id="es-is-workflow-step-navigation" th:if="${stepConfiguratorMode}"
+     th:with="stepNavigationMode=${stepConfiguratorMode || workflowRole == 'user'}"
+     th:classappend="${stepNavigationMode} ? 'row g-0'">
+    <nav id="es-is-workflow-step-navigation" th:if="${stepNavigationMode}"
          class="col-12 col-xl-4 pe-xl-1 mb-2 mb-xl-0 align-self-start sticky-top" th:aria-label="#{workflow.steps}">
         <div id="es-is-workflow-step-navigation-card" class="es-section p-3">
             <h2 class="h5 mb-3" th:text="#{workflow.steps}"></h2>
@@ -66,16 +67,16 @@
             </div>
         </div>
     </nav>
-    <div th:class="${stepConfiguratorMode ? 'col-12 col-xl-8 ps-xl-1 steps-vertical es-admin-workflow-steps' : 'steps-vertical es-admin-workflow-steps'}"
+    <div th:class="${stepNavigationMode ? 'col-12 col-xl-8 ps-xl-1 steps-vertical es-admin-workflow-steps' : 'steps-vertical es-admin-workflow-steps'}"
         id="es-id-workflow-step-panels">
         <th:block th:each="workflowStep, iterator : ${workflow.workflowSteps}">
-            <div th:class="${stepConfiguratorMode ? 'es-section p-3' + (iterator.first ? '' : ' d-none') : 'es-step-vertical'}"
+            <div th:class="${stepNavigationMode ? 'es-section p-3' + (iterator.first ? '' : ' d-none') : 'es-step-vertical'}"
                 th:data-workflow-step-panel="${workflowStep.id}"
                 th:name="${workflowStep.id}" th:id="'es-id-workflow-step-panel-' + ${workflowStep.id}">
-                <div th:if="${!stepConfiguratorMode}" th:id="'es-id-step-order-' + ${workflowStep.id}"
+                <div th:if="${!stepNavigationMode}" th:id="'es-id-step-order-' + ${workflowStep.id}"
                     class="es-step-vertical-icon bg-primary border-primary text-white fw-bold" th:text="${iterator.index + 1}"></div>
                 <div th:id="'es-id-step-content-' + ${workflowStep.id}" class="es-step-vertical-content bg-light p-1 rounded"
-                    style="width: min(600px, 100%);" th:remove="${stepConfiguratorMode ? 'tag' : 'none'}">
+                    style="width: min(600px, 100%);" th:remove="${stepNavigationMode ? 'tag' : 'none'}">
                     <h2 class="h2 fw-semibold mb-3 d-flex align-items-center gap-2">
                         <i class="fi fi-rr-shoe-prints" aria-hidden="true"></i>
                         <span th:text="${#messages.msg('common.label.step') + ' ' + (iterator.index + 1)}"></span>
@@ -216,12 +217,10 @@
                                     </div>
                                 </div>
                             </section>
-                            <th:block th:if="${stepConfiguratorMode}">
-                                <section th:replace="~{admin/workflows/cards/forced-signature-params :: forced-signature-params(${workflowStep})}"></section>
-                            </th:block>
+                            <section th:replace="~{admin/workflows/cards/forced-signature-params :: forced-signature-params(${workflowStep})}"></section>
                             <section th:id="'es-id-step-execution-' + ${workflowStep.id}" class="border-top pt-3">
                                 <input th:if="${workflowStep.autoSign}" type="hidden" name="autoSign" value="true">
-                                <div th:id="'es-id-step-auto-sign-option-' + ${workflowStep.id}" class="form-check form-switch form-switch-md mb-3" th:if="${!workflowStep.autoSign}">
+                                <div th:id="'es-id-step-auto-sign-option-' + ${workflowStep.id}" class="form-check form-switch form-switch-md mb-3" th:if="${stepConfiguratorMode && !workflowStep.autoSign}">
                                     <input type="checkbox" class="form-check-input" th:id="'es-id-step-auto-sign-' + ${workflowStep.id}" name="autoSign" th:data-es-step-id="${workflowStep.id}" th:data-confirm-message="#{workflow.step.autoConfirm}"
                                            th:checked="${workflowStep.autoSign}"
                                            th:disabled="${workflowStep.autoSign}"

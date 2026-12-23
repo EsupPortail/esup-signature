@@ -8,21 +8,21 @@
         <nav id="es-id-breadcrumb" th:aria-label="#{common.navigation.breadcrumb}" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase ps-2">
             <ol class="breadcrumb mb-0 flex-nowrap overflow-hidden">
                 <li class="breadcrumb-item"><a th:replace="~{fragments/widgets/breadcrumb :: link('/', 'fi-rr-home', #{common.label.home})}"></a></li>
-                <li aria-current="page" class="breadcrumb-item es-breadcrumb-title active">Circuit : <span th:text="${workflow.description}"></span>
+                <li aria-current="page" class="breadcrumb-item es-breadcrumb-title active"><i class="fi fi-rr-diagram-project es-project-diagram-color me-2" aria-hidden="true"></i>Circuit : <span th:text="${workflow.description}"></span>
                 </li>
             </ol>
         </nav>
         <th:block layout:replace="~{fragments/layout/content :: workspace(contentClasses='', panelClasses='overflow-auto p-2', sidebar=false)}">
             <div layout:fragment="content-panel">
-                <div id="es-id-alert-user-workflow-general-settings" class="alert alert-light es-section p-3">
-                    <h5 class="card-title" th:text="#{common.label.generalSettings}"></h5>
-                    <form id="es-id-params" th:action="'/user/workflows/' + ${workflow.id}" th:method="'put'">
+                <div id="es-id-alert-user-workflow-general-settings" class="es-section p-3 mb-2">
+                    <h2 class="h5 fw-semibold mb-3" th:text="#{common.label.generalSettings}"></h2>
+                    <form th:data-es-save-url="@{/user/workflows/save/{id}(id=${workflow.id})}" id="es-id-params" class="d-flex flex-column gap-3" th:action="'/user/workflows/' + ${workflow.id}" th:method="'put'">
                         <div class="form-group">
-                            <label for="name" class="form-label"><strong>Nom du circuit</strong></label>
+                            <label for="name" class="form-label fw-semibold" th:text="#{workflow.name}"></label>
                             <input id="name" type="text" class="form-control" name="name" th:value="${workflow.description}"/>
                         </div>
                         <div class="form-group">
-                            <label for="es-id-viewers-select" class="form-label">Partager avec</label>
+                            <label for="es-id-shared-to-users-select" class="form-label fw-semibold" th:text="#{workflow.sharedToUsers}"></label>
                             <div id="es-id-shared-to-users-select-loading" class="es-user-select-loading position-relative w-100" aria-busy="true">
                                 <select id="es-id-shared-to-users-select" class="auto-select-users" multiple="multiple" name="sharedToUsers">
                                     <option data-placeholder="true"></option>
@@ -34,7 +34,7 @@
                             </div>
                         </div>
                         <div class="form-group">
-                            <label for="es-id-viewers-select" class="form-label" th:text="#{signbook.viewers}"></label>
+                            <label for="es-id-viewers-select" class="form-label fw-semibold" th:text="#{signbook.viewers}"></label>
                             <div id="es-id-viewers-select-loading" class="es-user-select-loading position-relative w-100" aria-busy="true">
                                 <select id="es-id-viewers-select" class="auto-select-users" multiple="multiple" name="viewers" data-es-check-external="false">
                                     <option data-placeholder="true"></option>
@@ -45,35 +45,28 @@
                                 <div th:replace="~{fragments/widgets/skeleton :: userSelect('es-id-viewers-select' + '-skeleton')}"></div>
                             </div>
                         </div>
-                        <strong th:text="#{adminForm.options}"></strong>
-                        <div class="form-check mb-2">
-                            <input id="es-id-send-alert-to-all-recipients" type="checkbox" class="form-check-input" th:field="${workflow.sendAlertToAllRecipients}"/>
-                            <label for="es-id-send-alert-to-all-recipients" class="form-check-label" th:text="#{adminWorkflow.notifyAll}"></label>
+                        <div id="es-workflow-general-options">
+                            <h3 class="h6 fw-semibold mb-2" th:text="#{adminForm.options}"></h3>
+                            <div class="form-check mb-0">
+                                <input id="es-id-send-alert-to-all-recipients" type="checkbox" class="form-check-input" th:field="${workflow.sendAlertToAllRecipients}"/>
+                                <label for="es-id-send-alert-to-all-recipients" class="form-check-label" th:text="#{adminWorkflow.notifyAll}"></label>
+                            </div>
                         </div>
                     </form>
                 </div>
-                <div id="es-id-alert-user-workflow-steps-settings" class="alert alert-light es-section p-3">
-                        <h5 class="card-title"><b th:text="#{workflow.steps}"></b></h5>
-                        <dl class="row border-bottom m-0 text-start">
-                            <dd>
-                                <div th:if="${workflow.workflowSteps.size() > 0}" th:replace="~{admin/workflows/cards/stepscard :: stepscard(false)}"></div>
-                                <div id="es-id-alert-user-workflow-no-step" th:unless="${workflow.workflowSteps.size() > 0}" class="alert alert-secondary">
-                                    Vous pouvez ajouter des étapes
-                                </div>
-                            </dd>
-                        </dl>
-                </div>
+                <div id="es-workflow-save-feedback" th:replace="~{user/workflows/save-feedback :: feedback}"></div>
+                <div id="es-id-workflow-stepscard" th:replace="~{admin/workflows/cards/stepscard :: stepscard(false)}"></div>
             </div>
         <th:block layout:fragment="content-actions">
             <div class="es-sign-buttons es-fixed-action-btns active">
                 <ul id="es-id-button-list" class="list-unstyled">
                     <li>
-                        <button id="saveButton" role="button" th:title="#{common.action.save}" class="btn es-btn-transparent text-dark" onclick="document.getElementById('es-id-params').submit();">
+                        <button id="saveButton" type="button" role="button" th:title="#{common.action.save}" class="btn es-btn-transparent text-dark">
                             <i class="fi fi-rr-disk"></i>
                         </button>
                     </li>
                     <li>
-                        <a role="button" th:title="#{workflow.addStep}" class="btn es-btn-transparent text-dark" data-bs-toggle="modal" data-bs-target="#es-id-add-step">
+                        <a role="button" th:title="#{workflow.addStep}" class="btn es-btn-transparent text-dark" data-bs-toggle="modal" data-bs-target="#es-id-add-workflow-step-modal">
                             <span class="d-flex align-items-center">
                                 <i class="fi fi-rr-shoe-prints"></i>
                                 <i class="fi fi-rr-plus-small"></i>
@@ -98,115 +91,7 @@
             </div>
                 </th:block>
 </th:block>
-        <div id="es-id-add-step" class="modal fade es-modal-form"  role="dialog" aria-labelledby="es-id-add-step-label" aria-hidden="true">
-            <div class="modal-dialog modal-xl" role="document">
-                <div class="modal-content">
-                    <form th:action="'/user/workflows/add-step/' + ${workflow.id}" method="post">
-                        <div class="modal-header">
-                            <h5 id="es-id-add-step-label" class="modal-title h4"><i class="fi fi-rr-shoe-prints" aria-hidden="true"></i>&nbsp;<span th:text="#{workflow.addStep}"></span></h5>
-                        </div>
-                        <div class="modal-body">
-                            <div class="form-group mb-3">
-                                <label for="es-id-step-description" class="form-label">Description de l’étape :</label>
-                                <input id="es-id-step-description" name="description" type="text" class="form-control" />
-                            </div>
-                            <div class="form-group mb-3">
-                                <label for="es-id-step-number" class="form-label">Ajouter cette étape :</label>
-                                <select id="es-id-step-number" class="es-slim-select-simple" name="stepNumber" required="required">
-                                    <option th:value="0" th:text="${'Au début'}"></option>
-                                    <option th:each="step, status : ${allSteps}" th:value="${status.index + 1}" th:text="${'avant l''étape ' + #conversions.convert(status.index + 2, 'java.lang.Integer')}"></option>
-                                    <option th:value="-1" th:text="${'A la fin'}"></option>
-                                </select>
-                            </div>
-                            <div class="form-check form-switch form-switch-md">
-                                <input id="es-id-changeable" type="checkbox" class="form-check-input" name="changeable"/>
-                                <label for="es-id-changeable" class="form-check-label">
-                                    <strong>L'utilisateur peut modifier les participants</strong>
-                                </label>
-                                <button data-bs-target="#es-id-collapse-changeable" data-bs-toggle="collapse" type="button" class="btn btn-sm es-btn-transparent" aria-controls="es-id-collapse-changeable" aria-expanded="false">
-                                    <span class="fi fi-rr-info text-info"></span>
-                                </button>
-                                <div id="es-id-collapse-changeable" class="collapse mt-2">
-                                    <div id="es-id-alert-user-workflow-changeable-participants-help" class="alert alert-info mb-0">
-                                        <small>
-                                            L'utilisateur pourra changer les noms des participants au moment de valider sa demande de signature
-                                        </small>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="form-group mb-3">
-                                <label for="es-id-step-recipients-emails" class="form-label">Participants</label>
-                                <div id="es-id-step-recipients-emails-loading" class="es-user-select-loading position-relative w-100" aria-busy="true">
-                                    <select id="es-id-step-recipients-emails" class="auto-select-users" name="recipientsEmails" multiple="multiple"></select>
-                                    <div th:replace="~{fragments/widgets/skeleton :: userSelect('es-id-step-recipients-emails' + '-skeleton')}"></div>
-                                </div>
-                            </div>
-                            <div class="form-check form-switch form-switch-md">
-                                <input id="all-sign-to-complete" type="checkbox" class="form-check-input" name="allSignToComplete"/>
-                                <label for="all-sign-to-complete" class="form-check-label form-switch">
-                                    <strong>Tous les participants doivent signer pour valider l'étape</strong>
-                                </label>
-                                <button data-bs-target="#es-id-collapse-help-all-sign" data-bs-toggle="collapse" type="button" class="btn btn-sm es-btn-transparent" aria-controls="es-id-collapse-help-all-sign" aria-expanded="false">
-                                    <span class="fi fi-rr-info text-info"></span>
-                                </button>
-                                <div id="es-id-collapse-help-all-sign" class="collapse mt-2">
-                                    <div id="es-id-alert-user-workflow-all-must-sign-help" class="alert alert-info mb-0 small">
-                                        <ul class="mb-0">
-                                            <li>
-                                                Oui : Tous les participants doivent signer pour que la demande passe au status "Signé"
-                                            </li>
-                                            <li>
-                                                Non : Une seule signature suffit
-                                            </li>
-                                        </ul>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div id="es-id-sign-type-div-id" class="form-group mb-3">
-                                <label for="es-id-sign-type-id" class="form-label">
-                                    <strong>Type de signature par défaut</strong>
-                                </label>
-                                <button data-bs-target="#es-id-collapse-help-sign-type"
-                                        data-bs-toggle="collapse" type="button"
-                                        class="btn btn-sm es-btn-transparent" aria-controls="es-id-collapse-help-sign-type" aria-expanded="false">
-                                    <i class="fi fi-rr-info text-info"></i>
-                                </button>
-                                <div id="es-id-collapse-help-sign-type" class="collapse mb-2">
-                                    <div id="es-id-alert-user-workflow-sign-type-help" class="alert alert-info mb-0">
-                                        <ul class="mb-0">
-                                            <li>PAdES/XAdES : s'appuie sur le certificat P12
-                                                uploader au niveau de vos paramètres
-                                            </li>
-                                            <li>Apposition de la signature : ajoute simplement
-                                                l'image de votre signature sur un PDF à l'endroit voulu
-                                            </li>
-                                            <li>PAdES/XAdES eIDas: s'appuie l'application Esup-DSS-Client
-                                                qui permet l'utilisation d'un certificat matériel
-                                            </li>
-                                            <li>Confirmation de lecture : permet de valider la
-                                                lecture d'un document
-                                            </li>
-                                        </ul>
-                                    </div>
-                                </div>
-                                <div class="col-lg-10">
-                                    <select id="es-id-sign-type-id" class="es-slim-select-simple" name="signType" size="1">
-                                        <th:block th:each="signType : ${signTypes}">
-                                            <option th:value="${signType}" th:text="#{'signbook.signtype.' + ${signType}}"></option>
-                                        </th:block>
-                                    </select>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="modal-footer gap-2">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" th:text="#{common.action.cancel}"></button>
-                            <button type="submit" class="btn btn-success" th:text="#{common.action.add}"></button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-            </div>
+        <div id="es-id-add-workflow-step-modal" th:replace="~{admin/workflows/cards/add-step :: add-step}"></div>
     </div>
 </main>
 <th:block layout:fragment="page-scripts">

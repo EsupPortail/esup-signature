@@ -11,8 +11,8 @@
         <nav id="es-id-breadcrumb" th:aria-label="#{common.navigation.breadcrumb}" class="es-breadcrumb-nav es-breadcrumb-nav-full-fixed es-breadcrumb-nav-full text-uppercase ps-2">
             <ol class="breadcrumb mb-0 flex-nowrap overflow-hidden">
                 <li class="breadcrumb-item"><a th:replace="~{fragments/widgets/breadcrumb :: link('/admin', 'fi-rr-chess-queen', #{common.label.administration})}"></a></li>
-                <li class="breadcrumb-item"><a href="/admin/workflows"><i class="fi fi-rr-diagram-project es-project-diagram-color"></i><span th:text="#{workflow.list}"></span></a></li>
-                <li aria-current="page" class="breadcrumb-item active"><span class="es-breadcrumb-title"><span th:text="#{adminWorkflow.edit}"></span> <span th:text="${workflow.description}"></span></span></li>
+                <li class="breadcrumb-item"><a href="/admin/workflows"><i class="fi fi-rr-diagram-project es-project-diagram-color"></i> <span th:text="#{workflow.list}"></span></a></li>
+                <li aria-current="page" class="breadcrumb-item active"><span class="es-breadcrumb-title"><i class="fi fi-rr-diagram-project es-project-diagram-color" aria-hidden="true"></i><span th:text="#{adminWorkflow.edit}"></span> <span th:text="${workflow.description}"></span></span></li>
             </ol>
         </nav>
         <th:block layout:replace="~{fragments/layout/content :: workspace(contentClasses='overflow-hidden', panelClasses='d-flex flex-column overflow-hidden p-2 gap-2', sidebar=true)}">

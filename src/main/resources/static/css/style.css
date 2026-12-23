@@ -995,7 +995,7 @@ body.es-signrequest-page .es-add-doc-tab > .nav-link {
 }
 
 /* Keep action rails consistent while preserving explicit primary actions. */
-.es-sign-buttons .btn:not(.text-primary, #es-id-sign-goto-next-switch, #es-id-trash-launch-button, #es-id-delete-multiple-button, #es-id-mass-sign-modal-button) {
+.es-sign-buttons .btn:not(.text-primary, #es-id-delete-button, #es-id-sign-goto-next-switch, #es-id-trash-launch-button, #es-id-delete-multiple-button, #es-id-mass-sign-modal-button) {
     color: var(--es-action-color) !important;
 }
 

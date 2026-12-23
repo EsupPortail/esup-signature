@@ -13,7 +13,7 @@
                 <li class="breadcrumb-item"><a th:replace="~{fragments/widgets/breadcrumb :: link('/admin', 'fi-rr-chess-queen', #{common.label.administration})}"></a></li>
                 <li class="breadcrumb-item"><a href="/admin/signrequests">Liste
                     des demandes</a></li>
-                <li class="breadcrumb-item active" aria-current="page"><span class="es-breadcrumb-title">Demande
+                <li class="breadcrumb-item active" aria-current="page"><span class="es-breadcrumb-title"><i class="fi fi-rr-ballot" aria-hidden="true"></i>Demande
                     de signature : <span th:text="${signRequestLight.token}"></span>
                 </span></li>
             </ol>

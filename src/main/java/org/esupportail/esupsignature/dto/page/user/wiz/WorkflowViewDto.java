@@ -1,5 +1,6 @@
 package org.esupportail.esupsignature.dto.page.user.wiz;
 
+import org.esupportail.esupsignature.dto.ui.global.UiGlobalPropertiesDto.ExternalSignatureParamsDto;
 import org.esupportail.esupsignature.entity.enums.SignLevel;
 import org.esupportail.esupsignature.entity.enums.SignType;
 import org.esupportail.esupsignature.entity.enums.UserType;
@@ -167,6 +168,15 @@ public class WorkflowViewDto {
         private Boolean attachmentRequire;
         private List<UserDto> users;
         private CertificatDto certificat;
+        private ExternalSignatureParamsDto forceSignRequestParams;
+
+        public ExternalSignatureParamsDto getForceSignRequestParams() {
+            return forceSignRequestParams;
+        }
+
+        public void setForceSignRequestParams(ExternalSignatureParamsDto forceSignRequestParams) {
+            this.forceSignRequestParams = forceSignRequestParams;
+        }
 
         public WorkflowStepDto() {
         }

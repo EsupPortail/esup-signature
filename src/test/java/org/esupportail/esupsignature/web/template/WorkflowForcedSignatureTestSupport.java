@@ -1,6 +1,12 @@
 package org.esupportail.esupsignature.web.template;
 
 import org.esupportail.esupsignature.dto.mapper.UiAdminWorkflowMapper;
+import org.esupportail.esupsignature.dto.mapper.UiWorkflowMapper;
+import org.esupportail.esupsignature.dto.ui.global.WorkflowStepUserDto;
+import org.esupportail.esupsignature.service.WorkflowService;
+
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import org.esupportail.esupsignature.entity.SignRequestParams;
 import org.esupportail.esupsignature.entity.Workflow;
 import org.esupportail.esupsignature.entity.User;
@@ -59,14 +65,27 @@ class WorkflowForcedSignatureTestSupport implements AutoCloseable {
     }
 
     String renderExportLink() {
-        return render(false, false, false, true);
+        return render(false, false, false, java.util.Set.of("#es-id-export-workflow"));
+    }
+
+    String renderAddStepModal(boolean configuratorMode) {
+        return render(false, false, configuratorMode, java.util.Set.of("#es-id-add-workflow-step-modal"));
+    }
+
+    String renderUserStepEditor() {
+        return renderUserStepEditor(false);
+    }
+
+    String renderUserStepEditor(boolean enabled) {
+        return render(enabled, false, false, java.util.Set.of("#es-id-workflow-stepscard",
+                "#es-id-add-workflow-step-modal", "#saveButton", "#es-workflow-save-feedback"));
     }
 
     String render(boolean enabled, boolean automatic, boolean configuratorMode) {
-        return render(enabled, automatic, configuratorMode, false);
+        return render(enabled, automatic, configuratorMode, java.util.Set.of());
     }
 
-    private String render(boolean enabled, boolean automatic, boolean configuratorMode, boolean exportLink) {
+    private String render(boolean enabled, boolean automatic, boolean configuratorMode, java.util.Set<String> userSelectors) {
         Workflow workflow = new Workflow();
         workflow.setId(10L);
         WorkflowStep step = new WorkflowStep();
@@ -125,8 +144,16 @@ class WorkflowForcedSignatureTestSupport implements AutoCloseable {
         context.setVariable("signLevels", List.of(SignLevel.simple, SignLevel.advanced, SignLevel.qualified));
         context.setVariable("certificats", List.of());
         context.setVariable("sealCertificatPropertieses", List.of());
-        if (exportLink) {
-            return engine.process("user/workflows/show", java.util.Set.of("#es-id-export-workflow"), context);
+        context.setVariable("allSteps", workflow.getWorkflowSteps());
+        if (!userSelectors.isEmpty()) {
+            if (configuratorMode) {
+                return engine.process("admin/workflows/steps", userSelectors, context);
+            }
+            WorkflowService workflowService = mock(WorkflowService.class);
+            when(workflowService.getStepUsers(workflow.getWorkflowSteps())).thenReturn(java.util.Map.of(
+                    step, step.getUsers().stream().map(WorkflowStepUserDto::from).toList(), secondStep, List.of()));
+            context.setVariable("workflow", new UiWorkflowMapper(workflowService).toWorkflowViewDto(workflow, null, "template-test"));
+            return engine.process("user/workflows/show", userSelectors, context);
         }
         return engine.process("admin/workflows/cards/stepscard", context);
     }

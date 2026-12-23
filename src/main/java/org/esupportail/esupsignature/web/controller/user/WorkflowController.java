@@ -1,7 +1,10 @@
 package org.esupportail.esupsignature.web.controller.user;
 
 import org.esupportail.esupsignature.dto.page.user.wiz.WorkflowViewDto;
+import org.esupportail.esupsignature.dto.page.user.wiz.PersonalWorkflowUpdateDto;
+import org.springframework.validation.BindingResult;
 import org.esupportail.esupsignature.dto.ui.global.UiMessageDto;
+import org.esupportail.esupsignature.dto.ui.global.UiGlobalPropertiesDto.ExternalSignatureParamsDto;
 import org.esupportail.esupsignature.dto.ws.WorkflowStepDto;
 import org.esupportail.esupsignature.entity.Workflow;
 import org.esupportail.esupsignature.entity.WorkflowStep;
@@ -48,6 +51,28 @@ public class WorkflowController {
         this.certificatService = certificatService;
         this.recipientService = recipientService;
         this.uiFetchService = uiFetchService;
+    }
+
+    @PostMapping("/save/{id}")
+    @PreAuthorize("@preAuthorizeService.workflowEdit(#id, #authUserEppn)")
+    public String save(@ModelAttribute("authUserEppn") String authUserEppn, @PathVariable("id") Long id,
+                       @ModelAttribute PersonalWorkflowUpdateDto personalWorkflowUpdateDto, BindingResult bindingResult,
+                       Model model, HttpServletResponse response) {
+        model.addAttribute("workflowSaveFailed", true);
+        if (!bindingResult.hasErrors()) {
+            try {
+                workflowService.savePersonalWorkflow(id, personalWorkflowUpdateDto);
+                String redirect = "/user/workflows/" + id;
+                if (personalWorkflowUpdateDto.getSelectedStepId() != null) {
+                    redirect += "#es-id-workflow-step-" + personalWorkflowUpdateDto.getSelectedStepId();
+                }
+                response.setHeader("HX-Redirect", redirect);
+                model.addAttribute("workflowSaveFailed", false);
+            } catch (RuntimeException exception) {
+                logger.error("workflow.save.error", exception);
+            }
+        }
+        return "user/workflows/save-feedback :: feedback";
     }
 
     @PreAuthorize("@preAuthorizeService.workflowEdit(#id, #authUserEppn)")
@@ -118,11 +143,17 @@ public class WorkflowController {
                                      @RequestParam(name="minSignLevel", required = false) SignLevel minSignLevel,
                                      @RequestParam(name="maxSignLevel", required = false) SignLevel maxSignLevel,
                                      @RequestParam(name="sealVisa", required = false) Boolean sealVisa,
+                                     @RequestParam(name = "forceSignatureParamsEnabled", defaultValue = "false") boolean forceSignatureParamsEnabled,
+                                     @ModelAttribute("forcedSignatureParams") ExternalSignatureParamsDto appearance,
                                      RedirectAttributes redirectAttributes) {
+        Long selectedStepId = null;
         try {
-            workflowStepService.updateStep(id, step, signType, description, changeable, repeatable, multiSign, singleSignWithAnnotation, allSignToComplete, maxRecipients, attachmentAlert, attachmentRequire, false, null, minSignLevel, maxSignLevel, sealVisa);
+            selectedStepId = workflowStepService.updateStep(id, step, signType, description, changeable, repeatable, multiSign, singleSignWithAnnotation, allSignToComplete, maxRecipients, attachmentAlert, attachmentRequire, false, null, minSignLevel, maxSignLevel, sealVisa, forceSignatureParamsEnabled, appearance);
         } catch (EsupSignatureRuntimeException e) {
             redirectAttributes.addFlashAttribute("message", new UiMessageDto("error", "Type de signature impossible pour une étape infinie"));
+        }
+        if (selectedStepId != null) {
+            return "redirect:/user/workflows/" + id + "#es-id-workflow-step-" + selectedStepId;
         }
         return "redirect:/user/workflows/" + id;
     }

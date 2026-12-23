@@ -1,5 +1,6 @@
 package org.esupportail.esupsignature.dto.mapper;
 
+import org.esupportail.esupsignature.dto.ui.global.UiGlobalPropertiesDto.ExternalSignatureParamsDto;
 import org.esupportail.esupsignature.dto.page.user.wiz.StartFormViewDto;
 import org.esupportail.esupsignature.dto.page.user.wiz.WorkflowViewDto;
 import org.esupportail.esupsignature.entity.*;
@@ -90,6 +91,7 @@ public class UiWorkflowMapper {
         dto.setId(workflowStep.getId());
         dto.setDescription(workflowStep.getDescription());
         dto.setAutoSign(workflowStep.getAutoSign());
+        dto.setForceSignRequestParams(ExternalSignatureParamsDto.fromSignRequestParams(workflowStep.getForceSignRequestParams()));
         dto.setSealCertificatName(workflowStep.getSealCertificatName());
         dto.setSignType(workflowStep.getSignType());
         dto.setMinSignLevel(workflowStep.getMinSignLevel());
