@@ -15,6 +15,7 @@ for (const hasSaveButton of [true, false]) {
         const abortController = new AbortController();
         let savedEvent = null;
         let refreshed = false;
+        let centeredPage = null;
         const initialize = vm.runInNewContext('({' + method + '}).initSpot', {
             console: {log() {}},
             document: {querySelector: selector => {
@@ -26,15 +27,21 @@ for (const hasSaveButton of [true, false]) {
         });
         const placement = {
             abortController,
+            signPageNumber: 3,
+            centerOnCurrentViewport() { centeredPage = this.signPageNumber; },
             cross: nativeElement({prepend() {}}),
             tools: {remove() {}},
             createCross() {}, madeCrossDraggable() {}, madeCrossResizable() {},
             createTools() {}, updateSize() {}, toggleMinimalTools() {}, updateSpotFontSize() {},
-            refreshPageAttributeFromRect() {}, updatePlacementState() { refreshed = true; },
+            refreshPageAttributeFromRect() {
+                assert.equal(centeredPage, 3);
+                this.signPageNumber = 1;
+            }, updatePlacementState() { refreshed = true; },
             saveSpot(event) { savedEvent = event; }
         };
 
         initialize.call(placement);
+        assert.equal(centeredPage, 3);
         assert.equal(refreshed, true);
         const event = new Event('click');
         saveButton.dispatchEvent(event);

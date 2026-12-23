@@ -20,7 +20,7 @@
 	<button id="es-id-prev" th:title="#{signRequestTools.previousPage}" th:aria-label="#{signRequestTools.previousPage}" class="d-flex justify-content-center btn es-btn-transparent text-dark">
 		<i class="fi fi-rr-angle-small-up" style="font-size: 20px;"></i>
 	</button>
-	<div class="d-none d-sm-flex me-1 p-1 pt-2" style="width: 128px;">
+	<div id="es-id-page-navigation" class="d-none d-sm-flex align-items-center me-1 p-1" style="width: 128px;">
 		<span th:text="#{common.label.page}"></span>
 		<input id="es-id-page-num" type="text" th:aria-label="#{common.label.page}" class="form-control es-form-control-xs ms-1 border-1 border-dark text-center" style="width: 40px;"/> <span> / </span> <span id="es-id-page-count"></span>
 	</div>
@@ -31,8 +31,8 @@
 		<div class="border border-secondary-subtle ms-2 me-2 d-none d-lg-block" style="height: 25px;"></div>
 		<button id="es-id-add-spot-button" type="button"
 				th:title="#{adminForm.addSignaturePosition}"
-				class="btn btn-warning">
-			<i class="fi fi-rr-digital-signature"></i><span class="d-none d-xl-block"> Insérer un emplacement</span>
+				class="d-flex align-items-center btn btn-primary">
+			<i class="fi fi-rr-location-crosshairs"></i> <span class="d-none d-xxl-flex" th:text="#{adminForm.addSignaturePosition}"></span>
 		</button>
 	</th:block>
 </div>
