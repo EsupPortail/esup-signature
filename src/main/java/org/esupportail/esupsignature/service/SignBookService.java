@@ -984,7 +984,7 @@ public class SignBookService {
         if(StringUtils.hasText(description)) {
             signBook.setDescription(description);
         }
-        addViewers(id, viewers);
+        addViewers(id, viewers, true);
         return signBook;
     }
 
@@ -1897,6 +1897,11 @@ public class SignBookService {
      *                           Si la liste est vide ou*/
     @Transactional
     public void addViewers(Long signBookId, List<String> recipientsCCEmails) {
+        addViewers(signBookId, recipientsCCEmails, false);
+    }
+
+    @Transactional
+    public void addViewers(Long signBookId, List<String> recipientsCCEmails, boolean notifyNewExternalViewers) {
         SignBook signBook = getById(signBookId);
         List<User> oldViewers = new ArrayList<>(signBook.getViewers());
         signBook.getViewers().clear();
@@ -1916,7 +1921,9 @@ public class SignBookService {
                     if (!signBook.getCreateBy().equals(user)) {
                         signBook.getViewers().add(user);
                         addToTeam(signBook, user.getEppn());
-                        if (!oldViewers.contains(user) && globalProperties.getSendCreationMailToViewers() && !signBook.getStatus().equals(SignRequestStatus.draft) && !signBook.getStatus().equals(SignRequestStatus.uploading)) {
+                        if (!oldViewers.contains(user)
+                                && (globalProperties.getSendCreationMailToViewers() || (notifyNewExternalViewers && UserType.external.equals(user.getUserType())))
+                                && !signBook.getStatus().equals(SignRequestStatus.draft) && !signBook.getStatus().equals(SignRequestStatus.uploading)) {
                             otpService.sendViewerNotifications(signBook, Collections.singletonList(recipientCCEmail));
                         }
                     }
