@@ -129,6 +129,9 @@
                 .sort((a, b) => direction * collator.compare(sortValue(a.cells[columnIndex]), sortValue(b.cells[columnIndex])))
                 .forEach(row => tbody.appendChild(row));
         });
+        if (button.dataset.defaultSort === 'asc') {
+            button.click();
+        }
     });
 
     document.querySelectorAll('.js-stop-propagation').forEach(element => {

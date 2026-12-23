@@ -14,11 +14,33 @@
             <div layout:fragment="content-panel">
                 <div class="es-table-list-content m-2">
             <div class="es-table-fix-head scrollbar-style rounded-3 es-admin-table-container">
-                <table class="table table-hover align-middle">
+                <table id="es-manage-table" class="table table-hover align-middle">
                     <thead >
                     <tr>
-                        <th th:text="#{common.label.type}"></th>
-                        <th class="w-100" th:text="#{common.label.name}"></th>
+                        <th scope="col" aria-sort="none">
+                            <button id="es-manage-sort-type" type="button" class="btn btn-link btn-sm p-0 mb-1 text-dark text-decoration-none fw-semibold js-sort-column" data-table-id="es-manage-table" data-col-index="0">
+                                <span th:text="#{common.label.type}"></span> <i class="fi fi-rr-sort-alt" aria-hidden="true"></i>
+                            </button>
+                            <select id="es-manage-type-filter" class="es-slim-select-simple" th:aria-label="#{common.label.type}" th:data-placeholder="#{common.value.all}">
+                                <option value="" th:text="#{common.value.all}"></option>
+                                <option value="workflow" th:text="#{common.label.workflow}"></option>
+                                <option value="form" th:text="#{common.label.form}"></option>
+                            </select>
+                        </th>
+                        <th scope="col" aria-sort="none">
+                            <button id="es-manage-sort-name" data-default-sort="asc" type="button" class="btn btn-link btn-sm p-0 mb-1 text-dark text-decoration-none fw-semibold js-sort-column" data-table-id="es-manage-table" data-col-index="1">
+                                <span th:text="#{common.label.name}"></span> <i class="fi fi-rr-sort-alt" aria-hidden="true"></i>
+                            </button>
+                            <input id="es-manage-name-filter" type="search" class="form-control form-control-sm" th:aria-label="#{common.label.name}">
+                        </th>
+                        <th scope="col" aria-sort="none">
+                            <button id="es-manage-sort-tags" type="button" class="btn btn-link btn-sm p-0 mb-1 text-dark text-decoration-none fw-semibold js-sort-column" data-table-id="es-manage-table" data-col-index="2">
+                                <span th:text="#{sidebar.admin.tags}"></span> <i class="fi fi-rr-sort-alt" aria-hidden="true"></i>
+                            </button>
+                            <select id="es-manage-tags-filter" class="es-slim-select-tags" multiple th:aria-label="#{sidebar.admin.tags}" th:data-placeholder="#{common.value.all}" th:data-remove-label="#{common.action.delete}">
+                                <option th:each="tag : ${managedTags}" th:value="${tag.id}" th:text="${tag.name}" th:data-color="${tag.color}"></option>
+                            </select>
+                        </th>
                         <th class="text-center text-nowrap" th:text="#{manageList.pendingRequests}"></th>
                         <th class="text-center text-nowrap" th:text="#{manageList.completedRequests}"></th>
                         <th class="text-center text-nowrap" th:text="#{manageList.totalRequests}"></th>
@@ -28,12 +50,18 @@
                     <tbody>
                     <th:block th:each="workflow, iterator : ${managedWorkflows}">
                         <tr class="es-clickable-row" th:id="'es-manage-row-' + ${workflow.id}"
-                            th:data-href="'/user/manage/workflow/' + ${workflow.id} + '/signbooks'">
+                            th:data-href="'/user/manage/workflow/' + ${workflow.id} + '/signbooks'"
+                            th:data-form="${managedFormWorkflowIds.contains(workflow.id)}">
                             <td>
+                                <span class="visually-hidden" th:unless="${managedFormWorkflowIds.contains(workflow.id)}" th:text="#{common.label.workflow}"></span>
+                                <span class="visually-hidden" th:if="${managedFormWorkflowIds.contains(workflow.id)}" th:text="#{common.label.form}"></span>
                                 <i th:unless="${managedFormWorkflowIds.contains(workflow.id)}" class="fi fi-rr-diagram-project es-project-diagram-color" style="font-size: 1rem;"></i>
                                 <i th:if="${managedFormWorkflowIds.contains(workflow.id)}" class="fi fi-rr-poll-h es-file-alt-color" style="font-size: 1rem;"></i>
                             </td>
                             <td th:text="${workflow.description}"></td>
+                            <td>
+                                <span th:each="tag : ${workflow.tags}" class="badge me-1" th:data-tag-id="${tag.id}" th:style="'background-color: ' + ${tag.color}" th:text="${tag.name}"></span>
+                            </td>
                             <td class="text-center align-middle" th:text="${workflowSignBooksCounts.get(workflow.id).getOrDefault('pending', 0)}"></td>
                             <td class="text-center align-middle" th:text="${workflowSignBooksCounts.get(workflow.id).getOrDefault('completed', 0)}"></td>
                             <td class="text-center align-middle" th:text="${workflowSignBooksCounts.get(workflow.id).get('total')}"></td>
@@ -164,5 +192,9 @@
 </th:block>
     </div>
 </main>
+<th:block layout:fragment="page-scripts">
+    <script type="module" th:src="@{/js/modules/bootstrap/AdminListBootstrap.js(version=${resourceVersion})}"></script>
+    <script type="module" th:src="@{/js/modules/bootstrap/ManageListBootstrap.js(version=${resourceVersion})}"></script>
+</th:block>
 </body>
 </html>

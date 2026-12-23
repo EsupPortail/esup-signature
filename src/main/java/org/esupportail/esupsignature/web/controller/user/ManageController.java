@@ -9,6 +9,7 @@ import org.esupportail.esupsignature.dto.projection.jpa.SignRequestWorkflowProje
 import org.esupportail.esupsignature.dto.ui.global.UiMessageDto;
 import org.esupportail.esupsignature.entity.Data;
 import org.esupportail.esupsignature.entity.Form;
+import org.esupportail.esupsignature.entity.Tag;
 import org.esupportail.esupsignature.entity.User;
 import org.esupportail.esupsignature.entity.Workflow;
 import org.esupportail.esupsignature.entity.enums.SignRequestStatus;
@@ -91,6 +92,11 @@ public class ManageController {
         model.addAttribute("managedFormWorkflowIds", managedFormWorkflowIds);
         List<Workflow> workflows = workflowService.getWorkflowsForManagement(authUserEppn, managedFormWorkflowIds);
         model.addAttribute("managedWorkflows", workflows);
+        model.addAttribute("managedTags", workflows.stream()
+                .flatMap(workflow -> workflow.getTags().stream())
+                .distinct()
+                .sorted(Comparator.comparing(Tag::getName, String.CASE_INSENSITIVE_ORDER))
+                .toList());
         Map<Long, Map<String, Integer>> workflowSignBooksCounts = new HashMap<>();
         for (Workflow workflow : workflows) {
             workflowSignBooksCounts.put(workflow.getId(), chartsService.getWorkflowSignBooksCounts(workflow.getId()));
