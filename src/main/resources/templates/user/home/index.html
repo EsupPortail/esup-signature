@@ -328,7 +328,7 @@
                                              style="height: 184px;"
                                              th:classappend="${!favoriteWorkflowIds.contains(workflow.id)} ? 'd-none' : ''">
                                             <a tabindex="0" role="button"
-                                               class="es-workflow-btn start-wizard-workflow-button btn es-btn-material border border-secondary-subtle border-opacity-10 text-center overflow-hidden p-0 es-workflow-button"
+                                               class="es-workflow-btn start-wizard-workflow-button btn es-btn-material z-0 border border-secondary-subtle border-opacity-10 text-center overflow-hidden p-0 es-workflow-button"
                                                data-bs-toggle="modal"
                                                data-bs-target="#es-id-wiz-workflow-sign-modal"
                                                th:href="'/user/start-workflow/' + ${workflow.id}"
@@ -348,7 +348,7 @@
                                                 <i class="fi fi-rr-arrow-up-right small es-btn-material-arrow"
                                                    aria-hidden="true"></i>
                                             </a>
-                                            <div style="margin-top: -39px; margin-right: 8px; text-align: end;">
+                                            <div class="position-relative z-1" style="margin-top: -39px; margin-right: 8px; text-align: end;">
                                                 <button th:title="#{home.workflow.edit}"
                                                         class="btn es-btn-transparent btn-sm text-dark toggle-mini-menu rounded-0"
                                                         th:if="${workflow.createBy.eppn == userEppn}" type="button"
@@ -359,7 +359,7 @@
                                                 </button>
                                             </div>
                                             <div style="margin-top: -30px;"
-                                                 class="collapse rounded-0 border-0 text-start"
+                                                 class="collapse position-relative z-1 rounded-0 border-0 text-start"
                                                  th:if="${workflow.createBy.eppn == userEppn}"
                                                  th:id="'menu-' + ${workflow.id}">
                                                 <div class="d-flex align-items-center justify-content-start">

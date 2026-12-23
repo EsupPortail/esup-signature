@@ -13,12 +13,19 @@ import org.esupportail.esupsignature.service.RecipientService;
 import org.esupportail.esupsignature.service.WorkflowService;
 import org.esupportail.esupsignature.service.WorkflowStepService;
 import org.esupportail.esupsignature.service.ui.UiFetchService;
+import jakarta.servlet.http.HttpServletResponse;
+import org.apache.commons.io.IOUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -26,6 +33,8 @@ import java.util.List;
 @Controller
 @RequestMapping("/user/workflows")
 public class WorkflowController {
+
+    private static final Logger logger = LoggerFactory.getLogger(WorkflowController.class);
 
     private final WorkflowService workflowService;
     private final WorkflowStepService workflowStepService;
@@ -39,6 +48,22 @@ public class WorkflowController {
         this.certificatService = certificatService;
         this.recipientService = recipientService;
         this.uiFetchService = uiFetchService;
+    }
+
+    @PreAuthorize("@preAuthorizeService.workflowEdit(#id, #authUserEppn)")
+    @GetMapping(value = "/export/{id}", produces = "text/json")
+    public ResponseEntity<Void> exportWorkflowSetup(@ModelAttribute("authUserEppn") String authUserEppn,
+                                                     @PathVariable("id") Long id, HttpServletResponse response) {
+        Workflow workflow = workflowService.getById(id);
+        try (InputStream inputStream = workflowService.getJsonWorkflowSetup(id)) {
+            response.setContentType("text/json; charset=utf-8");
+            response.setHeader("Content-Disposition", "attachment; filename=workflow_" + workflow.getDescription() + ".json");
+            IOUtils.copy(inputStream, response.getOutputStream());
+            return new ResponseEntity<>(HttpStatus.OK);
+        } catch (Exception e) {
+            logger.error("get file error", e);
+            return new ResponseEntity<>(HttpStatus.INTERNAL_SERVER_ERROR);
+        }
     }
 
     @PreAuthorize("@preAuthorizeService.workflowEdit(#id, #authUserEppn)")

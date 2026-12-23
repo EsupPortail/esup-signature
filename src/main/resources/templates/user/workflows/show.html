@@ -81,6 +81,13 @@
                         </a>
                     </li>
                     <li>
+                        <a id="es-id-export-workflow" class="btn es-btn-transparent text-dark"
+                           th:title="#{adminWorkflow.export}" th:aria-label="#{adminWorkflow.export}"
+                           th:href="@{/user/workflows/export/{id}(id=${workflow.id})}">
+                            <i class="fi fi-rr-file-export" aria-hidden="true"></i>
+                        </a>
+                    </li>
+                    <li>
                         <form id="es-id-delete" th:action="'/user/workflows/' + ${workflow.id}" th:method="delete">
                             <a id="es-id-delete-button" role="button" th:title="#{common.action.delete}" class="btn es-btn-transparent text-danger">
                                 <i class="fi fi-rr-trash"></i>
