@@ -9,7 +9,7 @@
                 <li class="breadcrumb-item"><a th:replace="~{fragments/widgets/breadcrumb :: link('/admin', 'fi-rr-chess-queen', #{common.label.administration})}"></a></li>
                 <li class="breadcrumb-item"><a href="/admin/dss" th:text="#{sidebar.admin.dssStatus}"></a></li>
                 <li class="breadcrumb-item"><a href="javascript:history.back()">Pivots</a></li>
-                <li aria-current="page" class="breadcrumb-item active"><span class="es-breadcrumb-title">Certificats JO</span></li>
+                <li aria-current="page" class="breadcrumb-item active"><span class="es-breadcrumb-title"><i class="fi fi-rr-shield-trust" aria-hidden="true"></i>Certificats JO</span></li>
             </ol>
         </nav>
         <th:block layout:replace="~{fragments/layout/content :: workspace(contentClasses='', panelClasses='overflow-auto', sidebar=true)}">

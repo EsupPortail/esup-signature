@@ -1,5 +1,6 @@
 package org.esupportail.esupsignature.service;
 
+import org.esupportail.esupsignature.dto.page.user.wiz.PersonalWorkflowUpdateDto;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityManager;
@@ -995,6 +996,63 @@ class WorkflowStepUsersPersistenceTest {
         em.persist(signRequest);
         signBook.getSignRequests().add(signRequest);
         return signBook;
+    }
+
+    @Test
+    void personalWorkflowSaveCommitsGeneralSettingsAndAllModifiedStepsTogether() {
+        PersonalWorkflowUpdateDto update = personalWorkflowUpdate();
+        workflows.savePersonalWorkflow(model.getId(), update);
+        transaction.executeWithoutResult(status -> {
+            Workflow saved = em.find(Workflow.class, model.getId());
+            assertThat(saved.getDescription()).isEqualTo("Changed workflow");
+            assertThat(saved.getWorkflowSteps().get(0).getDescription()).isEqualTo("Changed first");
+            assertThat(saved.getWorkflowSteps().get(1).getDescription()).isEqualTo("Changed second");
+            assertThat(saved.getWorkflowSteps().get(0).getAutoSign()).isFalse();
+            assertThat(saved.getWorkflowSteps().get(2).getAutoSign()).isTrue();
+        });
+    }
+
+    @Test
+    void personalWorkflowSaveRollsBackEverythingWhenALaterStepFails() {
+        PersonalWorkflowUpdateDto update = personalWorkflowUpdate();
+        update.getSteps().get(1).setMinSignLevel(org.esupportail.esupsignature.entity.enums.SignLevel.qualified);
+        update.getSteps().get(1).setMaxSignLevel(org.esupportail.esupsignature.entity.enums.SignLevel.simple);
+        String description = transaction.execute(status -> em.find(Workflow.class, model.getId()).getDescription());
+        assertThatThrownBy(() -> workflows.savePersonalWorkflow(model.getId(), update)).isInstanceOf(RuntimeException.class);
+        transaction.executeWithoutResult(status -> {
+            Workflow saved = em.find(Workflow.class, model.getId());
+            assertThat(saved.getDescription()).isEqualTo(description);
+            assertThat(saved.getWorkflowSteps().get(0).getDescription()).isNull();
+            assertThat(saved.getWorkflowSteps().get(1).getDescription()).isNull();
+        });
+    }
+
+    @Test
+    void personalWorkflowSaveRejectsStepsOutsideTheWorkflowBeforeSaving() {
+        PersonalWorkflowUpdateDto update = personalWorkflowUpdate();
+        update.getSteps().get(1).setId(-1L);
+        assertThatThrownBy(() -> workflows.savePersonalWorkflow(model.getId(), update)).isInstanceOf(RuntimeException.class);
+        transaction.executeWithoutResult(status -> assertThat(em.find(WorkflowStep.class, firstStepId).getDescription()).isNull());
+    }
+
+    private PersonalWorkflowUpdateDto personalWorkflowUpdate() {
+        PersonalWorkflowUpdateDto update = new PersonalWorkflowUpdateDto();
+        update.setGeneralChanged(true);
+        update.setName("Changed workflow");
+        List<Long> ids = transaction.execute(status -> em.find(Workflow.class, model.getId()).getWorkflowSteps()
+                .stream().map(WorkflowStep::getId).toList());
+        for (int index = 0; index < 2; index++) {
+            PersonalWorkflowUpdateDto.StepUpdateDto stepUpdateDto = new PersonalWorkflowUpdateDto.StepUpdateDto();
+            stepUpdateDto.setId(ids.get(index));
+            stepUpdateDto.setSignType(SignType.signature);
+            if (index == 0) {
+                stepUpdateDto.setDescription("Changed first");
+            } else {
+                stepUpdateDto.setDescription("Changed second");
+            }
+            update.getSteps().add(stepUpdateDto);
+        }
+        return update;
     }
 
     private void fixture() throws Exception {

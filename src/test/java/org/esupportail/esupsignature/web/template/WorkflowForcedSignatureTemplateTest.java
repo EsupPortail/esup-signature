@@ -48,29 +48,35 @@ class WorkflowForcedSignatureTemplateTest {
     }
 
     @Test
-    void userWorkflowViewKeepsItsLayoutAndDoesNotExposeTheAdminAppearanceControls() {
-        String html = support.render(true, false, false);
-        assertThat(html).contains("es-step-vertical-content", "action=\"/user/workflows/update-step/10/0\"")
-                .doesNotContain("es-id-step-forced-signature-enabled-", "??");
+    void userWorkflowViewShowsForcedSignatureControlsWithoutAutomaticExecution() {
+        String html = support.renderUserStepEditor(true);
+        assertThat(html).contains("es-is-workflow-step-navigation-card", "es-id-workflow-step-panels", "action=\"/user/workflows/update-step/10/0\"")
+                .contains("es-id-step-forced-signature-enabled-20", "Text &lt;test&gt;")
+                .doesNotContain("es-id-step-auto-sign-", "??");
     }
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
-    void signatureTypeRadioDescriptionsAreHiddenOnlyForPersonalWorkflows(boolean configuratorMode) {
+    void signatureTypeRadioDescriptionsAreShownForAllWorkflows(boolean configuratorMode) {
         String html = support.render(false, false, configuratorMode);
-        assertThat(html).contains("type=\"radio\"", translatedMessage("signbook.signtype.signature"));
-        if (configuratorMode) {
-            assertThat(html).contains(translatedMessage("signHelp.signature.description"));
-        } else {
-            assertThat(html).doesNotContain(translatedMessage("signHelp.signature.description"),
-                    translatedMessage("signHelp.visa.description"), translatedMessage("signHelp.validation.description"));
-        }
+        assertThat(html).contains("type=\"radio\"", translatedMessage("signbook.signtype.signature"),
+                translatedMessage("signHelp.signature.description"), translatedMessage("signHelp.visa.description"),
+                translatedMessage("signHelp.validation.description"));
     }
 
     @Test
     void personalWorkflowExportLinkUsesTheUserEndpoint() {
         assertThat(support.renderExportLink()).contains("id=\"es-id-export-workflow\"",
                 "href=\"/user/workflows/export/10\"", translatedMessage("adminWorkflow.export"));
+    }
+
+    @Test
+    void personalWorkflowAddStepModalUsesTheAdminPresentation() {
+        String userModal = support.renderAddStepModal(false);
+        String adminModal = support.renderAddStepModal(true);
+        assertThat(userModal).isEqualTo(adminModal.replace("/admin/workflows/add-step/", "/user/workflows/add-step/"));
+        assertThat(userModal).contains("id=\"es-id-add-step-description\"", "id=\"es-id-add-step-changeable\"",
+                "id=\"es-id-add-step-all-sign\"", "class=\"es-signature-mode-choice");
     }
 
     @Test

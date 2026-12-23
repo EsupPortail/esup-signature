@@ -1,3 +1,4 @@
+import {htmx} from "../../utils/Htmx.js?version=@resource.version@";
 import {trackSectionNavigation} from "../SectionNavigation.js?version=@resource.version@";
 import {attachDirtyIndicator} from "../DirtyIndicator.js?version=@resource.version@";
 import {syncSignLevelControls} from "../SignLevelUi.js?version=@resource.version@";
@@ -25,6 +26,7 @@ export class WorkflowUi {
         this.initSectionNavigation();
         this.initStepSelection();
         this.initStepDirtyIndicator();
+        this.initPersonalWorkflowSave();
         this.initStepInsertion();
         this.initForcedSignatureParams();
         this.initAllowDeleteByInitiator();
@@ -145,7 +147,8 @@ export class WorkflowUi {
             });
         });
         const selectStepFromHash = () => configurator.querySelectorAll('[data-workflow-step-select]').forEach(button => {
-            if (window.location.hash === '#es-id-workflow-step-' + button.dataset.workflowStepSelect) {
+            if (window.location.hash === '#es-id-workflow-step-' + button.dataset.workflowStepSelect
+                || window.location.hash === '#' + button.dataset.workflowStepSelect) {
                 button.click();
             }
         });
@@ -160,6 +163,10 @@ export class WorkflowUi {
             return;
         }
 
+        if (document.getElementById('es-id-params')?.dataset.esSaveUrl) {
+            return;
+        }
+
         const indicators = new Map();
         configurator.querySelectorAll('form[id^="es-id-step-form-"]').forEach(form => {
             const localSaveButton = form.querySelector('button[type="submit"]');
@@ -168,6 +175,10 @@ export class WorkflowUi {
                 indicators.set(form, indicator);
             }
         });
+
+        if (document.getElementById('es-id-params')) {
+            return;
+        }
 
         const getSelectedForm = () => configurator.querySelector('[data-workflow-step-panel]:not(.d-none) form[id^="es-id-step-form-"]');
         const refreshDirtyState = () => {
@@ -191,6 +202,119 @@ export class WorkflowUi {
             }
         });
         refreshDirtyState();
+    }
+
+    initPersonalWorkflowSave() {
+        const form = document.getElementById('es-id-params');
+        const configurator = document.getElementById('es-id-workflow-stepscard');
+        const saveButton = document.getElementById('saveButton');
+        if (!form?.dataset.esSaveUrl || !configurator || !saveButton || this.personalWorkflowSaveInitialized) {
+            return;
+        }
+        this.personalWorkflowSaveInitialized = true;
+        const indicators = new Map();
+        let pending = false;
+        const changedForms = () => Array.from(indicators).filter(([trackedForm, indicator]) =>
+            indicator.getState() !== indicator.initialState).map(([trackedForm]) => trackedForm);
+        const refresh = () => saveButton.classList.toggle('es-form-dirty-indicator', changedForms().length > 0);
+        const stepForms = Array.from(configurator.querySelectorAll('form[id^="es-id-step-form-"]'));
+        for (const trackedForm of [form, ...stepForms]) {
+            let button = saveButton;
+            if (trackedForm !== form) {
+                button = trackedForm.querySelector('button[type="submit"]');
+            }
+            const indicator = attachDirtyIndicator({form: trackedForm, saveButton: button, markCleanOnSubmit: false});
+            indicators.set(trackedForm, indicator);
+            trackedForm.addEventListener('input', refresh);
+            trackedForm.addEventListener('change', refresh);
+            trackedForm.addEventListener('submit', event => {
+                event.preventDefault();
+                save();
+            });
+        }
+        const save = async () => {
+            if (pending) {
+                return;
+            }
+            const modifiedForms = changedForms();
+            if (modifiedForms.length === 0) {
+                return;
+            }
+            for (const modifiedForm of modifiedForms) {
+                if (!modifiedForm.checkValidity()) {
+                    const panel = modifiedForm.closest('[data-workflow-step-panel]');
+                    if (panel) {
+                        configurator.querySelectorAll('[data-workflow-step-select]').forEach(button => {
+                            if (button.dataset.workflowStepSelect === panel.dataset.workflowStepPanel) {
+                                button.click();
+                            }
+                        });
+                    }
+                    modifiedForm.reportValidity();
+                    return;
+                }
+            }
+            const values = {};
+            const append = (name, value) => {
+                values[name] = value;
+            };
+            const listIndexes = new Map();
+            for (const [name, value] of new FormData(form)) {
+                if (name === '_method') {
+                    continue;
+                }
+                if (name === 'viewers' || name === 'sharedToUsers') {
+                    const index = listIndexes.get(name) || 0;
+                    append(name + '[' + index + ']', value);
+                    listIndexes.set(name, index + 1);
+                } else {
+                    append(name, value);
+                }
+            }
+            values.generalChanged = String(modifiedForms.includes(form));
+            const selectedPanel = configurator.querySelector('[data-workflow-step-panel]:not(.d-none)');
+            if (selectedPanel) {
+                values.selectedStepId = selectedPanel.dataset.workflowStepPanel;
+            }
+            const appearanceFields = new Set(['addWatermark', 'extraType', 'extraName', 'extraDate', 'extraText']);
+            const modifiedSteps = modifiedForms.filter(modifiedForm => modifiedForm !== form);
+            modifiedSteps.forEach((stepForm, index) => {
+                const prefix = 'steps[' + index + '].';
+                values[prefix + 'id'] = stepForm.closest('[data-workflow-step-panel]').dataset.workflowStepPanel;
+                for (const [name, value] of new FormData(stepForm)) {
+                    if (name.startsWith('_') || name === 'autoSign' || name === 'certificatId') {
+                        continue;
+                    }
+                    let property = prefix + name;
+                    if (appearanceFields.has(name)) {
+                        property = prefix + 'appearance.' + name;
+                    }
+                    append(property, value);
+                }
+            });
+            pending = true;
+            saveButton.disabled = true;
+            form.inert = true;
+            configurator.inert = true;
+            try {
+                await htmx.ajax('POST', form.dataset.esSaveUrl, {
+                    source: saveButton, values, target: '#es-workflow-save-feedback', swap: 'outerHTML'
+                });
+            } catch (error) {
+                document.getElementById('es-workflow-save-feedback').hidden = false;
+            } finally {
+                pending = false;
+                saveButton.disabled = false;
+                form.inert = false;
+                configurator.inert = false;
+                refresh();
+            }
+        };
+        const showFailure = () => { document.getElementById('es-workflow-save-feedback').hidden = false; };
+        saveButton.addEventListener('htmx:response:error', showFailure);
+        saveButton.addEventListener('htmx:error', showFailure);
+        saveButton.addEventListener('click', save);
+        refresh();
     }
 
     initStepInsertion() {
@@ -249,6 +373,10 @@ export class WorkflowUi {
         const saveButton = document.getElementById('saveButton');
 
         if (!this.form || !saveButton) {
+            return;
+        }
+
+        if (this.form.dataset.esSaveUrl) {
             return;
         }
 

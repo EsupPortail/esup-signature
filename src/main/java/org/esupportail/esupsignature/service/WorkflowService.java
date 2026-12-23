@@ -1,6 +1,7 @@
 package org.esupportail.esupsignature.service;
 
 import org.esupportail.esupsignature.dto.projection.jpa.WorkflowDto;
+import org.esupportail.esupsignature.dto.page.user.wiz.PersonalWorkflowUpdateDto;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
@@ -956,6 +957,44 @@ public class WorkflowService {
         }
         workflow.setName(savedName);
         workflow.setDescription(savedDescription);
+    }
+
+    @Transactional
+    public void savePersonalWorkflow(Long id, PersonalWorkflowUpdateDto personalWorkflowUpdateDto) {
+        Workflow workflow = getById(id);
+        Map<Long, Integer> stepPositions = new HashMap<>();
+        for (int index = 0; index < workflow.getWorkflowSteps().size(); index++) {
+            stepPositions.put(workflow.getWorkflowSteps().get(index).getId(), index);
+        }
+        Set<Long> updatedStepIds = new HashSet<>();
+        for (PersonalWorkflowUpdateDto.StepUpdateDto stepUpdateDto : personalWorkflowUpdateDto.getSteps()) {
+            if (stepUpdateDto == null || !stepPositions.containsKey(stepUpdateDto.getId())
+                    || !updatedStepIds.add(stepUpdateDto.getId()) || stepUpdateDto.getSignType() == null
+                    || stepUpdateDto.getDescription() == null || stepUpdateDto.getAppearance() == null) {
+                throw new EsupSignatureRuntimeException("workflow.save.error");
+            }
+        }
+        if (personalWorkflowUpdateDto.getSelectedStepId() != null
+                && !stepPositions.containsKey(personalWorkflowUpdateDto.getSelectedStepId())) {
+            throw new EsupSignatureRuntimeException("workflow.save.error");
+        }
+        if (personalWorkflowUpdateDto.isGeneralChanged()) {
+            if (!StringUtils.hasText(personalWorkflowUpdateDto.getName())) {
+                throw new EsupSignatureRuntimeException("workflow.save.error");
+            }
+            rename(id, personalWorkflowUpdateDto.getName());
+            addViewers(id, personalWorkflowUpdateDto.getViewers());
+            addShareToUsers(id, personalWorkflowUpdateDto.getSharedToUsers());
+            updateSendAlertToAllRecipients(id, personalWorkflowUpdateDto.getSendAlertToAllRecipients());
+        }
+        for (PersonalWorkflowUpdateDto.StepUpdateDto stepUpdateDto : personalWorkflowUpdateDto.getSteps()) {
+            workflowStepService.updateStep(id, stepPositions.get(stepUpdateDto.getId()), stepUpdateDto.getSignType(),
+                    stepUpdateDto.getDescription(), stepUpdateDto.getChangeable(), stepUpdateDto.getRepeatable(),
+                    stepUpdateDto.getMultiSign(), stepUpdateDto.getSingleSignWithAnnotation(), stepUpdateDto.getAllSignToComplete(),
+                    stepUpdateDto.getMaxRecipients(), stepUpdateDto.getAttachmentAlert(), stepUpdateDto.getAttachmentRequire(),
+                    false, null, stepUpdateDto.getMinSignLevel(), stepUpdateDto.getMaxSignLevel(), stepUpdateDto.getSealVisa(),
+                    stepUpdateDto.isForceSignatureParamsEnabled(), stepUpdateDto.getAppearance());
+        }
     }
 
     @Transactional

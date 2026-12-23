@@ -270,12 +270,19 @@ body.es-signrequest-page.es-admin-form-signs-page #es-id-tools .btn {
     min-width: 40px;
 }
 
-body.es-signrequest-page #es-id-tools .btn {
+body.es-signrequest-page #es-id-tools .btn:not(#es-id-add-spot-button) {
     width: 40px;
     height: 30px;
     padding: 0 .25rem;
     line-height: 1;
     font-size: inherit;
+}
+
+body.es-signrequest-page #es-id-tools #es-id-add-spot-button {
+    min-width: 44px;
+    height: 40px;
+    font-size: 1rem;
+    padding-inline: clamp(.5rem, 1.4cqi, 1rem);
 }
 
 body.es-signrequest-page #es-id-tools .btn > i {
@@ -995,7 +1002,7 @@ body.es-signrequest-page .es-add-doc-tab > .nav-link {
 }
 
 /* Keep action rails consistent while preserving explicit primary actions. */
-.es-sign-buttons .btn:not(.text-primary, #es-id-sign-goto-next-switch, #es-id-trash-launch-button, #es-id-delete-multiple-button, #es-id-mass-sign-modal-button) {
+.es-sign-buttons .btn:not(.text-primary, #es-id-delete-button, #es-id-sign-goto-next-switch, #es-id-trash-launch-button, #es-id-delete-multiple-button, #es-id-mass-sign-modal-button) {
     color: var(--es-action-color) !important;
 }
 

@@ -1157,7 +1157,7 @@ body.es-signrequest-page #es-id-nav-tools .es-tools-actions .btn {
     max-height: 40px;
 }
 
-body.es-signrequest-page #es-id-tools .btn {
+body.es-signrequest-page #es-id-tools .btn:not(#es-id-add-spot-button) {
     font-weight: bold;
 }
 

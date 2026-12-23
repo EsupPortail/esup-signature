@@ -32,6 +32,42 @@ import static org.esupportail.esupsignature.web.template.RgaaLotOneTestSupport.t
 import static org.esupportail.esupsignature.web.template    .RgaaLotOneTestSupport.render;
 
 class RgaaLotOneBrowserIT {
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(ints = {1280, 1920})
+    void adminPageNumberIsVerticallyCenteredInToolbar(int width) throws Exception {
+        Context context = new Context(Locale.FRENCH, Map.of(
+                "document", Map.of("contentType", "application/pdf"),
+                "workflow", Map.of(), "form", Map.of("workflow", Map.of())));
+        String toolbar = render("admin/forms/includes/tools", context, "#es-id-tools").body().html();
+        try (Playwright playwright = Playwright.create(); Browser browser = playwright.chromium().launch()) {
+            Page page = browser.newPage(new Browser.NewPageOptions().setViewportSize(width, 800));
+            page.setContent("<body class='es-signrequest-page es-admin-form-signs-page'>" + toolbar + "</body>");
+            page.addStyleTag(new Page.AddStyleTagOptions().setContent(
+                    resource("static/vendor/bootstrap/dist/css/bootstrap.min.css")));
+            for (String stylesheet : List.of("style.css", "overrides.css", "medias.css")) {
+                page.addStyleTag(new Page.AddStyleTagOptions().setContent(resource("static/css/" + stylesheet)));
+            }
+            page.locator("#es-id-page-num").fill("1");
+            page.locator("#es-id-page-count").evaluate("element => element.textContent = '2'");
+            Locator insertion = page.locator("#es-id-add-spot-button");
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(insertion).hasClass(
+                    java.util.regex.Pattern.compile(".*btn-primary.*"));
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(insertion).hasCSS("height", "40px");
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(insertion).hasCSS("font-size", "16px");
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(insertion.locator(".fi-rr-location-crosshairs")).hasCount(1);
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(insertion.locator("span"))
+                    .hasText(translatedMessage("adminForm.addSignaturePosition"));
+            com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-id-prev")).hasCSS("height", "30px");
+            assertThat(((Number) page.locator("#es-id-page-num").evaluate("""
+                    input => {
+                        const field = input.getBoundingClientRect();
+                        const previous = document.getElementById('es-id-prev').getBoundingClientRect();
+                        return Math.abs(field.y + field.height / 2 - previous.y - previous.height / 2);
+                    }
+                    """)).doubleValue()).isLessThanOrEqualTo(1);
+        }
+    }
+
     @Test
     void newsModalSourceDisplaysItsMessageTitleAsTextAndFallsBackForUntitledMessages() {
         org.esupportail.esupsignature.entity.Message message = new org.esupportail.esupsignature.entity.Message();

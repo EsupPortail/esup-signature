@@ -144,6 +144,7 @@ public class UiAdminFormMapper {
         dto.setAllSignToComplete(workflowStep.getAllSignToComplete());
         dto.setMultiSign(workflowStep.getMultiSign());
         dto.setName(workflowStep.getName());
+        dto.setDescription(workflowStep.getDescription());
         dto.setUsers(users.stream().map(this::toAdminFormUserDto).toList());
         return dto;
     }

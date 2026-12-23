@@ -713,6 +713,7 @@ export class SignRequestParams extends EventFactory {
         }, {signal: this.abortController.signal});
         this.saveSpotButton = document.querySelector("#es-id-save-spot-button");
         this.saveSpotButton?.addEventListener('click', e => this.#saveSpot(e), {signal: this.abortController.signal});
+        this.centerOnCurrentViewport();
         const dragRect = this.cross?.getBoundingClientRect?.();
         if (dragRect != null) {
             this.#refreshPageAttributeFromRect(dragRect);
