@@ -1617,6 +1617,20 @@ progress:before {
     color: var(--bs-dark);
 }
 
+@media (max-width: 575.98px) {
+    .es-admin-index-page .es-global-button {
+        flex: 0 0 calc(50% - .25rem) !important;
+        width: calc(50% - .25rem);
+        max-width: 200px;
+        min-width: 0;
+        padding: 1rem !important;
+    }
+
+    .es-admin-index-page .es-global-button h5 {
+        overflow-wrap: anywhere;
+    }
+}
+
 :is(.es-global-button, .es-btn-material) :is(h5, h6) {
     font-family: inherit;
     font-weight: 500;
@@ -3283,6 +3297,25 @@ body.es-public-page {
     color: var(--es-heading);
     font-weight: 500;
     font-size: 1.15rem !important;
+}
+
+@media (max-width: 575.98px) {
+    .es-home-page #es-id-new-featured > .d-flex > .es-workflow-button,
+    .es-home-page #es-id-new-featured > .d-flex > .es-form-button,
+    .es-home-page #es-id-my-favorites-workflows > .es-workflow-button,
+    .es-home-page #es-id-my-favorites-forms > .es-form-button {
+        flex: 0 0 50%;
+        width: 50%;
+        max-width: 215px;
+        min-width: 0;
+    }
+
+    .es-home-page #es-id-new-featured > .d-flex > .es-workflow-button > .es-btn-material,
+    .es-home-page #es-id-new-featured > .d-flex > .es-form-button > .es-btn-material,
+    .es-home-page #es-id-my-favorites-workflows > .es-workflow-button > .es-btn-material,
+    .es-home-page #es-id-my-favorites-forms > .es-form-button > .es-btn-material {
+        width: calc(100% - 0.3rem) !important;
+    }
 }
 
 @media (min-width: 992px) {

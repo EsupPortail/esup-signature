@@ -273,6 +273,15 @@ root.addEventListener('click', event => {
     }
 });
 
+document.addEventListener('show.bs.modal', event => {
+    if (event.target.id !== 'es-id-test-keystore') return;
+    const password = document.getElementById('es-id-test-keystore-password');
+    if (password) password.parentElement.hidden = false;
+    const submit = document.getElementById('es-test-keystore-submit');
+    if (submit) submit.hidden = false;
+    document.getElementById('es-id-test-keystore-result')?.remove();
+});
+
 // Existing forms keep their server contracts; only their response is local to this workspace.
 document.addEventListener('submit', event => {
     const form = event.target;
@@ -327,6 +336,10 @@ document.addEventListener('htmx:after:swap', async event => {
         modalFeedback(form, result);
         showFeedback(summary, false);
         form.reset();
+        const password = form.querySelector('#es-id-test-keystore-password');
+        if (password) password.parentElement.hidden = true;
+        const submit = form.querySelector('#es-test-keystore-submit');
+        if (submit) submit.hidden = true;
         dirtyIndicators.get(form)?.markClean();
         return;
     }

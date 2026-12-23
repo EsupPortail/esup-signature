@@ -170,11 +170,11 @@
                                       style="font-size: clamp(0.8rem, 1vw, 0.95rem);"
                                       th:text="#{home.signatureHistory.short}"></span>
                             </a>
-                            <button id="es-id-home-control-document" type="button" th:aria-label="#{home.control.full}"
+                            <button id="es-id-home-control-document" type="button" th:aria-label="#{home.control.full}" th:title="#{home.control.title}"
                                class="btn btn-light border-secondary-subtle text-left rounded-5 d-flex align-items-center gap-2 flex-shrink-1"
                                data-bs-toggle="modal" data-bs-target="#es-id-control-modal"
                                style="font-size: clamp(13px, 1.5vw, 16px); padding: 0.5rem 0.75rem; min-width: fit-content;">
-                                <span class="d-flex align-items-center gap-2" aria-hidden="true" th:title="#{home.control.title}">
+                                <span class="d-flex align-items-center gap-2" aria-hidden="true">
                                     <i class="fi fi-rr-registration-paper text-secondary-emphasis" aria-hidden="true"
                                        style="font-size: clamp(16px, 2vw, 20px);"></i>
                                     <span class="d-none d-lg-block text-nowrap"

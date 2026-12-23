@@ -166,6 +166,25 @@ class SignaturePanelBrowserIT {
     }
 
     @Test
+    void mobileSignatureModesKeepTheirContentAlignedLeft() {
+        page.setViewportSize(320, 1000);
+        page.locator("#es-id-signature-panel-submit").evaluate("element => element.click()");
+        for (int width : List.of(320, 390, 767)) {
+            page.setViewportSize(width, 1000);
+            Locator card = page.locator("#es-id-signature-mode-choice-imageStamp");
+            assertThat(card).isVisible();
+            assertThat(card).hasCSS("flex-wrap", "nowrap");
+            assertThat(card.locator(".es-signature-mode-copy")).hasCSS("align-items", Pattern.compile("(flex|flow)-start"));
+            BoundingBox cardBox = card.boundingBox();
+            BoundingBox radioBox = card.locator("input").boundingBox();
+            BoundingBox copyBox = card.locator(".es-signature-mode-copy").boundingBox();
+            assertThat(radioBox.x - cardBox.x).isLessThan(16);
+            assertThat(copyBox.x).isGreaterThan(radioBox.x + radioBox.width);
+            assertThat(copyBox.x + copyBox.width).isLessThanOrEqualTo(cardBox.x + cardBox.width);
+        }
+    }
+
+    @Test
     void rememberChoicesSwitchAndLabelAreVerticallyCentered() {
         for (int width : List.of(1600, 390)) {
             page.setViewportSize(width, 1000);

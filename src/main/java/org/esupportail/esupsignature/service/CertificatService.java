@@ -15,7 +15,6 @@ import eu.europa.esig.dss.token.DSSPrivateKeyEntry;
 import eu.europa.esig.dss.token.Pkcs12SignatureToken;
 import eu.europa.esig.dss.token.SignatureTokenConnection;
 import eu.europa.esig.dss.validation.CertificateValidator;
-import eu.europa.esig.dss.validation.reports.CertificateReports;
 import jakarta.annotation.PostConstruct;
 import org.esupportail.esupsignature.dss.model.LocalCertificatesChangedEvent;
 import org.springframework.context.ApplicationEventPublisher;
@@ -158,13 +157,17 @@ public class CertificatService implements HealthIndicator {
     @Transactional(readOnly = true)
     public List<CertificatViewDto> getAllCertificatViews() {
         List<CertificatViewDto> certificats = new ArrayList<>();
-        certificatRepository.findAll().forEach(certificat -> certificats.add(new CertificatViewDto(
+        certificatRepository.findAll().forEach(certificat -> {
+            CertificatViewDto certificatViewDto = new CertificatViewDto(
                 certificat.getId(),
+                certificat.getTitle(),
                 certificat.getKeystore().getFileName(),
                 certificat.getCreateDate(),
                 certificat.getExpireDate(),
-                certificat.getRoles()
-        )));
+                certificat.getRoles());
+            certificatViewDto.setEidasLevel(getGroupCertificateEidasLevel(certificat));
+            certificats.add(certificatViewDto);
+        });
         return certificats;
     }
 
@@ -237,7 +240,7 @@ public class CertificatService implements HealthIndicator {
     }
 
     @Transactional
-    public void addCertificat(MultipartFile keystore, Set<String> roles, String password) throws IOException, EsupSignatureKeystoreException {
+    public void addCertificat(MultipartFile keystore, Set<String> roles, String password, String title) throws IOException, EsupSignatureKeystoreException {
         validateEncryptionKey();
         if(userKeystoreService != null) {
             Certificat certificat = new Certificat();
@@ -246,6 +249,9 @@ public class CertificatService implements HealthIndicator {
             CertificateToken certificateToken = userKeystoreService.getCertificateToken(pkcs12SignatureToken);
             certificat.setKeystore(documentService.createDocument(new ByteArrayInputStream(keystoreBytes), userService.getSystemUser(), certificateToken.getSubject().getPrincipal().getName("CANONICAL"), keystore.getContentType()));
             certificat.setRoles(roles);
+            if (StringUtils.hasText(title)) {
+                certificat.setTitle(title.trim());
+            }
             certificat.setPassword(encryptPassword(password));
             certificat.setCreateDate(certificateToken.getCreationDate());
             certificat.setExpireDate(certificateToken.getNotAfter());
@@ -568,8 +574,11 @@ public class CertificatService implements HealthIndicator {
                 }
                 if(dssPrivateKeyEntry == null) continue;
                 sealCertificatProperties.getValue().dssPrivateKeyEntry = dssPrivateKeyEntry;
+                sealCertificatProperties.getValue().setEidasLevel(null);
                 try {
-                    sealCertificatProperties.getValue().eIDasValidity = evaluateQualifiedCertificate(dssPrivateKeyEntry.getCertificate());
+                    CertificateQualification qualification = evaluateCertificateQualification(dssPrivateKeyEntry.getCertificate());
+                    sealCertificatProperties.getValue().eIDasValidity = isQualifiedCertificateQualification(qualification);
+                    sealCertificatProperties.getValue().setEidasLevel(getEidasLevel(qualification));
                 } catch (Exception e) {
                     sealCertificatProperties.getValue().eIDasValidity = false;
                     logger.warn("Impossible de contrôler la qualification eIDAS du certificat cachet {}", sealCertificatProperties.getKey(), e);
@@ -609,6 +618,31 @@ public class CertificatService implements HealthIndicator {
         }
         certificateSignLevels.put(certificateId, level);
         return level;
+    }
+
+    public SignLevel getGroupCertificateEidasLevel(Certificat certificat) {
+        try (Pkcs12SignatureToken pkcs12SignatureToken = userKeystoreService.getPkcs12Token(
+                certificat.getKeystore().getInputStream(), decryptPassword(certificat))) {
+            return getEidasLevel(evaluateCertificateQualification(userKeystoreService.getCertificateToken(pkcs12SignatureToken)));
+        } catch (Exception e) {
+            logger.warn("Unable to determine display qualification for certificate {}", certificat.getId(), e);
+            return null;
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public DSSPrivateKeyEntry getGroupCertificateEntry(Long id) throws EsupSignatureKeystoreException {
+        Certificat certificat = getById(id);
+        try (Pkcs12SignatureToken pkcs12SignatureToken = userKeystoreService.getPkcs12Token(
+                certificat.getKeystore().getInputStream(), decryptPassword(certificat))) {
+            return pkcs12SignatureToken.getKeys().get(0);
+        }
+    }
+
+    public SimpleCertificateReport getCertificateReport(CertificateToken certificateToken) {
+        CertificateValidator certificateValidator = CertificateValidator.fromCertificate(certificateToken);
+        certificateValidator.setCertificateVerifier(certificateVerifier);
+        return certificateValidator.validate().getSimpleReport();
     }
 
     public SignLevel getGroupCertificateSignLevel(Certificat certificat) {
@@ -656,10 +690,11 @@ public class CertificatService implements HealthIndicator {
     }
 
     private boolean evaluateQualifiedCertificate(CertificateToken certificateToken) {
-        CertificateValidator validator = CertificateValidator.fromCertificate(certificateToken);
-        validator.setCertificateVerifier(certificateVerifier);
-        CertificateReports reports = validator.validate();
-        SimpleCertificateReport simpleReport = reports.getSimpleReport();
+        return isQualifiedCertificateQualification(evaluateCertificateQualification(certificateToken));
+    }
+
+    private CertificateQualification evaluateCertificateQualification(CertificateToken certificateToken) {
+        SimpleCertificateReport simpleReport = getCertificateReport(certificateToken);
         CertificateQualification qualification;
         if (Boolean.TRUE.equals(signProperties.getSignWithExpiredCertificate())
                 && certificateToken.getNotAfter().before(new Date())) {
@@ -667,7 +702,17 @@ public class CertificatService implements HealthIndicator {
         } else {
             qualification = simpleReport.getQualificationAtValidationTime();
         }
-        return isQualifiedCertificateQualification(qualification);
+        return qualification;
+    }
+
+    static SignLevel getEidasLevel(CertificateQualification qualification) {
+        if (qualification == null || qualification == CertificateQualification.NA) {
+            return null;
+        }
+        if (isQualifiedCertificateQualification(qualification)) {
+            return SignLevel.qualified;
+        }
+        return SignLevel.advanced;
     }
 
     static boolean isQualifiedCertificateQualification(CertificateQualification qualification) {

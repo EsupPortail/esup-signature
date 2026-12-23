@@ -8,6 +8,7 @@ import eu.europa.esig.dss.token.SignatureTokenConnection;
 import eu.europa.esig.dss.validation.CertificateValidator;
 import eu.europa.esig.dss.validation.reports.CertificateReports;
 import org.esupportail.esupsignature.entity.User;
+import org.esupportail.esupsignature.dto.ui.global.CertificateDetailsDto;
 import org.esupportail.esupsignature.exception.EsupSignatureKeystoreException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -60,6 +61,25 @@ public class UserKeystoreService {
 		DSSPrivateKeyEntry ksPrivateKeyEntry = token.getKeys().get(0);
         return ksPrivateKeyEntry.getCertificateChain();
 	}
+
+    @Transactional(readOnly = true)
+    public CertificateDetailsDto getCertificateDetails(String authUserEppn, String password) throws EsupSignatureKeystoreException {
+        User user = userService.getByEppn(authUserEppn);
+        try (Pkcs12SignatureToken pkcs12SignatureToken = getPkcs12Token(user.getKeystore().getInputStream(), password)) {
+            CertificateDetailsDto certificateDetailsDto = new CertificateDetailsDto();
+            CertificateToken certificateToken = getCertificateToken(pkcs12SignatureToken);
+            certificateDetailsDto.setCertificateToken(certificateToken);
+            certificateDetailsDto.setCertificateChain(getCertificateTokenChain(pkcs12SignatureToken));
+            try {
+                CertificateValidator certificateValidator = CertificateValidator.fromCertificate(certificateToken);
+                certificateValidator.setCertificateVerifier(certificateVerifier);
+                certificateDetailsDto.setCertificateReport(certificateValidator.validate().getSimpleReport());
+            } catch (Exception e) {
+                logger.warn("Unable to check certificate revocation", e);
+            }
+            return certificateDetailsDto;
+        }
+    }
 
 	@Transactional
 	public String checkKeystore(String authUserEppn, String password) throws EsupSignatureKeystoreException {

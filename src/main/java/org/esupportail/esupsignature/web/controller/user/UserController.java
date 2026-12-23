@@ -202,7 +202,11 @@ public class UserController {
 	@PostMapping(value = "/view-cert")
 	public ModelAndView viewCert(@ModelAttribute("authUserEppn") String authUserEppn, @RequestParam(value =  "password", required = false) String password, RedirectAttributes redirectAttributes, HttpServletRequest httpServletRequest) {
 		try {
-        	redirectAttributes.addFlashAttribute("message", new UiMessageDto("custom", userKeystoreService.checkKeystore(authUserEppn, password)));
+            if ("true".equals(httpServletRequest.getHeader("X-ES-Settings"))) {
+                redirectAttributes.addFlashAttribute("certificateDetails", userKeystoreService.getCertificateDetails(authUserEppn, password));
+            } else {
+                redirectAttributes.addFlashAttribute("message", new UiMessageDto("custom", userKeystoreService.checkKeystore(authUserEppn, password)));
+            }
         } catch (Exception e) {
         	logger.warn("open keystore fail : " + e.getMessage());
         	redirectAttributes.addFlashAttribute("message", new UiMessageDto("error", "Mauvais mot de passe"));

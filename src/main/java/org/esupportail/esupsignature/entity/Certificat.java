@@ -21,6 +21,8 @@ public class Certificat {
     @OneToOne(fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
     private Document keystore = new Document();
 
+    private String title;
+
     private String password;
 
     @DateTimeFormat(pattern = "dd/MM/yyyy HH:mm")
@@ -46,6 +48,14 @@ public class Certificat {
 
     public void setKeystore(Document keystore) {
         this.keystore = keystore;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public void setTitle(String title) {
+        this.title = title;
     }
 
     public String getPassword() {

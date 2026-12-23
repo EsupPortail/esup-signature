@@ -3,12 +3,16 @@
 <body>
 <div id="es-settings-operation-result" th:fragment="result" data-settings-result
      th:data-settings-success="${settingsSuccess}"
-     th:data-settings-custom="${settingsMessage != null && settingsMessage.type == 'custom'}"
+     th:data-settings-custom="${certificateDetails != null || (settingsMessage != null && settingsMessage.type == 'custom')}"
      th:data-settings-summary="${#messages.msg(settingsMessageKey)}" th:data-settings-access-token="${settingsAccessToken}"
      class="text-body-secondary small" role="status">
-    <span th:if="${settingsMessage == null || (settingsMessage.type != 'error' && settingsMessage.type != 'custom')}" th:text="${#messages.msg(settingsMessageKey)}"></span>
+    <span th:if="${certificateDetails == null && (settingsMessage == null || (settingsMessage.type != 'error' && settingsMessage.type != 'custom'))}" th:text="${#messages.msg(settingsMessageKey)}"></span>
     <span th:if="${settingsMessage != null && settingsMessage.type == 'error'}" th:text="${settingsMessage.text}"></span>
-    <th:block th:if="${settingsMessage != null && settingsMessage.type == 'custom'}">
+    <section th:if="${certificateDetails != null}" class="text-body fs-6"
+             th:with="certificateToken=${certificateDetails.certificateToken}, certificateChain=${certificateDetails.certificateChain}, certificateReport=${certificateDetails.certificateReport}">
+        <th:block th:replace="~{fragments/signatures/certificate-details :: content}"></th:block>
+    </section>
+    <th:block th:if="${certificateDetails == null && settingsMessage != null && settingsMessage.type == 'custom'}">
         <span th:each="line : ${#strings.arraySplit(settingsMessage.text, '&#10;')}" class="d-block text-break" th:text="${line}"></span>
     </th:block>
 </div>

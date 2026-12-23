@@ -497,7 +497,6 @@
 }
 
 @media (max-width: 767.98px) {
-    #es-id-signature-mode-choices > .es-signature-mode-choice,
     #es-dss-client-mode-options .es-signature-mode-choice,
     .es-signature-type-choices > .es-signature-mode-choice {
         flex-wrap: wrap;
@@ -508,7 +507,7 @@
         padding-inline: .25rem;
     }
 
-    :is(#es-id-signature-mode-choices, #es-dss-client-mode-options, .es-signature-type-choices) .es-signature-mode-copy {
+    :is(#es-dss-client-mode-options, .es-signature-type-choices) .es-signature-mode-copy {
         flex-basis: 100%;
         align-items: center;
         text-align: center;
@@ -523,7 +522,7 @@
     }
 
     .es-home-page .es-home-document-actions-column {
-        width: 3.25rem;
+        width: 4.5rem;
     }
 
     .es-home-page .es-home-documents-table .es-home-document-name-column,
@@ -1280,6 +1279,16 @@ body.es-signrequest-page #es-id-nav-tools .es-tools-halo.btn-outline-danger {
 
     #es-id-navbar > .navbar-toggler {
         margin-left: auto;
+    }
+}
+
+@media (max-width: 429.98px) {
+    #es-id-home-documents-table-container thead {
+        display: none;
+    }
+
+    .es-home-page .es-home-document-actions-column {
+        width: 3.25rem;
     }
 }
 

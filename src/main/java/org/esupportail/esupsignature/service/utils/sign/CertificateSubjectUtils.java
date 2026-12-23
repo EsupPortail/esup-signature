@@ -1,5 +1,8 @@
 package org.esupportail.esupsignature.service.utils.sign;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import javax.naming.NamingException;
 import javax.naming.directory.Attribute;
 import javax.naming.ldap.LdapName;
@@ -8,6 +11,21 @@ import javax.naming.ldap.Rdn;
 public final class CertificateSubjectUtils {
 
     private CertificateSubjectUtils() {
+    }
+
+    public static List<String> getDistinguishedNameLines(String subject) {
+        if (subject == null || subject.isBlank()) {
+            return List.of();
+        }
+        try {
+            List<String> lines = new ArrayList<>();
+            for (Rdn rdn : new LdapName(subject).getRdns().reversed()) {
+                lines.add(rdn.toString());
+            }
+            return lines;
+        } catch (NamingException e) {
+            return List.of(subject);
+        }
     }
 
     public static String getDisplayName(String subject) {

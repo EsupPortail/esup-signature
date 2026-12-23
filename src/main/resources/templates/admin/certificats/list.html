@@ -17,7 +17,7 @@
                 <nav th:replace="~{fragments/sides/side-admin :: side-admin}"></nav>
             </div>
             <div layout:fragment="content-panel">
-                <div class="p-0 m-2 d-flex flex-column gap-2">
+                <div class="p-0 m-2 d-flex flex-column gap-4">
                     <div id="es-id-alert-opensc-unavailable" th:if="${openscVersion == null}" class="alert alert-danger">
                         Attention : OpenSC n'est pas détecté. Les certificats de type OpenSC ne pourront pas être utilisés.
                     </div>
@@ -27,22 +27,25 @@
                                 <span th:text="#{admin.certificates.seal}"></span>
                             </h5>
                             <div id="es-seal-certificates-table-container" class="es-admin-table-container rounded-3 table-responsive scrollbar-style">
-                                <table class="table table-sm table-hover align-middle">
+                                <table id="es-seal-certificates-table" class="table table-sm table-hover align-middle" style="table-layout: fixed; min-width: 85rem;">
+                                    <colgroup th:replace="~{:: certificateColumns}"></colgroup>
                                     <thead >
                                     <tr>
+                                        <th scope="col" th:text="#{common.label.title}"></th>
                                         <th scope="col" th:text="#{label.certificate}"></th>
                                         <th scope="col" th:text="#{common.label.createdAt}"></th>
                                         <th scope="col" th:text="#{label.tsp.end.date}"></th>
                                         <th scope="col" th:text="#{common.label.roles}"></th>
-                                        <th scope="col" th:text="#{common.label.name}"></th>
+                                        <th scope="col" th:text="#{admin.certificates.configurationKey}"></th>
                                         <th scope="col" th:text="#{admin.certificates.spareOf}"></th>
-                                        <th scope="col" th:text="#{common.label.title}"></th>
-                                        <th scope="col" class="text-center" th:text="#{admin.certificates.eidasValidity}"></th>
+                                        <th scope="col" class="text-center" th:text="#{admin.certificates.eidasLevel}"></th>
+                                        <th scope="col" class="text-end" th:text="#{common.label.actions}"></th>
                                     </tr>
                                     </thead>
                                     <tbody>
                                     <th:block th:each="sealCertificatProperties : ${sealCertificatPropertieses}">
                                         <tr>
+                                            <td th:text="${sealCertificatProperties.sealCertificatTitle}"></td>
                                             <td th:with="certificateSubject=${sealCertificatProperties.certificateSubject}">
                                                 <span th:if="${certificateSubject != null}" class="d-block text-truncate" style="max-width: 24ch"
                                                       th:title="${certificateSubject}" th:text="${sealCertificatProperties.displayName}"></span>
@@ -58,10 +61,15 @@
                                             <td th:text="${sealCertificatProperties.roles}"></td>
                                             <td th:text="${sealCertificatProperties.sealCertificatName}"></td>
                                             <td th:text="${sealCertificatProperties.sealSpareOf}"></td>
-                                            <td th:text="${sealCertificatProperties.sealCertificatTitle}"></td>
-                                            <td class="text-center">
-                                                <i th:if="${sealCertificatProperties.eIDasValidity}" class="fi fi-rr-check text-success fs-2"></i>
-                                                <i th:unless="${sealCertificatProperties.eIDasValidity}" class="fi fi-rr-cross text-danger fs-2"></i>
+                                            <td th:replace="~{:: certificateLevel(${sealCertificatProperties.eidasLevel})}"></td>
+                                            <td class="text-end">
+                                                <button th:if="${sealCertificatProperties.dssPrivateKeyEntry != null}" type="button"
+                                                        class="btn btn-sm btn-transparent" th:aria-label="#{userSettings.showCertificate}" th:title="#{userSettings.showCertificate}"
+                                                        data-bs-toggle="modal" data-bs-target="#es-seal-certificate-details"
+                                                        th:hx-get="@{/admin/certificats/seal/details(name=${sealCertificatProperties.sealCertificatName})}"
+                                                        hx-target="#es-seal-certificate-details-content" hx-swap="innerHTML">
+                                                    <i class="fi fi-rr-eye" aria-hidden="true"></i>
+                                                </button>
                                             </td>
                                         </tr>
                                     </th:block>
@@ -75,19 +83,24 @@
                                 <span th:text="#{admin.certificates.roles}"></span>
                             </h5>
                             <div id="es-role-certificates-table-container" class="es-admin-table-container rounded-3 table-responsive scrollbar-style">
-                                <table class="table table-sm table-hover align-middle">
+                                <table id="es-role-certificates-table" class="table table-sm table-hover align-middle" style="table-layout: fixed; min-width: 85rem;">
+                                    <colgroup th:replace="~{:: certificateColumns}"></colgroup>
                                     <thead >
                                     <tr>
+                                        <th scope="col" th:text="#{common.label.title}"></th>
                                         <th scope="col" th:text="#{label.certificate}"></th>
                                         <th scope="col" th:text="#{common.label.createdAt}"></th>
                                         <th scope="col" th:text="#{label.tsp.end.date}"></th>
                                         <th scope="col" th:text="#{common.label.roles}"></th>
-                                        <th scope="col" th:text="#{common.label.actions}" class="text-end text-nowrap ps-3"></th>
+                                        <th colspan="2" aria-hidden="true"></th>
+                                        <th scope="col" class="text-center" th:text="#{admin.certificates.eidasLevel}"></th>
+                                        <th scope="col" th:text="#{common.label.actions}" class="text-end text-nowrap"></th>
                                     </tr>
                                     </thead>
                                     <tbody>
                                     <th:block th:each="certificat : ${certificats}">
                                         <tr>
+                                            <td th:text="${certificat.title}"></td>
                                             <td>
                                                 <span class="d-block text-truncate" style="max-width: 24ch"
                                                       th:title="${certificat.fileName}" th:text="${certificat.displayName}"></span>
@@ -95,7 +108,16 @@
                                             <td th:text="${#dates.format(certificat.createDate, 'dd/MM/yyyy HH:mm')}"></td>
                                             <td th:insert="~{:: certificateExpiry(${certificat.expireDate})}"></td>
                                             <td th:text="${certificat.roles}"></td>
-                                            <td class="text-end text-nowrap ps-3">
+                                            <td colspan="2" aria-hidden="true"></td>
+                                            <td th:replace="~{:: certificateLevel(${certificat.eidasLevel})}"></td>
+                                            <td class="text-end text-nowrap">
+                                                <button type="button" class="btn btn-sm btn-transparent"
+                                                        th:aria-label="#{userSettings.showCertificate}" th:title="#{userSettings.showCertificate}"
+                                                        data-bs-toggle="modal" data-bs-target="#es-seal-certificate-details"
+                                                        th:hx-get="@{/admin/certificats/{id}/details(id=${certificat.id})}"
+                                                        hx-target="#es-seal-certificate-details-content" hx-swap="innerHTML">
+                                                    <i class="fi fi-rr-eye" aria-hidden="true"></i>
+                                                </button>
                                                 <a class="btn btn-sm es-btn-transparent text-danger" th:href="'#modal-warning-' + ${certificat.id}" role="button" th:aria-label="#{common.action.delete}" th:title="#{common.action.delete}"
                                                    data-bs-toggle="modal" th:data-bs-target="'#modal-warning-' + ${certificat.id}">
                                                     <i aria-hidden="true" class="fi fi-rr-trash"></i>
@@ -144,15 +166,39 @@
 </th:block>
     </div>
     <th:block th:remove="all">
+        <colgroup th:fragment="certificateColumns">
+            <col style="width: 17%"><col style="width: 17%"><col style="width: 11%">
+            <col style="width: 15%"><col style="width: 9%"><col style="width: 10%">
+            <col style="width: 7%"><col style="width: 8%"><col style="width: 6%">
+        </colgroup>
+        <td th:fragment="certificateLevel(level)" class="text-center" th:switch="${level?.name()}">
+            <span th:case="'qualified'" class="badge bg-success-subtle text-success-emphasis" th:text="#{admin.certificates.level.qualified}"></span>
+            <span th:case="'advanced'" class="badge bg-primary-subtle text-primary-emphasis" th:text="#{admin.certificates.level.advanced}"></span>
+            <span th:case="*" class="badge bg-secondary-subtle text-secondary-emphasis" th:text="#{admin.certificates.level.indeterminate}"></span>
+        </td>
         <span th:fragment="certificateExpiry(expireDate)" th:if="${expireDate != null}" class="text-nowrap"
               th:with="valid=${expireDate.after(#dates.createNow())}">
-            <i th:if="${valid}" class="fi fi-rr-check text-success" aria-hidden="true"></i>
-            <i th:unless="${valid}" class="fi fi-rr-cross text-danger" aria-hidden="true"></i>
+            <i th:if="${valid}" class="fi fi-rr-clock text-body-secondary" aria-hidden="true"></i>
             <span th:text="${#dates.format(expireDate, 'dd/MM/yyyy HH:mm')}"></span>
+            <span th:unless="${valid}" class="badge bg-danger-subtle text-danger-emphasis ms-1" th:text="#{admin.certificates.expired}"></span>
         </span>
     </th:block>
 </main>
 <th:block layout:fragment="page-modals">
+<div id="es-seal-certificate-details" class="modal fade es-modal-form" tabindex="-1" role="dialog" aria-labelledby="es-seal-certificate-details-title" aria-hidden="true">
+    <div id="es-seal-certificate-details-dialog" class="modal-dialog modal-xl">
+        <div id="es-seal-certificate-details-panel" class="modal-content">
+            <div id="es-seal-certificate-details-header" class="modal-header">
+                <h3 id="es-seal-certificate-details-title" class="modal-title h4" th:text="#{userSettings.showCertificate}"></h3>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" th:aria-label="#{common.action.close}"></button>
+            </div>
+            <div id="es-seal-certificate-details-content" class="modal-body" aria-live="polite"></div>
+            <div id="es-seal-certificate-details-footer" class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" th:text="#{common.action.close}"></button>
+            </div>
+        </div>
+    </div>
+</div>
 <div id="es-id-new-certificat" class="modal fade es-modal-form"  role="dialog" aria-hidden="true">
     <div class="modal-dialog modal-xl" role="document">
         <div class="modal-content">
@@ -164,6 +210,10 @@
             </div>
             <form id="es-id-add-certificat" th:action="'/admin/certificats?' + ${_csrf.parameterName} + '=' + ${_csrf.token}" method="post" enctype="multipart/form-data">
                 <div class="modal-body">
+                    <div id="es-certificate-title-field" class="form-group mb-3">
+                        <label for="es-certificate-title" class="form-label" th:text="#{admin.certificates.optionalTitle}"></label>
+                        <input id="es-certificate-title" class="form-control" type="text" name="title" maxlength="255">
+                    </div>
                     <div class="form-group mb-3">
                         <label class="form-label">Keystore au format PKCS12</label>
                         <div class="custom-file">

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<th:block th:fragment="content">
+    <section id="es-certificate-details-overview" class="mb-4">
+        <h4 class="h5 mb-3" th:text="#{label.certificate}"></h4>
+        <th:block th:replace="~{:: certificateDetails(${certificateToken}, 'main')}"></th:block>
+    </section>
+    <section id="es-certificate-details-revocation" class="border rounded-3 p-3 mb-4">
+        <dl th:if="${certificateReport != null}" class="d-flex flex-wrap gap-4 mb-0"
+            th:with="reason=${certificateReport.getCertificateRevocationReason(certificateToken.getDSSId().asXmlId())},
+                     revocationDate=${certificateReport.getCertificateRevocationDate(certificateToken.getDSSId().asXmlId())}">
+            <div id="es-certificate-revocation-reason">
+                <dt class="small text-body-secondary fw-normal" th:text="#{admin.certificates.revocationReason}"></dt>
+                <dd class="mb-0" th:if="${reason != null}" th:text="${reason}"></dd>
+                <dd class="mb-0" th:unless="${reason != null}" th:text="#{admin.certificates.notAvailable}"></dd>
+            </div>
+            <div id="es-certificate-revocation-date">
+                <dt class="small text-body-secondary fw-normal" th:text="#{admin.certificates.revocationDate}"></dt>
+                <dd class="mb-0" th:if="${revocationDate != null}" th:text="${#dates.format(revocationDate, 'dd/MM/yyyy HH:mm')}"></dd>
+                <dd class="mb-0" th:unless="${revocationDate != null}" th:text="#{admin.certificates.notAvailable}"></dd>
+            </div>
+        </dl>
+        <p th:unless="${certificateReport != null}" class="text-body-secondary mb-0" th:text="#{admin.certificates.validationUnavailable}"></p>
+    </section>
+    <section id="es-certificate-details-chain" th:if="${certificateChain != null && !#arrays.isEmpty(certificateChain)}">
+        <h4 class="h5 mb-3" th:text="#{admin.certificates.chain}"></h4>
+        <details th:each="chainCertificate, chainStat : ${certificateChain}" class="border rounded-3 p-3 mb-2">
+            <summary class="fw-semibold text-break">
+                <span class="badge text-bg-secondary me-2" th:text="${chainStat.count}"></span>
+                <span th:if="${chainCertificate.subject != null}"
+                      th:text="${T(org.esupportail.esupsignature.service.utils.sign.CertificateSubjectUtils).getDisplayName(chainCertificate.subject.prettyPrintRFC2253)}"></span>
+                <span th:unless="${chainCertificate.subject != null}" th:text="#{label.certificate}"></span>
+            </summary>
+            <section class="mt-3" th:insert="~{:: certificateDetails(${chainCertificate}, ${'chain-' + chainStat.index})}"></section>
+        </details>
+    </section>
+</th:block>
+<th:block th:remove="all">
+    <th:block th:fragment="certificateDetails(token, instanceId)"
+              th:with="subjectLines=${T(org.esupportail.esupsignature.service.utils.sign.CertificateSubjectUtils).getDistinguishedNameLines(token.subject?.prettyPrintRFC2253)},
+                       issuerLines=${T(org.esupportail.esupsignature.service.utils.sign.CertificateSubjectUtils).getDistinguishedNameLines(token.issuer?.prettyPrintRFC2253)}">
+        <section class="d-flex flex-column flex-lg-row gap-3 mb-3">
+            <section class="border rounded-3 p-3 flex-fill">
+                <h5 class="h6 text-body-secondary" th:text="#{label.subject.name}"></h5>
+                <ul class="list-unstyled font-monospace text-break mb-0">
+                    <li th:each="line : ${subjectLines}" th:text="${line}"></li>
+                    <li th:if="${#lists.isEmpty(subjectLines)}" th:text="#{admin.certificates.notAvailable}"></li>
+                </ul>
+            </section>
+            <section class="border rounded-3 p-3 flex-fill">
+                <h5 class="h6 text-body-secondary" th:text="#{label.issuer.name}"></h5>
+                <ul class="list-unstyled font-monospace text-break mb-0">
+                    <li th:each="line : ${issuerLines}" th:text="${line}"></li>
+                    <li th:if="${#lists.isEmpty(issuerLines)}" th:text="#{admin.certificates.notAvailable}"></li>
+                </ul>
+            </section>
+        </section>
+        <dl class="d-flex flex-wrap gap-4 mb-0">
+            <div th:id="${'es-certificate-details-' + instanceId + '-serial'}">
+                <dt class="small text-body-secondary fw-normal" th:text="#{label.ser.num}"></dt>
+                <dd class="font-monospace text-break mb-0" th:if="${token.serialNumber != null}" th:text="${token.serialNumber}"></dd>
+                <dd class="mb-0" th:unless="${token.serialNumber != null}" th:text="#{admin.certificates.notAvailable}"></dd>
+            </div>
+            <div th:id="${'es-certificate-details-' + instanceId + '-start'}">
+                <dt class="small text-body-secondary fw-normal" th:text="#{label.validity_start}"></dt>
+                <dd class="mb-0" th:if="${token.notBefore != null}" th:text="${#dates.format(token.notBefore, 'dd/MM/yyyy HH:mm')}"></dd>
+                <dd class="mb-0" th:unless="${token.notBefore != null}" th:text="#{admin.certificates.notAvailable}"></dd>
+            </div>
+            <div th:id="${'es-certificate-details-' + instanceId + '-end'}">
+                <dt class="small text-body-secondary fw-normal" th:text="#{label.validity_end}"></dt>
+                <dd class="mb-0" th:if="${token.notAfter != null}" th:text="${#dates.format(token.notAfter, 'dd/MM/yyyy HH:mm')}"></dd>
+                <dd class="mb-0" th:unless="${token.notAfter != null}" th:text="#{admin.certificates.notAvailable}"></dd>
+            </div>
+        </dl>
+    </th:block>
+</th:block>
+</html>
