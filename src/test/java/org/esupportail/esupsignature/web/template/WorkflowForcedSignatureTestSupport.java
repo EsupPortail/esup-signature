@@ -58,7 +58,15 @@ class WorkflowForcedSignatureTestSupport implements AutoCloseable {
         return render(enabled, automatic, true);
     }
 
+    String renderExportLink() {
+        return render(false, false, false, true);
+    }
+
     String render(boolean enabled, boolean automatic, boolean configuratorMode) {
+        return render(enabled, automatic, configuratorMode, false);
+    }
+
+    private String render(boolean enabled, boolean automatic, boolean configuratorMode, boolean exportLink) {
         Workflow workflow = new Workflow();
         workflow.setId(10L);
         WorkflowStep step = new WorkflowStep();
@@ -117,6 +125,9 @@ class WorkflowForcedSignatureTestSupport implements AutoCloseable {
         context.setVariable("signLevels", List.of(SignLevel.simple, SignLevel.advanced, SignLevel.qualified));
         context.setVariable("certificats", List.of());
         context.setVariable("sealCertificatPropertieses", List.of());
+        if (exportLink) {
+            return engine.process("user/workflows/show", java.util.Set.of("#es-id-export-workflow"), context);
+        }
         return engine.process("admin/workflows/cards/stepscard", context);
     }
 }

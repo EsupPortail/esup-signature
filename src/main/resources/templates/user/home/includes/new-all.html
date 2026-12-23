@@ -22,7 +22,7 @@
         </div>
         <th:block th:each="workflow : ${workflows}">
             <div th:id="'btn-workflow-' + ${workflow.id}" class="es-workflow-button" style="height: 184px;">
-                <a tabindex="0" role="button" class="es-workflow-btn start-wizard-workflow-button btn es-btn-material border border-secondary-subtle border-opacity-10 text-center me-2 mb-2 overflow-hidden p-0 es-workflow-button"
+                <a tabindex="0" role="button" class="es-workflow-btn start-wizard-workflow-button btn es-btn-material z-0 border border-secondary-subtle border-opacity-10 text-center me-2 mb-2 overflow-hidden p-0 es-workflow-button"
                     data-bs-toggle="modal"
                     data-bs-target="#es-id-wiz-workflow-sign-modal"
                     th:id="'workflow-button-' + ${workflow.id}"
@@ -38,14 +38,14 @@
                     </div>
                     <i class="fi fi-rr-arrow-up-right small es-btn-material-arrow" aria-hidden="true"></i>
                 </a>
-                <div style="margin-top: -39px; margin-right: 8px; text-align: end;">
+                <div class="position-relative z-1" style="margin-top: -39px; margin-right: 8px; text-align: end;">
                     <button th:title="#{home.workflow.edit}" class="btn es-btn-transparent btn-sm text-dark toggle-mini-menu rounded-0"
                             th:if="${workflow.createBy.eppn == userEppn}" type="button" th:id="'menu-toggle_' + ${workflow.id}"
                             th:data-bs-target="'#menu-' + ${workflow.id}" data-bs-toggle="collapse">
                         <i class="fi fi-rr-menu-dots"></i>
                     </button>
                 </div>
-                <div style="margin-top: -30px;" class="collapse rounded-0 border-0 text-start" th:if="${workflow.createBy.eppn == userEppn}" th:id="'menu-' + ${workflow.id}">
+                <div style="margin-top: -30px;" class="collapse position-relative z-1 rounded-0 border-0 text-start" th:if="${workflow.createBy.eppn == userEppn}" th:id="'menu-' + ${workflow.id}">
                     <div class="d-flex align-items-center justify-content-start">
                         <form th:id="${'deleteWorkflow_' + workflow.id}" th:action="'/user/wizard/delete-workflow/' + ${workflow.id}" th:method="'delete'">
                         </form>

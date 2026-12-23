@@ -19,6 +19,11 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.http.HttpStatus;
+
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
 import java.util.List;
@@ -48,17 +53,18 @@ class WorkflowDelegationAuthorizationTest {
                 }
             }
         }
-        assertThat(checked).isEqualTo(14);
+        assertThat(checked).isEqualTo(15);
     }
 
     @Test
-    void authenticatedDelegateCannotRenameOrDeleteTheOwnersWorkflow() {
+    void authenticatedDelegateCannotRenameDeleteOrExportTheOwnersWorkflow() throws Exception {
         WorkflowService workflowService = mock(WorkflowService.class);
         User owner = new User();
         owner.setEppn("owner");
         owner.setUserType(UserType.ldap);
         Workflow workflow = new Workflow();
         workflow.setCreateBy(owner);
+        workflow.setDescription("Personal workflow");
         when(workflowService.getById(7L)).thenReturn(workflow);
         PreAuthorizeService preAuthorizeService = new PreAuthorizeService(null, null, null, null, null,
                 null, workflowService, null, null, null);
@@ -74,10 +80,30 @@ class WorkflowDelegationAuthorizationTest {
                     .isInstanceOf(AccessDeniedException.class);
             assertThatThrownBy(() -> workflowController.delete("delegate", 7L, new RedirectAttributesModelMap()))
                     .isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> workflowController.exportWorkflowSetup("delegate", 7L, new MockHttpServletResponse()))
+                    .isInstanceOf(AccessDeniedException.class);
+            verify(workflowService, never()).getJsonWorkflowSetup(anyLong());
             verify(workflowService, never()).rename(7L, "updated");
             verify(workflowService, never()).delete(7L);
             SecurityContextHolder.getContext().setAuthentication(
                     new UsernamePasswordAuthenticationToken("owner", null, List.of()));
+            String exportedJson = "{\"description\":\"Personal workflow\",\"workflowSteps\":[]}";
+            when(workflowService.getJsonWorkflowSetup(7L)).thenReturn(
+                    new ByteArrayInputStream(exportedJson.getBytes(StandardCharsets.UTF_8)));
+            MockHttpServletResponse response = new MockHttpServletResponse();
+            assertThat(workflowController.exportWorkflowSetup("owner", 7L, response).getStatusCode()).isEqualTo(HttpStatus.OK);
+            assertThat(response.getContentType()).isEqualTo("text/json; charset=utf-8");
+            assertThat(response.getHeader("Content-Disposition"))
+                    .isEqualTo("attachment; filename=workflow_Personal workflow.json");
+            assertThat(response.getContentAsString()).isEqualTo(exportedJson);
+            verify(workflowService).getJsonWorkflowSetup(7L);
+            assertThatThrownBy(() -> workflowController.exportWorkflowSetup("owner", 8L, new MockHttpServletResponse()))
+                    .isInstanceOf(AccessDeniedException.class);
+            verify(workflowService, never()).getJsonWorkflowSetup(8L);
+            owner.setUserType(UserType.system);
+            assertThatThrownBy(() -> workflowController.exportWorkflowSetup("owner", 7L, new MockHttpServletResponse()))
+                    .isInstanceOf(AccessDeniedException.class);
+            owner.setUserType(UserType.ldap);
             workflowController.rename("owner", 7L, null, null, false, "updated");
             verify(workflowService).rename(7L, "updated");
             workflowController.delete("owner", 7L, new RedirectAttributesModelMap());

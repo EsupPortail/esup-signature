@@ -54,6 +54,25 @@ class WorkflowForcedSignatureTemplateTest {
                 .doesNotContain("es-id-step-forced-signature-enabled-", "??");
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void signatureTypeRadioDescriptionsAreHiddenOnlyForPersonalWorkflows(boolean configuratorMode) {
+        String html = support.render(false, false, configuratorMode);
+        assertThat(html).contains("type=\"radio\"", translatedMessage("signbook.signtype.signature"));
+        if (configuratorMode) {
+            assertThat(html).contains(translatedMessage("signHelp.signature.description"));
+        } else {
+            assertThat(html).doesNotContain(translatedMessage("signHelp.signature.description"),
+                    translatedMessage("signHelp.visa.description"), translatedMessage("signHelp.validation.description"));
+        }
+    }
+
+    @Test
+    void personalWorkflowExportLinkUsesTheUserEndpoint() {
+        assertThat(support.renderExportLink()).contains("id=\"es-id-export-workflow\"",
+                "href=\"/user/workflows/export/10\"", translatedMessage("adminWorkflow.export"));
+    }
+
     @Test
     void automaticStepsKeepASingleSaveAndCertificateSettings() {
         String html = support.render(true, true);
