@@ -43,6 +43,9 @@ import org.thymeleaf.web.servlet.JakartaServletWebApplication;
 
 import org.thymeleaf.context.Context;
 import org.esupportail.esupsignature.dto.ui.global.UiMessageDto;
+import org.esupportail.esupsignature.dto.ui.global.CertificateDetailsDto;
+import eu.europa.esig.dss.model.x509.CertificateToken;
+import static org.mockito.Mockito.*;
 import com.microsoft.playwright.options.BoundingBox;
 import java.net.URI;
 import java.util.ArrayList;
@@ -136,7 +139,7 @@ class UserSettingsWorkspaceIT {
                 }
                 if (path.endsWith("/view-cert")) {
                     route.fulfill(new Route.FulfillOptions().setContentType("text/html").setBody(
-                            "<div data-settings-result data-settings-success='true' data-settings-custom='true' data-settings-summary='Certificat vérifié'>Détails du certificat</div>"));
+                            certificateResult()));
                     return;
                 }
                 route.fulfill(new Route.FulfillOptions().setContentType("text/html").setBody(
@@ -1022,17 +1025,71 @@ class UserSettingsWorkspaceIT {
         assertTrue(errors.isEmpty(), errors.toString());
     }
 
+    private String certificateResult() {
+        CertificateToken certificateToken = mock(CertificateToken.class, RETURNS_DEEP_STUBS);
+        when(certificateToken.getSubject().getPrettyPrintRFC2253()).thenReturn("CN=Camille,O=Université,C=FR");
+        when(certificateToken.getIssuer().getPrettyPrintRFC2253()).thenReturn("CN=Autorité,O=Prestataire,C=FR");
+        when(certificateToken.getSerialNumber()).thenReturn(java.math.BigInteger.valueOf(42));
+        when(certificateToken.getNotBefore()).thenReturn(new java.util.Date(0));
+        when(certificateToken.getNotAfter()).thenReturn(new java.util.Date(1893456000000L));
+        CertificateDetailsDto certificateDetailsDto = new CertificateDetailsDto();
+        certificateDetailsDto.setCertificateToken(certificateToken);
+        certificateDetailsDto.setCertificateChain(new CertificateToken[]{certificateToken});
+        Context context = new Context(Locale.FRENCH);
+        context.setVariable("certificateDetails", certificateDetailsDto);
+        context.setVariable("settingsSuccess", true);
+        context.setVariable("settingsMessageKey", "settings.operation.certificateChecked");
+        return engine.process("fragments/users/settings-result", context);
+    }
+
     @Test
     void certificateDetailsAreReadableInTheModalWithoutReloading() {
         open();
         page.evaluate("() => bootstrap.Modal.getOrCreateInstance(document.getElementById('es-id-test-keystore')).show()");
         page.locator("#es-id-test-keystore-password").fill("test-password");
-        page.locator("#es-id-test-keystore [type=submit]").click();
-        assertThat(page.locator("#es-id-test-keystore-result")).hasText("Détails du certificat");
+        page.locator("#es-test-keystore-submit").click();
+        assertThat(page.locator("#es-id-test-keystore-result")).containsText("CN=Camille");
         assertThat(page.locator("#es-id-test-keystore")).isVisible();
+        assertThat(page.locator("#es-id-test-keystore-result #es-certificate-details-overview ul").first().locator("li"))
+                .hasText(new String[]{"CN=Camille", "O=Université", "C=FR"});
+        page.locator("#es-id-test-keystore-result #es-certificate-details-chain summary").click();
+        assertThat(page.locator("#es-id-test-keystore-result #es-certificate-details-chain details > section")).isVisible();
         assertThat(page.locator("#es-id-test-keystore-password")).hasValue("");
+        assertThat(page.locator("#es-id-test-keystore-password")).isHidden();
+        assertThat(page.locator("#es-test-keystore-submit")).isHidden();
+        page.locator("#es-id-test-keystore [data-bs-dismiss=modal]").click();
+        assertThat(page.locator("#es-id-test-keystore")).isHidden();
+        page.evaluate("() => bootstrap.Modal.getOrCreateInstance(document.getElementById('es-id-test-keystore')).show()");
+        assertThat(page.locator("#es-id-test-keystore-password")).isVisible();
+        assertThat(page.locator("#es-test-keystore-submit")).isVisible();
+        assertThat(page.locator("#es-id-test-keystore-password")).hasValue("");
+        assertThat(page.locator("#es-id-test-keystore-result")).hasCount(0);
+        page.locator("#es-id-test-keystore-password").fill("test-password");
+        page.locator("#es-test-keystore-submit").click();
+        assertThat(page.locator("#es-id-test-keystore-result")).containsText("CN=Camille");
+        assertThat(page.locator("#es-id-test-keystore-password")).isHidden();
+        assertThat(page.locator("#es-test-keystore-submit")).isHidden();
         assertEquals(1, reads.get("/user/users"));
         assertTrue(errors.isEmpty(), errors.toString());
+    }
+
+    @Test
+    void certificateFailureKeepsPasswordAndSubmitVisible() {
+        page.route("http://settings.test/user/users/view-cert", route -> {
+            Context context = new Context(Locale.FRENCH);
+            context.setVariable("settingsSuccess", false);
+            context.setVariable("settingsMessageKey", "settings.operation.certificateChecked");
+            context.setVariable("settingsMessage", new UiMessageDto("error", "Mot de passe incorrect"));
+            route.fulfill(new Route.FulfillOptions().setContentType("text/html")
+                    .setBody(engine.process("fragments/users/settings-result", context)));
+        });
+        open();
+        page.evaluate("() => bootstrap.Modal.getOrCreateInstance(document.getElementById('es-id-test-keystore')).show()");
+        page.locator("#es-id-test-keystore-password").fill("invalid");
+        page.locator("#es-test-keystore-submit").click();
+        assertThat(page.locator("#es-id-test-keystore-result")).containsText("Mot de passe incorrect");
+        assertThat(page.locator("#es-id-test-keystore-password")).isVisible();
+        assertThat(page.locator("#es-test-keystore-submit")).isVisible();
     }
 
     @Test

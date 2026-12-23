@@ -6,6 +6,8 @@ import org.esupportail.esupsignature.entity.User;
 import org.esupportail.esupsignature.service.utils.sign.MobileSignTokenService;
 import org.esupportail.esupsignature.service.UserPropertieService;
 import org.esupportail.esupsignature.service.UserService;
+import org.esupportail.esupsignature.service.UserKeystoreService;
+import org.esupportail.esupsignature.dto.ui.global.CertificateDetailsDto;
 import org.esupportail.esupsignature.service.security.oauth.OidcAttributeService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,6 +25,7 @@ class UserSettingsOperationsTest {
     private final UserService userService = mock(UserService.class);
     private final UserPropertieService userPropertieService = mock(UserPropertieService.class);
     private final MobileSignTokenService mobileSignTokenService = mock(MobileSignTokenService.class);
+    private final UserKeystoreService userKeystoreService = mock(UserKeystoreService.class);
     private MockMvc mockMvc;
 
     @BeforeEach
@@ -31,10 +34,31 @@ class UserSettingsOperationsTest {
     }
 
     private MockMvc settingsMvc(OidcAttributeService oidcAttributeService) {
-        UserController userController = new UserController(null, null, userService, null,
+        UserController userController = new UserController(userKeystoreService, null, userService, null,
                 userPropertieService, null, null, null, null, new GlobalProperties(),
                 mobileSignTokenService, new ObjectMapper(), null, oidcAttributeService);
         return MockMvcBuilders.standaloneSetup(userController).build();
+    }
+
+    @Test
+    void certificateDetailsAreReturnedAsStructuredDataForTheWorkspace() throws Exception {
+        CertificateDetailsDto certificateDetailsDto = new CertificateDetailsDto();
+        when(userKeystoreService.getCertificateDetails("owner", "password")).thenReturn(certificateDetailsDto);
+        mockMvc.perform(post("/user/users/view-cert").flashAttr("authUserEppn", "owner")
+                        .param("password", "password").header("X-ES-Settings", "true"))
+                .andExpect(status().isOk()).andExpect(view().name("fragments/users/settings-result :: result"))
+                .andExpect(model().attribute("certificateDetails", certificateDetailsDto))
+                .andExpect(model().attribute("settingsSuccess", true));
+        verify(userKeystoreService, never()).checkKeystore(anyString(), anyString());
+    }
+
+    @Test
+    void certificateFailureRemainsAnErrorResult() throws Exception {
+        when(userKeystoreService.getCertificateDetails("owner", "invalid"))
+                .thenThrow(new org.esupportail.esupsignature.exception.EsupSignatureKeystoreException("invalid"));
+        mockMvc.perform(post("/user/users/view-cert").flashAttr("authUserEppn", "owner")
+                        .param("password", "invalid").header("X-ES-Settings", "true"))
+                .andExpect(status().isOk()).andExpect(model().attribute("settingsSuccess", false));
     }
 
     @Test

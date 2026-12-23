@@ -3,6 +3,7 @@ package org.esupportail.esupsignature.config.certificat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import eu.europa.esig.dss.token.DSSPrivateKeyEntry;
 import org.esupportail.esupsignature.service.utils.sign.CertificateSubjectUtils;
+import org.esupportail.esupsignature.entity.enums.SignLevel;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -69,6 +70,17 @@ public class SealCertificatProperties {
     public DSSPrivateKeyEntry dssPrivateKeyEntry;
 
     public boolean eIDasValidity = false;
+
+    @JsonIgnore
+    private SignLevel eidasLevel;
+
+    public SignLevel getEidasLevel() {
+        return eidasLevel;
+    }
+
+    public void setEidasLevel(SignLevel eidasLevel) {
+        this.eidasLevel = eidasLevel;
+    }
 
     public SealCertificatProperties() {
     }

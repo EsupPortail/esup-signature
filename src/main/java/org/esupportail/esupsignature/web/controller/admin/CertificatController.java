@@ -13,6 +13,13 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import org.esupportail.esupsignature.config.certificat.SealCertificatProperties;
+import eu.europa.esig.dss.model.x509.CertificateToken;
+import eu.europa.esig.dss.token.DSSPrivateKeyEntry;
+import java.util.NoSuchElementException;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
 import java.io.IOException;
 import java.util.Set;
 
@@ -50,14 +57,47 @@ public class CertificatController {
         return "admin/certificats/list";
     }
 
+    @GetMapping("/seal/details")
+    public String sealDetails(@RequestParam String name, Model model) {
+        SealCertificatProperties sealCertificatProperties = certificatService.getCheckedSealCertificates().stream()
+                .filter(certificate -> name.equals(certificate.getSealCertificatName()))
+                .findFirst().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return certificateDetails(sealCertificatProperties.dssPrivateKeyEntry, model);
+    }
+
+    @GetMapping("/{id}/details")
+    public String groupDetails(@PathVariable Long id, Model model) throws EsupSignatureKeystoreException {
+        try {
+            return certificateDetails(certificatService.getGroupCertificateEntry(id), model);
+        } catch (NoSuchElementException e) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+    }
+
+    private String certificateDetails(DSSPrivateKeyEntry dssPrivateKeyEntry, Model model) {
+        if (dssPrivateKeyEntry == null || dssPrivateKeyEntry.getCertificate() == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        CertificateToken certificateToken = dssPrivateKeyEntry.getCertificate();
+        model.addAttribute("certificateToken", certificateToken);
+        model.addAttribute("certificateChain", dssPrivateKeyEntry.getCertificateChain());
+        try {
+            model.addAttribute("certificateReport", certificatService.getCertificateReport(certificateToken));
+        } catch (Exception e) {
+            model.addAttribute("certificateReport", null);
+        }
+        return "admin/certificats/details :: content";
+    }
+
     @PostMapping
     public String addCertificat(
             @RequestParam MultipartFile keystore,
             @RequestParam Set<String> roleNames,
             @RequestParam String password,
+            @RequestParam(required = false) String title,
             RedirectAttributes redirectAttributes) {
         try {
-            certificatService.addCertificat(keystore, roleNames, password);
+            certificatService.addCertificat(keystore, roleNames, password, title);
             redirectAttributes.addFlashAttribute("message", new UiMessageDto("success", "Certificat ajouté"));
         } catch (IOException | EsupSignatureKeystoreException e) {
             redirectAttributes.addFlashAttribute("message", new UiMessageDto("error", messageSource.getMessage("admin.certificats.error.add",

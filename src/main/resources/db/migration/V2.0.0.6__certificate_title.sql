@@ -1,0 +1,2 @@
+ALTER TABLE certificat
+    ADD COLUMN IF NOT EXISTS title VARCHAR(255);

@@ -24,6 +24,7 @@ final class UserSettingsResponse {
         modelAndView.addObject("settingsSuccess", success);
         modelAndView.addObject("settingsMessageKey", messageKey);
         modelAndView.addObject("settingsMessage", message);
+        modelAndView.addObject("certificateDetails", redirectAttributes.getFlashAttributes().get("certificateDetails"));
         redirectAttributes.getFlashAttributes().clear();
         return modelAndView;
     }

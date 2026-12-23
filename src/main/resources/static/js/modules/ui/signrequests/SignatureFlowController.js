@@ -154,6 +154,9 @@ export class SignatureFlowController {
         SignatureFlowController.modalBindings.set(signModal, this.signModalController);
         signModal.addEventListener('shown.bs.modal', () => {
             this.initGotoNextPreferenceBinding("#es-id-sign-goto-next");
+            if (!window.matchMedia('(min-width: 1400px)').matches) {
+                return;
+            }
             const certTypeInputs = Array.from(document.querySelectorAll('input[name="certType"]'));
             const certType = certTypeInputs.find(input => input.checked && !input.disabled);
             const signComment = document.querySelector("#es-id-sign-comment");

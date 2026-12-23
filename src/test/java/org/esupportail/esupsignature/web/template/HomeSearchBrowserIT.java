@@ -111,9 +111,9 @@ class HomeSearchBrowserIT {
         for (int width : List.of(1440, 390)) {
             page.setViewportSize(width, 900);
             assertThat(page.locator("#es-id-home-control-document")).hasAccessibleName("Contrôler un document");
-            assertThat(page.locator("#es-id-home-control-document")).hasAccessibleDescription("");
-            assertNull(page.locator("#es-id-home-control-document").getAttribute("title"));
-            assertThat(page.locator("#es-id-home-control-document > span[aria-hidden='true']"))
+            assertThat(page.locator("#es-id-home-control-document"))
+                    .hasAccessibleDescription(messages.getMessage("home.control.title", null, Locale.FRENCH));
+            assertThat(page.locator("#es-id-home-control-document"))
                     .hasAttribute("title", messages.getMessage("home.control.title", null, Locale.FRENCH));
             assertEquals("BUTTON", page.locator("#es-id-home-control-document").evaluate("element => element.tagName"));
             page.locator("#es-id-home-control-document").focus();
@@ -876,6 +876,24 @@ class HomeSearchBrowserIT {
         container.evaluate("element => element.style.width = '700px'");
         assertThat(container.locator("tbody > tr[data-document-row='primary']")).isVisible();
         assertTrue((Boolean) container.evaluate("element => element.scrollWidth <= element.clientWidth"));
+    }
+
+    @Test
+    void documentTableHeaderFitsMobileAndHidesBelow430Pixels() {
+        Locator container = page.locator("#es-id-home-documents-table-container");
+        Locator header = container.locator("thead");
+        Locator actions = header.locator(".es-home-document-actions-column");
+        for (int width : List.of(430, 575, 767)) {
+            page.setViewportSize(width, 900);
+            assertThat(header).isVisible();
+            assertThat(actions).hasCSS("white-space", "nowrap");
+            assertTrue((Boolean) actions.evaluate("element => element.scrollWidth <= element.clientWidth"));
+        }
+        for (int width : List.of(320, 390, 429)) {
+            page.setViewportSize(width, 900);
+            assertThat(header).isHidden();
+            assertThat(page.locator("#es-id-documents-table-body")).isVisible();
+        }
     }
 
     @Test

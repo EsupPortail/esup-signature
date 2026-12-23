@@ -58,6 +58,16 @@ class CertificatServiceTest {
     private WorkflowStepRepository workflowStepRepository;
     private ApplicationEventPublisher applicationEventPublisher;
 
+    @Test
+    void eidasDisplayLevelDistinguishesUnknownAdvancedAndQualifiedResults() {
+        assertThat(CertificatService.getEidasLevel(null)).isNull();
+        assertThat(CertificatService.getEidasLevel(CertificateQualification.NA)).isNull();
+        assertThat(CertificatService.getEidasLevel(CertificateQualification.CERT_FOR_ESEAL))
+                .isEqualTo(SignLevel.advanced);
+        assertThat(CertificatService.getEidasLevel(CertificateQualification.QCERT_FOR_ESEAL_QSCD))
+                .isEqualTo(SignLevel.qualified);
+    }
+
     @BeforeEach
     void setUp() {
         GlobalProperties globalProperties = mock(GlobalProperties.class);
@@ -89,8 +99,9 @@ class CertificatServiceTest {
         certificatService.clearSealCertificatsCache();
     }
 
-    @Test
-    void addingCertificatePublishesTrustRefreshAfterSave() throws Exception {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"' Cachet du service ',Cachet du service", "'',", "'   ',", ","})
+    void addingCertificatePreservesOptionalTitleAndPublishesTrustRefresh(String title, String expectedTitle) throws Exception {
         signProperties.setAes256Key("0123456789abcdef0123456789abcdef");
         MultipartFile upload = mock(MultipartFile.class);
         Pkcs12SignatureToken token = mock(Pkcs12SignatureToken.class);
@@ -102,11 +113,74 @@ class CertificatServiceTest {
         CertificatService service = spy(certificatService);
         doReturn("encrypted").when(service).encryptPassword("test");
 
-        service.addCertificat(upload, Set.of(), "test");
+        service.addCertificat(upload, Set.of(), "test", title);
 
         InOrder order = inOrder(certificatRepository, applicationEventPublisher);
-        order.verify(certificatRepository).save(any(Certificat.class));
+        org.mockito.ArgumentCaptor<Certificat> argumentCaptor = org.mockito.ArgumentCaptor.forClass(Certificat.class);
+        order.verify(certificatRepository).save(argumentCaptor.capture());
+        assertThat(argumentCaptor.getValue().getTitle()).isEqualTo(expectedTitle);
         order.verify(applicationEventPublisher).publishEvent(any(LocalCertificatesChangedEvent.class));
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"CERT_FOR_ESEAL,advanced", "QCERT_FOR_ESEAL_QSCD,qualified", "NA,"})
+    void groupDisplayLevelUsesTheCertificateReport(CertificateQualification qualification, SignLevel expected) throws Exception {
+        Certificat certificat = new Certificat();
+        Pkcs12SignatureToken pkcs12SignatureToken = mock(Pkcs12SignatureToken.class);
+        CertificateToken certificateToken = mock(CertificateToken.class);
+        CertificateValidator certificateValidator = mock(CertificateValidator.class);
+        CertificateReports certificateReports = mock(CertificateReports.class);
+        SimpleCertificateReport simpleCertificateReport = mock(SimpleCertificateReport.class);
+        CertificatService service = spy(certificatService);
+        doReturn("password").when(service).decryptPassword(certificat);
+        when(userKeystoreService.getPkcs12Token(any(), eq("password"))).thenReturn(pkcs12SignatureToken);
+        when(userKeystoreService.getCertificateToken(pkcs12SignatureToken)).thenReturn(certificateToken);
+        when(certificateValidator.validate()).thenReturn(certificateReports);
+        when(certificateReports.getSimpleReport()).thenReturn(simpleCertificateReport);
+        when(simpleCertificateReport.getQualificationAtValidationTime()).thenReturn(qualification);
+        try (MockedStatic<CertificateValidator> mockedStatic = mockStatic(CertificateValidator.class)) {
+            mockedStatic.when(() -> CertificateValidator.fromCertificate(certificateToken)).thenReturn(certificateValidator);
+            assertThat(service.getGroupCertificateEidasLevel(certificat)).isEqualTo(expected);
+        }
+        verify(pkcs12SignatureToken).close();
+    }
+
+    @Test
+    void failedGroupDisplayCheckIsIndeterminate() {
+        Certificat certificat = new Certificat();
+        CertificatService service = spy(certificatService);
+        doThrow(new IllegalStateException("unavailable")).when(service).decryptPassword(certificat);
+        assertThat(service.getGroupCertificateEidasLevel(certificat)).isNull();
+    }
+
+    @Test
+    void groupDetailsReadTheStoredCertificateAndCloseTheKeystore() throws Exception {
+        Certificat certificat = new Certificat();
+        when(certificatRepository.findById(1L)).thenReturn(Optional.of(certificat));
+        Pkcs12SignatureToken pkcs12SignatureToken = mock(Pkcs12SignatureToken.class);
+        DSSPrivateKeyEntry dssPrivateKeyEntry = mock(DSSPrivateKeyEntry.class);
+        CertificatService service = spy(certificatService);
+        doReturn("password").when(service).decryptPassword(certificat);
+        when(userKeystoreService.getPkcs12Token(any(), eq("password"))).thenReturn(pkcs12SignatureToken);
+        when(pkcs12SignatureToken.getKeys()).thenReturn(List.of(dssPrivateKeyEntry));
+
+        assertThat(service.getGroupCertificateEntry(1L)).isSameAs(dssPrivateKeyEntry);
+        verify(pkcs12SignatureToken).close();
+    }
+
+    @Test
+    void certificateViewsExposeOptionalTitle() {
+        Certificat titled = new Certificat();
+        titled.setTitle("Cachet du service");
+        titled.getKeystore().setFileName("CN=Service");
+        Certificat legacy = new Certificat();
+        legacy.getKeystore().setFileName("CN=Ancien");
+        when(certificatRepository.findAll()).thenReturn(List.of(titled, legacy));
+
+        CertificatService service = spy(certificatService);
+        doReturn(null).when(service).getGroupCertificateEidasLevel(any(Certificat.class));
+        assertThat(service.getAllCertificatViews()).extracting(CertificatViewDto::getTitle)
+                .containsExactly("Cachet du service", null);
     }
 
     @Test

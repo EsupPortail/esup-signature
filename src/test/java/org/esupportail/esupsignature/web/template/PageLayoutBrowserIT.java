@@ -1004,6 +1004,103 @@ class PageLayoutBrowserIT {
                 .extracting(PageLayoutBrowserIT::adminNavigationEntry).containsExactlyElementsOf(expected);
     }
 
+    @ParameterizedTest
+    @ValueSource(ints = {320, 375, 390, 429, 430, 575})
+    void adminHomeTilesKeepTwoColumnsOnMobile(int width) throws Exception {
+        Document home = Jsoup.parse(Files.readString(TEMPLATES.resolve("admin/index.html")));
+        Element panel = home.selectFirst("[layout:fragment=content-panel]");
+        for (Element label : panel.select("[th:text]")) {
+            String expression = label.attr("th:text");
+            if (expression.startsWith("#{")) {
+                label.text(translatedMessage(expression.substring(2, expression.length() - 1)));
+            }
+        }
+        String html = "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
+                + "<link rel='stylesheet' href='/bootstrap.css'><link rel='stylesheet' href='/css/app.css'>"
+                + "</head><body class='es-admin-index-page'>" + panel.outerHtml() + "</body></html>";
+        try (Page page = browser.newPage()) {
+            page.setViewportSize(width, 900);
+            page.route("http://layout.test/**", route -> serveResource(route, html));
+            page.navigate("http://layout.test/");
+            assertThat((Boolean) page.locator(".es-global-button").first().evaluate("""
+                    tile => {
+                        for (const group of tile.parentElement.parentElement.querySelectorAll('.flex-wrap')) {
+                            const tiles = Array.from(group.children);
+                            for (let index = 0; index + 1 < tiles.length; index += 2) {
+                                const left = tiles[index].getBoundingClientRect();
+                                const right = tiles[index + 1].getBoundingClientRect();
+                                if (Math.abs(left.top - right.top) > 1 || left.right > right.left
+                                        || right.right > document.documentElement.clientWidth) return false;
+                            }
+                        }
+                        return true;
+                    }
+                    """)).isTrue();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {320, 375, 430, 485, 486, 575})
+    void homeFavoriteTilesKeepTwoColumnsOnMobile(int width) throws Exception {
+        Document home = Jsoup.parse(Files.readString(TEMPLATES.resolve("user/home/index.html")));
+        Element favorites = new Element("div").attr("id", "es-id-my-favorites").addClass("m-4");
+        for (String type : List.of("workflows", "forms")) {
+            Element group = home.getElementById("es-id-my-favorites-" + type).clone();
+            Element tile = group.selectFirst("div[th:id]").clone();
+            tile.select(".collapse, button").remove();
+            tile.selectFirst("h6 span").text(translatedMessage("home.favorites." + type));
+            group.empty();
+            for (int index = 0; index < 2; index++) {
+                group.appendChild(tile.clone().attr("id", "es-test-favorite-" + type + "-" + index));
+            }
+            favorites.appendChild(group);
+        }
+        Document featured = Jsoup.parse(Files.readString(TEMPLATES.resolve("user/home/includes/new-featured.html")));
+        Element quickAccess = featured.getElementById("es-id-new-featured").clone();
+        Element quickAccessGroup = quickAccess.selectFirst("div.d-flex.flex-wrap");
+        List<Element> featuredTiles = List.of(quickAccessGroup.selectFirst("div.es-workflow-button").clone(),
+                quickAccessGroup.selectFirst("div.es-form-button").clone());
+        quickAccessGroup.empty();
+        for (int index = 0; index < featuredTiles.size(); index++) {
+            Element tile = featuredTiles.get(index);
+            tile.select(".collapse, button").remove();
+            tile.selectFirst("h6 span").text(translatedMessage("home.quickAccess"));
+            quickAccessGroup.appendChild(tile.attr("id", "es-test-featured-" + index));
+        }
+        favorites.prependChild(quickAccess);
+        String html = "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
+                + "<link rel='stylesheet' href='/bootstrap.css'><link rel='stylesheet' href='/css/app.css'>"
+                + "</head><body class='es-home-page'>" + favorites.outerHtml() + "</body></html>";
+        try (Page page = browser.newPage()) {
+            page.setViewportSize(width, 900);
+            page.route("http://layout.test/**", route -> serveResource(route, html));
+            page.navigate("http://layout.test/");
+            assertThat((Boolean) page.locator("#es-id-new-featured").evaluate("""
+                    featured => {
+                        const tiles = featured.querySelectorAll('a');
+                        const favorite = document.querySelector('#es-id-my-favorites-workflows a').getBoundingClientRect();
+                        return Array.from(tiles).every(tile => {
+                            const bounds = tile.getBoundingClientRect();
+                            return Math.abs(bounds.width - favorite.width) < 1
+                                && Math.abs(bounds.height - favorite.height) < 1;
+                        }) && Math.abs(tiles[0].getBoundingClientRect().top - tiles[1].getBoundingClientRect().top) < 1;
+                    }
+                    """)).isTrue();
+            for (String type : List.of("workflows", "forms")) {
+                assertThat((Boolean) page.locator("#es-id-my-favorites-" + type).evaluate("""
+                        group => {
+                            const left = group.children[0].getBoundingClientRect();
+                            const right = group.children[1].getBoundingClientRect();
+                            return Math.abs(left.top - right.top) < 1 && left.right <= right.left
+                                && right.right <= document.documentElement.clientWidth
+                                && Array.from(group.querySelectorAll('a')).every(tile =>
+                                    tile.getBoundingClientRect().right <= tile.parentElement.getBoundingClientRect().right);
+                        }
+                        """)).isTrue();
+            }
+        }
+    }
+
     private static String adminNavigationEntry(Element element) {
         if (element.hasAttr("href")) {
             return element.attr("href");
