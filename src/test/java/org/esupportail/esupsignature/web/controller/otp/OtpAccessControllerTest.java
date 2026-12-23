@@ -256,22 +256,33 @@ class OtpAccessControllerTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"true, true", "true, false", "false, true", "false, false"})
-    void federatedOnlyInvitationAuthenticatesWithoutPinOnlyForItsRecipient(boolean matches, boolean signature) {
+    @CsvSource({
+            "true, true, true, franceconnect", "false, true, true, franceconnect",
+            "true, false, true, franceconnect", "false, false, true, franceconnect",
+            "true, false, false, franceconnect", "false, false, false, franceconnect",
+            "true, true, true, proconnect", "false, true, true, proconnect",
+            "true, false, true, proconnect", "false, false, true, proconnect",
+            "true, false, false, proconnect", "false, false, false, proconnect"
+    })
+    void federatedInvitationAuthenticatesWithoutPinOnlyForItsRecipient(boolean matches, boolean signature,
+                                                                      boolean explicitMethods, String provider) {
         OtpService service = mock(OtpService.class);
         Otp otp = oidcOtp(service);
         otp.setUrlId("link");
         otp.setSignature(signature);
         otp.getSignBook().setStatus(SignRequestStatus.pending);
-        otp.setAllowedExternalAuths("franceconnect");
+        if (explicitMethods) {
+            otp.setAllowedExternalAuths(provider);
+        }
+        ExternalAuth externalAuth = ExternalAuth.valueOf(provider);
         SignBookService signBooks = mock(SignBookService.class);
         OidcOtpSecurityService franceConnect = mock(OidcOtpSecurityService.class);
-        when(franceConnect.getCode()).thenReturn("franceconnect");
-        when(franceConnect.getExternalAuth()).thenReturn(ExternalAuth.franceconnect);
+        when(franceConnect.getCode()).thenReturn(provider);
+        when(franceConnect.getExternalAuth()).thenReturn(externalAuth);
         ClientRegistrationRepository clients = mock(ClientRegistrationRepository.class);
-        when(clients.findByRegistrationId("franceconnect")).thenReturn(mock(ClientRegistration.class));
-        when(signBooks.getExternalAuths(otp, List.of(franceConnect))).thenReturn(List.of(ExternalAuth.franceconnect));
-        when(service.isOidcAllowed("link", ExternalAuth.franceconnect)).thenReturn(true);
+        when(clients.findByRegistrationId(provider)).thenReturn(mock(ClientRegistration.class));
+        when(signBooks.getExternalAuths(otp, List.of(franceConnect))).thenReturn(List.of(externalAuth));
+        when(service.isOidcAllowed("link", externalAuth)).thenReturn(true);
         ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
         messages.setBasename("i18n/messages");
         messages.setDefaultEncoding("UTF-8");
@@ -285,6 +296,7 @@ class OtpAccessControllerTest {
             email = "someone-else@example.org";
         }
         storePendingOidc(request, email);
+        request.getSession().setAttribute(OAuthAuthenticationSuccessHandler.PENDING_OTP_PROVIDER, provider);
         String view = controller.signin("link", new ExtendedModelMap(), request, new RedirectAttributesModelMap());
 
         verify(service, never()).checkOtp(any(), any());
