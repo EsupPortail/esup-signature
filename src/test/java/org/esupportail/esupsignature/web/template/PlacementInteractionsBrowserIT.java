@@ -13,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -151,7 +152,18 @@ class PlacementInteractionsBrowserIT {
             assertEquals(200, ((Number) page.evaluate("placement.left")).intValue());
             assertEquals(0, page.locator("[id^='es-placement-scene-']").count());
 
-            BoundingBox handle = page.locator("#es-test-item > .es-placement-resizable-e").boundingBox();
+            BoundingBox handle = anchorBounds(page, "es-test-item", "middle-right");
+            assertTrue((Boolean) page.evaluate("""
+                    point => {
+                        const element = document.getElementById('es-test-item');
+                        const stage = Konva.stages.find(stage => stage.container().parentElement === element);
+                        const bounds = stage.container().getBoundingClientRect();
+                        const position = {x: (point.x - bounds.left) * stage.width() / bounds.width,
+                            y: (point.y - bounds.top) * stage.height() / bounds.height};
+                        return stage.getIntersection(position) === stage.findOne('.middle-right');
+                    }
+                    """, Map.of("x", handle.x + handle.width / 2,
+                            "y", handle.y + handle.height / 2)));
             page.mouse().move(handle.x + handle.width / 2, handle.y + handle.height / 2);
             page.mouse().down();
             page.mouse().move(handle.x + handle.width / 2 + 50, handle.y + handle.height / 2,
@@ -191,7 +203,7 @@ class PlacementInteractionsBrowserIT {
                       aspectRatio: true, minWidth: 80, minHeight: 40,
                       stop(event, ui) { window.dimensions = ui.size; }});
                     """);
-            handle = page.locator("#es-test-item > .es-placement-resizable-e").boundingBox();
+            handle = anchorBounds(page, "es-test-item", "middle-right");
             page.mouse().move(handle.x + handle.width / 2, handle.y + handle.height / 2);
             page.mouse().down();
             page.mouse().move(handle.x + handle.width / 2 + 50, handle.y + handle.height / 2,
@@ -199,7 +211,7 @@ class PlacementInteractionsBrowserIT {
             page.mouse().up();
             assertEquals(100.0 / 60, ((Number) page.evaluate("dimensions.width / dimensions.height")).doubleValue(), 0.001);
             double expandedWidth = ((Number) page.evaluate("dimensions.width")).doubleValue();
-            handle = page.locator("#es-test-item > .es-placement-resizable-e").boundingBox();
+            handle = anchorBounds(page, "es-test-item", "middle-right");
             page.mouse().move(handle.x + handle.width / 2, handle.y + handle.height / 2);
             page.mouse().down();
             page.mouse().move(handle.x - 200, handle.y + handle.height / 2);
@@ -332,7 +344,7 @@ class PlacementInteractionsBrowserIT {
                     """);
             BoundingBox original = page.locator("#es-test-item").boundingBox();
             for (int gesture = 0; gesture < 3; gesture++) {
-                BoundingBox handle = page.locator("#es-test-item > .es-placement-resizable-se").boundingBox();
+                BoundingBox handle = anchorBounds(page, "es-test-item", "bottom-right");
                 double x = handle.x + handle.width / 2;
                 double y = handle.y + handle.height / 2;
                 page.mouse().move(x, y);
@@ -370,10 +382,10 @@ class PlacementInteractionsBrowserIT {
                     }
                     """);
             BoundingBox item = page.locator("#es-test-item").boundingBox();
-            BoundingBox handle = page.locator("#es-test-item > .es-placement-resizable-e").boundingBox();
+            BoundingBox handle = anchorBounds(page, "es-test-item", "middle-right");
             assertEquals(item.x + item.width + 1, handle.x + handle.width / 2, 0.1);
             assertEquals(item.y + item.height / 2, handle.y + handle.height / 2, 0.1);
-            BoundingBox corner = page.locator("#es-test-item > .es-placement-resizable-nw").boundingBox();
+            BoundingBox corner = anchorBounds(page, "es-test-item", "top-left");
             assertEquals(item.x - 1, corner.x + corner.width / 2, 0.1);
             assertEquals(item.y - 1, corner.y + corner.height / 2, 0.1);
             page.mouse().move(item.x + item.width / 2, item.y + item.height / 2);
@@ -387,10 +399,12 @@ class PlacementInteractionsBrowserIT {
             assertEquals(item.width, moved.width, 0.1);
             assertEquals(item.height, moved.height, 0.1);
             assertEquals(0, ((Number) page.evaluate("resizes")).intValue());
-            handle = page.locator("#es-test-item > .es-placement-resizable-e").boundingBox();
+            handle = anchorBounds(page, "es-test-item", "middle-right");
             double pointerX = handle.x + handle.width / 2;
             double pointerY = handle.y + handle.height / 2;
             page.mouse().move(pointerX, pointerY);
+            assertEquals("e-resize", page.evaluate("point => getComputedStyle(document.elementFromPoint(point.x, point.y)).cursor",
+                    Map.of("x", pointerX, "y", pointerY)));
             page.mouse().down();
             page.mouse().move(pointerX + 12, pointerY, new com.microsoft.playwright.Mouse.MoveOptions().setSteps(4));
             page.mouse().up();
@@ -475,8 +489,8 @@ class PlacementInteractionsBrowserIT {
             loadInteractions(page);
             page.evaluate("placementInteractions.resize(document.getElementById('es-test-item'), {handles: 'e, w', aspectRatio: false, minWidth: 8, minHeight: 10})");
             BoundingBox item = page.locator("#es-test-item").boundingBox();
-            page.locator("#es-test-item > .es-placement-resizable-e").hover();
-            BoundingBox handle = page.locator("#es-test-item > .es-placement-resizable-e").boundingBox();
+            BoundingBox handle = anchorBounds(page, "es-test-item", "middle-right");
+            page.mouse().move(handle.x + handle.width / 2, handle.y + handle.height / 2);
             page.mouse().move(handle.x + handle.width / 2, handle.y + handle.height / 2);
             page.mouse().down();
             page.mouse().move(handle.x + handle.width / 2 + 200, handle.y + handle.height / 2,
@@ -486,8 +500,8 @@ class PlacementInteractionsBrowserIT {
             assertEquals(item.width + 200, expanded.width, 0.75);
             assertEquals(item.height, expanded.height, 0.1);
             assertEquals(item.x, expanded.x, 0.1);
-            page.locator("#es-test-item > .es-placement-resizable-w").hover();
-            handle = page.locator("#es-test-item > .es-placement-resizable-w").boundingBox();
+            handle = anchorBounds(page, "es-test-item", "middle-left");
+            page.mouse().move(handle.x + handle.width / 2, handle.y + handle.height / 2);
             page.mouse().move(handle.x + handle.width / 2, handle.y + handle.height / 2);
             page.mouse().down();
             page.mouse().move(handle.x + handle.width / 2 - 80, handle.y + handle.height / 2,
@@ -557,14 +571,15 @@ class PlacementInteractionsBrowserIT {
                                     && !transformer.findOne('.middle-left').isVisible();
                             }
                             """));
-                    com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-test-item > .es-placement-resizable-e")).not().isVisible();
-                    page.evaluate("""
-                            () => {
-                                const element = document.getElementById('es-test-item');
-                                element.querySelector('.es-placement-resizable-e').dispatchEvent(
-                                    new MouseEvent('mousedown', {bubbles: true, button: 0}));
-                            }
-                            """);
+                    assertEquals(false, page.evaluate("""
+                            () => Konva.stages.find(stage => stage.container().parentElement?.id === 'es-test-item')
+                                .findOne('Transformer').findOne('.middle-right').isVisible()
+                            """));
+                    BoundingBox lockedAnchor = anchorBounds(page, "es-test-item", "middle-right");
+                    page.mouse().move(lockedAnchor.x + lockedAnchor.width / 2,
+                            lockedAnchor.y + lockedAnchor.height / 2);
+                    page.mouse().down();
+                    page.mouse().up();
                     assertEquals(0, ((Number) page.evaluate("resizeEvents")).intValue());
                     assertEquals(true, page.evaluate("""
                             () => {
@@ -581,7 +596,10 @@ class PlacementInteractionsBrowserIT {
                             () => Konva.stages.find(stage => stage.container().parentElement?.id === 'es-test-item')
                                 .findOne('Transformer').resizeEnabled()
                             """);
-                    com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(page.locator("#es-test-item > .es-placement-resizable-e")).isVisible();
+                    assertEquals(true, page.evaluate("""
+                            () => Konva.stages.find(stage => stage.container().parentElement?.id === 'es-test-item')
+                                .findOne('Transformer').findOne('.middle-right').isVisible()
+                            """));
                     assertEquals("1", page.locator("#es-test-item > .es-placement-transformer").evaluate("element => getComputedStyle(element).opacity"));
                 }
             }
@@ -635,4 +653,27 @@ class PlacementInteractionsBrowserIT {
         page.addStyleTag(new Page.AddStyleTagOptions().setContent(Files.readString(
                 Path.of("target/classes/static/css/style.css"))));
     }
+
+    private BoundingBox anchorBounds(Page page, String elementId, String anchorName) {
+        Map<?, ?> bounds = (Map<?, ?>) page.evaluate("""
+                ({elementId, anchorName}) => {
+                    const element = document.getElementById(elementId);
+                    const stage = Konva.stages.find(stage => stage.container().parentElement === element);
+                    const anchorBounds = stage.findOne('.' + anchorName).getClientRect({relativeTo: stage});
+                    const stageBounds = stage.container().getBoundingClientRect();
+                    const scaleX = stageBounds.width / stage.width();
+                    const scaleY = stageBounds.height / stage.height();
+                    return {x: stageBounds.left + anchorBounds.x * scaleX,
+                        y: stageBounds.top + anchorBounds.y * scaleY,
+                        width: anchorBounds.width * scaleX, height: anchorBounds.height * scaleY};
+                }
+                """, Map.of("elementId", elementId, "anchorName", anchorName));
+        BoundingBox result = new BoundingBox();
+        result.x = ((Number) bounds.get("x")).doubleValue();
+        result.y = ((Number) bounds.get("y")).doubleValue();
+        result.width = ((Number) bounds.get("width")).doubleValue();
+        result.height = ((Number) bounds.get("height")).doubleValue();
+        return result;
+    }
+
 }

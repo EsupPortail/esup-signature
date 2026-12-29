@@ -331,7 +331,10 @@ class SignTextpartPrefillBrowserIT {
             assertThat(page.evaluate("window.textCopyCount")).isEqualTo(1);
             assertThat(page.locator("#es-id-text-part_33")).not().isFocused();
             assertThat(page.locator("#es-id-cross_33")).isFocused();
-            assertThat(page.locator("#es-id-cross_33 > .es-placement-resizable-e")).isVisible();
+            assertThat(page.evaluate("""
+                    () => Konva.stages.find(stage => stage.container().parentElement?.id === 'es-id-cross_33')
+                        .findOne('Transformer').enabledAnchors().includes('middle-right')
+                    """)).isEqualTo(true);
             page.locator("#es-id-cross_33").click();
             assertThat(page.locator("#es-id-text-part_33")).isFocused();
             page.keyboard().press("Control+c");
@@ -372,9 +375,26 @@ class SignTextpartPrefillBrowserIT {
             assertThat(((Number) page.evaluate("window.annotation.signHeight")).doubleValue()).isEqualTo(textHeight);
             page.evaluate("window.annotation.lock()");
             page.locator("#es-id-cross_33").click();
+            page.waitForFunction("() => Konva.stages.find(stage => stage.container().parentElement?.id === 'es-id-cross_33').findOne('Transformer').resizeEnabled()");
             page.evaluate("document.querySelectorAll('.es-cross').forEach(element => { if (element.id !== 'es-id-cross_33') element.style.display = 'none'; })");
-            page.locator("#es-id-cross_33 > .es-placement-resizable-e").hover();
-            com.microsoft.playwright.options.BoundingBox handle = page.locator("#es-id-cross_33 > .es-placement-resizable-e").boundingBox();
+            com.microsoft.playwright.options.BoundingBox handle = anchorBounds(page, "es-id-cross_33", "middle-right");
+            Map<?, ?> nativeHit = (Map<?, ?>) page.evaluate("""
+                    point => {
+                        const element = document.getElementById('es-id-cross_33');
+                        const stage = Konva.stages.find(stage => stage.container().parentElement === element);
+                        const bounds = stage.container().getBoundingClientRect();
+                        const position = {x: (point.x - bounds.left) * stage.width() / bounds.width,
+                            y: (point.y - bounds.top) * stage.height() / bounds.height};
+                        const anchor = stage.findOne('.middle-right');
+                        const hit = stage.getIntersection(position);
+                        return {resize: stage.findOne('Transformer').resizeEnabled(),
+                            anchorListening: anchor.listening(), layerListening: stage.getLayers()[0].listening(),
+                            anchor: anchor.name(), hit: hit?.name() ?? null, position};
+                    }
+                    """, Map.of("x", handle.x + handle.width / 2,
+                            "y", handle.y + handle.height / 2));
+            assertThat(nativeHit.get("resize")).isEqualTo(true);
+            assertThat(nativeHit.get("hit")).isEqualTo(nativeHit.get("anchor"));
             double oldWidth = ((Number) page.evaluate("window.annotation.signWidth")).doubleValue();
             page.mouse().move(handle.x + handle.width / 2, handle.y + handle.height / 2);
             page.mouse().down();
@@ -392,7 +412,8 @@ class SignTextpartPrefillBrowserIT {
             page.locator("#es-id-text-part_33").fill("alpha beta gamma delta epsilon");
             page.evaluate("window.annotation.lock()");
             page.locator("#es-id-cross_33").click();
-            com.microsoft.playwright.options.BoundingBox shrinkHandle = page.locator("#es-id-cross_33 > .es-placement-resizable-e").boundingBox();
+            page.waitForFunction("() => Konva.stages.find(stage => stage.container().parentElement?.id === 'es-id-cross_33').findOne('Transformer').resizeEnabled()");
+            com.microsoft.playwright.options.BoundingBox shrinkHandle = anchorBounds(page, "es-id-cross_33", "middle-right");
             page.mouse().move(shrinkHandle.x + shrinkHandle.width / 2, shrinkHandle.y + shrinkHandle.height / 2);
             page.mouse().down();
             page.mouse().move(shrinkHandle.x + shrinkHandle.width / 2 - 130, shrinkHandle.y + shrinkHandle.height / 2,
@@ -426,7 +447,8 @@ class SignTextpartPrefillBrowserIT {
             assertThat((String) page.evaluate("window.annotation.textPart")).doesNotContain("\n").contains("!");
             page.evaluate("window.annotation.lock()");
             page.locator("#es-id-cross_33").click();
-            com.microsoft.playwright.options.BoundingBox growHandle = page.locator("#es-id-cross_33 > .es-placement-resizable-e").boundingBox();
+            page.waitForFunction("() => Konva.stages.find(stage => stage.container().parentElement?.id === 'es-id-cross_33').findOne('Transformer').resizeEnabled()");
+            com.microsoft.playwright.options.BoundingBox growHandle = anchorBounds(page, "es-id-cross_33", "middle-right");
             page.mouse().move(growHandle.x + growHandle.width / 2, growHandle.y + growHandle.height / 2);
             page.mouse().down();
             page.mouse().move(growHandle.x + growHandle.width / 2 + 250, growHandle.y + growHandle.height / 2,
@@ -434,8 +456,7 @@ class SignTextpartPrefillBrowserIT {
             page.mouse().up();
             assertThat(page.locator("#es-id-text-part_33").inputValue()).doesNotContain("\n");
 
-            page.locator("#es-id-cross_33 > .es-placement-resizable-w").hover();
-            com.microsoft.playwright.options.BoundingBox westHandle = page.locator("#es-id-cross_33 > .es-placement-resizable-w").boundingBox();
+            com.microsoft.playwright.options.BoundingBox westHandle = anchorBounds(page, "es-id-cross_33", "middle-left");
             page.mouse().move(westHandle.x + westHandle.width / 2, westHandle.y + westHandle.height / 2);
             page.mouse().down();
             page.mouse().move(0, westHandle.y + westHandle.height / 2, new com.microsoft.playwright.Mouse.MoveOptions().setSteps(5));
@@ -660,8 +681,7 @@ class SignTextpartPrefillBrowserIT {
                 }
                 """);
             com.microsoft.playwright.options.BoundingBox line = page.locator("#es-id-cross_39").boundingBox();
-            page.locator("#es-id-cross_39 > .es-placement-resizable-e").hover();
-            com.microsoft.playwright.options.BoundingBox lineHandle = page.locator("#es-id-cross_39 > .es-placement-resizable-e").boundingBox();
+            com.microsoft.playwright.options.BoundingBox lineHandle = anchorBounds(page, "es-id-cross_39", "middle-right");
             page.mouse().move(lineHandle.x + lineHandle.width / 2, lineHandle.y + lineHandle.height / 2);
             page.mouse().down();
             page.mouse().move(lineHandle.x + lineHandle.width / 2 + 250, lineHandle.y + lineHandle.height / 2,
@@ -792,8 +812,7 @@ class SignTextpartPrefillBrowserIT {
                     }
                 }
                 page.evaluate("alignedSignature.updateScale(1); alignedSignature.activatePlacement()");
-                page.locator("#es-id-cross_41 > .es-placement-resizable-se").hover();
-                com.microsoft.playwright.options.BoundingBox resize = page.locator("#es-id-cross_41 > .es-placement-resizable-se").boundingBox();
+                com.microsoft.playwright.options.BoundingBox resize = anchorBounds(page, "es-id-cross_41", "bottom-right");
                 page.mouse().move(resize.x + resize.width / 2, resize.y + resize.height / 2);
                 page.mouse().down();
                 page.mouse().move(resize.x + resize.width / 2 + 30, resize.y + resize.height / 2 + 20,
@@ -945,6 +964,29 @@ class SignTextpartPrefillBrowserIT {
         value.setLabel("Mon affectation");
         return value;
     }
+
+    private com.microsoft.playwright.options.BoundingBox anchorBounds(Page page, String elementId, String anchorName) {
+        Map<?, ?> bounds = (Map<?, ?>) page.evaluate("""
+                ({elementId, anchorName}) => {
+                    const element = document.getElementById(elementId);
+                    const stage = Konva.stages.find(stage => stage.container().parentElement === element);
+                    const anchorBounds = stage.findOne('.' + anchorName).getClientRect({relativeTo: stage});
+                    const stageBounds = stage.container().getBoundingClientRect();
+                    const scaleX = stageBounds.width / stage.width();
+                    const scaleY = stageBounds.height / stage.height();
+                    return {x: stageBounds.left + anchorBounds.x * scaleX,
+                        y: stageBounds.top + anchorBounds.y * scaleY,
+                        width: anchorBounds.width * scaleX, height: anchorBounds.height * scaleY};
+                }
+                """, Map.of("elementId", elementId, "anchorName", anchorName));
+        com.microsoft.playwright.options.BoundingBox result = new com.microsoft.playwright.options.BoundingBox();
+        result.x = ((Number) bounds.get("x")).doubleValue();
+        result.y = ((Number) bounds.get("y")).doubleValue();
+        result.width = ((Number) bounds.get("width")).doubleValue();
+        result.height = ((Number) bounds.get("height")).doubleValue();
+        return result;
+    }
+
     private static int[] textInkBounds(java.awt.image.BufferedImage image) {
         int[] bounds = {image.getWidth(), image.getHeight(), -1, -1};
         for (int y = 0; y < image.getHeight(); y++) {

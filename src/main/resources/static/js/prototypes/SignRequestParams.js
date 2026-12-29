@@ -288,7 +288,7 @@ export class SignRequestParams extends EventFactory {
                     document.getElementById("es-id-display-more-tools_" + self.id)?.setAttribute("aria-expanded", "false");
                 }
                 self.#refreshToolsPosition();
-                if (e.target?.closest("input, textarea, select, button, [contenteditable], .es-placement-resizable-handle") == null
+                if (e.target?.closest("input, textarea, select, button, [contenteditable]") == null
                         && (self.textareaPart == null || document.activeElement !== self.textareaPart)) {
                     self.cross.focus({preventScroll: true});
                 }
@@ -1503,7 +1503,7 @@ export class SignRequestParams extends EventFactory {
         let self = this;
         placementInteractions.drag(this.cross, {
             containment: "#es-id-pdf",
-            cancel: "button, input, textarea, select, option, .es-cross-tools, .es-extra-tools, .es-placement-resizable-handle",
+            cancel: "button, input, textarea, select, option, .es-cross-tools, .es-extra-tools",
             snap: ".es-pdf-page",
             snapMode: "inner",
             snapTolerance: 10 / this.getBrowserZoom(),
@@ -2294,7 +2294,7 @@ export class SignRequestParams extends EventFactory {
             template.setAttribute('data-es-repeat-signature', String(this.id));
             template.removeAttribute('id');
             template.querySelectorAll('[id]').forEach(element => element.removeAttribute('id'));
-            template.querySelectorAll('.es-cross-tools, .es-placement-resizable-handle, .es-placement-transformer').forEach(element => element.remove());
+            template.querySelectorAll('.es-cross-tools, .es-placement-transformer').forEach(element => element.remove());
             template.querySelectorAll("textarea").forEach(element => element.disabled = true);
             setStyles(template, {
                 'opacity': '0.8',
@@ -3287,33 +3287,34 @@ setStyles(this.textareaPart, {pointerEvents: "none"});
         }
         this.#resizeText(restoredWidth);
         placementInteractions.resize(this.cross, "destroy");
+        const resizeTextStarts = new Map();
         for (const direction of ["e", "w"]) {
-            const handle = document.createElement("div");
-            handle.id = `es-text-resize-${direction}-${this.id}`;
-            handle.className = `es-placement-resizable-handle es-placement-resizable-${direction}`;
-            this.cross.append(handle);
             let resizeStart = null;
-            handle.addEventListener("pointerdown", event => {
-                if (this.locked || event.button !== 0) {
+            resizeTextStarts.set(direction, event => {
+                if (resizeStart != null || this.locked || event.button !== 0) {
                     return;
                 }
-                event.preventDefault();
-                event.stopPropagation();
                 this.#textDragged = true;
                 this.textareaPart.blur();
+                const pointerInput = event.type === "pointerdown";
                 resizeStart = {
-                    pointerId: event.pointerId,
+                    pointerId: pointerInput ? event.pointerId : null,
+                    moveEvent: pointerInput ? "pointermove" : "mousemove",
+                    finishEvent: pointerInput ? "pointerup" : "mouseup",
+                    cancelEvent: pointerInput ? "pointercancel" : null,
                     x: event.clientX,
                     width: this.signWidth,
                     left: parseFloat(getComputedStyle(this.cross).getPropertyValue("left")) || 0,
                     top: parseFloat(getComputedStyle(this.cross).getPropertyValue("top")) || 0
                 };
-                document.addEventListener("pointermove", resizeText, {signal: this.abortController.signal});
-                document.addEventListener("pointerup", finishResize, {signal: this.abortController.signal});
-                document.addEventListener("pointercancel", finishResize, {signal: this.abortController.signal});
-            }, {signal: this.abortController.signal});
+                document.addEventListener(resizeStart.moveEvent, resizeText, {signal: this.abortController.signal});
+                document.addEventListener(resizeStart.finishEvent, finishResize, {signal: this.abortController.signal});
+                if (resizeStart.cancelEvent != null) {
+                    document.addEventListener(resizeStart.cancelEvent, finishResize, {signal: this.abortController.signal});
+                }
+            });
             const resizeText = event => {
-                if (resizeStart == null || event.pointerId !== resizeStart.pointerId) {
+                if (resizeStart == null || (resizeStart.pointerId != null && event.pointerId !== resizeStart.pointerId)) {
                     return;
                 }
                 let delta = (event.clientX - resizeStart.x) / this.currentScale;
@@ -3343,18 +3344,24 @@ setStyles(this.textareaPart, {pointerEvents: "none"});
                 }
             };
             const finishResize = event => {
-                if (resizeStart == null || event.pointerId !== resizeStart.pointerId) {
+                if (resizeStart == null || (resizeStart.pointerId != null && event.pointerId !== resizeStart.pointerId)) {
                     return;
                 }
+                const moveEvent = resizeStart.moveEvent;
+                const finishEvent = resizeStart.finishEvent;
+                const cancelEvent = resizeStart.cancelEvent;
                 resizeStart = null;
-                document.removeEventListener("pointermove", resizeText);
-                document.removeEventListener("pointerup", finishResize);
-                document.removeEventListener("pointercancel", finishResize);
+                document.removeEventListener(moveEvent, resizeText);
+                document.removeEventListener(finishEvent, finishResize);
+                if (cancelEvent != null) document.removeEventListener(cancelEvent, finishResize);
                 this.synchronizePositionWithRenderedCross();
                 this.fireEvent("placementStateChanged", [this]);
             };
         }
-        placementInteractions.handles(this.cross, {handles: "e, w"});
+        placementInteractions.handles(this.cross, {handles: "e, w", isLocked: () => this.locked,
+            onAnchorStart: (direction, event) => {
+            resizeTextStarts.get(direction)?.(event);
+        }});
         let textGrow = document.querySelector("#es-id-text-grow_" + this.id);
         let textReduce = document.querySelector("#es-id-text-reduce_" + this.id);
         setStyles(textGrow, {display: ''});
@@ -3374,7 +3381,7 @@ setStyles(this.textareaPart, {pointerEvents: "none"});
             setStyles(self.textareaPart, {pointerEvents: 'none'});
         }, {signal: this.abortController.signal});
         this.cross?.addEventListener("click", function (e) {
-            if ((e.target?.closest("button, input, select, .es-cross-tools, .es-placement-resizable-handle") != null)
+            if ((e.target?.closest("button, input, select, .es-cross-tools") != null)
                     || !self.#textSelectedOnPointerDown || self.#textDragged) {
                 return;
             }

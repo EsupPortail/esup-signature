@@ -230,7 +230,6 @@ export class PdfHandPanController {
             '.textLayer span',
             '.textLayer br',
             '.es-placement-draggable',
-            '.es-placement-resizable-handle',
             '.es-sign-space',
             '.es-sign-space *',
             '.es-spot',

@@ -273,7 +273,7 @@
                                                     <label for="es-id-owner-system" class="form-check-label" th:text="#{adminWorkflow.systemOwner}"></label>
                                                 </div>
                                                 <div id="es-allow-delete-by-initiator" class="form-check mb-2">
-                                                    <input id="es-allow-delete-by-initiator-input" type="checkbox" class="form-check-input" th:field="*{allowDeleteByInitiator}" th:disabled="${!workflow.ownerSystem}"/>
+                                                    <input id="es-allow-delete-by-initiator-input" type="checkbox" class="form-check-input" th:field="*{allowDeleteByInitiator}" th:disabled="${workflow.ownerSystem != true}"/>
                                                     <label for="es-allow-delete-by-initiator-input" class="form-check-label" th:text="#{adminWorkflow.allowDeleteByInitiator}"></label>
                                                 </div>
                                                 <div class="form-check mb-2">
