@@ -673,7 +673,7 @@ class DocumentMessagesBrowserIT {
         BoundingBox movedPlacement = page.locator("#es-test-placement-0").boundingBox();
         assertTrue(movedPlacement.x > placement.x + 20);
         assertTrue(movedPlacement.y > placement.y + 10);
-        BoundingBox handle = page.locator("#es-test-placement-0 > .es-placement-resizable-e").boundingBox();
+        BoundingBox handle = placementAnchorBounds("es-test-placement-0", "middle-right");
         page.mouse().move(handle.x + handle.width / 2, handle.y + handle.height / 2);
         page.mouse().down();
         page.mouse().move(handle.x + handle.width / 2 + 60, handle.y + handle.height / 2, new Mouse.MoveOptions().setSteps(8));
@@ -894,6 +894,28 @@ class DocumentMessagesBrowserIT {
     private String loadingClass() {
         if (loadingWorkspace) return " es-pdf-render-mode";
         return "";
+    }
+
+    private BoundingBox placementAnchorBounds(String elementId, String anchorName) {
+        Map<?, ?> bounds = (Map<?, ?>) page.evaluate("""
+                ({elementId, anchorName}) => {
+                    const element = document.getElementById(elementId);
+                    const stage = Konva.stages.find(stage => stage.container().parentElement === element);
+                    const anchorBounds = stage.findOne('.' + anchorName).getClientRect({relativeTo: stage});
+                    const stageBounds = stage.container().getBoundingClientRect();
+                    const scaleX = stageBounds.width / stage.width();
+                    const scaleY = stageBounds.height / stage.height();
+                    return {x: stageBounds.left + anchorBounds.x * scaleX,
+                        y: stageBounds.top + anchorBounds.y * scaleY,
+                        width: anchorBounds.width * scaleX, height: anchorBounds.height * scaleY};
+                }
+                """, Map.of("elementId", elementId, "anchorName", anchorName));
+        BoundingBox result = new BoundingBox();
+        result.x = ((Number) bounds.get("x")).doubleValue();
+        result.y = ((Number) bounds.get("y")).doubleValue();
+        result.width = ((Number) bounds.get("width")).doubleValue();
+        result.height = ((Number) bounds.get("height")).doubleValue();
+        return result;
     }
 
     private DocumentMessageViewDto message(Long id, String text, boolean annotation) {

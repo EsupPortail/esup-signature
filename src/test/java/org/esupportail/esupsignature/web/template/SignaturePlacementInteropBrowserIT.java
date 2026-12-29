@@ -19,6 +19,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -113,7 +114,7 @@ class SignaturePlacementInteropBrowserIT {
             assertThat(page.locator(".cross-ghost_native")).hasCount(2);
             assertEquals(true, page.evaluate("""
                     () => [...document.querySelectorAll('.cross-ghost_native')].every(copy =>
-                        !copy.id && copy.querySelectorAll('[id], .es-cross-tools, .es-placement-transformer, .es-placement-resizable-handle').length === 0)
+                        !copy.id && copy.querySelectorAll('[id], .es-cross-tools, .es-placement-transformer').length === 0)
                     """));
             page.evaluate("document.getElementById('es-id-all-pages_native').click()");
             assertThat(page.locator(".cross-ghost_native")).hasCount(0);
@@ -129,21 +130,20 @@ class SignaturePlacementInteropBrowserIT {
         open(true, mode);
         page.evaluate("params.lock()");
         assertEquals(true, page.evaluate("params.locked"));
-        assertThat(page.locator("#es-id-cross_native > .es-placement-resizable-handle:visible")).hasCount(0);
         page.waitForFunction("""
                 () => {
                     const element = params.cross;
                     const stage = Konva.stages.find(stage => stage.container().parentElement === element);
                     const transformer = stage.findOne('Transformer');
-                    return transformer.borderStroke() === '#0d6efd' && transformer.borderStrokeWidth() === 3
+                    return transformer.borderStroke() === '#0d6efd' && transformer.borderStrokeWidth() === 2
                         && transformer.opacity() === 0.5
+                        && !transformer.resizeEnabled()
                         && getComputedStyle(stage.container()).filter === 'none';
                 }
                 """);
         BoundingBox cross = page.locator("#es-id-cross_native").boundingBox();
         page.touchscreen().tap(cross.x + cross.width / 2, cross.y + cross.height / 2);
         assertEquals(false, page.evaluate("params.locked"));
-        assertTrue(page.locator("#es-id-cross_native > .es-placement-resizable-handle:visible").count() >= 2);
         page.waitForFunction("""
                 () => {
                     const stage = Konva.stages.find(stage => stage.container().parentElement === params.cross);
@@ -156,7 +156,31 @@ class SignaturePlacementInteropBrowserIT {
             assertThat(page.locator("#es-id-cross-tools_native")).isVisible();
         }
         page.evaluate("params.lock()");
-        assertThat(page.locator("#es-id-cross_native > .es-placement-resizable-handle:visible")).hasCount(0);
+        page.waitForFunction("() => !Konva.stages.find(stage => stage.container().parentElement === params.cross).findOne('Transformer').resizeEnabled()");
+        assertEquals(false, page.evaluate("""
+                () => Konva.stages.find(stage => stage.container().parentElement === params.cross)
+                    .findOne('Transformer').resizeEnabled()
+                """));
+    }
+
+    @Test
+    void touchResizeUsesTheNativeKonvaAnchorHitArea() throws Exception {
+        open(true, "signature");
+        page.evaluate("params.lock()");
+        BoundingBox cross = page.locator("#es-id-cross_native").boundingBox();
+        page.touchscreen().tap(cross.x + cross.width / 2, cross.y + cross.height / 2);
+        page.waitForFunction("() => Konva.stages.find(stage => stage.container().parentElement === params.cross).findOne('Transformer').resizeEnabled()");
+        assertTrue((Boolean) page.evaluate("""
+                () => {
+                    const element = params.cross;
+                    const stage = Konva.stages.find(stage => stage.container().parentElement === element);
+                    const anchor = stage.findOne('.middle-right');
+                    const anchorRect = anchor.getClientRect({relativeTo: stage});
+                    return anchor.hitStrokeWidth() === 10 && anchorRect.height < 16
+                        && stage.getIntersection({x: anchorRect.x + anchorRect.width / 2,
+                            y: anchorRect.y + anchorRect.height / 2 + 8}) === anchor;
+                }
+                """));
     }
 
     @Test
@@ -170,7 +194,14 @@ class SignaturePlacementInteropBrowserIT {
         page.mouse().move(cross.x + cross.width / 2, cross.y + cross.height / 2);
         page.mouse().down();
         assertEquals(false, page.evaluate("params.locked"));
-        assertThat(page.locator("#es-id-cross_native > .es-placement-resizable-handle:visible")).hasCount(8);
+        assertEquals(true, page.evaluate("""
+                () => {
+                    const stage = Konva.stages.find(stage => stage.container().parentElement === params.cross);
+                    return ['top-center', 'top-right', 'middle-right', 'bottom-right',
+                        'bottom-center', 'bottom-left', 'middle-left', 'top-left']
+                        .every(anchor => stage.findOne('Transformer').enabledAnchors().includes(anchor));
+                }
+                """));
         page.mouse().up();
         assertEquals(false, page.evaluate("params.locked"));
     }
@@ -418,7 +449,7 @@ class SignaturePlacementInteropBrowserIT {
         assertEquals(150, ((Number) page.evaluate("parseFloat(document.getElementById('es-test-postit-10').style.top)")).doubleValue(), 1);
         assertThat(page.locator("#es-test-postit-10")).hasCSS("z-index", "1001");
         assertThat(page.locator("#es-test-postit-2")).hasCSS("opacity", "0.9");
-        BoundingBox handle = page.locator("#es-test-postit-10 > .es-placement-resizable-e").boundingBox();
+        BoundingBox handle = anchorBounds("es-test-postit-10", "middle-right");
         page.mouse().move(handle.x + handle.width / 2, handle.y + handle.height / 2);
         page.mouse().down();
         page.mouse().move(handle.x + handle.width / 2 + 50, handle.y + handle.height / 2,
@@ -431,7 +462,13 @@ class SignaturePlacementInteropBrowserIT {
         assertThat(page.locator("#es-test-postit-10")).hasCSS("top", "80px");
         assertThat(page.locator("#es-test-postit-10 .postit-global-close")).hasAttribute("aria-expanded", "false");
         assertThat(page.locator("#es-test-postit-10 .postit-global-close")).hasAttribute("title", "Expand");
-        assertThat(page.locator("#es-test-postit-10 .es-placement-resizable-e")).isHidden();
+        assertEquals(false, page.evaluate("""
+                () => {
+                    const element = document.getElementById('es-test-postit-10');
+                    const stage = Konva.stages.find(stage => stage.container().parentElement === element);
+                    return stage.findOne('Transformer').findOne('.middle-right').isVisible();
+                }
+                """));
         page.evaluate("postits.showAll()");
         header = page.locator("#es-test-postit-10 .es-postit-header").boundingBox();
         page.mouse().move(header.x + 130, header.y + 15);
@@ -517,6 +554,28 @@ class SignaturePlacementInteropBrowserIT {
 
     private void open() throws Exception {
         open(false, "signature");
+    }
+
+    private BoundingBox anchorBounds(String elementId, String anchorName) {
+        Map<?, ?> bounds = (Map<?, ?>) page.evaluate("""
+                ({elementId, anchorName}) => {
+                    const element = document.getElementById(elementId);
+                    const stage = Konva.stages.find(stage => stage.container().parentElement === element);
+                    const anchorBounds = stage.findOne('.' + anchorName).getClientRect({relativeTo: stage});
+                    const stageBounds = stage.container().getBoundingClientRect();
+                    const scaleX = stageBounds.width / stage.width();
+                    const scaleY = stageBounds.height / stage.height();
+                    return {x: stageBounds.left + anchorBounds.x * scaleX,
+                        y: stageBounds.top + anchorBounds.y * scaleY,
+                        width: anchorBounds.width * scaleX, height: anchorBounds.height * scaleY};
+                }
+                """, Map.of("elementId", elementId, "anchorName", anchorName));
+        BoundingBox result = new BoundingBox();
+        result.x = ((Number) bounds.get("x")).doubleValue();
+        result.y = ((Number) bounds.get("y")).doubleValue();
+        result.width = ((Number) bounds.get("width")).doubleValue();
+        result.height = ((Number) bounds.get("height")).doubleValue();
+        return result;
     }
 
     private void open(boolean touch, String mode) throws Exception {

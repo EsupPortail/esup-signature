@@ -1119,10 +1119,6 @@ dd {
     /*z-index: 10000 !important;*/
 }
 
-.es-postit-global > .es-placement-resizable-s {
-    height: 0;
-}
-
 .es-signrequest-postits-layer {
     position: absolute;
     top: 75px;
@@ -1194,23 +1190,6 @@ body.es-signrequest-page .es-postit-global .es-postitarea {
     user-select: text;
     color: var(--bs-body-color) !important;
     background-color: transparent !important;
-}
-
-body.es-signrequest-page .es-postit-global > .es-placement-resizable-e {
-    right: 0;
-    width: 8px;
-}
-
-body.es-signrequest-page .es-postit-global > .es-placement-resizable-s {
-    bottom: 0;
-    height: 8px;
-}
-
-body.es-signrequest-page .es-postit-global > .es-placement-resizable-se {
-    right: 0;
-    bottom: 0;
-    width: 16px;
-    height: 16px;
 }
 
 body.es-signrequest-page .es-postit-global textarea.es-postitarea {
@@ -2683,11 +2662,6 @@ button.close {
     .es-nexu-process__actions .btn {
         width: 100%;
     }
-}
-
-/* Keep the Konva frame visible while hiding locked resize targets. */
-.es-resize-locked > .es-placement-resizable-handle {
-    display: none;
 }
 
 .es-resize-locked:not(.es-cross) > .es-placement-transformer {
@@ -4561,23 +4535,7 @@ body.es-signrequest-page #es-id-nav-tools #es-id-sign-action-buttons > #es-id-si
     font-size: 14px;
 }
 
-/* Transparent targets align with the native Konva anchors. */
-.es-placement-resizable-handle {
-    position: absolute;
-    display: block;
-    transform: translate(-50%, -50%);
-    touch-action: none;
-    z-index: 91;
-}
-.es-placement-resizable-handle[hidden], .es-placement-transformer[hidden] { display: none; }
-.es-placement-resizable-n { cursor: n-resize; }
-.es-placement-resizable-s { cursor: s-resize; }
-.es-placement-resizable-e { cursor: e-resize; }
-.es-placement-resizable-w { cursor: w-resize; }
-.es-placement-resizable-se { cursor: se-resize; }
-.es-placement-resizable-sw { cursor: sw-resize; }
-.es-placement-resizable-ne { cursor: ne-resize; }
-.es-placement-resizable-nw { cursor: nw-resize; }
+.es-placement-transformer[hidden] { display: none; }
 .es-autocomplete-list { z-index: 1100; max-height: 18rem; min-width: 10rem; }
 .es-autocomplete-list [aria-selected="true"] { background-color: var(--bs-primary); color: var(--bs-white); }
 

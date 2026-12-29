@@ -4,11 +4,15 @@
 (() => {
     const states = new WeakMap();
     const dropTargets = new Map();
-    const handleViews = new Map();
+    const handleViews = globalThis.placementHandleViews ??= new Map();
     const anchors = {n: 'top-center', ne: 'top-right', e: 'middle-right', se: 'bottom-right',
         s: 'bottom-center', sw: 'bottom-left', w: 'middle-left', nw: 'top-left'};
     let sequence = 0;
     let active = null;
+    let hoveredAnchor = null;
+    let cursorBeforeAnchor = null;
+    let cursorElement = null;
+    let cursorElementBeforeAnchor = null;
 
     function stateFor(element) {
         if (!states.has(element)) states.set(element, {});
@@ -101,6 +105,7 @@
         if (view == null) return;
         view.resizeObserver.disconnect();
         view.mutationObserver.disconnect();
+        view.anchorController?.abort();
         view.cancelRefresh();
         view.stage.destroy();
         view.container.remove();
@@ -120,16 +125,13 @@
             pointerEvents: 'none', zIndex: '90'});
         element.append(container);
         const stage = new Konva.Stage({container, width: 1, height: 1});
-        const layer = new Konva.Layer({listening: false});
-        const shape = new Konva.Rect({x: padding, y: padding});
+        const layer = new Konva.Layer({listening: true});
+        const shape = new Konva.Rect({x: padding, y: padding, listening: false});
         stage.add(layer);
         layer.add(shape);
         const directions = (options.handles ?? 'e, s, se').split(',').map(direction => direction.trim());
         const stroke = getComputedStyle(element).getPropertyValue('--bs-primary').trim() || '#0d6efd';
-        let borderStrokeWidth = 2;
-        if (element.classList.contains('es-cross')) {
-            borderStrokeWidth = 3;
-        }
+        const borderStrokeWidth = 1.5;
         let framePadding = 1;
         if (element.classList.contains('es-cross-text')) {
             framePadding = 3;
@@ -144,6 +146,7 @@
             enabledAnchors: directions.map(direction => anchors[direction])});
         layer.add(transformer);
         const border = transformer.findOne('.back');
+        border.listening(false);
         border.sceneFunc(function (context, shape) {
             if (transformer.borderEnabled()) {
                 const padding = transformer.padding();
@@ -165,7 +168,9 @@
         }
         function refresh() {
             cancelRefresh();
-            const locked = options.disabled === true || element.classList.contains('es-resize-locked');
+            let locked = element.classList.contains('es-resize-locked');
+            if (typeof options.isLocked === 'function') locked = options.isLocked();
+            if (options.disabled === true) locked = true;
             let borderStroke = stroke;
             if (locked && (options.disabled === true || !element.classList.contains('es-cross'))) {
                 borderStroke = getComputedStyle(element).getPropertyValue('--color-adb5bd').trim() || '#adb5bd';
@@ -183,25 +188,96 @@
             // An absolutely positioned child is relative to the parent's padding box.
             shape.position({x: padding - element.clientLeft, y: padding - element.clientTop});
             shape.size({width, height});
-            for (const direction of directions) {
-                const handle = element.querySelector(`:scope > .es-placement-resizable-${direction}`);
-                const anchor = transformer.findOne('.' + anchors[direction]);
-                if (handle == null || anchor == null) continue;
-                // Transformer padding changes the anchor's drawing offset, not its
-                // logical position. Hit targets must follow the rendered center.
-                const rect = anchor.getClientRect();
-                Object.assign(handle.style, {left: `${rect.x + rect.width / 2 - padding}px`,
-                    top: `${rect.y + rect.height / 2 - padding}px`,
-                    width: `${transformer.anchorSize()}px`, height: `${transformer.anchorSize()}px`});
-            }
             layer.draw();
         }
         const resizeObserver = new ResizeObserver(scheduleRefresh);
         resizeObserver.observe(element);
         const mutationObserver = new MutationObserver(scheduleRefresh);
         mutationObserver.observe(element, {attributes: true, attributeFilter: ['class']});
-        handleViews.set(element, {container, stage, resizeObserver, mutationObserver, refresh, cancelRefresh});
+        handleViews.set(element, {container, stage, transformer, resizeObserver, mutationObserver, refresh, cancelRefresh});
         refresh();
+    }
+
+    function resizeDirectionAt(element, event) {
+        const view = handleViews.get(element);
+        if (view == null || view.transformer.resizeEnabled() !== true) return null;
+        const point = getPoint(event);
+        const bounds = view.container.getBoundingClientRect();
+        if (bounds.width === 0 || bounds.height === 0) return null;
+        const intersection = view.stage.getIntersection({
+            x: (point.clientX - bounds.left) * view.stage.width() / bounds.width,
+            y: (point.clientY - bounds.top) * view.stage.height() / bounds.height
+        });
+        if (intersection == null) return null;
+        for (const [direction, anchor] of Object.entries(anchors)) {
+            if (intersection.hasName(anchor)) return direction;
+        }
+        return null;
+    }
+
+    function resizeCursor(direction) {
+        if (direction.includes('n') && direction.includes('e')) return 'ne-resize';
+        if (direction.includes('n') && direction.includes('w')) return 'nw-resize';
+        if (direction.includes('s') && direction.includes('e')) return 'se-resize';
+        if (direction.includes('s') && direction.includes('w')) return 'sw-resize';
+        if (direction === 'n') return 'n-resize';
+        if (direction === 's') return 's-resize';
+        if (direction === 'e') return 'e-resize';
+        return 'w-resize';
+    }
+
+    function resizeAnchorAt(event) {
+        let candidate = null;
+        let candidateZIndex = -Infinity;
+        for (const [element, view] of handleViews) {
+            const direction = resizeDirectionAt(element, event);
+            if (direction == null) continue;
+            const zIndex = Number.parseInt(getComputedStyle(element).zIndex, 10);
+            const stackingOrder = Number.isFinite(zIndex) ? zIndex : 0;
+            if (candidate == null || stackingOrder >= candidateZIndex) {
+                candidate = {element, view, direction};
+                candidateZIndex = stackingOrder;
+            }
+        }
+        return candidate;
+    }
+
+    function startResizeFromAnchor(event) {
+        const candidate = resizeAnchorAt(event);
+        if (candidate == null || (candidate.view.pointerAnchorStart === true && event.type !== 'mousedown')) return;
+        event.preventDefault();
+        event.stopPropagation();
+        candidate.view.onAnchorStart(candidate.direction, event);
+    }
+
+    function startResizeFromPointer(event) {
+        const candidate = resizeAnchorAt(event);
+        if (candidate == null || candidate.view.pointerAnchorStart !== true) return;
+        event.preventDefault();
+        event.stopPropagation();
+        candidate.view.onAnchorStart(candidate.direction, event);
+    }
+
+    function updateAnchorCursor(event) {
+        const candidate = resizeAnchorAt(event);
+        const nextAnchor = candidate == null ? null : `${candidate.element.id}:${candidate.direction}`;
+        const nextCursor = candidate == null ? null : resizeCursor(candidate.direction);
+        const nextCursorElement = candidate == null ? null : document.elementFromPoint(event.clientX, event.clientY);
+        if (nextAnchor === hoveredAnchor && nextCursorElement === cursorElement) return;
+        if (cursorElement != null) cursorElement.style.cursor = cursorElementBeforeAnchor;
+        if (hoveredAnchor == null && nextAnchor != null) cursorBeforeAnchor = document.body.style.cursor;
+        hoveredAnchor = nextAnchor;
+        if (candidate == null) {
+            if (cursorBeforeAnchor != null) document.body.style.cursor = cursorBeforeAnchor;
+            cursorBeforeAnchor = null;
+            cursorElement = null;
+            cursorElementBeforeAnchor = null;
+        } else {
+            document.body.style.cursor = nextCursor;
+            cursorElement = nextCursorElement;
+            cursorElementBeforeAnchor = cursorElement.style.cursor;
+            cursorElement.style.cursor = nextCursor;
+        }
     }
 
     function intersect(first, second) {
@@ -299,8 +375,7 @@
         if (active != null || state == null || state.options.disabled || event.button > 0) return;
         if (kind === 'resize' && element.classList.contains('es-resize-locked')) return;
         const options = state.options;
-        if (kind === 'drag' && (event.target.closest('.es-placement-resizable-handle')
-            || event.target.closest(options.cancel ?? 'input, textarea, button, select, option')
+        if (kind === 'drag' && (event.target.closest(options.cancel ?? 'input, textarea, button, select, option')
             || (options.handle && !event.target.closest(options.handle)))) return;
         if (event.cancelable) event.preventDefault();
         const scene = createScene(element);
@@ -466,7 +541,6 @@
                     if (active?.element === element && active.kind === kind) active.finish(new Event('cancel'));
                     current.controller?.abort();
                     if (kind === 'resize') disposeHandles(element);
-                    current.handles?.forEach(handle => handle.remove());
                     if (current.options.hoverClass) element.classList.remove(current.options.hoverClass);
                     delete state[kind];
                     dropTargets.delete(element);
@@ -479,7 +553,6 @@
                     current.options.disabled = true;
                     if (active?.element === element && active.kind === kind) active.finish(new Event('cancel'));
                 }
-                current.handles?.forEach(handle => handle.hidden = current.options.disabled === true);
                 if (kind === 'resize' && handleViews.has(element)) {
                     const container = handleViews.get(element).container;
                     container.style.filter = '';
@@ -489,7 +562,7 @@
                 return;
             }
             if (state[kind] != null) widget(kind, className)(element, 'destroy');
-            const current = {options: command ?? {}, controller: new AbortController(), handles: []};
+            const current = {options: command ?? {}, controller: new AbortController()};
             if (kind === 'drag') current.options = {scroll: true, ...current.options};
             state[kind] = current;
             element.classList.add(className);
@@ -502,31 +575,30 @@
                 element.addEventListener('mousedown', event => start(element, kind, event), {signal});
                 element.addEventListener('touchstart', event => start(element, kind, event), {signal, passive: false});
             } else {
-                let handles = current.options.handles ?? 'e, s, se';
-                for (const direction of handles.split(',').map(handle => handle.trim())) {
-                    const handle = document.createElement('div');
-                    handle.id = `es-placement-handle-${++sequence}-${direction}`;
-                    handle.className = `es-placement-resizable-handle es-placement-resizable-${direction}`;
-                    handle.hidden = current.options.disabled === true;
-                    element.append(handle);
-                    current.handles.push(handle);
-                    for (const name of ['mousedown', 'touchstart']) {
-                        handle.addEventListener(name, event => {
-                            event.stopPropagation();
-                            start(element, kind, event, direction);
-                        }, {signal, passive: false});
-                    }
-                }
                 renderHandles(element, current.options);
+                handleViews.get(element).onAnchorStart = (direction, event) => start(element, kind, event, direction);
             }
         };
     }
     globalThis.placementInteractions = {
-        handles(element, options) { if (element != null) renderHandles(element, options); },
+        handles(element, options) {
+            if (element == null) return;
+            renderHandles(element, options);
+            if (typeof options.onAnchorStart === 'function') {
+                const view = handleViews.get(element);
+                view.onAnchorStart = options.onAnchorStart;
+                view.pointerAnchorStart = true;
+            }
+        },
         drag: widget('drag', 'es-placement-draggable'),
         resize: widget('resize', 'es-placement-resizable'),
         drop: widget('drop', 'es-placement-droppable')
     };
+
+    window.addEventListener('mousedown', startResizeFromAnchor, true);
+    window.addEventListener('touchstart', startResizeFromAnchor, {capture: true, passive: false});
+    window.addEventListener('pointerdown', startResizeFromPointer, true);
+    window.addEventListener('mousemove', updateAnchorCursor, true);
 
     // Detached PDF pages must not retain drop targets or active document listeners.
     new MutationObserver(() => {
