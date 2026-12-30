@@ -26,6 +26,18 @@ import static org.mockito.Mockito.when;
 class LegacyFlywayMigrationConfigurationTest {
 
     @Test
+    void migratesEmptySchemaWithoutBaseline() {
+        Flyway flyway = flyway(dataSource());
+        LegacyFlywayMigrationConfiguration.LegacyFlywayMigrationStrategy strategy =
+                new LegacyFlywayMigrationConfiguration.LegacyFlywayMigrationStrategy();
+
+        strategy.migrate(flyway);
+
+        verify(flyway, never()).baseline();
+        verify(flyway).migrate();
+    }
+
+    @Test
     void refusesIncompleteLegacySchemaBeforeBaseline() throws SQLException {
         DataSource dataSource = dataSource();
         execute(dataSource,
