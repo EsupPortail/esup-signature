@@ -9,7 +9,7 @@ Son objectif est de proposer un module de signature type micro-service permettan
 L’usage commun au niveau des établissements de l’Enseignement Supérieur et de la Recherche des briques que sont shibboleth (fédération d'identités Renater), ldap (supann), TCS (Trusted Certificate Service) de Renater via digicert font d’esup-signature un outil qui peut potentiellement s’adapter aux différents établissements de l’ESR.
 
 La signature électronique s’appuie sur la solution DSS de la Commission Européenne, voir :
-https://ec.europa.eu/cefdigital/wiki/display/CEFDIGITAL/DSS+releases
+https://ec.europa.eu/digital-building-blocks/sites/spaces/DIGITAL/pages/467109107/Digital+Signature+Service+-+DSS
 
 La signature à l’aide d’une clé matérielle est possible à l’aide de l’application Esup-DSS-CLient en lien avec DSS. 
 Pour plus d’informations, voir :https://www.esup-portail.org/wiki/display/SIGN/Esup-DSS-Client
