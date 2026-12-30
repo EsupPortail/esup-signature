@@ -1,18 +1,17 @@
 ![ESUP-SIGNATURE](https://github.com/EsupPortail/esup-signature/raw/master/src/main/resources/static/images/logo-alt.png)
 
-https://www.esup-portail.org/wiki/display/SIGN/
 
-Esup-signature permet gérer les circuits de visa et de signer des documents aux formats CAdES, XAdES, PAdES ou par simple apposition d'une image dans un PDF.
+Esup-signature permet gérer les circuits de visa et de signer des documents aux formats CAdES, XAdES, PAdES ou par simple apposition d’une image dans un PDF : https://www.esup-portail.org/wiki/display/SIGN/
+
 
 Son objectif est de proposer un module de signature type micro-service permettant à un établissement d’intégrer la signature numérique dans ses services institutionnels.
 
-L’usage commun au niveau des établissements de l’Enseignement Supérieur et de la Recherche des briques que sont shibboleth (fédération d'identités Renater), ldap (supann), TCS (Trusted Certificate Service) de Renater via digicert font d’esup-signature un outil qui peut potentiellement s’adapter aux différents établissements de l’ESR.
+L’usage commun au niveau des établissements de l’Enseignement Supérieur et de la Recherche des briques que sont shibboleth (fédération d’identités Renater), ldap (supann), TCS (Trusted Certificate Service) de Renater via digicert font d’esup-signature un outil qui peut potentiellement s’adapter aux différents établissements de l’ESR.
 
-La signature électronique s’appuie sur la solution DSS de la Commission Européenne, voir :
-https://ec.europa.eu/cefdigital/wiki/display/CEFDIGITAL/DSS+releases
+La signature électronique s’appuie sur la solution DSS de la Commission Européenne :
+https://ec.europa.eu/digital-building-blocks/sites/spaces/DIGITAL/pages/467109107/Digital+Signature+Service+-+DSS
 
-La signature à l’aide d’une clé matérielle est possible à l’aide de l’application Esup-DSS-CLient en lien avec DSS. 
-Pour plus d’informations, voir :https://www.esup-portail.org/wiki/display/SIGN/Esup-DSS-Client
+La signature à l’aide d’une clé matérielle nécessite l’installation, sur le poste client, de l’application Esup-DSS-CLient : https://www.esup-portail.org/wiki/display/SIGN/Esup-DSS-Client
 
 # Changelog
 
@@ -38,117 +37,56 @@ https://github.com/EsupPortail/esup-signature/blob/master/src/main/resources/app
 
 Voir : https://www.esup-portail.org/wiki/spaces/SIGN/pages/801570835/Configuration+-+Section+global
 
-# Compilation
+# Compilation et tests
 
-Depuis le répertoire contenant `pom.xml`, indiquez explicitement le fichier
-`application.yml` qui contient les paramètres de connexion à votre base PostgreSQL :
+Depuis la racine du projet :
 
 ```bash
-mvn clean package \
+mvn clean package
+```
+
+Node.js et les dépendances frontend sont installés automatiquement par Maven.
+Le packaging ne nécessite pas de connexion PostgreSQL.
+
+Au démarrage, PostgreSQL doit être accessible et la base doit déjà exister.
+Flyway initialise le schéma lors d’une première installation. Pour une base existante,
+un contrôle de compatibilité est exécuté avant les migrations.
+
+Pour vérifier une base existante avant une migration, il est conseillé d'activer le profil `migration-precheck` lors du packaging :
+
+```bash
+mvn clean package -Pmigration-precheck \
   -Dspring.config.location=file:/etc/esup-signature/application.yml
 ```
 
-Remplacez ce chemin par celui de votre configuration. Si vous utilisez le fichier
-`src/main/resources/application.yml` du dépôt, lancez :
+Le diagnostic est en lecture seule et bloque le packaging en cas
+d’incompatibilité, sans démarrer l’application ni appliquer les migrations.
+Adaptez le chemin au fichier de configuration de la base à vérifier, qui doit être
+accessible.
+
+Les tests Java `*Test.java` sont exécutés pendant `package`. Les tests d’intégration,
+dont Playwright, sont exécutés pendant `verify` via Failsafe.
+
+Pour compiler sans exécuter les tests :
 
 ```bash
-mvn clean package \
-  -Dspring.config.location=file:./src/main/resources/application.yml
+mvn clean package -DskipTests
 ```
 
-**Le packaging nécessite une base PostgreSQL accessible.** Un contrôle de compatibilité
-en lecture seule est effectué avant de produire le WAR. Le fichier `application.yml`
-doit être désigné explicitement, même si vous utilisez celui du dépôt.
-
-Ce fichier doit contenir les paramètres requis par l’application, notamment
-`spring.datasource.url`, `spring.datasource.username` et `spring.datasource.password`
-(éventuellement fournis par des variables d’environnement). Les profils nécessaires
-peuvent être sélectionnés avec `-Dspring.profiles.active`. Ne placez pas les mots de
-passe dans les commandes.
-
-Maven télécharge et utilise automatiquement la version de Node.js définie par
-`node.version` dans `pom.xml`, ainsi que le npm fourni avec cette version. Il installe
-les dépendances frontend et prépare les ressources du WAR. Aucune installation de
-Node/npm sur le système ni commande supplémentaire n’est nécessaire, y compris
-pour compiler dans Docker sur Debian. Node est utilisé uniquement pendant le build.
-
-Pour obtenir uniquement le Node/npm du POM, depuis la racine du projet :
-
-```bash
-mvn frontend:install-node-and-npm@install-node-and-npm
-target/frontend/node/node --version
-```
-
-Le binaire Node se trouve dans `target/frontend/node/node` et le paquet npm dans
-`target/frontend/node/node_modules/npm` (chemins utilisables dans IntelliJ).
-Après `mvn clean`, cette installation locale est supprimée ; relancer la commande
-ci-dessus ou la compilation habituelle pour la recréer.
-
-Le build doit pouvoir accéder à `nodejs.org` et `registry.npmjs.org`, en plus des
-dépôts Maven. Les environnements filtrés doivent prévoir les accès, proxies ou
-miroirs correspondants. Les commandes de compilation et de déploiement restent
-identiques.
-
-Les tests exécutés par défaut pendant `package` sont ceux pilotés par Surefire, `*Test.java`.
-
-Pour omettre ces tests lorsque cela est approprié :
-
-```bash
-mvn clean package -DskipTests \
-  -Dspring.config.location=file:/etc/esup-signature/application.yml
-```
-
-`-DskipTests` désactive les tests, mais le contrôle de compatibilité de la base
-reste exécuté et nécessite toujours le fichier de configuration explicite.
-
-Pour régénérer la Javadoc depuis la racine du projet avec le JDK 25 :
-
-```bash
-mvn -DskipTests -Ddoclint=none javadoc:javadoc
-python3 src/main/javadoc/prepare.py target/reports/apidocs
-```
-
-La seconde étape installe la recherche native et retire les ressources jQuery/jQuery UI du doclet. Elle est obligatoire avant publication. Pour appliquer cette étape à la documentation versionnée : `python3 src/main/javadoc/prepare.py docs`. Les sources de la recherche sont dans `src/main/javadoc` ; les index, le classement et les liens du doclet sont conservés.
-
-# Tests UI Playwright
-
-Les tests unitaires JavaScript peuvent utiliser le Node installé par Maven après une compilation :
+Tests JavaScript :
 
 ```bash
 target/frontend/node/node --test src/test/js/*.test.mjs
 ```
 
-Ils utilisent les modules sources et des fixtures DOM natives, sans jQuery. La frontière HTMX est isolée dans ces tests Node et refuse tout appel inattendu ; son intégration réelle est vérifiée par Playwright.
+Tests Playwright (Docker Compose requis ; Chromium est téléchargé automatiquement) :
 
-Prérequis supplémentaires :
-
- * docker-compose
-
-Le navigateur Chromium utilisé par Playwright est téléchargé automatiquement au premier lancement.
-
-```
+```bash
 mvn verify -Djava.io.tmpdir=/opt/esup-signature-test-work/tmp -DskipSurefire=true -DskipDockerCompose=false
 ```
 
-Les tests Playwright sont exécutés séquentiellement par défaut, dans un seul processus JVM, pour limiter la charge et privilégier la stabilité.
-
-Artefacts utiles après exécution :
-
- * rapports JUnit/Failsafe : `target/failsafe-reports/`
- * captures, traces et vidéos Playwright en cas d'échec : `target/playwright-artifacts/`
- * index HTML local pour parcourir les échecs téléchargés depuis GitHub : `target/playwright-artifacts/fork-1/index.html`
-
-Convention Maven retenue :
-
- * tests unitaires / intégration légers : `*Test.java` via Surefire
- * tests navigateur Playwright : `*BrowserIT.java` via Failsafe
- * autres tests d’intégration : `*IT.java` via Failsafe
-
-Audit d’accessibilité RGAA sur les cinq pages principales (Playwright + axe-core, rapports JSON et Markdown) :
-
-```
-mvn verify -Djava.io.tmpdir=/opt/esup-signature-test-work/tmp -DskipSurefire=true -DskipDockerCompose=false -Dit.test=PlaywrightBrowserIT#accessibilityAudit+accessibilityReport -Drgaa.audit=true
-```
+Les rapports sont disponibles dans `target/failsafe-reports/` et les captures,
+traces et vidéos d’échec dans `target/playwright-artifacts/`.
 
 # Démarrage
 
@@ -158,8 +96,8 @@ mvn spring-boot:run -DskipTests
 
 # Esup-DSS-Client
 
-Pour signer à l'aide de certificats sur support cryptographique USB (eIDas) il est necessaire d'installer une application sur le poste client.
-Esup-DSS-Client est disponible ici :
+Pour signer à l’aide de certificats sur support cryptographique USB (eIDas) il est necessaire d’installer une application sur le poste client.
+Esup-DSS-Client est disponible ici :
 
 https://github.com/EsupPortail/esup-dss-client
 

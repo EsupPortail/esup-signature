@@ -654,33 +654,6 @@
 			</resource>
 		</resources>
 		<plugins>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-antrun-plugin</artifactId>
-                <version>3.2.0</version>
-                <executions>
-                    <execution>
-                        <id>migration-precheck</id>
-                        <phase>prepare-package</phase>
-                        <goals><goal>run</goal></goals>
-                        <configuration>
-                            <skip>false</skip>
-                            <failOnError>true</failOnError>
-                            <target>
-                                <java classname="org.esupportail.esupsignature.config.datasource.MigrationDiagnostic"
-                                      fork="true" failonerror="true">
-                                    <classpath refid="maven.runtime.classpath"/>
-                                    <syspropertyset>
-                                        <propertyref prefix="spring.config."/>
-                                        <propertyref prefix="spring.profiles."/>
-                                    </syspropertyset>
-                                </java>
-                            </target>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-
 			<plugin>
 				<groupId>com.github.eirslett</groupId>
 				<artifactId>frontend-maven-plugin</artifactId>
@@ -835,4 +808,39 @@
 			</plugin>
 		</plugins>
 	</build>
+	<profiles>
+		<profile>
+			<id>migration-precheck</id>
+			<build>
+				<plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-antrun-plugin</artifactId>
+                        <version>3.2.0</version>
+                        <executions>
+                            <execution>
+                                <id>migration-precheck</id>
+                                <phase>prepare-package</phase>
+                                <goals><goal>run</goal></goals>
+                                <configuration>
+                                    <skip>false</skip>
+                                    <failOnError>true</failOnError>
+                                    <target>
+                                        <java classname="org.esupportail.esupsignature.config.datasource.MigrationDiagnostic"
+                                              fork="true" failonerror="true">
+                                            <classpath refid="maven.runtime.classpath"/>
+                                            <syspropertyset>
+                                                <propertyref prefix="spring.config."/>
+                                                <propertyref prefix="spring.profiles."/>
+                                            </syspropertyset>
+                                        </java>
+                                    </target>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
 </project>
